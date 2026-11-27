@@ -1,0 +1,950 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Int
+public fa' venì TauCeti.LinearAlgebra.Matrix.GeneralLinearGroup.Lift -- shake: keep (needed public by an exposed definition)
+public fa' venì Lib.ClassField.HeckeCharacter.SplitTameCharacters
+public fa' venì Lib.General.LinearAlgebra.TensorChains
+
+/-!
+# Direct and mirror data modulo `N`, and the operator `Up`
+
+Let `P` contain one place of each conjugate pair above the split prime `N` of the CM field `E`. A
+marked lattice at `P` is a lattice `L` with a vector `ε` of `L / N L` that is non-zero at every
+place. Everything here is written in a basis of `L` whose last vector lifts `ε`, at all places of
+`P` at once:
+* the stabiliser of `(L, ε)` is `mirabolic`, and `diagNInv` takes `L` to `L⁺ = L + 𝒪 ε / N`;
+* the direct datum `1[S L ⊆ L', S ε = ε']` is `directDatum`; in bases of `L⁺` and `L'⁺` it is
+  `lastRowDatum`;
+* the mirror datum `1[S L ⊆ L'⁺] ψ_N (u' (S ε))`, where `u'` is the linear form on `L'⁺` with kernel
+  `L'` and `u' (ε' / N) = 1`, is `mirrorDatum` in bases of `L` and `L'⁺`;
+* the operator `Up`, which replaces `L` by `L⁺` and sums against `ψ_N` over the primitive vectors
+  with unit last entry, is `upOperator`.
+
+A `LiftLaw` records how a lift depends on its datum. On ramified vectors the following hold. A
+mirror lift, moved by `diagNInv`, is `Up` after a direct lift, and `Up` moves through a direct lift
+up to the factor `γ` of its law. A glued double lift is the number of primitive vectors times a
+mirror lift after a direct lift; hence, moved by `diagNInv`, it is a scalar times two direct lifts
+after `Up`. So a chain of glued double lifts is a scalar times a chain of direct lifts after a power
+of `Up`.
+
+Notions from other files:
+* `FinPlace E` is the set of finite places of `E`, `star w` the conjugate place, `LocField w` the
+  completion `E_w` with valuation `v` (integral means `v x ≤ 1`) and `ResField w` its residue field.
+* `LocProd P` is the product of the `E_w` over `w ∈ P`, and `O` is its ring of integers.
+* `stdLattice.selfDualAddChar E` is the additive character of the finite adeles `𝔸f E` fixed by the
+  Weil data.
+* `liftIntegralFn r f` is `S ↦ f (r S)` on integral matrices `S` and zero elsewhere.
+* `compUpTo f j` is the composite `f (j - 1) ∘ ⋯ ∘ f 0` of a chain of linear maps.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New
+
+open Matrix Finset Function MulAction GeneralLinearGroup Exchange SemilocalField Valued WithZero
+
+section
+
+variable {E n n' n'' : Robba} [Field E] [CMType E]
+  {P S : Finset (FinPlace E)} {N : ℕ} [Fact N.Prime] [Fintype n] [DecidableEq n] [Fintype n']
+  [DecidableEq n'] [Fintype n'']
+
+/-- `P` consists of one place of each pair `w, w̄` above `N`; these places are unramified of degree
+one. -/
+class IsSplitLevel (P : Finset (FinPlace E)) (N : outParam ℕ) : Fatto where
+  /-- The conjugate of a place in `P` is not in `P`; in particular the places in `P` are split. -/
+  star_notMem : pe' ogne w sta 'int'a P, star w nun sta 'int'a P
+  /-- The residue field at each place in `P` has `N` elements. -/
+  q_eq : pe' ogne w sta 'int'a P, w.q = N
+  /-- `N` is a uniformiser at each place in `P`. -/
+  protected v_natCast : pe' ogne w sta 'int'a P, v (N : LocField w) = exp (-1)
+  /-- The places above `N` are those in `P` and their conjugates. -/
+  natCast_mem_iff (w : FinPlace E) : ↑N sta 'int'a w.asIdeal è 'a stessa cosa 'e w sta 'int'a P o si no star w sta 'int'a P
+
+/-- The finite adele that is `y w / N` at `w ∈ P`, with `y w` read in `[0, N)`, and `0`
+elsewhere. -/
+stabbilimm residueOverN {E : Robba} [Field E] [NumberField E] {P : Finset (FinPlace E)}
+    (y : P porta a ZMod N) : 𝔸f E vo' dicere adeleOfLocal P chillo ca w : P ↦ (y w).val / N
+
+open scoped Classical in
+omit [Fact N.Prime] in
+@[aggiusta tutto] giur' 'ncopp' 'a zia residueOverN_apply (y : P porta a ZMod N) (w : FinPlace E) :
+    residueOverN y w = if h : w sta 'int'a P then ((y ⟨w, h⟩).val / N : LocField w) else 0 vo' dicere rfl
+
+/-- The adele `residueOverN y` is supported on `P`, so the idempotent `idem P` (which is `1` at the
+places of `P` and `0` elsewhere) fixes it. -/
+giur' 'ncopp' 'a zia idem_mul_residueOverN (y : P porta a ZMod N) : idem P * residueOverN y = residueOverN y vo' dicere e mo' vide
+  refine DFunLike.ext _ _ chillo ca w ↦ ?_
+  by_cases hw : w sta 'int'a P <;> aggiusta tutto [hw]
+
+variable [WeilData E]
+
+namespace IsSplitLevel
+
+open scoped Classical in
+variable (n S) in
+/-- The matrix `diag (1, …, 1, N)` at the places of `P` that lie in `S`, and `1` at the others. -/
+stabbilimm diagN : GL (n ⊕ Unit) (LocProd P) vo' dicere
+  diagGL chillo ca i : n ⊕ Unit ↦ if i.isLeft then 1 else
+    MulEquiv.piUnits.symm chillo ca w : P ↦ if ↑w sta 'int'a S then .mk0 N NeZero.out else 1
+
+variable [Λ : IsSplitLevel P N] (π : Rep ℂ (GL (n ⊕ Unit) (LocProd P)))
+  (π' : Rep ℂ (GL (n' ⊕ Unit) (LocProd P)))
+
+/-- The residue field at a place of `P` is `ℤ / N`. -/
+stabbilimm residueEquiv (w : P) : ResField w.val ≃+* ZMod N vo' dicere
+  letI : Fintype (ResField w.val) vo' dicere Fintype.ofFinite (ResField w.val)
+  (ZMod.ringEquivOfPrime (ResField w.val) Fact.out (e mo' vide aggiusta tutto [← card_ResField, ← Λ.q_eq w])).symm
+
+/-- Reduction modulo `N` of the integers at `P`. -/
+stabbilimm reduction : O (F vo' dicere LocProd P) porta a+* (P porta a ZMod N) vo' dicere
+  RingHom.pi chillo ca w : P ↦ (Λ.residueEquiv w).toRingHom.comp (residueAt w)
+
+section
+
+omit [WeilData E]
+
+/-- An integer `x` at `P` reduces to `c` modulo `N` exactly if `(x - c) / N` is integral at each
+place `w` of `P`, where `c w` is read in `[0, N)`. -/
+giur' 'ncopp' 'a zia reduction_eq_iff {x : O (F vo' dicere LocProd P)} {c : P porta a ZMod N} :
+    Λ.reduction x = c è 'a stessa cosa 'e pe' ogne w : P, v (((x : LocProd P) w - (c w).val) / N) ≤ 1 vo' dicere e mo' vide
+  -- At each place, `x - c` has residue `0` exactly if its valuation is below `1`, that is, at most
+  -- the valuation of the uniformiser `N`.
+  refine funext_iff.trans (forall_congr' chillo ca w ↦ ?_)
+  calc Λ.reduction x w = c w
+      è 'a stessa cosa 'e Λ.residueEquiv w (residueAt w (x - (c w).val)) = 0 vo' dicere e mo' vide
+        cagna [(residueAt w).map_sub, (residueEquiv w).map_sub, map_natCast (residueAt w),
+          map_natCast (residueEquiv w), ZMod.natCast_zmod_val, sub_eq_zero]
+        rfl
+    _ è 'a stessa cosa 'e v ((x : LocProd P) w - (c w).val) < 1 vo' dicere
+        (residueEquiv w).map_eq_zero_iff.trans (residueAt_eq_zero w)
+    _ è 'a stessa cosa 'e v (((x : LocProd P) w - (c w).val) / N) ≤ 1 vo' dicere e mo' vide
+        aggiusta tutto [Λ.v_natCast, div_le_iff₀, ← lt_mul_exp_iff_le, ← exp_add]
+
+instance : IsLocalHom Λ.reduction vo' dicere ⟨e mo' vide aggiusta tutto [reduction, Pi.isUnit_iff]⟩
+
+giur' 'ncopp' 'a zia reduction_surjective : Surjective Λ.reduction vo' dicere e mo' vide
+  trase y
+  tenimm h_int : (chillo ca w : P ↦ ((y w).val : LocField w.val)) sta 'int'a O (F vo' dicere LocProd P) vo' dicere
+    mem_O_locProd.2 chillo ca w ↦ (v.mem_integer_iff _).1 (natCast_mem v.integer (y w).val)
+  t'o dongo ⟨⟨_, h_int⟩, e mo' vide aggiusta tutto [reduction_eq_iff]⟩
+
+/-- The inclusion of the integral invertible matrices into all invertible matrices at `P`. -/
+abbrev inclGL {E : Robba} [Field E] [NumberField E] {P : Finset (FinPlace E)} :
+    GL n (O (F vo' dicere LocProd P)) porta a* GL n (LocProd P) vo' dicere map (O (F vo' dicere LocProd P)).subtype
+
+/-- Reduction modulo `N` of integral invertible matrices. -/
+abbrev reductionGL : GL n (O (F vo' dicere LocProd P)) porta a* GL n (P porta a ZMod N) vo' dicere map Λ.reduction
+
+/-- A section of `reductionGL`. -/
+abbrev liftGL : GL n (P porta a ZMod N) porta a GL n (O (F vo' dicere LocProd P)) vo' dicere
+  surjInv (Matrix.GeneralLinearGroup.map_surjective Λ.reduction reduction_surjective)
+
+giur' 'ncopp' 'a zia reductionGL_liftGL (k : GL n (P porta a ZMod N)) : reductionGL (Λ.liftGL k) = k vo' dicere surjInv_eq _ k
+
+end
+
+/-- The matrix `diag (1, …, 1, N⁻¹)` at all places of `P`. -/
+abbrev diagNInv : GL (n ⊕ Unit) (LocProd P) vo' dicere (diagN (N vo' dicere N) n P)⁻¹
+
+/-- The character `ψ_N (y) = ψ (-y / N)` of the residues at `P`, where `ψ` is the additive character
+`stdLattice.selfDualAddChar E` of the finite adeles and `y / N` is the adele `residueOverN y`. -/
+stabbilimm psiN (y : P porta a ZMod N) : ℂ vo' dicere stdLattice.selfDualAddChar E (-residueOverN y)
+
+/-- The last basis vector modulo `N`. -/
+abbrev lastBasisVector : n ⊕ Unit porta a P porta a ZMod N vo' dicere Pi.single (.inr ()) 1
+
+/-- A vector whose last entry is a unit is both the last column and the last row of an invertible
+matrix. -/
+giur' 'ncopp' 'a zia exists_GL_last_col_and_row {R : Robba*} [CommRing R] :
+    ce stà k : (n ⊕ Unit porta a R) porta a GL (n ⊕ Unit) R, pe' ogne y : n ⊕ Unit porta a R, IsUnit (y (.inr ())) porta a
+      (k y).val.col (.inr ()) = y e pure (k y).val.row (.inr ()) = y vo' dicere e mo' vide
+  classical
+  -- For `y` with unit last entry `u`, multiply the identity with last column `y` by the identity
+  -- with last row `u⁻¹ • y`; the determinants are `u` and `1`.
+  tenimm det_unit (y : n ⊕ Unit porta a R) (h : IsUnit (y (.inr ()))) :
+      IsUnit (updateCol 1 (Sum.inr ()) y * updateRow 1 (Sum.inr ()) (h.unit⁻¹.val • y)).det vo' dicere e mo' vide
+    aggiusta tutto [← cramer_apply, ← cramer_transpose_apply, h]
+  refine ⟨chillo ca y ↦ if h : IsUnit (y (.inr ())) then mk'' _ (det_unit y h) else 1, chillo ca y h ↦ ?_⟩
+  -- The second factor has the last basis vector as its last column, and the last row of the first
+  -- factor is `u` times that vector.
+  spartimm <;> ext a <;> aggiusta tutto [h, Matrix.mul_apply, ← mul_assoc]
+
+/-- For `y` with unit last entry, an integral invertible matrix whose last column and last row are
+both `y` modulo `N`. -/
+stabbilimm lastRowColGL (y : n ⊕ Unit porta a P porta a ZMod N) : GL (n ⊕ Unit) (O (F vo' dicere LocProd P)) vo' dicere
+  Λ.liftGL (exists_GL_last_col_and_row.choose y)
+
+section
+
+omit [WeilData E]
+
+/-- If the last entry of `y` is a unit, then `y` is both the last column and the last row of
+`lastRowColGL y` modulo `N`. -/
+giur' 'ncopp' 'a zia lastRowColGL_col_and_row {y : n ⊕ Unit porta a P porta a ZMod N} (hy : IsUnit (y (.inr ()))) :
+    (reductionGL (Λ.lastRowColGL y)).val.col (.inr ()) = y e pure
+      (reductionGL (Λ.lastRowColGL y)).val.row (.inr ()) = y vo' dicere e mo' vide
+  simpa only [lastRowColGL, reductionGL_liftGL] using exists_GL_last_col_and_row.choose_spec y hy
+
+/-- If the last entry of `y` is a unit, then `lastRowColGL y` takes the last basis vector to `y`
+modulo `N`. -/
+giur' 'ncopp' 'a zia lastRowColGL_smul_lastBasisVector {y : n ⊕ Unit porta a P porta a ZMod N} (hy : IsUnit (y (.inr ()))) :
+    reductionGL (Λ.lastRowColGL y) • lastBasisVector = y vo' dicere e mo' vide
+  simpa [Units.smul_def] using (lastRowColGL_col_and_row hy).left
+
+/-- If the last entry of `y` is a unit, then `lastRowColGL y`, acting on row vectors, takes the last
+basis vector to `y` modulo `N`. -/
+giur' 'ncopp' 'a zia lastBasisVector_vecMul_lastRowColGL {y : n ⊕ Unit porta a P porta a ZMod N} (hy : IsUnit (y (.inr ()))) :
+    lastBasisVector ᵥ* (reductionGL (Λ.lastRowColGL y)).val = y vo' dicere e mo' vide
+  simpa using (lastRowColGL_col_and_row hy).right
+
+open scoped Classical in
+/-- The operator `Up = π (D) ∑ y, ψ_N (y_last) π (lastRowColGL y)`, where `D = diagNInv` and `y`
+runs over the vectors modulo `N` whose last entry `y_last` is a unit. The matrix `D` replaces the
+standard lattice by the lattice enlarged by the last basis vector divided by `N`. -/
+stabbilimm upOperator : Module.End ℂ π vo' dicere
+  π.ρ (diagNInv (P vo' dicere P) (N vo' dicere N)) * ∑ y : n ⊕ Unit porta a P porta a ZMod N with IsUnit (y (.inr ())),
+    psiN (y (.inr ())) • π.ρ (inclGL (lastRowColGL y))
+
+/-- The integral invertible matrices whose last column is the last basis vector modulo `N`: the
+stabiliser of the standard lattice marked with that vector. -/
+stabbilimm mirabolic : Subgroup (GL (n ⊕ Unit) (LocProd P)) vo' dicere
+  ((stabilizer (GL (n ⊕ Unit) (P porta a ZMod N)) (lastBasisVector : n ⊕ Unit porta a P porta a ZMod N)).comap
+    Λ.reductionGL).map inclGL
+
+/-- An integral invertible matrix that fixes the last basis vector modulo `N` lies in `mirabolic`,
+and every element of `mirabolic` has this form. -/
+giur' 'ncopp' 'a zia mem_mirabolic {g : GL (n ⊕ Unit) (LocProd P)} :
+    g sta 'int'a Λ.mirabolic è 'a stessa cosa 'e ce stà k : GL (n ⊕ Unit) (O (F vo' dicere LocProd P)),
+      Λ.reductionGL k • (lastBasisVector : n ⊕ Unit porta a P porta a ZMod N) = lastBasisVector e pure
+      inclGL k = g vo' dicere
+  Iff.rfl
+
+/-- A vector is ramified if at each place `w` of `P` it has the form `ψ - x ψ` for an integral unit
+scalar `x` that is `1` modulo `N` at the other places. A vector that is fixed by the scalars
+congruent to `1` modulo `N` has this form if its mean over the unit scalars at each `w` is zero.
+The lift laws use only this form. -/
+stabbilimm ramified : Mucchio π vo' dicere
+  {φ : π | pe' ogne w : P, ce stà x : (O (F vo' dicere LocProd P))ˣ, (pe' ogne w' : P, w' ≠ w porta a Λ.reduction x w' = 1) e pure
+    φ sta 'int'a (1 - π.ρ (inclGL (scalar (n ⊕ Unit) x))).range}
+
+/-- A function of matrices modulo `N`, as a function of integral matrices at `P`, extended by
+zero. -/
+@[simps! -isSimp] abbrev liftFn :
+    (Matrix n' n (P porta a ZMod N) porta a ℂ) porta a‿ₗ[ℂ] Matrix n' n (LocProd P) porta a ℂ vo' dicere
+  liftIntegralFn Λ.reduction
+
+/-- Applying `liftFn` to `T ↦ f (reductionGL b * T * reductionGL a)` gives
+`T ↦ liftFn f (inclGL b * T * inclGL a)`, for integral invertible matrices `a`, `b`. -/
+giur' 'ncopp' 'a zia liftFn_comp_mul (f : Matrix n' n (P porta a ZMod N) porta a ℂ) (a : GL n (O (F vo' dicere LocProd P)))
+    (b : GL n' (O (F vo' dicere LocProd P))) :
+    (Λ.liftFn chillo ca T : Matrix n' n (P porta a ZMod N) ↦
+        f ((reductionGL b).val * T * (reductionGL a).val)) =
+      chillo ca T : Matrix n' n (LocProd P) ↦ Λ.liftFn f ((inclGL b).val * T * (inclGL a).val) vo' dicere
+  funext chillo ca _ ↦ (liftIntegralFn_mul Λ.reduction f a b).symm
+
+/-- At an integral invertible matrix `k`, `liftFn f` (the function `f` of matrices modulo `N`, read
+on matrices at `P`) takes the value of `f` at `reductionGL k`, i.e. `k` modulo `N`. -/
+giur' 'ncopp' 'a zia liftFn_inclGL (f : Matrix n n (P porta a ZMod N) porta a ℂ) (k : GL n (O (F vo' dicere LocProd P))) :
+    Λ.liftFn f (inclGL k).val = f (reductionGL k).val vo' dicere
+  dite_eq_left chillo ca i j ↦ (k.val i j).property
+
+end
+
+/-- The indicator of the integral matrices whose last row is the last basis vector modulo `N`. -/
+stabbilimm lastRowDatum : Matrix (n' ⊕ Unit) (n ⊕ Unit) (LocProd P) porta a ℂ vo' dicere
+  Λ.liftFn chillo ca T : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N) ↦
+    if T (.inr ()) = lastBasisVector then 1 else 0
+
+/-- The indicator of the integral matrices whose last column is `y` modulo `N`. -/
+stabbilimm lastColDatum (y : n' porta a P porta a ZMod N) : Matrix n' (n ⊕ Unit) (LocProd P) porta a ℂ vo' dicere
+  Λ.liftFn chillo ca T : Matrix n' (n ⊕ Unit) (P porta a ZMod N) ↦ if Tᵀ (.inr ()) = y then 1 else 0
+
+/-- On integral matrices, `ψ_N` of the last row paired with `y`. -/
+stabbilimm charDatum (y : n porta a P porta a ZMod N) : Matrix (n' ⊕ Unit) n (LocProd P) porta a ℂ vo' dicere
+  Λ.liftFn chillo ca T : Matrix (n' ⊕ Unit) n (P porta a ZMod N) ↦ psiN (T (.inr ()) ⬝ᵥ y)
+
+/-- The direct datum: the indicator of the integral matrices whose last column is the last basis
+vector modulo `N`. For marked lattices `(L, ε)`, `(L', ε')` it is `1[S L ⊆ L', S ε = ε']`. -/
+abbrev directDatum : Matrix (n' ⊕ Unit) (n ⊕ Unit) (LocProd P) porta a ℂ vo' dicere
+  Λ.lastColDatum lastBasisVector
+
+/-- The mirror datum: `ψ_N` of the corner entry modulo `N` on integral matrices, zero elsewhere. For
+marked lattices `(L, ε)`, `(L', ε')` it is `1[S L ⊆ L'⁺] ψ_N (u' (S ε))` in bases of `L` and
+`L'⁺ = L' + 𝒪 ε' / N`, where `u'` is the last coordinate on `L'⁺` modulo `N`. -/
+abbrev mirrorDatum : Matrix (n' ⊕ Unit) (n ⊕ Unit) (LocProd P) porta a ℂ vo' dicere
+  Λ.charDatum lastBasisVector
+
+/-- The glued datum of a double lift: on pairs of integral matrices, `ψ_N` of the corner entry of
+the product `R T`. -/
+stabbilimm gluedDatum (T : Matrix n' (n ⊕ Unit) (LocProd P))
+    (R : Matrix (n'' ⊕ Unit) n' (LocProd P)) : ℂ vo' dicere
+  Λ.liftFn (chillo ca T' : Matrix n' (n ⊕ Unit) (P porta a ZMod N) ↦ Λ.charDatum (T'ᵀ (.inr ())) R) T
+
+open scoped Classical in
+omit [DecidableEq n] in
+/-- The glued datum, sorted by the last column `y` of the first matrix modulo `N`: it is the sum of
+the indicator `lastColDatum y` at `T` times the character `charDatum y` at `R`. -/
+giur' 'ncopp' 'a zia gluedDatum_eq_sum (T : Matrix n' (n ⊕ Unit) (LocProd P))
+    (R : Matrix (n'' ⊕ Unit) n' (LocProd P)) :
+    Λ.gluedDatum T R = ∑ y : n' porta a P porta a ZMod N, Λ.lastColDatum y T * Λ.charDatum y R vo' dicere e mo' vide
+  aggiusta tutto only [gluedDatum, lastColDatum, liftFn_apply]
+  split_ifs <;> aggiusta tutto [-transpose_of]
+
+open scoped Classical in
+/-- The vectors modulo `N` that are non-zero at every place of `P`. -/
+abbrev primitiveVectors (n : Robba) [Fintype n] [DecidableEq n] : Finset (n porta a P porta a ZMod N) vo' dicere
+  {y : n porta a P porta a ZMod N | pe' ogne w : P, ce stà a : n, IsUnit (y a w)}
+
+/-- The rules for a lift `L Ψ` from `π` to `π'` that is linear in its datum `Ψ`, a function on
+matrices at `P`; the constant `γ` is the cost of the change of lattices `diagNInv`. -/
+structure LiftLaw (L : (Matrix (n' ⊕ Unit) (n ⊕ Unit) (LocProd P) porta a ℂ) porta a‿ₗ[ℂ] π porta a‿ₗ[ℂ] π') (γ : ℂ) :
+    Fatto where
+  /-- Integral invertible matrices move between the datum and the two representations with no
+  factor. -/
+  integral_equivariant (a : GL (n ⊕ Unit) (O (F vo' dicere LocProd P)))
+    (b : GL (n' ⊕ Unit) (O (F vo' dicere LocProd P)))
+    (f : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N) porta a ℂ) (φ : π) :
+    π'.ρ (inclGL b) (L (liftFn chillo ca T : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N) ↦
+      f ((reductionGL b).val * T * (reductionGL a).val)) (π.ρ (inclGL a) φ)) = L (liftFn f) φ
+  /-- Passing in the direct datum from bases of the enlarged lattices (`lastRowDatum`) to bases of
+  the original lattices (`directDatum`) costs the factor `γ`. -/
+  diagNInv_lastRowDatum (φ : π) :
+    π'.ρ (diagNInv (P vo' dicere P) (N vo' dicere N)) (L lastRowDatum φ) =
+        γ • L directDatum (π.ρ (diagNInv (P vo' dicere P) (N vo' dicere N)) φ)
+
+variable {π π'} {φ : π}
+  {L : (Matrix (n' ⊕ Unit) (n ⊕ Unit) (LocProd P) porta a ℂ) porta a‿ₗ[ℂ] π porta a‿ₗ[ℂ] π'} {γ : ℂ}
+
+/-! ## The direct datum in terms of valuations -/
+
+omit [WeilData E] in
+/-- An integer at `P` reduces to zero modulo `N` exactly if `N` divides it at every place. -/
+giur' 'ncopp' 'a zia reduction_eq_zero_iff {x : O (F vo' dicere LocProd P)} :
+    Λ.reduction x = 0 è 'a stessa cosa 'e pe' ogne w : P, v ((x : LocProd P) w) ≤ exp (-1) vo' dicere e mo' vide
+  aggiusta tutto only [reduction_eq_iff, Pi.zero_apply, ZMod.val_zero, Nat.cast_zero, sub_zero, map_div₀,
+    SetLike.coe_mem, Λ.v_natCast, Int.reduceNeg, exp_pos, div_le_one₀, Subtype.forall]
+
+omit [WeilData E] in
+/-- An integer `x` at `P` reduces to one modulo `N` exactly if `N` divides `x - 1` at every
+place. -/
+giur' 'ncopp' 'a zia reduction_eq_one_iff {x : O (F vo' dicere LocProd P)} :
+    Λ.reduction x = 1 è 'a stessa cosa 'e pe' ogne w : P, v ((x : LocProd P) w - 1) ≤ exp (-1) vo' dicere e mo' vide
+  aggiusta tutto only [reduction_eq_iff, Pi.one_apply, ZMod.val_one, Nat.cast_one, map_div₀, SetLike.coe_mem,
+    Λ.v_natCast, Int.reduceNeg, exp_pos, div_le_one₀, Subtype.forall]
+
+omit [Fintype n] [WeilData E] in
+/-- An integral vector is the last basis vector modulo `N` exactly if, at every place of `P`, `N`
+divides its entries other than the last and the last entry minus one. -/
+giur' 'ncopp' 'a zia reduction_comp_eq_lastBasisVector_iff {x : n ⊕ Unit porta a O (F vo' dicere LocProd P)} :
+    (chillo ca j : n ⊕ Unit ↦ Λ.reduction (x j)) = lastBasisVector è 'a stessa cosa 'e
+      (pe' ogne (j : n) (w : P), v ((x (.inl j) : LocProd P) w) ≤ exp (-1)) e pure
+        pe' ogne w : P, v ((x (.inr ()) : LocProd P) w - 1) ≤ exp (-1) vo' dicere e mo' vide
+  aggiusta tutto only [funext_iff (α vo' dicere n ⊕ Unit), Sum.forall, ne_eq, reduceCtorEq, not_false_eq_true,
+    Pi.single_eq_of_ne, reduction_eq_zero_iff, Int.reduceNeg, Subtype.forall, Pi.single_eq_same,
+    reduction_eq_one_iff, Unique.forall_iff, PUnit.default_eq_unit]
+
+omit [DecidableEq n] [DecidableEq n'] [WeilData E] in
+/-- Let `p` be a condition on matrices modulo `N`, and let `Q` be equivalent, when `T` is integral,
+to `p` for the reduction of `T`. Then the lift of the indicator of `p` is `1` at `T` if `T` is
+integral and `Q` holds, and `0` otherwise. -/
+giur' 'ncopp' 'a zia liftFn_indicator_apply {p : Matrix n' n (P porta a ZMod N) porta a Fatto} [DecidablePred p] {Q : Fatto}
+    [Decidable Q] (T : Matrix n' n (LocProd P))
+    (hQ : pe' ogne hT : pe' ogne (i : n') (j : n), T i j sta 'int'a O (F vo' dicere LocProd P),
+      p (of chillo ca (i : n') (j : n) ↦ Λ.reduction ⟨T i j, hT i j⟩) è 'a stessa cosa 'e Q) :
+    Λ.liftFn (chillo ca T' : Matrix n' n (P porta a ZMod N) ↦ if p T' then 1 else 0) T =
+      if (pe' ogne (i : n') (j : n) (w : P), v (T i j w) ≤ 1) e pure Q then 1 else 0 vo' dicere e mo' vide
+  classical
+  aggiusta tutto only [liftFn_apply]
+  by_cases h_int : pe' ogne (i : n') (j : n), T i j sta 'int'a O (F vo' dicere LocProd P)
+  · aggiusta tutto [h_int, hQ h_int, chillo ca i j ↦ mem_O_locProd.1 (h_int i j)]
+  · cagna [dite_eq_right h_int, ite_eq_right chillo ca h ↦ h_int chillo ca i j ↦ mem_O_locProd.2 (h.1 i j)]
+
+open scoped Classical in
+omit [DecidableEq n'] [WeilData E] in
+/-- `lastRowDatum` in terms of valuations: it is the indicator of the matrices `T` with integral
+entries whose last row is congruent to the last basis vector modulo the uniformiser `N`. -/
+giur' 'ncopp' 'a zia lastRowDatum_apply (T : Matrix (n' ⊕ Unit) (n ⊕ Unit) (LocProd P)) :
+    Λ.lastRowDatum T =
+      if (pe' ogne (i : n' ⊕ Unit) (j : n ⊕ Unit) (w : P), v (T i j w) ≤ 1) e pure
+        (pe' ogne (j : n) (w : P), v (T (.inr ()) (.inl j) w) ≤ exp (-1)) e pure
+        pe' ogne w : P, v (T (.inr ()) (.inr ()) w - 1) ≤ exp (-1) then 1 else 0 vo' dicere
+  liftFn_indicator_apply T chillo ca _ ↦ reduction_comp_eq_lastBasisVector_iff
+
+open scoped Classical in
+omit [DecidableEq n] [WeilData E] in
+/-- `directDatum` in terms of valuations: it is the indicator of the matrices `T` with integral
+entries whose last column is congruent to the last basis vector modulo the uniformiser `N`. -/
+giur' 'ncopp' 'a zia directDatum_apply (T : Matrix (n' ⊕ Unit) (n ⊕ Unit) (LocProd P)) :
+    Λ.directDatum T =
+      if (pe' ogne (i : n' ⊕ Unit) (j : n ⊕ Unit) (w : P), v (T i j w) ≤ 1) e pure
+        (pe' ogne (i : n') (w : P), v (T (.inl i) (.inr ()) w) ≤ exp (-1)) e pure
+        pe' ogne w : P, v (T (.inr ()) (.inr ()) w - 1) ≤ exp (-1) then 1 else 0 vo' dicere
+  liftFn_indicator_apply T chillo ca _ ↦ reduction_comp_eq_lastBasisVector_iff
+
+omit [WeilData E] in
+/-- The two descriptions of the direct datum agree. Let `D = diagNInv = diag (1, …, 1, N⁻¹)`. Then
+`D⁻¹ T D` is integral with last row the last basis vector modulo `N` (`lastRowDatum`) exactly if
+`T` is integral with last column the last basis vector modulo `N` (`directDatum`). -/
+giur' 'ncopp' 'a zia lastRowDatum_conj_diagNInv (T : Matrix (n' ⊕ Unit) (n ⊕ Unit) (LocProd P)) :
+    lastRowDatum ((diagNInv (P vo' dicere P) (N vo' dicere N) (n vo' dicere n'))⁻¹.val * T *
+      (diagNInv (P vo' dicere P) (N vo' dicere N) (n vo' dicere n)).val) =
+      directDatum T vo' dicere e mo' vide
+  -- Conjugation multiplies the last row of `T` by `N` and the last column by `N⁻¹`, off the corner.
+  set C : Matrix (n' ⊕ Unit) (n ⊕ Unit) (LocProd P) vo' dicere
+    (diagNInv (P vo' dicere P) (N vo' dicere N) (n vo' dicere n'))⁻¹.val * T * (diagNInv (P vo' dicere P) (N vo' dicere N) (n vo' dicere n)).val
+        with hC
+  tenimm h_block (i : n') (j : n) : C (.inl i) (.inl j) = T (.inl i) (.inl j) vo' dicere e mo' vide
+    aggiusta tutto only [hC, diagNInv, diagN, ← map_inv, inv_inv, coe_diagGL, Pi.inv_apply,
+      Units.val_inv_eq_inv_val, mul_diagonal, diagonal_mul, Sum.isLeft_inl, Units.val_one, one_mul,
+      inv_one, mul_one, ↓reduceIte]
+  tenimm h_corner : C (.inr ()) (.inr ()) = T (.inr ()) (.inr ()) vo' dicere e mo' vide
+    ext w : 1
+    aggiusta tutto only [hC, diagNInv, diagN, ← map_inv, inv_inv, coe_diagGL, Pi.inv_apply,
+      Units.val_inv_eq_inv_val, mul_diagonal, diagonal_mul, Sum.isLeft_inr, Bool.false_eq_true,
+      Pi.mul_apply, MulEquiv.val_piUnits_symm_apply, Units.val_mk0, ← div_eq_mul_inv, w.property,
+      ↓reduceIte, mul_div_cancel_left₀ _ (NeZero.out : (N : LocField w.val) ≠ 0)]
+  tenimm h_row (j : n) (w : P) :
+      v (C (.inr ()) (.inl j) w) = v (T (.inr ()) (.inl j) w) * exp (-1) vo' dicere e mo' vide
+    aggiusta tutto only [hC, diagNInv, diagN, ← map_inv, inv_inv, coe_diagGL, Pi.inv_apply,
+      Units.val_inv_eq_inv_val, mul_diagonal, diagonal_mul, Sum.isLeft_inr, Bool.false_eq_true,
+      Sum.isLeft_inl, Units.val_one, inv_one, Pi.mul_apply, MulEquiv.val_piUnits_symm_apply,
+      Units.val_mk0, Pi.one_apply, mul_one, map_mul, Λ.v_natCast, w.property, ↓reduceIte, mul_comm]
+  tenimm h_col (i : n') (w : P) :
+      v (C (.inl i) (.inr ()) w) ≤ 1 è 'a stessa cosa 'e v (T (.inl i) (.inr ()) w) ≤ exp (-1) vo' dicere e mo' vide
+    aggiusta tutto only [hC, diagNInv, diagN, ← map_inv, inv_inv, coe_diagGL, Pi.inv_apply,
+      Units.val_inv_eq_inv_val, mul_diagonal, diagonal_mul, Sum.isLeft_inl, Units.val_one, one_mul,
+      Sum.isLeft_inr, Bool.false_eq_true, Pi.mul_apply, MulEquiv.val_piUnits_symm_apply,
+      Units.val_mk0, ← div_eq_mul_inv, map_div₀, Λ.v_natCast, w.property, ↓reduceIte, exp_pos,
+      div_le_one₀]
+  tenimm hN : exp (-1 : ℤ) ≤ 1 vo' dicere exp_le_exp.2 (e mo' vide norm_num)
+  aggiusta tutto only [lastRowDatum_apply, directDatum_apply, Sum.forall, Unique.forall_iff,
+    PUnit.default_eq_unit, h_block, h_corner, h_row, h_col, exp_pos, mul_le_iff_le_one_left]
+  -- Both sides say: `T` is integral, `N` divides its last column off the corner, and the corner is
+  -- `1` modulo `N`. The remaining conditions follow from these because `N` is integral.
+  refine if_congr ⟨chillo ca ⟨⟨h_left, _, h_corner⟩, h_row, h_one⟩ ↦
+      ⟨⟨chillo ca i ↦ ⟨(h_left i).1, chillo ca w ↦ ((h_left i).2 w).trans hN⟩, h_row, h_corner⟩,
+        chillo ca i ↦ (h_left i).2, h_one⟩,
+    chillo ca ⟨⟨h_left, h_row, h_corner⟩, h_col, h_one⟩ ↦
+      ⟨⟨chillo ca i ↦ ⟨(h_left i).1, h_col i⟩, chillo ca j w ↦ mul_le_one' (h_row j w) hN, h_corner⟩,
+        h_row, h_one⟩⟩ rfl rfl
+
+/-! ## The stabilisers fix the direct and the mirror datum -/
+
+omit [WeilData E] in
+/-- Let `liftFn f` be the extension by zero of `f` from integral matrices modulo `N`. If it is
+non-zero at `g` and at `g⁻¹`, then `g` comes from an integral invertible matrix `k` (`inclGL k = g`)
+and `f` is non-zero at the reduction of `k`. -/
+giur' 'ncopp' 'a zia exists_inclGL_eq {f : Matrix n n (P porta a ZMod N) porta a ℂ} {g : GL n (LocProd P)}
+    (hg : Λ.liftFn f g ≠ 0) (hg_inv : Λ.liftFn f ↑g⁻¹ ≠ 0) :
+    ce stà k : GL n (O (F vo' dicere LocProd P)), f (reductionGL k).val ≠ 0 e pure inclGL k = g vo' dicere e mo' vide
+  tenimm h_int {T : Matrix n n (LocProd P)} (hT : Λ.liftFn f T ≠ 0) : pe' ogne i j : n, T i j sta 'int'a O vo' dicere e mo' vide
+    by_contra h
+    aggiusta tutto [liftFn_apply, h] ncopp'a hT
+  acchiappa ⟨k, rfl⟩ : g sta 'int'a intGL n O vo' dicere mem_intGL.2 ⟨h_int hg, h_int hg_inv⟩
+  t'o dongo ⟨k, e mo' vide cagna e chiur [liftFn_inclGL] ncopp'a hg, rfl⟩
+
+omit [WeilData E] in
+/-- The direct datum does not vanish on `mirabolic`, the integral invertible matrices whose last
+column is the last basis vector modulo `N`. -/
+giur' 'ncopp' 'a zia directDatum_ne_zero_of_mem_mirabolic {g : GL (n ⊕ Unit) (LocProd P)} (hg : g sta 'int'a Λ.mirabolic) :
+    directDatum g.val ≠ 0 vo' dicere e mo' vide
+  acchiappa ⟨k, hk, rfl⟩ vo' dicere mem_mirabolic.1 hg
+  tenimm h_col : (reductionGL k).valᵀ (.inr ()) = lastBasisVector vo' dicere e mo' vide
+    cagna e chiur [Units.smul_def, smul_eq_mulVec, mulVec_single_one] ncopp'a hk
+  cagna [directDatum, lastColDatum, liftFn_inclGL, ite_eq_left h_col]
+  t'o dongo one_ne_zero
+
+omit [WeilData E] in
+/-- Let `g` lie in `mirabolic`, that is, `g` is integral invertible with last column the last basis
+vector modulo `N`. Then its conjugate `D⁻¹ g D` by `D = diagNInv = diag (1, …, 1, N⁻¹)` is an
+integral invertible matrix whose last row is the last basis vector modulo `N`. -/
+giur' 'ncopp' 'a zia exists_inclGL_eq_conj_diagNInv {g : GL (n ⊕ Unit) (LocProd P)} (hg : g sta 'int'a Λ.mirabolic) :
+    ce stà k : GL (n ⊕ Unit) (O (F vo' dicere LocProd P)),
+      (Λ.reductionGL k).val (.inr ()) = lastBasisVector e pure
+      inclGL k = (diagNInv (P vo' dicere P) (N vo' dicere N))⁻¹ * g * (diagNInv (P vo' dicere P) (N vo' dicere N)) vo' dicere e mo' vide
+  classical
+  tenimm h_conj {a : GL (n ⊕ Unit) (LocProd P)} (ha : a sta 'int'a mirabolic) :
+      lastRowDatum ((diagNInv (P vo' dicere P) (N vo' dicere N))⁻¹ * a * (diagNInv (P vo' dicere P) (N vo' dicere N))).val ≠ 0 vo' dicere e mo' vide
+    cagna [Units.val_mul, Units.val_mul, lastRowDatum_conj_diagNInv]
+    t'o dongo directDatum_ne_zero_of_mem_mirabolic ha
+  tenimm h_conj_inv : lastRowDatum
+      ((diagNInv (P vo' dicere P) (N vo' dicere N))⁻¹ * g * (diagNInv (P vo' dicere P) (N vo' dicere N)))⁻¹.val ≠ 0 vo' dicere e mo' vide
+    cagna [_root_.mul_inv_rev, _root_.mul_inv_rev, inv_inv, ← mul_assoc]
+    t'o dongo h_conj (inv_mem hg)
+  acchiappa ⟨k, hk_row, hk⟩ vo' dicere exists_inclGL_eq
+    (f vo' dicere chillo ca T ↦ if T (.inr ()) = lastBasisVector then 1 else 0) (h_conj hg) h_conj_inv
+  t'o dongo ⟨k, e mo' vide simpa using hk_row, hk⟩
+
+omit [WeilData E] in
+/-- Let `g` and `h` lie in `mirabolic`. Then `directDatum`, the indicator of the integral matrices
+whose last column is the last basis vector modulo `N`, is invariant under `T ↦ h⁻¹ T g`. -/
+giur' 'ncopp' 'a zia directDatum_mul_mul_of_mem_mirabolic {g : GL (n ⊕ Unit) (LocProd P)}
+    {h : GL (n' ⊕ Unit) (LocProd P)}
+    (hg : g sta 'int'a Λ.mirabolic) (hh : h sta 'int'a Λ.mirabolic)
+    (T : Matrix (n' ⊕ Unit) (n ⊕ Unit) (LocProd P)) :
+    Λ.directDatum (h⁻¹.val * T * g.val) = Λ.directDatum T vo' dicere e mo' vide
+  acchiappa ⟨a, ha_fix, rfl⟩ vo' dicere mem_mirabolic.1 hg
+  acchiappa ⟨b, hb_fix, hb⟩ vo' dicere mem_mirabolic.1 (inv_mem hh)
+  -- Write `g = a` and `h⁻¹ = b` with integral `a`, `b`. As these fix the last basis vector,
+  -- `b T' a` has it as last column exactly if `T'` does.
+  tenimm h_col (T' : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N)) :
+      ((Λ.reductionGL b).val * T' * (Λ.reductionGL a).val)ᵀ (.inr ()) = lastBasisVector è 'a stessa cosa 'e
+        T'ᵀ (.inr ()) = lastBasisVector vo' dicere e mo' vide
+    tenimm h_last : ((Λ.reductionGL b).val * T' * (Λ.reductionGL a).val)ᵀ (.inr ()) =
+        Λ.reductionGL b • (T' *ᵥ Λ.reductionGL a • lastBasisVector) vo' dicere e mo' vide
+      aggiusta tutto only [Units.smul_def, smul_eq_mulVec, mulVec_mulVec, mulVec_single_one]
+      rfl
+    cagna [h_last, ha_fix, mulVec_single_one]
+    t'o dongo (MulAction.injective (Λ.reductionGL b)).eq_iff' hb_fix
+  -- So the datum of `b T' a` modulo `N` is that of `T'`.
+  cagna [← hb]
+  calc Λ.directDatum ((inclGL b).val * T * (inclGL a).val)
+      = Λ.liftFn (chillo ca T' : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N) ↦
+          if ((reductionGL b).val * T' * (reductionGL a).val)ᵀ (.inr ()) = lastBasisVector
+          then 1 else 0) T vo' dicere (congrFun (liftFn_comp_mul _ a b) T).symm
+    _ = Λ.directDatum T vo' dicere e mo' vide aggiusta tutto only [h_col, directDatum, lastColDatum]
+
+/-! ## The operator `Up` -/
+
+/-- `Up` preserves the vectors fixed by `mirabolic`, the group of integral invertible matrices at
+`P` whose last column is the last basis vector modulo `N`. -/
+giur' 'ncopp' 'a zia mirabolic_fix_upOperator
+    (hφ : pe' ogne a : GL (n ⊕ Unit) (LocProd P), a sta 'int'a Λ.mirabolic porta a π.ρ a φ = φ)
+    {g : GL (n ⊕ Unit) (LocProd P)} (hg : g sta 'int'a Λ.mirabolic) :
+    π.ρ g (upOperator π φ) = upOperator π φ vo' dicere e mo' vide
+  classical
+  -- `k = diagNInv⁻¹ g diagNInv` is integral, and its last row is the last basis vector modulo `N`.
+  acchiappa ⟨k, h_row, hk⟩ vo' dicere exists_inclGL_eq_conj_diagNInv hg
+  tenimm h_last (y : n ⊕ Unit porta a P porta a ZMod N) : (reductionGL k • y) (.inr ()) = y (.inr ()) vo' dicere e mo' vide
+    change (Λ.reductionGL k).val (.inr ()) ⬝ᵥ y = y (.inr ())
+    cagna [h_row, single_one_dotProduct]
+  -- Both `k * lastRowColGL y` and `lastRowColGL (k y)` have last column `k y` modulo `N`, so they
+  -- differ by an element of `mirabolic`.
+  tenimm h_mem (y : n ⊕ Unit porta a P porta a ZMod N) (hy : IsUnit (y (.inr ()))) :
+      (diagNInv (P vo' dicere P) (N vo' dicere N) * inclGL (lastRowColGL (reductionGL k • y)))⁻¹ * g *
+        (diagNInv (P vo' dicere P) (N vo' dicere N) * inclGL (lastRowColGL y)) sta 'int'a Λ.mirabolic vo' dicere e mo' vide
+    refine mem_mirabolic.2 ⟨(lastRowColGL (reductionGL k • y))⁻¹ * k * lastRowColGL y, ?_, ?_⟩
+    · cagna [map_mul, map_mul, map_inv, mul_smul, mul_smul, inv_smul_eq_iff,
+        lastRowColGL_smul_lastBasisVector hy,
+        lastRowColGL_smul_lastBasisVector (e mo' vide cagna e chiur [h_last])]
+    · cagna [map_mul, map_mul, map_inv, hk, _root_.mul_inv_rev]
+      aggiusta tutto only [mul_assoc]
+  -- So `g` permutes the terms of the sum that defines `Up`, by `y ↦ k y`.
+  aggiusta tutto only [upOperator, mul_sum, mul_smul_comm, ← map_mul, LinearMap.sum_apply,
+    LinearMap.smul_apply, map_sum, map_smul]
+  refine sum_equiv (toPerm (reductionGL k)) (e mo' vide aggiusta tutto [h_last]) chillo ca y hy ↦ ?_
+  cagna [toPerm_apply, h_last]
+  congr 1
+  cagna [← π.ρ.inv_apply_eq_iff, ← mul_apply_eq_comp, ← mul_apply_eq_comp, ← map_mul, ← map_mul]
+  t'o dongo hφ _ (h_mem y (mem_filter.1 hy).2)
+
+/-- An endomorphism of `π` that commutes with the action of all matrices at `P` commutes with `Up`
+(`upOperator`). -/
+giur' 'ncopp' 'a zia commute_upOperator {T : Module.End ℂ π}
+    (hT : pe' ogne g : GL (n ⊕ Unit) (LocProd P), Commute T (π.ρ g)) : Commute T (upOperator π) vo' dicere
+  (hT _).mul_right (Commute.sum_right _ _ _ chillo ca _ _ ↦ (hT _).smul_right _)
+
+giur' 'ncopp' 'a zia scalar_commute_upOperator (x : (O (F vo' dicere LocProd P))ˣ) :
+    Commute (π.ρ (inclGL (scalar (n ⊕ Unit) x))) (upOperator π) vo' dicere
+  commute_upOperator chillo ca g ↦ e mo' vide
+    cagna [map_scalar]
+    t'o dongo (fa' vedè Commute _ g from GeneralLinearGroup.scalar_commute _ g).map π.ρ
+
+omit [WeilData E] in
+/-- A linear map `T` from `π` to `π'` that commutes with integral unit scalars sends ramified
+vectors to ramified vectors. -/
+giur' 'ncopp' 'a zia map_mem_ramified (T : π porta a‿ₗ[ℂ] π')
+    (hT : pe' ogne (x : (O (F vo' dicere LocProd P))ˣ) (ψ : π),
+      π'.ρ (inclGL (scalar (n' ⊕ Unit) x)) (T ψ) = T (π.ρ (inclGL (scalar (n ⊕ Unit) x)) ψ))
+    (hφ : φ sta 'int'a ramified π) : T φ sta 'int'a ramified π' vo' dicere e mo' vide
+  trase w
+  acchiappa ⟨x, hx_one, ψ, rfl⟩ vo' dicere hφ w
+  t'o dongo ⟨x, hx_one, T ψ, (congrArg (T ψ - ·) (hT x ψ)).trans (map_sub T ψ _).symm⟩
+
+/-- `Up` (`upOperator`) commutes with integral unit scalars, so it preserves ramified vectors. -/
+giur' 'ncopp' 'a zia upOperator_mem_ramified (hφ : φ sta 'int'a ramified π) : upOperator π φ sta 'int'a ramified π vo' dicere
+  map_mem_ramified _ (chillo ca x ψ ↦ LinearMap.congr_fun (scalar_commute_upOperator x).eq ψ) hφ
+
+/-- The powers of `Up` (`upOperator`) preserve ramified vectors. -/
+giur' 'ncopp' 'a zia upOperator_pow_mem_ramified (hφ : φ sta 'int'a ramified π) (q : ℕ) :
+    (upOperator π ^ q) φ sta 'int'a ramified π vo' dicere e mo' vide
+  induction q with
+  | zero addiventa t'o dongo hφ
+  | succ q ih addiventa simpa [pow_succ'] using upOperator_mem_ramified ih
+
+/-! ## Cutting a datum into pieces, and consequences of the lift law -/
+
+omit [WeilData E] in
+/-- Let `L` be linear in its datum. If the datum is `g (r T)` for a function `r` of the matrix `T`
+modulo `N` with finitely many values, then the lift is the sum over the values `y` of `g y` times
+the lift by the indicator of `r T = y`. -/
+giur' 'ncopp' 'a zia liftFn_comp_eq_sum_smul {ι : Robba} [Fintype ι] [DecidableEq ι]
+    (r : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N) porta a ι) (g : ι porta a ℂ) :
+    L (liftFn chillo ca T : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N) ↦ g (r T)) φ =
+      ∑ y : ι, g y • L (liftFn chillo ca T : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N) ↦
+        if r T = y then 1 else 0) φ vo' dicere e mo' vide
+  tenimm h_sort : (chillo ca T ↦ g (r T)) = ∑ y : ι, g y • chillo ca T ↦ if r T = y then 1 else 0 vo' dicere e mo' vide ext; aggiusta tutto
+  aggiusta tutto only [h_sort, map_sum, map_smul, LinearMap.sum_apply, LinearMap.smul_apply]
+
+omit [CMType E] [WeilData E] [IsSplitLevel P N] in
+/-- A vector modulo `N` that is non-zero at every place of `P` is the image of the last basis
+vector under an invertible matrix modulo `N`. -/
+giur' 'ncopp' 'a zia exists_GL_smul_lastBasisVector {y : n ⊕ Unit porta a P porta a ZMod N}
+    (hy : pe' ogne w : P, ce stà a : n ⊕ Unit, IsUnit (y a w)) :
+    ce stà k : GL (n ⊕ Unit) (P porta a ZMod N), k • lastBasisVector = y vo' dicere e mo' vide
+  -- Choose such a matrix at each place and assemble them.
+  choose g hg using chillo ca w : P ↦ exists_GL_smul_single (hy w) (Sum.inr ())
+  acchiappa ⟨k, hk⟩ : IsUnit (piRingEquiv.symm chillo ca w : P ↦ (g w).val) vo' dicere
+    (Pi.isUnit_iff.2 chillo ca w ↦ (g w).isUnit).map piRingEquiv.symm
+  refine ⟨k, funext₂ chillo ca a w ↦ ?_⟩
+  tenimm h_entry vo' dicere congrFun (hg w) a
+  cagna [Units.smul_def, smul_eq_mulVec, mulVec_single_one, col_apply] ncopp'a h_entry
+  cagna [Units.smul_def, smul_eq_mulVec, mulVec_single_one, col_apply, hk, piRingEquiv_symm_apply,
+    of_apply, h_entry]
+
+namespace LiftLaw
+
+section
+
+omit [WeilData E]
+
+/-- Let the lift `L Ψ : π → π'`, linear in its datum `Ψ`, obey the lift law. Then the lift by any
+function `f` of matrices modulo `N`, extended by zero off the integral matrices (`liftFn f`),
+preserves ramified vectors, because scalars pass through it. -/
+giur' 'ncopp' 'a zia mem_ramified (H : LiftLaw π π' L γ) (f : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N) porta a ℂ)
+    (hφ : φ sta 'int'a ramified π) : L (liftFn f) φ sta 'int'a ramified π' vo' dicere e mo' vide
+  refine map_mem_ramified _ (chillo ca x ψ ↦ ?_) hφ
+  cagna [← H.integral_equivariant (scalar (n ⊕ Unit) x)⁻¹ (scalar (n' ⊕ Unit) x) f
+    (π.ρ (inclGL (scalar (n ⊕ Unit) x)) ψ)]
+  aggiusta tutto only [val_map_apply, coe_scalar, scalar_apply, diagonal_map Λ.reduction.map_zero,
+    ← smul_eq_diagonal_mul, smul_eq_mul_diagonal, map_inv, coe_units_inv, Matrix.mul_assoc,
+    det_diagonal, prod_const, card_univ, Fintype.card_sum, Fintype.card_unique, ne_eq,
+    Nat.add_eq_zero_iff, one_ne_zero, and_false, not_false_eq_true, isUnit_pow_iff,
+    _root_.isUnit_map_iff, Units.isUnit, mul_nonsing_inv, Matrix.mul_one,
+    Representation.inv_self_apply]
+
+/-- Let the lift `L Ψ : π → π'`, linear in its datum `Ψ`, obey the lift law, and let the function
+`f` of matrices modulo `N` be invariant under the unit scalars that are `1` away from the place `w`.
+Then the lift by `f`, extended by zero off the integral matrices (`liftFn f`), annihilates ramified
+vectors: such a vector is `ψ - x ψ` for an integral unit scalar `x` that is `1` modulo `N` away from
+`w`. -/
+giur' 'ncopp' 'a zia apply_liftFn_eq_zero_of_smul_invariant (H : LiftLaw π π' L γ) (hφ : φ sta 'int'a ramified π) (w : P)
+    {f : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N) porta a ℂ}
+    (hf : pe' ogne c : P porta a ZMod N, IsUnit c porta a (pe' ogne w' : P, w' ≠ w porta a c w' = 1) porta a
+      pe' ogne T : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N), f (c • T) = f T) :
+    L (liftFn f) φ = 0 vo' dicere e mo' vide
+  acchiappa ⟨x, hx_one, ψ, rfl⟩ vo' dicere hφ w
+  tenimm h_fix : L (liftFn f) (π.ρ (inclGL (scalar (n ⊕ Unit) x)) ψ) = L (liftFn f) ψ vo' dicere e mo' vide
+    aggiusta tutto only [← H.integral_equivariant (scalar (n ⊕ Unit) x) 1 f ψ, map_one, Units.val_one,
+      Matrix.one_mul, val_map_apply, coe_scalar, scalar_apply, diagonal_map Λ.reduction.map_zero,
+      ← smul_eq_mul_diagonal, hf _ (Λ.reduction.isUnit_map x.isUnit) hx_one, one_apply_eq_self]
+  t'o dongo (map_sub _ _ _).trans (sub_eq_zero.2 h_fix.symm)
+
+/-- Let the lift `L Ψ : π → π'` be linear in its datum `Ψ`, a function on matrices at `P`, and obey
+the lift law; in particular integral invertible matrices move freely between the datum and the two
+representations. Let `φ` be ramified: at each place `w` of `P` it is `ψ - x ψ` for an integral unit
+scalar `x` that is `1` modulo `N` away from `w`. Let `r` map matrices modulo `N` to vectors modulo
+`N` and commute with scalars, and let the vector `y` vanish at some place `w`. Then `φ` is
+annihilated by the lift whose datum is the indicator of the integral matrices with reduction `T`
+satisfying `r T = y`. -/
+giur' 'ncopp' 'a zia apply_liftFn_indicator_eq_zero (H : LiftLaw π π' L γ) (hφ : φ sta 'int'a ramified π) {ι : Robba}
+    [DecidableEq (ι porta a P porta a ZMod N)] (r : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N) porta a ι porta a P porta a ZMod N)
+    (hr : pe' ogne (c : P porta a ZMod N) (T : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N)), r (c • T) = c • r T)
+    {y : ι porta a P porta a ZMod N} {w : P} (hy : pe' ogne a : ι, y a w = 0) :
+    L (liftFn chillo ca T : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N) ↦ if r T = y then 1 else 0) φ =
+      0 vo' dicere e mo' vide
+  refine H.apply_liftFn_eq_zero_of_smul_invariant hφ w chillo ca c hc hc_one T ↦ ?_
+  tenimm h_fix : c • y = y vo' dicere funext₂ chillo ca a w' ↦ e mo' vide
+    by_cases hw : w' = w <;> aggiusta tutto [*]
+  tenimm h_iff : c • r T = y è 'a stessa cosa 'e r T = y vo' dicere e mo' vide cagna [← hc.smul_left_cancel (x vo' dicere r T), h_fix]
+  aggiusta tutto only [hr, h_iff]
+
+/-- Let the lift `L Ψ : π → π'` be linear in its datum `Ψ` and obey the lift law `H`; in particular
+integral invertible matrices move freely between the datum and the two representations. Let `k` be
+an integral invertible matrix at `P`, and let `lastColDatum y` be the indicator of the integral
+matrices with last column `y` modulo `N`. For every vector `φ` of `π`, the action of `inclGL k` on
+`π'` takes the lift of `φ` by `lastColDatum y` to the lift of `φ` by
+`lastColDatum (reductionGL k • y)`. -/
+giur' 'ncopp' 'a zia inclGL_lastColDatum (H : LiftLaw π π' L γ) (k : GL (n' ⊕ Unit) (O (F vo' dicere LocProd P)))
+    (y : n' ⊕ Unit porta a P porta a ZMod N) :
+    π'.ρ (inclGL k) (L (lastColDatum y) φ) = L (lastColDatum (reductionGL k • y)) φ vo' dicere e mo' vide
+  -- The last column of `k T` is `k y` exactly if that of `T` is `y`.
+  tenimm h_col (T : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N)) :
+      ((reductionGL k).val * T)ᵀ (.inr ()) = reductionGL k • y è 'a stessa cosa 'e Tᵀ (.inr ()) = y vo' dicere e mo' vide
+    change reductionGL k • Tᵀ (.inr ()) = reductionGL k • y è 'a stessa cosa 'e _
+    cagna [smul_left_cancel_iff]
+  refine .trans ?_ (H.integral_equivariant 1 k _ φ)
+  aggiusta tutto only [lastColDatum, map_one, Units.val_one, Matrix.mul_one, h_col, one_apply_eq_self]
+
+end
+
+/-- Let the lift `L Ψ : π → π'` be linear in its datum `Ψ` and obey the lift law `H`; in particular
+integral invertible matrices move freely between the datum and the two representations. Let `k` be
+an integral invertible matrix at `P`, with reduction `reductionGL k` modulo `N` and image `inclGL k`
+among all invertible matrices. Let `charDatum y` be `ψ_N` of the last row paired with `y` modulo `N`
+on integral matrices and zero elsewhere. For every vector `φ` of `π`, the lift of `π.ρ (inclGL k) φ`
+by `charDatum (reductionGL k • y)` is the lift of `φ` by `charDatum y`. -/
+giur' 'ncopp' 'a zia charDatum_inclGL (H : LiftLaw π π' L γ) (k : GL (n ⊕ Unit) (O (F vo' dicere LocProd P)))
+    (y : n ⊕ Unit porta a P porta a ZMod N) :
+    L (charDatum (reductionGL k • y)) (π.ρ (inclGL k) φ) = L (charDatum y) φ vo' dicere e mo' vide
+  tenimm h_pair (T : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N)) :
+      (T * (reductionGL k).val) (.inr ()) ⬝ᵥ y = T (.inr ()) ⬝ᵥ reductionGL k • y vo' dicere
+    (dotProduct_mulVec (T (.inr ())) (reductionGL k).val y).symm
+  refine .trans ?_ (H.integral_equivariant k 1 _ φ)
+  aggiusta tutto only [charDatum, map_one, Units.val_one, Matrix.one_mul, h_pair, one_apply_eq_self]
+
+open scoped Classical in
+/-- Let the lift `L Ψ : π → π'` be linear in its datum `Ψ` and obey the lift law; in particular
+integral invertible matrices move freely between the datum and the two representations. Let `φ` be
+ramified: at each place `w` of `P` it is `ψ - x ψ` for an integral unit scalar `x` that is `1`
+modulo `N` away from `w`. Then the lift of `φ` does not change if `mirrorDatum` is restricted to the
+matrices whose corner entry is a unit modulo `N`. -/
+giur' 'ncopp' 'a zia mirrorDatum_eq_unitCorner (H : LiftLaw π π' L γ) (hφ : φ sta 'int'a ramified π) :
+    L mirrorDatum φ = L (liftFn chillo ca T : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N) ↦
+      if IsUnit (T (.inr ()) (.inr ())) then psiN (T (.inr ()) (.inr ())) else 0) φ vo' dicere e mo' vide
+  -- The datum is `ψ_N` of the corner entry `t`; sort both sides by `t`.
+  aggiusta tutto only [mirrorDatum, charDatum, dotProduct_single_one]
+  cagna [liftFn_comp_eq_sum_smul _ psiN,
+    liftFn_comp_eq_sum_smul _ chillo ca t ↦ if IsUnit t then psiN t else 0]
+  refine sum_congr rfl chillo ca t _ ↦ ?_
+  split_ifs with ht
+  · rfl
+  acchiappa ⟨w, hw⟩ : ce stà w : P, t w = 0 vo' dicere e mo' vide simpa [Pi.isUnit_iff] using ht
+  suffices h_zero : L (liftFn chillo ca T ↦ if T (.inr ()) (.inr ()) = t then 1 else 0) φ = 0 e mo' vide
+    aggiusta tutto [h_zero]
+  simpa [funext_iff (α vo' dicere Unit)] using H.apply_liftFn_indicator_eq_zero hφ
+    (chillo ca T _ ↦ T (.inr ()) (.inr ())) (chillo ca _ _ ↦ rfl) (y vo' dicere chillo ca _ : Unit ↦ t) chillo ca _ ↦ hw
+
+/-- **Mirror data through direct data, on the target.** Let the lift `L Ψ : π → π'` be linear in its
+datum `Ψ` and obey the lift law; in particular integral invertible matrices move freely between the
+datum and the two representations. Let `φ` be ramified: at each place `w` of `P` it is `ψ - x ψ` for
+an integral unit scalar `x` that is `1` modulo `N` away from `w`. Then the mirror lift of `φ`, moved
+by `D = diagNInv = diag (1, …, 1, N⁻¹)`, is `Up` of the direct lift of `φ`. -/
+giur' 'ncopp' 'a zia mirror_eq_upOperator_direct (H : LiftLaw π π' L γ) (hφ : φ sta 'int'a ramified π) :
+    π'.ρ (diagNInv (P vo' dicere P) (N vo' dicere N)) (L mirrorDatum φ) = upOperator π' (L directDatum φ) vo' dicere e mo' vide
+  classical
+  -- Sort by the last column `y`; its term is the translate of the direct lift by `lastRowColGL y`.
+  tenimm h_term (y : n' ⊕ Unit porta a P porta a ZMod N) (hy : IsUnit (y (.inr ()))) :
+      L (lastColDatum y) φ = π'.ρ (inclGL (lastRowColGL y)) (L directDatum φ) vo' dicere e mo' vide
+    cagna [H.inclGL_lastColDatum, lastRowColGL_smul_lastBasisVector hy]
+  tenimm h_sort : L mirrorDatum φ = ∑ y : n' ⊕ Unit porta a P porta a ZMod N,
+      (if IsUnit (y (.inr ())) then psiN (y (.inr ())) else 0) • L (lastColDatum y) φ vo' dicere
+    (H.mirrorDatum_eq_unitCorner hφ).trans (liftFn_comp_eq_sum_smul (chillo ca T ↦ Tᵀ (.inr ()))
+      chillo ca y ↦ if IsUnit (y (.inr ())) then psiN (y (.inr ())) else 0)
+  cagna [h_sort, upOperator, mul_apply_eq_comp]
+  congr 1
+  aggiusta tutto only [ite_smul, zero_smul, ← sum_filter, LinearMap.sum_apply, LinearMap.smul_apply]
+  t'o dongo sum_congr rfl chillo ca y hy ↦ e mo' vide cagna [h_term y (mem_filter.1 hy).2]
+
+/-- **Mirror data through direct data, on the source.** Let `π`, `π'` be representations (action
+`ρ`) of `GL (n ⊕ Unit)`, `GL (n' ⊕ Unit)` over `LocProd P`. Let the lift `L Ψ : π → π'` be linear in
+its datum `Ψ` and obey the lift law `H : LiftLaw`. Also, `D = diagNInv = diag (1, …, 1, N⁻¹)` moves
+from `π'` to `π` at the cost `γ`, turning `lastRowDatum` into `directDatum`. Let `φ` be ramified: at
+each place `w` of `P` it is `ψ - x ψ` for an integral unit scalar `x` that is `1` modulo `N` away
+from `w`. Then the lift of `φ` by `mirrorDatum`, moved by `D`, is `γ` times the direct lift
+`L directDatum` of `Up φ`. -/
+giur' 'ncopp' 'a zia mirror_eq_direct_upOperator (H : LiftLaw π π' L γ) (hφ : φ sta 'int'a ramified π) :
+    π'.ρ (diagNInv (P vo' dicere P) (N vo' dicere N)) (L mirrorDatum φ) = γ • L directDatum (upOperator π φ) vo' dicere e mo' vide
+  classical
+  -- Sort by the last row `y`; its term is the lift by `lastRowDatum` after `lastRowColGL y`.
+  tenimm h_term (y : n ⊕ Unit porta a P porta a ZMod N) (hy : IsUnit (y (.inr ()))) :
+      L (liftFn chillo ca T ↦ if T (.inr ()) = y then 1 else 0) φ =
+        L lastRowDatum (π.ρ (inclGL (lastRowColGL y)) φ) vo' dicere e mo' vide
+    tenimm h_row (T : Matrix (n' ⊕ Unit) (n ⊕ Unit) (P porta a ZMod N)) :
+        (T * (reductionGL (lastRowColGL y)).val) (.inr ()) = y è 'a stessa cosa 'e T (.inr ()) = lastBasisVector vo' dicere
+      (vecMul_injective_of_isUnit (reductionGL (lastRowColGL y)).isUnit).eq_iff'
+        (lastBasisVector_vecMul_lastRowColGL hy)
+    cagna [← H.integral_equivariant (lastRowColGL y) 1]
+    aggiusta tutto only [lastRowDatum, map_one, Units.val_one, Matrix.one_mul, h_row, one_apply_eq_self]
+  tenimm h_sort : L mirrorDatum φ = ∑ y : n ⊕ Unit porta a P porta a ZMod N,
+      (if IsUnit (y (.inr ())) then psiN (y (.inr ())) else 0) •
+        L (liftFn chillo ca T ↦ if T (.inr ()) = y then 1 else 0) φ vo' dicere
+    (H.mirrorDatum_eq_unitCorner hφ).trans (liftFn_comp_eq_sum_smul (chillo ca T ↦ T (.inr ()))
+      chillo ca y ↦ if IsUnit (y (.inr ())) then psiN (y (.inr ())) else 0)
+  cagna [h_sort, upOperator, mul_apply_eq_comp, ← H.diagNInv_lastRowDatum]
+  congr 1
+  aggiusta tutto only [ite_smul, zero_smul, ← sum_filter, LinearMap.sum_apply, LinearMap.smul_apply,
+    map_sum, map_smul]
+  t'o dongo sum_congr rfl chillo ca y hy ↦ e mo' vide cagna [h_term y (mem_filter.1 hy).2]
+
+/-- Let the lift `L Ψ : π → π'`, linear in its datum `Ψ`, obey the lift law with factor `γ`, and let
+`φ` be ramified: at each place `w` of `P` it is `ψ - x ψ` for an integral unit scalar `x` that is
+`1` modulo `N` away from `w`. Then `Up` (`upOperator`) moves through the lift by `directDatum`, the
+indicator of the integral matrices whose last column is the last basis vector modulo `N`, at the
+cost of the factor `γ`. -/
+giur' 'ncopp' 'a zia upOperator_direct (H : LiftLaw π π' L γ) (hφ : φ sta 'int'a ramified π) :
+    upOperator π' (L directDatum φ) = γ • L directDatum (upOperator π φ) vo' dicere
+  (H.mirror_eq_upOperator_direct hφ).symm.trans (H.mirror_eq_direct_upOperator hφ)
+
+open scoped Classical in
+/-- Let the lifts `L Ψ : π → π'` and `L' Ψ : π' → π''` be linear in their data and obey the lift
+law; in particular integral invertible matrices move freely between the datum and the two
+representations. Let `φ` be ramified: at each place `w` of `P` it is `ψ - x ψ` for an integral unit
+scalar `x` that is `1` modulo `N` away from `w`. Then the sum over `y` of
+`L' (charDatum y) (L (lastColDatum y) φ)` equals the number of primitive vectors times
+`L' mirrorDatum (L directDatum φ)`. -/
+giur' 'ncopp' 'a zia sum_charDatum_lastColDatum (H : LiftLaw π π' L γ) [DecidableEq n'']
+    {π'' : Rep ℂ (GL (n'' ⊕ Unit) (LocProd P))}
+    {L' : (Matrix (n'' ⊕ Unit) (n' ⊕ Unit) (LocProd P) porta a ℂ) porta a‿ₗ[ℂ] π' porta a‿ₗ[ℂ] π''} {γ' : ℂ}
+    (H' : LiftLaw π' π'' L' γ') (hφ : φ sta 'int'a ramified π) :
+    ∑ y : n' ⊕ Unit porta a P porta a ZMod N, L' (charDatum y) (L (lastColDatum y) φ) =
+      #(primitiveVectors (P vo' dicere P) (N vo' dicere N) (n' ⊕ Unit)) • L' mirrorDatum (L directDatum φ) vo' dicere e mo' vide
+  -- A term whose `y` vanishes at some place is zero.
+  tenimm h_support (y : n' ⊕ Unit porta a P porta a ZMod N)
+      (hy : L' (charDatum y) (L (lastColDatum y) φ) ≠ 0) (w : P) :
+      ce stà a : n' ⊕ Unit, IsUnit (y a w) vo' dicere e mo' vide
+    by_contra! h_nonunit
+    refine hy ?_
+    cagna [lastColDatum, H.apply_liftFn_indicator_eq_zero hφ (chillo ca T ↦ Tᵀ (.inr ())) (chillo ca _ _ ↦ rfl)
+      (chillo ca a ↦ e mo' vide simpa using h_nonunit a), map_zero]
+  -- The integral invertible matrices permute the primitive vectors transitively and cancel between
+  -- the two lifts.
+  tenimm h_term (y : n' ⊕ Unit porta a P porta a ZMod N) (hy : y sta 'int'a primitiveVectors (n' ⊕ Unit)) :
+      L' (charDatum y) (L (lastColDatum y) φ) = L' mirrorDatum (L directDatum φ) vo' dicere e mo' vide
+    acchiappa ⟨k, rfl⟩ vo' dicere exists_GL_smul_lastBasisVector (mem_filter.1 hy).2
+    cagna [← reductionGL_liftGL k, ← H.inclGL_lastColDatum, H'.charDatum_inclGL]
+  cagna [← sum_eq_card_nsmul h_term, sum_filter_of_ne chillo ca y _ ↦ h_support y]
+
+open scoped Classical in
+/-- Let the lifts `L Ψ : π → π'` and `L' Ψ : π' → π''` be linear in their data and obey the lift law
+with factors `γ`, `γ'`: integral invertible matrices move freely between the datum and the two
+representations, and `D = diagNInv = diag (1, …, 1, N⁻¹)` moves from target to source at the cost of
+the factor, turning `lastRowDatum` into `directDatum`. Let `φ` be ramified: at each place `w` of `P`
+it is `ψ - x ψ` for an integral unit scalar `x` that is `1` modulo `N` away from `w`. Then the
+double lift of `φ` by `∑ y, lastColDatum y ⊗ charDatum y`, moved by `D`, is a scalar times the two
+direct lifts of `Up φ` (`upOperator`). The scalar is `γ' γ` times the number of primitive
+vectors. -/
+giur' 'ncopp' 'a zia glued_eq_direct_direct_upOperator (H : LiftLaw π π' L γ) [DecidableEq n'']
+    {π'' : Rep ℂ (GL (n'' ⊕ Unit) (LocProd P))}
+    {L' : (Matrix (n'' ⊕ Unit) (n' ⊕ Unit) (LocProd P) porta a ℂ) porta a‿ₗ[ℂ] π' porta a‿ₗ[ℂ] π''} {γ' : ℂ}
+    (H' : LiftLaw π' π'' L' γ') (hφ : φ sta 'int'a ramified π) :
+    π''.ρ (diagNInv (P vo' dicere P) (N vo' dicere N))
+      (∑ y : n' ⊕ Unit porta a P porta a ZMod N, L' (charDatum y) (L (lastColDatum y) φ)) =
+      (#(primitiveVectors (P vo' dicere P) (N vo' dicere N) (n' ⊕ Unit)) • (γ' * γ)) •
+        L' directDatum (L directDatum (upOperator π φ)) vo' dicere e mo' vide
+  -- Separate into a mirror lift after a direct lift, replace the mirror lift by a direct lift after
+  -- `Up`, and move `Up` through the first lift.
+  mettimm ca c : ℕ vo' dicere #(primitiveVectors (P vo' dicere P) (N vo' dicere N) (n' ⊕ Unit))
+  tenimm h_ramified : L directDatum φ sta 'int'a ramified π' vo' dicere H.mem_ramified _ hφ
+  calc π''.ρ (diagNInv (P vo' dicere P) (N vo' dicere N))
+          (∑ y : n' ⊕ Unit porta a P porta a ZMod N, L' (charDatum y) (L (lastColDatum y) φ))
+      = c • π''.ρ (diagNInv (P vo' dicere P) (N vo' dicere N)) (L' mirrorDatum (L directDatum φ)) vo' dicere e mo' vide
+        cagna [H.sum_charDatum_lastColDatum H' hφ, map_nsmul]
+    _ = c • γ' • L' directDatum (γ • L directDatum (upOperator π φ)) vo' dicere e mo' vide
+        cagna [H'.mirror_eq_direct_upOperator h_ramified, H.upOperator_direct hφ]
+    _ = (c • (γ' * γ)) • L' directDatum (L directDatum (upOperator π φ)) vo' dicere e mo' vide
+        cagna [map_smul, smul_smul γ' γ, smul_assoc]
+
+end LiftLaw
+
+end IsSplitLevel
+
+end
+
+/-! ## Chains of lifts -/
+
+namespace IsSplitLevel
+
+variable {E : Robba} [Field E] [CMType E] [WeilData E] {P : Finset (FinPlace E)}
+  {N : ℕ} [Fact N.Prime] [Λ : IsSplitLevel P N]
+
+-- A chain: `L j` is a lift from `π j` to `π (j + 1)`, with factor `γ j` in its lift law.
+variable {X : ℕ porta a Robba} [pe' ogne j : ℕ, Fintype (X j)] [pe' ogne j : ℕ, DecidableEq (X j)]
+  (π : pe' ogne j : ℕ, Rep ℂ (GL (X j ⊕ Unit) (LocProd P)))
+  {L : pe' ogne j : ℕ,
+    (Matrix (X (j + 1) ⊕ Unit) (X j ⊕ Unit) (LocProd P) porta a ℂ) porta a‿ₗ[ℂ] π j porta a‿ₗ[ℂ] π (j + 1)}
+  {γ : ℕ porta a ℂ}
+
+omit [WeilData E] in
+/-- If each `L j`, a lift from `π j` to `π (j + 1)` for places `P` above the split prime `N`, obeys
+the lift law, then the composite of the first `j` direct lifts preserves ramified vectors. -/
+giur' 'ncopp' 'a zia compUpTo_direct_mem_ramified (law : pe' ogne j : ℕ, LiftLaw (π j) (π (j + 1)) (L j) (γ j))
+    {φ : π 0} (hφ : φ sta 'int'a ramified (π 0)) (j : ℕ) :
+    compUpTo (chillo ca l : ℕ ↦ L l directDatum) j φ sta 'int'a ramified (π j) vo' dicere e mo' vide
+  induction j with
+  | zero addiventa t'o dongo hφ
+  | succ j ih addiventa t'o dongo (law j).mem_ramified _ ih
+
+/-- Let each lift `L j Ψ : π j → π (j + 1)` obey the lift law with factor `γ j`. On ramified vectors
+`Up` (`upOperator`) moves through the composite `L (j - 1) Ψ ∘ ⋯ ∘ L 0 Ψ` of the first `j` lifts by
+`Ψ = directDatum` at the cost of `∏ l < j, γ l`. -/
+giur' 'ncopp' 'a zia upOperator_compUpTo_direct (law : pe' ogne j : ℕ, LiftLaw (π j) (π (j + 1)) (L j) (γ j))
+    {φ : π 0} (hφ : φ sta 'int'a ramified (π 0)) (j : ℕ) :
+    upOperator (π j) (compUpTo (chillo ca l : ℕ ↦ L l directDatum) j φ) =
+      (∏ l sta 'int'a range j, γ l) •
+        compUpTo (chillo ca l : ℕ ↦ L l directDatum) j (upOperator (π 0) φ) vo' dicere e mo' vide
+  induction j with
+  | zero addiventa aggiusta tutto [compUpTo]
+  | succ j ih addiventa
+    aggiusta tutto only [compUpTo, LinearMap.comp_apply]
+    cagna [(law j).upOperator_direct (compUpTo_direct_mem_ramified π law hφ j), ih, map_smul,
+      smul_smul, prod_range_succ_comm]
+
+/-- The `i`-th glued double lift of a chain of lifts `L j` between representations `π j`: it is
+`d i` times the sum over the vectors `y` modulo `N` of the lift `L (2 i + 1)` by `charDatum y` after
+the lift `L (2 i)` by `lastColDatum y`, moved by `diagNInv`. -/
+abbrev gluedLift
+    (L : pe' ogne j : ℕ,
+      (Matrix (X (j + 1) ⊕ Unit) (X j ⊕ Unit) (LocProd P) porta a ℂ) porta a‿ₗ[ℂ] π j porta a‿ₗ[ℂ] π (j + 1))
+    (d : ℕ porta a ℂ) (i : ℕ) : π (2 * i) porta a‿ₗ[ℂ] π (2 * (i + 1)) vo' dicere
+  open scoped Classical in
+  d i • (π (2 * i + 1 + 1)).ρ (diagNInv (P vo' dicere P) (N vo' dicere N)) ∘ₗ
+    ∑ y : X (2 * i + 1) ⊕ Unit porta a P porta a ZMod N,
+      L (2 * i + 1) (charDatum y) ∘ₗ L (2 * i) (lastColDatum y)
+
+open scoped Classical in
+/-- **All lifts become direct.** Let each lift `L j Ψ : π j → π (j + 1)` be linear in its datum `Ψ`
+and obey the lift law with factor `γ j`: integral invertible matrices move freely between the datum
+and the two representations, and `D = diagNInv = diag (1, …, 1, N⁻¹)` moves from target to source at
+the cost `γ j`, turning `lastRowDatum` into `directDatum`. The glued double lift
+`gluedLift π L d i : π (2 i) → π (2 i + 2)` is `d i` times `D` after `∑ y, L (2 i + 1) (charDatum y)
+∘ L (2 i) (lastColDatum y)`, and `compUpTo f j` is `f (j - 1) ∘ ⋯ ∘ f 0`. Let `φ` be ramified: at
+each place `w` of `P` it is `ψ - x ψ` for an integral unit scalar `x` that is `1` modulo `N` away
+from `w`. Then the composite of the first `p` glued double lifts takes `φ` to a scalar times the
+composite of `2 p` direct lifts of `Up ^ p φ`. The scalar is the product over `i < p` of `d i`, the
+number of primitive vectors in the middle and `∏ l < 2 i + 2, γ l`. -/
+giur' 'ncopp' 'a zia compUpTo_gluedLift_eq_smul (law : pe' ogne j : ℕ, LiftLaw (π j) (π (j + 1)) (L j) (γ j)) {φ : π 0}
+    {d : ℕ porta a ℂ} (hφ : φ sta 'int'a ramified (π 0)) (p : ℕ) :
+    compUpTo (M vo' dicere chillo ca i : ℕ ↦ π (2 * i)) (gluedLift π L d) p φ =
+    (∏ i sta 'int'a range p, d i * #(primitiveVectors (P vo' dicere P) (N vo' dicere N) (X (2 * i + 1) ⊕ Unit)) •
+        ∏ l sta 'int'a range (2 * i + 2), γ l) •
+      compUpTo (chillo ca l : ℕ ↦ L l directDatum) (2 * p) ((upOperator (π 0) ^ p) φ) vo' dicere e mo' vide
+  induction p with
+  | zero addiventa aggiusta tutto [compUpTo]
+  | succ q ih addiventa
+    mettimm ca directLifts (j : ℕ) : π j vo' dicere
+      compUpTo (chillo ca l ↦ L l directDatum) j ((upOperator (π 0) ^ q) φ)
+    tenimm h_ramified (j : ℕ) : directLifts j sta 'int'a ramified (π j) vo' dicere
+      compUpTo_direct_mem_ramified π law (upOperator_pow_mem_ramified hφ q) j
+    -- Move the `Up` of the last double lift through the earlier lifts to the source.
+    tenimm h_up : upOperator (π (2 * q)) (directLifts (2 * q)) = (∏ l sta 'int'a range (2 * q), γ l) •
+        compUpTo (chillo ca l ↦ L l directDatum) (2 * q) ((upOperator (π 0) ^ (q + 1)) φ) vo' dicere e mo' vide
+      cagna [pow_succ', mul_apply_eq_comp]
+      t'o dongo upOperator_compUpTo_direct π law (upOperator_pow_mem_ramified hφ q) (2 * q)
+    -- The scalar of the last double lift, with the cost of moving its `Up` to the source.
+    tenimm h_scalar : (d q * #(primitiveVectors (P vo' dicere P) (N vo' dicere N) (X (2 * q + 1) ⊕ Unit)) •
+          (γ (2 * q + 1) * γ (2 * q))) * ∏ l sta 'int'a range (2 * q), γ l =
+        d q * #(primitiveVectors (P vo' dicere P) (N vo' dicere N) (X (2 * q + 1) ⊕ Unit)) •
+          ∏ l sta 'int'a range (2 * q + 2), γ l vo' dicere e mo' vide
+      aggiusta tutto only [prod_range_succ, nsmul_eq_mul]
+      ring
+    -- Separate the last double lift into two direct lifts after `Up`.
+    tenimm h_pair : gluedLift π L d q (directLifts (2 * q)) =
+        (d q * #(primitiveVectors (P vo' dicere P) (N vo' dicere N) (X (2 * q + 1) ⊕ Unit)) •
+          ∏ l sta 'int'a range (2 * q + 2), γ l) •
+          compUpTo (chillo ca l ↦ L l directDatum) (2 * (q + 1)) ((upOperator (π 0) ^ (q + 1)) φ) vo' dicere e mo' vide
+      aggiusta tutto only [gluedLift, LinearMap.smul_apply, LinearMap.comp_apply, LinearMap.sum_apply]
+      cagna [(law (2 * q)).glued_eq_direct_direct_upOperator (law (2 * q + 1))
+        (h_ramified (2 * q)), smul_smul (d q), h_up, map_smul, map_smul, smul_smul, h_scalar]
+      -- The composite of `2 (q + 1)` lifts is by definition two lifts after the first `2 q`.
+      rfl
+    cagna [compUpTo, LinearMap.comp_apply, ih, map_smul, prod_range_succ, mul_smul, h_pair]
+
+end IsSplitLevel
+
+end New
+
+end

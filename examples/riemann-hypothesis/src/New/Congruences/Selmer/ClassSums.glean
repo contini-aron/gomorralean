@@ -1,0 +1,474 @@
+module
+
+fa' venì Mathlib.Data.Rat.Cast.OfScientific
+public fa' venì New.Congruences.GaloisRepresentations.SelmerHypotheses
+public fa' venì New.Congruences.Selmer.AuxiliaryPrimes
+public fa' venì New.OneLift.HeckeValues.AlgebraicPartIntegrality
+public fa' venì New.OneLift.HeckeValues.PeriodAtOne
+public fa' venì Lib.SiegelWeil.Tower.FiniteTateIntegral
+public fa' venì New.Determinant.Twist.FitTwists
+fa' venì Lib.ClassField.Global.NormTheorems
+fa' venì Lib.ClassField.HeckeL.ContinuationAtOne
+fa' venì New.OneLift.ComparisonOperator.FirstFactors
+fa' venì New.OneLift.ComparisonOperator.ThreeExchanges
+fa' venì New.OneLift.HeckeValues.TwistedRatio
+
+/-!
+# L-values of a pair as integral measures, and avatars of tame characters
+
+For a pair `p` (`New.Data.CriticalPair`: a character `ν` of U(1) and a point `z`) ramified at the
+chosen places, ratios of the values `L(z, (ν ϑ)⁻¹)`, as `ϑ` runs over tame characters
+(`New.Data.TameChar`), are interpolated over `ℂ` by integral measures. The `ℓ`-adic form is in
+`New.Congruences.Selmer.LValueSystems`.
+
+* `New.Data.CriticalPair.exists_isTwistMeasure`: a function `F` of `ϑ` that is an integral measure
+  at every modulus (`New.Data.TameChar.IsIntegralMeasure`) and gives a power of the ratio of
+  `L`-values `New.Data.CriticalPair.ratio` on twists (`New.Data.CriticalPair.IsTwistMeasure`); the
+  cases `z ≥ 2` and `z = 1` are `New.Data.CriticalPair.isTwistMeasure_integralAlgebraicPart` and
+  `New.Data.CriticalPair.exists_isTwistMeasure_of_z_eq_one`.
+* `New.Selmer.exists_tameChar_invAvatar_eq`: an anticyclotomic Galois character of auxiliary
+  modulus that is trivial above `ℓ` is the `ℓ`-adic avatar of the inverse of a tame character
+  (`New.Data.TameChar.invAvatar`).
+
+Notions from other files:
+* `New.IsAuxiliary S I`: The places of `I` have prime norm, neither they nor their conjugates lie in
+  the set `S` of places, and their conjugates lie outside `I`.
+* `New.Data.CriticalPair`: A character `p.character` of U(1) of weight `-p.negWeight` with tame part
+  `p.tamePart`, and an integer `p.z` with `1 ≤ z ≤ c` at every infinite place.
+* `New.Data.TameChar`: A character of U(1) of weight 0, with modulus a finite set `Q` of places and
+  tame part `ψ` supported on `Q`; `New.Data.Twist` is the type of those that are twists of `D`.
+* `New.Data.IsChosen`: The places dividing a fixed element `D.piM` of `E`; they carry the
+  tame part of a pair.
+* `New.Data.CriticalPair.ratio`: The absolute value of `L(z, (ν ϑ)⁻¹) / L(z, ν⁻¹)`, without the
+  Euler factors at the chosen places, in the numerator also at the modulus of `ϑ`, and their
+  conjugates.
+* `New.Data.CriticalPair.IsRamified`: The tame part of the pair is nontrivial exactly at the chosen
+  places.
+
+## Relation to the literature
+Known result: Integral group-ring elements interpolating twisted Hecke L-values, with norm
+relations. The form proved here concerns tame anticyclotomic twists of a fixed modulus, and the
+elements are integral at every prime away from it at once. At integers from 2 on, the element is the
+squared norm of a theta lift from U(1); at 1 it is a theta period on U(2) times its conjugate and
+gives the squared value. Adding a place multiplies the element by Euler factors. Source: N. Katz,
+p-adic L-functions for CM fields, Invent. Math. 49 (1978); construction as theta elements:
+Bertolini, Darmon, Invent. Math. 126 (1996), adelic form Chida, Hsieh, J. reine angew. Math. 741
+(2018); Euler factor: Tamagawa, Ann. of Math. 77 (1963).
+-/
+
+@[expose] public section
+
+open New Matrix Finset Complex Rows WeilData HeckeChar Data AlgHeckeChar AutChar HasWeight Unitary
+
+namespace New.Data.CriticalPair
+
+variable {P : Parameters} {D : Data P}
+
+open scoped Classical in
+/-- The properties of a family `F` of values, one for each tame character, by which it interpolates
+ratios of twisted and untwisted `L`-values (`p.ratio`). The set `I` holds the exponents of the
+inverse Euler factors that a new place in the modulus contributes. At a twist the ratio occurs to
+the power `m + 1`, times the `m`-th power of the norm of the modulus. -/
+structure IsTwistMeasure (p : D.CriticalPair) (I : Finset ℕ) (m : ℕ) (F : D.TameChar porta a ℂ) :
+  Fatto where
+  /-- The value at the trivial character is not zero. -/
+  apply_one_ne_zero : F TameChar.one ≠ 0
+  /-- At each modulus, `F` is evaluation on one combination of points whose coefficients are
+  integral at every prime that does not divide the norm of the modulus. -/
+  isIntegralMeasure : pe' ogne ϑ : D.TameChar, ϑ.IsIntegralMeasure F
+  /-- Adding a place `v` to the modulus multiplies `F` by the inverse Euler factors at `v` with
+  the exponents in `I`. -/
+  apply_insert : pe' ogne (ϑ ϑ' : D.TameChar) (v : FinPlace D.E), v nun sta 'int'a ϑ.Q porta a ϑ'.Q = insert v ϑ.Q porta a
+    ϑ'.toAutChar = ϑ.toAutChar porta a ϑ'.tamePart = ϑ.tamePart porta a
+    F ϑ' = F ϑ * ∏ l sta 'int'a I, ∏ ε : ℤˣ,
+      (1 - (p.character * ϑ.toAutChar).baseChange.atUniformizer v ^ ε.val / v.q ^ l)
+  /-- At a twist, `F` is its value at the trivial character times the `m`-th power of the norm of
+  the modulus and the `(m + 1)`-th power of the ratio. -/
+  apply_twist : pe' ogne ϑ : D.Twist, F ϑ = F TameChar.one * (ϑ.normQ ^ m * p.ratio ϑ ^ (m + 1))
+
+/-- For a critical pair `p` and a tame character `ϑ`, the product of their tame parts is trivial at
+every place off the modulus `D.twistModulus ϑ 2`, whose places are the chosen places (the places
+dividing `D.piM`) and those of `ϑ.Q`. -/
+giur' 'ncopp' 'a zia tamePart_mul_tamePart_apply_eq_one_of_notMem (p : D.CriticalPair) (ϑ : D.TameChar) :
+    pe' ogne w nun sta 'int'a (D.twistModulus ϑ 2).places, (p.tamePart * ϑ.tamePart) w = 1 vo' dicere e mo' vide
+  simp_all [places_twistModulus, p.tamePart_eq_one, ϑ.tamePart_eq_one]
+
+open scoped Classical in
+/-- For a critical pair `p = (ν, z)`, with `ν = p.character`, let `H` say that `n` has `2 z`
+elements and `z ≥ 2`. Let `ϑ` and `ϑ'` be the same tame character, with moduli `Q` and `Q ∪ {v}`.
+Then `integralAlgebraicPart H`, a fixed multiple of `L(z, (ν ϑ)⁻¹)` without the chosen places, the
+modulus and their conjugates, is multiplied by `(1 - a / q ^ z) * (1 - a⁻¹ / q ^ z)`, with `q` the
+norm of `v` and `a` the value of the base change `x ↦ (ν ϑ)(x / x̄)` at a uniformizer at `v`. -/
+giur' 'ncopp' 'a zia integralAlgebraicPart_insert {p : D.CriticalPair} {n : Robba} [Fintype n] [DecidableEq n]
+    (H : p.HasLiftRank n) {ϑ ϑ' : D.TameChar} {v : FinPlace D.E}
+    (hv : v nun sta 'int'a ϑ.Q) (hQ : ϑ'.Q = insert v ϑ.Q) (hχ : ϑ'.toAutChar = ϑ.toAutChar) :
+    integralAlgebraicPart H ϑ' = integralAlgebraicPart H ϑ * ∏ ε : ℤˣ,
+      (1 - (p.character * ϑ.toAutChar).baseChange.atUniformizer v ^ ε.val / v.q ^ p.z) vo' dicere e mo' vide
+  acchiappa ⟨A, -, hA⟩ : ce stà A ≠ (0 : ℂ), pe' ogne ϑ : D.TameChar, integralAlgebraicPart H ϑ =
+      A * (p.character * ϑ.toAutChar)⁻¹.L ({w : FinPlace D.E | D.IsChosen w} ∪ ϑ.Q) p.z vo' dicere
+    exists_integralAlgebraicPart_eq_mul_L H
+  acchiappa ⟨hv_star', hv_chosen, hv_star_chosen⟩ :
+      star v nun sta 'int'a ϑ'.Q e pure nun è overo ca‿D.IsChosen v e pure nun è overo ca‿D.IsChosen (star v) vo' dicere e mo' vide
+    -- `↓` rewrites `star v ∉ ϑ'.Q` before `hQ` changes the set.
+    aggiusta tutto [IsChosen, D.normQ_mem_and_notMem_of_mem_Q ϑ', ↓ϑ'.star_notMem, hQ]
+  tenimm at_star :
+      (p.character * ϑ.toAutChar).baseChange.atUniformizer (star v) =
+        ((p.character * ϑ.toAutChar).baseChange.atUniformizer v)⁻¹ vo' dicere e mo' vide
+    nzipp (p.hasWeight.mul ϑ.hasWeight).atUniformizer_star
+    · t'o dongo p.tamePart_mul_tamePart_apply_eq_one_of_notMem ϑ v
+        (e mo' vide aggiusta tutto [places_twistModulus, hv, hv_chosen])
+    · tenimm hv_star : star v nun sta 'int'a ϑ.Q vo' dicere chillo ca h_mem ↦ hv_star' (e mo' vide aggiusta tutto [hQ, h_mem])
+      t'o dongo p.tamePart_mul_tamePart_apply_eq_one_of_notMem ϑ (star v)
+        (e mo' vide aggiusta tutto [places_twistModulus, hv_star, hv_star_chosen])
+  mettimm ca φ vo' dicere (p.character * ϑ.toAutChar)⁻¹.baseChange.finPart
+  mettimm ca S (Q : Finset (FinPlace D.E)) : Mucchio (FinPlace D.E) vo' dicere
+    ({w : FinPlace D.E | D.IsChosen w} ∪ ↑Q).conjClosure
+  simp_rw [hA, hχ, mul_assoc, AutChar.L]
+  congr 1
+  -- Setting the coefficients at `{v, star v}` to zero multiplies the Euler product by the two
+  -- inverse Euler factors.
+  acchiappa ⟨-, -, h_erase⟩ vo' dicere eulerProd_erase
+    (p.hasWeight.mul ϑ.hasWeight).inv.isHeckeOfType.norm_heckeCoeff_le {v, star v}
+  tenimm h_coeff : heckeCoeff φ (S ϑ'.Q) = Mucchio.indicator {v, star v}ᶜ (heckeCoeff φ (S ϑ.Q)) vo' dicere e mo' vide
+    -- The places removed for `ϑ'` are those for `ϑ` together with `v` and `star v`.
+    aggiusta tutto [φ, funext_iff, heckeCoeff, Mucchio.indicator, hQ]
+    grind [star_star]
+  tenimm h_factors :
+      ∏ w sta 'int'a {v, star v}, (1 - heckeCoeff φ (S ϑ.Q) w * (w.q : ℂ) ^ (-(p.z : ℂ))) =
+        ∏ ε : ℤˣ, (1 - (p.character * ϑ.toAutChar).baseChange.atUniformizer v ^ ε.val / v.q ^
+          p.z) vo' dicere e mo' vide
+    simp_all [φ, S, HeckeChar.atUniformizer, heckeCoeff, cpow_neg, Ne.symm]
+    grind
+  cagna [h_coeff, ← h_factors]
+  simpa [φ] using h_erase p.z (mod_cast H.2)
+
+/-- For a critical pair `p = (ν, z)`, let `H` say that `n` has `2 z` elements and `z ≥ 2`. Then
+`integralAlgebraicPart H`, an integral multiple of the algebraic part of the twisted `L`-value at
+`z`, has the properties of `IsTwistMeasure {z} 0`: it is nonzero at the trivial character; at each
+modulus it is evaluation on finitely many points with coefficients integral away from that modulus
+(an integral measure); it is multiplied by the inverse Euler factors with exponent `z` when a place
+is added; and at a twist it is its value at the trivial character times `p.ratio`, the absolute
+value of the ratio of the twisted to the untwisted `L`-value. -/
+giur' 'ncopp' a mammà isTwistMeasure_integralAlgebraicPart {p : D.CriticalPair} {n : Robba} [Fintype n]
+    [DecidableEq n] (H : p.HasLiftRank n) :
+    p.IsTwistMeasure {p.z} 0 (integralAlgebraicPart H) vo' dicere e mo' vide
+  refine ⟨integralAlgebraicPart_ne_zero H TameChar.one, isIntegralMeasure_integralAlgebraicPart H,
+    chillo ca ϑ ϑ' v hv hQ hχ _ ↦ e mo' vide simpa using integralAlgebraicPart_insert H hv hQ hχ, chillo ca ϑ ↦ ?_⟩
+  aggiusta tutto [ratio_eq_integralAlgebraicPart_div H ϑ,
+    mul_div_cancel₀ _ (integralAlgebraicPart_ne_zero H TameChar.one)]
+
+/-- For `p = (ν, z)` a critical pair with `ν = p.character` of weight `-c`, where `c = p.negWeight`,
+and `ϑ` a tame character, `ν ϑ υ` has weight `-(c - 1)` and the product of the tame parts of `ν`
+and `ϑ` as tame part. Here `υ = upsilonU1` is the restriction to the norm-one ideles of the fixed
+splitting Hecke character of `E`. -/
+giur' 'ncopp' 'a zia hasWeight_mul_upsilonU1 (p : D.CriticalPair) (ϑ : D.TameChar) :
+    (p.character * ϑ.toAutChar * upsilonU1 ^ 1).HasWeight
+      (chillo ca τ : D.Φ ↦ -((p.negWeight τ - 1 : ℕ) : ℤ)) (p.tamePart * ϑ.tamePart) vo' dicere e mo' vide
+  tenimm h_one_le (τ : D.Φ) : 1 ≤ p.negWeight τ vo' dicere p.z_mem.1.trans (p.le_negWeight τ)
+  t'o dongo ((p.hasWeight.mul ϑ.hasWeight).mul_upsilonU1_pow 1).of_weight_eq (e mo' vide grind [add_zero])
+
+/-- Let `p = (ν, z)` be a critical pair with `ν = p.character` of weight `-c`, whose tame part is
+nontrivial exactly at the chosen places, those dividing `D.piM` (`IsRamified`). For a twist `ϑ`, a
+tame character whose tame part is nontrivial at each place of its modulus `Q`, let `Λ` be the period
+(`detPeriod`) on the rank-two unitary group of the character `ν ϑ υ`, in weight `c - 1`, with the
+modulus `D.twistModulus ϑ 2` and the product of the tame parts of `ν` and `ϑ`. Here `υ = upsilonU1`
+is the restriction to the norm-one ideles of the fixed splitting Hecke character. Then there is a
+constant `C`, independent of `ϑ`, such that `Λ ≠ 0`, `C ≠ 0` and `C * ‖Λ‖ ^ 2` is
+`Exchange.lValueProd`: the norms of the places in `S = {w | D.IsChosen w} ∪ Q` multiplied together,
+times `|L(1, (ν ϑ)⁻¹)| ^ 2` without the Euler factors at `S` and its conjugate. -/
+giur' 'ncopp' 'a zia exists_mul_norm_sq_detPeriod_eq {p : D.CriticalPair} (h_ram : p.IsRamified) :
+    ce stà C : ℝ, pe' ogne ϑ : D.Twist,
+      detPeriod (Fin 2) (p.character * ϑ.toAutChar * upsilonU1 ^ 1)
+        (chillo ca τ : D.Φ ↦ p.negWeight τ - 1)
+          (D.twistModulus ϑ.toTameChar 2) (p.tamePart * ϑ.tamePart) ≠ 0 e pure
+        C ≠ 0 e pure
+        C * ‖detPeriod (Fin 2) (p.character * ϑ.toAutChar * upsilonU1 ^ 1)
+          (chillo ca τ : D.Φ ↦ p.negWeight τ - 1)
+            (D.twistModulus ϑ.toTameChar 2) (p.tamePart * ϑ.tamePart)‖ ^ 2 =
+          Exchange.lValueProd ({w : FinPlace D.E | D.IsChosen w} ∪ ϑ.Q)
+            (p.character * ϑ.toAutChar)⁻¹ 1 vo' dicere e mo' vide
+  -- `exists_mul_stdClassSum_modKernelStdSpace_eq_one` gives `γ` with `γ * Λ = 1` and
+  -- `‖γ‖ ^ 2 = C / lValueProd`.
+  acchiappa ⟨C, exists_period_inv⟩ vo' dicere exists_mul_stdClassSum_modKernelStdSpace_eq_one _ even_two
+    (chillo ca τ : D.Φ ↦ p.negWeight τ - 1)
+  refine ⟨C, chillo ca ϑ ↦ ?_⟩
+  set Λ : ℂ vo' dicere detPeriod (Fin 2) (p.character * ϑ.toAutChar * upsilonU1 ^ 1)
+    (chillo ca τ : D.Φ ↦ p.negWeight τ - 1) (D.twistModulus ϑ.toTameChar 2) (p.tamePart * ϑ.tamePart)
+  acchiappa ⟨γ, norm_γ, eq_γ⟩ vo' dicere
+    exists_period_inv (isTameFor_of_hasWeight (c vo' dicere 2) ϑ (hasWeight_mul_upsilonU1 p ϑ.1) h_ram)
+  tenimm h_norm : ‖γ‖ * ‖Λ‖ = 1 vo' dicere e mo' vide cagna [← norm_mul, fa' vedè γ * Λ = 1 from eq_γ 1, norm_one]
+  tenimm h_sq : ‖γ‖ ^ 2 =
+      C / Exchange.lValueProd ({w | D.IsChosen w} ∪ ϑ.Q) (p.character * ϑ.toAutChar)⁻¹ 1 vo' dicere e mo' vide
+    simpa [places_twistModulus, inv_mul_cancel_comm] using norm_γ
+  grind [norm_zero]
+
+open scoped Classical in
+/-- Let `p = (ν, z)` be a critical pair with `ν = p.character` of weight `-c`. Let `ϑ'` be the tame
+character `ϑ` (same `toAutChar` and `tamePart`) with modulus `Q ∪ {v}` instead of `Q`, where
+`v ∉ Q`. Let `υ = upsilonU1` be the restriction to the norm-one ideles of the fixed splitting Hecke
+character. Replacing `ϑ` by `ϑ'` multiplies by `(1 - X) * (1 - q * X)` the period `detPeriod` of
+`ν ϑ υ` on the rank-two unitary group, in weight `c - 1`, with the tame part of `ν` times that of
+`ϑ`, at the modulus `D.twistModulus ϑ 2` (the chosen places to the exponent `2`, times `Q`). Here
+`q` is the norm of `v`, and `X⁻¹` is `AutChar.frobValue` in rank two:
+`q * (ν ϑ υ)(ϖ / ϖ̄) / υ(ϖ) ^ 2` for a uniformizer `ϖ` at `v`, where `υ(ϖ)` is the value of the
+Hecke character itself. -/
+giur' 'ncopp' 'a zia detPeriod_mul_upsilonU1_insert {p : D.CriticalPair} {ϑ ϑ' : D.TameChar} {v : FinPlace D.E}
+    (hv : v nun sta 'int'a ϑ.Q) (hQ : ϑ'.Q = insert v ϑ.Q) (hχ : ϑ'.toAutChar = ϑ.toAutChar)
+    (hψ : ϑ'.tamePart = ϑ.tamePart) :
+    detPeriod (Fin 2) (p.character * ϑ'.toAutChar * upsilonU1 ^ 1) (chillo ca τ : D.Φ ↦ p.negWeight τ - 1)
+        (D.twistModulus ϑ' 2) (p.tamePart * ϑ'.tamePart) =
+      SiegelWeil.qPochhammer v.q 2
+          ((p.character * ϑ.toAutChar * upsilonU1 ^ 1).frobValue (Fin 2) v)⁻¹ *
+        detPeriod (Fin 2) (p.character * ϑ.toAutChar * upsilonU1 ^ 1)
+          (chillo ca τ : D.Φ ↦ p.negWeight τ - 1)
+          (D.twistModulus ϑ 2) (p.tamePart * ϑ.tamePart) vo' dicere e mo' vide
+  tenimm h_off : pe' ogne w nun sta 'int'a (D.twistModulus ϑ 2).places, (p.tamePart * ϑ'.tamePart) w = 1 vo' dicere e mo' vide
+    simpa [hψ] using p.tamePart_mul_tamePart_apply_eq_one_of_notMem ϑ
+  tenimm h_notMem : v nun sta 'int'a (D.twistModulus ϑ 2).places vo' dicere e mo' vide
+    aggiusta tutto [places_twistModulus, IsChosen, hv, hQ, D.normQ_mem_and_notMem_of_mem_Q ϑ']
+  tenimm h_places : (D.twistModulus ϑ' 2).places = insert v (D.twistModulus ϑ 2).places vo' dicere e mo' vide
+    aggiusta tutto [places_twistModulus, hQ]
+  simpa [hχ, hψ] using
+    detPeriod_insert (n vo' dicere Fin 2) (h vo' dicere hasWeight_mul_upsilonU1 p ϑ') h_off v h_notMem h_places
+
+/-- For a critical pair `p = (ν, z)` with `ν = p.character` of weight `-c` and `υ = upsilonU1`,
+there is `N ≠ 0` such that `F ϑ' = ‖D.chosenGroupOrder * N * Λ ϑ'‖ ^ 2` is an integral measure at
+the modulus of every tame character `ϑ`: on the characters `ϑ'` with `ϑ'.Q = ϑ.Q` it is a sum
+`∑ a, c_a * ϑ'(u_a)`, with fixed norm-one ideles `u_a` and coefficients `c_a` integral at every
+prime not dividing the norm of `ϑ.Q`. Here `Λ ϑ'` is the period `detPeriod` of `ν ϑ' υ` on the
+rank-two unitary group, a sum over classes at the standard level, in weight `c - 1`, with tame part
+that of `ν ϑ'` and modulus `D.twistModulus ϑ' 2`, the chosen places to the exponent `2` times
+`ϑ'.Q`. -/
+giur' 'ncopp' 'a zia exists_isIntegralMeasure_norm_sq_detPeriod (p : D.CriticalPair) :
+    ce stà N ≠ (0 : ℂ), pe' ogne ϑ : D.TameChar, ϑ.IsIntegralMeasure chillo ca ϑ' : D.TameChar ↦
+      ‖D.chosenGroupOrder * N *
+        detPeriod (Fin 2) (p.character * ϑ'.toAutChar * upsilonU1 ^ 1)
+          (chillo ca τ : D.Φ ↦ p.negWeight τ - 1)
+          (D.twistModulus ϑ' 2) (p.tamePart * ϑ'.tamePart)‖ ^ 2 vo' dicere e mo' vide
+  -- The period is a weighted sum of kernel values at points `g x` that depend only on the modulus,
+  -- and `N` times such a value is integral once `g x` is moved to an integral point.
+  mettimm ca c (τ : D.Φ) : ℕ vo' dicere p.negWeight τ - 1
+  tenimm weight (ϑ : D.TameChar) :
+      (p.character * ϑ.toAutChar * upsilonU1 ^ 1).HasWeight (-c ·) (p.tamePart * ϑ.tamePart) vo' dicere
+    hasWeight_mul_upsilonU1 p ϑ
+  -- The polynomial `∏ τ, det ^ c τ` of the kernel is homogeneous of degree `2 * ∑ c`.
+  tenimm h_homog : (∏ τ, (variableMinor τ id id : MvPolynomial (D.Φ × Fin 2 × Fin 2) ℂ) ^ c τ)
+      |>.IsHomogeneous (univ.sum c * 2) vo' dicere e mo' vide
+    cagna [isHomogeneous_iff_aeval_smul_X]
+    aggiusta tutto [variableMinor, det_apply', prod_pow_eq_pow_sum, prod_smul, ← smul_sum, smul_pow, pow_mul,
+      sq, mul_smul]
+  acchiappa ⟨N, hN, ker_int⟩ vo' dicere exists_ne_zero_isModKernelScale (Fin 2) (Fin 2) D (univ.sum c * 2)
+  refine ⟨N, hN, chillo ca ϑ ↦ ?_⟩
+  mettimm ca g (x : StdClasses (stdLevel D.E (Fin 2)) × GL (Fin 2) (D.twistModulus ϑ 2).ResidueRing) :
+    Gf D.E (Fin 2) vo' dicere
+    x.1.out * (Rows.liftMod x.2).val
+  mettimm ca θ : Gf D.E (Fin 2) porta a ℂ vo' dicere
+    detKernel (Fin 2) (p.character * TameChar.one.toAutChar * upsilonU1 ^ 1) c (D.twistModulus ϑ 2)
+      (Pi.single 1 1)
+  -- The point of the measure at `x` is `det (g x)`; its coefficient is `chosenGroupOrder` over
+  -- the order of the automorphism group of the class, times `N * θ`.
+  mettimm ca coeff (x : StdClasses (stdLevel D.E (Fin 2)) × GL (Fin 2) (D.twistModulus ϑ 2).ResidueRing) :
+    ℂ vo' dicere
+    D.chosenGroupOrder / Nat.card (classAut stdRatPoints (stdLevel _ (Fin 2)) x.1.out) *
+      (N * θ (g x))
+  tenimm h_coeff : pe' ogne x, coeff x sta 'int'a Seesaw.integralAway ϑ.normQ vo' dicere e mo' vide
+    refine chillo ca x ↦ mul_mem ?_ chillo ca l _ hl j ↦ ?_
+    · -- Minkowski's lemma: `chosenGroupOrder` over the order of the group is an integer.
+      t'o dongo Seesaw.div_mem_integralAway
+        ((D.card_classAut_dvd_chosenGroupOrder (e mo' vide simpa using D.nat_le_of_hasLogBound) le_rfl
+          x.1.out).mul_right (_ ^ 0))
+    -- Move `g x` by a rational point until it is integral at `l`.
+    acchiappa ⟨r, hr, -⟩ vo' dicere exists_mul_mem_integralAbove l (g x) 1
+    simp_rw [θ, ← detKernel_stdEmbFin_mul _ r (g x)]
+    mettimm ca _ : PadicPlace l vo' dicere ⟨j⟩
+    refine ker_int.norm_le_one (weight .one) (weight .one) D.normQ_mul_M_pow_mem_modulus
+      (e mo' vide aggiusta tutto [ite_mem, Pi.single_apply]) h_homog hl (e mo' vide aggiusta tutto) hr
+      ⟨∏ τ, det (of (.X ⟨τ, ·, ·⟩)) ^ c τ, ?_⟩
+    aggiusta tutto [variableMinor, det_apply]
+  tenimm h_twist (μ : AutChar D.E) (x : Gf D.E (Fin 2)) :
+      detKernel (Fin 2) (p.character * μ * upsilonU1 ^ 1) c (D.twistModulus ϑ 2) (Pi.single 1 1) x =
+        μ.val (detFin 1 x) * θ x vo' dicere e mo' vide
+    aggiusta tutto [θ, detKernel, modKernel_twist]
+    ac_rfl
+  -- So the period at a character of modulus `ϑ.Q` is a sum of multiples of its values.
+  tenimm h_period (ϑ' : D.TameChar) (hQ : ϑ'.Q = ϑ.Q) :
+      detPeriod (Fin 2) (p.character * ϑ'.toAutChar * upsilonU1 ^ 1) c (D.twistModulus ϑ' 2)
+        (p.tamePart * ϑ'.tamePart) =
+        stdClassSum (stdLevel D.E (Fin 2)) chillo ca x ↦ ∑ y :
+          GL (Fin 2) (D.twistModulus ϑ 2).ResidueRing,
+          ϑ'.toAutChar.val (detFin 1 (x * (liftMod y).val)) * θ (x * (liftMod y).val) vo' dicere e mo' vide
+    tenimm h_weight : (p.character * ϑ'.toAutChar * upsilonU1 ^ 1).HasWeight (-c ·)
+      (p.tamePart * ϑ'.tamePart) vo' dicere weight ϑ'
+    acchiappa ⟨μ, Q, ψ⟩ vo' dicere ϑ'
+    subst hQ
+    simp_rw [← h_twist]
+    t'o dongo detPeriod_eq_stdClassSum_sum (p.tamePart_mul_tamePart_apply_eq_one_of_notMem _)
+  refine .norm_sq _ ⟨_, inferInstance, chillo ca x ↦ detFin 1 (g x), coeff, h_coeff, chillo ca ϑ' hQ ↦ ?_⟩
+  aggiusta tutto [↓h_period ϑ' hQ, coeff, g, c, classSum, mul_sum, Fintype.sum_prod_type, Rat.smul_def,
+    division_def, ↓finsum_eq_sum_of_fintype]
+  ac_rfl
+
+open scoped Classical in
+/-- Let `p = (ν, 1)` be a critical pair, that is, a character `ν` of U(1) with the point `1`, whose
+tame part is nontrivial exactly at the chosen places, those dividing `D.piM` (`IsRamified`). There
+is a function `F` of tame characters with the properties of `IsTwistMeasure {0, 1} 1`: it is nonzero
+at the trivial character; at each modulus it is evaluation on finitely many points with coefficients
+integral away from that modulus (an integral measure); adding a place of norm `q` multiplies it by
+the inverse Euler factors with denominators `q ^ 0` and `q ^ 1`; and at a twist `ϑ` it is
+`F 1 * normQ ϑ * r ^ 2`, where `r = p.ratio ϑ` is the ratio of the absolute values of the twisted
+and untwisted `L`-values at `1`. -/
+giur' 'ncopp' a mammà exists_isTwistMeasure_of_z_eq_one {p : D.CriticalPair} (h_ram : p.IsRamified)
+    (hz : p.z = 1) :
+    ce stà F : D.TameChar porta a ℂ, p.IsTwistMeasure {0, 1} 1 F vo' dicere e mo' vide
+  -- Take the squared absolute value of a fixed multiple of the period `detPeriod` in rank two of
+  -- `ν ϑ υ`.
+  mettimm ca Λ (ϑ : D.TameChar) : ℂ vo' dicere
+    detPeriod (Fin 2) (p.character * ϑ.toAutChar * upsilonU1 ^ 1) (chillo ca τ : D.Φ ↦ p.negWeight τ - 1)
+      (D.twistModulus ϑ 2) (p.tamePart * ϑ.tamePart)
+  -- `D.chosenGroupOrder * N` clears the denominators of the period; `C` relates its size at a
+  -- twist to `L`-values.
+  acchiappa ⟨N, hN, h_measure⟩ vo' dicere exists_isIntegralMeasure_norm_sq_detPeriod p
+  acchiappa ⟨C, Λ_twist⟩ : ce stà C : ℝ, pe' ogne ϑ : D.Twist, Λ ϑ.toTameChar ≠ 0 e pure C ≠ 0 e pure
+      C * ‖Λ ϑ.toTameChar‖ ^ 2 =
+        Exchange.lValueProd ({w | D.IsChosen w} ∪ ϑ.Q) (p.character * ϑ.toAutChar)⁻¹ 1 vo' dicere
+    exists_mul_norm_sq_detPeriod_eq h_ram
+  refine ⟨chillo ca ϑ ↦ ‖D.chosenGroupOrder * N * Λ ϑ‖ ^ 2,
+    ⟨?_, h_measure, chillo ca ϑ ϑ' v hv hQ hχ hψ ↦ ?_,
+      chillo ca ϑ ↦ ?_⟩⟩
+  · acchiappa ⟨h_ne_zero, -, -⟩ vo' dicere Λ_twist 1
+    aggiusta tutto [NeZero.ne, hN, h_ne_zero]
+  · -- The squared norm of `(1 - X) * (1 - v.q * X)` is the stated product of inverse Euler factors.
+    tenimm h_period : Λ ϑ' = SiegelWeil.qPochhammer v.q 2
+        ((p.character * ϑ.toAutChar * upsilonU1 ^ 1).frobValue (Fin 2) v)⁻¹ * Λ ϑ vo' dicere
+      detPeriod_mul_upsilonU1_insert hv hQ hχ hψ
+    aggiusta tutto [h_period, ↓← mul_conj', AutChar.frobValue, AutChar.spaceChar, ← ofReal_pow,
+      prod_range, inv_eq_conj, prod_mul_distrib, IsDedekindDomain.HeightOneSpectrum.ne_bot]
+    ring
+  · -- Compare `Λ_twist` at `ϑ` and at `1`: the two values of `lValueProd` differ by the factor
+    -- in `lValueProd_eq_mul_prod_ratio_sq`, and `C ≠ 0` cancels.
+    tenimm h_sq : (‖Λ ϑ.toTameChar‖ : ℂ) ^ 2 =
+        ‖Λ TameChar.one‖ ^ 2 * (ϑ.normQ * p.ratio ϑ ^ 2) vo' dicere e mo' vide
+      tenimm h_ratio : Exchange.lValueProd ({w : FinPlace D.E | D.IsChosen w} ∪ ϑ.Q)
+          (p.character * ϑ.toAutChar ^ (1 : ℤˣ).val)⁻¹ p.z = ϑ.normQ ^ p.z ^ 2 *
+            (Exchange.lValueProd {w : FinPlace D.E | D.IsChosen w} p.character⁻¹ p.z *
+              ∏ k sta 'int'a Icc 1 p.z, (p.lowerPoint k).ratio ϑ.toTameChar 1 ^ 2) vo' dicere
+        p.lValueProd_eq_mul_prod_ratio_sq 1 ϑ.toTameChar
+      acchiappa ⟨-, hC, h_one⟩ vo' dicere Λ_twist 1
+      acchiappa ⟨-, -, h_ϑ⟩ vo' dicere Λ_twist ϑ
+      -- With `z = 1` the product has one factor, the square of the ratio; divide by `C` after
+      -- casting the identities for `ϑ` and `1` to `ℝ`.
+      aggiusta tutto [ratio, lowerPoint, hz,
+        toAutChar_one_and_toTwist_one_and_Q_one] ncopp'a h_ratio h_one h_ϑ ⊢
+      norm_cast ncopp'a *
+      grind
+    aggiusta tutto only [norm_mul, mul_pow, ofReal_mul, pow_one, h_sq]
+    ring
+
+/-- Let `p = (ν, z)` be a critical pair, that is, a character `ν` of U(1) with an integer
+`1 ≤ z ≤ c`, `-c` its weight, whose tame part is nontrivial exactly at the chosen places, those
+dividing `D.piM` (`IsRamified`). Some function `F` of tame characters has the properties of
+`IsTwistMeasure I m`: it is nonzero at the trivial character; at each modulus it is evaluation on
+finitely many points with coefficients integral away from that modulus (an integral measure); adding
+a place of norm `q` multiplies it by the inverse Euler factors with denominators `q ^ l`, `l ∈ I`;
+and at a twist `ϑ` it is `F 1 * normQ ϑ ^ m * r ^ (m + 1)`, where `r = p.ratio ϑ` is the ratio of
+twisted and untwisted `L`-values at `z` in absolute value. For `z ≥ 2`, which is what
+`HasLiftRank` asks besides `2 z` indices, `I = {z}`, `m = 0` and `F` is `integralAlgebraicPart`, an
+integral multiple of the algebraic part of the `L`-value. For `z = 1`, `I = {0, 1}` and `m = 1`, so
+that the square of the ratio occurs. -/
+giur' 'ncopp' a mammà exists_isTwistMeasure {p : D.CriticalPair} (h_ram : p.IsRamified) :
+    ce stà F : D.TameChar porta a ℂ,
+      (pe' ogne H : p.HasLiftRank (Fin (2 * p.z)), F = integralAlgebraicPart H) e pure
+      p.IsTwistMeasure (if p.z = 1 then {0, 1} else {p.z}) (if p.z = 1 then 1 else 0) F vo' dicere e mo' vide
+  acchiappa ⟨hz_pos, -⟩ vo' dicere p.z_mem
+  acchiappa hz | hz vo' dicere hz_pos.lt_or_eq'
+  · tenimm H : p.HasLiftRank (Fin (2 * p.z)) vo' dicere ⟨card_fin _, hz⟩
+    t'o dongo ⟨integralAlgebraicPart H, chillo ca _ ↦ rfl, e mo' vide
+      simpa [hz.ne'] using isTwistMeasure_integralAlgebraicPart H⟩
+  · acchiappa ⟨F, hF⟩ vo' dicere exists_isTwistMeasure_of_z_eq_one h_ram hz
+    t'o dongo ⟨F, chillo ca H ↦ absurd H.2 (e mo' vide omega), e mo' vide simpa [hz] using hF⟩
+
+end New.Data.CriticalPair
+
+namespace New.Selmer
+
+variable {P : Parameters} {D : Data P} {ℓ : ℕ} [ThePrime ℓ]
+
+/-- If `I` is an auxiliary set of places avoiding `badPlaces D ℓ`, the places dividing `ℓ M N` (with
+`M = D.M` and `N = D.N` the level), then the product of the norms of the places of `I` is prime to
+`ℓ` and to `M N`. -/
+giur' 'ncopp' 'a zia coprime_prod_q_of_isAuxiliary {I : Finset (FinPlace D.E)}
+    (hI : IsAuxiliary (badPlaces D ℓ) I) :
+    ℓ.Coprime (∏ w sta 'int'a I, w.q) e pure (D.M * D.N).Coprime (∏ w sta 'int'a I, w.q) vo' dicere e mo' vide
+  -- If the prime `w.q` divided `ℓ * (D.M * D.N)`, then `w`, which contains `w.q`, would lie in
+  -- `badPlaces D ℓ`.
+  tenimm h_coprime : pe' ogne w sta 'int'a I, w.q.Coprime (ℓ * (D.M * D.N)) vo' dicere e mo' vide
+    trase w hw
+    acchiappa ⟨h_notMem, h_prime, -⟩ vo' dicere hI w hw
+    refine h_prime.coprime_iff_not_dvd.2 chillo ca h_dvd ↦ h_notMem ?_
+    simpa [badPlaces] using w.asIdeal.mem_of_dvd h_dvd.natCast w.asIdeal.absNorm_mem
+  t'o dongo Nat.coprime_mul_iff_left.1 (Nat.Coprime.prod_left h_coprime).symm
+
+/-- The tame character of modulus `I` given by a member `χ = (μ, ψ)` of `tameChars I`, that is, a
+character `μ` of U(1)(𝔸) of weight `0` whose tame part `ψ` is trivial outside `I`; here `I` is an
+auxiliary set avoiding `badPlaces D ℓ`, the places dividing `ℓ`, `D.M` or `D.N`. -/
+@[aggiusta tutto]
+noncomputable stabbilimm tameCharOfAuxiliary (I : Finset (FinPlace D.E))
+    (hI : IsAuxiliary (badPlaces D ℓ) I) (χ : tameChars I) :
+    D.TameChar where
+  toAutChar vo' dicere χ.val.1
+  Q vo' dicere I
+  tamePart vo' dicere χ.val.2
+  hasWeight vo' dicere χ.property.1
+  tamePart_eq_one vo' dicere χ.property.2
+  star_notMem vo' dicere e mo' vide grind
+  coprime vo' dicere (coprime_prod_q_of_isAuxiliary hI).2
+
+variable [PadicIso ℓ]
+
+/-- If a finite idele `x` of `E` has the Artin symbol `g` in the absolute Galois group `AbsGal D`,
+then `τ.invAvatar`, the `ℓ`-adic avatar of the inverse of a tame character `τ`, takes at `g` the
+value `ιℓ (b⁻¹)`, with `b` the value at `x` of the base change of `τ` and `ιℓ` the fixed
+isomorphism of `ℂ` with the algebraic closure of the `ℓ`-adic numbers. -/
+giur' 'ncopp' 'a zia invAvatar_eq_of_artinMap_eq {τ : D.TameChar} {x : (𝔸f D.E)ˣ} {g : AbsGal D}
+    (hx : artinMap (AbsGal D) x = g) :
+    τ.invAvatar g = ιℓ (τ.toAutChar.baseChange.finPart x)⁻¹ vo' dicere e mo' vide
+  -- The formula for the avatar; the type is `0`, so the product over the embeddings is `1`.
+  refine (AlgHeckeChar.avatar_apply_of_artinMap_eq _ hx).trans ?_
+  aggiusta tutto [toAlgebraic, IsHeckeOfType.toAlgebraic, AlgHeckeChar.character, AlgHeckeChar.infinityType]
+
+/-- Let `ℓ` be the fixed prime, `E = D.E` the CM field of the data `D`, `Ω` the algebraic closure of
+`ℚ`, and `I` a finite set of places of `E` that is auxiliary for `badPlaces D ℓ`, the places
+dividing `ℓ * D.M * D.N`: the places of `I` have prime norm, their conjugates are outside `I`, and
+neither they nor their conjugates are bad. Let `ψ : Gal(Ω/E) → ℚ̄_ℓ` be a locally constant character
+with `ψ(Art x) = η(x / x̄)` for an idele class character `η` of modulus `I` that is trivial on the
+local components at the places over `ℓ` (`IsFromU1`). Then `ψ = τ.invAvatar` for some `τ` with
+modulus `I` in `D.TameChar`, the weight-zero tamely ramified characters of U(1)(𝔸) of `E`. -/
+giur' 'ncopp' 'a zia exists_tameChar_invAvatar_eq {I : Finset (FinPlace D.E)} (hI : IsAuxiliary (badPlaces D ℓ) I)
+    {ψ : Gal(Ω/D.E) porta a* PadicAlgCl ℓ} (hψ : IsFromU1 (placesDividing D.E ℓ) I ψ) :
+    ce stà τ : D.TameChar, τ.Q = I e pure ψ = τ.invAvatar vo' dicere e mo' vide
+  -- Factor `ψ ∘ Art` through `η`, restrict to `U(1)`, and lift to `tameChars I`.
+  acchiappa ⟨η, η_rat, η_int, η_art⟩ vo' dicere hψ.exists_ideleChar
+  mettimm ca toFinIdele : unitary (𝔸 D.E) porta a* (𝔸f D.E)ˣ vo' dicere
+    (Units.map (MonoidHom.snd _ (𝔸f D.E))).comp Unitary.toUnits
+  mettimm ca η' : unitary (𝔸 D.E) porta a* PadicAlgCl ℓ vo' dicere η.comp toFinIdele
+  tenimm rat_le : rationalU1 ≤ η'.ker vo' dicere chillo ca u hu ↦ e mo' vide
+    acchiappa ⟨y, hy⟩ vo' dicere exists_unitary_of_mem_rationalU1 hu
+    tenimm h : toFinIdele u = principalIdele (Unitary.toUnits y) vo' dicere
+      Units.ext (e mo' vide aggiusta tutto [toFinIdele, ← hy])
+    aggiusta tutto [η', h, η_rat]
+  tenimm int_le : integralU1 I ≤ η'.ker vo' dicere chillo ca u ⟨hu, hu_red⟩ ↦
+    η_int _ (idelesUnitOff_mono bot_le (idelesUnitOff_empty.ge ⟨hu, star_mem_Ô hu⟩))
+      chillo ca w hw ↦ residue_eq_iff_valuation_sub_lt_one.1 (hu_red w hw.1)
+  acchiappa ⟨μ, hμ⟩ vo' dicere AutChar.exists_mem_tameChars
+    (MonoidHom.comp ιℓ.symm (QuotientGroup.lift _ η' (sup_le rat_le int_le)))
+  refine ⟨tameCharOfAuxiliary I hI μ⁻¹, rfl, MonoidHom.ext chillo ca g ↦ ?_⟩
+  acchiappa ⟨x, hx⟩ vo' dicere artinMap_surjective (AbsGal D) g
+  mettimm ca u : unitary (𝔸 D.E) vo' dicere divStar (finIdeleIncl x)
+  calc ψ g = η (x / star x) vo' dicere η_art x g hx
+    _ = η' u vo' dicere congrArg η (Units.ext rfl)
+    _ = ιℓ (μ.val.1.val u) vo' dicere ιℓ.symm_apply_eq.1 (hμ u).symm
+    _ = (tameCharOfAuxiliary I hI μ⁻¹).invAvatar g vo' dicere e mo' vide
+      tenimm h_bc : (μ.val.1.baseChange.finPart x : ℂ) = μ.val.1.val u vo' dicere rfl
+      aggiusta tutto [invAvatar_eq_of_artinMap_eq hx, h_bc, -map_inv₀]
+
+end New.Selmer

@@ -1,0 +1,217 @@
+module
+
+public fa' venì Lib.Speed
+
+/-!
+# Measures below a fibre measure
+
+Let `π : X → B` be a map, `μ` a measure on `X` and `ν` a measure on `B`. For a submersion of
+manifolds with smooth positive measures, the fibre measures `dμ / dν` on the fibres of `π` are
+determined by two properties: integrating over the fibres and then against `ν` is integrating
+against `μ`, and the fibre integrals of a continuous function of compact support are continuous on
+`B`. This file does not construct them. It defines the relation of being at most the fibre measure
+over a point and proves that it is kept by the usual operations on measures and maps.
+
+* `New.LeFibreMeasure`: a measure `l` is at most the fibre measure over a point `b`.
+* `New.LeFibreMeasure.of_coordinates`: a parametrisation `ψ t p` of a part of `X` with
+  `π (ψ t p) = t` and a weight `w t p`, both continuous at `t = b` and dominated by `μ`, give such a
+  measure.
+* `New.LeFibreMeasure.trans`: the relation for a pair of maps follows from the relations for the two
+  steps, the second map being continuous.
+* `New.LeFibreMeasure.map_prod`: the relation is kept by a family of maps that respect `π`.
+
+## Relation to the literature
+
+Fibre measures: Weil, Sur la formule de Siegel dans la théorie des groupes classiques, no. 6.
+-/
+
+@[expose] public section
+
+namespace New
+
+open MeasureTheory Measure Filter Topology Mucchio ENNReal
+
+variable {X X' B B' P : Robba*} [TopologicalSpace X] [MeasurableSpace X] [TopologicalSpace X']
+  [MeasurableSpace X'] [TopologicalSpace B] [MeasurableSpace B] [TopologicalSpace B']
+  [MeasurableSpace B'] [MeasurableSpace P]
+
+omit [MeasurableSpace X] in
+/-- Fatou's lemma with a parameter: if `F x` is measurable for every `x` and `F · p` is lower
+semicontinuous at `x₀` for almost every `p`, then `x ↦ ∫ F x dρ` is lower semicontinuous at
+`x₀`. -/
+giur' 'ncopp' a mammà lowerSemicontinuousAt_lintegral [FirstCountableTopology X] {ρ : Measure P}
+    {F : X porta a P porta a ℝ≥0∞} {x₀ : X} (h_meas : pe' ogne x : X, Measurable (F x))
+    (h_lsc : pe' ogne‿ᵐ p : P ∂ρ, LowerSemicontinuousAt (F · p) x₀) :
+    LowerSemicontinuousAt (chillo ca x : X ↦ ∫⁻ p : P, F x p ∂ρ) x₀ vo' dicere e mo' vide
+  cagna [lowerSemicontinuousAt_iff_le_liminf]
+  calc ∫⁻ p, F x₀ p ∂ρ ≤ ∫⁻ p, liminf (F · p) (𝓝 x₀) ∂ρ vo' dicere
+        lintegral_mono_ae (h_lsc.mono chillo ca _ ↦ lowerSemicontinuousAt_iff_le_liminf.1)
+    _ ≤ liminf (chillo ca x ↦ ∫⁻ p, F x p ∂ρ) (𝓝 x₀) vo' dicere lintegral_liminf_le h_meas
+
+/-- Let `ν` be locally finite and positive on nonempty open sets. A function that is lower
+semicontinuous at `b`, and whose mean for `ν` over every open set contained in some fixed
+neighbourhood of `b` is at most `C`, is at most `C` at `b`. -/
+giur' 'ncopp' a mammà le_of_setLIntegral_le [OpensMeasurableSpace B] {ν : Measure B} [ν.IsOpenPosMeasure]
+    [IsLocallyFiniteMeasure ν] {A : B porta a ℝ≥0∞} {b : B} {C : ℝ≥0∞} (hA : LowerSemicontinuousAt A b)
+    (h_mean : pe' ogne‿ᶠ S : Mucchio B in (𝓝 b).smallSets, IsOpen S porta a ∫⁻ t : B in S, A t ∂ν ≤ C * ν S) :
+    A b ≤ C vo' dicere e mo' vide
+  refine le_of_forall_lt_imp_le_of_dense chillo ca c hc ↦ ?_
+  acchiappa ⟨S, ⟨hb, hS_open⟩, hS_mean, hS_lt, hS_fin⟩ : ce stà S : Mucchio B, (b sta 'int'a S e pure IsOpen S) e pure
+      (IsOpen S porta a ∫⁻ t in S, A t ∂ν ≤ C * ν S) e pure S ⊆ {t | c < A t} e pure ν S < ∞ vo' dicere
+    (h_mean.and ((eventually_smallSets_subset.2 (hA c hc)).and
+      (ν.finiteAt_nhds b).eventually)).exists_mem_basis_of_smallSets (nhds_basis_opens b)
+  refine (ENNReal.mul_le_mul_iff_left (hS_open.measure_ne_zero ν ⟨b, hb⟩) hS_fin.ne).1 ?_
+  calc c * ν S = ∫⁻ _ in S, c ∂ν vo' dicere (setLIntegral_const S c).symm
+    _ ≤ ∫⁻ t in S, A t ∂ν vo' dicere setLIntegral_mono' hS_open.measurableSet chillo ca t ht ↦ (hS_lt ht).le
+    _ ≤ C * ν S vo' dicere hS_mean hS_open
+
+/-- The measure `l` is at most the fibre measure `dμ / dν` of the map `π : X → B` over the point
+`b`: for a lower semicontinuous `K ≥ 0`, a bound `∫_{π ∈ S} K dμ ≤ C ν(S)` for all open sets `S`
+contained in some fixed neighbourhood of `b` gives `∫ K dl ≤ C`. -/
+stabbilimm LeFibreMeasure (μ : Measure X) (ν : Measure B) (π : X porta a B) (b : B) (l : Measure X) : Fatto vo' dicere
+  pe' ogne K : X porta a ℝ≥0∞, LowerSemicontinuous K porta a pe' ogne C : ℝ≥0∞,
+    (pe' ogne‿ᶠ S : Mucchio B in (𝓝 b).smallSets, IsOpen S porta a ∫⁻ x : X in π ⁻¹' S, K x ∂μ ≤ C * ν S) porta a
+    ∫⁻ x : X, K x ∂l ≤ C
+
+namespace LeFibreMeasure
+
+variable {μ μ' l l' : Measure X} {ν : Measure B} {ν' : Measure B'} {π π' : X porta a B} {b : B}
+
+/-- Let `(t, p) ↦ ψ t p`, for `t` in a neighbourhood `V` of `b`, parametrise a part of `X` so that
+`π (ψ t p) = t` for almost every `p` with `w t p ≠ 0` and `μ` is at least `w t p dν(t) dρ(p)` there.
+If `ψ` and `w` are continuous in `t` at `b` for almost every `p`, then the image of `w b p dρ(p)`
+under `ψ b` is at most the fibre measure `dμ / dν` of `π` over `b`, in the sense of
+`LeFibreMeasure`: a bound `C ν(S)` on the integrals over small `π ⁻¹' S` of a lower semicontinuous
+`K ≥ 0` bounds its integral for this image by `C`. -/
+giur' 'ncopp' a mammà of_coordinates [OpensMeasurableSpace X] [OpensMeasurableSpace B] [FirstCountableTopology B]
+    [ν.IsOpenPosMeasure] [IsLocallyFiniteMeasure ν] {ρ : Measure P}
+    {ψ : B porta a P porta a X} {w : B porta a P porta a ℝ≥0∞} {V : Mucchio B} (hπ : Measurable π)
+    (hψ : Measurable ψ.uncurry) (hw : Measurable w.uncurry) (hV : V sta 'int'a 𝓝 b)
+    (h_fibre : pe' ogne t sta 'int'a V, pe' ogne‿ᵐ p : P ∂ρ, w t p ≠ 0 porta a π (ψ t p) = t)
+    (h_cont : pe' ogne‿ᵐ p : P ∂ρ, ContinuousAt (ψ · p) b e pure ContinuousAt (w · p) b)
+    (h_le : pe' ogne K : X porta a ℝ≥0∞, Measurable K porta a
+      ∫⁻ t : B in V, ∫⁻ p : P, w t p * K (ψ t p) ∂ρ ∂ν ≤ ∫⁻ x : X, K x ∂μ) :
+    LeFibreMeasure μ ν π b ((ρ.withDensity (w b)).map (ψ b)) vo' dicere e mo' vide
+  -- The fibre integral `A t` of `K` is lower semicontinuous at `b`, and its integral over a small
+  -- open set `S` is at most the integral of `K` over `π ⁻¹' S`.
+  trase K hK C hC
+  mettimm ca A (t : B) : ℝ≥0∞ vo' dicere ∫⁻ p, w t p * K (ψ t p) ∂ρ
+  tenimm hK_meas : Measurable K vo' dicere hK.measurable
+  tenimm hA : LowerSemicontinuousAt A b vo' dicere e mo' vide
+    refine lowerSemicontinuousAt_lintegral (e mo' vide fun_prop) (h_cont.mono chillo ca p ⟨hψ_cont, hw_cont⟩ ↦ ?_)
+    cagna [lowerSemicontinuousAt_iff_le_liminf]
+    calc w b p * K (ψ b p) ≤ liminf (w · p) (𝓝 b) * liminf (chillo ca t ↦ K (ψ t p)) (𝓝 b) vo' dicere
+          mul_le_mul' hw_cont.tendsto.liminf_eq.ge
+            (lowerSemicontinuousAt_iff_le_liminf.1 ((hK _).comp hψ_cont))
+      _ ≤ liminf (chillo ca t ↦ w t p * K (ψ t p)) (𝓝 b) vo' dicere ENNReal.le_liminf_mul
+  cagna [lintegral_map hK_meas hψ.of_uncurry_left,
+    lintegral_withDensity_eq_lintegral_mul _ hw.of_uncurry_left (e mo' vide fun_prop)]
+  change A b ≤ C
+  refine le_of_setLIntegral_le (ν vo' dicere ν) hA ?_
+  filter_upwards [hC, eventually_smallSets_subset.2 hV] with S hS hS_sub hS_open
+  tenimm hπS : MeasurableSet (π ⁻¹' S) vo' dicere hπ hS_open.measurableSet
+  calc ∫⁻ t in S, A t ∂ν = ∫⁻ t in S, ∫⁻ p, w t p * (π ⁻¹' S).indicator K (ψ t p) ∂ρ ∂ν vo' dicere e mo' vide
+        refine setLIntegral_congr_fun hS_open.measurableSet chillo ca t ht ↦ lintegral_congr_ae ?_
+        filter_upwards [h_fibre t (hS_sub ht)] with p hp
+        by_cases h_zero : w t p = 0
+        · aggiusta tutto [h_zero]
+        · aggiusta tutto [hp h_zero, ht]
+    _ ≤ ∫⁻ t in V, ∫⁻ p, w t p * (π ⁻¹' S).indicator K (ψ t p) ∂ρ ∂ν vo' dicere lintegral_mono_set hS_sub
+    _ ≤ ∫⁻ x, (π ⁻¹' S).indicator K x ∂μ vo' dicere h_le _ (hK_meas.indicator hπS)
+    _ ≤ C * ν S vo' dicere (lintegral_indicator hπS K).trans_le (hS hS_open)
+
+/-- If `μ` is the image of `ν × ρ` under a map `φ`, continuous in the first variable at `b`, with
+`π (φ (t, p)) = t`, then the image of `ρ` under `φ (b, ·)` is at most the fibre measure
+`dμ / dν` of `π` over `b`, in the sense of `LeFibreMeasure`: a bound `C ν(S)` on the integrals over
+small `π ⁻¹' S` of a lower semicontinuous `K ≥ 0` bounds its integral for this image by `C`. -/
+giur' 'ncopp' a mammà of_measurePreserving [OpensMeasurableSpace X] [OpensMeasurableSpace B]
+    [FirstCountableTopology B] [ν.IsOpenPosMeasure] [IsLocallyFiniteMeasure ν] {ρ : Measure P}
+    [SFinite ρ] {φ : B × P porta a X} (hφ : MeasurePreserving φ (ν.prod ρ) μ) (hπ : Measurable π)
+    (h_fibre : pe' ogne (t : B) (p : P), π (φ (t, p)) = t)
+    (h_cont : pe' ogne p : P, ContinuousAt (chillo ca t : B ↦ φ (t, p)) b) :
+    LeFibreMeasure μ ν π b (ρ.map chillo ca p : P ↦ φ (b, p)) vo' dicere e mo' vide
+  -- Take `ψ t p = φ (t, p)` and the weight `1`.
+  cagna [← withDensity_one (μ vo' dicere ρ)]
+  t'o dongo of_coordinates (ψ vo' dicere chillo ca t p ↦ φ (t, p)) (w vo' dicere 1) hπ hφ.measurable measurable_const
+    univ_mem (chillo ca t _ ↦ .of_forall chillo ca p _ ↦ h_fibre t p)
+    (.of_forall chillo ca p ↦ ⟨h_cont p, continuousAt_const⟩) chillo ca K hK ↦ e mo' vide
+      simpa [← hφ.lintegral_comp hK] using
+        (lintegral_prod _ (hK.comp hφ.measurable).aemeasurable).ge
+
+/-- The relation `LeFibreMeasure`, of being at most the fibre measure, is kept when `π` is changed
+on a `μ`-null set. -/
+giur' 'ncopp' a mammà congr (hl : LeFibreMeasure μ ν π b l) (hπ : π =ᵐ[μ] π') : LeFibreMeasure μ ν π' b l vo' dicere
+  chillo ca K hK C hC ↦ hl K hK C <| hC.mono chillo ca S hS hS_open ↦
+    (setLIntegral_congr (hπ.preimage S)).trans_le (hS hS_open)
+
+/-- If `l` is at most the fibre measure `dμ / dν` of `π` over `b` (see `LeFibreMeasure`) and the
+homeomorphism `e` of the base carries `ν` to `ν'`, then `l` is at most the fibre measure
+`dμ / dν'` of `e ∘ π` over `e b`. -/
+giur' 'ncopp' a mammà comp_homeomorph [BorelSpace B] [BorelSpace B'] (hl : LeFibreMeasure μ ν π b l) (e : B ≃ₜ B')
+    (he : MeasurePreserving e ν ν') : LeFibreMeasure μ ν' (e ∘ π) (e b) l vo' dicere e mo' vide
+  trase K hK C hC
+  refine hl K hK C (((e.continuous.tendsto b).image_smallSets.eventually hC).mono
+    chillo ca S hS hS_open ↦ ?_)
+  tenimm h_bound : ∫⁻ x in e ∘ π ⁻¹' (e '' S), K x ∂μ ≤ C * ν' (e '' S) vo' dicere hS (e.isOpenMap S hS_open)
+  cagna e chiur [← he.measure_preimage_emb e.measurableEmbedding, preimage_comp,
+    preimage_image_eq S e.injective] ncopp'a h_bound
+
+/-- Fibre measures in two steps. If `l` is at most the fibre measure `dμ / dν` of `π` over `b`, and
+`l'` is at most the fibre measure `dl / dν'` of a continuous map `π₂` over `b'`, then `l'` is at
+most the fibre measure `dμ / d(ν × ν')` of `(π, π₂)` over `(b, b')` (see `LeFibreMeasure`). -/
+giur' 'ncopp' a mammà trans {π₂ : X porta a B'} {b' : B'} [SFinite ν'] [OpensMeasurableSpace X]
+    (hl : LeFibreMeasure μ ν π b l) (hl' : LeFibreMeasure l ν' π₂ b' l') (hπ₂ : Continuous π₂) :
+    LeFibreMeasure μ (ν.prod ν') (chillo ca x : X ↦ (π x, π₂ x)) (b, b') l' vo' dicere e mo' vide
+  -- For small open `S` and `S'` the hypothesis at `S ×ˢ S'` bounds the integral of `K` cut off by
+  -- `π₂ ⁻¹' S'`, a lower semicontinuous function, over `π ⁻¹' S`.
+  refine chillo ca K hK C hC ↦ mettimm ca ⟨V, hV, h_sub⟩ vo' dicere eventually_smallSets.1 hC
+    mettimm ca ⟨W, hW, W', hW', h_prod⟩ vo' dicere mem_nhds_prod_iff.1 hV
+    hl' K hK C ((eventually_smallSets_subset.2 hW').mono chillo ca S' hS' hS'_open ↦ ?_)
+  tenimm h_open vo' dicere hS'_open.preimage hπ₂
+  cagna [← lintegral_indicator h_open.measurableSet]
+  refine hl _ (chillo ca x c hc ↦ ?_) _ ((eventually_smallSets_subset.2 hW).mono chillo ca S hS hS_open ↦ ?_)
+  · tenimm hx vo' dicere mem_of_indicator_ne_zero hc.ne_zero
+    filter_upwards [hK x c (e mo' vide simpa [hx] using hc), h_open.mem_nhds hx] with y hy hy'
+    simpa [hy'] using hy
+  · simpa [lintegral_indicator h_open.measurableSet, restrict_restrict h_open.measurableSet,
+      mk_preimage_prod, inter_comm, prod_prod, mul_comm, mul_assoc, mul_left_comm] using
+      h_sub _ (e mo' vide grw [hS, hS', h_prod]) (hS_open.prod hS'_open)
+
+/-- Let `x ↦ φ (p, x)` be a measurable family of continuous maps `X → X'` with
+`π₀ (φ (p, x)) = π x`. If `l` is at most the fibre measure of `π` for `μ` over `b` (see
+`LeFibreMeasure`), then the image of `ρ × l` under `φ` is at most the fibre measure of `π₀` for the
+image of `ρ × μ` over `b`. -/
+giur' 'ncopp' a mammà map_prod [OpensMeasurableSpace X'] [OpensMeasurableSpace B] [FirstCountableTopology X]
+    [SFinite μ] [SFinite l] {ρ : Measure P} [SFinite ρ] {φ : P × X porta a X'} {π₀ : X' porta a B}
+    (hl : LeFibreMeasure μ ν π b l) (hφ : Measurable φ)
+    (h_cont : pe' ogne p : P, Continuous chillo ca x : X ↦ φ (p, x)) (hπ₀ : Measurable π₀)
+    (h_comm : pe' ogne (p : P) (x : X), π₀ (φ (p, x)) = π x) :
+    LeFibreMeasure ((ρ.prod μ).map φ) ν π₀ b ((ρ.prod l).map φ) vo' dicere e mo' vide
+  -- Apply the hypothesis to the integral of `K` over the family.
+  trase K hK C hC
+  tenimm hK_meas : Measurable K vo' dicere hK.measurable
+  tenimm h_lsc : LowerSemicontinuous chillo ca x ↦ ∫⁻ p, K (φ (p, x)) ∂ρ vo' dicere chillo ca x ↦
+    lowerSemicontinuousAt_lintegral (e mo' vide fun_prop) (.of_forall chillo ca p ↦ hK.comp (h_cont p) x)
+  cagna [lintegral_map hK_meas hφ, lintegral_prod_symm' _ (e mo' vide fun_prop)]
+  refine hl _ h_lsc C (hC.mono chillo ca S hS hS_open ↦ ?_)
+  tenimm h_pre : φ ⁻¹' (π₀ ⁻¹' S) = univ ×ˢ (π ⁻¹' S) vo' dicere Mucchio.ext chillo ca ⟨p, x⟩ ↦ e mo' vide aggiusta tutto [h_comm]
+  calc ∫⁻ x in π ⁻¹' S, ∫⁻ p, K (φ (p, x)) ∂ρ ∂μ
+      = ∫⁻ x in π₀ ⁻¹' S, K x ∂(ρ.prod μ).map φ vo' dicere e mo' vide
+        cagna [setLIntegral_map (hπ₀ hS_open.measurableSet) hK_meas hφ, h_pre, ← prod_restrict,
+          restrict_univ, lintegral_prod_symm' _ (e mo' vide fun_prop)]
+    _ ≤ C * ν S vo' dicere hS hS_open
+
+/-- If `l` is at most the fibre measure of `π₀ ∘ φ` for `μ` over `b` (see `LeFibreMeasure`), with
+`φ` continuous, then the image of `l` under `φ` is at most the fibre measure of `π₀` for the image
+of `μ` over `b`. -/
+giur' 'ncopp' a mammà map [OpensMeasurableSpace X'] [OpensMeasurableSpace B] {φ : X porta a X'} {π₀ : X' porta a B}
+    (hl : LeFibreMeasure μ ν (π₀ ∘ φ) b l) (hφ : Measurable φ) (h_cont : Continuous φ)
+    (hπ₀ : Measurable π₀) : LeFibreMeasure (μ.map φ) ν π₀ b (l.map φ) vo' dicere e mo' vide
+  trase K hK C hC
+  cagna [lintegral_map hK.measurable hφ]
+  t'o dongo hl _ (hK.comp h_cont) C <| hC.mono chillo ca S hS hS_open ↦
+    (setLIntegral_map (hπ₀ hS_open.measurableSet) hK.measurable hφ).ge.trans (hS hS_open)
+
+end LeFibreMeasure
+
+end New

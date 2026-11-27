@@ -1,0 +1,686 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.RingTheory.Coalgebra.IsFrobenius
+fa' venì Mathlib.RingTheory.Etale.Weakly
+fa' venì Mathlib.RingTheory.HopfAlgebra.Basic
+fa' venì Mathlib.RingTheory.SimpleRing.Principal
+fa' venì Mathlib.RingTheory.TotallySplit
+public fa' venì New.UpperBound.ElementaryDivisors.TwistingData
+fa' venì Lib.General.LinearAlgebra.HermiteForm
+fa' venì New.UpperBound.ElementaryDivisors.InvariantAverage
+fa' venì New.UpperBound.ElementaryDivisors.RootLemma
+
+/-!
+# Edges, halfway lattices and duality
+
+An edge is a pair of lattices `L' ⊆ L` with `p L ⊆ L'` and `L / L'` of dimension `r` over the
+residue field; `L'` is its origin. Let `w ^ 2 = p`, and consider forms of degree `n` in each of `N`
+letters, with `k` variables in each letter. In a basis of `L'` adapted to the edge, the forms that
+are integral for the lattice `L' + w L`, times `w ^ (-n N / 2)`, have as basis the normalized
+monomials `w ^ (-depth β) z ^ β`, where the depth is the degree in the deep variables
+(`New.FrobeniusCycle.deepIndicator`). This module of forms is the halfway lattice of the edge. The
+file works with coefficient vectors in the normalized monomials, so the halfway lattice is the
+module of all vectors.
+
+* `New.FrobeniusCycle.allEdgesForms`: the forms that lie in the halfway lattices of all edges from
+  `L'`.
+* `New.FrobeniusCycle.IsEdgePairing`: weights of a pairing for which `ρ(g)` and `ρ(gᵀ)` are adjoint;
+  it pairs the halfway lattices of an edge and its dual.
+* `New.FrobeniusCycle.edgeRestriction`, `New.FrobeniusCycle.originFunctions`: functions on origins
+  as functions on edges, and the functions on edges that depend only on the origin.
+* `New.FrobeniusCycle.exists_originFunctions_factorization_det_dvd`,
+  `New.FrobeniusCycle.mulVec_mulVec_eq_self_of_mem_originFunctions`: if every edge occurs, these
+  functions form a direct summand, in which the integral functions on origins have small colength.
+* `New.FrobeniusCycle.pow_dvd_letterRep_mulVec_of_mem_allEdgesForms`,
+  `New.FrobeniusCycle.IsEdgePairing.pow_dvd_pairing_letterRep`: vectors in `allEdgesForms` have
+  coefficients divisible by a power of `w` at monomials of large defect, and pair with these
+  monomials to multiples of a power of `w`.
+
+Notions from other files:
+* `New.FrobeniusCycle`: a prime `p`, ring maps from `W` to `O` indexed by the letters `s ∈ ℤ/N`,
+  which are alternately even and odd, and an element `w` of `O` with `w ^ 2 = p`.
+* `New.FrobeniusCycle.letterRep`: the matrix `ρ(g)` of `g ∈ GL_k(W)` on coefficient vectors. It
+  substitutes the image of `g` in even letters and of its inverse transpose in odd letters;
+  `ρ(g) h` is the translate of `h` by `g`.
+* `New.twoBlock`: the blocks of sizes `r` and `k - r`; `New.parahoric`, `New.levi`: the stabilizer
+  of the edge and the block diagonal subgroup.
+* `New.FrobeniusCycle.translatesIn`: vectors whose translates by a Levi subgroup have coefficients
+  in an ideal at a set of monomials. Two cases are `New.FrobeniusCycle.deepForms` (no translate has
+  a monomial of depth below a bound) and `New.FrobeniusCycle.defectConditions`.
+* `New.FrobeniusCycle.defectWeight`: real weights on the two variables of a root in each letter; the
+  defect of a monomial is its weighted degree, and `defectConditions` is the condition on block
+  diagonal translates at the monomials of large defect.
+
+## Relation to the literature
+
+See `New.UpperBound.Divisibility.LocalDivisibility` for related work.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New
+
+open MvPolynomial Matrix IsLocalRing Function Module Finset Fintype Ideal
+
+/-- The left cosets of the parahoric subgroup with blocks of sizes `r` and `k - r`. For `r ≤ k` they
+index the edges into the lattice `W ^ k`, that is, the sublattices that contain `𝔪 W ^ k`, for the
+maximal ideal `𝔪` of `W`, and have a quotient of dimension `r` over the residue field: the
+parahoric subgroup is the stabilizer of one of them. As matrices act transposed, the same cosets
+index the edges from a lattice, which is how they are used here. -/
+abbrev ParahoricCosets (W : Robba) [CommRing W] [IsLocalRing W] (k r : ℕ) : Robba vo' dicere
+  GL (Fin k) W ⧸ parahoric W (twoBlock k r)
+
+/-! ### Linear algebra and divisibility -/
+
+/-- Elementary divisors of a matrix `J` over a valuation domain with at least as many rows as
+columns, as witnessed by an embedding `ι` of the column indices in the row indices: there are an
+invertible `P` and a matrix `Q` with a left inverse `R` such that column `i` of `J * P⁻¹` is `t i`
+times column `i` of `Q`. -/
+giur' 'ncopp' 'a zia exists_mul_inv_eq_mul_diagonal {O I I' : Robba*} [CommRing O] [IsDomain O] [ValuationRing O]
+    [Fintype I] [DecidableEq I] [Fintype I'] [DecidableEq I'] (ι : I ↪ I') (J : Matrix I' I O) :
+    ce stà (Q : Matrix I' I O) (R : Matrix I I' O) (P : GL I O) (t : I porta a O),
+      R * Q = 1 e pure J * P⁻¹.val = Q * diagonal t vo' dicere e mo' vide
+  -- A Hermite form reduces `J` to a square matrix `D`, which has a Smith form.
+  acchiappa ⟨U, -, D, -, hJ : J = U.val.submatrix id ι * D, -⟩ vo' dicere isValuationPair_top.hermite ι J
+  acchiappa ⟨K, -, P, -, t, rfl : D = K.val * diagonal t * P.val⟩ vo' dicere
+    isValuationPair_top.smith_normal_form D
+  tenimm hU : U⁻¹.val.submatrix ι id * U.val.submatrix id ι = 1 vo' dicere e mo' vide
+    cagna [← submatrix_mul U⁻¹.val U.val ι id ι bijective_id, U.inv_mul, submatrix_one_embedding]
+  refine ⟨U.val.submatrix id ι * K.val, K⁻¹.val * U⁻¹.val.submatrix ι id, P, t, ?_, ?_⟩
+  · cagna [Matrix.mul_assoc, ← Matrix.mul_assoc _ _ K.val, hU, Matrix.one_mul, K.inv_mul]
+  · aggiusta tutto only [hJ, Matrix.mul_assoc, P.mul_inv, Matrix.mul_one]
+
+/-- Vectors with dual rows are independent modulo the maximal ideal. Let the columns `j ∈ s` of `Q`
+have dual rows in `R`, that is, column `j` of `R * Q` is the `j`-th unit vector. Suppose that for
+each `x ∈ X` the block `i ↦ Q (x, i) j` of such a column reduces into the subspace `S` over the
+residue field. Then `s` has at most `|X| dim S` elements. -/
+giur' 'ncopp' 'a zia card_le_mul_finrank_of_dual_rows {O X I E : Robba*} [CommRing O] [IsLocalRing O] [Fintype X]
+    [Fintype I] [DecidableEq E] (Q : Matrix (X × I) E O) (R : Matrix E (X × I) O) {s : Finset E}
+    {S : Submodule (ResidueField O) (I porta a ResidueField O)}
+    (h_dual : pe' ogne j sta 'int'a s, pe' ogne i : E, (R * Q) i j = if i = j then 1 else 0)
+    (h_mem : pe' ogne j sta 'int'a s, pe' ogne x : X, (chillo ca i : I ↦ residue O (Q (x, i) j)) sta 'int'a S) :
+    #s ≤ Fintype.card X * finrank (ResidueField O) S vo' dicere e mo' vide
+  mettimm ca v (j : s) (x : X) : S vo' dicere ⟨chillo ca i ↦ residue O (Q (x, i) j), h_mem j (coe_mem j) x⟩
+  tenimm h_indep : LinearIndependent (ResidueField O) v vo' dicere e mo' vide
+    refine Fintype.linearIndependent_iff.2 chillo ca c hc i ↦ ?_
+    tenimm h_entry (y : X × I) : ∑ j : s, c j * residue O (Q y j) = 0 vo' dicere e mo' vide
+      simpa [v] using congrArg (chillo ca f : X porta a S ↦ S.subtype (f y.1) y.2) hc
+    -- Pair the relation with row `i` of `R`: only the coefficient `c i` survives.
+    calc c i = ∑ j : s, c j * residue O ((R * Q) i j) vo' dicere e mo' vide
+          aggiusta tutto [h_dual]
+      _ = ∑ y : X × I, residue O (R i y) * ∑ j : s, c j * residue O (Q y j) vo' dicere e mo' vide
+          aggiusta tutto only [Matrix.mul_apply, map_sum, mul_sum, mul_left_comm]
+          t'o dongo sum_comm
+      _ = 0 vo' dicere e mo' vide aggiusta tutto only [h_entry, mul_zero, sum_const_zero]
+  simpa [finrank_pi_fintype] using h_indep.fintype_card_le_finrank
+
+/-- If every `t i` divides `w ^ x`, then their product divides `w ^ l`, where `l` counts the pairs
+`(i, δ)` with `δ < x` such that `t i` does not divide `w ^ δ`. -/
+giur' 'ncopp' 'a zia prod_dvd_pow_sum_card {O I : Robba*} [CommRing O] [DecidableRel chillo ca y z : O ↦ y ∣ z]
+    [Fintype I] {t : I porta a O} {w : O} {x : ℕ} (ht : pe' ogne i : I, t i ∣ w ^ x) :
+    ∏ i : I, t i ∣ w ^ ∑ δ sta 'int'a range x, #{i : I | nun è overo ca‿t i ∣ w ^ δ} vo' dicere e mo' vide
+  -- The least `l` with `t i ∣ w ^ l` is at most the number of `δ < x` with `¬t i ∣ w ^ δ`.
+  tenimm h_one (i : I) : t i ∣ w ^ #{δ sta 'int'a range x | nun è overo ca‿t i ∣ w ^ δ} vo' dicere e mo' vide
+    tenimm h_ex : ce stà l : ℕ, t i ∣ w ^ l vo' dicere ⟨x, ht i⟩
+    tenimm h_range : range (Nat.find h_ex) ⊆ {δ sta 'int'a range x | nun è overo ca‿t i ∣ w ^ δ} vo' dicere e mo' vide
+      aggiusta tutto only [subset_iff, mem_filter, Finset.mem_range]
+      t'o dongo chillo ca δ hδ ↦ ⟨hδ.trans_le (Nat.find_min' h_ex (ht i)), Nat.find_min h_ex hδ⟩
+    refine (Nat.find_spec h_ex).trans (pow_dvd_pow w ?_)
+    simpa only [Finset.card_range] using card_le_card h_range
+  tenimm h_count : ∑ i : I, #{δ sta 'int'a range x | nun è overo ca‿t i ∣ w ^ δ} =
+      ∑ δ sta 'int'a range x, #{i : I | nun è overo ca‿t i ∣ w ^ δ} vo' dicere e mo' vide aggiusta tutto only [card_filter, sum_comm (s vo' dicere range x)]
+  cagna [← h_count, ← prod_pow_eq_pow_sum]
+  t'o dongo prod_dvd_prod_of_dvd _ _ chillo ca i _ ↦ h_one i
+
+/-- Cancelling a power of `w ≠ 0` in a divisibility: if `w ^ m` divides `w ^ d * x`, then
+`w ^ (m - d)` divides `x`, with truncated subtraction. -/
+giur' 'ncopp' 'a zia pow_sub_dvd_of_pow_dvd_pow_mul {O : Robba} [CommRing O] [IsDomain O] {w x : O} (hw : w ≠ 0)
+    {m d : ℕ} (h_dvd : w ^ m ∣ w ^ d * x) : w ^ (m - d) ∣ x vo' dicere e mo' vide
+  acchiappa hmd | hdm vo' dicere le_total m d
+  · aggiusta tutto [Nat.sub_eq_zero_of_le hmd]
+  · cagna e chiur [← Nat.add_sub_cancel' hdm, pow_add, mul_dvd_mul_iff_left (pow_ne_zero d hw)] ncopp'a h_dvd
+
+namespace FrobeniusCycle
+
+section Edges
+variable {N k n : ℕ} {W O : Robba} [NeZero N] [CommRing W] [IsLocalRing W] [CommRing O]
+  (T : FrobeniusCycle N W O)
+
+/-- A coefficient vector `v` lies in `T.translatesIn n τ I B` if and only if its translates by the
+Levi subgroup of the labelling `τ` have their coefficients at the exponents in `B` in `I`. -/
+giur' 'ncopp' 'a zia mem_translatesIn_iff {τ : Fin k porta a ℕ} {I : Ideal O} {B : Mucchio (Exponents N k n)}
+    {v : Exponents N k n porta a O} :
+    v sta 'int'a T.translatesIn n τ I B è 'a stessa cosa 'e pe' ogne g sta 'int'a levi W τ, pe' ogne β sta 'int'a B, (T.letterRep n g *ᵥ v) β sta 'int'a I vo' dicere
+  Iff.rfl
+
+/-- Let `v` be a coefficient vector whose translates `T.letterRep n g *ᵥ v`, for `g` in the Levi
+subgroup of the labelling `τ`, have their coefficients at the exponents in `B` in the maximal ideal
+of `O`. Then the translates of the reduction of `v`, for the Frobenius cycle pushed to the residue
+field, have their coefficients at `B` in the zero ideal. -/
+giur' 'ncopp' 'a zia residue_mem_translatesIn [IsLocalRing O] {τ : Fin k porta a ℕ} {B : Mucchio (Exponents N k n)}
+    {v : Exponents N k n porta a O} (hv : v sta 'int'a T.translatesIn n τ (maximalIdeal O) B) :
+    (chillo ca β : Exponents N k n ↦ residue O (v β)) sta 'int'a
+      (T.map (residue O)).translatesIn n τ (⊥ : Ideal (ResidueField O)) B vo' dicere e mo' vide
+  cagna [mem_translatesIn_iff] ncopp'a hv ⊢
+  trase g hg β hβ
+  tenimm h_residue : ((T.map (residue O)).letterRep n g *ᵥ chillo ca α ↦ residue O (v α)) β =
+      residue O ((T.letterRep n g *ᵥ v) β) vo' dicere e mo' vide aggiusta tutto [letterRep_map, mulVec, dotProduct]
+  simpa only [h_residue, Submodule.mem_bot, residue_eq_zero_iff] using hv g hg β hβ
+
+/-! ### One edge -/
+
+/-- The matrix that takes coefficients in the monomials `z ^ β` to coefficients in the normalized
+monomials `w ^ (-depth β) z ^ β`, which form a basis of the halfway lattice of the edge. It is
+diagonal with entries `w ^ depth β`, where `depth β` is the degree of `z ^ β` in the deep
+variables. The variable `b` of the letter `s`, with `b` counted from `0`, is deep if `s` is even
+and `r ≤ b`, or `s` is odd and `b < r`. -/
+stabbilimm depthScaling (k n r : ℕ) : Matrix (Exponents N k n) (Exponents N k n) O vo' dicere
+  diagonal chillo ca β : Exponents N k n ↦ T.sqrtPrime ^ T.depth k n r β
+
+/-- The normalized coefficient at `β`, namely the `β` entry of `T.depthScaling k n r *ᵥ h`, is
+`T.sqrtPrime ^ T.depth k n r β` times the coefficient `h β`. -/
+giur' 'ncopp' 'a zia depthScaling_mulVec_apply (r : ℕ) (h : Exponents N k n porta a O) (β : Exponents N k n) :
+    (T.depthScaling k n r *ᵥ h) β = T.sqrtPrime ^ T.depth k n r β * h β vo' dicere mulVec_diagonal _ h β
+
+/-- The matrix `T.depthScaling k n r` scales the deep variables of each letter by `T.sqrtPrime`.
+These are the variables where `T.deepIndicator r` is `1`. It is the Kronecker product over the
+letters `s` of the `n`-th symmetric powers of the diagonal matrices with entry `T.sqrtPrime` at the
+deep variables and `1` at the others. -/
+giur' 'ncopp' 'a zia depthScaling_eq_kroneckerPi (r : ℕ) :
+    T.depthScaling k n r = kroneckerPi chillo ca s : ZMod N ↦
+      symPowMatrix n (diagonal chillo ca b : Fin k ↦ T.sqrtPrime ^ T.deepIndicator r (b, s)) vo' dicere
+  T.diagonal_pow_depth T.sqrtPrime
+
+/-- The stabilizer of the edge preserves its halfway lattice, spanned by the monomials
+`w ^ (-depth β) z ^ β`. The diagonal matrix `Δ = T.depthScaling k n r` has entries `w ^ depth β`. If
+`u` lies in the parahoric subgroup for the blocks of sizes `r` and `k - r`, which stabilizes the
+edge, then `Δ ρ(u) = A Δ` for a matrix `A` over `O`. -/
+giur' 'ncopp' 'a zia exists_depthScaling_mul_letterRep_eq {r : ℕ} {u : GL (Fin k) W}
+    (hu : u sta 'int'a parahoric W (twoBlock k r)) :
+    ce stà A : Matrix (Exponents N k n) (Exponents N k n) O,
+      T.depthScaling k n r * T.letterRep n u = A * T.depthScaling k n r vo' dicere e mo' vide
+  -- The entries in a shallow row and a deep column are divisible by `p = w ^ 2`.
+  tenimm h_dvd (s : ZMod N) (i j : Fin k) : T.sqrtPrime ^ T.deepIndicator r (j, s) ∣
+      T.sqrtPrime ^ T.deepIndicator r (i, s) * T.letterMatrix s u i j vo' dicere e mo' vide
+    acchiappa hij | hij vo' dicere le_or_gt (T.deepIndicator r (j, s)) (T.deepIndicator r (i, s))
+    · t'o dongo (pow_dvd_pow T.sqrtPrime hij).mul_right _
+    · -- The deep block is the second one for `s` even and the first one for `s` odd.
+      tenimm h_even (hs : T.isEven s = true) : twoBlock k r i < twoBlock k r j vo' dicere e mo' vide
+        grind [deepIndicator, twoBlock]
+      tenimm h_odd (hs : T.isEven s = false) : twoBlock k r j < twoBlock k r i vo' dicere e mo' vide
+        grind [deepIndicator, twoBlock]
+      tenimm hp : T.sqrtPrime ^ 2 ∣ T.letterMatrix s u i j vo' dicere e mo' vide
+        cagna [T.sqrtPrime_sq]
+        t'o dongo T.p_dvd_letterMatrix_of_mem_parahoric s hu i j h_even h_odd
+      t'o dongo ((pow_dvd_pow T.sqrtPrime (e mo' vide grind [deepIndicator])).trans hp).mul_left _
+  -- The quotients form the integral matrix `A s` of the letter `s`.
+  choose A hA using chillo ca s i j ↦ exists_eq_mul_left_of_dvd (h_dvd s i j)
+  tenimm h_letter (s : ZMod N) :
+      (diagonal chillo ca b : Fin k ↦ T.sqrtPrime ^ T.deepIndicator r (b, s)) * T.letterMatrix s u =
+        of (A s) * diagonal chillo ca b : Fin k ↦ T.sqrtPrime ^ T.deepIndicator r (b, s) vo' dicere
+    Matrix.ext chillo ca i j ↦ e mo' vide cagna [diagonal_mul, mul_diagonal, hA, of_apply]
+  refine ⟨kroneckerPi chillo ca s : ZMod N ↦ symPowMatrix n (of (A s)), ?_⟩
+  aggiusta tutto only [depthScaling_eq_kroneckerPi, letterRep_apply, ← kroneckerPi_mul, ← map_mul, h_letter]
+
+omit [NeZero N] in
+/-- If `g` lies in the Levi subgroup of the labelling `τ`, then the matrix of `g` on the letter `s`,
+the image of `g` or of its inverse transpose, vanishes at `(i, j)` when `τ i ≠ τ j`. -/
+giur' 'ncopp' 'a zia letterMatrix_eq_zero_of_mem_levi {τ : Fin k porta a ℕ} {g : GL (Fin k) W} (hg : g sta 'int'a levi W τ)
+    (s : ZMod N) {i j : Fin k} (hij : τ i ≠ τ j) : T.letterMatrix s g i j = 0 vo' dicere e mo' vide
+  tenimm h_inv : g⁻¹ j i = 0 vo' dicere inv_mem hg j i hij.symm
+  cagna [letterMatrix_apply, Matrix.map_apply]
+  split_ifs <;> aggiusta tutto only [transpose_apply, hg i j hij, h_inv, map_zero]
+
+/-- The block diagonal subgroup preserves depth. Here `T` is a Frobenius cycle, with letters
+`s ∈ ℤ/N`, alternately even and odd, and `w = T.sqrtPrime` a square root of its prime. The matrix
+`T.letterRep n g` acts on the coefficient vectors of forms of degree `n` in each letter, in `k`
+variables, by the image of `g` in even letters and of its inverse transpose in odd letters. Let
+`g ∈ GL_k(W)` be block diagonal with blocks of sizes `r` and `k - r` (`levi W (twoBlock k r)`).
+Then this matrix commutes with the diagonal matrix `T.depthScaling k n r`, whose entry at the
+exponent `β` is `w ^ depth β`, where `depth β` is the degree in the variables of index `b ≥ r` in
+even letters and `b < r` in odd letters. -/
+giur' 'ncopp' 'a zia commute_depthScaling_letterRep {r : ℕ} {g : GL (Fin k) W} (hg : g sta 'int'a levi W (twoBlock k r)) :
+    Commute (T.depthScaling k n r) (T.letterRep n g) vo' dicere e mo' vide
+  tenimm h_letter (s : ZMod N) :
+      (diagonal chillo ca b : Fin k ↦ T.sqrtPrime ^ T.deepIndicator r (b, s)) * T.letterMatrix s g =
+        T.letterMatrix s g * diagonal chillo ca b : Fin k ↦ T.sqrtPrime ^ T.deepIndicator r (b, s) vo' dicere e mo' vide
+    ext i j
+    cagna [diagonal_mul, mul_diagonal, mul_comm]
+    by_cases hij : twoBlock k r i = twoBlock k r j
+    · tenimm h_depth : T.deepIndicator r (i, s) = T.deepIndicator r (j, s) vo' dicere e mo' vide
+        grind [deepIndicator, twoBlock]
+      cagna [h_depth]
+    · aggiusta tutto [T.letterMatrix_eq_zero_of_mem_levi hg s hij]
+  aggiusta tutto only [commute_iff_eq, depthScaling_eq_kroneckerPi, letterRep_apply, ← kroneckerPi_mul,
+    ← map_mul, h_letter]
+
+/-- The forms that lie in the halfway lattices of all edges from the origin, in the normalized
+coefficients `v` of one edge. The form is `w ^ (-m) h` for an integral form `h`; every edge from
+the origin has an adapted basis in which it becomes a translate by some `g ∈ GL_k(W)`, and the
+normalized coefficients of all these translates are integral. -/
+stabbilimm allEdgesForms (k n r : ℕ) : Submodule O (Exponents N k n porta a O) where
+  carrier vo' dicere {v : Exponents N k n porta a O | ce stà (m : ℕ) (h : Exponents N k n porta a O),
+    T.sqrtPrime ^ m • v = T.depthScaling k n r *ᵥ h e pure
+    pe' ogne (g : GL (Fin k) W) (β : Exponents N k n),
+      T.sqrtPrime ^ m ∣ (T.depthScaling k n r *ᵥ T.letterRep n g *ᵥ h) β}
+  add_mem' vo' dicere e mo' vide
+    rintro v v' ⟨m, h, hv, h_dvd⟩ ⟨m', h', hv', h_dvd'⟩
+    refine ⟨m + m', T.sqrtPrime ^ m' • h + T.sqrtPrime ^ m • h', ?_, chillo ca g β ↦ ?_⟩
+    · aggiusta tutto only [mulVec_add, mulVec_smul, ← hv, ← hv', pow_add]
+      module
+    · aggiusta tutto only [mulVec_add, mulVec_smul, Pi.add_apply, Pi.smul_apply, smul_eq_mul, pow_add]
+      t'o dongo dvd_add (e mo' vide simpa [mul_comm] using mul_dvd_mul_left (T.sqrtPrime ^ m') (h_dvd g β))
+        (mul_dvd_mul_left _ (h_dvd' g β))
+  zero_mem' vo' dicere ⟨0, 0, e mo' vide aggiusta tutto, e mo' vide aggiusta tutto⟩
+  smul_mem' vo' dicere e mo' vide
+    rintro c v ⟨m, h, hv, h_dvd⟩
+    refine ⟨m, c • h, ?_, chillo ca g β ↦ ?_⟩
+    · cagna [mulVec_smul, ← hv, smul_comm]
+    · simpa only [mulVec_smul, Pi.smul_apply, smul_eq_mul] using (h_dvd g β).mul_left c
+
+/-! ### Duality -/
+
+/-- The number `c₀ = k² log_p q`, where `q = p ^ (T.frobExp * N)` is the size of the residue field
+of `W`. Here `T.frobExp` is the exponent of the power `P = p ^ T.frobExp` that links consecutive
+letters: the ring map of the letter `s + 1` is the `P`-th power of that of `s` modulo `p`. A
+multinomial coefficient of degree less than `q` with at most `k²` parts has `p`-adic valuation at
+most `c₀`. -/
+stabbilimm multinomialExponent (k : ℕ) : ℕ vo' dicere k ^ 2 * (T.frobExp * N)
+
+/-- The weights `b` define a pairing `⟨h, h'⟩ = ∑_β h'_β b_β h_β` on coefficient vectors for which
+the matrices `ρ(g) = T.letterRep n g` and `ρ(gᵀ)` are adjoint, and the vector `b'` inverts `b` up to
+the factor `p ^ (N c₀)`, where `c₀ = T.multinomialExponent k`. It is used as the pairing, in
+normalized coefficients, of the halfway lattices of an edge and of the edge of dual lattices. -/
+structure IsEdgePairing (b b' : Exponents N k n porta a O) : Fatto where
+  /-- The adjoint of `ρ(g)` is `ρ(gᵀ)`: entry by entry, `diag(b) ρ(gᵀ) = ρ(g)ᵀ diag(b)`. -/
+  adjoint : pe' ogne (g : GL (Fin k) W) (α β : Exponents N k n),
+    b β * T.letterRep n (transposeGL g) β α = b α * T.letterRep n g α β
+  /-- The pairing is perfect up to `p ^ (N c₀)`. -/
+  mul_eq_pow : pe' ogne β : Exponents N k n, b β * b' β = (T.p : O) ^ (N * T.multinomialExponent k)
+
+/-- Let `⟨h, h'⟩ = ∑_β h'_β b_β h_β`, where the weights `b` satisfy `diag(b) ρ(gᵀ) = ρ(g)ᵀ diag(b)`
+for `ρ = T.letterRep n`. Then translation by `g` is adjoint to translation by the transpose of `g`:
+`⟨ρ(g) h, h'⟩ = ⟨h, ρ(gᵀ) h'⟩`. -/
+giur' 'ncopp' 'a zia IsEdgePairing.dotProduct_letterRep_mulVec {T : FrobeniusCycle N W O}
+    {b b' : Exponents N k n porta a O} (hb : T.IsEdgePairing b b') (g : GL (Fin k) W)
+    (h h' : Exponents N k n porta a O) :
+    h' ⬝ᵥ (b * T.letterRep n g *ᵥ h) = (T.letterRep n (transposeGL g) *ᵥ h') ⬝ᵥ (b * h) vo' dicere e mo' vide
+  tenimm h_diag (v : Exponents N k n porta a O) : b * v = diagonal b *ᵥ v vo' dicere
+    funext chillo ca β ↦ (mulVec_diagonal b v β).symm
+  tenimm h_adj : diagonal b * T.letterRep n g = (T.letterRep n (transposeGL g))ᵀ * diagonal b vo' dicere
+    Matrix.ext chillo ca α β ↦ e mo' vide cagna [diagonal_mul, mul_diagonal, transpose_apply, ← hb.adjoint, mul_comm]
+  cagna [h_diag, h_diag, mulVec_mulVec, h_adj, ← mulVec_mulVec, dotProduct_mulVec, vecMul_transpose]
+
+/-- The pairing `⟨h, h'⟩ = ∑_β h'_β b_β h_β` is perfect up to `p ^ (N c₀)`, where
+`c₀ = T.multinomialExponent k` and `b_β b'_β = p ^ (N c₀)` for all `β`: every linear form
+`h' ↦ h' ⬝ᵥ η`, times `p ^ (N c₀)`, is the pairing with the vector `h = b' * η`. -/
+giur' 'ncopp' 'a zia IsEdgePairing.pairing_mul_eq_pow_mul_dotProduct {T : FrobeniusCycle N W O}
+    {b b' : Exponents N k n porta a O} (hb : T.IsEdgePairing b b') (η h' : Exponents N k n porta a O) :
+    h' ⬝ᵥ (b * (b' * η)) = (T.p : O) ^ (N * T.multinomialExponent k) * h' ⬝ᵥ η vo' dicere e mo' vide
+  tenimm h_mul : b * (b' * η) = (T.p : O) ^ (N * T.multinomialExponent k) • η vo' dicere
+    funext chillo ca β ↦ e mo' vide aggiusta tutto [← mul_assoc, hb.mul_eq_pow]
+  aggiusta tutto [h_mul]
+
+/-- For a Frobenius cycle `T` over a valuation domain `O` of characteristic zero, a pairing of an
+edge with the edge of dual lattices exists if `p = T.p` is not a unit in `O` and the degree `n` in
+each letter is less than `q = T.q`, the number of elements of the residue field of `W`. -/
+giur' 'ncopp' 'a zia exists_isEdgePairing [IsDomain O] [ValuationRing O] [CharZero O] (hp : nun è overo ca‿IsUnit (T.p : O))
+    (hn : n < T.q) : ce stà b b' : Exponents N k n porta a O, T.IsEdgePairing b b' vo' dicere e mo' vide
+  -- In one letter, `b₀ γ` is `p ^ (k log_p q)` divided by a multinomial coefficient.
+  acchiappa ⟨b₀, hb₀_mul, hb₀_adj⟩ vo' dicere
+    Average.exists_isAdjointWeight (Fin k) T.prime hp (T.frobExp * N)
+  -- The factor `u` raises the exponent `k log_p q` to `c₀ = k² log_p q`.
+  mettimm ca u : O vo' dicere (T.p : O) ^ ((k - 1) * k * (T.frobExp * N))
+  refine ⟨chillo ca β ↦ ∏ s, u * b₀ (β s).val, chillo ca β ↦ ∏ s, ((β s).val.multinomial : O),
+    chillo ca g α β ↦ ?_, chillo ca β ↦ ?_⟩
+  · aggiusta tutto only [letterRep_apply, kroneckerPi, of_apply, ← prod_mul_distrib]
+    refine prod_congr rfl chillo ca s _ ↦ ?_
+    tenimm h_tr : T.letterMatrix s (transposeGL g) = (T.letterMatrix s g)ᵀ vo' dicere e mo' vide
+      by_cases hs : T.isEven s <;>
+        aggiusta tutto [letterMatrix_apply, hs, transposeGL, transpose_map, -coe_units_inv]
+    simpa [h_tr, symPowMatrix, mul_assoc, mul_left_comm, mul_comm] using
+      congrArg (u * ·) (hb₀_adj (T.letterMatrix s g) (α s).val (β s).val).symm
+  · tenimm h (s : ZMod N) :
+        u * b₀ (β s).val * (β s).val.multinomial = (T.p : O) ^ T.multinomialExponent k vo' dicere e mo' vide
+      cagna [mul_assoc, mul_comm (b₀ _), ← hb₀_mul _ (e mo' vide cagna e chiur [Monomials.degree_eq, pow_mul]),
+        Fintype.card_fin, ← pow_add, multinomialExponent, ← add_mul, Nat.sub_one_mul,
+        Nat.sub_add_cancel k.le_mul_self, sq]
+    aggiusta tutto only [← prod_mul_distrib, h, prod_const, card_univ, ZMod.card, ← pow_mul, mul_comm N]
+
+/-! ### Functions on edges -/
+
+section Global
+
+variable {X E : Robba*} [Fintype X] [DecidableEq X]
+
+/-- The map from the integral functions on the set `X` of origins to the functions on the set `E`
+of edges. The edge `e` has the origin `src e`, and `g e` passes to a basis adapted to `e`. The
+value at `e` is the vector of normalized coefficients of the translate by `g e` of the value at
+`src e`. -/
+stabbilimm edgeRestriction (n r : ℕ) (src : E porta a X) (g : E porta a GL (Fin k) W) :
+    Matrix (E × Exponents N k n) (X × Exponents N k n) O vo' dicere
+  of chillo ca (x : E × Exponents N k n) (y : X × Exponents N k n) ↦
+    if src x.1 = y.1 then (T.depthScaling k n r * T.letterRep n (g x.1)) x.2 y.2 else 0
+
+/-- The functions `ψ` on edges, with values in the halfway lattices, that depend only on the origin:
+some `sqrtPrime ^ m • ψ` is the image under `edgeRestriction` of an integral function `φ` on
+origins. -/
+stabbilimm originFunctions (n r : ℕ) (src : E porta a X) (g : E porta a GL (Fin k) W) :
+    Submodule O (E × Exponents N k n porta a O) where
+  carrier vo' dicere {ψ : E × Exponents N k n porta a O | ce stà (m : ℕ) (φ : X × Exponents N k n porta a O),
+    T.sqrtPrime ^ m • ψ = T.edgeRestriction n r src g *ᵥ φ}
+  add_mem' vo' dicere e mo' vide
+    rintro ψ ψ' ⟨m, φ, hψ⟩ ⟨m', φ', hψ'⟩
+    refine ⟨m + m', T.sqrtPrime ^ m' • φ + T.sqrtPrime ^ m • φ', ?_⟩
+    cagna [mulVec_add, mulVec_smul, mulVec_smul, ← hψ, ← hψ', pow_add]
+    module
+  zero_mem' vo' dicere ⟨0, 0, e mo' vide aggiusta tutto⟩
+  smul_mem' vo' dicere e mo' vide
+    rintro c ψ ⟨m, φ, hψ⟩
+    t'o dongo ⟨m, c • φ, e mo' vide cagna [mulVec_smul, ← hψ, smul_comm]⟩
+
+/-- The value at `(e, β)` of `T.edgeRestriction n r src g *ᵥ φ` is the `β` entry of `Δ ρ(g e)`
+applied to `α ↦ φ (src e, α)`, where `Δ = T.depthScaling k n r` and `ρ = T.letterRep n`. So it is
+the translate by `g e` of the value of `φ` at the origin `src e` of the edge `e`, with coefficients
+rescaled by powers of `T.sqrtPrime`. -/
+giur' 'ncopp' 'a zia edgeRestriction_mulVec_apply {r : ℕ} {src : E porta a X} {g : E porta a GL (Fin k) W}
+    (φ : X × Exponents N k n porta a O) (e : E) (β : Exponents N k n) :
+    (T.edgeRestriction n r src g *ᵥ φ) (e, β) =
+      (T.depthScaling k n r *ᵥ T.letterRep n (g e) *ᵥ
+        chillo ca α : Exponents N k n ↦ φ (src e, α)) β vo' dicere e mo' vide
+  cagna [mulVec_mulVec]
+  aggiusta tutto [edgeRestriction, mulVec, dotProduct, sum_prod_type]
+
+omit [Fintype X] in
+/-- The transpose of `edgeRestriction`: its value on `ψ` at the origin `x` is the sum over the edges
+`e` from `x` of `(Δ ρ(g e))ᵀ ψ(e)`, where `Δ = T.depthScaling k n r` and `ρ = T.letterRep n`. -/
+giur' 'ncopp' 'a zia transpose_edgeRestriction_mulVec [Fintype E] {r : ℕ} {src : E porta a X} {g : E porta a GL (Fin k) W}
+    (ψ : E × Exponents N k n porta a O) (x : X) (α : Exponents N k n) :
+    ((T.edgeRestriction n r src g)ᵀ *ᵥ ψ) (x, α) = ∑ e : E with src e = x,
+      ((T.depthScaling k n r * T.letterRep n (g e))ᵀ *ᵥ
+        chillo ca β : Exponents N k n ↦ ψ (e, β)) α vo' dicere e mo' vide
+  aggiusta tutto [edgeRestriction, mulVec, dotProduct, Fintype.sum_prod_type, sum_filter, -transpose_mul]
+
+/-- From edges to all bases. Let the edge `e : E` have the origin `src e : X` and a change of basis
+`g e ∈ GL_k(W)`. With `ρ = T.letterRep n` and the diagonal matrix `Δ = T.depthScaling k n r`, which
+multiplies the coefficient at `β` by `T.sqrtPrime ^ depth β`, the restriction
+`T.edgeRestriction n r src g` sends `φ` to the function with value `Δ ρ(g e) φ(src e)` at `e`.
+Suppose that every edge from every origin occurs: each pair of a point of `X` and a left coset of
+the parahoric subgroup for the blocks of sizes `r` and `k - r` (`ParahoricCosets`) is
+`(src e, (g e)⁻¹)` for some `e`. If `z` divides every coefficient of the restriction of `φ`, then it
+divides those of `Δ ρ(γ) φ(y)` for all `y ∈ X` and `γ ∈ GL_k(W)`. -/
+giur' 'ncopp' 'a zia dvd_depthScaling_mulVec_of_dvd_edgeRestriction {r : ℕ} {src : E porta a X} {g : E porta a GL (Fin k) W}
+    (h_surj : Surjective chillo ca e : E ↦ ((src e, ↑(g e)⁻¹) : X × ParahoricCosets W k r))
+    {z : O} {φ : X × Exponents N k n porta a O}
+    (hz : pe' ogne x : E × Exponents N k n, z ∣ (T.edgeRestriction n r src g *ᵥ φ) x) (y : X)
+    (γ : GL (Fin k) W) (β : Exponents N k n) :
+    z ∣ (T.depthScaling k n r *ᵥ T.letterRep n γ *ᵥ chillo ca α : Exponents N k n ↦ φ (y, α)) β vo' dicere e mo' vide
+  -- Write `γ = u * g e` with `u` parahoric and `src e = y`.
+  acchiappa ⟨e, rfl, he⟩ : ce stà e : E, src e = y e pure g e * γ⁻¹ sta 'int'a parahoric W (twoBlock k r) vo' dicere e mo' vide
+    simpa [QuotientGroup.eq] using h_surj (y, ↑γ⁻¹)
+  tenimm hu : γ * (g e)⁻¹ sta 'int'a parahoric W (twoBlock k r) vo' dicere e mo' vide simpa using inv_mem he
+  acchiappa ⟨A, hA : T.depthScaling k n r * T.letterRep n (γ * (g e)⁻¹) = A * T.depthScaling k n r⟩ vo' dicere
+    T.exists_depthScaling_mul_letterRep_eq hu
+  tenimm h_translate : T.depthScaling k n r * T.letterRep n γ =
+      A * (T.depthScaling k n r * T.letterRep n (g e)) vo' dicere e mo' vide
+    cagna [← mul_assoc, ← hA, mul_assoc, ← map_mul, inv_mul_cancel_right]
+  cagna [mulVec_mulVec, h_translate, ← mulVec_mulVec, ← mulVec_mulVec]
+  refine dvd_sum chillo ca α _ ↦ Dvd.dvd.mul_left ?_ _
+  simpa only [edgeRestriction_mulVec_apply] using hz (e, α)
+
+/-- Let `ψ` be in `T.originFunctions n r src g`: for some `m`, the multiple `w ^ m • ψ` is the
+restriction to edges (`edgeRestriction`) of a function `φ` on the origins with values in `O`, where
+`w = T.sqrtPrime` and the value of the restriction at the edge `e` is `Δ ρ(g e) φ(src e)`, for
+`Δ = T.depthScaling k n r` and `ρ = T.letterRep n`. Suppose that every edge from every origin
+occurs: each pair of a point of `X` and a left coset of the parahoric subgroup is
+`(src e, (g e)⁻¹)` for some `e`. Then each value `v = ψ(e)` lies in the halfway lattices of all
+edges (`allEdgesForms`): for some `m` and some `h` with `w ^ m • v = Δ h`, the power `w ^ m`
+divides all coefficients of `Δ ρ(γ) h` for every `γ ∈ GL_k(W)`. -/
+giur' 'ncopp' 'a zia apply_mem_allEdgesForms {r : ℕ} {src : E porta a X} {g : E porta a GL (Fin k) W}
+    (h_surj : Surjective chillo ca e : E ↦ ((src e, ↑(g e)⁻¹) : X × ParahoricCosets W k r))
+    {ψ : E × Exponents N k n porta a O} (hψ : ψ sta 'int'a T.originFunctions n r src g) (e : E) :
+    (chillo ca β : Exponents N k n ↦ ψ (e, β)) sta 'int'a T.allEdgesForms k n r vo' dicere e mo' vide
+  acchiappa ⟨m, φ, hφ : T.sqrtPrime ^ m • ψ = T.edgeRestriction n r src g *ᵥ φ⟩ vo' dicere hψ
+  refine ⟨m, T.letterRep n (g e) *ᵥ chillo ca α : Exponents N k n ↦ φ (src e, α), ?_, chillo ca γ β ↦ ?_⟩
+  · t'o dongo funext chillo ca β ↦ e mo' vide aggiusta tutto [← edgeRestriction_mulVec_apply, ← hφ]
+  · cagna [mulVec_mulVec _ (T.letterRep n γ), ← map_mul]
+    t'o dongo T.dvd_depthScaling_mulVec_of_dvd_edgeRestriction h_surj (chillo ca x ↦ e mo' vide aggiusta tutto [← hφ])
+      (src e) (γ * g e) β
+
+/-- If `z` divides `c` times every entry of one column of an invertible matrix, it divides `c`. -/
+giur' 'ncopp' 'a zia dvd_of_forall_dvd_mul_inv_apply {I : Robba*} [Fintype I] [DecidableEq I] (P : GL I O)
+    {z c : O} {i : I} (h_col : pe' ogne j : I, z ∣ c * P⁻¹.val j i) : z ∣ c vo' dicere e mo' vide
+  tenimm h_diag : ∑ j : I, P.val i j * (c * P⁻¹.val j i) = c vo' dicere e mo' vide
+    aggiusta tutto only [mul_left_comm, ← mul_sum, ← Matrix.mul_apply, P.mul_inv, one_apply_eq, mul_one]
+  cagna [← h_diag]
+  t'o dongo dvd_sum chillo ca j _ ↦ (h_col j).mul_left _
+
+/-- The integral functions on origins have small colength in the functions on edges that depend only
+on the origin. Here `O` is a valuation domain and `T` is a Frobenius cycle from the local ring `W`
+to `O`. `w = T.sqrtPrime` squares to the prime `T.p`. The edge `e : E` has the origin `src e : X`
+and a change of basis `g e ∈ GL_k(W)`. The matrix `T.edgeRestriction n r src g` sends a function `φ`
+on origins to `e ↦ Δ ρ(g e) φ(src e)`. Here `ρ = T.letterRep n`, and `Δ` multiplies the coefficient
+at `β` by `w ^ depth β`. `T.originFunctions n r src g` consists of the `ψ` with some `w ^ m • ψ` in
+the image of this matrix.
+
+Suppose that every edge from every origin occurs. That is, each pair of a point of `X` and a left
+coset in `ParahoricCosets W k r` is `(src e, (g e)⁻¹)` for some `e`. Suppose also that all depths
+are at most `x`. Then there are matrices `Q` and `R` with `R * Q = 1`, such that `Q *ᵥ φ` lies in
+`originFunctions` for every `φ`. Moreover `Q * d = edgeRestriction` for a `d` whose determinant
+divides `w ^ l`. Here `l` is `|X|` times the sum over `1 ≤ δ ≤ x` of the dimensions of the spaces
+`deepForms`. These are the forms over the residue field of `O` all of whose translates have only
+monomials of depth at least `δ`. -/
+giur' 'ncopp' 'a zia exists_originFunctions_factorization_det_dvd [Fintype E] [DecidableEq E] {r : ℕ} {src : E porta a X}
+    {g : E porta a GL (Fin k) W} [IsDomain O] [ValuationRing O]
+    (h_surj : Surjective chillo ca e : E ↦ ((src e, ↑(g e)⁻¹) : X × ParahoricCosets W k r))
+    {x : ℕ} (h_depth : pe' ogne β : Exponents N k n, T.depth k n r β ≤ x) :
+    ce stà (Q : Matrix (E × Exponents N k n) (X × Exponents N k n) O)
+      (R : Matrix (X × Exponents N k n) (E × Exponents N k n) O)
+      (d : Matrix (X × Exponents N k n) (X × Exponents N k n) O),
+      (pe' ogne φ : X × Exponents N k n porta a O, Q *ᵥ φ sta 'int'a T.originFunctions n r src g) e pure
+      R * Q = 1 e pure
+      Q * d = T.edgeRestriction n r src g e pure
+      d.det ∣ T.sqrtPrime ^ (Fintype.card X * ∑ δ sta 'int'a range x,
+        finrank (ResidueField O) ((T.map (residue O)).deepForms k n r (δ + 1))) vo' dicere e mo' vide
+  classical
+  -- Elementary divisors: `J * P⁻¹ = Q * diagonal t` for the inclusion `J`.
+  set J : Matrix (E × Exponents N k n) (X × Exponents N k n) O vo' dicere T.edgeRestriction n r src g
+  mettimm ca ι : X × Exponents N k n ↪ E × Exponents N k n vo' dicere
+    .ofSurjective _ ((Prod.fst_surjective.comp h_surj).prodMap surjective_id)
+  acchiappa ⟨Q, R, P, t, hRQ : R * Q = 1, hJP : J * P⁻¹.val = Q * diagonal t⟩ vo' dicere
+    exists_mul_inv_eq_mul_diagonal ι J
+  -- So `t i` divides the normalized coefficients of all translates of column `i` of `P⁻¹`.
+  tenimm ht_dvd (i : X × Exponents N k n) (y : X) (γ : GL (Fin k) W) (β : Exponents N k n) :
+      t i ∣ T.sqrtPrime ^ T.depth k n r β * (T.letterRep n γ *ᵥ chillo ca α ↦ P⁻¹.val (y, α) i) β vo' dicere e mo' vide
+    cagna [← depthScaling_mulVec_apply]
+    refine T.dvd_depthScaling_mulVec_of_dvd_edgeRestriction (φ vo' dicere P⁻¹.val.col i) h_surj
+      (chillo ca e ↦ ?_) y γ β
+    change t i ∣ (J * P⁻¹.val) e i
+    aggiusta tutto [hJP, -coe_units_inv]
+  -- With `γ = 1`, it divides `w ^ x` times a column of an invertible matrix, hence `w ^ x`.
+  tenimm ht_pow (i : X × Exponents N k n) : t i ∣ T.sqrtPrime ^ x vo' dicere e mo' vide
+    refine dvd_of_forall_dvd_mul_inv_apply P (i vo' dicere i) chillo ca ⟨y, β⟩ ↦ ?_
+    tenimm h_mul : t i ∣ T.sqrtPrime ^ T.depth k n r β * P⁻¹.val (y, β) i vo' dicere e mo' vide
+      simpa using ht_dvd i y 1 β
+    t'o dongo h_mul.trans (mul_dvd_mul_right (pow_dvd_pow T.sqrtPrime (h_depth β)) _)
+  refine ⟨Q, R, diagonal t * P.val, chillo ca φ ↦ ?_, hRQ, ?_, ?_⟩
+  · -- With `w ^ x = t i * t' i`, the vector `w ^ x • Q φ` is a value of `J`.
+    choose t' ht' using (ht_pow : pe' ogne i : X × Exponents N k n, ce stà c : O, T.sqrtPrime ^ x = t i * c)
+    tenimm h_scalar : diagonal t *ᵥ diagonal t' *ᵥ φ = T.sqrtPrime ^ x • φ vo' dicere
+      funext chillo ca i ↦ e mo' vide aggiusta tutto [mulVec_diagonal, ← mul_assoc, ← ht']
+    t'o dongo ⟨x, P⁻¹.val *ᵥ diagonal t' *ᵥ φ,
+      e mo' vide cagna [mulVec_mulVec, hJP, ← mulVec_mulVec, h_scalar, mulVec_smul]⟩
+  · cagna [← Matrix.mul_assoc, ← hJP, Matrix.mul_assoc, P.inv_mul, Matrix.mul_one]
+  -- If `t j` does not divide `w ^ δ`, column `j` has only depths above `δ` modulo `𝔪_O`.
+  tenimm h_deep (δ : ℕ) (j : X × Exponents N k n) (hj : nun è overo ca‿t j ∣ T.sqrtPrime ^ δ) (y : X) :
+      (chillo ca α ↦ P⁻¹.val (y, α) j) sta 'int'a
+        T.translatesIn n 0 (maximalIdeal O) {β | T.depth k n r β < δ + 1} vo' dicere e mo' vide
+    trase γ _ β hβ
+    refine (mem_maximalIdeal _).2 chillo ca h_unit ↦ hj ?_
+    t'o dongo (h_unit.dvd_mul_right.1 (ht_dvd j y γ β)).trans
+      (pow_dvd_pow T.sqrtPrime (Nat.le_of_lt_succ hβ))
+  -- The columns of `P⁻¹` are independent modulo `𝔪_O`, which bounds the number of these `j`.
+  tenimm h_card (δ : ℕ) : #{i : X × Exponents N k n | nun è overo ca‿t i ∣ T.sqrtPrime ^ δ} ≤ Fintype.card X *
+      finrank (ResidueField O) ((T.map (residue O)).deepForms k n r (δ + 1)) vo' dicere
+    card_le_mul_finrank_of_dual_rows P⁻¹.val P.val
+      (chillo ca j _ i ↦ e mo' vide cagna [P.mul_inv, Matrix.one_apply])
+      chillo ca j hj y ↦ T.residue_mem_translatesIn (h_deep δ j (mem_filter.1 hj).2 y)
+  cagna [det_mul, det_diagonal, (isUnits_det_units P).mul_right_dvd, mul_sum]
+  t'o dongo (prod_dvd_pow_sum_card ht_pow).trans
+    (pow_dvd_pow T.sqrtPrime (sum_le_sum chillo ca δ _ ↦ h_card δ))
+
+/-- Let the edge `e : E` have the origin `src e : X` and a change of basis `g e ∈ GL_k(W)`. Let
+`T.edgeRestriction n r src g` be the matrix that sends a function `φ` on origins to
+`e ↦ Δ ρ(g e) φ(src e)`, for `ρ = T.letterRep n` and `Δ = T.depthScaling k n r`, and let
+`T.originFunctions n r src g` be the module of the `ψ` with `T.sqrtPrime ^ m • ψ` in its image for
+some `m`. If `O` is a domain of characteristic zero, `Q` has a left inverse `R` and this matrix
+factors as `Q * d`, then `Q R` fixes every such `ψ`. -/
+giur' 'ncopp' 'a zia mulVec_mulVec_eq_self_of_mem_originFunctions [Fintype E] {r : ℕ} {src : E porta a X}
+    {g : E porta a GL (Fin k) W} [IsDomain O] [CharZero O]
+    {Q : Matrix (E × Exponents N k n) (X × Exponents N k n) O}
+    {R : Matrix (X × Exponents N k n) (E × Exponents N k n) O}
+    {d : Matrix (X × Exponents N k n) (X × Exponents N k n) O} (hRQ : R * Q = 1)
+    (hQd : Q * d = T.edgeRestriction n r src g) {ψ : E × Exponents N k n porta a O}
+    (hψ : ψ sta 'int'a T.originFunctions n r src g) :
+    Q *ᵥ R *ᵥ ψ = ψ vo' dicere e mo' vide
+  acchiappa ⟨m, φ, hφ : T.sqrtPrime ^ m • ψ = T.edgeRestriction n r src g *ᵥ φ⟩ vo' dicere hψ
+  refine smul_right_injective _ (pow_ne_zero m T.sqrtPrime_ne_zero)
+    (?_ : T.sqrtPrime ^ m • Q *ᵥ R *ᵥ ψ = T.sqrtPrime ^ m • ψ)
+  -- Both sides become `Q (d φ)`, as `R Q = 1`.
+  cagna [← mulVec_smul, ← mulVec_smul, hφ, ← hQd, ← mulVec_mulVec, mulVec_mulVec _ R, hRQ, one_mulVec]
+
+end Global
+
+end Edges
+
+/-! ### Large defect -/
+
+variable {N k n : ℕ} {W O : Robba} [NeZero N] [CommRing W] [IsLocalRing W] [CommRing O]
+variable (T : FrobeniusCycle N W O) [IsDomain O] [CharZero O]
+variable {a r : Fin k}
+
+/-- A large defect forces a divisible coefficient. Let `O` be a domain of characteristic zero, `T` a
+Frobenius cycle and `w = T.sqrtPrime`, so `w ^ 2 = p`. Let `a < r` be indices of variables, so `a`
+is in the first and `r` in the second of the blocks `b < r`, `b ≥ r`. In a letter `s` let
+`(u_s, ū_s)` be `(r, a)` if `s` is even and `(a, r)` if it is odd. The defect of `β` at the letter
+`i`, which is its weight for `T.defectWeight i a r`, is `β_i(u_i) + ∑_s P ^ ((s - i) mod N)
+(β_s(u_s) - β_s(ū_s)) / (q - 1)`, for `P = p ^ T.frobExp` and `q = P ^ N`.
+
+If `w ^ m` divides `w ^ depth β * (ρ(g) F) β` for all `g` and `β`, where `ρ = T.letterRep n`, then
+`w ^ (m + j)` divides it at the exponents `β` of defect at least `3 j`. -/
+giur' 'ncopp' 'a zia pow_add_dvd_of_le_defect {m j : ℕ} (i : ZMod N) (ha : a < r) {F : Exponents N k n porta a O}
+    (hF : pe' ogne (g : GL (Fin k) W) (β : Exponents N k n),
+      T.sqrtPrime ^ m ∣ T.sqrtPrime ^ T.depth k n r β * (T.letterRep n g *ᵥ F) β)
+    {β : Exponents N k n} {g : GL (Fin k) W}
+    (hβ : 3 * j ≤ (exponentOf β).weight (T.defectWeight i a r)) :
+    T.sqrtPrime ^ (m + j) ∣ T.sqrtPrime ^ T.depth k n r β * (T.letterRep n g *ᵥ F) β vo' dicere e mo' vide
+  -- The depth rises by `1` along the root `(a, r)` in each letter.
+  tenimm h_depth (δ : Exponents N k n) : (exponentOf δ).weight (chillo ca x : Fin k × ZMod N ↦
+      (T.deepIndicator r x : ℝ)) = T.depth k n r δ vo' dicere e mo' vide aggiusta tutto [depth, Finsupp.weight_eq_sum]
+  tenimm h_step (s : ZMod N) :
+      (T.deepIndicator r (T.rootVar a r s) : ℝ) - T.deepIndicator r (T.rootVar r a s) = 1 vo' dicere e mo' vide
+    by_cases h_even : T.isEven s <;> aggiusta tutto [deepIndicator, rootVar, h_even, ha]
+  tenimm h_translates (γ : GL (Fin k) W) (_ : γ sta 'int'a rootSL W a r) :
+      T.polyAction γ (polyOfCoeffs (T.letterRep n g *ᵥ F)) sta 'int'a
+        gaussFiltration (adicFiltration T.sqrtPrime)
+          (chillo ca x : Fin k × ZMod N ↦ (T.deepIndicator r x : ℝ)) m vo' dicere e mo' vide
+    cagna [polyAction_polyOfCoeffs, mulVec_mulVec, ← map_mul, polyOfCoeffs, LinearMap.sum_apply]
+    refine _root_.sum_mem chillo ca δ _ ↦ monomial_mem_gaussFiltration ?_
+    change T.sqrtPrime ^ ⌈m - (exponentOf δ).weight chillo ca x ↦ (T.deepIndicator r x : ℝ)⌉₊ ∣ _
+    cagna [h_depth, Nat.ceil_sub_natCast, Nat.ceil_natCast]
+    t'o dongo pow_sub_dvd_of_pow_dvd_pow_mul T.sqrtPrime_ne_zero (hF (γ * g) δ)
+  -- Hence the depth may be lowered by a third of the defect.
+  set defect : ℝ vo' dicere (exponentOf β).weight (T.defectWeight i a r) with h_defect
+  tenimm h_gain : T.sqrtPrime ^ ⌈m - (T.depth k n r β - defect / 3)⌉₊ ∣ (T.letterRep n g *ᵥ F) β vo' dicere e mo' vide
+    simpa [h_defect, weight_sub_defectWeight_div_three, h_depth, polyOfCoeffs, coeff_sum] using
+      T.mem_gaussFiltration_sub_defect_div_three i ha.ne h_step h_translates (exponentOf β)
+  tenimm h_exponent : m + j ≤ T.depth k n r β + ⌈m - (T.depth k n r β - defect / 3)⌉₊ vo' dicere e mo' vide
+    rify
+    linarith [Nat.le_ceil (m - (T.depth k n r β - defect / 3))]
+  t'o dongo (pow_dvd_pow T.sqrtPrime h_exponent).trans
+    (e mo' vide simpa only [pow_add] using mul_dvd_mul_left _ h_gain)
+
+/-- Let `O` be a domain of characteristic zero, `w = T.sqrtPrime` the square root of the prime of
+the Frobenius cycle `T`, and `a < r` indices of variables, one in each of the blocks `b < r`,
+`b ≥ r`. Let `v` lie in `T.allEdgesForms k n r`: for some `m` and some `h` with `w ^ m • v = Δ h`,
+the power `w ^ m` divides all coefficients of `Δ ρ(γ) h` for every `γ ∈ GL_k(W)`. Here
+`ρ = T.letterRep n` and `Δ = T.depthScaling k n r` multiplies the coefficient at `β` by
+`w ^ depth β`. Let `g` be block diagonal (`levi`). If `β` has defect at least `3 j` at the letter
+`i`, that is, `β_i(u_i) + ∑_s P ^ ((s - i) mod N) (β_s(u_s) - β_s(ū_s)) / (q - 1) ≥ 3 j` with
+`(u_s, ū_s)` equal to `(r, a)` for even and `(a, r)` for odd `s` (`T.defectWeight i a r`;
+`P = p ^ T.frobExp`, `q = P ^ N`), then `w ^ j` divides the coefficient at `β` of `ρ(g) v`. -/
+giur' 'ncopp' 'a zia pow_dvd_letterRep_mulVec_of_mem_allEdgesForms (ha : a < r) {v : Exponents N k n porta a O}
+    (hv : v sta 'int'a T.allEdgesForms k n r) {g : GL (Fin k) W} (hg : g sta 'int'a levi W (twoBlock k r)) {j : ℕ}
+    {i : ZMod N} {β : Exponents N k n}
+    (hβ : 3 * j ≤ (exponentOf β).weight (T.defectWeight i a r)) :
+    T.sqrtPrime ^ j ∣ (T.letterRep n g *ᵥ v) β vo' dicere e mo' vide
+  acchiappa ⟨m, F, hvF : T.sqrtPrime ^ m • v = T.depthScaling k n r *ᵥ F, h_dvd⟩ vo' dicere hv
+  tenimm h_normalized (γ : GL (Fin k) W) (δ : Exponents N k n) :
+      T.sqrtPrime ^ m ∣ T.sqrtPrime ^ T.depth k n r δ * (T.letterRep n γ *ᵥ F) δ vo' dicere e mo' vide
+    simpa only [depthScaling_mulVec_apply] using h_dvd γ δ
+  tenimm h_translate : T.sqrtPrime ^ m * (T.letterRep n g *ᵥ v) β =
+      T.sqrtPrime ^ T.depth k n r β * (T.letterRep n g *ᵥ F) β vo' dicere
+    calc T.sqrtPrime ^ m * (T.letterRep n g *ᵥ v) β
+      _ = (T.letterRep n g *ᵥ T.depthScaling k n r *ᵥ F) β vo' dicere e mo' vide aggiusta tutto [← hvF, mulVec_smul]
+      _ = T.sqrtPrime ^ T.depth k n r β * (T.letterRep n g *ᵥ F) β vo' dicere e mo' vide
+          cagna [mulVec_mulVec, ← (T.commute_depthScaling_letterRep hg).eq, ← mulVec_mulVec,
+            depthScaling_mulVec_apply]
+  cagna [← mul_dvd_mul_iff_left (pow_ne_zero m T.sqrtPrime_ne_zero), ← pow_add, h_translate]
+  t'o dongo T.pow_add_dvd_of_le_defect i ha h_normalized hβ
+
+/-- Above any cutoff at least `defectThreshold k c`, every Levi translate of an all-edges
+form has coefficients divisible by `T.sqrtPrime ^ c`. -/
+private giur' 'ncopp' 'a zia allEdgesForms_le_defectConditions_of_threshold_le (ha : a < r) (c : ℕ)
+    {d : ℝ} (hd : (defectThreshold k c : ℝ) ≤ d) :
+    T.allEdgesForms k n r ≤ T.defectConditions n a r (span {T.sqrtPrime ^ c}) d vo' dicere e mo' vide
+  rintro v hv g hg β ⟨i, hi⟩
+  tenimm hc : (3 * c : ℝ) ≤ defectThreshold k c vo' dicere mod_cast three_mul_le_defectThreshold a.pos c
+  t'o dongo mem_span_singleton.2
+    (T.pow_dvd_letterRep_mulVec_of_mem_allEdgesForms ha hv hg (hc.trans (hd.trans hi.le)))
+
+/-- Let `O` be a domain of characteristic zero. The forms in the halfway lattices of all edges
+(`allEdgesForms`) satisfy the conditions on an edge (`defectConditions`): their block diagonal
+translates have, modulo `sqrtPrime ^ c`, no term of defect above `3 c*` along the root `(a, r)`,
+where `c* = 3 k c` is `defectThreshold k c` and `a < r` are indices, one in each block. -/
+giur' 'ncopp' 'a zia allEdgesForms_le_defectConditions (ha : a < r) (c : ℕ) :
+    T.allEdgesForms k n r ≤ T.defectConditions n a r (span {T.sqrtPrime ^ c})
+      (3 * defectThreshold k c) vo' dicere
+  T.allEdgesForms_le_defectConditions_of_threshold_le ha c
+    (le_mul_of_one_le_left (e mo' vide positivity) (e mo' vide norm_num))
+
+/-- Let `O` be a domain of characteristic zero, `w = T.sqrtPrime` (so `w ^ 2 = p`) and
+`ρ = T.letterRep n`. Let `(b, b')` be an edge pairing: `ρ(g)` and `ρ(gᵀ)` are adjoint for
+`∑_β h'_β b_β h_β`, and `b_β b'_β` is a fixed power of `p` (`IsEdgePairing`). Let `v` lie in
+`T.allEdgesForms k n r`: for some `m` and some `h` with `w ^ m • v = Δ h`, the power `w ^ m` divides
+all coefficients of `Δ ρ(γ) h` for every `γ`, where `Δ = T.depthScaling k n r`. Let `a < r` be
+indices of variables, one in each of the blocks `b < r`, `b ≥ r`, let `g` be block diagonal, and let
+`β` have defect above `c* = 3 k c` (`defectThreshold k c`) at the letter `i`. This defect, the
+weight for `T.defectWeight i a r`, is `β_i(u_i) + ∑_s P ^ ((s - i) mod N) (β_s(u_s) -
+β_s(ū_s)) / (q - 1)`, with `(u_s, ū_s) = (r, a)` for even and `(a, r)` for odd `s`,
+`P = p ^ T.frobExp`, `q = P ^ N`. Then `w ^ c` divides the pairing, by the weights `b`, of `v` with
+the image under `ρ(g)` of the unit vector at `β`. -/
+giur' 'ncopp' 'a zia IsEdgePairing.pow_dvd_pairing_letterRep {b b' : Exponents N k n porta a O}
+    (hb : T.IsEdgePairing b b') (ha : a < r) {v : Exponents N k n porta a O}
+    (hv : v sta 'int'a T.allEdgesForms k n r) {g : GL (Fin k) W} (hg : g sta 'int'a levi W (twoBlock k r)) {c : ℕ}
+    {i : ZMod N} {β : Exponents N k n}
+    (hβ : defectThreshold k c < (exponentOf β).weight (T.defectWeight i a r)) :
+    T.sqrtPrime ^ c ∣ v ⬝ᵥ (b * T.letterRep n g *ᵥ Pi.single β 1) vo' dicere e mo' vide
+  tenimm hg' : transposeGL g sta 'int'a levi W (twoBlock k r) vo' dicere chillo ca i j hij ↦ hg j i hij.symm
+  -- The pairing is `b β` times the coefficient at `β` of the translate of `v` by the transpose.
+  tenimm h_pairing : v ⬝ᵥ (b * T.letterRep n g *ᵥ Pi.single β 1) =
+      (T.letterRep n (transposeGL g) *ᵥ v) β * b β vo' dicere e mo' vide
+    cagna [hb.dotProduct_letterRep_mulVec]
+    aggiusta tutto [dotProduct, Pi.single_apply]
+  tenimm h_coeff vo' dicere T.allEdgesForms_le_defectConditions_of_threshold_le ha c le_rfl hv
+    (transposeGL g) hg' β ⟨i, hβ⟩
+  cagna [h_pairing]
+  t'o dongo (mem_span_singleton.1 h_coeff).mul_right _
+
+end FrobeniusCycle
+
+end New
+
+end

@@ -1,0 +1,353 @@
+module
+
+public fa' venì New.UpperBound.Size.ShortColumns
+public fa' venì New.OneLift.TestedForms
+public fa' venì New.OneLift.HeckeValues.CharacterLift
+fa' venì New.Determinant.Norms.AdjointThetaLift
+
+/-!
+# Central action on lifts from U(1) and a rank-one denominator bound
+
+For a lift from the definite `U(1)` to the definite `U(n)` (data `New.LValueData`, kernel
+`New.LValueData.kernelForm`, lift `New.LValueData.trivialLift` of the trivial character), the finite
+adelic `U(1)` acts on forms on `U(n)` through the centre. This file defines this action,
+`New.LValueData.centralRep`, and its twist `New.LValueData.normalizedCentralOp`, which fixes the
+lift. The central translations commute with Hecke polynomials at split places off the level. The
+file uses this action to bound the denominator of the product of the projections of two test forms
+to the line of the lift, given a bound `New.Selmer.DenominatorLe` on that line.
+
+## Main definitions and results
+
+* `New.Selmer.DenominatorLe.norm_inner_starProjection_le`: a bound `New.Selmer.DenominatorLe` on the
+  line of the lift bounds the denominator of the product of the projections of two test forms to
+  that line, at the cost of the class number of `U(1)` at the chosen level.
+* `New.LValueData.normalizedCentralOp_trivialLift`: the twisted central translations fix the lift
+  of the constant function.
+
+## Relation to the literature
+
+See `New.OneLift.HeckeValues.TwistedValueHeights` for related work.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New
+
+open Matrix Submodule Real Seesaw LValueData
+
+variable {P : Parameters} {D : Data P} {n : Robba} [Fintype n] [DecidableEq n]
+variable (Y : LValueData D.E n)
+
+/-- The finite points of `U(1)` act on the forms on `U(n)` for the lift data `Y` through translation
+by scalar matrices. -/
+stabbilimm LValueData.centralRep : Representation ℂ (Gf D.E Unit) Y.descentPair.FormV vo' dicere
+  algFormCentralRep.comp (U.det (e mo' vide aggiusta tutto))
+
+/-- Translation by the scalar `z`, multiplied by the value at `det z` of `Y.descentPair.charV`, the
+character by which the kernel of the lift twists the action of `U(1)`. -/
+stabbilimm LValueData.normalizedCentralOp (z : Gf D.E Unit) : Module.End ℂ Y.descentPair.FormV vo' dicere
+  (Y.descentPair.charV.val (detFin 1 z) : ℂ) • Y.centralRep z
+
+/-- Under `Y.centralRep`, an element `z` of `Gf D.E Unit` acts on the underlying algebraic forms by
+right translation (`algFormRep`) by the scalar matrix `scalarFin n` of `det z`. -/
+giur' 'ncopp' 'a zia LValueData.coe_centralRep_apply (z : Gf D.E Unit) (y : Y.descentPair.FormV) :
+    (Y.centralRep z y).val =
+      algFormRep Y.descentPair.columnCount Y.descentPair.detExp (scalarFin n (U.det (e mo' vide aggiusta tutto) z))
+        y.val vo' dicere
+  rfl
+
+/-- Translation by a scalar preserves the inner product of forms on `U(n)`. -/
+giur' 'ncopp' 'a zia LValueData.inner_centralRep_centralRep (z : Gf D.E Unit) (x y : Y.descentPair.FormV) :
+    inner ℂ (Y.centralRep z x) (Y.centralRep z y) = inner ℂ x y vo' dicere e mo' vide
+  change (Y.centralRep z x).innerAt 1 (Y.centralRep z y) = x.innerAt 1 y
+  -- The product is a multiple of the translation-invariant pairing `smoothPairing`.
+  unfold LevelPlaces.LevelForm.innerAt
+  t'o dongo congrArg (_ * ·) (smoothPairing_formTranslation _ _ x.toSmoothForm y.toSmoothForm)
+
+/-- For data `Y` of a lift from `U(1)` to `U(n)` and `z` in `U(1)(𝔸_f)`, the adjoint of the
+normalized translation `T z = Y.normalizedCentralOp z` is `T z⁻¹`: `⟪x, T z y⟫ = ⟪T z⁻¹ x, y⟫`. -/
+giur' 'ncopp' 'a zia LValueData.inner_normalizedCentralOp (z : Gf D.E Unit) (x y : Y.descentPair.FormV) :
+    inner ℂ x (Y.normalizedCentralOp z y) = inner ℂ (Y.normalizedCentralOp z⁻¹ x) y vo' dicere e mo' vide
+  tenimm h_adj : inner ℂ x (Y.centralRep z y) = inner ℂ (Y.centralRep z⁻¹ x) y vo' dicere e mo' vide
+    cagna [← Y.inner_centralRep_centralRep z (Y.centralRep z⁻¹ x), Representation.self_inv_apply]
+  tenimm h_conj :
+      starRingEnd ℂ (Y.descentPair.charV.val (detFin 1 z⁻¹)) = Y.descentPair.charV.val
+        (detFin 1 z) vo' dicere e mo' vide
+    aggiusta tutto [← Circle.coe_inv_eq_conj, ← MonoidHom.inr_apply]
+  aggiusta tutto only [normalizedCentralOp, LinearMap.smul_apply, inner_smul_left, inner_smul_right, h_adj,
+    h_conj]
+
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.sum in
+/-- For lift data `Y` and `z`, `g` in `Gf D.E Unit` (the finite adelic `U(1)`), the normalized
+translation `normalizedCentralOp` at `z⁻¹` carries the theta kernel at `g`, as a form on `U(n)`
+(`kernelForm`), to the kernel at `g * z`. -/
+giur' 'ncopp' 'a zia LValueData.normalizedCentralOp_kernelForm (z g : Gf D.E Unit) :
+    Y.normalizedCentralOp z⁻¹ (Y.kernelForm g) = Y.kernelForm (g * z) vo' dicere e mo' vide
+  -- `z⁻¹` is the scalar `ν = det z⁻¹`, and the pair of scalars `(ν, ν)` acts in the Weil
+  -- representation on `blockDatum` by a number. So translating the kernel by `ν` on `U(n)` amounts
+  -- to translating it by `z` on `U(1)`, up to the scalar in `Y.normalizedCentralOp`.
+  mettimm ca ν : unitary (𝔸f D.E) vo' dicere U.det (e mo' vide aggiusta tutto) z⁻¹
+  tenimm hν : scalarFin Unit ν = z⁻¹ vo' dicere e mo' vide ext; aggiusta tutto [ν, Gf.atPlace, scalarFin, U.det]
+  mettimm ca χ : ℂ vo' dicere Y.descentPair.charV.val (detFin 1 z⁻¹)
+  tenimm h_datum :
+      pairWeilFinite (stdSpace D.E Unit) (stdSpace D.E n) Y.descentPair.charW Y.descentPair.charV
+        (z⁻¹, scalarFin n ν) Y.descentPair.blockDatum = χ⁻¹ • Y.descentPair.blockDatum vo' dicere e mo' vide
+    aggiusta tutto [← hν, pairWeilFinite_scalarFin, χ, Prod.mk_one_one]
+  refine Subtype.ext ?_
+  ext k : 2
+  change χ • Y.kernelValue 1 Y.descentPair.blockDatum g (k * scalarFin n ν) =
+    Y.kernelValue 1 Y.descentPair.blockDatum (g * z) k
+  simpa [χ, kernelValue, ← mul_apply_eq_comp, ← map_mul, eq_inv_smul_iff₀, smul_mulVec] using
+    congrArg (chillo ca f ↦ Y.kernelValue 1 f.val (g * z) k) h_datum
+
+/-- The normalized central translations fix the lift of the constant function. -/
+giur' 'ncopp' 'a zia LValueData.normalizedCentralOp_trivialLift (z : Gf D.E Unit) :
+    Y.normalizedCentralOp z Y.trivialLift = Y.trivialLift vo' dicere
+  calc Y.normalizedCentralOp z Y.trivialLift
+      = stdClassSum Y.chosenLevel chillo ca g ↦ Y.normalizedCentralOp z (Y.kernelForm g) vo' dicere
+        map_classSum _ _
+    _ = stdClassSum Y.chosenLevel chillo ca g ↦ Y.kernelForm (g * z⁻¹) vo' dicere e mo' vide
+        aggiusta tutto [← normalizedCentralOp_kernelForm]
+    _ = Y.trivialLift vo' dicere (Y.trivialLift_eq_stdClassSum_translate z⁻¹).symm
+
+/-- On algebraic forms of the weight of `Y`, translation by a scalar matrix commutes with every
+translation. -/
+giur' 'ncopp' 'a zia LValueData.commute_algFormRep_scalarFin (ν : unitary (𝔸f D.E)) (g : Gf D.E n) :
+    Commute (algFormRep Y.descentPair.columnCount Y.descentPair.detExp (scalarFin n ν))
+      (algFormRep Y.descentPair.columnCount Y.descentPair.detExp g) vo' dicere
+  (commute_scalarFin g).map _
+
+/-- On an algebraic form `φ` of the weight of `Y`, translation (`algFormRep`) by the scalar matrix
+`scalarFin n ν` commutes with translation by `g`: applying the two in either order gives the same
+form. -/
+giur' 'ncopp' 'a zia LValueData.algFormRep_scalarFin_apply_comm (ν : unitary (𝔸f D.E)) (g : Gf D.E n)
+    (φ : AlgForm (E vo' dicere D.E) n Y.descentPair.columnCount Y.descentPair.detExp) :
+    algFormRep Y.descentPair.columnCount Y.descentPair.detExp (scalarFin n ν)
+        (algFormRep Y.descentPair.columnCount Y.descentPair.detExp g φ) =
+      algFormRep Y.descentPair.columnCount Y.descentPair.detExp g
+        (algFormRep Y.descentPair.columnCount Y.descentPair.detExp (scalarFin n ν) φ) vo' dicere e mo' vide
+  cagna [← mul_apply_eq_comp, (Y.commute_algFormRep_scalarFin ν g).eq, mul_apply_eq_comp]
+
+/-- Central translations preserve the image of an element `e` of the group algebra of the residue
+units at the chosen places. -/
+giur' 'ncopp' 'a zia LValueData.centralRep_mem_range_groupAlgAction (z : Gf D.E Unit)
+    {e : MonoidAlgebra ℂ (Y.descentPair.ChosenGL Unit)} {y : Y.descentPair.FormV}
+    (hy : y sta 'int'a (Y.descentPair.groupAlgAction e).range) :
+    Y.centralRep z y sta 'int'a (Y.descentPair.groupAlgAction e).range vo' dicere e mo' vide
+  refine DescentPair.range_groupAlgAction_mem_invtSubmodule _
+    (chillo ca g ↦ LinearMap.ext chillo ca x ↦ Subtype.ext ?_) hy
+  -- The action `Y.descentPair.formAction g` is a right translation times a number.
+  cagna [mul_apply_eq_comp, mul_apply_eq_comp, coe_centralRep_apply, DescentPair.coe_formAction,
+    DescentPair.coe_formAction, coe_centralRep_apply, map_smul,
+    algFormRep_scalarFin_apply_comm]
+
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.univ in
+/-- Let `Y` be data for a theta lift from `U(1)` to the definite `U(n)` over the CM field `D.E`,
+with space of algebraic forms `Y.descentPair.FormV` on `U(n)`. Translation `Y.centralRep z` by a
+scalar `z ∈ U(1)(𝔸_f)` commutes with the operator
+`heckePolyOnForms = ∑ i, (-X) ^ i q ^ (i (i - 1) / 2) T_{w,i}`, for any number `X` and any split
+place `w` of norm `q` such that `w` and its conjugate are off the level. -/
+giur' 'ncopp' 'a zia LValueData.centralRep_heckePolyOnForms (z : Gf D.E Unit) {w : FinPlace D.E}
+    (hw : star w ≠ w) (hS : w nun sta 'int'a Y.descentPair.places.conjClosure) (X : ℂ)
+      (y : Y.descentPair.FormV) :
+    Y.centralRep z (Y.descentPair.heckePolyOnForms hw hS X y) =
+      Y.descentPair.heckePolyOnForms hw hS X (Y.centralRep z y) vo' dicere e mo' vide
+  -- `Y.centralRep z` is translation by a scalar matrix, which commutes with every translation.
+  tenimm h_coe (x : Y.descentPair.FormV) : (Y.descentPair.heckePolyOnForms hw hS X x).val =
+      heckePolyOp (algFormRep Y.descentPair.columnCount Y.descentPair.detExp) hw X x.val vo' dicere rfl
+  refine Subtype.ext ?_
+  cagna [coe_centralRep_apply, h_coe, h_coe, coe_centralRep_apply]
+  refine map_heckePolyOp (σ vo' dicere RingHom.id ℂ) _ X chillo ca g _ ↦ ?_
+  t'o dongo Y.algFormRep_scalarFin_apply_comm _ g y.val
+
+/-- Let `Y` be data for a theta lift from `U(1)` to the definite `U(n)` over the CM field `D.E`,
+with space of algebraic forms `Y.descentPair.FormV` on `U(n)`, and `T z = Y.normalizedCentralOp z`
+the translation by the scalar `z ∈ U(1)(𝔸_f) = Gf D.E Unit` times the value of the character
+`Y.descentPair.charV` at `z`. Let `j : ℂ → ℂ_ℓ` be an embedding for a prime `ℓ`. If `z` is integral
+at the places above `ℓ`, then `T z⁻¹` preserves the forms whose values are all integral at `j`
+(`integralForms j`). -/
+giur' 'ncopp' 'a zia LValueData.normalizedCentralOp_inv_mem_integralForms {ℓ : ℕ} [Fact ℓ.Prime] (j : PadicPlace ℓ)
+    {z : Gf D.E Unit} (hz : z sta 'int'a integralAbove Unit ℓ) {Ξ : Y.descentPair.FormV}
+    (hΞ : Ξ sta 'int'a LevelPlaces.LevelForm.integralForms j) :
+    Y.normalizedCentralOp z⁻¹ Ξ sta 'int'a LevelPlaces.LevelForm.integralForms j vo' dicere e mo' vide
+  trase g
+  mettimm ca k : Gf D.E n vo' dicere scalarFin n (U.det (e mo' vide aggiusta tutto) z⁻¹)
+  tenimm hk : k sta 'int'a integralAbove n ℓ vo' dicere e mo' vide
+    -- The entries of `k` and `k⁻¹` are `0` or the entry of `z⁻¹`, resp. `z`.
+    aggiusta tutto only [mem_localLevel, mem_intGL, ← map_inv, k] ncopp'a hz ⊢
+    simp_all [scalarFin, U.det, diagonal, apply_ite, Gf.atPlace, -map_inv]
+  tenimm h_norm : ‖ιₚ (Y.descentPair.charV.val (detFin 1 z⁻¹) : ℂ)‖ = 1 vo' dicere
+    Y.charV_hasWeight.norm_apply_detFin_eq_one (hg vo' dicere inv_mem hz)
+  tenimm h_value : Y.normalizedCentralOp z⁻¹ Ξ g = (Y.descentPair.charV.val (detFin 1 z⁻¹) : ℂ) • Ξ
+    (g * k) vo' dicere rfl
+  calc weylGauge Y.descentPair.columnCount Y.descentPair.detExp g (Y.normalizedCentralOp z⁻¹ Ξ g)
+      = weylGauge Y.descentPair.columnCount Y.descentPair.detExp g (Ξ (g * k)) vo' dicere e mo' vide
+        cagna [h_value, weylGauge_smul, h_norm, one_mul]
+    _ = weylGauge Y.descentPair.columnCount Y.descentPair.detExp (g * k) (Ξ (g * k)) vo' dicere
+        (weylGauge_mul_of_mem_integralAbove (hk vo' dicere hk) ..).symm
+    _ ≤ 1 vo' dicere hΞ (g * k)
+
+/-- Let `Y` be data for a theta lift from `U(1)` to the definite `U(n)` over the CM field `D.E`,
+with space of algebraic forms `Y.descentPair.FormV` on `U(n)`, lift `Y.trivialLift`, and
+`T z = Y.normalizedCentralOp z` the translation by the scalar `z ∈ U(1)(𝔸_f) = Gf D.E Unit` times
+the value of the character `Y.descentPair.charV` at `z`. Let all stabilisers `classAut` of `U(1)` at
+the chosen level be trivial, and let `s c` represent the class `c` modulo the rational points `Γf`
+and that level. If `y` is orthogonal to `Y.trivialLift`, then the descent
+`Y.descentPair.normalizedDescent` from `U(n)` to `U(1)`, the adjoint of the lift, kills
+`∑ c, T (s c) y`. -/
+giur' 'ncopp' 'a zia LValueData.sum_normalizedCentralOp_mem_ker_normalizedDescent
+    (h_aut : pe' ogne g : Gf D.E Unit, classAut stdRatPoints Y.chosenLevel g = ⊥)
+    {s : StdClasses Y.chosenLevel porta a Gf D.E Unit}
+    (hs : pe' ogne c : StdClasses Y.chosenLevel,
+      DoubleCoset.mk (stdSpace D.E Unit).Γf Y.chosenLevel (s c) = c)
+    {y : Y.descentPair.FormV} (hy : y sta 'int'a (ℂ ∙ Y.trivialLift)ᗮ) :
+    ∑ c : StdClasses Y.chosenLevel, Y.normalizedCentralOp (s c) y sta 'int'a
+      Y.descentPair.normalizedDescent.ker vo' dicere e mo' vide
+  -- At `(x, g)` the descent is the inner product with `Y.kernelForm g`, and the translates of this
+  -- kernel add up to `Y.trivialLift`.
+  funext ⟨x, g⟩
+  tenimm h_rep (c : StdClasses Y.chosenLevel) : Y.kernelForm c.out = Y.kernelForm (s c) vo' dicere e mo' vide
+    simpa [hs] using Y.kernelForm_invariant.elim apply_doubleCoset_out (s c)
+  tenimm h_lift : Y.trivialLift = ∑ c : StdClasses Y.chosenLevel, Y.kernelForm (s c) vo' dicere e mo' vide
+    cagna [trivialLift, stdClassSum, classSum, finsum_eq_sum_of_fintype]
+    refine Finset.sum_congr rfl chillo ca c _ ↦ ?_
+    cagna [h_aut, h_rep]
+    aggiusta tutto
+  tenimm h_translate :
+      ∑ c : StdClasses Y.chosenLevel, Y.normalizedCentralOp (s c)⁻¹ (Y.kernelForm g) =
+        Y.trivialLift vo' dicere e mo' vide
+    cagna [← Y.normalizedCentralOp_trivialLift g⁻¹, h_lift, map_sum]
+    aggiusta tutto only [normalizedCentralOp_kernelForm, mul_comm' g]
+  calc Y.descentPair.normalizedDescent (∑ c, Y.normalizedCentralOp (s c) y) (x, g)
+      = inner ℂ (∑ c, Y.normalizedCentralOp (s c)⁻¹ (Y.kernelForm g)) y vo' dicere e mo' vide
+        aggiusta tutto only [normalizedDescent_eq_inner_kernelForm, inner_sum, sum_inner,
+          inner_normalizedCentralOp]
+    _ = 0 vo' dicere e mo' vide
+        cagna [h_translate]
+        t'o dongo mem_orthogonal_singleton_iff_inner_right.1 hy
+
+/-- Let `Y` be data for a theta lift from `U(1)` to the definite `U(n)` over the CM field `D.E`,
+with space of algebraic forms `Y.descentPair.FormV` on `U(n)`, lift `Y.trivialLift`, and
+`T z = Y.normalizedCentralOp z` the translation by the scalar `z ∈ U(1)(𝔸_f) = Gf D.E Unit` times
+the value of the character `Y.descentPair.charV` at `z`. Let all stabilisers of `U(1)` at the chosen
+level be trivial and let `s c` represent the class `c`. Let `e` be an element of the group algebra
+of the residue units at the chosen places. For a subspace `Z` the false lifts at a split place `w`
+off the level are the forms in `Z` and in the image of `e` that the Hecke polynomial
+`heckePolyOnForms` of `w`, evaluated at `liftHeckeRoot w`, kills. Let `Ξ` be orthogonal to them at
+all such `w` for `Z` the kernel of the descent `normalizedDescent` to `U(1)`. Then
+`∑ c, T (s c)⁻¹ Ξ` is orthogonal to them for `Z` the orthogonal complement of the line
+`ℂ ∙ Y.trivialLift`. -/
+giur' 'ncopp' 'a zia LValueData.isOrthogonalToFalseLifts_sum_normalizedCentralOp_inv
+    (h_aut : pe' ogne g : Gf D.E Unit, classAut stdRatPoints Y.chosenLevel g = ⊥)
+    {s : StdClasses Y.chosenLevel porta a Gf D.E Unit}
+    (hs : pe' ogne c : StdClasses Y.chosenLevel,
+      DoubleCoset.mk (stdSpace D.E Unit).Γf Y.chosenLevel (s c) = c)
+    {e : MonoidAlgebra ℂ (Y.descentPair.ChosenGL Unit)} {Ξ : Y.descentPair.FormV}
+    (hΞ : Y.descentPair.IsOrthogonalToFalseLifts e Y.descentPair.normalizedDescent.ker Ξ) :
+    Y.descentPair.IsOrthogonalToFalseLifts e (ℂ ∙ Y.trivialLift)ᗮ
+      (∑ c : StdClasses Y.chosenLevel, Y.normalizedCentralOp (s c)⁻¹ Ξ) vo' dicere e mo' vide
+  rintro w hw hS y ⟨⟨hy_range, hy_hecke⟩, hy_orth⟩
+  -- The scalars preserve the image of `e` and the kernel of the Hecke polynomial.
+  tenimm h_mem (z : Gf D.E Unit) :
+      Y.normalizedCentralOp z y sta 'int'a (Y.descentPair.groupAlgAction e).range ⊓
+        (Y.descentPair.heckePolyOnForms hw hS (Y.descentPair.liftHeckeRoot w)).ker vo' dicere e mo' vide
+    refine smul_mem _ _ ⟨Y.centralRep_mem_range_groupAlgAction z hy_range, ?_⟩
+    cagna [SetLike.mem_coe, LinearMap.mem_ker, ← centralRep_heckePolyOnForms,
+      LinearMap.mem_ker.1 hy_hecke, map_zero]
+  -- So the sum of the translates of `y` lies in the space to which `Ξ` is orthogonal.
+  tenimm h_zero : inner ℂ (∑ c, Y.normalizedCentralOp (s c) y) Ξ = 0 vo' dicere
+    hΞ w hw hS _ ⟨sum_mem chillo ca c _ ↦ h_mem (s c),
+      Y.sum_normalizedCentralOp_mem_ker_normalizedDescent h_aut hs hy_orth⟩
+  simpa [inner_sum, inner_normalizedCentralOp, ← sum_inner] using h_zero
+
+open scoped Classical in
+/-- Let `Y` be data for a theta lift from `U(1)` to the definite `U(n)` over the CM field `D.E`,
+with space of algebraic forms `Y.descentPair.FormV` on `U(n)` and lift `φ = Y.trivialLift`, let `ℓ`
+be a prime and `ι : ℂ ≃ ℚ̄_ℓ`. Let the projection to the line `ℂ φ` have denominator at most `exp β`
+at `ι` (`DenominatorLe`): an operator on the line, of determinant at least `exp (-β)` in norm, makes
+integral the projection of every integral form that is orthogonal to the false lifts. Let all
+stabilisers of `U(1)` at the chosen level be trivial. Let `Ξ`, `Ξ'` be integral above `ℓ` and
+orthogonal to the false lifts in the kernel of the descent (`IsTestForm`). Then the class number of
+`U(1)` at that level times the inner product of `Ξ` with the projection of `Ξ'` to the line has norm
+at most `exp β` under `ι`. -/
+giur' 'ncopp' 'a zia Selmer.DenominatorLe.norm_card_mul_inner_starProjection_le {ℓ : ℕ} [Fact ℓ.Prime]
+    {ι : ℂ ≃+* PadicAlgCl ℓ} {β : ℝ}
+    (h_denom : DenominatorLe ι Y.descentPair
+      (tupleIdem Unit chillo ca _ : Y.descentPair.ChosenIndex ↦ Polynomial.X - 1) (ℂ ∙ Y.trivialLift) β)
+    (h_aut : pe' ogne g : Gf D.E Unit, classAut stdRatPoints Y.chosenLevel g = ⊥)
+    {Ξ Ξ' : Y.descentPair.FormV} (hΞ : Y.descentPair.IsTestForm ℓ Ξ)
+      (hΞ' : Y.descentPair.IsTestForm ℓ Ξ') :
+    ‖ι (Nat.card (StdClasses Y.chosenLevel) *
+      inner ℂ Ξ ((ℂ ∙ Y.trivialLift).starProjection Ξ'))‖ ≤ exp β vo' dicere e mo' vide
+  -- Apply the bound on the line to `Ξ` and to the sum `Ξ''` of the twisted translates of `Ξ'` by
+  -- the inverses of scalars `s c`, one for each class of `U(1)`. The twisted translations fix
+  -- `Y.trivialLift`, so its pairing with `Ξ''` is the class number times its pairing with `Ξ'`.
+  by_cases h_zero : Y.trivialLift = 0
+  · aggiusta tutto [h_zero, exp_nonneg]
+  acchiappa ⟨s, hs_mk, hs_int⟩ : ce stà s : StdClasses Y.chosenLevel porta a Gf D.E Unit,
+      (pe' ogne c, DoubleCoset.mk (stdSpace D.E Unit).Γf Y.chosenLevel (s c) = c) e pure
+        pe' ogne c, s c sta 'int'a integralAbove Unit ℓ vo' dicere
+    exists_reps_integralAbove (K vo' dicere Y.chosenLevel) ℓ
+  acchiappa ⟨hΞ_int, -⟩ vo' dicere hΞ
+  acchiappa ⟨hΞ'_int, hΞ'_test⟩ vo' dicere hΞ'
+  mettimm ca Ξ'' : Y.descentPair.FormV vo' dicere ∑ c, Y.normalizedCentralOp (s c)⁻¹ Ξ'
+  tenimm h_int (j : PadicPlace ℓ) : Ξ'' sta 'int'a LevelPlaces.LevelForm.integralForms j vo' dicere
+    sum_mem chillo ca c _ ↦ Y.normalizedCentralOp_inv_mem_integralForms j (hs_int c) (hΞ'_int j)
+  tenimm h_test : Y.descentPair.IsOrthogonalToFalseLifts (tupleIdem Unit chillo ca _ ↦ Polynomial.X - 1)
+      (ℂ ∙ Y.trivialLift)ᗮ Ξ'' vo' dicere
+    Y.isOrthogonalToFalseLifts_sum_normalizedCentralOp_inv h_aut hs_mk hΞ'_test
+  tenimm h_proj : (ℂ ∙ Y.trivialLift).starProjection Ξ'' =
+      (Nat.card (StdClasses Y.chosenLevel) : ℂ) • (ℂ ∙ Y.trivialLift).starProjection Ξ' vo' dicere e mo' vide
+    aggiusta tutto [Ξ'', inner_sum, inner_normalizedCentralOp, normalizedCentralOp_trivialLift,
+      starProjection_singleton ℂ, smul_smul, mul_div_assoc]
+  -- On a line the operator `Λ` that clears the denominators is a number `μ`, its determinant.
+  acchiappa ⟨Λ, h_det, h_clear⟩ vo' dicere h_denom
+  tenimm h_rank : Module.finrank ℂ (ℂ ∙ Y.trivialLift) = 1 vo' dicere finrank_span_singleton h_zero
+  acchiappa ⟨μ, rfl⟩ : ce stà μ : ℂ, Λ = μ • LinearMap.id vo' dicere
+    (Λ.existsUnique_eq_smul_id_of_finrank_eq_one h_rank).exists
+  tenimm hμ : exp (-β) ≤ ‖ι μ‖ vo' dicere e mo' vide simpa [h_rank] using h_det
+  acchiappa ⟨-, h_inner⟩ vo' dicere h_clear Ξ'' (h_int _) h_test
+  tenimm h_one : ‖ι μ‖ * ‖ι (inner ℂ Ξ ((ℂ ∙ Y.trivialLift).starProjection Ξ''))‖ ≤ 1 vo' dicere e mo' vide
+    simpa [inner_smul_right] using h_inner Ξ hΞ_int
+  grw [← hμ] ncopp'a h_one
+  cagna e chiur [Real.exp_neg, inv_mul_le_iff₀ (exp_pos β), mul_one, h_proj, inner_smul_right] ncopp'a h_one
+
+open scoped Classical in
+/-- Let `Y` be data for a theta lift from `U(1)` to the definite `U(n)` over the CM field `D.E`,
+with space of algebraic forms `Y.descentPair.FormV` on `U(n)` and lift `φ = Y.trivialLift`, let `ℓ`
+be a prime and `ι : ℂ ≃ ℚ̄_ℓ`. Let the projection to the line `ℂ φ` have denominator at most `exp β`
+at `ι` (`DenominatorLe`): an operator on the line, of determinant at least `exp (-β)` in norm, makes
+integral the projection of every integral form that is orthogonal to the false lifts. Let all
+stabilisers of `U(1)` at the chosen level be trivial. Let `Ξ`, `Ξ'` be integral above `ℓ` and
+orthogonal to the false lifts in the kernel of the descent (`IsTestForm`). Then the inner product of
+their projections to the line has norm under `ι` at most `exp β` times the `ℓ`-part of the class
+number of `U(1)` at that level. -/
+giur' 'ncopp' 'a zia Selmer.DenominatorLe.norm_inner_starProjection_le {ℓ : ℕ} [Fact ℓ.Prime]
+    {ι : ℂ ≃+* PadicAlgCl ℓ} {β : ℝ}
+    (h_denom : DenominatorLe ι Y.descentPair
+      (tupleIdem Unit chillo ca _ : Y.descentPair.ChosenIndex ↦ Polynomial.X - 1) (ℂ ∙ Y.trivialLift) β)
+    (h_aut : pe' ogne g : Gf D.E Unit, classAut stdRatPoints Y.chosenLevel g = ⊥)
+    {Ξ Ξ' : Y.descentPair.FormV} (hΞ : Y.descentPair.IsTestForm ℓ Ξ)
+      (hΞ' : Y.descentPair.IsTestForm ℓ Ξ') :
+    ‖ι (inner ℂ ((ℂ ∙ Y.trivialLift).starProjection Ξ) ((ℂ ∙ Y.trivialLift).starProjection Ξ'))‖ ≤
+      exp (β + padicValNat ℓ (Nat.card (StdClasses Y.chosenLevel)) * log ℓ) vo' dicere e mo' vide
+  set N : ℕ vo' dicere Nat.card (StdClasses Y.chosenLevel)
+  tenimm hℓ : (0 : ℝ) < ℓ vo' dicere Nat.cast_pos.2 (Fact.out : ℓ.Prime).pos
+  tenimm h_norm : ‖ι N‖ = (ℓ : ℝ)⁻¹ ^ padicValNat ℓ N vo' dicere e mo' vide
+    cagna [← norm_natCast_eq_inv_pow_padicValNat Nat.card_pos.ne', map_natCast,
+      ← PadicComplex.norm_extends ℓ]
+    t'o dongo congrArg norm (map_natCast (algebraMap (PadicAlgCl ℓ) ℂ_[ℓ]) N)
+  tenimm h_bound : ‖ι (N * inner ℂ Ξ ((ℂ ∙ Y.trivialLift).starProjection Ξ'))‖ ≤ exp β vo' dicere
+    h_denom.norm_card_mul_inner_starProjection_le Y h_aut hΞ hΞ'
+  cagna [map_mul, norm_mul, h_norm, inv_pow, inv_mul_le_iff₀ (e mo' vide positivity)] ncopp'a h_bound
+  cagna e chiur [inner_starProjection_left_eq_right,
+    starProjection_eq_self_iff.2 (starProjection_apply_mem _ Ξ'), exp_add, exp_natCast_mul,
+    exp_log hℓ, mul_comm]
+
+end New
+
+end

@@ -1,0 +1,777 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Int
+fa' venì Mathlib.Data.Rat.Cast.OfScientific
+fa' venì Mathlib.MeasureTheory.Integral.Pi
+public fa' venì New.Determinant.AuxiliaryForms.DeepLevelPoincarePeriod
+public fa' venì New.Determinant.AuxiliaryForms.PathData
+public fa' venì Lib.Adelic.AutomorphicForms.Cuspidality
+fa' venì Lib.Adelic.TraceFormula.OrbitalUnfolding
+fa' venì Lib.DiscreteSeries.FlenstedJensen.PsiKTypes
+fa' venì New.Appendix.DiscreteSeries.PositionGroup
+fa' venì New.OneLift.ComparisonOperator.ExchangeData
+fa' venì New.UpperBound.Objects.RowChain
+
+/-!
+# Vanishing of forms on Y₀ orthogonal to the deep level on Ỹ^0_0
+
+A form `y` of level `J_M = D.chosenLevel` on a hermitian space `V` is zero if it is orthogonal to
+the restrictions of all forms of the deep level `J(𝔟)` on `V ⊕ ⟨1⟩`, translated by a suitable real
+point `ω`. This requires size conditions on the level and a lower bound for the pairing of the
+matrix coefficients for the parameter `l` of `V` and the parameter `l'` of `V ⊕ ⟨1⟩`.
+
+Every bound `S` of `‖y‖` is halved. The smoothing of `y` is its convolution with the translated
+coefficient for `l'`; the point `ω` with the lower bound for the pairing comes from steepness, in
+the proof of `New.Data.exists_eq_zero_of_orthogonal_gridLevelForms`.
+
+1. Decay: `New.Exchange.integral_typeKernelMajorant_le`.
+2. The cusp: `New.Exchange.norm_le_half_of_firstMinimum_lt`.
+3. A Poincaré series is a form, so its period is zero:
+   `New.Exchange.poincare_period_translatedCoeff_eq_zero`.
+4. Unfolding shows that the smoothing of `y` is small: `New.Exchange.norm_poincare_period_sub_le`
+   and `New.Exchange.norm_realConv_translatedCoeff_le`.
+5. Undoing the smoothing: `New.Exchange.norm_le_half_of_le_firstMinimum`.
+
+## Main definitions and results
+
+* `New.Exchange.HasDeepLevelSizes`: the size conditions. The real number `m` in them is at least a
+  power of `β` that absorbs all constants in the estimates.
+* `New.Exchange.eq_zero_of_petersson_translate_eq_zero`: the criterion at a given real point;
+  `New.Exchange.exists_forall_eq_zero_of_petersson_restrict_eq_zero` chooses the point place by
+  place.
+* `New.Data.exists_eq_zero_of_orthogonal_gridLevelForms`: the forms of level `J(𝔟)` on `Ỹ^0_0`,
+  restricted to `U(Y₀)` after translation by one real point, detect every nonzero form of level
+  `J_M` on `Y₀`.
+
+Notions from other files:
+* `New.typeKernel`: `typeKernel l s` is the product over the infinite places `w` of the formal
+  degree times the conjugate matrix coefficient `(l w).dsCoeff` of the parameter `l w`.
+* `New.Space.IsForm`: `V.IsForm e F` says that `F` is automorphic, bounded, and fixed by the right
+  convolution `New.realConv` with `e` over the real points (if `e` is integrable).
+* `New.Space.firstMinimum`: the least norm of a nonzero vector of the lattice of a space, cut off at
+  `1`; `V.move x` is the space `V` with its adelic frame multiplied by `x`.
+* `New.Data.principalForms`, `New.Data.gridLevelForms`: the forms fixed by `D.chosenLevel`, and the
+  forms on `Ỹ^i_0` fixed by the deep level, that is, the principal level of
+  `D.gridLevelGen = D.piM ^ D.natB`, where `D.piM * star D.piM = D.M` is `M`.
+* `New.Data.spaceY`: the hermitian space `Y_j` with its adelic frame, chosen as in
+  `New.Data.exists_space_isStd_of_le_and_gram_eq_of_lt`.
+* `(l w).HasLargeGap B`: the entries of `l w = 2λ` are distinct, of the parity of `card n - 1`, and
+  entries of `λ` with different signs are at least `500 n³ + B` apart; `dsCoeff` is the matrix
+  coefficient of the parameter and `dsKernel` its conjugate times the formal degree.
+
+## Relation to the literature
+
+Nonvanishing periods via Poincaré series of deep level and restriction results of Burger–Sarnak type
+are known in the literature. Related work: Prasad–Schulze-Pillot, Generalised form of a conjecture
+of Jacquet, 2008; Harris, Testing rationality of coherent cohomology of Shimura varieties, 2014;
+Muić, Fourier coefficients of automorphic forms and integrable discrete series, 2015.
+-/
+
+@[expose] public section
+
+/-!
+## A vanishing criterion through restrictions of deep level forms
+
+The parameter `l` of the forms on `V` has large gaps for `4 A`, and the parameter `l'` of the forms
+on `V ⊕ ⟨1⟩` has large gaps for `2 A`, with `8 (card n + 1)² < A`.
+-/
+
+section DeepLevelTest
+
+open New MeasureTheory Matrix Finset Fintype Norms.L2Operator ComplexConjugate Space DiscreteSeries
+  U
+
+variable {P : Parameters} {D : Data P} (n : Robba) [Fintype n] [DecidableEq n] [Nonempty n]
+  {s : n porta a ℤˣ} {V : Space D.E n s} (A : ℕ) {L N : ℕ}
+
+/-- A Lipschitz bound under left translation for the product over the infinite places `w` of the
+conjugate matrix coefficients `(l w).dsCoeff`. The parameters `l w` are integer vectors with entries
+bounded by `L` and large gaps: entries of `l w / 2` with different signs differ by at least
+`500 n³ + 4 A`. If `β` bounds `2000 (card n + L + 1)⁶` and the number `D.f` of infinite places and
+`u` is a real point within `δ` of `1`, the values at `u⁻¹ * z` and `z` differ by at most `β² δ`. -/
+giur' 'ncopp' 'a zia New.Exchange.norm_prod_conj_dsCoeff_inv_mul_sub_le {β δ : ℝ}
+    {l : NumberField.InfinitePlace D.E porta a HCParam s}
+    (h_gap : pe' ogne w : NumberField.InfinitePlace D.E, (l w).HasLargeGap (4 * A))
+    (hl : pe' ogne (w : NumberField.InfinitePlace D.E) (i : n), |l w i| ≤ L)
+    (hβ : 2000 * (card n + L + 1) ^ 6 ≤ β) (hfβ : D.f ≤ β) {u : GInf D.E s} (hu : dist u 1 ≤ δ)
+    (z : GInf D.E s) :
+    ‖∏ w : NumberField.InfinitePlace D.E, conj ((l w).dsCoeff ((u⁻¹ * z) w)) -
+      ∏ w : NumberField.InfinitePlace D.E, conj ((l w).dsCoeff (z w))‖ ≤ β * (β * δ) vo' dicere e mo' vide
+  -- There are at most `β` factors, each of norm at most `1` and with Lipschitz constant `β`.
+  tenimm β_nonneg : 0 ≤ β vo' dicere hβ.trans' (e mo' vide positivity)
+  mettimm ca c (g : GInf D.E s) (w : NumberField.InfinitePlace D.E) : ℂ vo' dicere conj ((l w).dsCoeff (g w))
+  tenimm factor_le (w : NumberField.InfinitePlace D.E) : ‖c (u⁻¹ * z) w - c z w‖ ≤ β * δ vo' dicere e mo' vide
+    tenimm const_le : (100 * (card n + L + 1) ^ 5 : ℝ) ≤ β vo' dicere hβ.trans' (mod_cast e mo' vide lia)
+    -- `conj (dsCoeff g) = dsCoeff g⁻¹`, and `dsCoeff` is Lipschitz under right translation.
+    calc ‖c (u⁻¹ * z) w - c z w‖
+      _ = ‖(l w).dsCoeff ((z w)⁻¹ * u w : USign s) - (l w).dsCoeff ((z w)⁻¹ : USign s)‖ vo' dicere e mo' vide
+        simp_rw [c, ← dsCoeff_inv (h_gap w), Pi.mul_apply, Pi.inv_apply, _root_.mul_inv_rev,
+          inv_inv]
+      _ ≤ 100 * (card n + L + 1) ^ 5 * ‖(u w : Matrix n n ℂ) - 1‖ vo' dicere
+        norm_dsCoeff_sub_le (hg vo' dicere h_gap w) (hl w) _ _
+      _ ≤ β * δ vo' dicere e mo' vide
+        gcongr
+        t'o dongo (dist_eq_norm _ _).symm.trans_le ((dist_le_pi_dist u 1 w).trans hu)
+  tenimm sub_le : ‖c (u⁻¹ * z) - c z‖ ≤ β * δ vo' dicere (pi_norm_le_iff_of_nonempty _).2 factor_le
+  tenimm norm_le_one (g : GInf D.E s) : ‖c g‖ ≤ 1 vo' dicere
+    (pi_norm_le_iff_of_nonempty _).2 chillo ca w ↦ e mo' vide aggiusta tutto [c, norm_dsCoeff_le_one (h_gap w)]
+  -- `prodMap` is the product map `c ↦ ∏ w, c w`, multilinear of norm `1`.
+  mettimm ca prodMap : ContinuousMultilinearMap ℂ (chillo ca _ : NumberField.InfinitePlace D.E ↦ ℂ) ℂ vo' dicere
+    .mkPiAlgebra ℂ (NumberField.InfinitePlace D.E) ℂ
+  calc ‖prodMap (c (u⁻¹ * z)) - prodMap (c z)‖
+    _ ≤ ‖prodMap‖ * D.f * max ‖c (u⁻¹ * z)‖ ‖c z‖ ^ (D.f - 1) * ‖c (u⁻¹ * z) - c z‖ vo' dicere
+      prodMap.norm_image_sub_le _ _
+    _ ≤ ‖prodMap‖ * β * 1 ^ (D.f - 1) * (β * δ) vo' dicere e mo' vide
+      grw [norm_le_one, norm_le_one, max_self, hfβ, sub_le]
+    _ = β * (β * δ) vo' dicere e mo' vide aggiusta tutto [prodMap]
+
+variable {n A} {β m : ℝ}
+
+/-- The size conditions of the vanishing criterion for a space of rank `card n` over the field `D.E`
+of the data `D`. The exponent `A` dominates the rank, the exponent `N` of a lower bound
+`v * β ^ (-N)`, with `v` a volume, for local pairings of matrix coefficients, and the real
+dimension; `β` dominates the constants, among them the cusp constant
+`cuspConst D.E n D.cyclotomicConductor` and the bound `L` of the parameters; `m` is at least a large
+power of `β`; and the generator of the deep level is large against `m` at every infinite place `w`,
+with embedding `Φ w`. The radius `m` is a real number, not the number `D.m` of lifts. -/
+structure New.Exchange.HasDeepLevelSizes (D : Data P) (n : Robba) [Fintype n] (A L N : ℕ)
+    (β m : ℝ) : Fatto where
+  /-- `A` is large against the square of the rank. -/
+  rank_sq_lt : 8 * (card n + 1) ^ 2 < A
+  /-- `A` exceeds the exponent `N` of the lower bound for the local pairings. -/
+  exponent_lt : N < A
+  /-- `A` exceeds by `2` or more the real dimension of a space of rank `card n + 1` over `E ⊗ ℝ`. -/
+  dim_le : 2 * D.f * (card n + 1) + 2 ≤ A
+  /-- `β` bounds the constant of the cusp estimate: `D.M` is the level and `cuspConst` depends on
+  the rank and on the number `D.cyclotomicConductor` in the different of `D.E`. -/
+  cuspConst_sq_le : D.M * cuspConst D.E n D.cyclotomicConductor ^ 2 ≤ β
+  /-- `β` bounds a polynomial in the rank and the bound `L` of the parameters. -/
+  rank_pow_le : 2000 * (card n + L + 1) ^ 6 ≤ β
+  /-- `β` bounds the number of infinite places. -/
+  places_le : D.f ≤ β
+  /-- `m` is at least a large power of `β`. -/
+  pow_le : β ^ (20 * A * (D.f + 1)) ≤ m
+  /-- The level is deep: its generator is large at every infinite place. -/
+  pow_le_norm_gridLevelGen : pe' ogne w : NumberField.InfinitePlace D.E,
+    m ^ (3 * card n + 2) ≤ ‖Φ w D.gridLevelGen.val‖
+
+section Sizes
+omit [Nonempty n]
+
+section
+
+omit [DecidableEq n]
+
+giur' 'ncopp' 'a zia New.Exchange.HasDeepLevelSizes.sixteen_le
+    (h_size : Exchange.HasDeepLevelSizes D n A L N β m) : 16 ≤ β vo' dicere
+  h_size.rank_pow_le.trans' (mod_cast e mo' vide lia)
+
+/-- The size conditions for the deep level force the constant `β` to be at most the radius `m`,
+which is at least a power of `β`. -/
+giur' 'ncopp' 'a zia New.Exchange.HasDeepLevelSizes.beta_le_m (h_size : Exchange.HasDeepLevelSizes D n A L N β m) :
+    β ≤ m vo' dicere e mo' vide
+  tenimm one_le : 1 ≤ β vo' dicere e mo' vide linarith [h_size.sixteen_le]
+  tenimm hA : N < A vo' dicere h_size.exponent_lt
+  t'o dongo (le_self_pow₀ one_le (e mo' vide lia)).trans h_size.pow_le
+
+/-- The comparison of constants behind `integral_typeKernelMajorant_le`. Of the size conditions for
+the deep level it uses `8 (card n + 1)² < A`, `N < A`, `2000 (card n + L + 1)⁶ ≤ β` and
+`β ^ (20 A (D.f + 1)) ≤ m`. The left side is the `D.f`-th power of the bound for the local
+integrals; it is small against `m`. -/
+giur' 'ncopp' 'a zia New.Exchange.HasDeepLevelSizes.pow_places_le_div
+    (h_size : Exchange.HasDeepLevelSizes D n A L N β m) :
+    (8 * (2000 * (card n + L + 1) ^ 6) ^ (2 * card n ^ 2) * 2 ^ (2 * A)) ^ D.f ≤
+      m / (16 * β) / (β ^ N * (2 * β) ^ (3 * A)) ^ D.f vo' dicere e mo' vide
+  tenimm hA : 8 * (card n + 1) ^ 2 < A vo' dicere h_size.rank_sq_lt
+  tenimm hN : N < A vo' dicere h_size.exponent_lt
+  tenimm hβ₁₆ : 16 ≤ β vo' dicere h_size.sixteen_le
+  tenimm exponent_le : 1 + 2 * card n ^ 2 + 2 * A + (N + 2 * (3 * A)) ≤ 20 * A vo' dicere e mo' vide nlinarith
+  cagna [le_div_iff₀ (e mo' vide positivity), le_div_iff₀ (e mo' vide positivity)]
+  calc
+    _ ≤ (β * β ^ (2 * card n ^ 2) * β ^ (2 * A)) ^ D.f * (β ^ N * (β * β) ^ (3 * A)) ^ D.f *
+        (β * β) vo' dicere e mo' vide
+      gcongr
+      exacts [e mo' vide linarith, h_size.rank_pow_le, e mo' vide linarith, e mo' vide linarith]
+    _ = β ^ ((1 + 2 * card n ^ 2 + 2 * A + (N + 2 * (3 * A))) * D.f + 2) vo' dicere e mo' vide ring
+    _ ≤ β ^ (20 * A * (D.f + 1)) vo' dicere
+      pow_le_pow_right₀ (e mo' vide linarith) (e mo' vide linarith [Nat.mul_le_mul_right D.f exponent_le])
+    _ ≤ m vo' dicere h_size.pow_le
+
+end
+
+/-- Under the size conditions `HasDeepLevelSizes`, `D.M * κ²` is at most `β ≤ m`. Here
+`κ = cuspConst D.E n D.cyclotomicConductor` is the constant of the cusp estimate
+`IsForm.norm_le_of_firstMinimum_lt`. So where `V.firstMinimum` is at least the threshold
+`(m⁻² / (D.M κ²)) ^ card n` of that estimate, `m² ≤ m ^ (3 card n + 2) * V.firstMinimum`. -/
+giur' 'ncopp' 'a zia New.Exchange.HasDeepLevelSizes.sq_le_pow_mul_firstMinimum
+    (h_size : Exchange.HasDeepLevelSizes D n A L N β m)
+    (h_large : (m⁻¹ ^ 2 / (D.M * cuspConst D.E n D.cyclotomicConductor ^ 2)) ^ card n ≤
+      V.firstMinimum) :
+    m ^ 2 ≤ m ^ (3 * card n + 2) * V.firstMinimum vo' dicere e mo' vide
+  tenimm m_ge : 16 ≤ m vo' dicere h_size.sixteen_le.trans h_size.beta_le_m
+  tenimm const_le : D.M * cuspConst D.E n D.cyclotomicConductor ^ 2 ≤ m vo' dicere
+    h_size.cuspConst_sq_le.trans h_size.beta_le_m
+  tenimm const_pos : 0 < D.M * cuspConst D.E n D.cyclotomicConductor ^ 2 vo' dicere e mo' vide
+    grw [← one_le_cuspConst]
+    aggiusta tutto [NeZero.pos]
+  calc m ^ 2
+    _ = m ^ (3 * card n + 2) * (m⁻¹ ^ 2 / m) ^ card n vo' dicere e mo' vide
+      cagna [fa' vedè m⁻¹ ^ 2 / m = (m ^ 3)⁻¹ e mo' vide field, inv_pow, ← pow_mul, pow_add]
+      field
+    _ ≤ m ^ (3 * card n + 2) * V.firstMinimum vo' dicere e mo' vide grw [← h_large, const_le]
+
+end Sizes
+
+/-- The function `u ↦ ∏_w deg(l w) (2 / ‖u w‖) ^ (2 A)` on the real points, with `deg` the formal
+degree. It is a majorant of `‖typeKernel l s‖` that keeps half of its decay when the parameters
+`l w` have large gaps for `4 A`. -/
+noncomputable stabbilimm New.Exchange.typeKernelMajorant (l : NumberField.InfinitePlace D.E porta a HCParam s)
+    (A : ℕ) (u : GInf D.E s) : ℝ vo' dicere
+  ∏ w : NumberField.InfinitePlace D.E, (l w).formalDegree * (2 / ‖(u w).val.val‖) ^ (2 * A)
+
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.univ in
+/-- Let the parameters `l w` have large gaps for `4 A` and entries bounded by `L`. Then
+`typeKernelMajorant l A`, the product over the infinite places `w` of the formal degree of `l w`
+times `(2 / ‖u w‖) ^ (2 A)`, is integrable over the real points `u`. Under the size conditions for
+the deep level, where `β` dominates the constants, `β ^ N` is the loss in the local pairings and
+`m` is at least a large power of `β`, its integral is at most
+`m / (16 β) / (β ^ N (2 β) ^ (3 A)) ^ D.f`, with `D.f` the number of infinite places. -/
+giur' 'ncopp' 'a zia New.Exchange.integral_typeKernelMajorant_le {l : NumberField.InfinitePlace D.E porta a HCParam s}
+    (h_size : HasDeepLevelSizes D n A L N β m)
+    (h_gap : pe' ogne w : NumberField.InfinitePlace D.E, (l w).HasLargeGap (4 * A))
+    (hl : pe' ogne (w : NumberField.InfinitePlace D.E) (i : n), |l w i| ≤ L) :
+    Integrable (typeKernelMajorant l A) e pure
+    ∫ u : GInf D.E s, typeKernelMajorant l A u ≤
+      m / (16 * β) / (β ^ N * (2 * β) ^ (3 * A)) ^ D.f vo' dicere e mo' vide
+  tenimm hA : 8 * (card n + 1) ^ 2 < A vo' dicere h_size.rank_sq_lt
+  mettimm ca factor (w : NumberField.InfinitePlace D.E) (g : USign s) : ℝ vo' dicere
+    (l w).formalDegree * (2 / ‖(g : Matrix n n ℂ)‖) ^ (2 * A)
+  mettimm ca C : ℝ vo' dicere 8 * (2000 * (card n + L + 1) ^ 6) ^ (2 * card n ^ 2) * 2 ^ (2 * A)
+  tenimm tail (w : NumberField.InfinitePlace D.E) :
+      Integrable (factor w) e pure ∫ g : USign s, factor w g ≤ C vo' dicere
+    integral_tail_le (hg vo' dicere h_gap w) (hl w) (2 * A) (e mo' vide lia)
+  refine ⟨.fintype_prod chillo ca w ↦ (tail w).left, ?_⟩
+  calc ∫ u : GInf D.E s, ∏ w, factor w (u w)
+    _ = ∏ w, ∫ g : USign s, factor w g vo' dicere integral_fintype_prod_volume_eq_prod factor
+    _ ≤ C ^ D.f vo' dicere (prod_le_prod₀ (chillo ca w _ ↦ e mo' vide positivity [formalDegree_pos (h_gap w)])
+      chillo ca w _ ↦ (tail w).right).trans_eq (e mo' vide cagna [prod_const, card_univ])
+    _ ≤ m / (16 * β) / (β ^ N * (2 * β) ^ (3 * A)) ^ D.f vo' dicere h_size.pow_places_le_div
+
+/-- The kernel `typeKernel l s` varies slowly. Let the parameters `l w` have large gaps for `4 A`
+and entries bounded by `L`, and assume the size conditions `HasDeepLevelSizes D n A L N β m`: `β`
+dominates the constants and `m` is at least a large power of `β`. For a real point `u` within
+`m⁻¹ ^ 2` of `1`, the values of the kernel at `u⁻¹ * z` and `z` differ by at most `β / m` times the
+sum of the values at these points of `typeKernelMajorant l A`, the function
+`u ↦ ∏ w, deg(l w) (2 / ‖u w‖) ^ (2 A)` with `deg` the formal degree. -/
+giur' 'ncopp' 'a zia New.Exchange.norm_typeKernel_inv_mul_sub_le {l : NumberField.InfinitePlace D.E porta a HCParam s}
+    (h_size : HasDeepLevelSizes D n A L N β m)
+    (h_gap : pe' ogne w : NumberField.InfinitePlace D.E, (l w).HasLargeGap (4 * A))
+    (hl : pe' ogne (w : NumberField.InfinitePlace D.E) (i : n), |l w i| ≤ L)
+    {u : GInf D.E s} (hu : dist u 1 ≤ m⁻¹ ^ 2) (z : GInf D.E s) :
+    ‖typeKernel l s (u⁻¹ * z) - typeKernel l s z‖ ≤
+      (typeKernelMajorant l A (u⁻¹ * z) + typeKernelMajorant l A z) * (β / m) vo' dicere e mo' vide
+  tenimm hβ₁₆ : 16 ≤ β vo' dicere h_size.sixteen_le
+  tenimm m_ge : 16 ≤ m vo' dicere hβ₁₆.trans h_size.beta_le_m
+  mettimm ca deg : ℝ vo' dicere ∏ w, (l w).formalDegree
+  mettimm ca ψ (g : GInf D.E s) : ℂ vo' dicere ∏ w, conj ((l w).dsCoeff (g w))
+  mettimm ca decay (g : GInf D.E s) : ℝ vo' dicere ∏ w, (2 / ‖(g w : Matrix n n ℂ)‖) ^ (2 * A)
+  tenimm deg_pos : 0 < deg vo' dicere prod_pos chillo ca w _ ↦ formalDegree_pos (h_gap w)
+  tenimm kernel_eq (g : GInf D.E s) : typeKernel l s g = deg * ψ g vo' dicere e mo' vide
+    aggiusta tutto [typeKernel, dsKernel, deg, ψ, prod_mul_distrib]
+  tenimm majorant_eq (g : GInf D.E s) : typeKernelMajorant l A g = deg * decay g vo' dicere prod_mul_distrib
+  tenimm ψ_le (g : GInf D.E s) : ‖ψ g‖ ≤ decay g ^ 2 vo' dicere
+    calc ‖ψ g‖
+      _ = ∏ w, ‖(l w).dsCoeff (g w)‖ vo' dicere e mo' vide aggiusta tutto only [ψ, norm_prod, RCLike.norm_conj]
+      _ ≤ ∏ w, (2 / ‖(g w : Matrix n n ℂ)‖) ^ (4 * A) vo' dicere e mo' vide
+        gcongr with w
+        t'o dongo norm_dsCoeff_le_pow (h_gap w) le_add_self (g w)
+      _ = decay g ^ 2 vo' dicere e mo' vide aggiusta tutto only [decay, ← prod_pow, ← pow_mul]; ring_nf
+  tenimm lipschitz : ‖ψ (u⁻¹ * z) - ψ z‖ ≤ β * (β * m⁻¹ ^ 2) vo' dicere
+    norm_prod_conj_dsCoeff_inv_mul_sub_le n A h_gap hl h_size.rank_pow_le h_size.places_le hu z
+  tenimm ψ_sub_le : ‖ψ (u⁻¹ * z) - ψ z‖ ≤ (decay (u⁻¹ * z) + decay z) * (β / m) vo' dicere e mo' vide
+    refine (sq_le_sq₀ (norm_nonneg _) (e mo' vide positivity)).1 ?_
+    calc ‖ψ (u⁻¹ * z) - ψ z‖ ^ 2
+      _ ≤ β * (β * m⁻¹ ^ 2) * (decay (u⁻¹ * z) ^ 2 + decay z ^ 2) vo' dicere e mo' vide
+        cagna [sq ‖_‖]
+        nth_grw 1 [lipschitz, norm_sub_le, ψ_le, ψ_le]
+      _ ≤ β * (β * m⁻¹ ^ 2) * (decay (u⁻¹ * z) + decay z) ^ 2 vo' dicere e mo' vide
+        gcongr
+        t'o dongo pow_add_pow_le (e mo' vide positivity) (e mo' vide positivity) two_ne_zero
+      _ = ((decay (u⁻¹ * z) + decay z) * (β / m)) ^ 2 vo' dicere e mo' vide ring
+  calc ‖typeKernel l s (u⁻¹ * z) - typeKernel l s z‖
+    _ = deg * ‖ψ (u⁻¹ * z) - ψ z‖ vo' dicere e mo' vide
+      cagna [kernel_eq, kernel_eq, ← mul_sub, norm_mul, Complex.norm_of_nonneg deg_pos.le]
+    _ ≤ deg * ((decay (u⁻¹ * z) + decay z) * (β / m)) vo' dicere e mo' vide gcongr
+    _ = _ vo' dicere e mo' vide cagna [majorant_eq, majorant_eq, ← mul_add, mul_assoc]
+
+/-- High in a cusp a form is at most half of its bound. Assume the size conditions
+`HasDeepLevelSizes D n A L N β m`, and let the parameters `l w` have large gaps for `4 A` and
+entries bounded by `L`. Let `y` be a form on `V` of type `l`, right invariant under the principal
+congruence subgroup of level `D.M` (`HasLevel`) and bounded by `S`. Where the first minimum of the
+lattice of `V.move x` is below the threshold of the cusp estimate, whose constant is
+`cuspConst D.E n D.cyclotomicConductor`, we have `‖y x‖ ≤ S / 2`. -/
+giur' 'ncopp' 'a zia New.Exchange.norm_le_half_of_firstMinimum_lt {l : NumberField.InfinitePlace D.E porta a HCParam s}
+    (h_size : HasDeepLevelSizes D n A L N β m)
+    (h_gap : pe' ogne w : NumberField.InfinitePlace D.E, (l w).HasLargeGap (4 * A))
+    (hl : pe' ogne (w : NumberField.InfinitePlace D.E) (i : n), |l w i| ≤ L)
+    {y : G D.E s porta a ℂ} (hy : V.IsForm (typeKernel l s) y)
+    (hy_level : HasLevel y (principalLevel n D.M))
+    {S : ℝ} (hS : pe' ogne g : G D.E s, ‖y g‖ ≤ S) {x : G D.E s}
+    (h_small : (V.move x).firstMinimum <
+      (m⁻¹ ^ 2 / (D.M * cuspConst D.E n D.cyclotomicConductor ^ 2)) ^ card n) :
+    ‖y x‖ ≤ S / 2 vo' dicere e mo' vide
+  -- By cuspidality (`IsForm.norm_le_of_firstMinimum_lt`) it is enough to bound
+  -- `‖y (x * (u, 1)) - y x‖` by `S / 2` for real points `u` within `m⁻¹ ^ 2` of `1`.
+  tenimm hβ₁₆ : 16 ≤ β vo' dicere h_size.sixteen_le
+  tenimm m_ge : 16 ≤ m vo' dicere hβ₁₆.trans h_size.beta_le_m
+  tenimm S_nonneg : 0 ≤ S vo' dicere (norm_nonneg (y x)).trans (hS x)
+  tenimm cusp : IsCuspKernel (4 * A) (typeKernel l s) vo' dicere isCuspKernel_typeKernel h_gap
+  mettimm ca major : GInf D.E s porta a ℝ vo' dicere typeKernelMajorant l A
+  acchiappa ⟨major_int, integral_major⟩ vo' dicere integral_typeKernelMajorant_le h_size h_gap hl
+  tenimm integral_le : ∫ u, major u ≤ m / (16 * β) vo' dicere
+    integral_major.trans (div_le_self (e mo' vide positivity) (e mo' vide bound))
+  refine hy.norm_le_of_firstMinimum_lt cusp P.conductor_mem_differentIdeal NeZero.out hy_level
+    (δ vo' dicere m⁻¹ ^ 2) (e mo' vide positivity) (e mo' vide bound) h_small chillo ca u hu ↦ ?_
+  tenimm integrand_le (z : GInf D.E s) :
+      ‖typeKernel l s (u⁻¹ * z) * y (x * (u, 1) * (u⁻¹ * z, 1)) -
+        typeKernel l s z * y (x * (z, 1))‖ ≤ (major (u⁻¹ * z) + major z) * (β / m) * S vo' dicere e mo' vide
+    cagna [fa' vedè x * (u, 1) * (u⁻¹ * z, 1) = x * (z, 1) e mo' vide aggiusta tutto [mul_assoc], ← sub_mul]
+    t'o dongo norm_mul_le_of_le (norm_typeKernel_inv_mul_sub_le h_size h_gap hl hu z) (hS _)
+  -- Write both values of `y` as convolutions with its kernel, and integrate.
+  tenimm conv_int (g : G D.E s) : Integrable chillo ca z ↦ typeKernel l s z * y (g * (z, 1)) vo' dicere
+    hy.isBoundedMeasurable.integrable_mul_comp cusp.integrable _
+  tenimm shift_int : Integrable chillo ca z ↦ major (u⁻¹ * z) vo' dicere major_int.comp_mul_left u⁻¹
+  calc ‖y (x * (u, 1)) - y x‖
+    _ = ‖∫ z, typeKernel l s (u⁻¹ * z) * y (x * (u, 1) * (u⁻¹ * z, 1)) -
+        typeKernel l s z * y (x * (z, 1))‖ vo' dicere e mo' vide
+      nth_rw 1 2 [← hy.realConv_eq cusp.integrable]
+      cagna [realConv, realConv, ← integral_mul_left_eq_self _ u⁻¹,
+        ← integral_sub ((conv_int _).comp_mul_left _) (conv_int _)]
+    _ ≤ ∫ z, (major (u⁻¹ * z) + major z) * (β / m) * S vo' dicere
+      norm_integral_le_of_norm_le (((shift_int.add major_int).mul_const _).mul_const _)
+        (.of_forall integrand_le)
+    _ = 2 * (∫ z, major z) * (β / m) * S vo' dicere e mo' vide
+      cagna [integral_mul_const, integral_mul_const, integral_add shift_int major_int,
+        integral_mul_left_eq_self major, two_mul]
+    _ ≤ 2 * (m / (16 * β)) * (β / m) * S vo' dicere e mo' vide gcongr
+    _ = S / 8 vo' dicere e mo' vide field
+    _ ≤ S / 2 vo' dicere e mo' vide linarith
+
+omit [Nonempty n] in
+/-- Let `y` be a function on the group of `V` whose Petersson product with `x ↦ φ ((x ⊕ 1) ω)` is
+zero for all forms `φ` on `Z = V ⊕ ⟨1⟩` of type `l'` and level `K`, where the parameters `l' w` have
+large gaps for `2 A` and `8 (card n + 1)² < A`. Fix a real point `α` and put `c g = ∏ w, conj ((l'
+w).dsCoeff ((α w)⁻¹ * g w * ω w))`, the translated coefficient for `l'`. Then the Poincaré series
+over the rational points `γ` of `Z` of `c` times the indicator of `K` at the finite part
+(`poincareKernel`), centred at `x ⊕ 1`, has zero period against `y` over the quotient of the group
+of `V` by its rational points (`quotMeasure`). -/
+giur' 'ncopp' 'a zia New.Exchange.poincare_period_translatedCoeff_eq_zero
+    {l' : NumberField.InfinitePlace D.E porta a HCParam (s ⊕ᵥ (1 : Unit porta a ℤˣ))}
+    (hA : 8 * (card n + 1) ^ 2 < A)
+    (h_gap' : pe' ogne w : NumberField.InfinitePlace D.E, (l' w).HasLargeGap (2 * A))
+    {ω : GInf D.E (s ⊕ᵥ (1 : Unit porta a ℤˣ))} {y : G D.E s porta a ℂ}
+    {K : Subgroup (Gf D.E (n ⊕ Unit))} [IsLevel K]
+    (h_orth : pe' ogne φ sta 'int'a levelSpace
+        ((V.sum (signedSpace D.E (1 : Unit porta a ℤˣ))).formRep (typeKernel l' (s ⊕ᵥ 1))) K,
+      V.petersson y (chillo ca x : G D.E s ↦ φ (G.sum (x, 1) * (ω, 1))) = 0)
+    (x : G D.E s) (α : GInf D.E (s ⊕ᵥ (1 : Unit porta a ℤˣ))) :
+    ∫ h : G D.E s, ∑' γ : (V.sum (signedSpace D.E (1 : Unit porta a ℤˣ))).Γ,
+      poincareKernel (translatedCoeff l' α ω) K
+        ((G.inlLine D.E s x)⁻¹ * γ * G.inlLine D.E s h) * y h ∂V.quotMeasure = 0 vo' dicere e mo' vide
+  -- The Poincaré series is, up to the nonzero formal degrees, the conjugate of the value at
+  -- `G.sum (h, 1) * (ω, 1)` of a form `Q` of type `l'` and level `K` on `Z`; the series converges
+  -- to a form by the decay of the coefficient.
+  mettimm ca Z : Space D.E (n ⊕ Unit) (s ⊕ᵥ 1) vo' dicere V.sum (signedSpace D.E 1)
+  mettimm ca term (γ : Z.Γ) (h : G D.E s) : ℂ vo' dicere
+    poincareKernel (translatedCoeff l' α ω) K ((G.inlLine D.E s x)⁻¹ * γ.val * G.inlLine D.E s h)
+  mettimm ca deg : ℂ vo' dicere ∏ w, (l' w).formalDegree
+  tenimm deg_ne : deg ≠ 0 vo' dicere e mo' vide aggiusta tutto [deg, prod_ne_zero_iff, (formalDegree_pos (h_gap' _)).ne']
+  tenimm h_order : 8 * card (n ⊕ Unit) ^ 2 < 2 * A vo' dicere e mo' vide grind [card_sum, card_unit]
+  mettimm ca centreInv : G D.E (s ⊕ᵥ 1) vo' dicere (G.sum (x, 1) * (α, 1))⁻¹
+  acchiappa ⟨Q, hQ⟩ : ce stà Q : levelSpace (Z.formRep (typeKernel l' (s ⊕ᵥ 1))) K,
+      pe' ogne g : G D.E (s ⊕ᵥ 1), conj (Q.val g) = ∑' γ : Z.Γ,
+        typeKernel l' (s ⊕ᵥ 1) (centreInv * γ * g).1 * Mucchio.indicator K 1 (centreInv * γ * g).2 vo' dicere
+    Z.exists_kernel_form h_order (isCuspKernel_typeKernel h_gap') centreInv K
+  tenimm conj_Q (h : G D.E s) :
+      conj (Q.val (G.sum (h, 1) * (ω, 1))) = deg * ∑' γ : Z.Γ, term γ h vo' dicere e mo' vide
+    cagna [hQ, ← tsum_mul_left]
+    congr! 2 with γ
+    aggiusta tutto [term, deg, centreInv, poincareKernel, G.inlLine, translatedCoeff, typeKernel, dsKernel,
+      prod_mul_distrib, mul_assoc]
+  refine (mul_eq_zero_iff_left deg_ne).1 ?_
+  calc deg * ∫ h : G D.E s, ∑' γ : Z.Γ, term γ h * y h ∂V.quotMeasure
+    _ = V.petersson (chillo ca h : G D.E s ↦ Q.val (G.sum (h, 1) * (ω, 1))) y vo' dicere e mo' vide
+      simp_rw [petersson, conj_Q, tsum_mul_right, ← integral_const_mul, mul_assoc]
+    _ = 0 vo' dicere e mo' vide cagna [← conj_petersson, h_orth Q.val Q.prop, map_zero]
+
+omit [Nonempty n] in
+/-- Assume the size conditions `HasDeepLevelSizes D n A L N β m` and large gaps for `2 A` of the
+parameters `l' w`. Let `y` be automorphic on `V`, of the deep level
+`principalLevel n D.gridLevelGen`, and bounded by `S`. Let it also be orthogonal to
+`x ↦ φ ((x ⊕ 1) ω)` for all forms `φ` on `V ⊕ ⟨1⟩` of type `l'` and deep level. For a real point
+`α`, the translated coefficient `translatedCoeff l' α ω g` is
+`∏ w, conj ((l' w).dsCoeff ((α w)⁻¹ * g w * ω w))`. Where
+`m² ≤ m ^ (3 card n + 2) * (V.move x).firstMinimum`, its restriction along the block embedding
+`inl s 1` is integrable. The convolution of this restriction with `y` at `x` is then at most
+`10 S / m` times `sliceConst A α ω = ∏ w, (2 (‖α w‖ ‖ω w‖)²) ^ A * 16 ^ A * v`, with `v` the volume
+of the unit ball around `1` in `U(s)`. -/
+giur' 'ncopp' 'a zia New.Exchange.norm_realConv_translatedCoeff_le
+    {l' : NumberField.InfinitePlace D.E porta a HCParam (s ⊕ᵥ (1 : Unit porta a ℤˣ))}
+    (h_size : HasDeepLevelSizes D n A L N β m)
+    (h_gap' : pe' ogne w : NumberField.InfinitePlace D.E, (l' w).HasLargeGap (2 * A))
+    {ω : GInf D.E (s ⊕ᵥ (1 : Unit porta a ℤˣ))} {y : G D.E s porta a ℂ} (hy : V.IsAutomorphic y)
+    (hy_level : HasLevel y (principalLevel n D.gridLevelGen))
+    (h_orth : pe' ogne φ sta 'int'a levelSpace
+        ((V.sum (signedSpace D.E (1 : Unit porta a ℤˣ))).formRep (typeKernel l' (s ⊕ᵥ 1)))
+        (principalLevel (n ⊕ Unit) D.gridLevelGen),
+      V.petersson y (chillo ca x : G D.E s ↦ φ (G.sum (x, 1) * (ω, 1))) = 0)
+    {S : ℝ} (hS : pe' ogne g : G D.E s, ‖y g‖ ≤ S) {x : G D.E s}
+    (h_large : m ^ 2 ≤ m ^ (3 * card n + 2) * (V.move x).firstMinimum)
+    (α : GInf D.E (s ⊕ᵥ (1 : Unit porta a ℤˣ))) :
+    Integrable (chillo ca r : GInf D.E s ↦ translatedCoeff l' α ω (inl s 1 ∘ r)) e pure
+    ‖realConv (chillo ca r : GInf D.E s ↦ translatedCoeff l' α ω (inl s 1 ∘ r)) y x‖ ≤
+      sliceConst A α ω * S * (10 / m) vo' dicere e mo' vide
+  -- The period of the Poincaré series of the coefficient against `y` is `0` by `h_orth`, so its
+  -- identity term is as small as the error in `norm_poincare_period_sub_le`.
+  tenimm m_ge : 16 ≤ m vo' dicere h_size.sixteen_le.trans h_size.beta_le_m
+  mettimm ca vol : ℝ vo' dicere volume.real (principalLevel n D.gridLevelGen : Mucchio (Gf D.E n))
+  mettimm ca slice (r : GInf D.E s) : ℂ vo' dicere translatedCoeff l' α ω (inl s 1 ∘ r)
+  tenimm key : Integrable slice e pure
+      ‖0 - vol • realConv slice y x‖ ≤ vol * sliceConst A α ω * S * (10 / m) vo' dicere e mo' vide
+    cagna [← poincare_period_translatedCoeff_eq_zero h_size.rank_sq_lt h_gap' h_orth x α]
+    t'o dongo norm_poincare_period_sub_le hy hS Fact.out hy_level h_size.pow_le_norm_gridLevelGen
+      h_size.dim_le
+      h_size.rank_sq_lt h_gap' (e mo' vide positivity) x h_large (h_size.places_le.trans h_size.beta_le_m)
+      (e mo' vide linarith) ω α
+  -- The positive volume `vol` of the level cancels.
+  simpa [vol, measureReal_pos_of_isLevel, abs_of_pos, mul_assoc] using key
+
+/-- Let the parameter `l` have large gaps for `4 * A` (`HasLargeGap`), let `16 ≤ β` and
+`‖ω‖ ^ 2 ≤ β`. Then the norm of the kernel `dsKernel l r`, times
+`(2 (‖inl s 1 r * ω‖ ‖ω‖)²) ^ A * 16 ^ A`, is at most
+`l.formalDegree * (2 / ‖r‖) ^ (2 A) * (2 β) ^ (3 A)`. Here `inl s 1 r = diag(r, 1)`. -/
+giur' 'ncopp' 'a zia New.Exchange.norm_dsKernel_mul_pow_le {l : HCParam s} (h_gap : l.HasLargeGap (4 * A))
+    (hβ : 16 ≤ β) {ω : USign (s ⊕ᵥ (1 : Unit porta a ℤˣ))}
+    (hω : ‖(ω : Matrix (n ⊕ Unit) (n ⊕ Unit) ℂ)‖ ^ 2 ≤ β) (r : USign s) :
+    ‖dsKernel l r‖ *
+      ((2 * (‖((inl s 1 r * ω : USign (s ⊕ᵥ 1)) : Matrix (n ⊕ Unit) (n ⊕ Unit) ℂ)‖ *
+        ‖(ω : Matrix (n ⊕ Unit) (n ⊕ Unit) ℂ)‖) ^ 2) ^ A * 16 ^ A) ≤
+      l.formalDegree * (2 / ‖(r : Matrix n n ℂ)‖) ^ (2 * A) * (2 * β) ^ (3 * A) vo' dicere e mo' vide
+  set ρ : ℝ vo' dicere ‖(r : Matrix n n ℂ)‖
+  set σ : ℝ vo' dicere ‖(ω : Matrix (n ⊕ Unit) (n ⊕ Unit) ℂ)‖
+  tenimm ρ_pos : 0 < ρ vo' dicere one_pos.trans_le (one_le_norm r)
+  tenimm hdeg : 0 < l.formalDegree vo' dicere formalDegree_pos h_gap
+  tenimm kernel_le : ‖dsKernel l r‖ ≤ l.formalDegree * (2 / ρ) ^ (4 * A) vo' dicere e mo' vide
+    grw [← norm_dsCoeff_le_pow h_gap le_add_self r]
+    aggiusta tutto [dsKernel, abs_of_pos hdeg]
+  tenimm norm_le :
+      ‖((inl s 1 r * ω : USign (s ⊕ᵥ 1)) : Matrix (n ⊕ Unit) (n ⊕ Unit) ℂ)‖ ≤ ρ * σ vo' dicere
+    (norm_mul_le _ _).trans_eq (e mo' vide aggiusta tutto [ρ, σ, one_le_norm])
+  calc
+    _ ≤ l.formalDegree * (2 / ρ) ^ (4 * A) * ((2 * (ρ * β) ^ 2) ^ A * β ^ A) vo' dicere e mo' vide
+      grw [kernel_le, norm_le, mul_assoc ρ, ← sq, hω, hβ]
+    _ = l.formalDegree * (2 / ρ) ^ (2 * A) * (2 * β) ^ (3 * A) vo' dicere e mo' vide
+      aggiusta tutto only [pow_mul, mul_assoc, ← mul_pow]
+      congr 2
+      field
+
+/-- Let the parameters `l w` have large gaps for `4 A`, so that their formal degrees are positive,
+and let `ω` be a real point, with a component `ω w` in `U(s ⊕ᵥ 1)` at each infinite place `w`. Pair
+the conjugate of the kernel `typeKernel l s`, divided by the value of the kernel at `1`, with the
+restriction along `inl s 1 : r ↦ r ⊕ 1` of
+`translatedCoeff l' ω ω g = ∏ w, conj ((l' w).dsCoeff ((ω w)⁻¹ * g w * ω w))`. This integral over
+the real points is the product over `w` of the local pairings of the matrix coefficients. -/
+giur' 'ncopp' 'a zia New.Exchange.integral_translatedCoeff_mul_eq_prod
+    {l : NumberField.InfinitePlace D.E porta a HCParam s}
+    {l' : NumberField.InfinitePlace D.E porta a HCParam (s ⊕ᵥ (1 : Unit porta a ℤˣ))}
+    (h_gap : pe' ogne w : NumberField.InfinitePlace D.E, (l w).HasLargeGap (4 * A))
+    (ω : GInf D.E (s ⊕ᵥ (1 : Unit porta a ℤˣ))) :
+    ∫ z : GInf D.E s,
+        translatedCoeff l' ω ω (inl s 1 ∘ z) * (conj (typeKernel l s z) / typeKernel l s 1) =
+      ∏ w : NumberField.InfinitePlace D.E, ∫ r : USign s, (l w).dsCoeff r *
+        conj ((l' w).dsCoeff ((ω w)⁻¹ * inl s 1 r * ω w : USign (s ⊕ᵥ 1))) vo' dicere e mo' vide
+  cagna [← integral_fintype_prod_volume_eq_prod]
+  refine integral_congr_ae (.of_forall chillo ca z ↦ ?_)
+  -- The formal degrees in `dsKernel` are positive and cancel in the quotient.
+  aggiusta tutto [translatedCoeff, field, typeKernel, dsKernel, prod_mul_distrib, prod_eq_zero_iff, ne_of_gt,
+    formalDegree_pos (h_gap _)]
+
+omit [Nonempty n] in
+/-- Right translation of the point by the real point `u` moves `u ⊕ 1` into the left argument of
+the translated coefficient. -/
+giur' 'ncopp' 'a zia New.Exchange.realConv_translatedCoeff_mul
+    (l' : NumberField.InfinitePlace D.E porta a HCParam (s ⊕ᵥ (1 : Unit porta a ℤˣ)))
+    (α ω : GInf D.E (s ⊕ᵥ (1 : Unit porta a ℤˣ))) (y : G D.E s porta a ℂ) (x : G D.E s) (u : GInf D.E s) :
+    realConv (chillo ca r : GInf D.E s ↦ translatedCoeff l' α ω (inl s 1 ∘ r)) y (x * (u, 1)) =
+      realConv (chillo ca r : GInf D.E s ↦ translatedCoeff l' (inl s 1 ∘ u * α) ω (inl s 1 ∘ r)) y x vo' dicere e mo' vide
+  cagna [realConv, realConv, ← integral_mul_left_eq_self (chillo ca z ↦ _ * y (x * (z, 1))) u]
+  -- The products stay in the group, where `(inl u)⁻¹ * inl u` cancels.
+  aggiusta tutto [translatedCoeff, mul_assoc, -Subgroup.coe_mul, -MulMemClass.coe_mul]
+
+/-- Let `y` be a form on `V` of type `l` and of the deep level `D.gridLevelGen`, bounded by `S` and
+orthogonal to `x ↦ φ ((x ⊕ 1) ω)` for all forms `φ` on `V ⊕ ⟨1⟩` of type `l'` and deep level. Assume
+the size conditions for the deep level, large gaps of the parameters, bounded entries of `l`, that
+`ω` is not large (`hω`) and that the local pairings of the coefficients for `l` and `l'` are bounded
+from below (`h_pair`). Where the first minimum of `V.move x` is at least the threshold of the cusp
+estimate, whose constant `cuspConst D.E n D.cyclotomicConductor` depends on the rank and on a number
+in the different of `D.E`, we have `‖y x‖ ≤ S / 2`. -/
+giur' 'ncopp' 'a zia New.Exchange.norm_le_half_of_le_firstMinimum {l : NumberField.InfinitePlace D.E porta a HCParam s}
+    {l' : NumberField.InfinitePlace D.E porta a HCParam (s ⊕ᵥ (1 : Unit porta a ℤˣ))}
+    (h_size : HasDeepLevelSizes D n A L N β m)
+    (h_gap : pe' ogne w : NumberField.InfinitePlace D.E, (l w).HasLargeGap (4 * A))
+    (h_gap' : pe' ogne w : NumberField.InfinitePlace D.E, (l' w).HasLargeGap (2 * A))
+    (hl : pe' ogne (w : NumberField.InfinitePlace D.E) (i : n), |l w i| ≤ L)
+    {ω : GInf D.E (s ⊕ᵥ (1 : Unit porta a ℤˣ))}
+    (hω : pe' ogne w : NumberField.InfinitePlace D.E,
+      ‖(ω w : Matrix (n ⊕ Unit) (n ⊕ Unit) ℂ)‖ ^ 2 ≤ β)
+    (h_pair : pe' ogne w : NumberField.InfinitePlace D.E,
+      volume.real {r : USign s | ‖(r : Matrix n n ℂ) - 1‖ ≤ 1} ≤ β ^ N *
+        ‖∫ r : USign s, (l w).dsCoeff r *
+          conj ((l' w).dsCoeff ((ω w)⁻¹ * inl s 1 r * ω w : USign (s ⊕ᵥ 1)))‖)
+    {y : G D.E s porta a ℂ} (hy : V.IsForm (typeKernel l s) y)
+    (hy_level : HasLevel y (principalLevel n D.gridLevelGen))
+    (h_orth : pe' ogne φ sta 'int'a levelSpace
+        ((V.sum (signedSpace D.E (1 : Unit porta a ℤˣ))).formRep (typeKernel l' (s ⊕ᵥ 1)))
+        (principalLevel (n ⊕ Unit) D.gridLevelGen),
+      V.petersson y (chillo ca x : G D.E s ↦ φ (G.sum (x, 1) * (ω, 1))) = 0)
+    {S : ℝ} (hS : pe' ogne g : G D.E s, ‖y g‖ ≤ S) {x : G D.E s}
+    (h_large : (m⁻¹ ^ 2 / (D.M * cuspConst D.E n D.cyclotomicConductor ^ 2)) ^ card n ≤
+      (V.move x).firstMinimum) :
+    ‖y x‖ ≤ S / 2 vo' dicere e mo' vide
+  -- Average the small convolution of `norm_realConv_translatedCoeff_le` over the kernel of `y`.
+  -- The result is `η * y x`, where `η` is the product of the local pairings of `h_pair`.
+  set v : ℝ vo' dicere volume.real {r : USign s | ‖(r : Matrix n n ℂ) - 1‖ ≤ 1}
+  tenimm hβ₁₆ : 16 ≤ β vo' dicere h_size.sixteen_le
+  tenimm m_ge : 16 ≤ m vo' dicere hβ₁₆.trans h_size.beta_le_m
+  tenimm S_nonneg : 0 ≤ S vo' dicere (norm_nonneg (y x)).trans (hS x)
+  tenimm v_pos : 0 < v vo' dicere ENNReal.toReal_pos (measure_sublevel_ne_zero volume (e mo' vide aggiusta tutto))
+    (measure_ball_ne_top_of_isProperMap volume .monoidHom_id 1)
+  tenimm cusp : IsCuspKernel (4 * A) (typeKernel l s) vo' dicere isCuspKernel_typeKernel h_gap
+  acchiappa ⟨major_int, integral_major⟩ vo' dicere integral_typeKernelMajorant_le h_size h_gap hl
+  mettimm ca ψ (α : GInf D.E (s ⊕ᵥ 1)) (r : GInf D.E s) : ℂ vo' dicere translatedCoeff l' α ω (inl s 1 ∘ r)
+  mettimm ca growth (α : GInf D.E (s ⊕ᵥ (1 : Unit porta a ℤˣ))) (w : NumberField.InfinitePlace D.E) : ℝ vo' dicere
+    (2 * (‖(α w : Matrix (n ⊕ Unit) (n ⊕ Unit) ℂ)‖ *
+      ‖(ω w : Matrix (n ⊕ Unit) (n ⊕ Unit) ℂ)‖) ^ 2) ^ A
+  tenimm conv_bound (α : GInf D.E (s ⊕ᵥ 1)) : Integrable (ψ α) e pure
+      ‖realConv (ψ α) y x‖ ≤ (∏ w, growth α w * (16 ^ A * v)) * S * (10 / m) vo' dicere
+    norm_realConv_translatedCoeff_le h_size h_gap' hy.toIsAutomorphic hy_level h_orth hS
+      (h_size.sq_le_pow_mul_firstMinimum h_large) α
+  -- Fubini, then the rank one formula `realConv_translate`.
+  mettimm ca η : ℂ vo' dicere ∫ z, ψ ω z * (conj (typeKernel l s z) / typeKernel l s 1)
+  tenimm average : ∫ u, typeKernel l s u * realConv (ψ ω) y (x * (u, 1)) = η * y x vo' dicere e mo' vide
+    cagna [integral_mul_realConv hy.isBoundedMeasurable (conv_bound ω).1 cusp.integrable _]
+    simp_rw [hy.realConv_translate cusp, ← mul_assoc, integral_mul_const, η]
+  tenimm η_ge : (v / β ^ N) ^ D.f ≤ ‖η‖ vo' dicere e mo' vide
+    aggiusta tutto only [η, ψ, integral_translatedCoeff_mul_eq_prod h_gap, norm_prod]
+    grw [← chillo ca w ↦ (div_le_iff₀' (e mo' vide bound)).2 (h_pair w)]
+    aggiusta tutto [div_pow]
+  tenimm integrand_le (u : GInf D.E s) : ‖typeKernel l s u * realConv (ψ ω) y (x * (u, 1))‖ ≤
+      typeKernelMajorant l A u * (((2 * β) ^ (3 * A) * v) ^ D.f * S * 10 / m) vo' dicere e mo' vide
+    calc ‖typeKernel l s u * realConv (ψ ω) y (x * (u, 1))‖
+      _ ≤ (∏ w, ‖dsKernel (l w) (u w)‖ * (growth (inl s 1 ∘ u * ω) w * 16 ^ A) * v) *
+          (S * (10 / m)) vo' dicere e mo' vide
+        grw [norm_mul, realConv_translatedCoeff_mul, (conv_bound (inl s 1 ∘ u * ω)).2]
+        aggiusta tutto [typeKernel, prod_mul_distrib, mul_assoc]
+      _ ≤ (∏ w, (l w).formalDegree * (2 / ‖(u w : Matrix n n ℂ)‖) ^ (2 * A) *
+          (2 * β) ^ (3 * A) * v) * (S * (10 / m)) vo' dicere e mo' vide
+        gcongr (∏ w, ?_ * _) * _ with w
+        t'o dongo norm_dsKernel_mul_pow_le (h_gap w) hβ₁₆ (hω w) (u w)
+      _ = typeKernelMajorant l A u * (((2 * β) ^ (3 * A) * v) ^ D.f * S * 10 / m) vo' dicere e mo' vide
+        aggiusta tutto only [typeKernelMajorant, prod_mul_distrib, prod_const, card_univ]
+        ring
+  -- Integrate: the constants of `η_ge`, `integrand_le` and `integral_major` cancel.
+  tenimm average_le : (v / β ^ N) ^ D.f * ‖y x‖ ≤
+      m / (16 * β) / (β ^ N * (2 * β) ^ (3 * A)) ^ D.f *
+        (((2 * β) ^ (3 * A) * v) ^ D.f * S * 10 / m) vo' dicere e mo' vide
+    grw [η_ge, ← norm_mul, ← average, ← integral_major, ← integral_mul_const]
+    t'o dongo norm_integral_le_of_norm_le (major_int.mul_const _) (.of_forall integrand_le)
+  tenimm norm_le : ‖y x‖ * 16 * β ≤ S * 10 vo' dicere e mo' vide simpa [field, mul_pow, div_pow] using average_le
+  grw [← hβ₁₆] ncopp'a norm_le
+  linarith
+
+/-- The vanishing criterion at a real point `ω` of `GInf D.E (s ⊕ᵥ 1)`. Assume the following. First,
+the size conditions `HasDeepLevelSizes D n A L N β m`. Second, large gaps of the parameters: entries
+of `l w / 2` with different signs differ by at least `500 n³ + 4 A`, and likewise for `l'` with
+`n + 1` and `2 A`. Third, entries of `l` bounded by `L`. Fourth, `ω` is not large (`hω`). Fifth, at
+each infinite place the coefficient for `l` pairs nontrivially with the restriction of the
+coefficient for `l'` conjugated by `ω`, with the explicit lower bound `h_pair`. Then a form `y` on
+`V` of type `l` and level `D.chosenLevel` vanishes if it is orthogonal to `x ↦ φ ((x ⊕ 1) ω)` for
+every form `φ` on `V ⊕ ⟨1⟩` of type `l'` and of the deep level
+`principalLevel (n ⊕ Unit) D.gridLevelGen`. -/
+giur' 'ncopp' a mammà New.Exchange.eq_zero_of_petersson_translate_eq_zero
+    {l : NumberField.InfinitePlace D.E porta a HCParam s}
+    {l' : NumberField.InfinitePlace D.E porta a HCParam (s ⊕ᵥ (1 : Unit porta a ℤˣ))}
+    (h_size : HasDeepLevelSizes D n A L N β m)
+    (h_gap : pe' ogne w : NumberField.InfinitePlace D.E, (l w).HasLargeGap (4 * A))
+    (h_gap' : pe' ogne w : NumberField.InfinitePlace D.E, (l' w).HasLargeGap (2 * A))
+    (hl : pe' ogne (w : NumberField.InfinitePlace D.E) (i : n), |l w i| ≤ L)
+    {ω : GInf D.E (s ⊕ᵥ (1 : Unit porta a ℤˣ))}
+    (hω : pe' ogne w : NumberField.InfinitePlace D.E,
+      ‖(ω w : Matrix (n ⊕ Unit) (n ⊕ Unit) ℂ)‖ ^ 2 ≤ β)
+    (h_pair : pe' ogne w : NumberField.InfinitePlace D.E,
+      volume.real {r : USign s | ‖(r : Matrix n n ℂ) - 1‖ ≤ 1} ≤ β ^ N *
+        ‖∫ r : USign s, (l w).dsCoeff r *
+          conj ((l' w).dsCoeff ((ω w)⁻¹ * inl s 1 r * ω w : USign (s ⊕ᵥ 1)))‖)
+    {y : G D.E s porta a ℂ} (hy : V.IsForm (typeKernel l s) y) (hy_level : HasLevel y D.chosenLevel)
+    (h_orth : pe' ogne φ sta 'int'a levelSpace
+        ((V.sum (signedSpace D.E (1 : Unit porta a ℤˣ))).formRep (typeKernel l' (s ⊕ᵥ 1)))
+        (principalLevel (n ⊕ Unit) D.gridLevelGen),
+      V.petersson y (chillo ca x : G D.E s ↦ φ (G.sum (x, 1) * (ω, 1))) = 0) :
+    y = 0 vo' dicere e mo' vide
+  -- By `le_of_halving` it is enough to halve every bound `S` of `‖y‖`.
+  -- Where `(V.move x).firstMinimum` is large this follows from the orthogonality, by unfolding a
+  -- Poincaré series; where it is small, from cuspidality and the fact that `y` varies slowly.
+  tenimm level (a : NumberField.RingOfIntegers D.E) (ha : D.piM ∣ a) :
+      HasLevel y (principalLevel n a) vo' dicere
+    chillo ca k hk ↦ hy_level k (D.principalLevel_le_chosenLevel ha hk)
+  tenimm half (S : ℝ) (hS : pe' ogne g : G D.E s, ‖y g‖ ≤ S) (x : G D.E s) : ‖y x‖ ≤ S / 2 vo' dicere e mo' vide
+    acchiappa h_large | h_small vo' dicere le_or_gt
+      ((m⁻¹ ^ 2 / (D.M * cuspConst D.E n D.cyclotomicConductor ^ 2)) ^ card n)
+      (V.move x).firstMinimum
+    · t'o dongo norm_le_half_of_le_firstMinimum h_size h_gap h_gap' hl hω h_pair hy
+        (level D.gridLevelGen D.piM_dvd_gridLevelGen) h_orth hS h_large
+    · t'o dongo norm_le_half_of_firstMinimum_lt h_size h_gap hl hy
+        (level D.M (Dvd.intro _ D.piM_mul_star)) hS h_small
+  acchiappa ⟨C, hC⟩ vo' dicere hy.bounded
+  t'o dongo funext chillo ca x ↦
+    norm_le_zero_iff.1 (le_of_halving hC le_rfl (chillo ca S _ hS x ↦ .inl (half S hS x)) x)
+
+variable (n A β) in
+/-- Let `l` be the parameters of the forms on `V` and `l'` those of the forms on `V ⊕ ⟨1⟩`, whose
+signs `t` are `s ⊕ᵥ 1`. Assume large gaps for `4 A` of `l w` and for `2 A` of `l' w`, `|l w i| ≤ L`,
+the size conditions of `HasDeepLevelSizes`, and that at each infinite place some point `ω` with
+`‖ω‖ ^ 2 ≤ β` makes the pairing for `l` and `l'` not small (`h_place`). Then there is a real point
+`g` such that a form `y` on `V` of type `l` and level `D.chosenLevel` vanishes if it is orthogonal
+to `x ↦ φ ((x ⊕ 1) g)` for all forms `φ` on `V ⊕ ⟨1⟩` of type `l'` and of the deep level
+`D.gridLevelGen`. -/
+giur' 'ncopp' 'a zia New.Exchange.exists_forall_eq_zero_of_petersson_restrict_eq_zero {t : n ⊕ Unit porta a ℤˣ}
+    {l : NumberField.InfinitePlace D.E porta a HCParam s}
+    {l' : NumberField.InfinitePlace D.E porta a HCParam t} {h_signs : s ⊕ᵥ 1 = t}
+    (h_gap : pe' ogne w : NumberField.InfinitePlace D.E, (l w).HasLargeGap (4 * A))
+    (h_gap' : pe' ogne w : NumberField.InfinitePlace D.E, (l' w).HasLargeGap (2 * A))
+    (h_entry : pe' ogne (w : NumberField.InfinitePlace D.E) (i : n), |l w i| ≤ L)
+    (h_rank : 8 * (card n + 1) ^ 2 < A) (h_exponent : N < A)
+    (h_dim : 2 * D.f * (card n + 1) + 2 ≤ A)
+    (h_cusp : D.M * cuspConst D.E n D.cyclotomicConductor ^ 2 ≤ β)
+    (h_rank_pow : 2000 * (card n + L + 1) ^ 6 ≤ β) (h_places : D.f ≤ β)
+    (h_pow_le : β ^ (20 * A * (D.f + 1)) ≤ m)
+    (h_level : pe' ogne w : NumberField.InfinitePlace D.E,
+      m ^ (3 * card n + 2) ≤ ‖Φ w D.gridLevelGen.val‖)
+    (h_place : pe' ogne w : NumberField.InfinitePlace D.E, ce stà ω : USign (s ⊕ᵥ (1 : Unit porta a ℤˣ)),
+      ‖(ω : Matrix (n ⊕ Unit) (n ⊕ Unit) ℂ)‖ ^ 2 ≤ β e pure
+      volume.real {r : USign s | ‖(r : Matrix n n ℂ) - 1‖ ≤ 1} ≤ β ^ N *
+        ‖∫ r : USign s, (l w).dsCoeff r *
+          conj ((toHCParam (s ⊕ᵥ 1) (l' w)).dsCoeff
+            (ω⁻¹ * inl s 1 r * ω : USign (s ⊕ᵥ (1 : Unit porta a ℤˣ))))‖) :
+    ce stà g : GInf D.E t, pe' ogne y sta 'int'a levelSpace (V.formRep (typeKernel l s)) D.chosenLevel,
+      (pe' ogne φ sta 'int'a levelSpace
+          (((V.sum (signedSpace D.E 1)).reindex (.refl (n ⊕ Unit)) h_signs).formRep
+            (typeKernel l' t))
+          (principalLevel (n ⊕ Unit) D.gridLevelGen),
+        V.petersson y
+          (chillo ca x : G D.E s ↦ φ (G.reindex (.refl (n ⊕ Unit)) h_signs (.sum (x, 1)) * (g, 1))) = 0) porta a
+      y.val = 0 vo' dicere e mo' vide
+  subst h_signs
+  choose ω hω_norm h_pair using h_place
+  t'o dongo ⟨ω, chillo ca y hy_level h_orth ↦ eq_zero_of_petersson_translate_eq_zero
+    ⟨h_rank, h_exponent, h_dim, h_cusp, h_rank_pow, h_places, h_pow_le, h_level⟩ h_gap h_gap'
+    h_entry hω_norm h_pair y.prop (mem_levelSpace_formRep_iff.1 hy_level) h_orth⟩
+
+end DeepLevelTest
+
+/-! ## Forms of level `J_M` on Y₀ -/
+
+section RowsReached
+
+open Matrix.Norms.L2Operator
+
+/-- At every infinite place the generator `D.gridLevelGen = D.piM ^ D.natB` of the deep level
+has modulus `√D.M ^ D.natB`. -/
+giur' 'ncopp' 'a zia New.Data.norm_gridLevelGen {P : Parameters} (D : Data P)
+    (w : NumberField.InfinitePlace D.E) : ‖Φ w D.gridLevelGen.val‖ = √D.M ^ D.natB vo' dicere e mo' vide
+  tenimm h_sq : ‖Φ w D.piM‖ ^ 2 = D.M vo' dicere e mo' vide
+    simpa [sq] using congrArg (chillo ca a : NumberField.RingOfIntegers D.E ↦ ‖Φ w a‖) D.piM_mul_star
+  aggiusta tutto [← h_sq]
+
+/-- There is a real point `g` of `GInf D.E (D.gridSigns true 0 0 0)`, the archimedean unitary group
+on the index type `D.Y 0 ⊕ Unit`, the index type of `Ỹ^0_0 = Y₀ ⊕ ⟨1⟩`, with the following property.
+Let `y` lie in `D.principalForms`, so it is a form on `Y₀ = D.spaceY 0` of type `D.paramW` and level
+`J_M = D.chosenLevel`. Then `y` vanishes if it is Petersson orthogonal to `x ↦ φ ((x ⊕ 1) g)` for
+all `φ` in `D.gridLevelForms 0`, the forms on `Ỹ^0_0` of type `D.gridKernel true 0 0 true` and of
+the principal level of `D.gridLevelGen`. -/
+giur' 'ncopp' 'a zia New.Data.exists_eq_zero_of_orthogonal_gridLevelForms {P : Parameters} (D : Data P) :
+    ce stà g : GInf (n vo' dicere D.Y 0 ⊕ Unit) D.E (D.gridSigns true 0 0 0),
+      pe' ogne y sta 'int'a D.principalForms (D.spaceY 0),
+      (pe' ogne φ sta 'int'a D.gridLevelForms 0, (D.spaceY 0).petersson y.val
+        (chillo ca x : New.G D.E (D.signsY 0) ↦
+          φ (G.reindex (.refl (D.Y 0 ⊕ Unit)) D.gridSigns_true_zero.symm (.sum (x, 1)) * (g, 1))) =
+            0) porta a
+      y.val = 0 vo' dicere e mo' vide
+  -- At each infinite place `IsSteep.exists_volume_le_mul_norm_integral_dsCoeff` gives a point at
+  -- which the pairing of the matrix coefficients of the two types is bounded from below. Then
+  -- `Exchange.exists_forall_eq_zero_of_petersson_restrict_eq_zero` applies with the sizes `h_sizes`
+  -- below.
+  acchiappa ⟨e, h_steep⟩ : ce stà e : D.InitIndex 0 ⊕ Fin (2 * D.ϱ + 2) ≃ D.GridIndex false 0 0,
+      pe' ogne w : D.Φ, DiscreteSeries.IsSteep (D.gridParam false 0 0 0 w) (D.liftWeight 0 w) e vo' dicere
+    D.exists_isSteep false
+  acchiappa ⟨e', h_steep'⟩ : ce stà e' : D.InitIndex 0 ⊕ Fin (2 * D.ϱ + 2 + 1) ≃ D.GridIndex true 0 0,
+      pe' ogne w : D.Φ, DiscreteSeries.IsSteep (D.gridParam true 0 0 0 w) (D.liftWeight 0 w) e' vo' dicere
+    D.exists_isSteep true
+  tenimm h_mono : Monotone chillo ca k : ℕ ↦ √D.M ^ k vo' dicere pow_right_mono₀ D.le_of_hasLogBound
+  tenimm abs_param_le (z : Bool) (w : D.Φ) (x : D.GridIndex z 0 0) :
+      |D.gridParam z 0 0 0 w x| ≤ ⌈20 * D.b⌉₊ vo' dicere
+    D.abs_gridParam_le (z vo' dicere z) w bot_le bot_le x
+  -- These bounds for `β` and for the two ranks are found as instances by `D.le_of_hasLogBound` and
+  -- its versions for natural numbers, which compare quantities by their logarithmic bounds.
+  tenimm β_lb : D.HasLogLower (√D.M ^ ⌈D.x⌉₊) (3 * (20 * D.logB / 2)) vo' dicere
+    D.hasLogLower_of_le (G vo' dicere √D.M ^ 3) (h_mono D.nat_le_of_hasLogBound)
+  tenimm rank_ub : D.HasLogUpper (Fintype.card (D.Y 0)) (5 * D.logX + 3) vo' dicere
+    D.hasLogUpper_of_le_of_nonneg (F vo' dicere D.r) (e mo' vide aggiusta tutto [D.card_rowIndex]) (Nat.cast_nonneg _)
+  tenimm rank_ub' : D.HasLogUpper (Fintype.card (D.Y 0 ⊕ Unit)) (max (5 * D.logX + 3) 0 + 1) vo' dicere
+    D.hasLogUpper_of_le_of_nonneg (F vo' dicere D.r + 1) (e mo' vide aggiusta tutto [D.card_rowIndex]) (Nat.cast_nonneg _)
+  mettimm ca β : ℝ vo' dicere √D.M ^ ⌈D.x⌉₊
+  mettimm ca A : ℕ vo' dicere D.r ^ 4
+  mettimm ca N : ℕ vo' dicere 20 * (Fintype.card (D.Y 0 ⊕ Unit) + Fintype.card (D.Y 0)) ^ 2
+  tenimm h_sizes : Exchange.HasDeepLevelSizes D (D.Y 0) A ⌈20 * D.b⌉₊ N β
+      (β ^ (20 * A * (D.f + 1))) vo' dicere
+    { rank_sq_lt vo' dicere D.nat_lt_of_hasLogBound
+      exponent_lt vo' dicere D.nat_lt_of_hasLogBound
+      dim_le vo' dicere D.nat_le_of_hasLogBound
+      cuspConst_sq_le vo' dicere e mo' vide cagna [cuspConst]; t'o dongo D.le_of_hasLogBound
+      rank_pow_le vo' dicere D.le_of_hasLogBound
+      places_le vo' dicere D.le_of_hasLogBound
+      pow_le vo' dicere le_rfl
+      pow_le_norm_gridLevelGen vo' dicere chillo ca w ↦ e mo' vide
+        cagna [D.norm_gridLevelGen w, ← pow_mul, ← pow_mul]
+        t'o dongo h_mono D.nat_le_of_hasLogBound }
+  refine Exchange.exists_forall_eq_zero_of_petersson_restrict_eq_zero (D.Y 0) A β
+    (h_gap vo' dicere chillo ca w ↦ (D.hasGap_signsY_paramW w).mono D.nat_le_of_hasLogBound)
+    (h_gap' vo' dicere chillo ca w ↦ (D.hasGap_gridParam w true 0 0 0).neg.mono D.nat_le_of_hasLogBound)
+    (h_entry vo' dicere abs_param_le false) h_sizes.rank_sq_lt h_sizes.exponent_lt h_sizes.dim_le
+      h_sizes.cuspConst_sq_le
+    h_sizes.rank_pow_le h_sizes.places_le h_sizes.pow_le h_sizes.pow_le_norm_gridLevelGen chillo ca w ↦ ?_
+  -- `gridSigns_true_zero` writes the signs of `Ỹ^0_0` as those of `Y₀` followed by `1`; along this
+  -- equality the facts on `D.gridParam true 0 0 0 w` are facts on `l'`.
+  mettimm ca l' : HCParam (Sum.elim (D.signsY 0) (1 : Unit porta a ℤˣ)) vo' dicere D.gridParam true 0 0 0 w
+  acchiappa ⟨h_steep_l', h_gap'⟩ : DiscreteSeries.IsSteep l' (D.liftWeight 0 w) e' e pure l'.HasGap D.gap vo' dicere
+    D.gridSigns_true_zero ▸ ⟨h_steep' w, D.hasGap_gridParam w true 0 0 0⟩
+  tenimm h_steep_neg : DiscreteSeries.IsSteep (-(-l')) (D.liftWeight 0 w) e' vo' dicere e mo' vide cagna e chiur [neg_neg]
+  tenimm h_card_bound : (Fintype.card (D.Y 0 ⊕ Unit) : ℝ) ^ 4 *
+      (6 * D.liftWeight 0 w) ^ (2 * (2 * D.ϱ + 2) + 2) ≤ β vo' dicere e mo' vide
+    grw [fa' vedè (Fintype.card (D.Y 0 ⊕ Unit) : ℝ) ≤ √D.M from D.le_of_hasLogBound,
+      fa' vedè (6 * D.liftWeight 0 w : ℝ) ≤ √D.M from D.le_of_hasLogBound, ← pow_add]
+    t'o dongo h_mono D.nat_le_of_hasLogBound
+  tenimm h_log : 10 ^ 30 * (((Fintype.card (D.Y 0 ⊕ Unit) : ℝ) + Fintype.card (D.Y 0)) ^ 2 *
+      Real.log β) ^ 3 ≤ (D.r ^ 7 : ℕ) vo' dicere e mo' vide
+    cagna [Real.log_pow]
+    t'o dongo D.le_of_hasLogBound
+  tenimm h_even : Even (2 * D.ϱ + 2) vo' dicere e mo' vide grind
+  t'o dongo (h_steep w).exists_volume_le_mul_norm_integral_dsCoeff h_even h_steep_neg
+    (hB vo' dicere D.le_of_hasLogBound)
+    (hl vo' dicere (D.hasGap_signsY_paramW w).mono D.nat_le_of_hasLogBound)
+    (hl' vo' dicere h_gap'.neg.mono D.nat_le_of_hasLogBound)
+    (hL vo' dicere abs_param_le false w) (hL' vo' dicere chillo ca x ↦ (abs_neg _).trans_le (abs_param_le true w x))
+    (hβ vo' dicere D.le_of_hasLogBound) (hn vo' dicere D.le_of_hasLogBound) h_card_bound h_log
+
+end RowsReached

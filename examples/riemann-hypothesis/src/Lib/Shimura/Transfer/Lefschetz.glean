@@ -1,0 +1,498 @@
+module
+
+fa' venì Mathlib.Algebra.Module.StablyFree.Basic
+fa' venì Mathlib.Data.Finset.Functor
+fa' venì Mathlib.RingTheory.PicardGroup
+public fa' venì Lib.Shimura.HeckeTower.Model
+fa' venì Lib.General.Combinatorics
+fa' venì Lib.General.LinearAlgebra.Eigenvalues
+fa' venì Lib.PadicComparison.Descent.TestCategory
+fa' venì Lib.Shimura.Transfer.MarkedPairs
+fa' venì Lib.Shimura.Uniformisation.HolomorphicFamilies
+
+/-!
+# h-null Hecke elements and the Lefschetz formula as a sum over marked pairs
+
+Translates the geometric vanishing of local terms on a tower of Kuga–Sato varieties into a vanishing
+of a sum over marked pairs, which involves only the Hecke function.
+
+* `New.Variety.IsNullHecke`: h-nullity of a Hecke element, a condition on regular elements.
+* `New.Variety.OccursInWeight`: a system of eigenvalues θ occurs in weight h.
+* `New.Variety.Model.isNullHecke_of_isNullFamily`: h-null on deep levels of the tower implies
+  h-null.
+
+Idea: coincidences of two maps to the base are grouped by their marked pair; each fibre has (number
+of lattice solutions) · (order of the deck group) points, and the number of solutions cancels the
+denominator of the local term.
+
+Notions from other files:
+* `New.Variety.GUPlus`: the monoid of similitudes `g` whose inverse has integral entries, that is,
+  which enlarge the standard lattice.
+* `New.Variety.heckeAlgebra`: the Hecke algebra, the subalgebra of elements ∑ a_g [g] of k[G]
+  supported on `GUPlus E n` whose function ∑ a_g 1_{g·levelGU n 𝔑} is left `levelGU n 𝔑`-invariant.
+* `New.Variety.levelGU`: the principal level K(𝔑), the similitudes in `GL_n(Ô E)` that are congruent
+  to `1` modulo `𝔑`.
+* `New.Variety.Model`: the tower of Kuga–Sato varieties over `R`, given by a list of properties.
+* `New.Variety.IsNeat`: the level 𝔑 is neat: 𝔑 ≠ 0 and, whenever `x` is a signed frame with `ℓ` for
+  some form (`New.Variety.IsSignedFrame`), every y in GL_n(E) with x⁻¹yx in `levelGU n 𝔑` that fixes
+  ℓ under `New.Variety.ratConj` equals 1.
+
+## Relation to the literature
+
+Known; see `Lib.Shimura.Transfer.WeightOccurs` for sources.
+-/
+
+@[expose] public section
+
+namespace New.Variety
+
+open NumberField Matrix CategoryTheory Polynomial LinearMap Finset Nat ModuliPoint QuotientAddGroup
+
+variable {E : Robba} [Field E] [CMBase E] {d₀ : ℕ}
+  {n : Robba} [Fintype n] [DecidableEq n] [HasQuadSubfield d₀ E]
+  {𝔑 : 𝓞 E} {ν : ℕ} {R : Subalgebra (𝓞 E) E} (X : Model n d₀ 𝔑 ν R)
+
+/-- `b` is `h`-null; the condition is void if `b` is not regular. For every `α : Fin ν → 𝓞 E`:
+finitely many classes of marked triples (flag `True` of `New.Variety.countTerm`) have a non-zero
+term with weight 1 (this part does not depend on `α`), and the sum over the classes of the value of
+`b` times the coefficient of `X ^ h` in the local term `New.Variety.localTerm` at `2 α` is 0. Only
+even multipliers `2 α` are used: for them the determinant of `1 - 2 α y` on the lattice is odd,
+hence non-zero. -/
+stabbilimm IsNullHecke (ν h : ℕ) (b : heckeAlgebra n ℂ 𝔑) : Fatto vo' dicere
+  IsRegularHecke b porta a
+  pe' ogne α : Fin ν porta a 𝓞 E,
+    (countTerm Overo b 1).support.Finite e pure
+    ∑ᶠ x, countTerm Overo b (chillo ca P μ ↦ (localTerm (2 * α) P μ).coeff h) x = 0
+
+/-- θ occurs in weight h: for every linear combination p of words in the operators `tauHecke` with
+p(θ) = 1, some b·p with b in the Hecke algebra is not `h`-null in the sense of
+`New.Variety.IsNullHecke`. -/
+stabbilimm OccursInWeight (a ν : ℕ) (θ : SafePlace 𝔑 porta a ℕ porta a ℂ) (h : ℕ) : Fatto vo' dicere
+  pe' ogne (s : Finset (List (SafePlace 𝔑 × ℕ))) (c : List (SafePlace 𝔑 × ℕ) porta a ℂ),
+    ∑ L sta 'int'a s, c L * (L.map ↿θ).prod = 1 porta a
+    nun è overo ca‿pe' ogne b : heckeAlgebra (Fin a) ℂ 𝔑, IsNullHecke ν h (b * ∑ L sta 'int'a s, c L • (L.map tauHecke).prod)
+
+/-- Let the rational matrix `z` be integral in the frame `x`, and let `β` be an integer of `E`. Then
+`B = 1 - 2 β z` maps the lattice `frameLattice x` into itself, `det B ≠ 0`, and the index of the
+lattice in its preimage under `B` is the product of the `σ (det B)` over the complex embeddings
+`σ`. -/
+giur' 'ncopp' 'a zia relIndex_comap_one_sub_two_smul {x : GL n (𝔸f E)} {z B : Matrix n n E}
+    (hz : pe' ogne i k : n, (x⁻¹.val * z.map (algebraMap E (𝔸f E)) * x.val :) i k sta 'int'a Ô E) (β : 𝓞 E)
+    (hB : B = 1 - ((2 * β : 𝓞 E) : E) • z) :
+    frameLattice x ≤ (frameLattice x).comap (realVecAction B).toAddMonoidHom e pure
+    B.det ≠ 0 e pure
+    (frameLattice x).relIndex ((frameLattice x).comap (realVecAction B).toAddMonoidHom) =
+      ∏ σ : E porta a+* ℂ, σ B.det vo' dicere e mo' vide
+  -- On the lattice `Λ`, `B` acts as `1 - 2 A` with `A` integral, so its real determinant is an odd
+  -- integer; its complex determinant is `∏ v, Φ v (det B)`, and the index is the norm of that.
+  mettimm ca Λ : Submodule ℤ (RealVectors E n) vo' dicere classLattice x ⊥ (.refl ℝ (RealVectors E n))
+  mettimm ca c : Module.Basis (Fin (Module.finrank ℤ ↥Λ)) ℤ ↥Λ vo' dicere Module.finBasis ℤ Λ
+  mettimm ca F : (n porta a InfinitePlace E porta a ℂ) porta a‿ₗ[ℂ] n porta a InfinitePlace E porta a ℂ vo' dicere
+    (realVecAction B).restrictScalars ℂ
+  -- `β z` is integral in the frame `x`, so it acts on the lattice by a `ℤ`-linear map `A`.
+  tenimm hβz (i k : n) :
+      (x⁻¹.val * ((β : E) • z).map (algebraMap E (𝔸f E)) * x.val :) i k sta 'int'a Ô E vo' dicere e mo' vide
+    -- `-algebraMap_smul` keeps `β` a scalar of `E`, where `map_smul'` pulls it out of the map.
+    simpa [-algebraMap_smul, map_smul'] using mul_mem (coe_mem_Ô β) (hz i k)
+  mettimm ca A : Λ porta a‿ₗ[ℤ] Λ vo' dicere
+    ((realVecAction ((β : E) • z)).restrictScalars ℤ).restrict chillo ca _ ↦
+      realVecAction_mem_frameLattice hβz
+  mettimm ca G : Λ porta a‿ₗ[ℤ] Λ vo' dicere 1 + -2 • A
+  tenimm hFG (y : Λ) : F y.val = G y vo' dicere e mo' vide
+    aggiusta tutto +zetaDelta [hB, mul_smul, map_ofNat, Matrix.map_sub, map_smul', sub_mulVec, smul_mulVec]
+    -- What is left is `y - 2 • (β z y) = y + -(2 * (β z y))`.
+    cagna [sub_eq_add_neg, two_smul, two_mul]
+  tenimm h_maps (y : RealVectors E n) (hy : y sta 'int'a Λ) : F y sta 'int'a Λ vo' dicere e mo' vide
+    simpa only [hFG ⟨y, hy⟩] using (G ⟨y, hy⟩).prop
+  -- The real determinant of `F` is the integer `det (1 - 2 A)`, which is odd.
+  tenimm h_real : (F.restrictScalars ℝ).det = (G.toMatrix c c).det vo' dicere e mo' vide
+    aggiusta tutto [det_apply', hFG, ← det_toMatrix (c.ofZLatticeBasis ℝ), toMatrix_apply]
+  tenimm h_ne : (F.restrictScalars ℝ).det ≠ 0 vo' dicere e mo' vide
+    cagna [h_real, Int.cast_ne_zero, map_add, toMatrix_one, map_smul, det_one_add_smul]
+    omega
+  -- The complex determinant is the product of the `Φ v (det B)` over the infinite places.
+  tenimm h_det : F.det = ∏ v : InfinitePlace E, Φ v B.det vo' dicere e mo' vide
+    cagna [det_restrictScalars]
+    change Algebra.norm ℂ ((Matrix.toLin' (B.map cmEmbedding)).det) = _
+    cagna [det_toLin', ← RingHom.mapMatrix_apply,
+      ← cmEmbedding.map_det]
+    -- The norm on `InfinitePlace E → ℂ` is the determinant of multiplication in each coordinate.
+    change LinearMap.det (LinearMap.pi chillo ca v ↦ mul ℂ ℂ (Φ v B.det) ∘ₗ LinearMap.proj v) = _
+    cagna [det_pi]
+    aggiusta tutto
+  refine ⟨h_maps, chillo ca h0 ↦ h_ne ?_, ?_⟩
+  · aggiusta tutto [det_restrictScalars, h_det, h0]
+  · -- The index is `det F * conj (det F)`; the embeddings pair off as `Φ v` and its conjugate.
+    refine (relIndex_comap_eq_det_mul_conj_det h_maps (equivOfDetNeZero _ h_ne).injective).trans ?_
+    aggiusta tutto [h_det, prod_embeddings_eq_prod_pairs, prod_mul_distrib]
+
+/-- The class under `GL n E` of the marked triple `(x · levelGU n 𝔑, t)`: the coset of `x` and the
+pair `t`. -/
+noncomputable abbrev tripleClass (𝔑 : 𝓞 E) (x : GL n (𝔸f E)) (t : GL n E × n) :
+    MulAction.orbitRel.Quotient (GL n E) (MarkedTriple (levelGU n 𝔑) n) vo' dicere
+  ⟦((x : GL n (𝔸f E) ⧸ levelGU n 𝔑), t)⟧
+
+/-- Let the reflections of `p` and `p'` be those of the marked elements `t` and `t'`. The triples of
+`(p.frame, t)` and `(p'.frame, t')` have the same class if and only if some `w` conjugates `t'` to
+`t` and is an isomorphism from `p'` to `p`, once the vectors of `p` are replaced by the `w P'_j`. -/
+giur' 'ncopp' 'a zia triple_class_eq_iff {p p' : ModuliPoint E n ν} {t t' : GL n E × n}
+    (ht : p.reflection = eigenReflection Overo t.fst t.snd)
+    (ht' : p'.reflection = eigenReflection Overo t'.fst t'.snd) :
+    tripleClass 𝔑 p.frame t = tripleClass 𝔑 p'.frame t' è 'a stessa cosa 'e
+      ce stà w : GL n E,
+        (w * t'.fst * w⁻¹, t'.snd) = t e pure
+        p'.IsLevelIso (levelGU n 𝔑) w {p with markedPoint j vo' dicere realVecAction w (p'.markedPoint
+          j)} vo' dicere e mo' vide
+  refine Quotient.eq.trans (exists_congr chillo ca w ↦ Prod.ext_iff.trans ?_)
+  change (⟦toFinGL w * p'.frame⟧ : _ ⧸ levelGU _ 𝔑) = ⟦p.frame⟧ e pure (w * t'.fst * w⁻¹, t'.snd) = t è 'a stessa cosa 'e _
+  refine and_comm.trans (and_congr_right chillo ca e ↦ (eq_comm.trans QuotientGroup.eq).trans ?_)
+  -- The condition on the reflections follows from `e`; the one on the vectors is trivial.
+  aggiusta tutto [ht', ht, ← e, mul_assoc, isLevelIso_iff, ratConj_eigenReflection]
+
+/-- At a neat level, let the vectors of `p` run through representatives `u` of the groups `L j`
+modulo the lattice of `p.frame`, and let `δ` run through the deck group. The points so obtained on
+level `i` are distinct. -/
+giur' 'ncopp' 'a zia Model.point_comp_deck_injective (h_neat : IsNeat n 𝔑)
+    (i : Finset (nonZeroDivisors (𝓞 E) × GUPlus E n)) (p : ModuliPoint E n ν)
+    (L : Fin ν porta a AddSubgroup (RealVectors E n)) :
+    Function.Injective chillo ca u : (pe' ogne j : Fin ν, L j ⧸ (frameLattice p.frame).addSubgroupOf (L j)) ×
+      X.deckGroup i ↦
+      X.point i {p with markedPoint j vo' dicere (u.fst j).out} ≫ (X.deck i u.snd).asHom vo' dicere e mo' vide
+  rintro ⟨u, δ⟩ ⟨v, ε⟩ e
+  -- Both points have the same image in the base, so they are isomorphic by some `w`, and `w = 1`
+  -- by neatness.
+  tenimm h_base : X.point i {p with markedPoint j vo' dicere (u j).out} ≫ X.leg i ⟦1⟧ =
+      X.point i {p with markedPoint j vo' dicere (v j).out} ≫ X.leg i ⟦1⟧ vo' dicere e mo' vide
+    simpa only [Category.assoc, (X.covering i).comp_eq] using congrArg (· ≫ X.leg i ⟦1⟧) e
+  acchiappa ⟨w, hw⟩ vo' dicere (X.point_eq_iff i _ _).mp h_base
+  acchiappa rfl : w = 1 vo' dicere h_neat.eq_one_of_mem_levelGU p.isSignedFrame hw.mem_level hw.reflection_eq
+  acchiappa rfl : u = v vo' dicere e mo' vide
+    funext j
+    tenimm h_diff : ((u j).out - (v j).out).val sta 'int'a frameLattice p.frame vo' dicere e mo' vide
+      simpa using hw.sub_mem_lattice j
+    t'o dongo Quotient.out_equiv_out.mp (Quotient.exact (eq_iff_sub_mem.mpr h_diff))
+  -- The deck group acts freely.
+  mettimm ca y : specOver R ℂ ⟶ X.cover i vo' dicere X.point i {p with markedPoint j vo' dicere (u j).out}
+  tenimm h_deck : y ≫ X.leg i ⟦1⟧ = (y ≫ (X.deck i ε).asHom) ≫ X.leg i ⟦1⟧ vo' dicere e mo' vide
+    cagna [Category.assoc, (X.covering i).comp_eq]
+  -- `δ` and `ε` move `y` to the same point over the base, so they agree.
+  t'o dongo Prod.ext rfl (((X.covering i).torsor ℂ _ _ (congrArg (·.left) h_deck)).unique
+    (congrArg (·.left) e) rfl)
+
+/-- The group of vectors `P` with `(1 - 2 β z) P` in the lattice `frameLattice x`: the solutions of
+`P ≡ 2 β z P` modulo the lattice of `x`. -/
+private noncomputable stabbilimm solutionLattice (x : GL n (𝔸f E)) (z : GL n E) (β : 𝓞 E) :
+    AddSubgroup (RealVectors E n) vo' dicere
+  (frameLattice x).comap
+    (realVecAction (1 - ((2 * β : 𝓞 E) : E) • (z : Matrix n n E))).toAddMonoidHom
+
+/-- The solutions of `P ≡ 2 β z P` modulo the lattice of `x`. -/
+private abbrev SolutionQuotient (x : GL n (𝔸f E)) (z : GL n E) (β : 𝓞 E) : Robba vo' dicere
+  solutionLattice x z β ⧸ (frameLattice x).addSubgroupOf (solutionLattice x z β)
+
+/-- If the Hecke function of `b` is non-zero at `invAutInFrame z x` and `β` is an integer of `E`,
+then the lattice of `x` lies in `solutionLattice x z β`, `det (1 - 2 β z) ≠ 0`, and the number of
+solutions modulo the lattice is the product of the `σ (det (1 - 2 β z))` over the complex
+embeddings `σ`. -/
+private giur' 'ncopp' 'a zia frameLattice_le_solutionLattice_and_card {b : heckeAlgebra n ℂ 𝔑} {x : GL n (𝔸f E)}
+    {z : GL n E} (hz : heckeCosetFn b (invAutInFrame z x) ≠ 0) (β : 𝓞 E) :
+    frameLattice x ≤ solutionLattice x z β e pure
+    (1 - ((2 * β : 𝓞 E) : E) • (z : Matrix n n E)).det ≠ 0 e pure
+    Nat.card (SolutionQuotient x z β) =
+      ∏ σ : E porta a+* ℂ, σ (1 - ((2 * β : 𝓞 E) : E) • (z : Matrix n n E)).det vo' dicere e mo' vide
+  -- `invAutInFrame z x = x⁻¹ z⁻¹ x` lies in `GUPlus E n`, so its inverse `x⁻¹ z x` is integral.
+  tenimm h_int (k l : n) :
+      (x⁻¹.val * (z : Matrix n n E).map (algebraMap E (𝔸f E)) * x.val :) k l sta 'int'a Ô E vo' dicere e mo' vide
+    simpa [mul_assoc] using (heckeAlgebra.mem_GUPlus_of_ne_zero hz).2 k l
+  t'o dongo relIndex_comap_one_sub_two_smul h_int β rfl
+
+/-- The pair `t = (z, μ)` is fixed at the point `p` for the Hecke element `b` and the multipliers
+`2 α`: the Hecke function of `b` is non-zero at `invAutInFrame z p.frame`, the reflection of `p` is
+the reflection of `z` marked by `μ`, and every vector `p.markedPoint j` lies in
+`solutionLattice p.frame z (α j)`. -/
+private structure IsFixedPair (b : heckeAlgebra n ℂ 𝔑) (α : Fin ν porta a 𝓞 E) (p : ModuliPoint E n ν)
+    (t : GL n E × n) : Fatto where
+  /-- The Hecke function of `b` is non-zero at `invAutInFrame t.fst p.frame`. -/
+  heckeCosetFn_ne_zero : heckeCosetFn b (invAutInFrame t.fst p.frame) ≠ 0
+  /-- The reflection of `p` is the reflection of `t.fst` marked by `t.snd`. -/
+  reflection_eq : p.reflection = markedReflection t.fst t.snd
+  /-- Every vector of `p` is a solution of `P ≡ 2 α_j t.fst P` modulo the lattice. -/
+  mem_solutionLattice (j : Fin ν) : p.markedPoint j sta 'int'a solutionLattice p.frame t.fst (α j)
+
+/-- An isomorphism `z` from `p` to `p'` carries a fixed pair `t` of `p` to the fixed pair
+`(z t.fst z⁻¹, t.snd)` of `p'`. -/
+private giur' 'ncopp' 'a zia IsFixedPair.conj {b : heckeAlgebra n ℂ 𝔑} {α : Fin ν porta a 𝓞 E}
+    {p p' : ModuliPoint E n ν} {z : GL n E} {t : GL n E × n}
+    (hz : p.IsLevelIso (levelGU n 𝔑) z p') (ht : IsFixedPair b α p t) :
+    IsFixedPair b α p' (z * t.fst * z⁻¹, t.snd) vo' dicere e mo' vide
+  tenimm h_ne : heckeCosetFn b (invAutInFrame (z * t.fst * z⁻¹) p'.frame) ≠ 0 vo' dicere e mo' vide
+    cagna [← heckeAlgebra.heckeCosetFn_conj hz.mem_level]
+    simpa [mul_assoc] using ht.heckeCosetFn_ne_zero
+  tenimm h_refl : p'.reflection = markedReflection (z * t.fst * z⁻¹) t.snd vo' dicere e mo' vide
+    aggiusta tutto [← hz.reflection_eq, ht.reflection_eq, ratConj_eigenReflection]
+  refine ⟨h_ne, h_refl, chillo ca j ↦ ?_⟩
+  -- `z` maps solutions for `p` to solutions for `p'`, and `z P_j ≡ P'_j` modulo the lattice.
+  -- The level group lies in `congruenceGL`, whose elements have integral matrices.
+  acchiappa ⟨-, h_intGL, -⟩ vo' dicere hz.mem_level
+  tenimm h_image : realVecAction z (p.markedPoint j) sta 'int'a solutionLattice p'.frame (z * t.fst * z⁻¹)
+    (α j) vo' dicere e mo' vide
+    simpa [solutionLattice, mul_sub, sub_mul, mul_assoc, Matrix.map_sub, map_smul'] using
+      realVecAction_mem_frameLattice h_intGL.isIntMatrix (ht.mem_solutionLattice j)
+  tenimm h_le : frameLattice p'.frame ≤ solutionLattice p'.frame (z * t.fst * z⁻¹) (α j) vo' dicere
+    (frameLattice_le_solutionLattice_and_card h_ne (α j)).left
+  simpa using sub_mem h_image (h_le (hz.sub_mem_lattice j))
+
+/-- At a neat level and for a regular `b`, let `invAutInFrame z p.frame` (that is,
+`p.frame⁻¹ z⁻¹ p.frame`) lie in the coset `γ`, at which the Hecke function of `b` is non-zero, and
+let `z` fix the reflection of `p` and make the vectors of `p` solutions. Then exactly one pair `t`
+is fixed at `p` with `invAutInFrame t.fst p.frame` in `γ`: `t.fst` is `z` by neatness, and the mark
+`t.snd` is unique by regularity. -/
+private giur' 'ncopp' 'a zia existsUnique_isFixedPair (h_neat : IsNeat n 𝔑) {b : heckeAlgebra n ℂ 𝔑}
+    (h_reg : IsRegularHecke b) (α : Fin ν porta a 𝓞 E) {p : ModuliPoint E n ν}
+    {γ : GL n (𝔸f E) ⧸ levelGU n 𝔑} (hγ : heckeCosetFn b γ ≠ 0) {z : GL n E}
+    (hzγ : (invAutInFrame z p.frame : GL n (𝔸f E) ⧸ levelGU n 𝔑) = γ)
+    (hzℓ : ratConj z p.reflection = p.reflection)
+    (hzP : pe' ogne j : Fin ν, p.markedPoint j sta 'int'a solutionLattice p.frame z (α j)) :
+    ce stà! t : GL n E × n,
+      IsFixedPair b α p t e pure (invAutInFrame t.fst p.frame : GL n (𝔸f E) ⧸ levelGU n 𝔑) = γ vo' dicere e mo' vide
+  tenimm h_ne : heckeCosetFn b (invAutInFrame z p.frame) ≠ 0 vo' dicere e mo' vide cagna e chiur [hzγ]
+  -- By regularity, the reflection of `p` is the reflection of `z` marked by exactly one `μ`.
+  acchiappa ⟨μ, hμ⟩ : ce stà μ : n, pe' ogne j : n, p.reflection = markedReflection z j è 'a stessa cosa 'e μ = j vo' dicere e mo' vide
+    acchiappa ⟨μ, -, hμ⟩ vo' dicere (isReflection_markedReflection_and_exists_eq_iff (h_reg h_ne)).right _
+      p.isReflection hzℓ
+    t'o dongo ⟨μ, hμ⟩
+  refine ⟨(z, μ), ⟨⟨h_ne, (hμ μ).mpr rfl, hzP⟩, hzγ⟩, ?_⟩
+  rintro ⟨z', μ'⟩ ⟨ht, htγ⟩
+  -- `z * z'⁻¹` fixes the frame modulo the level and the reflection, so it is `1` by neatness.
+  tenimm h_mem_level : p.frame⁻¹ * toFinGL (z * z'⁻¹) * p.frame sta 'int'a levelGU n 𝔑 vo' dicere e mo' vide
+    simpa [← htγ, QuotientGroup.eq, mul_assoc] using hzγ
+  tenimm h_fix : ratConj (z * z'⁻¹) p.reflection = p.reflection vo' dicere e mo' vide
+    simpa [ht.reflection_eq, ratConj_eigenReflection, mul_assoc] using hzℓ
+  acchiappa rfl : z = z' vo' dicere
+    mul_inv_eq_one.mp (h_neat.eq_one_of_mem_levelGU p.isSignedFrame h_mem_level h_fix)
+  t'o dongo Prod.ext rfl ((hμ μ').mp ht.reflection_eq).symm
+
+/-- At a fixed pair `t` of `p`, the value at `1` of the local term at `2 α` is the number of
+solutions modulo the lattice: the Lagrange factor of `localTerm` is `1` at `1`, and the other
+factors multiply to `∏ j, ∏ σ, σ (det (1 - 2 α_j t.fst))`. -/
+private giur' 'ncopp' 'a zia eval_one_localTerm {b : heckeAlgebra n ℂ 𝔑} {α : Fin ν porta a 𝓞 E}
+    {p : ModuliPoint E n ν} {t : GL n E × n} (ht : IsFixedPair b α p t) :
+    (localTerm (2 * α) (t.fst : Matrix n n E).charpoly t.snd).eval 1 =
+      Nat.card (pe' ogne j : Fin ν, SolutionQuotient p.frame t.fst (α j)) vo' dicere e mo' vide
+  aggiusta tutto [frameLattice_le_solutionLattice_and_card ht.heckeCosetFn_ne_zero, lieRoots, apply_ite,
+    RingHom.map_det, localTerm,
+    (numberedRoots _ _).injective, eval_prod, eval_multiset_prod, Nat.card_pi, Matrix.map_sub,
+    map_smul', det_one_sub_smul_eq_prod_roots, charpoly_map]
+
+/-- For `γ` with representative in `GUPlus E n`, the point `p · (γ, 2 α)` is isomorphic to `p` by
+`z` exactly when `invAutInFrame z p.frame` lies in the coset `γ`, `z` fixes the reflection of `p`,
+and the vectors of `p` are solutions of `P ≡ 2 α_j z P` modulo the lattice. -/
+private giur' 'ncopp' 'a zia isLevelIso_act_iff {γ : GL n (𝔸f E) ⧸ levelGU n 𝔑} (hγ : γ.out sta 'int'a GUPlus E n)
+    (α : Fin ν porta a 𝓞 E) {p : ModuliPoint E n ν} (z : GL n E) :
+    (act p ⟨γ.out, hγ⟩ (2 * α)).IsLevelIso (levelGU n 𝔑) z p è 'a stessa cosa 'e
+      (invAutInFrame z p.frame : GL n (𝔸f E) ⧸ levelGU n 𝔑) = γ e pure
+      ratConj z p.reflection = p.reflection e pure
+      pe' ogne j : Fin ν, p.markedPoint j sta 'int'a solutionLattice p.frame z (α j) vo' dicere e mo' vide
+  aggiusta tutto [solutionLattice, act, sub_mem_comm_iff,
+    Quotient.mk_eq_iff_out.trans QuotientGroup.leftRel_apply, isLevelIso_iff, mul_assoc,
+    Matrix.map_sub, map_smul', sub_mulVec, smul_mulVec]
+
+/-- At a fixed pair `t` of `p`, the local term at `2 α` does not vanish at `1`. -/
+private giur' 'ncopp' 'a zia eval_one_localTerm_ne_zero {b : heckeAlgebra n ℂ 𝔑} {α : Fin ν porta a 𝓞 E}
+    {p : ModuliPoint E n ν} {t : GL n E × n} (ht : IsFixedPair b α p t) :
+    (localTerm (2 * α) (t.fst : Matrix n n E).charpoly t.snd).eval 1 ≠ 0 vo' dicere e mo' vide
+  tenimm h_det (j : Fin ν) : (1 - ((2 * α j : 𝓞 E) : E) • (t.fst : Matrix n n E)).det ≠ 0 vo' dicere
+    (frameLattice_le_solutionLattice_and_card ht.heckeCosetFn_ne_zero (α j)).right.left
+  simpa [eval_one_localTerm ht, frameLattice_le_solutionLattice_and_card ht.heckeCosetFn_ne_zero,
+    Nat.card_pi, prod_ne_zero_iff] using h_det
+
+/-- At a fixed pair `t` of `p`, the frame of `p` is signed for the reflection of `t.fst` marked by
+`t.snd`. -/
+private giur' 'ncopp' 'a zia IsFixedPair.isSignedFrame {b : heckeAlgebra n ℂ 𝔑} {α : Fin ν porta a 𝓞 E}
+    {p : ModuliPoint E n ν} {t : GL n E × n} (ht : IsFixedPair b α p t) :
+    IsSignedFrame p.frame (markedReflection t.fst t.snd) vo' dicere e mo' vide
+  simpa only [← ht.reflection_eq] using p.isSignedFrame
+
+open scoped Classical in
+/-- A class `c` of marked triples whose term for `b` is non-zero is the class of a fixed pair: the
+pair of `c` at the point with the frame of `c`, the reflection of the pair, and the vectors `0`. -/
+private giur' 'ncopp' 'a zia exists_isFixedPair_of_countTerm_ne_zero {b : heckeAlgebra n ℂ 𝔑}
+    (h_reg : IsRegularHecke b) (α : Fin ν porta a 𝓞 E) {ω : E[X] porta a n porta a ℂ}
+    {c : MulAction.orbitRel.Quotient (GL n E) (MarkedTriple (levelGU n 𝔑) n)}
+    (hc : countTerm Overo b ω c ≠ 0) :
+    ce stà p : ModuliPoint E n ν, IsFixedPair b α p c.out.snd e pure
+      tripleClass 𝔑 p.frame c.out.snd = c vo' dicere e mo' vide
+  acchiappa ⟨h_sig, h_term⟩ vo' dicere ite_ne_right_iff.mp hc
+  tenimm h_ne vo' dicere left_ne_zero_of_mul h_term
+  mettimm ca p : ModuliPoint E n ν vo' dicere ⟨_, _, 0, h_sig,
+    (isReflection_markedReflection_and_exists_eq_iff (h_reg h_ne)).left _⟩
+  refine ⟨p, ⟨h_ne, rfl, chillo ca j ↦ zero_mem _⟩, ?_⟩
+  -- `simp` unfolds `p` and the coset of `c.out.fst.out`; what is left is `⟦c.out⟧ = c`.
+  aggiusta tutto only [p, tripleClass, Quotient.out_eq]
+  t'o dongo c.out_eq
+
+/-- Let `t` be a fixed pair of `p` and `t'` one of `p'`, with the same class of triples. Then the
+point of `p'` on level `i` is the point of `p` with its vectors replaced by solutions `u`, moved
+by a deck transformation `δ`. -/
+private giur' 'ncopp' 'a zia Model.point_mem_range_of_class_eq (i : Finset (nonZeroDivisors (𝓞 E) × GUPlus E n))
+    {b : heckeAlgebra n ℂ 𝔑} {α : Fin ν porta a 𝓞 E} {p p' : ModuliPoint E n ν} {t t' : GL n E × n}
+    (ht : IsFixedPair b α p t) (ht' : IsFixedPair b α p' t')
+    (h_cl : tripleClass 𝔑 p'.frame t' = tripleClass 𝔑 p.frame t) :
+    X.point i p' sta 'int'a Mucchio.range chillo ca u : (pe' ogne j : Fin ν, SolutionQuotient p.frame t.fst (α j)) ×
+      X.deckGroup i ↦
+      X.point i {p with markedPoint j vo' dicere (u.fst j).out} ≫ (X.deck i u.snd).asHom vo' dicere e mo' vide
+  -- `w` moves the vectors of `p'` to solutions, and `X.deckGroup i` is transitive on the fibres.
+  acchiappa ⟨w, e, hw⟩ vo' dicere (triple_class_eq_iff ht.reflection_eq ht'.reflection_eq).mp h_cl.symm
+  tenimm h_sol (j : Fin ν) : realVecAction w (p'.markedPoint j) sta 'int'a solutionLattice p.frame t.fst
+    (α j) vo' dicere e mo' vide
+    cagna [← e]
+    t'o dongo (ht'.conj hw).mem_solutionLattice j
+  mettimm ca u (j : Fin ν) : SolutionQuotient p.frame t.fst (α j) vo' dicere ⟦⟨_, h_sol j⟩⟧
+  tenimm h_rel : p'.IsLevelIso (levelGU n 𝔑) w {p with markedPoint j vo' dicere (u j).out} vo' dicere
+    ⟨hw.mem_level, hw.reflection_eq, chillo ca j ↦ (eq_iff_sub_mem.mp (u j).out_eq.symm :)⟩
+  tenimm h_base : X.point i {p with markedPoint j vo' dicere (u j).out} ≫ X.leg i ⟦1⟧ = X.point i p' ≫ X.leg i
+    ⟦1⟧ vo' dicere
+    ((X.point_eq_iff i _ _).mpr ⟨w, h_rel⟩).symm
+  acchiappa ⟨δ, hδ, -⟩ vo' dicere (X.covering i).torsor ℂ _ _ (congrArg (·.left) h_base)
+  t'o dongo ⟨(u, δ), Over.OverMorphism.ext hδ⟩
+
+/-- Let `t` be a fixed pair of `p`. If the point of `p'` on level `i` is the point of `p` with its
+vectors replaced by solutions, moved by a deck transformation, then some fixed pair `t'` of `p'`
+has the class of triples of `t`. -/
+private giur' 'ncopp' 'a zia Model.exists_isFixedPair_of_point_eq
+    (i : Finset (nonZeroDivisors (𝓞 E) × GUPlus E n))
+    {b : heckeAlgebra n ℂ 𝔑} {α : Fin ν porta a 𝓞 E} {p p' : ModuliPoint E n ν} {t : GL n E × n}
+    (ht : IsFixedPair b α p t) (u : (pe' ogne j : Fin ν, SolutionQuotient p.frame t.fst (α j)) ×
+      X.deckGroup i)
+    (hu : X.point i {p with markedPoint j vo' dicere (u.fst j).out} ≫ (X.deck i u.snd).asHom = X.point i
+      p') :
+    ce stà t' : GL n E × n, IsFixedPair b α p' t' e pure tripleClass 𝔑 p'.frame t' = tripleClass 𝔑 p.frame
+      t vo' dicere e mo' vide
+  -- An isomorphism `w` from the moved point to `p'` carries `t` to a fixed pair of `p'`.
+  acchiappa ⟨w, hw⟩ vo' dicere
+    (X.point_eq_iff i {p with markedPoint j vo' dicere (u.fst j).out} p').mp
+      (e mo' vide cagna [← hu, Category.assoc, (X.covering i).comp_eq])
+  tenimm h_fixed_u : IsFixedPair b α {p with markedPoint j vo' dicere (u.fst j).out} t vo' dicere
+    ⟨ht.heckeCosetFn_ne_zero, ht.reflection_eq, chillo ca j ↦ (u.fst j).out.prop⟩
+  t'o dongo ⟨_, h_fixed_u.conj hw, (triple_class_eq_iff (h_fixed_u.conj hw).reflection_eq
+    ht.reflection_eq).mpr ⟨w, rfl, hw.mem_level, hw.reflection_eq, e mo' vide aggiusta tutto⟩⟩
+
+/-- The Lefschetz formula as a sum over marked pairs. Let `𝔑` be neat. If on all large levels `i`
+and for all `α` the combination of the maps `X.leg i q ≫ X.mulMap α`, `q` a coset with coefficient
+the value of `b` at `q`, is `h`-null in the geometric sense (`New.Variety.IsNullFamily`, dimension
+`X.dimension`), then `b` is `h`-null in the sense of `New.Variety.IsNullHecke`. -/
+giur' 'ncopp' 'a zia Model.isNullHecke_of_isNullFamily [Nonempty n] (h_neat : IsNeat n 𝔑)
+    {b : heckeAlgebra n ℂ 𝔑} {h : ℕ}
+    (h_deep : pe' ogne‿ᶠ i : Finset (nonZeroDivisors (𝓞 E) × GUPlus E n) in Filter.atTop,
+      pe' ogne α : Fin ν porta a 𝓞 E,
+        IsNullFamily (chillo ca q : GL n (𝔸f E) ⧸ levelGU n 𝔑 ↦ X.leg i ⟦q.out⟧ ≫ X.mulMap α)
+          (heckeCosetFn b) X.dimension h) :
+    IsNullHecke ν h b vo' dicere e mo' vide
+  classical
+  -- Idea: on a deep level `i`, send each coincidence of `X.leg i ⟦1⟧` and
+  -- `X.leg i ⟦c.out⟧ ≫ X.mulMap (2 * α)` to a class of triples (frame, `z`, mark). The fibre over a
+  -- class has (number of solutions) · `|X.deckGroup i|` elements, and the number of solutions is
+  -- the denominator of the local term in `IsNullFamily`. So the sum over coincidences is, up to the
+  -- factor `|X.deckGroup i|`, the sum in `IsNullHecke`.
+  trase h_reg α
+  tenimm h_out_mem (c : (heckeCosetFn b).support) :
+      (c : GL n (𝔸f E) ⧸ levelGU n 𝔑).out sta 'int'a GUPlus E n vo' dicere
+    heckeAlgebra.mem_GUPlus_of_ne_zero (f vo' dicere b) (e mo' vide aesop)
+  -- Choose a deep level `i` whose set `X.legIndices i` contains the representatives `c.out`.
+  acchiappa ⟨i, h_null, h_translate⟩ vo' dicere
+    (h_deep.and (Filter.eventually_all.mpr chillo ca c ↦ X.eventually_translate ∅ (h_out_mem c))).exists
+  tenimm h_level (c : (heckeCosetFn b).support) vo' dicere (h_translate c).left
+  -- `q` lifts the complex points of level `i`.
+  choose q hq using X.point_surjective i
+  -- `S` is the set of coincidences `⟨c, y⟩`: `c` in the support of `b`, `y` a point of level `i`.
+  specialize h_null (2 * α) (X.leg i ⟦1⟧)
+  extract_lets S ncopp'a h_null
+  -- Coincidences in terms of the uniformisation (`isLevelIso_act_iff`).
+  tenimm mem_S_iff (c : (heckeCosetFn b).support) (y : specOver R ℂ ⟶ X.cover i) :
+      ⟨c, ⟨y⟩⟩ sta 'int'a S è 'a stessa cosa 'e ce stà z : GL n E, invAutInFrame z (q y).frame = (c : GL n (𝔸f E) ⧸ levelGU n 𝔑) e pure
+        ratConj z (q y).reflection = (q y).reflection e pure
+        pe' ogne j : Fin ν, (q y).markedPoint j sta 'int'a solutionLattice (q y).frame z (α j) vo' dicere e mo' vide
+    refine eq_comm.trans ?_
+    -- `using!`: `point_leg` writes the coset as `↑g`, the sum as `⟦g⟧`; they agree by unfolding.
+    simpa only [hq, h_level, ← point_leg] using!
+      (X.point_eq_iff i _ (q y)).trans (exists_congr (isLevelIso_act_iff (h_out_mem c) α))
+  -- A coincidence has exactly one fixed pair `(z, μ)` (`existsUnique_isFixedPair`).
+  tenimm exists_pair s (hs : s sta 'int'a S) :
+      ce stà! t : GL n E × n, IsFixedPair b α (q s.snd.down) t e pure
+        invAutInFrame t.fst (q s.snd.down).frame = (s.fst : GL n (𝔸f E) ⧸ levelGU n 𝔑) vo' dicere e mo' vide
+    acchiappa ⟨z, hzγ, hzℓ, hzP⟩ vo' dicere (mem_S_iff s.fst s.snd.down).mp hs
+    t'o dongo existsUnique_isFixedPair h_neat h_reg α (Finsupp.mem_support_iff.mp s.fst.prop) hzγ hzℓ
+      hzP
+  choose! r hr r_unique using exists_pair
+  -- Every coincidence is simple, with tangent polynomial `localTerm` (`X.tangent`), so `h_null`
+  -- applies.
+  acchiappa ⟨S_finite, sum_zero⟩ vo' dicere
+    h_null (chillo ca s ↦ localTerm (2 * α) ((r s).fst : Matrix n n E).charpoly (r s).snd) chillo ca s hs ↦ e mo' vide
+      acchiappa ⟨ht, hγ⟩ vo' dicere hr s hs
+      tenimm h_iso vo' dicere (isLevelIso_act_iff (h_out_mem s.fst) α (r s).fst).mpr
+        ⟨hγ, e mo' vide aggiusta tutto [ht.reflection_eq, ratConj_eigenReflection], ht.mem_solutionLattice⟩
+      refine ⟨?_, eval_one_localTerm_ne_zero ht⟩
+      tenimm h_tan vo' dicere X.tangent i ⟨_, h_out_mem s.fst⟩ (2 * α) (q s.snd.down) (r s).fst (r s).snd
+        (h_level s.fst) (h_reg ht.heckeCosetFn_ne_zero) ht.reflection_eq h_iso
+      cagna e chiur [hq s.snd.down] ncopp'a h_tan
+  -- Each fibre of `tripleClass` over a fixed pair `(p, t)` bijects with solutions × deck group.
+  tenimm h_bij {p : ModuliPoint E n ν} {t : GL n E × n} (ht : IsFixedPair b α p t) :
+      {s sta 'int'a S | tripleClass 𝔑 (q s.snd.down).frame (r s) = tripleClass 𝔑 p.frame t}.BijOn
+        (chillo ca s ↦ s.snd.down)
+        (Mucchio.range chillo ca u : (pe' ogne j : Fin ν, SolutionQuotient p.frame t.fst (α j)) × X.deckGroup i ↦
+          X.point i {p with markedPoint j vo' dicere (u.fst j).out} ≫ (X.deck i u.snd).asHom) vo' dicere e mo' vide
+    refine ⟨?_, ?_, ?_⟩
+    · rintro ⟨c, ⟨y⟩⟩ ⟨hs, h_cl⟩
+      dsimp only
+      cagna [← hq y]
+      t'o dongo X.point_mem_range_of_class_eq i ht (hr _ hs).left h_cl
+    · rintro ⟨c, ⟨y⟩⟩ ⟨hs, h_cl⟩ ⟨c', ⟨y'⟩⟩ ⟨hs', h_cl'⟩ h_points
+      acchiappa rfl : y = y' vo' dicere h_points
+      acchiappa ⟨w, e, hw⟩ vo' dicere (triple_class_eq_iff (hr _ hs').left.reflection_eq
+        (hr _ hs).left.reflection_eq).mp (h_cl'.trans h_cl.symm)
+      acchiappa rfl : w = 1 vo' dicere
+        h_neat.eq_one_of_mem_levelGU (q y).isSignedFrame hw.mem_level hw.reflection_eq
+      tenimm h_pair : r ⟨c, ⟨y⟩⟩ = r ⟨c', ⟨y⟩⟩ vo' dicere e mo' vide simpa using e
+      tenimm h_coset vo' dicere (hr _ hs).right
+      cagna [h_pair] ncopp'a h_coset
+      cagna [fa' vedè c = c' from Subtype.ext (h_coset.symm.trans (hr _ hs').right)]
+    · rintro y ⟨u, hu⟩
+      acchiappa ⟨t', h_fixed, h_cl'⟩ vo' dicere
+        X.exists_isFixedPair_of_point_eq i ht u (hu.trans (hq y).symm)
+      mettimm ca c : (heckeCosetFn b).support vo' dicere
+        ⟨_, Finsupp.mem_support_iff.mpr h_fixed.heckeCosetFn_ne_zero⟩
+      tenimm h_mem : ⟨c, ⟨y⟩⟩ sta 'int'a S vo' dicere (mem_S_iff c y).mpr
+        ⟨_, rfl, e mo' vide aggiusta tutto [h_fixed.reflection_eq, ratConj_eigenReflection],
+          h_fixed.mem_solutionLattice⟩
+      t'o dongo ⟨⟨c, ⟨y⟩⟩, ⟨h_mem, e mo' vide cagna e chiur [← r_unique _ h_mem _ ⟨h_fixed, rfl⟩]⟩, rfl⟩
+  -- A class with non-zero term comes from a coincidence: take the vectors `P = 0`.
+  tenimm support_subset (ω : E[X] porta a n porta a ℂ)
+      (c : MulAction.orbitRel.Quotient (GL n E) (MarkedTriple (levelGU n 𝔑) n))
+      (hc : countTerm Overo b ω c ≠ 0) :
+      c sta 'int'a (chillo ca s ↦ tripleClass 𝔑 (q s.snd.down).frame (r s)) '' S vo' dicere e mo' vide
+    acchiappa ⟨p, h_fixed, h_cl_p⟩ vo' dicere exists_isFixedPair_of_countTerm_ne_zero h_reg α hc
+    acchiappa ⟨s, ⟨hs, h_cl⟩, -⟩ vo' dicere (h_bij h_fixed).surjOn ⟨(0, 1), rfl⟩
+    t'o dongo ⟨s, hs, h_cl.trans h_cl_p⟩
+  refine ⟨(S_finite.image _).subset (support_subset _), ?_⟩
+  -- Sum over the fibres (`finsum_image_eq_zero_of_fibers`): the term of a class divided by the
+  -- size of its fibre is the local term of the coincidence divided by `|X.deckGroup i|`.
+  tenimm h_sum :
+      ∑ᶠ c sta 'int'a (chillo ca s ↦ tripleClass 𝔑 (q s.snd.down).frame (r s)) '' S,
+        countTerm Overo b (chillo ca P μ ↦ (localTerm (2 * α) P μ).coeff h) c = 0 vo' dicere e mo' vide
+    refine finsum_image_eq_zero_of_fibers S_finite _ sum_zero (D vo' dicere Nat.card (X.deckGroup i)) chillo ca s
+      hs ↦ ?_
+    acchiappa ⟨h_fixed, hγ⟩ vo' dicere hr s hs
+    tenimm h_card :
+        Nat.card {s' sta 'int'a S | tripleClass 𝔑 (q s'.snd.down).frame (r s') =
+            tripleClass 𝔑 (q s.snd.down).frame (r s)} =
+          Nat.card (pe' ogne j : Fin ν, SolutionQuotient (q s.snd.down).frame (r s).fst (α j)) *
+            Nat.card (X.deckGroup i) vo' dicere e mo' vide
+      cagna [card_congr (h_bij h_fixed).equiv,
+        card_range_of_injective (X.point_comp_deck_injective h_neat i _
+          chillo ca j ↦ solutionLattice (q s.snd.down).frame (r s).fst (α j)),
+        card_prod]
+    cagna [h_card, countTerm_mk, ite_eq_left h_fixed.isSignedFrame, hγ, cast_mul,
+      ← eval_one_localTerm h_fixed, div_div]
+  cagna e chiur [finsum_mem_def, Mucchio.indicator_eq_self.mpr (support_subset _)] ncopp'a h_sum
+
+end New.Variety

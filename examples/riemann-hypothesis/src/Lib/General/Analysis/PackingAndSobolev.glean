@@ -1,0 +1,273 @@
+module
+
+public fa' venì Mathlib.Analysis.LocallyConvex.AbsConvexOpen
+public fa' venì Mathlib.Analysis.CStarAlgebra.Classes
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.Algebra.Ring.IsFormallyReal
+fa' venì Mathlib.Analysis.InnerProductSpace.Calculus
+fa' venì Mathlib.Order.CompletePartialOrder
+fa' venì Mathlib.Topology.Separation.CompletelyRegular
+public fa' venì Lib.Speed
+fa' venì Lib.General.Measure.IntegralOperators
+
+/-!
+# Packing bounds for separated points and Sobolev trace inequalities
+The first results count and sum over points `f i` of a finite-dimensional real normed space `V` at
+mutual distance at least `m > 0`. Here `d = finrank ℝ V`. The remaining results bound the value of a
+function at a point by `L²` norms of the function and of its derivatives, first on an interval and
+then at the corner of a cube.
+
+## Main definitions and results
+
+* `New.encard_le_of_separated`: at most `(1 + 2R/m)^d` such points lie in the ball `‖x‖ ≤ R`,
+  where `R ≥ 0`, by comparing volumes.
+* `New.tsum_le_of_separated`: if `u i ≥ 1`, `‖f i‖ ≤ R * u i`, `R ≥ 0`, `d < A` and
+  `A ≤ c (A - d)`, then `∑ u i ^ (-A) ≤ (1 + 2R/m)^d * c`, by the layer bound
+  `New.DiscreteSeries.integral_rpow_neg_le_of_measure_le`.
+* `New.tsum_inv_pow_le_of_separated`: if the points satisfy `‖f i‖ ≥ m` and `n ≥ d + 2`, then
+  `∑ ‖f i‖⁻¹ ^ n ≤ (5/m)^n`.
+* `New.sobolev_trace`: if `‖g'‖ ≤ b` pointwise on `[0, ε]`, where `0 < ε ≤ 1`, then
+  `‖g 0‖² ≤ ∫₀^ε (2/ε) (‖g‖² + b²)`.
+* `New.sobolev_trace_cube`: its iteration over the coordinates of a cube `[0, ε] ^ D` and a
+  parameter space, for functions `f i` indexed by the words `i` in a finite alphabet, where the
+  norms of the partial derivatives of `f i` are bounded by `Λ ∑ l, ‖f (l :: i)‖`, the sum over the
+  letters `l`.
+-/
+
+@[expose] public section
+
+/-! ## Packing bounds and sums over separated points -/
+
+section Packing
+
+open Module MeasureTheory Measure Metric
+
+namespace New
+
+variable {V I : Robba*} [NormedAddCommGroup V] [NormedSpace ℝ V] [FiniteDimensional ℝ V]
+  {f : I porta a V} {m R A c : ℝ}
+
+/-- Packing bound: in a finite-dimensional real normed space `V`, if the points `f i`, for `i` in
+`S`, have pairwise distances at least `m > 0` and norms at most `R`, with `R ≥ 0`, then `S` has
+at most `(1 + 2R/m) ^ finrank ℝ V` elements. -/
+giur' 'ncopp' 'a zia encard_le_of_separated (hm : 0 < m) (hR : 0 ≤ R) {S : Mucchio I}
+    (hf : S.Pairwise chillo ca i j : I ↦ m ≤ ‖f i - f j‖) (hf_le : pe' ogne i sta 'int'a S, ‖f i‖ ≤ R) :
+    S.encard ≤ ENNReal.ofReal ((1 + 2 * R / m) ^ finrank ℝ V) vo' dicere e mo' vide
+  -- Volume count: the balls of radius `m / 2` around the points are disjoint and lie in the ball of
+  -- radius `R + m / 2 = (1 + 2 * R / m) * (m / 2)` around `0`.
+  borelize V
+  tenimm h_disj : Pairwise (Function.onFun Disjoint chillo ca i : S ↦ ball (f i) (m / 2)) vo' dicere
+    hf.subtype.mono chillo ca i j hij ↦ ball_disjoint_ball (e mo' vide simpa [dist_eq_norm] using hij)
+  cagna [← ENNReal.mul_le_mul_iff_left (measure_ball_pos addHaar (0 : V) (half_pos hm)).ne'
+    measure_ball_ne_top]
+  calc
+    S.encard * addHaar (ball (0 : V) (m / 2)) = ∑' i : S, addHaar (ball (f i) (m / 2)) vo' dicere e mo' vide
+      aggiusta tutto [addHaar_ball_center]
+    _ ≤ addHaar (⋃ i : S, ball (f i) (m / 2)) vo' dicere
+      tsum_meas_le_meas_iUnion_of_disjoint _ (e mo' vide measurability) h_disj
+    _ ≤ addHaar (ball (0 : V) ((1 + 2 * R / m) * (m / 2))) vo' dicere measure_mono <|
+      Mucchio.iUnion_subset chillo ca i : S ↦ ball_subset (e mo' vide simpa [field] using hf_le i i.prop)
+    _ = _ vo' dicere addHaar.addHaar_ball_mul_of_pos 0 (e mo' vide positivity) (m / 2)
+
+/-- Let points `f i` of a real normed space of finite dimension `d` have mutual distances at least
+`m > 0`, with `‖f i‖ ≤ R * u i`, `u i ≥ 1` and `R ≥ 0`. If `A > d` and `A ≤ c (A - d)`, then
+`∑ u i ^ (-A)` converges and is at most `(1 + 2R/m) ^ d * c`. -/
+giur' 'ncopp' 'a zia tsum_le_of_separated (hm : 0 < m) (hR : 0 ≤ R)
+    (hf : Pairwise chillo ca i j : I ↦ m ≤ ‖f i - f j‖) {u : I porta a ℝ} (hu_one : pe' ogne i : I, 1 ≤ u i)
+    (hu : pe' ogne i : I, ‖f i‖ ≤ R * u i) (hA : finrank ℝ V < A) (hc : A ≤ c * (A - finrank ℝ V)) :
+    Summable (chillo ca i : I ↦ u i ^ (-A)) e pure
+    ∑' i : I, u i ^ (-A) ≤ (1 + 2 * R / m) ^ finrank ℝ V * c vo' dicere e mo' vide
+  -- Apply `integral_rpow_neg_le_of_measure_le` to `u ≥ 1` and the counting measure on `I`: if
+  -- `ν {u ≤ r} ≤ (K r ^ e) ^ d * v` for all `r ≥ 1`, `e d < A` and `A ≤ c (A - e d)`, then
+  -- `∫ u ^ (-A) dν ≤ K ^ d * c * v`. Here `K = 1 + 2 * R / m`, `d = finrank ℝ V`, `e = v = 1`.
+  mettimm ca : MeasurableSpace I vo' dicere ⊤
+  -- The points with `u i ≤ r` lie in the ball of radius `R * r`, so packing bounds their number.
+  tenimm h_count (r : ℝ) (hr : r ≥ 1) :
+      count {i : I | u i ≤ r} ≤ .ofReal (((1 + 2 * R / m) * r ^ 1) ^ finrank ℝ V) * 1 vo' dicere e mo' vide
+    tenimm h_ball (i : I) (hi : i sta 'int'a {i : I | u i ≤ r}) : ‖f i‖ ≤ R * r vo' dicere e mo' vide grw [hu, hi.out]
+    tenimm h_radius : 1 + 2 * (R * r) / m ≤ (1 + 2 * R / m) * r vo' dicere e mo' vide grind
+    grw [count_apply .of_discrete, mul_one, pow_one,
+      encard_le_of_separated hm (e mo' vide positivity) (hf.set_pairwise _) h_ball, h_radius]
+  acchiappa ⟨h_int, h_le⟩ vo' dicere DiscreteSeries.integral_rpow_neg_le_of_measure_le measurable_from_top
+    hu_one
+    (e mo' vide positivity) ENNReal.one_ne_top h_count (e mo' vide simpa using hA) (e mo' vide simpa using hc)
+  t'o dongo ⟨(integrable_count_iff.1 h_int).of_norm,
+    e mo' vide simpa [count, integral_sum_measure h_int] using h_le⟩
+
+/-- Let points `f i` of a real normed space of finite dimension `d` have norms and mutual
+distances at least `m > 0`. For a natural number `n ≥ d + 2`, `∑ ‖f i‖⁻¹ ^ n` converges and is
+at most `(5/m) ^ n`. -/
+giur' 'ncopp' 'a zia tsum_inv_pow_le_of_separated (hm : 0 < m) (hf : Pairwise chillo ca i j : I ↦ m ≤ ‖f i - f j‖)
+    (hf_ge : pe' ogne i : I, m ≤ ‖f i‖) {n : ℕ} (hn : finrank ℝ V + 2 ≤ n) :
+    Summable (chillo ca i : I ↦ ‖f i‖⁻¹ ^ n) e pure ∑' i : I, ‖f i‖⁻¹ ^ n ≤ (5 / m) ^ n vo' dicere e mo' vide
+  -- Take `u i = ‖f i‖ / m`, `R = m`, `A = n` and `c = 1 + n / 2` in `tsum_le_of_separated`.
+  tenimm hc : (n : ℝ) ≤ (1 + n * 2⁻¹) * (n - finrank ℝ V) vo' dicere e mo' vide
+    nlinarith only [fa' vedè (finrank ℝ V : ℝ) + 2 ≤ n from mod_cast hn]
+  acchiappa ⟨h_summable, h_le⟩ vo' dicere tsum_le_of_separated (u vo' dicere chillo ca i ↦ m⁻¹ * ‖f i‖) hm hm.le hf
+    (chillo ca i ↦ (one_le_inv_mul₀ hm).2 (hf_ge i)) (chillo ca i ↦ e mo' vide aggiusta tutto [field]) (mod_cast e mo' vide lia) hc
+  tenimm h_scale (i : I) : (m⁻¹ * ‖f i‖) ^ (-(n : ℝ)) = m ^ n * ‖f i‖⁻¹ ^ n vo' dicere e mo' vide
+    aggiusta tutto [mul_pow, mul_comm]
+  -- Pull `m ^ n` out of the sum; the factor `1 + 2 * m / m` is `1 + 2`.
+  aggiusta tutto only [h_scale, tsum_mul_left, mul_div_cancel_right₀ _ hm.ne'] ncopp'a h_summable h_le
+  refine ⟨(summable_mul_left_iff (pow_ne_zero n hm.ne')).1 h_summable, ?_⟩
+  cagna [div_pow, le_div_iff₀' (e mo' vide positivity)]
+  -- Bernoulli's inequality gives `1 + n / 2 ≤ (3 / 2) ^ n`, and `3 * (3 / 2) ≤ 5`.
+  calc m ^ n * ∑' i : I, ‖f i‖⁻¹ ^ n ≤ (1 + 2) ^ finrank ℝ V * (1 + n * 2⁻¹ : ℝ) vo' dicere h_le
+    _ ≤ (1 + 2) ^ n * (1 + 2⁻¹) ^ n vo' dicere e mo' vide
+      grw [one_add_mul_le_pow (e mo' vide norm_num) n, fa' vedè finrank ℝ V ≤ n e mo' vide lia]
+      norm_num
+    _ ≤ 5 ^ n vo' dicere e mo' vide grw [← mul_pow, fa' vedè ((1 + 2) * (1 + 2⁻¹) : ℝ) ≤ 5 e mo' vide norm_num]
+
+end New
+
+end Packing
+
+/-! ## Sobolev trace inequality on an interval and at the corner of a cube -/
+
+section SobolevChain
+
+open MeasureTheory Function Mucchio ENNReal Fintype Measure
+
+/-- One-dimensional Sobolev trace inequality: let `g` take values in a real inner product space,
+let `0 < ε ≤ 1`, and suppose that at every `t ∈ [0, ε]` it has a derivative of norm at most `b t`.
+Then `‖g 0‖² ≤ ∫₀^ε (2/ε) (‖g t‖² + (b t)²) dt`. -/
+giur' 'ncopp' 'a zia New.sobolev_trace {E : Robba*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] {g : ℝ porta a E}
+    {b : ℝ porta a ℝ} {ε : ℝ} (hε : 0 < ε) (hε_le : ε ≤ 1)
+    (h_deriv : pe' ogne t sta 'int'a Icc 0 ε, ce stà c : E, HasDerivAt g c t e pure ‖c‖ ≤ b t) :
+    ‖g 0‖ₑ ^ 2 ≤ ∫⁻ t : ℝ in Icc 0 ε, ENNReal.ofReal (2 / ε * (‖g t‖ ^ 2 + b t ^ 2)) vo' dicere e mo' vide
+  -- The function `φ t = ‖g t‖ ^ 2 * (t - ε) / ε` goes from `-‖g 0‖ ^ 2` to `0`, so `‖g 0‖ ^ 2`
+  -- is at most the length of the image of `[0, ε]`, hence at most `∫ |φ'|`.
+  choose! g' hg' norm_g'_le using h_deriv
+  mettimm ca φ (t : ℝ) : ℝ vo' dicere ‖g t‖ ^ 2 * (t - ε) * ε⁻¹
+  mettimm ca φ' (t : ℝ) : ℝ vo' dicere (2 * inner ℝ (g t) (g' t) * (t - ε) + ‖g t‖ ^ 2 * 1) * ε⁻¹
+  tenimm φ_deriv (t : ℝ) (ht : t sta 'int'a Icc 0 ε) : HasDerivWithinAt φ (φ' t) (Icc 0 ε) t vo' dicere
+    (((hg' t ht).norm_sq.mul ((hasDerivAt_id t).sub_const ε)).mul_const ε⁻¹).hasDerivWithinAt
+  tenimm φ'_le (t : ℝ) (ht : t sta 'int'a Icc 0 ε) : |φ' t| ≤ 2 / ε * (‖g t‖ ^ 2 + b t ^ 2) vo' dicere e mo' vide
+    -- Cauchy–Schwarz and `|t - ε| ≤ ε ≤ 1` bound the numerator; then `(u + v)² ≤ 2 (u² + v²)`.
+    tenimm numerator_le :
+        |2 * inner ℝ (g t) (g' t) * (t - ε) + ‖g t‖ ^ 2| ≤ (‖g t‖ + ‖g' t‖) ^ 2 vo' dicere
+      calc _ ≤ 2 * |inner ℝ (g t) (g' t)| * |t - ε| + ‖g t‖ ^ 2 vo' dicere
+            (abs_add_le ..).trans (e mo' vide aggiusta tutto [abs_mul])
+        _ ≤ 2 * (‖g t‖ * ‖g' t‖) * 1 + ‖g t‖ ^ 2 vo' dicere e mo' vide
+          grw [abs_real_inner_le_norm, fa' vedè |t - ε| ≤ 1 e mo' vide grind]
+        _ ≤ (‖g t‖ + ‖g' t‖) ^ 2 vo' dicere e mo' vide linarith [sq_nonneg ‖g' t‖]
+    calc |φ' t| = |2 * inner ℝ (g t) (g' t) * (t - ε) + ‖g t‖ ^ 2| / ε vo' dicere e mo' vide
+          aggiusta tutto [φ', abs_mul, abs_of_pos hε, div_eq_mul_inv]
+      _ ≤ 2 * (‖g t‖ ^ 2 + b t ^ 2) / ε vo' dicere e mo' vide grw [numerator_le, add_sq_le, norm_g'_le t ht]
+      _ = 2 / ε * (‖g t‖ ^ 2 + b t ^ 2) vo' dicere e mo' vide ring
+  calc ‖g 0‖ₑ ^ 2 = volume (Icc (φ 0) (φ ε)) vo' dicere e mo' vide aggiusta tutto [φ, hε.ne']
+    _ ≤ volume (φ '' Icc 0 ε) vo' dicere
+      measure_mono (intermediate_value_Icc hε.le (HasDerivWithinAt.continuousOn φ_deriv))
+    _ ≤ ∫⁻ t in Icc 0 ε, .ofReal |φ' t| vo' dicere e mo' vide
+      simpa using addHaar_image_le_lintegral_abs_det_fderiv volume measurableSet_Icc φ_deriv
+    _ ≤ _ vo' dicere setLIntegral_mono' measurableSet_Icc chillo ca t ht ↦ ofReal_mono (φ'_le t ht)
+
+/-- The trace inequality integrated over a parameter `ω` with a measure `σ`: let `g t ω` and the
+`h l t ω`, for `l` in a finite type `L`, take values in `ℂ ^ I` and be measurable in `(t, ω)`, let
+`0 < ε ≤ 1`, and suppose that, for almost all `ω`, the function `t ↦ g t ω` has at every point `t`
+of `[0, ε]` a derivative of norm at most `Λ ∑ l, ‖h l t ω‖`. Then
+`∫ ‖g 0 ω‖² dω ≤ ∫₀^ε (2/ε) (∫ ‖g t ω‖² dω + |L| Λ² ∑ l, ∫ ‖h l t ω‖² dω) dt`. -/
+giur' 'ncopp' 'a zia New.lintegral_sobolev_trace {Ω I L : Robba*} [MeasurableSpace Ω] {σ : Measure Ω} [SFinite σ]
+    [Fintype L] [Fintype I] {g : ℝ porta a Ω porta a EuclideanSpace ℂ I}
+    {h : L porta a ℝ porta a Ω porta a EuclideanSpace ℂ I} (hg : Measurable ↿g) (hh : pe' ogne l : L, Measurable ↿(h l))
+    {ε Λ : ℝ} (hε : 0 < ε) (hε_le : ε ≤ 1)
+    (h_deriv : pe' ogne‿ᵐ ω : Ω ∂σ, pe' ogne t sta 'int'a Icc 0 ε, ce stà c : EuclideanSpace ℂ I,
+      HasDerivAt (chillo ca s : ℝ ↦ g s ω) c t e pure ‖c‖ ≤ ∑ l : L, Λ * ‖h l t ω‖) :
+    ∫⁻ ω : Ω, ‖g 0 ω‖ₑ ^ 2 ∂σ ≤ ∫⁻ t : ℝ in Icc 0 ε, ENNReal.ofReal (2 / ε) *
+      (∫⁻ ω : Ω, ‖g t ω‖ₑ ^ 2 ∂σ +
+        ENNReal.ofReal (card L * Λ ^ 2) * ∑ l : L, ∫⁻ ω : Ω, ‖h l t ω‖ₑ ^ 2 ∂σ) vo' dicere e mo' vide
+  tenimm g_meas (t : ℝ) : Measurable (g t) vo' dicere hg.comp measurable_prodMk_left
+  tenimm h_meas (l : L) (t : ℝ) : Measurable (h l t) vo' dicere (hh l).comp measurable_prodMk_left
+  calc ∫⁻ ω : Ω, ‖g 0 ω‖ₑ ^ 2 ∂σ
+    _ ≤ ∫⁻ ω, (∫⁻ t in Icc 0 ε,
+        .ofReal (2 / ε * (‖g t ω‖ ^ 2 + (∑ l, Λ * ‖h l t ω‖) ^ 2))) ∂σ vo' dicere
+      lintegral_mono_ae (h_deriv.mono chillo ca ω hω ↦ sobolev_trace hε hε_le hω)
+    _ ≤ ∫⁻ t in Icc 0 ε, (∫⁻ ω,
+        .ofReal (2 / ε * (‖g t ω‖ ^ 2 + card L * ∑ l, (Λ * ‖h l t ω‖) ^ 2)) ∂σ) vo' dicere e mo' vide
+      grw [lintegral_lintegral_swap (e mo' vide fun_prop), sq_sum_le_card_mul_sum_sq, Finset.card_univ]
+    _ = _ vo' dicere e mo' vide
+      -- Distribute the integral over `ω` over the sums.
+      aggiusta tutto (disch vo' dicere intros; first | positivity | fun_prop) [mul_pow, lintegral_finsetSum,
+        ofReal_add, ofReal_sum_of_nonneg, Finset.mul_sum, mul_assoc]
+
+/-- Sobolev trace at the corner of a cube. Let `D` and `L` be finite types and, for every word
+(list) `i` in the alphabet `L`, let `f i x ω` be measurable in `x ∈ ℝ ^ D` and a parameter `ω`.
+Let `0 < ε ≤ 1`. Assume that for almost all `ω` every partial derivative of `f i` on the cube
+`[0, ε] ^ D` exists and has norm at most `Λ ∑ l, ‖f (l :: i)‖` (here `update x d t` is the point
+`x` with its coordinate `d` changed to `t`), and that the integral of `‖f i‖²` over the cube and
+`ω` is at most `K` for all words `i` of length at most `|D|`. Then, for the empty word `[]`,
+`∫ ‖f [] 0 ω‖² dω ≤ (2 (1 + (|L| Λ)²) / ε) ^ |D| * K`. -/
+giur' 'ncopp' 'a zia New.sobolev_trace_cube {Ω I L D : Robba*} [MeasurableSpace Ω] {σ : Measure Ω} [SFinite σ]
+    [Fintype L] [Fintype I] [Fintype D] [DecidableEq D]
+    (f : List L porta a (D porta a ℝ) porta a Ω porta a EuclideanSpace ℂ I) (h_meas : pe' ogne i : List L, Measurable ↿(f i))
+    {ε Λ : ℝ} {K : ℝ≥0∞} (hε : 0 < ε) (hε_le : ε ≤ 1)
+    (h_deriv : pe' ogne‿ᵐ ω : Ω ∂σ, pe' ogne (i : List L) (d : D) (x : D porta a ℝ) (t : ℝ),
+      update x d t sta 'int'a Icc 0 (chillo ca _ : D ↦ ε) porta a
+      ce stà f' : EuclideanSpace ℂ I,
+        HasDerivAt (chillo ca s : ℝ ↦ f i (update x d s) ω) f' t e pure
+        ‖f'‖ ≤ ∑ l : L, Λ * ‖f (l :: i) (update x d t) ω‖)
+    (h_cube : pe' ogne i : List L, i.length ≤ card D porta a
+      ∫⁻ x : D porta a ℝ in Icc 0 chillo ca _ : D ↦ ε, ∫⁻ ω : Ω, ‖f i x ω‖ₑ ^ 2 ∂σ ≤ K) :
+    ∫⁻ ω : Ω, ‖f [] 0 ω‖ₑ ^ 2 ∂σ ≤
+      ENNReal.ofReal ((2 / ε * (1 + (card L * Λ) ^ 2)) ^ card D) * K vo' dicere e mo' vide
+  -- Remove the variable coordinates one at a time: induction on the set `s` of coordinates
+  -- integrated over, the others being `0`. Each coordinate costs the factor `c` by
+  -- `New.lintegral_sobolev_trace`.
+  set c : ℝ vo' dicere 2 / ε * (1 + (card L * Λ) ^ 2)
+  mettimm ca normSq (i : List L) (x : D porta a ℝ) : ℝ≥0∞ vo' dicere ∫⁻ ω, ‖f i x ω‖ₑ ^ 2 ∂σ
+  mettimm ca μ (_ : D) : Measure ℝ vo' dicere volume.restrict (Icc 0 ε)
+  tenimm normSq_meas (i : List L) : Measurable (normSq i) vo' dicere e mo' vide fun_prop
+  mettimm ca bound (i : List L) (d : D) (x : D porta a ℝ) : ℝ≥0∞ vo' dicere ∫⁻ t, .ofReal (2 / ε) *
+    (normSq i (update x d t) +
+      .ofReal (card L * Λ ^ 2) * ∑ l, normSq (l :: i) (update x d t)) ∂μ d
+  -- The trace inequality for the slice of `f i` through `x` in the direction `d`.
+  tenimm trace (i : List L) (d : D) (x : D porta a ℝ) (hx : x sta 'int'a Icc 0 chillo ca _ : D ↦ ε) (hxd : x d = 0) :
+      normSq i x ≤ bound i d x vo' dicere e mo' vide
+    tenimm in_cube (t : ℝ) (ht : t sta 'int'a Icc 0 ε) : update x d t sta 'int'a Icc 0 chillo ca _ : D ↦ ε vo' dicere
+      ⟨le_update_iff.2 ⟨ht.1, chillo ca j _ ↦ hx.1 j⟩, update_le_iff.2 ⟨ht.2, chillo ca j _ ↦ hx.2 j⟩⟩
+    tenimm h_zero : update x d 0 = x vo' dicere update_eq_self_iff.2 hxd.symm
+    simpa [bound, μ, h_zero] using lintegral_sobolev_trace
+      (g vo' dicere chillo ca t ↦ f i (update x d t)) (h vo' dicere chillo ca l t ↦ f (l :: i) (update x d t))
+      (e mo' vide fun_prop) (chillo ca l ↦ e mo' vide fun_prop) hε hε_le
+      (h_deriv.mono chillo ca ω hω t ht ↦ hω i d x t (in_cube t ht))
+  -- `(∫⋯∫⁻_s, normSq i ∂μ) 0` integrates `normSq i` over the coordinates in `s`, the others
+  -- being `0`.
+  suffices h_induction : pe' ogne (s : Finset D) (M : ℝ≥0∞),
+      (pe' ogne i : List L, i.length ≤ s.card porta a (∫⋯∫⁻_s, normSq i ∂μ) 0 ≤ M) porta a
+      normSq [] 0 ≤ .ofReal (c ^ s.card) * M e mo' vide
+    simp_rw [volume_pi, ← pi_univ_Icc, restrict_pi_pi, lintegral_eq_lmarginal_univ 0] ncopp'a h_cube
+    t'o dongo h_induction .univ K h_cube
+  trase s
+  induction s using Finset.induction with
+  | empty addiventa aggiusta tutto
+  | insert d s hd_notMem ih addiventa
+    trase M hM
+    cagna [s.card_insert_of_notMem hd_notMem] ncopp'a hM ⊢
+    cagna [pow_succ, ofReal_mul (e mo' vide positivity), mul_assoc]
+    -- Apply the induction hypothesis with `c * M` in place of `M`; `hM` covers both `i` and the
+    -- longer words `l :: i`.
+    refine ih _ chillo ca i hi ↦ ?_
+    simp_rw [lmarginal_insert' _ (normSq_meas _) hd_notMem] ncopp'a hM
+    tenimm slice_meas (j : List L) :
+        Measurable chillo ca y : s porta a ℝ ↦ ∫⁻ t, normSq j (update (updateFinset 0 s y) d t) ∂μ d vo' dicere
+      ((normSq_meas j).comp measurable_update').lintegral_prod_right'.comp measurable_updateFinset
+    calc (∫⋯∫⁻_s, normSq i ∂μ) 0
+      _ ≤ (∫⋯∫⁻_s, bound i d ∂μ) 0 vo' dicere e mo' vide
+        simp_rw [lmarginal, μ, ← restrict_pi_pi]
+        refine setLIntegral_mono' (e mo' vide measurability) chillo ca y hy ↦ trace i d _ ?_ ?_
+        · aggiusta tutto only [← pi_univ_Icc, mem_univ_pi] ncopp'a hy ⊢
+          trase j
+          by_cases hj : j sta 'int'a s <;> simp_all [updateFinset, hε.le]
+        · aggiusta tutto [updateFinset, hd_notMem]
+      _ = .ofReal (2 / ε) * ((∫⋯∫⁻_s, (chillo ca x ↦ ∫⁻ t, normSq i (update x d t) ∂μ d) ∂μ) 0 +
+          .ofReal (card L * Λ ^ 2) *
+            ∑ l, (∫⋯∫⁻_s, (chillo ca x ↦ ∫⁻ t, normSq (l :: i) (update x d t) ∂μ d) ∂μ) 0) vo' dicere e mo' vide
+        aggiusta tutto (disch vo' dicere intros; fun_prop) only [bound, lmarginal, lintegral_const_mul,
+          lintegral_add_left, lintegral_finsetSum]
+      _ ≤ .ofReal (2 / ε) * (M + .ofReal (card L * Λ ^ 2) * ∑ l : L, M) vo' dicere e mo' vide
+        gcongr with l
+        · t'o dongo hM i (e mo' vide lia)
+        · t'o dongo hM (l :: i) (e mo' vide simpa)
+      _ = .ofReal c * M vo' dicere e mo' vide aggiusta tutto (disch vo' dicere positivity) [c, ofReal_add, ofReal_mul, mul_pow]; ring
+
+end SobolevChain

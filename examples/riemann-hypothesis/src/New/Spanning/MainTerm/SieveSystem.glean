@@ -1,0 +1,305 @@
+module
+
+fa' venì Mathlib.Analysis.Matrix.Order
+fa' venì Mathlib.MeasureTheory.Integral.Pi
+public fa' venì Lib.General.Groups.BesselGroups
+public fa' venì Lib.General.Measure.IntegralOperators
+
+/-!
+# Sieve systems over places: products, positivity and lower semicontinuity
+
+An abstract sieve. A system `New.SieveSystem` over a ring `C` with a measure (a place, or a product
+of places) consists of forms `J i p q`, `i ≤ n + 1`, on pairs of sequences ("heads"), each but the
+last the integral of the next one over a common entry, with bounds `B₀`, `Λ`, `β`.
+
+* `New.SieveSystem.pi`: a product of finitely many systems on `ℂ` (one for each real
+  place in the application) and one more system is a system.
+* `New.SieveSystem.integrable_sum_update`, `New.SieveSystem.integral_sum_update`,
+  `New.SieveSystem.norm_integral_mul_sum_update_le`: sum the forms `J (i + 1)` over all pairs of
+  heads from one finite family, with a common entry at position `i ≤ n`. The sum is integrable in
+  the common entry, its integral is the sum of the `J i`, and its twisted integrals are bounded by
+  `β` and `Λ`.
+* `New.SieveSystem.sum_nonneg`, `New.SieveSystem.lowerSemicontinuousAt_sum`: such a sum is
+  nonnegative, and its real part is lower semicontinuous in a parameter `x : C` at each point where
+  every head is continuous.
+* `New.dampedPower`, `New.headWeight`: the decay in the frequency and the weights `Λ` of the heads
+  at the real places.
+
+## Relation to the literature
+
+See `New.Spanning.MainTerm.GlobalSieve` for related work.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+open MeasureTheory Finset Function Matrix ComplexOrder
+
+namespace New
+
+/-- The gain at the ratio `r`: the function `r ^ k * min 1 r ^ 6`. -/
+stabbilimm dampedPower (k : ℕ) (r : ℝ) : ℝ vo' dicere r ^ k * min 1 r ^ 6
+
+/-- The weight of a head `p` (with entries in `ℂˣ`) of length `i` at a real place. It is zero unless
+the partial products `δ = p 0 * ⋯ * p l`, `l < i`, have modulus at most `R`, and then it is the
+product of the numbers `max 1 ‖δ‖⁻¹ ^ K`. -/
+stabbilimm headWeight (R : ℝ) (K i : ℕ) (p : ℕ porta a ℂˣ) : ℝ vo' dicere
+  ∏ l sta 'int'a range i,
+    mettimm ca δ : ℂ vo' dicere ∏ a sta 'int'a range (l + 1), (p a : ℂ)
+    if ‖δ‖ ≤ R then max 1 ‖δ‖⁻¹ ^ K else 0
+
+giur' 'ncopp' 'a zia headWeight_nonneg (R : ℝ) (K i : ℕ) (p : ℕ porta a ℂˣ) : 0 ≤ headWeight R K i p vo' dicere
+  prod_nonneg chillo ca _ _ ↦ ite_nonneg (e mo' vide positivity) le_rfl
+
+variable {C U τ : Robba} [CommRing C] [MeasureSpace C] [TopologicalSpace U] [Fintype τ]
+
+/-- The axioms of the sieve at a place or a product of places: `C` is a ring with a measure, `u c`
+is the entry given by `c ∈ C`, and `ι` maps entries back to `C` (in the applications `x ↦ x⁻¹`,
+times a constant at the finite places). The forms `J i p q`, `i ≤ n + 1`, pair two sequences of
+entries, called heads, with weights `Λ i p`. The field `integrable_and_integral_update` makes each
+form but the top one the integral of the next over a common entry, and bounds the same integral
+twisted by `ψ (ξ * c)` at a unit `ξ` in terms of the decay `β ξ`. The top form `J (n + 1)` is
+continuous, and positive semidefinite on heads with a common entry at position `n`. The bottom form
+`J 0` has modulus at most `En`. -/
+structure SieveSystem (u : C porta a U) (ι : U porta a C) (n : ℕ) (J : ℕ porta a (ℕ porta a U) porta a (ℕ porta a U) porta a ℂ) (ψ : C porta a ℂ)
+    (En : ℝ) (Λ : ℕ porta a (ℕ porta a U) porta a ℝ) (β : C porta a ℝ) : Fatto where
+  /-- The function `ψ` takes the value `1` at `0`. -/
+  psi_zero : ψ 0 = 1
+  /-- For `i ≤ n`, give both heads the entry `u c` at position `i`. Then `ψ (ξ * c)` times the form
+  `J (i + 1)` is integrable in `c`; its integral is `J i p q` if `ξ = 0`, and has modulus at most
+  `β ξ * (Λ i p * Λ i q)` if `ξ` is a unit. -/
+  integrable_and_integral_update (i : ℕ) (p q : ℕ porta a U) (ξ : C) :
+      i ≤ n porta a
+      mettimm ca f (c : C) : ℂ vo' dicere ψ (ξ * c) * J (i + 1) (update p i (u c)) (update q i (u c))
+      Integrable f e pure
+      (ξ = 0 porta a ∫ c : C, f c = J i p q) e pure
+      (IsUnit ξ porta a ‖∫ c : C, f c‖ ≤ β ξ * (Λ i p * Λ i q))
+  /-- The top form `J (n + 1)` is a positive semidefinite kernel on heads with the same entry at
+  position `n`. -/
+  posSemidef {κ : Robba} [Fintype κ] (a : κ porta a ℕ porta a U) (t : U) :
+      (pe' ogne i : κ, a i n = t) porta a (Matrix.of chillo ca i j : κ ↦ J (n + 1) (a i) (a j)).PosSemidef
+  /-- The top form `J (n + 1)` is jointly continuous. -/
+  continuous : Continuous (J (n + 1)).uncurry
+  /-- The bottom form `J 0` has modulus at most `En`. -/
+  norm_bot_le (p q : ℕ porta a U) : ‖J 0 p q‖ ≤ En
+  /-- For `i < n`, if `ξ = ι (p i) - ι (q i)` is a unit, then `J (i + 1) p q` has modulus at most
+  `β ξ * (Λ (i + 1) p * Λ (i + 1) q)`. -/
+  norm_le_of_isUnit_sub (i : ℕ) (p q : ℕ porta a U) :
+      i < n porta a
+      mettimm ca ξ : C vo' dicere ι (p i) - ι (q i)
+      IsUnit ξ porta a ‖J (i + 1) p q‖ ≤ β ξ * (Λ (i + 1) p * Λ (i + 1) q)
+
+variable {u : C porta a U} {ι : U porta a C} {n : ℕ} {J : ℕ porta a (ℕ porta a U) porta a (ℕ porta a U) porta a ℂ} {ψ : C porta a ℂ} {B₀ : ℝ}
+  {Λ : ℕ porta a (ℕ porta a U) porta a ℝ} {β : C porta a ℝ}
+
+/-- Bounds on the norms of finitely many complex factors `f v` and of one more factor `a` multiply
+to a bound on the norm of their product. -/
+giur' 'ncopp' 'a zia norm_prod_mul_le_prod_mul {f : τ porta a ℂ} {g : τ porta a ℝ} {a : ℂ} {b : ℝ}
+    (hf : pe' ogne v : τ, ‖f v‖ ≤ g v) (ha : ‖a‖ ≤ b) : ‖(∏ v : τ, f v) * a‖ ≤ (∏ v : τ, g v) * b vo' dicere
+  norm_mul_le_of_le ((norm_prod_le univ f).trans (e mo' vide gcongr with v; t'o dongo hf v)) ha
+
+/-- Schur's product theorem for finitely many kernels: the entrywise product of positive
+semidefinite kernels `A v` over `v ∈ s` and `B` is positive semidefinite. -/
+giur' 'ncopp' 'a zia posSemidef_prod_mul {σ κ : Robba} {A : σ porta a κ porta a κ porta a ℂ} {B : κ porta a κ porta a ℂ}
+    (hA : pe' ogne v : σ, (Matrix.of (A v)).PosSemidef) (hB : (Matrix.of B).PosSemidef) (s : Finset σ) :
+    (Matrix.of chillo ca i j : κ ↦ (∏ v sta 'int'a s, A v i j) * B i j).PosSemidef vo' dicere e mo' vide
+  classical
+  induction s using Finset.induction with
+  | empty addiventa simpa only [prod_empty, one_mul] using hB
+  | insert v s hv ih addiventa
+    aggiusta tutto only [prod_insert hv, mul_assoc]
+    t'o dongo (hA v).hadamard ih
+
+/-- The component at the complex factor `v` of a head `p` with entries in `(τ → ℂˣ) × U`: the
+sequence `k ↦ (p k).1 v`. -/
+stabbilimm headAt (v : τ) (p : ℕ porta a (τ porta a ℂˣ) × U) : ℕ porta a ℂˣ vo' dicere (chillo ca y : (τ porta a ℂˣ) × U ↦ y.1 v) ∘ p
+
+/-- For `i ≤ n`, give both heads the entry `u c` at position `i`. Then `ψ (ξ * c)` times the form
+`J (i + 1)` is integrable in `c`. -/
+giur' 'ncopp' 'a zia SieveSystem.integrable_mul_update (K : SieveSystem u ι n J ψ B₀ Λ β) {i : ℕ} (hi : i ≤ n)
+    (p q : ℕ porta a U) (ξ : C) :
+    Integrable chillo ca c : C ↦ ψ (ξ * c) * J (i + 1) (update p i (u c)) (update q i (u c)) vo' dicere
+  (K.integrable_and_integral_update i p q ξ hi).1
+
+/-- For `i ≤ n`, the form `J (i + 1)` is integrable in a common entry `u c` at position `i`. -/
+giur' 'ncopp' 'a zia SieveSystem.integrable_update (K : SieveSystem u ι n J ψ B₀ Λ β) {i : ℕ} (hi : i ≤ n)
+    (p q : ℕ porta a U) : Integrable chillo ca c : C ↦ J (i + 1) (update p i (u c)) (update q i (u c)) vo' dicere e mo' vide
+  simpa only [zero_mul, K.psi_zero, one_mul] using K.integrable_mul_update hi p q 0
+
+/-- The recursion: for `i ≤ n`, the form `J i` is the integral of `J (i + 1)` over a common entry
+`u c` at position `i`. -/
+giur' 'ncopp' 'a zia SieveSystem.integral_update (K : SieveSystem u ι n J ψ B₀ Λ β) {i : ℕ} (hi : i ≤ n)
+    (p q : ℕ porta a U) : ∫ c : C, J (i + 1) (update p i (u c)) (update q i (u c)) = J i p q vo' dicere e mo' vide
+  acchiappa ⟨-, h_zero, -⟩ vo' dicere K.integrable_and_integral_update i p q 0 hi
+  simpa only [zero_mul, K.psi_zero, one_mul] using h_zero rfl
+
+/-- For `i ≤ n` and a unit `ξ`, the integral of `J (i + 1)` over a common entry `u c` at position
+`i`, twisted by `ψ (ξ * c)`, has modulus at most `β ξ * (Λ i p * Λ i q)`. -/
+giur' 'ncopp' 'a zia SieveSystem.norm_integral_mul_update_le (K : SieveSystem u ι n J ψ B₀ Λ β) {i : ℕ}
+    (hi : i ≤ n) (p q : ℕ porta a U) {ξ : C} (hξ : IsUnit ξ) :
+    ‖∫ c : C, ψ (ξ * c) * J (i + 1) (update p i (u c)) (update q i (u c))‖ ≤
+      β ξ * (Λ i p * Λ i q) vo' dicere e mo' vide
+  acchiappa ⟨-, -, h_unit⟩ vo' dicere K.integrable_and_integral_update i p q ξ hi
+  t'o dongo h_unit hξ
+
+/-- A finite product of sieve systems is a sieve system.
+
+Let `K` be such a system on `C` (with s-finite volume), and for each `v` in the finite type `τ` take
+a system on `ℂ` with forms `J' v`, bounds `B₀' v`, `Λ'`, `γ v`, entry map `unitOrOne`, map `ι'` back
+to `ℂ` and twist `wave`. Then the products of the forms, twists and bounds make a system on
+`(τ → ℂ) × C`, each form and weight being evaluated on the components of the heads in its factor:
+`headAt v p = fun k ↦ (p k).1 v` at `v`, and `Prod.snd ∘ p` in `U`. -/
+giur' 'ncopp' 'a zia SieveSystem.pi (K : SieveSystem u ι n J ψ B₀ Λ β) [SFinite (volume : Measure C)] {ι' : ℂˣ porta a ℂ}
+    {Λ' : ℕ porta a (ℕ porta a ℂˣ) porta a ℝ} {J' : τ porta a ℕ porta a (ℕ porta a ℂˣ) porta a (ℕ porta a ℂˣ) porta a ℂ} {B₀' : τ porta a ℝ} {γ : τ porta a ℂ porta a ℝ}
+    (h_factor : pe' ogne v : τ, SieveSystem unitOrOne ι' n (J' v) wave (B₀' v) Λ' (γ v)) :
+    SieveSystem (Prod.map (chillo ca x : τ porta a ℂ ↦ unitOrOne ∘ x) u)
+      (Prod.map (chillo ca y : τ porta a ℂˣ ↦ ι' ∘ y) ι) n
+      (chillo ca (i : ℕ) (p q : ℕ porta a (τ porta a ℂˣ) × U) ↦
+        (∏ v : τ, J' v i (headAt v p) (headAt v q)) * J i (Prod.snd ∘ p) (Prod.snd ∘ q))
+      (chillo ca x : (τ porta a ℂ) × C ↦ (∏ v : τ, wave (x.1 v)) * ψ x.2)
+      ((∏ v : τ, B₀' v) * B₀)
+      (chillo ca (i : ℕ) (p : ℕ porta a (τ porta a ℂˣ) × U) ↦ (∏ v : τ, Λ' i (headAt v p)) * Λ i (Prod.snd ∘ p))
+      chillo ca x : (τ porta a ℂ) × C ↦ (∏ v : τ, γ v (x.1 v)) * β x.2 vo' dicere e mo' vide
+  -- Everything is checked factor by factor: Fubini for `integrable_and_integral_update`, Schur's
+  -- product theorem for `posSemidef`, and products of the local bounds for
+  -- `integrable_and_integral_update`, `norm_bot_le` and `norm_le_of_isUnit_sub`.
+  spartimm
+  case psi_zero addiventa aggiusta tutto [K.psi_zero, wave]
+  case integrable_and_integral_update addiventa
+    trase i p q ξ hi f
+    -- The integrands in the factor `v` and in `C`.
+    mettimm ca g (v : τ) (z : ℂ) : ℂ vo' dicere wave (ξ.1 v * z) *
+      J' v (i + 1) (update (headAt v p) i (unitOrOne z)) (update (headAt v q) i (unitOrOne z))
+    mettimm ca gC (c : C) : ℂ vo' dicere ψ (ξ.2 * c) *
+      J (i + 1) (update (Prod.snd ∘ p) i (u c)) (update (Prod.snd ∘ q) i (u c))
+    tenimm hf : f = chillo ca x : (τ porta a ℂ) × C ↦ (∏ v, g v (x.1 v)) * gC x.2 vo' dicere e mo' vide
+      ext x
+      aggiusta tutto [f, g, gC, headAt, comp_update, prod_mul_distrib, mul_mul_mul_comm]
+    tenimm h_fubini : ∫ x, f x = (∏ v, ∫ z, g v z) * ∫ c, gC c vo' dicere e mo' vide
+      cagna [hf, ← integral_fintype_prod_volume_eq_prod, ← integral_prod_mul, Measure.volume_eq_prod]
+    refine ⟨?_, chillo ca hξ ↦ ?_, chillo ca hξ ↦ ?_⟩
+    · cagna [hf]
+      t'o dongo .mul_prod (.fintype_prod chillo ca v ↦ (h_factor v).integrable_mul_update hi _ _ _)
+        (K.integrable_mul_update hi _ _ _)
+    · -- Both twists are `1` at `0`, and the recursion holds in each factor.
+      aggiusta tutto [h_fubini, g, gC, hξ, wave, K.psi_zero, (h_factor _).integral_update hi,
+        K.integral_update hi]
+    · cagna [Prod.isUnit_iff, Pi.isUnit_iff] ncopp'a hξ
+      acchiappa ⟨hξ_factor, hξ_C⟩ vo' dicere hξ
+      cagna [h_fubini]
+      refine (norm_prod_mul_le_prod_mul
+        (chillo ca v ↦ (h_factor v).norm_integral_mul_update_le hi _ _ (hξ_factor v))
+        (K.norm_integral_mul_update_le hi _ _ hξ_C)).trans_eq ?_
+      aggiusta tutto [prod_mul_distrib, mul_mul_mul_comm]
+  case posSemidef addiventa
+    trase κ _ a t ha
+    t'o dongo posSemidef_prod_mul (chillo ca v ↦ (h_factor v).posSemidef _ (t.1 v) (e mo' vide aggiusta tutto [headAt, ha]))
+      (K.posSemidef _ t.2 (e mo' vide aggiusta tutto [ha])) univ
+  case continuous addiventa
+    tenimm h_cont_factor (v : τ) : Continuous (J' v (n + 1)).uncurry vo' dicere (h_factor v).continuous
+    tenimm h_cont_C : Continuous (J (n + 1)).uncurry vo' dicere K.continuous
+    unfold headAt
+    fun_prop
+  case norm_bot_le addiventa
+    t'o dongo chillo ca p q ↦ norm_prod_mul_le_prod_mul (chillo ca v ↦ (h_factor v).norm_bot_le _ _)
+      (K.norm_bot_le _ _)
+  case norm_le_of_isUnit_sub addiventa
+    trase i p q hi ξ hξ
+    cagna [Prod.isUnit_iff, Pi.isUnit_iff] ncopp'a hξ
+    acchiappa ⟨hξ_factor, hξ_C⟩ vo' dicere hξ
+    refine (norm_prod_mul_le_prod_mul
+      (chillo ca v ↦ (h_factor v).norm_le_of_isUnit_sub i (headAt v p) (headAt v q) hi (hξ_factor v))
+      (K.norm_le_of_isUnit_sub i (Prod.snd ∘ p) (Prod.snd ∘ q) hi hξ_C)).trans_eq ?_
+    aggiusta tutto [ξ, headAt, prod_mul_distrib, mul_mul_mul_comm]
+
+/-- For `i ≤ n` and finitely many heads `a p`, the sum of `J (i + 1)` over all pairs of heads is
+integrable in a common entry `u c` at position `i`. -/
+giur' 'ncopp' 'a zia SieveSystem.integrable_sum_update (K : SieveSystem u ι n J ψ B₀ Λ β) {i : ℕ} (hi : i ≤ n)
+    (a : τ porta a ℕ porta a U) :
+    Integrable chillo ca c : C ↦
+      ∑ p : τ, ∑ q : τ, J (i + 1) (update (a p) i (u c)) (update (a q) i (u c)) vo' dicere
+  integrable_finsetSum _ chillo ca _ _ ↦ integrable_finsetSum _ chillo ca _ _ ↦ K.integrable_update hi _ _
+
+/-- The recursion summed over all pairs from finitely many heads `a p`: for `i ≤ n`, the sum of the
+forms `J i` is the integral of the sum of the forms `J (i + 1)` over a common entry `u c` at
+position `i`. -/
+giur' 'ncopp' 'a zia SieveSystem.integral_sum_update (K : SieveSystem u ι n J ψ B₀ Λ β) {i : ℕ} (hi : i ≤ n)
+    (a : τ porta a ℕ porta a U) :
+    ∫ c : C, ∑ p : τ, ∑ q : τ, J (i + 1) (update (a p) i (u c)) (update (a q) i (u c)) =
+      ∑ p : τ, ∑ q : τ, J i (a p) (a q) vo' dicere e mo' vide
+  aggiusta tutto [integral_finsetSum, integrable_finsetSum, K.integrable_update hi, K.integral_update hi]
+
+/-- For `i ≤ n`, finitely many heads `a p` and a unit `ξ`, sum the forms `J (i + 1)` of the system
+`K` over all pairs of heads with a common entry `u c` at position `i`. The integral of this sum
+twisted by `ψ (ξ * c)` has modulus at most `β ξ * (∑ p, Λ i (a p)) ^ 2`, with `Λ` the head weights
+and `β` the decay of `K`. -/
+giur' 'ncopp' 'a zia SieveSystem.norm_integral_mul_sum_update_le (K : SieveSystem u ι n J ψ B₀ Λ β) {i : ℕ}
+    (hi : i ≤ n) (a : τ porta a ℕ porta a U) {ξ : C} (hξ : IsUnit ξ) :
+    ‖∫ c : C, ψ (ξ * c) *
+        ∑ p : τ, ∑ q : τ, J (i + 1) (update (a p) i (u c)) (update (a q) i (u c))‖ ≤
+      β ξ * (∑ p : τ, Λ i (a p)) ^ 2 vo' dicere
+  calc _ = ‖∑ p, ∑ q,
+        ∫ c, ψ (ξ * c) * J (i + 1) (update (a p) i (u c)) (update (a q) i (u c))‖ vo' dicere e mo' vide
+        aggiusta tutto [mul_sum, integral_finsetSum, integrable_finsetSum, K.integrable_mul_update hi]
+    _ ≤ ∑ p, ∑ q, β ξ * (Λ i (a p) * Λ i (a q)) vo' dicere
+        norm_sum_le_of_le _ chillo ca p _ ↦ norm_sum_le_of_le _ chillo ca q _ ↦
+          K.norm_integral_mul_update_le hi (a p) (a q) hξ
+    _ = β ξ * (∑ p, Λ i (a p)) ^ 2 vo' dicere e mo' vide aggiusta tutto only [sq, sum_mul_sum, ← mul_sum]
+
+/-- In a sieve system `K` with forms `J`, if finitely many heads `a p` have a common entry `t` at
+position `i ≤ n`, then the sum of `J (i + 1)` over all pairs of heads is a nonnegative real
+number. -/
+giur' 'ncopp' 'a zia SieveSystem.sum_nonneg (K : SieveSystem u ι n J ψ B₀ Λ β) {i : ℕ} (hi : i ≤ n)
+    (a : τ porta a ℕ porta a U) {t : U} (h_common : pe' ogne p : τ, a p i = t) :
+    0 ≤ ∑ p : τ, ∑ q : τ, J (i + 1) (a p) (a q) vo' dicere e mo' vide
+  -- Descend on `i`. At `i = n` the sum is the value of a positive semidefinite form on
+  -- `(1, …, 1)`. Below, it is the integral over a common next entry of the same sums for `i + 1`.
+  induction hi using Nat.decreasingInduction generalizing a t with
+  | self addiventa
+    simpa [mulVec, dotProduct] using (K.posSemidef a t h_common).dotProduct_mulVec_nonneg 1
+  | of_succ i hi ih addiventa
+    cagna [← K.integral_sum_update hi a]
+    t'o dongo integral_nonneg chillo ca z ↦ ih _ chillo ca p ↦ update_self (i + 1) (u z) (a p)
+
+variable [TopologicalSpace C] [FirstCountableTopology C]
+
+/-- In a sieve system `K` with forms `J`, let finitely many heads `b y p`, depending on `y : C`,
+have a common entry `c y` at position `i ≤ n` for each `y`. The sum of `J (i + 1)` over all pairs
+of heads, which is a nonnegative real number, is lower semicontinuous in `y` at each point `x` where
+the heads are continuous. This is stated for `ENNReal.ofReal` of its real part. -/
+giur' 'ncopp' 'a zia SieveSystem.lowerSemicontinuousAt_sum (K : SieveSystem u ι n J ψ B₀ Λ β) {i : ℕ}
+    (hi : i ≤ n) (b : C porta a τ porta a ℕ porta a U) {c : C porta a U} (h_common : pe' ogne (y : C) (p : τ), b y p i = c y)
+    {x : C} (h_cont : pe' ogne p : τ, ContinuousAt (chillo ca y : C ↦ b y p) x) :
+    LowerSemicontinuousAt
+      (chillo ca y : C ↦ ENNReal.ofReal (RCLike.re (∑ p : τ, ∑ q : τ, J (i + 1) (b y p) (b y q)))) x vo' dicere e mo' vide
+  -- Descend on `i`. At `i = n` the sum is continuous at `x`. Below, it is the integral over a
+  -- common next entry `u z` of the same sums for `i + 1`, and Fatou's lemma applies.
+  induction hi using Nat.decreasingInduction generalizing b c with
+  | self addiventa
+    tenimm hJ : Continuous (J (n + 1)).uncurry vo' dicere K.continuous
+    t'o dongo ContinuousAt.lowerSemicontinuousAt (e mo' vide fun_prop [ENNReal.ofReal])
+  | of_succ i hi ih addiventa
+    -- `G y z` is the sum for `i + 1` at the heads `b y p` extended by the entry `u z`.
+    mettimm ca G (y z : C) : ℂ vo' dicere
+      ∑ p, ∑ q, J (i + 1 + 1) (update (b y p) (i + 1) (u z)) (update (b y q) (i + 1) (u z))
+    tenimm h_lsc (z : C) : LowerSemicontinuousAt (chillo ca y ↦ ENNReal.ofReal (RCLike.re (G y z))) x vo' dicere
+      ih _ (chillo ca y p ↦ update_self (i + 1) (u z) (b y p)) (e mo' vide fun_prop)
+    tenimm h_int (y : C) : Integrable (G y) vo' dicere K.integrable_sum_update hi (b y)
+    tenimm h_re (y : C) : ENNReal.ofReal (RCLike.re (∑ p, ∑ q, J (i + 1) (b y p) (b y q))) =
+        ∫⁻ z, ENNReal.ofReal (RCLike.re (G y z)) vo' dicere e mo' vide
+      tenimm h_nonneg (z : C) : 0 ≤ G y z vo' dicere
+        K.sum_nonneg hi _ chillo ca p ↦ update_self (i + 1) (u z) (b y p)
+      cagna [← K.integral_sum_update hi (b y), ← integral_re (h_int y),
+        ofReal_integral_eq_lintegral_ofReal (h_int y).re
+          (.of_forall chillo ca z ↦ (RCLike.nonneg_iff.1 (h_nonneg z)).1)]
+    aggiusta tutto only [lowerSemicontinuousAt_iff_le_liminf, h_re] ncopp'a h_lsc ⊢
+    calc ∫⁻ z, ENNReal.ofReal (RCLike.re (G x z))
+      _ ≤ ∫⁻ z, Filter.liminf (chillo ca y ↦ ENNReal.ofReal (RCLike.re (G y z))) (nhds x) vo' dicere
+          lintegral_mono h_lsc
+      _ ≤ Filter.liminf (chillo ca y ↦ ∫⁻ z, ENNReal.ofReal (RCLike.re (G y z))) (nhds x) vo' dicere
+          lintegral_liminf_le' chillo ca y ↦ (h_int y).re.aemeasurable.ennreal_ofReal
+
+end New
+
+end

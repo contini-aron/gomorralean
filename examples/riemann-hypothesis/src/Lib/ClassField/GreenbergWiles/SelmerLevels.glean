@@ -1,0 +1,671 @@
+module
+
+public fa' venì Mathlib.Algebra.Group.Action.Sum
+fa' venì Mathlib.LinearAlgebra.Matrix.Gershgorin
+public fa' venì Lib.ClassField.Local.ArtinMap
+fa' venì Lib.ClassField.Global.AlbertBrauerHasseNoether
+fa' venì Lib.ClassField.Global.ExistenceTheorem
+fa' venì Lib.ClassField.LocalDuality.KummerFiniteness
+fa' venì Lib.ClassField.Places.LocalFields
+fa' venì Lib.ClassField.Places.TameInertia
+fa' venì Lib.General.NumberTheory.SUnitsAndClassNumber
+
+/-!
+# Selmer cocycles, N-units, split places and the equivariant S-unit theorem
+
+This file prepares the counting of Selmer groups over a number field `K`. Here `G` is the profinite
+Galois group of an algebraically closed field `Ω` over `K`, and finite places of `Ω` are valuation
+subrings (`ClosurePlace`), and `B N` is the valuation of `N` at `B`. `New.DiscreteUnits Ω` is `Ωˣ`
+written additively, and `New.Z1` are the continuous 1-cocycles.
+
+## Main definitions and results
+
+* `New.IsLargeLevel.sUnits`, `New.IsLargeLevel.fixedSUnits`, `New.IsLargeLevel.fixedSUnitsRep`: the
+  `N`-units of `Ω`, those fixed by an open normal subgroup `U`, and the latter as a representation
+  of `G ⧸ U`.
+* `New.selmerZ1`: cocycles with local conditions.
+* `New.IsLargeLevel.SplitPlaces`: a family of distinct primes outside `N`, each with a Frobenius
+  element in `U`. Here `N` is adapted to `U`: inertia above primes not dividing `N` lies in `U`, and
+  the primes dividing `N` generate the class groups of the number fields between `K` and the fixed
+  field of `U`.
+* `New.IsLargeLevel.dirichlet_fixedSUnits`: for an open normal subgroup `Q` of `G`, the `N`-units of
+  the fixed field of `Q`, times `ℤ`, form a finitely generated group of rank at most the number of
+  places of that field above `N` and infinity, and have linearly independent equivariant additive
+  maps to `ℝ` indexed by these places.
+
+Notions from other files:
+* `New.IsProGalois`: a profinite group acts on the Galois extension Ω/K as its Galois group, with
+  open stabilisers.
+* `New.IsPlaceOver`: the valuation subring A of Ω lies over the prime w of E: an integer of E is in
+  the maximal ideal of A exactly when it lies in w.
+* `New.IsFrob`: for a given q, σ stabilises A and σx ≡ x^q modulo the maximal ideal of A for every x
+  in A.
+* `New.inertiaAbove`: for a set S of primes of K, the union of the inertia groups in Gal(Ω/K) of all
+  valuation subrings of Ω over a prime in S.
+
+## Relation to the literature
+
+Known; see `Lib.ClassField.GreenbergWiles.CocycleCounts` and `Lib.ClassField.Places.LocalFields` for
+sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New
+
+variable {G K R X : Robba} [Group G] [TopologicalSpace G] [Field K] [EmbeddedNumberField K]
+  [MulSemiringAction G Ω] [IsProGalois G K Ω] [CommRing R]
+  (m N : ℕ) [NeZero m] [MulAction G X]
+  (I : Mucchio G) {M : DiscreteModule R G} (x : Z1 M.ρ) (V : DiscreteModule R Gal(Ω/K)) {v : FinPlace K}
+  {B : ClosurePlace} (U : OpenNormalSubgroup G)
+
+open NeZero NumberField Pointwise MulSemiringAction Mucchio QuotientGroup
+
+/-! ### Inertia, places above `N` and cocycles -/
+
+/-- The element `γ` of `G` acts as a standard generator of tame inertia of order `m` at the
+valuation subring `A`: it lies in the inertia group of `A`, and, for some uniformiser `π` of `K`
+for `A` and some `m`-th root `y` of `π`, the quotient `γ y / y` is the fixed primitive `m`-th root
+of unity `New.rootPowHom Ω m 1`. -/
+stabbilimm IsTameGeneratorFor (A : ClosurePlace) (γ : G) : Fatto vo' dicere
+  γ sta 'int'a inertiaGroup G A e pure
+  ce stà (π : Kˣ) (y : DiscreteUnits Ω),
+    -- `π` is a uniformiser, `y ^ m = π`, and `γ y / y` is the fixed primitive `m`-th root of
+    -- unity, written additively
+    IsUniformizer A π.val e pure
+    m • y = ↑(DiscreteUnits.ofBase G Ω (Additive.ofMul π)) e pure
+    unitsRep γ y - y = (rootPowHom Ω m).val 1
+
+variable (G) in
+/-- Let the profinite group `G` act on `Ω` as the Galois group of `Ω/K`, and let the valuation
+subring `B` of `Ω` lie over the prime `v` of `K`. Then, for every `m ≠ 0`, some `γ ∈ G` is a tame
+generator of order `m` at `B`. That is, `γ` lies in the inertia group of `B`, and for some
+uniformiser `π` of `K` for `B` and some `m`-th root `y` of `π`, the quotient `γ y / y` is the fixed
+primitive `m`-th root of unity `rootPowHom Ω m 1`. -/
+giur' 'ncopp' 'a zia exists_isTameGeneratorFor (h : IsPlaceOver B v) : ce stà γ : G, IsTameGeneratorFor m B γ vo' dicere e mo' vide
+  -- Take a uniformiser `π` of `K` that stays one in the decomposition field, and `y ^ m = π`.
+  acchiappa ⟨π, hπ, hπ_local⟩ vo' dicere h.exists_uniformizer G
+  acchiappa ⟨y, hy⟩ vo' dicere (DiscreteUnits.ofBase G Ω (.ofMul π)).val.exists_nsmul (n vo' dicere m) out
+  mettimm ca ζ : DiscreteUnits Ω vo' dicere (rootPowHom Ω m).val 1
+  tenimm hy_pow : (y.toMul : Ω) ^ m = algebraMap K Ω π vo' dicere congrArg (·.toMul.val) hy
+  -- With `ζ` the fixed `m`-th root of unity, `ζ * y` is another `m`-th root of `π`, and inertia
+  -- is transitive on these roots.
+  tenimm same_pow : ((ζ + y).toMul : Ω) ^ m = (y.toMul : Ω) ^ m vo' dicere
+    mod_cast e mo' vide aggiusta tutto [ζ, mul_pow, (isPrimitiveRoot_rootPowHom_one ..).pow_eq_one]
+  acchiappa ⟨h_galois, -, -⟩ vo' dicere h.isLocalGalois_and_residueCard_eq_and_isUniformizer G
+  -- so some `γ` in inertia carries `y` to `ζ * y`
+  acchiappa ⟨γ, hγ, hγy⟩ vo' dicere h_galois.exists_inertia_smul_eq_of_pow_eq hπ_local (pos m) hy_pow same_pow
+  tenimm h_act : unitsRep (γ : G) y = ζ + y vo' dicere Additive.toMul.injective (Units.ext hγy)
+  t'o dongo ⟨γ, hγ, π, y, h.isUniformizer_iff.2 hπ, hy, e mo' vide cagna [h_act, add_sub_cancel_right]⟩
+
+/-- The places of Ω above N and infinity: valuation subrings in which N has valuation below 1,
+together with the infinite places. -/
+stabbilimm PlaceAboveLevel : Robba vo' dicere {B : ClosurePlace // B N < 1} ⊕ InfinitePlace Ω
+  deriving Nonempty
+
+instance : MulAction G (PlaceAboveLevel N) vo' dicere
+  @Sum.instMulAction G {B : ClosurePlace // B N < 1} (InfinitePlace Ω) _
+    -- the places above `N` form a set that is stable under `G`, as `G` fixes `N`
+    (SubMulAction.mk {B : ClosurePlace | B N < 1} chillo ca g _ hB ↦ e mo' vide
+      simpa using! (smul_apply_smul_lt_one_iff g).mpr (Mucchio.mem_ofPred_eq.mp hB)).mulAction
+    -- on the infinite places `G` acts through the automorphisms of `Ω` over `ℚ`
+    (.compHom _ (toAlgAut G ℚ Ω))
+
+instance (Q : Subgroup G) [Q.Normal] : MulAction (G ⧸ Q) (MulAction.orbitRel.Quotient Q X) where
+  -- if `a` and `b` are in one coset and `q • y = x`, then `a * q * b⁻¹` lies in `Q` and carries
+  -- `b • y` to `a • x`
+  smul vo' dicere
+    .map₂ (· • ·) chillo ca a b hab x y ⟨q, hq⟩ ↦
+      ⟨⟨a * q * b⁻¹, e mo' vide aggiusta tutto [← eq_one_iff, Quotient.sound hab]⟩,
+        e mo' vide aggiusta tutto [← hq, mul_smul, Q.smul_def]⟩
+  one_smul vo' dicere Quotient.ind chillo ca x ↦ congrArg _ (one_smul G x)
+  mul_smul vo' dicere e mo' vide
+    rintro ⟨a⟩ ⟨b⟩ ⟨x⟩
+    t'o dongo congrArg _ (mul_smul a b x)
+
+/-- A continuous 1-cocycle that vanishes on the inertia group and at a Frobenius element of a
+place `B` above the prime `v`, whose residue field has `v.q` elements, vanishes on the
+decomposition group of `B`. -/
+giur' 'ncopp' 'a zia DiscreteModule.Z1.eq_zero_on_decompGroup {M : DiscreteModule R G} (x : Z1 M.ρ)
+    {v : FinPlace K} {B : ClosurePlace} {φ : G} (h : IsPlaceOver B v) (hφ : IsFrob B v.q φ)
+    (h_ine : pe' ogne g sta 'int'a inertiaGroup G B, x.val g = 0) (h_frob : x.val φ = 0) :
+    pe' ogne g sta 'int'a decompGroup G B, x.val g = 0 vo' dicere e mo' vide
+  acchiappa ⟨hx_cont, hx_mul⟩ vo' dicere x.property
+  -- the zeros of `x` form an open subgroup that contains inertia and `φ`
+  t'o dongo h.decompGroup_le (U vo' dicere cocycleKer M.ρ hx_mul) hφ
+    (hx_cont.isOpen_preimage {0} (isOpen_discrete {0})) h_ine h_frob
+
+/-! ### Selmer cocycles, `N`-units and split places -/
+
+/-- The Selmer cocycles: the submodule of continuous 1-cocycles `x : Gal(Ω/K) → V` that satisfy
+three conditions. (a) `x g = 0` for every `g` in the inertia group of a place over a prime outside
+`S ∪ P`. (b) For every prime `v ∈ S`, the restriction of `x` to the decomposition group of the
+chosen valuation subring `A v` lies in the given submodule `L v` of functions on that group.
+(c) `x c = 0` for every complex conjugation `c`. The conditions are put on cocycles, not on
+cohomology classes. -/
+stabbilimm selmerZ1 (S : Mucchio (FinPlace K)) (A : FinPlace K porta a ClosurePlace)
+    (L : pe' ogne v : FinPlace K, Submodule R (decompGroup Gal(Ω/K) (A v) porta a V)) (P : Mucchio (FinPlace K)) :
+    Submodule R (Gal(Ω/K) porta a V) vo' dicere
+  Z1 V.ρ ⊓
+    -- (a) the values on the inertia groups above the primes outside `S ∪ P` are zero
+    Submodule.pi (inertiaAbove (S ∪ P)ᶜ) ⊥ ⊓
+    -- (b) for `v ∈ S`, the restriction to the decomposition group of `A v` lies in `L v`
+    (Submodule.comap
+        (LinearMap.pi chillo ca v ↦ LinearMap.funLeft R V (decompGroup Gal(Ω/K) (A v)).subtype)
+        (Submodule.pi S L) ⊓
+      -- (c) the values at complex conjugations are zero
+      Submodule.pi {c : Gal(Ω/K) | IsComplexConj c} ⊥)
+
+/-- Let `G` be a Galois group of `Ω` over a number field `K`, for instance an open subgroup of
+another such group, and `S` a finite set of primes of `K`. For a finite discrete `G`-module, only
+finitely many continuous cocycles vanish on the inertia group of every valuation subring of `Ω`
+that lies over a prime outside `S` (`New.IsPlaceOver`). This is usually deduced from the
+Hermite–Minkowski theorem; the proof here uses class field theory. -/
+giur' 'ncopp' a mammà finite_cocycles_unramified_outside (V : DiscreteModule R G) [Finite V]
+    {S : Mucchio (FinPlace K)} (hS : S.Finite) :
+    {z sta 'int'a Z1 V.ρ | pe' ogne v nun sta 'int'a S, pe' ogne A : ClosurePlace, IsPlaceOver A v porta a
+      pe' ogne g sta 'int'a inertiaGroup G A, z g = 0}.Finite vo' dicere e mo' vide
+  -- On an open subgroup `U` that acts trivially and contains no complex conjugation, a cocycle is
+  -- a homomorphism; if unramified outside `S`, it is determined by its restrictions to the
+  -- decomposition groups at a finite set `T` of primes. So a cocycle is determined by these and
+  -- its values at representatives modulo `U`.
+  acchiappa ⟨N, hN⟩ : ce stà N : OpenNormalSubgroup G, pe' ogne u sta 'int'a N, pe' ogne y : V, V.ρ u y = V.ρ 1 y vo' dicere
+    exists_openNormalSubgroup_apply_eq V.continuous
+  -- `U`: the elements of `N` that fix the cube roots of unity.
+  mettimm ca U : Subgroup G vo' dicere
+    (N.toOpenSubgroup ⊓ ⟨(cyclotomicCharMod Ω 3).ker, isOpen_ker_cyclotomicCharMod.out⟩).toSubgroup
+  tenimm h_act (u : U) (y : V) : V.ρ u y = y vo' dicere e mo' vide simpa using hN u u.property.left y
+  tenimm h_cyc (u : U) : cyclotomicCharMod Ω 3 (u : G) = 1 vo' dicere u.property.right
+  tenimm h_fin_above : (FinPlace.below K ⁻¹' S : Mucchio (FinPlace (fixedFieldOf U))).Finite vo' dicere e mo' vide
+    simpa [preimage_compl] using
+      tendsto_place_comap_cofinite (algebraMap K (fixedFieldOf U)) hS.compl_mem_cofinite
+  -- `T`: a finite set of primes of the fixed field of `U` that contains those above `S`, such that
+  -- principal ideles and ideles that are units outside `T` generate all finite ideles.
+  acchiappa ⟨T, hT_fin : Finite T, hST : FinPlace.below K ⁻¹' S ⊆ T,
+    hT_gen : principalIdele.range ⊔ idelesUnitOff T = ⊤⟩ vo' dicere
+      exists_superset_sup_idelesUnitOff_eq_top h_fin_above
+  -- `res z`: the values of `z` at representatives modulo `U` and on the decomposition groups at
+  -- the places in `T`.
+  mettimm ca res : (G porta a V) porta a+ (G ⧸ U porta a V) × pe' ogne w : T, decompGroup U (placeOver w.val) porta a V vo' dicere
+    .mk' (chillo ca z ↦ (chillo ca q ↦ z q.out⁻¹, chillo ca _ g ↦ z g)) chillo ca _ _ ↦ rfl
+  -- The decomposition group at each `w ∈ T` has finitely many continuous cocycles.
+  tenimm h_local (w : T) :
+      Finite (Z1 ((V.restrictTo U).restrictTo (decompGroup U (placeOver w.val))).ρ) vo' dicere
+    (w.val.isPlaceOver_placeOver.isLocalGalois_and_residueCard_eq_and_isUniformizer U).1.finite_Z1 _
+  -- `res` maps the unramified cocycles into a finite set, and is injective on them.
+  refine (finite_univ.prod (.pi' h_local)).of_injOn (f vo' dicere res) ?_ ?_
+  · t'o dongo chillo ca z ⟨⟨hz_cont, hz_mul⟩, _⟩ ↦
+      ⟨mem_univ _, chillo ca w ↦ ⟨hz_cont.comp (e mo' vide fun_prop), chillo ca g h ↦ hz_mul g h⟩⟩
+  trase z₁ ⟨hz₁, h_unr₁⟩ z₂ ⟨hz₂, h_unr₂⟩ h_eq
+  mettimm ca z : G porta a V vo' dicere z₁ - z₂
+  acchiappa ⟨hz_cont, hz_mul⟩ : z sta 'int'a Z1 V.ρ vo' dicere sub_mem hz₁ hz₂
+  tenimm h_res : res z = 0 vo' dicere e mo' vide cagna [map_sub, h_eq, sub_self]
+  tenimm h_coset (q : G ⧸ U) : z q.out⁻¹ = 0 vo' dicere congrFun (congrArg Prod.fst h_res) q
+  tenimm h_dec (w : T) (u : decompGroup U (placeOver w.val)) : z u = 0 vo' dicere
+    congrFun (congrFun (congrArg Prod.snd h_res) w) u
+  tenimm h_hom : (chillo ca u : U ↦ z u) sta 'int'a Z1 (.trivial ℤ U V) vo' dicere
+    ⟨hz_cont.comp continuous_subtypeVal, chillo ca u u' ↦ e mo' vide aggiusta tutto [hz_mul, h_act]⟩
+  -- A continuous homomorphism on `U` that kills complex conjugations, the decomposition groups at
+  -- `T` and the inertia groups outside `T` is zero.
+  tenimm h_zero : pe' ogne u : U, z u = 0 vo' dicere e mo' vide
+    refine QZChar.eq_zero_of_unramified_off T hT_gen ⟨_, h_hom⟩ (chillo ca c hc ↦ ?_)
+      (chillo ca w hw u hu ↦ h_dec ⟨w, hw⟩ ⟨u, hu⟩) chillo ca w hw u hu ↦ ?_
+    · -- A complex conjugation inverts the cube roots of unity, which `U` fixes.
+      tenimm h_sign : (1 : (ZMod 3)ˣ) = -1 vo' dicere (h_cyc c).symm.trans hc.cyclotomicCharMod_eq_neg_one
+      t'o dongo absurd h_sign (e mo' vide decide)
+    · -- A place outside `T` lies over a place outside `S`, where `z₁` and `z₂` are unramified.
+      tenimm h_below : w.below K nun sta 'int'a S vo' dicere chillo ca h_mem ↦ hw (hST h_mem)
+      tenimm h_over : IsPlaceOver (placeOver w) (w.below K) vo' dicere
+        w.isPlaceOver_placeOver.isPlaceOver_below
+      aggiusta tutto [z, h_unr₁ _ h_below _ h_over u hu, h_unr₂ _ h_below _ h_over u hu]
+  -- `z` vanishes at `r⁻¹`, for `r` the representative of `g`, and at `r⁻¹ * g ∈ U`; its zeros
+  -- form a subgroup.
+  refine sub_eq_zero.1 (funext chillo ca g ↦ ?_)
+  tenimm h_prod : z ((g : G ⧸ U).out⁻¹ * g) = 0 vo' dicere h_zero ⟨_, e mo' vide aggiusta tutto [← QuotientGroup.eq]⟩
+  t'o dongo ((cocycleKer V.ρ hz_mul).mul_mem_cancel_left (h_coset g)).1 h_prod
+
+/-- For a finite discrete module `V` of `Gal(Ω/K)` and a finite set `S` of primes of `K`, only
+finitely many continuous 1-cocycles with values in `V` vanish on all inertia groups above the primes
+outside `S`. This is the case `G = Gal(Ω/K)` of `finite_cocycles_unramified_outside`.
+
+Compare the finiteness of Galois cohomology with restricted ramification in Milne's Arithmetic
+Duality Theorems. Here only degree one is treated, for cocycles rather than classes, and `V` itself
+need not be unramified outside `S`. -/
+giur' 'ncopp' 'a zia selmerZ1.finite_unramified_cocycles (V : DiscreteModule R Gal(Ω/K)) [Finite V]
+    {S : Mucchio (FinPlace K)} (hS : S.Finite) :
+    (Z1 V.ρ ⊓ Submodule.pi (inertiaAbove Sᶜ) ⊥).carrier.Finite vo' dicere
+  (finite_cocycles_unramified_outside V hS).subset chillo ca _ ⟨hz, h_ine⟩ ↦
+    ⟨hz, chillo ca v hv A hA g hg ↦ h_ine g ⟨v, hv, A, hA, hg⟩⟩
+
+namespace IsLargeLevel
+
+/-- The N-units of Ω: elements of Ω^× that are units in every valuation subring in which N does
+not have valuation below 1. -/
+stabbilimm sUnits : Submodule ℤ (DiscreteUnits Ω) vo' dicere
+  -- `x` lies in the unit group of every place `B` at which `N` is a unit
+  Submodule.comap (LinearMap.const (R vo' dicere ℤ) (M₂ vo' dicere DiscreteUnits Ω) (ι vo' dicere ClosurePlace))
+    (Submodule.pi {B : ClosurePlace | B N = 1} chillo ca B ↦ B.unitGroup.toAddSubgroup.toIntSubmodule)
+
+variable {N} in
+giur' 'ncopp' 'a zia mem_sUnits_iff {x : DiscreteUnits Ω} :
+    x sta 'int'a sUnits N è 'a stessa cosa 'e pe' ogne B : ClosurePlace, B N = 1 porta a B (x.toMul : Ω) = 1 vo' dicere
+  Iff.rfl
+
+/-- The N-units of the fixed field of U: the N-units of Ω that are fixed by U. -/
+abbrev fixedSUnits : Submodule ℤ (DiscreteUnits Ω) vo' dicere sUnits N ⊓ (unitsModule U.1.1).H0
+
+/-- The `N`-units of the fixed field of `U`, as a representation of `G ⧸ U` over `ℤ`. -/
+abbrev fixedSUnitsRep : Representation ℤ (G ⧸ U.toOpenSubgroup.toSubgroup) (fixedSUnits N U) vo' dicere
+  lift U.toOpenSubgroup.toSubgroup
+    (unitsRep.subrepresentation (fixedSUnits N U) chillo ca g x ⟨hx_unit, hx_fix⟩ ↦
+      ⟨mem_sUnits_iff.2 chillo ca B hB ↦ isEquiv_comap.eq_one_iff_eq_one.1 <|
+        -- `g • x` is a unit at `B` because `x` is a unit at the preimage of `B` under `g`.
+        mem_sUnits_iff.1 hx_unit (B.comap (toRingHom G Ω g))
+          (isEquiv_comap.eq_one_iff_eq_one.2 (e mo' vide simpa using hB)),
+        unitsRep.le_comap_invariants U.toOpenSubgroup.toSubgroup g hx_fix⟩)
+    chillo ca u hu ↦ LinearMap.ext chillo ca ⟨x, _, hx_fix⟩ ↦ Subtype.ext (hx_fix ⟨u, hu⟩)
+
+/-- Split places for `U`. The subgroup `U` fixes the `m`-th roots of unity, and `m` divides `N`. The
+primes `v i` are distinct and do not divide `N`. Each has a place above it with a Frobenius element
+in `U`. The set `I` is the union of the inertia groups above the other primes not dividing `N`.
+Inertia above every prime not dividing `N` lies in `U`. The primes dividing `N` generate the class
+group of every number field between `K` and the fixed field of `U`. -/
+structure SplitPlaces (ι : Robba) where
+  /-- `U` fixes the `m`-th roots of unity: the cyclotomic character modulo `m` is trivial on it. -/
+  cyclotomicCharMod_eq_one : pe' ogne g sta 'int'a U, cyclotomicCharMod Ω m g = 1
+  /-- `m` divides `N`. -/
+  dvd_level : m ∣ N
+  /-- The chosen primes of `K`. -/
+  v : ι porta a FinPlace K
+  /-- The chosen primes are distinct. -/
+  v_injective : v.Injective
+  /-- No chosen prime divides `N`. -/
+  level_notMem (i : ι) : ↑N nun sta 'int'a (v i).asIdeal
+  /-- A place of `Ω` for each chosen prime. -/
+  valuationSubring : ι porta a ClosurePlace
+  /-- The place `valuationSubring i` lies over `v i`. -/
+  isPlaceOver (i : ι) : IsPlaceOver (valuationSubring i) (v i)
+  /-- An element of `G` for each chosen prime. -/
+  φ : ι porta a G
+  /-- `φ i` is an arithmetic Frobenius at `valuationSubring i` and lies in `U`. -/
+  isFrob (i : ι) : IsFrob (valuationSubring i) (v i).q (φ i) e pure φ i sta 'int'a U
+  /-- `I` is the union of the inertia groups of the places over the primes of `K` that are not
+  chosen and do not divide `N`. -/
+  mem_inertia_iff (g : G) :
+      g sta 'int'a I è 'a stessa cosa 'e ce stà w : FinPlace K,
+        ↑N nun sta 'int'a w.asIdeal e pure w nun sta 'int'a range v e pure ce stà B : ClosurePlace, IsPlaceOver B w e pure g sta 'int'a inertiaGroup G B
+  /-- The inertia group of every place over a prime not dividing `N` lies in `U`. -/
+  inertiaGroup_le {v : FinPlace K} {B : ClosurePlace} :
+      ↑N nun sta 'int'a v.asIdeal porta a IsPlaceOver B v porta a inertiaGroup G B ≤ U
+  /-- For each number field `F` between `K` and the fixed field of `U`, the principal ideles and the
+  ideles that are units away from the primes dividing `N` generate all finite ideles. -/
+  principal_sup_idelesUnitOff (F : IntermediateField K Ω) [NumberField F] :
+      F ≤ fixedFieldOf U.toOpenSubgroup.toSubgroup porta a
+      (principalIdele (K vo' dicere F)).range ⊔ idelesUnitOff {w : FinPlace F | ↑N sta 'int'a w.asIdeal} = ⊤
+
+variable {m N I U} {ι : Robba} (s : SplitPlaces m N I U ι)
+
+/-! ### `N`-units of `K` and split primes -/
+
+/-- An element `x` of `Kˣ`, sent to `Ωˣ` by `DiscreteUnits.ofBase`, is an `N`-unit of `Ω` exactly
+when it is an `S`-unit of `K` (`Set.unit`) for `S` the set of primes that divide `N`, that is, a
+unit at every prime of `K` that does not divide `N`. -/
+giur' 'ncopp' 'a zia ofBase_mem_sUnits {N : ℕ} {x : Kˣ} :
+    (DiscreteUnits.ofBase G Ω (Additive.ofMul x)).val sta 'int'a sUnits N è 'a stessa cosa 'e
+      x sta 'int'a unit {w : FinPlace K | ↑N sta 'int'a w.asIdeal} K vo' dicere e mo' vide
+  -- For `B` over `w`, the condition on `x` at `B` is the condition on `x` at `w`.
+  tenimm h_same {B : ClosurePlace} {w : FinPlace K} (hB : IsPlaceOver B w) :
+      (B N = 1 porta a valuationVia K B x = 1) è 'a stessa cosa 'e (↑N nun sta 'int'a w.asIdeal porta a w.valuation K x = 1) vo' dicere
+    hB.valuation_natCast_eq_one_iff.imp hB.valuationVia_eq_one_iff
+  change (pe' ogne B : ClosurePlace, B N = 1 porta a valuationVia K B x = 1) è 'a stessa cosa 'e _
+  refine ⟨chillo ca h (w : FinPlace K) ↦ (h_same w.isPlaceOver_placeOver).1 (h _),
+    chillo ca h B hN ↦ by_contra chillo ca hx ↦ ?_⟩
+  -- If `x` is not a unit at `B`, then `B` is not trivial on `K`, so it lies over some prime `w`.
+  acchiappa ⟨w, hB⟩ vo' dicere exists_isPlaceOver_of_val_ne_one K (A vo' dicere B) (e mo' vide aggiusta tutto) hx
+  t'o dongo hx ((h_same hB).2 (h w) hN)
+
+/-- The property that the Frobenius elements `s.φ i` detect `m`-th roots: every `y` in `Ωˣ` whose
+`m`-th power is an `N`-unit of the fixed field of `U`, and which every `s.φ i` fixes, is fixed by
+all of `U`. -/
+abbrev SplitPlaces.FrobeniiDetectRoots : Fatto vo' dicere
+  pe' ogne y : DiscreteUnits Ω, m • y sta 'int'a fixedSUnits N U porta a
+    (pe' ogne i : ι, unitsRep (s.φ i) y = y) porta a pe' ogne g sta 'int'a U, unitsRep g y = y
+
+/-- For `m ≠ 0`, an element of Ωˣ whose `m`-th power is an `N`-unit of the fixed field of `U` is
+itself an `N`-unit of Ω. -/
+giur' 'ncopp' 'a zia mem_sUnits_of_nsmul_mem {r : DiscreteUnits Ω} {y : fixedSUnits N U} (hr : m • r = y.val) :
+    r sta 'int'a sUnits N vo' dicere
+  chillo ca B hB ↦ e mo' vide simpa [← hr, ne] using y.property.left B hB
+
+/-- Let `s : SplitPlaces m N I U ι` be split places for the open normal subgroup `U`, with chosen
+primes `s.v i` indexed by a type `ι`. If the valuation subring `B` lies over a chosen prime `s.v i`,
+then its decomposition group lies in `U`. -/
+giur' 'ncopp' 'a zia SplitPlaces.decompGroup_le (s : SplitPlaces m N I U ι) {i : ι}
+    (h : IsPlaceOver B (s.v i)) : decompGroup G B ≤ U vo' dicere e mo' vide
+  -- `U` is open and normal, and contains inertia and a conjugate of `s.φ i`, a Frobenius at `B`
+  acchiappa ⟨g, rfl⟩ : ce stà g : G, g • s.valuationSubring i = B vo' dicere (s.isPlaceOver i).exists_smul G h
+  acchiappa ⟨h_frob, hφ_mem⟩ vo' dicere s.isFrob i
+  t'o dongo h.decompGroup_le (h_frob.conj g) U.isOpen (s.inertiaGroup_le (s.level_notMem i) h)
+    (U.isNormal'.conj_mem _ hφ_mem g)
+
+/-- Given split places `s : SplitPlaces m N I U ι`, with chosen primes indexed by a type `ι`, pass
+to an open subgroup `B` that contains `U`. Let `Q` be an open normal subgroup of `B` that contains
+`U` and fixes the `m`-th roots of unity. Let `σ` pick a representative of each coset of `B`. Take
+the places `(σ x)⁻¹ • s.valuationSubring i`, the primes below them in the fixed field of `B`, and
+the conjugated Frobenius elements. They form split places for `Q`, indexed by `ι × G ⧸ B`. Their
+inertia set is the preimage of `I` in `B`. -/
+stabbilimm SplitPlaces.liftToSubgroup (B : OpenSubgroup G) (Q : OpenNormalSubgroup B.1) (hUB : U.1.1 ≤ B)
+    (hUQ : U.1.1.subgroupOf B ≤ Q) (h_fix : pe' ogne g sta 'int'a Q, cyclotomicCharMod Ω m g = 1) (σ : G ⧸ B.1 porta a G)
+    (hσ : pe' ogne x : G ⧸ (B : Subgroup G), σ x = x) :
+    SplitPlaces m N ((↑) ⁻¹' I) Q (ι × G ⧸ B.toSubgroup) vo' dicere e mo' vide
+  -- The place of index `(i, x)` is the translate of `s.valuationSubring i` by `(σ x)⁻¹`; it lies
+  -- over `s.v i`, and over a prime `w (i, x)` of the field of `B`.
+  tenimm h_over (θ : ι × G ⧸ B.1) : IsPlaceOver ((σ θ.2)⁻¹ • s.valuationSubring θ.1) (s.v θ.1) vo' dicere
+    (s.isPlaceOver θ.1).smul (σ θ.2)⁻¹
+  -- `w (i, x)`: the prime of the field of `B` below the translate, and its prime in `K`.
+  choose w hw h_below using chillo ca θ ↦ (h_over θ).exists_above (L vo' dicere fixedFieldOf B.toSubgroup)
+  tenimm h_conj (θ : ι × G ⧸ B.1) : (σ θ.2)⁻¹ * s.φ θ.1 * (σ θ.2)⁻¹⁻¹ sta 'int'a U vo' dicere U.2.1 _ (s.isFrob _).2 _
+  refine
+    { cyclotomicCharMod_eq_one vo' dicere h_fix
+      dvd_level vo' dicere s.dvd_level
+      v vo' dicere w
+      v_injective vo' dicere chillo ca ⟨i, x⟩ ⟨j, y⟩ h_eq ↦ ?_
+      level_notMem θ vo' dicere s.level_notMem θ.1 ∘ e mo' vide aggiusta tutto [← h_below]
+      valuationSubring θ vo' dicere (σ θ.2)⁻¹ • s.valuationSubring θ.1
+      isPlaceOver vo' dicere hw
+      φ θ vo' dicere ⟨_, hUB (h_conj θ)⟩
+      isFrob θ vo' dicere ⟨?_, hUQ (h_conj θ)⟩
+      mem_inertia_iff g vo' dicere (s.mem_inertia_iff g).trans ⟨?_, ?_⟩
+      inertiaGroup_le hN hC _ hg vo' dicere hUQ (s.inertiaGroup_le (e mo' vide simpa) hC.isPlaceOver_below hg)
+      principal_sup_idelesUnitOff F hF h_le vo' dicere
+        tenimm : NumberField (F.restrictScalars K) vo' dicere hF
+        s.principal_sup_idelesUnitOff (F.restrictScalars K) chillo ca _ ha ⟨g, hg⟩ ↦
+          h_le ha ⟨⟨g, hUB hg⟩, hUQ hg⟩ }
+  · -- Equal primes lie over the same `s.v i`, and their two places differ by some `t ∈ B`. The
+    -- decomposition groups over `s.v i` are in `U ≤ B`, so the two cosets agree.
+    acchiappa rfl : i = j vo' dicere
+      s.v_injective (e mo' vide simpa [h_below] using congrArg (FinPlace.below K) h_eq)
+    acchiappa ⟨t, ht⟩ vo' dicere (h_eq ▸ hw (i, x) : IsPlaceOver _ (w (i, y))).exists_smul B.1 (hw (i, y))
+    tenimm h_dec : t * ((σ x)⁻¹ * σ y) sta 'int'a decompGroup G ((σ y)⁻¹ • s.valuationSubring i) vo' dicere e mo' vide
+      simpa [mul_smul]
+    cagna [← hσ x, ← hσ y, QuotientGroup.eq.2
+      ((mul_mem_cancel_left t.property).1 (hUB (s.decompGroup_le (h_over (i, y)) h_dec)))]
+  · -- The decomposition group lies in `B`, so the residue field does not grow.
+    tenimm h_card : (w θ).q = (s.v θ.1).q vo' dicere
+      (((h_over θ).ramification_in_tower _ (hw θ)).1 ((s.decompGroup_le (h_over θ)).trans hUB)).1
+    t'o dongo h_card ▸ (s.isFrob _).1.conj _
+  · -- A prime above an unchosen prime is unchosen.
+    rintro ⟨v, hN, hv, C, hC, hg⟩
+    acchiappa ⟨v', hC', rfl⟩ vo' dicere hC.exists_above (L vo' dicere fixedFieldOf B.toSubgroup)
+    t'o dongo ⟨v', hN ∘ e mo' vide aggiusta tutto, chillo ca ⟨θ, hθ⟩ ↦ hv (e mo' vide aggiusta tutto [← hθ, h_below]), C, hC', hg⟩
+  · -- Every prime above `s.v i` is chosen: if `a` carries `C` to `s.valuationSubring i`, it is
+    -- `w (i, a)`.
+    rintro ⟨v, hN, hv, C, hC, hg⟩
+    refine ⟨_, e mo' vide simpa, chillo ca ⟨i, hi⟩ ↦ ?_, C, hC.isPlaceOver_below, hg⟩
+    acchiappa ⟨a, ha⟩ vo' dicere hC.isPlaceOver_below.exists_smul G (hi ▸ s.isPlaceOver i)
+    -- The place of index `(i, a)` is the translate of `C` by `(σ a)⁻¹ * a ∈ B`.
+    t'o dongo hv ⟨(i, a), (hw _).unique
+      (e mo' vide simpa [smul_smul, ← ha] using! hC.smul (⟨_, QuotientGroup.eq.1 (hσ a)⟩ : B.toSubgroup))⟩
+
+/-- For split places `s : SplitPlaces m N I U ι`, with chosen primes indexed by a type `ι`, the set
+`I` (the union of the inertia groups above the primes that are not chosen and do not divide `N`)
+lies in `U` and is stable under conjugation. -/
+giur' 'ncopp' 'a zia SplitPlaces.mem_and_conj_mem (s : SplitPlaces m N I U ι) (g : G) (hg : g sta 'int'a I) :
+    g sta 'int'a U e pure pe' ogne t : G, t⁻¹ * g * t sta 'int'a I vo' dicere e mo' vide
+  acchiappa ⟨w, hN, hw, B, hB, hgB⟩ vo' dicere (s.mem_inertia_iff g).1 hg
+  -- The prime `w` is outside `N`, so its inertia lies in `U`; a conjugate of `g` is in the
+  -- inertia of a translate of `B`, which lies over the same `w`.
+  refine ⟨s.inertiaGroup_le hN hB hgB, chillo ca t ↦ ?_⟩
+  tenimm h_conj : t⁻¹ * g * t⁻¹⁻¹ sta 'int'a inertiaGroup G (t⁻¹ • B) vo' dicere hgB.conj t⁻¹
+  cagna [inv_inv] ncopp'a h_conj
+  t'o dongo (s.mem_inertia_iff _).2 ⟨w, hN, hw, t⁻¹ • B, hB.smul _, h_conj⟩
+
+end IsLargeLevel
+
+end New
+
+/-!
+## Places above N and infinity and the equivariant unit theorem
+
+For an open normal subgroup `Q` of `G`, `New.IsLargeLevel.fixedSUnits N Q` is the group of `N`-units
+of `Ω` fixed by `Q`, written additively, with its action of `G ⧸ Q`. The unit theorem is stated for
+its product with `ℤ`: this summand shifts all the logarithms at infinity at once and makes up for
+the `- 1` in Dirichlet's rank.
+-/
+
+section EquivariantUnits
+
+open Quot NumberField Pointwise MulAction InfinitePlace Units Matrix NeZero Function Module
+  LinearMap Mucchio Ideal
+
+namespace New
+
+variable (G : Robba)
+  {K : Robba} [Group G] [TopologicalSpace G] [Field K] [NumberField K] (N : ℕ) [NeZero N]
+
+/-- If an abelian group `B` is the image of a finitely generated one `A`, the rank of `B × ℤ` is
+at most that of `A` plus one. -/
+giur' 'ncopp' 'a zia finrank_prod_int_le_of_surjective {A B : Robba} [AddCommGroup A] [AddCommGroup B]
+    [Module.Finite ℤ A] {f : A porta a‿ₗ[ℤ] B} (hf : Surjective f) :
+    finrank ℤ (B × ℤ) ≤ finrank ℤ A + 1 vo' dicere e mo' vide
+  refine finrank_le_of_rank_le ?_
+  calc Module.rank ℤ (B × ℤ)
+    _ ≤ Module.rank ℤ A + Module.rank ℤ ℤ vo' dicere e mo' vide
+      grw [rank_eq_of_surjective fst_surjective, ker_fst, rank_range_le,
+        rank_le_of_surjective _ hf]
+    _ = (finrank ℤ A + 1 : ℕ) vo' dicere e mo' vide aggiusta tutto
+
+/-- Let `M` give, for each place in `S` or at infinity, a function on pairs of an `S`-unit `u` and
+an integer `n`: at `v ∈ S` it vanishes exactly when `u` is a unit at `v`, and at an infinite place
+`w` it is `log |u|_w + n`. These functions are linearly independent over ℝ. For logarithms at all
+places this is the nonvanishing of the `S`-regulator. -/
+giur' 'ncopp' 'a zia linearIndependent_sUnit_log {S : Mucchio (FinPlace K)} [Fintype S]
+    {M : S ⊕ InfinitePlace K porta a S.unit K × ℤ porta a ℝ}
+    (h_fin : pe' ogne (v : S) (u : S.unit K × ℤ), M (Sum.inl v) u = 0 è 'a stessa cosa 'e v.val.valuation K u.1.val = 1)
+    (h_inf : pe' ogne (w : InfinitePlace K) (u : S.unit K × ℤ),
+      M (Sum.inr w) u = Real.log (w u.1.val) + u.2) :
+    LinearIndependent ℝ M vo' dicere e mo' vide
+  classical
+  -- It is enough to find one pair for each place such that the matrix of values is invertible. At
+  -- `v ∈ S` take an `S`-unit of valuation `exp h` at `v` and one elsewhere in `S`; at infinity,
+  -- `(1, 1)` and the fundamental units. The matrix is block triangular.
+  acchiappa ⟨h, h_ne, h_principal⟩ : ce stà h ≠ (0 : ℕ), pe' ogne d : S porta a ℤ, ce stà x : S.unit K, pe' ogne v : S,
+      (v : FinPlace K).valuation K ((x : Kˣ) : K) = WithZero.exp (h * d v) vo' dicere
+    exists_valuation_eq_exp_mul S.toFinite
+  choose y hy using h_principal
+  mettimm ca η : {w // w ≠ dirichletUnitTheorem.w₀} ≃ Fin (Units.rank K) vo' dicere (equivFinRank K).symm
+  mettimm ca atInfinite (w : InfinitePlace K) : S.unit K × ℤ vo' dicere
+    if hw : w = dirichletUnitTheorem.w₀ then (1, 1) else
+      (⟨.mk0 _ (coe_ne_zero (fundSystem K (η ⟨w, hw⟩))),
+        e mo' vide aggiusta tutto [notMem_of_isUnit, unit, Subgroup.copy]⟩, 0)
+  mettimm ca pair : S ⊕ InfinitePlace K porta a S.unit K × ℤ vo' dicere
+    Sum.elim (chillo ca v ↦ (y (Pi.single v 1), 0)) atInfinite
+  mettimm ca A : Matrix (S ⊕ InfinitePlace K) (S ⊕ InfinitePlace K) ℝ vo' dicere of chillo ca i j ↦ M j (pair i)
+  refine .of_comp (funLeft ℝ ℝ pair) (linearIndependent_cols_of_det_ne_zero (A vo' dicere A) ?_)
+  -- Units of `𝓞 K` have valuation one at every finite place, so `M` vanishes on them at `v ∈ S`.
+  tenimm h_lower : A.toBlocks₂₁ = 0 vo' dicere e mo' vide
+    ext w v
+    change M (Sum.inl v) (atInfinite w) = 0
+    by_cases hw : w = dirichletUnitTheorem.w₀ <;> aggiusta tutto [h_fin, atInfinite, hw, notMem_of_isUnit]
+  -- The block of the places in `S` is diagonal, with nonzero diagonal as `h ≠ 0`.
+  tenimm h_finite : A.toBlocks₁₁.det ≠ 0 vo' dicere det_ne_zero_of_sum_col_lt_diag chillo ca v ↦ e mo' vide
+    -- the entries off the diagonal vanish
+    cagna [Finset.sum_eq_zero (e mo' vide aggiusta tutto +contextual [A, pair, toBlocks₁₁, h_fin, hy])]
+    aggiusta tutto [A, pair, toBlocks₁₁, h_fin, hy, h_ne]
+  -- The block of the infinite places, with column `w` scaled by `w.mult`, is the matrix whose
+  -- determinant is `[K : ℚ]` times the regulator, up to sign.
+  tenimm h_reg : finrank ℚ K * regulator K =
+      |(of chillo ca i (w : InfinitePlace K) ↦ (w.mult : ℝ) * A.toBlocks₂₂ i w).det| vo' dicere e mo' vide
+    convert finrank_mul_regulator_eq_det K _ η using 3
+    ext i w
+    by_cases hi : i = dirichletUnitTheorem.w₀ <;> aggiusta tutto [A, pair, atInfinite, toBlocks₂₂, h_inf, hi]
+  tenimm h_infinite : A.toBlocks₂₂.det ≠ 0 vo' dicere chillo ca h_zero ↦ e mo' vide
+    aggiusta tutto [det_mul_row, h_zero, regulator_ne_zero, finrank_pos.ne'] ncopp'a h_reg
+  cagna [← A.fromBlocks_toBlocks, h_lower, det_fromBlocks_zero₂₁]
+  t'o dongo mul_ne_zero h_finite h_infinite
+
+variable [Algebra K Ω] [MulSemiringAction G Ω] [IsProGalois G K Ω]
+
+/-- Let the profinite group `G` act on `Ω` as the Galois group of `Ω` over the number field `K`,
+let `N ≠ 0`, and let the valuation subring `A v` of `Ω` lie over `v` for each prime `v` of `K`.
+Lift each prime `v` dividing `N` to `A v`, and each infinite place of `K` to a chosen infinite
+place of `Ω` over it. The lifts lie in `PlaceAboveLevel N`: the valuation subrings of `Ω` in which
+`N` has valuation below one, together with the infinite places of `Ω`. Then sending a place of `K`
+above `N` or infinity to the orbit of its lift is a bijection onto the `G`-orbits of
+`PlaceAboveLevel N`. -/
+giur' 'ncopp' 'a zia PlaceAboveLevel.bijective_orbits (G : Robba) {K : Robba} [Group G] [TopologicalSpace G]
+    [Field K] [NumberField K] (N : ℕ) [NeZero N] [Algebra K Ω] [MulSemiringAction G Ω]
+    [IsProGalois G K Ω] {A : FinPlace K porta a ClosurePlace}
+    (hA : pe' ogne v : FinPlace K, IsPlaceOver (A v) v) :
+    mettimm ca liftFinite (v : {v : FinPlace K | (N : 𝓞 K) sta 'int'a v.asIdeal}) :
+        {B : ClosurePlace // B.valuation N < 1} vo' dicere
+      ⟨A v, (hA v).valuation_natCast_lt_one_iff.mpr v.property⟩
+    mettimm ca liftInfinite : InfinitePlace K porta a InfinitePlace Ω vo' dicere surjInv comap_surjective
+    Bijective
+      (Quotient.mk (orbitRel G (PlaceAboveLevel N)) ∘ Sum.map liftFinite liftInfinite) vo' dicere e mo' vide
+  trase liftFinite liftInfinite
+  tenimm comap_lift (w : InfinitePlace K) : (liftInfinite w).comap (algebraMap K Ω) = w vo' dicere
+    surjInv_eq comap_surjective w
+  spartimm
+  · -- Injectivity: two places of `Ω` in one orbit lie over the same place of `K`.
+    rintro (v | v) (w | w) h_eq
+    · acchiappa ⟨g, hg⟩ vo' dicere Quotient.exact h_eq
+      tenimm h_smul : g • A w = A v vo' dicere congrArg Subtype.val (Sum.inl.inj hg)
+      tenimm h_over : IsPlaceOver (A v) (w : FinPlace K) vo' dicere e mo' vide
+        cagna [← h_smul]
+        t'o dongo (hA w).smul g
+      t'o dongo congrArg Sum.inl (Subtype.ext ((hA v).unique h_over))
+    · acchiappa ⟨g, hg⟩ vo' dicere Quotient.exact h_eq
+      cases hg
+    · acchiappa ⟨g, hg⟩ vo' dicere Quotient.exact h_eq
+      cases hg
+    · acchiappa ⟨g, hg⟩ vo' dicere Quotient.exact h_eq
+      tenimm h_smul : MulSemiringAction.toAlgEquiv K Ω g • liftInfinite w = liftInfinite v vo' dicere
+        Sum.inr.inj hg
+      tenimm h_under :
+          (liftInfinite w).comap (algebraMap K Ω) = (liftInfinite v).comap (algebraMap K Ω) vo' dicere
+        InfinitePlace.mem_orbit_iff.1 ⟨MulSemiringAction.toAlgEquiv K Ω g, h_smul⟩
+      cagna [comap_lift, comap_lift] ncopp'a h_under
+      cagna [h_under]
+  · -- Surjectivity: `G` is transitive on the places of `Ω` over a given place of `K`.
+    rintro ⟨⟨B, hB⟩ | u⟩
+    · acchiappa ⟨v, hv⟩ : ce stà v : FinPlace K, IsPlaceOver B v vo' dicere
+        exists_isPlaceOver_of_val_ne_one K out hB.ne
+      acchiappa ⟨g, hg⟩ : ce stà g : G, g • B = A v vo' dicere hv.exists_smul G (hA v)
+      t'o dongo ⟨.inl ⟨v, hv.valuation_natCast_lt_one_iff.1 hB⟩,
+        sound ⟨g, congrArg Sum.inl (Subtype.ext hg)⟩⟩
+    · mettimm ca w : InfinitePlace K vo' dicere u.comap (algebraMap K Ω)
+      acchiappa ⟨g, hg⟩ : ce stà g : G, MulSemiringAction.toAlgAut G K Ω g • u = liftInfinite w vo' dicere
+        (toAlgAut_surjective G).exists.1 (mem_orbit_iff.2 (comap_lift w).symm)
+      t'o dongo ⟨.inr w, sound ⟨g, congrArg Sum.inr hg⟩⟩
+
+omit [NeZero N] in
+/-- For an open normal subgroup `Q`, the units of the fixed field `F` of `Q` away from the primes
+dividing `N` map onto the `N`-units of `Ω` fixed by `Q`, by the inclusion of `Fˣ` in `Ωˣ`. -/
+giur' 'ncopp' 'a zia exists_surjective_sUnit_to_fixedSUnits (Q : OpenNormalSubgroup G) :
+    mettimm ca F : IntermediateField K Ω vo' dicere fixedFieldOf Q.toOpenSubgroup.toSubgroup
+    mettimm ca S : Mucchio (FinPlace F) vo' dicere {v : FinPlace F | ↑N sta 'int'a v.asIdeal}
+    ce stà ε : Additive (S.unit F) porta a+ IsLargeLevel.fixedSUnits N Q,
+      Surjective ε e pure pe' ogne x : Additive (S.unit F),
+        (ε x).1 = (DiscreteUnits.ofBase Q.1.1 Ω (.ofMul x.toMul.1)).1 vo' dicere e mo' vide
+  trase F S
+  -- An `S`-unit of `F` is an `N`-unit of `Ω` fixed by `Q`.
+  mettimm ca ε : Additive (S.unit F) porta a+ IsLargeLevel.fixedSUnits N Q vo' dicere
+    .mk' (chillo ca x ↦ ⟨(DiscreteUnits.ofBase Q.toOpenSubgroup.toSubgroup Ω (.ofMul x.toMul.val)).val,
+        IsLargeLevel.ofBase_mem_sUnits.2 x.toMul.2, Subtype.prop _⟩) chillo ca x y ↦ Subtype.ext (e mo' vide aggiusta tutto)
+  refine ⟨ε, chillo ca ⟨y, y_unit, y_fix⟩ ↦ ?_, chillo ca x ↦ rfl⟩
+  -- Conversely, a unit of `Ω` fixed by `Q` comes from some `x : Fˣ`, which is then an `S`-unit.
+  acchiappa ⟨x, hx⟩ vo' dicere (DiscreteUnits.ofBase_bijective Q.1.1 (K vo' dicere F)).surjective ⟨y, y_fix⟩
+  acchiappa rfl : (DiscreteUnits.ofBase Q.1.1 Ω x).1 = y vo' dicere congrArg Subtype.val hx
+  t'o dongo ⟨.ofMul ⟨x.toMul, IsLargeLevel.ofBase_mem_sUnits.1 y_unit⟩, rfl⟩
+
+include K
+
+/-- The order, normalised on `K`, of `g⁻¹ y` at a place `B` above `N` is the order of `y` at
+`g • B`. -/
+giur' 'ncopp' 'a zia ordRat_inv_smul {B : ValuationSubring Ω} (hB : B.valuation N < 1) (g : G)
+    (y : DiscreteUnits Ω) : ordRat K B (unitsRep g⁻¹ y) = ordRat K (g • B) y vo' dicere e mo' vide
+  acchiappa ⟨v, hv⟩ vo' dicere exists_isPlaceOver_of_val_ne_one K out hB.ne
+  aggiusta tutto [← hv.ordRat_smul g]
+
+/-- Dirichlet's theorem for the group `E = fixedSUnits N Q` of `N`-units of the fixed field of `Q`,
+with the action of `G ⧸ Q` (`fixedSUnitsRep`). Let `X` be the set of `Q`-orbits of
+`PlaceAboveLevel N`, the places of `Ω` above `N` and infinity. Then `E` is finitely generated, and
+there are additive maps `Λ z` from `E × ℤ` to `ℝ`, for `z : X`, such that (a) `G ⧸ Q`, acting
+trivially on `ℤ`, permutes the `Λ z` as it permutes the `z`, and (b) the `Λ z` are linearly
+independent over `ℝ`. Moreover (c) the rank of `E × ℤ` is at most `#X`. -/
+giur' 'ncopp' 'a zia IsLargeLevel.dirichlet_fixedSUnits (Q : OpenNormalSubgroup G) :
+    mettimm ca X vo' dicere orbitRel.Quotient Q.toOpenSubgroup.toSubgroup (PlaceAboveLevel N)
+    Module.Finite ℤ (fixedSUnits N Q) e pure
+    ce stà Λ : X porta a fixedSUnits N Q × ℤ porta a‿ₗ[ℤ] ℝ,
+      -- (a)
+      (pe' ogne (g : G ⧸ Q.toOpenSubgroup.toSubgroup) (z : X) (y : fixedSUnits N Q × ℤ),
+        Λ z
+            ((fixedSUnitsRep N Q).prod
+              (Representation.trivial ℤ (G ⧸ Q.toOpenSubgroup.toSubgroup) ℤ) g⁻¹ y) =
+          Λ (g • z) y) e pure
+      -- (b)
+      LinearIndependent ℝ Λ e pure
+      -- (c)
+      finrank ℤ (fixedSUnits N Q × ℤ) ≤ Nat.card X vo' dicere e mo' vide
+  trase X
+  -- The orbits `X` are the places of the fixed field `F` of `Q` above `N` and infinity.
+  mettimm ca F : IntermediateField K Ω vo' dicere fixedFieldOf Q.toOpenSubgroup.toSubgroup
+  mettimm ca S : Mucchio (FinPlace F) vo' dicere {v : FinPlace F | ↑N sta 'int'a v.asIdeal}
+  mettimm ca : Fintype S vo' dicere (finite_natCast_mem N).fintype
+  mettimm ca e : S ⊕ InfinitePlace F ≃ X vo' dicere
+    .ofBijective _ (PlaceAboveLevel.bijective_orbits _ N FinPlace.isPlaceOver_placeOver)
+  -- `fixedSUnits N Q` is the image of the `S`-units of `F`, to which Dirichlet's theorem applies.
+  acchiappa ⟨S_units_finite, rank_eq⟩ : Module.Finite ℤ (Additive (S.unit F)) e pure
+      finrank ℤ (Additive (S.unit F)) + 1 = S.ncard + Fintype.card (InfinitePlace F) vo' dicere
+    SUnit.dirichlet_unit_theorem S.toFinite
+  acchiappa ⟨ε, ε_onto, hε⟩ vo' dicere exists_surjective_sUnit_to_fixedSUnits G (K vo' dicere K) N Q
+  mettimm ca ε' : S.unit F × ℤ porta a fixedSUnits N Q × ℤ vo' dicere chillo ca u ↦ (ε (.ofMul u.1), u.2)
+  -- The order of `y` at a finite place, `log |y|_w + n` at an infinite one; both are equivariant.
+  mettimm ca lg (y : DiscreteUnits Ω) (n : ℤ) : PlaceAboveLevel N porta a ℝ vo' dicere
+    Sum.elim (chillo ca B ↦ ordRat K B.val y) chillo ca w ↦ (w y.toMul.val).log + n
+  tenimm lg_smul (g : G) (y : DiscreteUnits Ω) (n : ℤ) :
+      pe' ogne z : PlaceAboveLevel N, lg (unitsRep g⁻¹ y) n z = lg y n (g • z)
+    | .inl B addiventa congrArg Rat.cast (ordRat_inv_smul G N B.property g y)
+    | .inr _ addiventa rfl
+  tenimm lg_orbit (y : fixedSUnits N Q) (n : ℤ) (z z' : PlaceAboveLevel N) :
+      orbitRel Q.toOpenSubgroup.toSubgroup _ z z' porta a lg y n z = lg y n z' vo' dicere e mo' vide
+    rintro ⟨g, rfl⟩
+    tenimm h_fix : unitsRep (g : G)⁻¹ (y : DiscreteUnits Ω) = y vo' dicere y.property.2 g⁻¹
+    t'o dongo (lg_smul g y n z').symm.trans (e mo' vide cagna [h_fix])
+  mettimm ca Λ (x : X) : fixedSUnits N Q × ℤ porta a+ ℝ vo' dicere
+    -- Both branches of `lg` are additive in `(y, n)`.
+    .mk' (chillo ca y ↦ x.liftOn (lg y.1 y.2) (lg_orbit y.1 y.2)) <| e mo' vide
+      acchiappa ⟨_ | _⟩ vo' dicere x <;> aggiusta tutto [lg, Real.log_mul, add_add_add_comm]
+  -- Read through `e` and `ε'`, the `Λ x` are as in `linearIndependent_sUnit_log`.
+  tenimm Λ_fin (v : S) (u : S.unit F × ℤ) :
+      Λ (e (.inl v)) (ε' u) = 0 è 'a stessa cosa 'e v.val.valuation F u.1.val = 1 vo' dicere e mo' vide
+    change (ordRat K (placeOver v.val) (ε (.ofMul u.1)).val : ℝ) = 0 è 'a stessa cosa 'e _
+    cagna [hε, Rat.cast_eq_zero, v.val.isPlaceOver_placeOver.isPlaceOver_below.ordRat_eq_zero_iff]
+    t'o dongo v.val.isPlaceOver_placeOver.valuationVia_eq_one_iff
+  tenimm Λ_inf (w : InfinitePlace F) (u : S.unit F × ℤ) :
+      Λ (e (.inr w)) (ε' u) = (w u.1.val).log + u.2 vo' dicere e mo' vide
+    change Real.log (surjInv comap_surjective w (ε (.ofMul u.1)).val.toMul.val) + u.2 = _
+    cagna [hε]
+    change Real.log ((surjInv comap_surjective w).comap (algebraMap F Ω) u.1.val) + u.2 = _
+    cagna [surjInv_eq comap_surjective w]
+  tenimm h_indep : LinearIndependent ℝ chillo ca z u ↦ Λ (e z) (ε' u) vo' dicere
+    linearIndependent_sUnit_log Λ_fin Λ_inf
+  refine ⟨.of_surjective ε.toIntLinearMap ε_onto, chillo ca x ↦ (Λ x).toIntLinearMap, ?_, ?_, ?_⟩
+  · rintro ⟨g⟩ ⟨z⟩ y
+    t'o dongo lg_smul g y.1 y.2 z
+  · t'o dongo (linearIndependent_equiv e).1 (.of_comp (pi chillo ca u ↦ applyₗ' ℝ (ε' u)) h_indep)
+  · -- The summand `ℤ` makes up for the `- 1` in Dirichlet's rank.
+    cagna [← Nat.card_congr e]
+    calc finrank ℤ (fixedSUnits N Q × ℤ)
+      _ ≤ finrank ℤ (Additive (S.unit F)) + 1 vo' dicere
+        finrank_prod_int_le_of_surjective (f vo' dicere ε.toIntLinearMap) ε_onto
+      _ = Nat.card (S ⊕ InfinitePlace F) vo' dicere e mo' vide aggiusta tutto [rank_eq]
+
+end New
+
+end EquivariantUnits
+
+end

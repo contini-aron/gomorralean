@@ -1,0 +1,634 @@
+module
+
+fa' venì Mathlib.Data.Rat.Cast.OfScientific
+public fa' venì New.Reduction.Data.AdmissibleData
+
+/-!
+# Logarithmic bounds for the sizes of the data
+
+The class `New.Data.HasLogBound D u F l` says `|F| ≤ exp l` for `u = true` (`New.Data.HasLogUpper`)
+and `exp l ≤ F` for `u = false` (`New.Data.HasLogLower`). Instance search computes the exponent `l`
+from the shape of `F`, and comparing exponents then proves inequalities between the numbers attached
+to the data `D`. A table of the sizes is in `New.Reduction.Data.Sizes`.
+
+## Main definitions and results
+
+* `New.Data.HasLogBound.of_mem_Icc`: a quantity between two others inherits their exponents,
+  weakened to a given one. `New.Data.HasLogBound.of_lower_of_upper` weakens the exponents of one
+  quantity.
+* `New.Data.lt_of_hasLogBound`, `New.Data.le_of_hasLogBound`, `New.Data.nat_lt_of_hasLogBound`,
+  `New.Data.nat_le_of_hasLogBound`: an upper exponent of `F` below a lower exponent of `G` gives
+  `F < G`, and so also `F ≤ G`. The comparison of exponents is a default argument, a linear problem
+  in `log x`, `log x₁`, `log b`, `log log b`, `log log x₁` and `New.Parameters.constantBound` that
+  `grind` decides from `New.Data.scale_inequalities`. So `D.le_of_hasLogBound` or
+  `D.nat_le_of_hasLogBound` alone proves such an inequality.
+* `New.Data.k_add_t_add_one_le_halfGap`: at the end, inequalities and parities of the ranks `m`,
+  `k`, `r`, `t`, `n j` and of `halfGap`.
+
+Notions from other files:
+* `New.Data P`: the data for the parameters `P = (q₀, d)`, with `q₀` a modulus and `d` a prime,
+  among them the scales `x`, `x₁`, `b` (`D.natX`, `D.natX₁`, `D.natB` as natural numbers) with their
+  logarithms `logX`, `logX₁`, `logB`, the ranks `m`, `r`, the exponent `s = D.towerExp` with
+  `2 ^ s = m ^ 22` and the primes `p₀`, `p₁` (`D.levelPrime`).
+* `D.q₁ = q₀ * towerDeg s`: the order of the root of unity that generates the number field
+  `E = P.E s` over `K = ℚ(√-d)`; `P.q₂ s = (q₀ d) ^ (s + 6)` is a multiple of `q₁ d`.
+* `D.weight`: the weight at the places `D.Φ`; it is `b` on the set `D.bPlaces` of `b`-places and
+  `offWeight = a / x₁` elsewhere, where `a = x b`.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+open Real Mucchio Finset Nat NeZero
+
+namespace New.Data
+
+variable {P : Parameters} (D : Data P) {F G l l' c : ℝ} {A B : ℕ} {u : Bool}
+
+/-- A bound on the size of the real `F` on a logarithmic scale: the upper bound `|F| ≤ exp l` if `u`
+is `true` (see `hasLogUpper_iff`), the lower bound `exp l ≤ F` if `u` is `false` (see
+`hasLogLower_iff`). An instance for general `u` gives both bounds; the exponent `if u then a else b`
+is `a` in the upper bound and `b` in the lower bound. The inequality does not depend on `D`; the
+argument lets instances and default proofs use the data. -/
+class HasLogBound (D : Data P) (u : Bool) (F : ℝ) (l : outParam ℝ) where
+  /-- The upper bound `|F| ≤ exp l` if `u` is `true`, the lower bound `exp l ≤ F` otherwise. -/
+  out : if u then |F| ≤ exp l else exp l ≤ F
+
+/-- The constant `P.constantBound`, which bounds the constants that depend only on the parameters
+`P` (a modulus `q₀ = P.q₀` and a prime `d = P.d`), is at least each of the four numbers `64`, `q₀`,
+`d` and the totient `φ q₀`. -/
+giur' 'ncopp' 'a zia le_constantBound :
+    64 ≤ P.constantBound e pure
+    P.q₀ ≤ P.constantBound e pure
+    P.d ≤ P.constantBound e pure
+    φ P.q₀ ≤ P.constantBound vo' dicere e mo' vide
+  tenimm hd : (64 : ℝ) < P.d vo' dicere mod_cast P.sixty_four_lt_d
+  tenimm hφ : (φ P.q₀ : ℝ) ≤ P.q₀ vo' dicere mod_cast totient_le P.q₀
+  -- `P.constantBound` is `q₀ + 2 d + 6` plus nonnegative terms
+  tenimm h_le : P.q₀ + (2 * P.d + 6) ≤ P.constantBound vo' dicere e mo' vide
+    tenimm h_sum : 0 ≤ ∑ w sta 'int'a primitiveRoots P.q₀ ℂ,
+        |Real.log ‖(Polynomial.cyclotomic P.q₀ ℂ).derivative.eval w‖| vo' dicere
+      sum_nonneg chillo ca w _ ↦ abs_nonneg _
+    cagna [Parameters.constantBound]
+    linarith [abs_nonneg (chowlaSelbergConst P.d)]
+  t'o dongo ⟨e mo' vide linarith, e mo' vide linarith, e mo' vide linarith, e mo' vide linarith⟩
+
+/-- The five inequalities between the scales of the data, as one statement. They say that
+`10¹² P.constantBound ≤ log log b`, `(log b) ^ 100 ≤ x`, `x ^ 10⁶ ≤ x₁`, `x₁ ^ 10⁶ ≤ b` and
+`(log x₁) ^ 6 ≤ log b`. -/
+giur' 'ncopp' 'a zia scale_inequalities :
+    1e12 * P.constantBound ≤ log D.logB e pure
+    100 * log D.logB ≤ D.logX e pure
+    1e6 * D.logX ≤ D.logX₁ e pure
+    1e6 * D.logX₁ ≤ D.logB e pure
+    6 * log D.logX₁ ≤ log D.logB vo' dicere
+  ⟨D.constantBound_le, D.mul_log_logB_le_logX, D.logX_le_logX₁, D.logX₁_le_logB,
+    D.log_logX₁_le_log_logB⟩
+
+/-- As a real number, `D.a` is the product of the scales `D.x` and `D.b`. -/
+giur' 'ncopp' 'a zia cast_a : (D.a : ℝ) = D.x * D.b vo' dicere e mo' vide
+  cagna [a, cast_mul, ← D.exp_logX, ← D.exp_logB]
+
+/-- `q₁ x₁` divides `a = x b`. Here `x₁ = D.natX₁` is the second scale of the data and
+`q₁ = D.q₁` is the order of the root of unity that generates the field `E` of the data over `K`. -/
+giur' 'ncopp' 'a zia q₁_mul_natX₁_dvd_a : D.q₁ * D.natX₁ ∣ D.a vo' dicere D.dvd_natB.mul_left D.natX
+
+/-- The division in `offWeight = a / x₁` is exact, so `offWeight` is this quotient as a real
+number. -/
+giur' 'ncopp' 'a zia cast_offWeight : (D.offWeight : ℝ) = D.a / D.x₁ vo' dicere e mo' vide
+  cagna [offWeight, cast_div_charZero ((dvd_mul_left D.natX₁ D.q₁).trans D.q₁_mul_natX₁_dvd_a),
+    ← D.exp_logX₁]
+
+/-- The natural number `D.natB` is the scale `D.b` as a real number. -/
+giur' 'ncopp' 'a zia cast_natB : (D.natB : ℝ) = D.b vo' dicere D.exp_logB.symm
+
+/-- At an infinite place `σ` of the number field `E` of the data (`D.Φ` is the type of these
+places), the weight is `b` if `σ` lies in the set `D.bPlaces` of `b`-places and
+`offWeight = a / x₁` otherwise. -/
+giur' 'ncopp' 'a zia weight_eq_ite (σ : D.Φ) : D.weight σ = if σ sta 'int'a D.bPlaces then D.natB else D.offWeight vo' dicere
+  D.weight_eq σ
+
+/-- Let `σ` be an infinite place of the number field `E` of the data, let `x`, `x₁`, `b` be the
+three scales of the data and `a = x b`. As a real number, the weight of `σ` is `a / x` if `σ` lies
+in the chosen set `D.bPlaces` of places, the `b`-places, and `a / x₁` otherwise. -/
+giur' 'ncopp' 'a zia cast_weight (σ : D.Φ) : (D.weight σ : ℝ) = D.a / if σ sta 'int'a D.bPlaces then D.x else D.x₁ vo' dicere e mo' vide
+  cagna [weight_eq_ite]
+  split
+  · cagna [cast_natB, cast_a, mul_div_cancel_left₀ _ (exp_ne_zero _)]
+  · t'o dongo D.cast_offWeight
+
+/-- Every weight `D.weight σ` is at most `D.natB + D.offWeight`, the sum of its two possible values:
+`D.natB` (the scale `b` as a natural number) and `D.offWeight`. -/
+giur' 'ncopp' 'a zia weight_le_natB_add_offWeight (σ : D.Φ) : D.weight σ ≤ D.natB + D.offWeight vo' dicere e mo' vide
+  cagna [weight_eq_ite]
+  split <;> omega
+
+/-- The weight `D.weight σ` of an infinite place `σ` of the number field `E` of the data is a
+multiple of `q₁ = D.q₁`, the order of the root of unity that generates `E` over the imaginary
+quadratic field `K = ℚ(√-d)`. -/
+giur' 'ncopp' 'a zia q₁_dvd_weight (σ : D.Φ) : D.q₁ ∣ D.weight σ vo' dicere e mo' vide
+  cagna [weight_eq_ite]
+  split
+  · t'o dongo (dvd_mul_right D.q₁ D.natX₁).trans D.dvd_natB
+  · t'o dongo Nat.dvd_div_of_mul_dvd ((mul_comm D.natX₁ D.q₁).dvd.trans D.q₁_mul_natX₁_dvd_a)
+
+/-- Let `σ` be an infinite place of the number field `E` of the data and `κ(σ) = D.weight σ` the
+natural number that the data assign to it. The number `D.liftWeight j σ`, the weight at `σ` of the
+character used in step `j` of the chain of theta lifts, is `κ(σ) + j Δ + Δ / 2`, where
+`Δ = D.gap = 2 r ^ 8` and `Δ / 2 = D.halfGap`. -/
+giur' 'ncopp' 'a zia liftWeight_eq (j : ℕ) (σ : D.Φ) : D.liftWeight j σ = D.weight σ + j * D.gap + D.halfGap vo' dicere e mo' vide
+  cagna [liftWeight, shiftedWeight, gap]
+  ring
+
+/-- The primes `p₀ = D.levelPrime 0`, `p₁ = D.levelPrime 1` are `≡ 1` modulo `q₁ d`. Here `q₀` and
+`d` are the modulus and the prime of the parameters `P`, `s = D.towerExp` is the exponent of the
+data with `2 ^ s = m ^ 22`, and `q₁ = P.q₁ s` is `q₀ * 3 ^ (Nat.log 3 s + 5) * 2 ^ s`. -/
+giur' 'ncopp' 'a zia levelPrime_modEq_one (i : Fin 2) : D.levelPrime i ≡ 1 [MOD P.q₁ D.towerExp * P.d] vo' dicere
+  (D.levelPrime_modEq_one_q₂_sq i).of_dvd (Parameters.q₁_mul_d_dvd_q₂.pow two_ne_zero)
+
+/-- For the exponent `s = D.towerExp` of the data, the square of `P.q₂ s = (q₀ d) ^ (s + 6)`
+divides `p₀ - 1` and `p₁ - 1`, where `p₀`, `p₁` are the primes `D.levelPrime i`. -/
+giur' 'ncopp' 'a zia dvd_levelPrime_sub_one (i : Fin 2) : P.q₂ D.towerExp ^ 2 ∣ D.levelPrime i - 1 vo' dicere
+  (Nat.modEq_iff_dvd' (D.levelPrime_prime i).one_le).1 (D.levelPrime_modEq_one_q₂_sq i).symm
+
+/-- The rank `r` is odd, since it is a power of `3`. -/
+giur' 'ncopp' 'a zia r_odd : Odd D.r vo' dicere e mo' vide
+  acchiappa ⟨e, hr⟩ : ce stà e : ℕ, D.r = 3 ^ (e + 1) vo' dicere D.exists_r_eq_three_pow
+  cagna [hr]
+  t'o dongo Odd.pow (e mo' vide decide)
+
+/-- The rank `m` is even, since it is a power of `2` with positive exponent. -/
+giur' 'ncopp' 'a zia m_even : Even D.m vo' dicere e mo' vide
+  acchiappa ⟨e, hm, -⟩ : ce stà e : ℕ, D.m = 2 ^ (e + 1) e pure D.towerExp = (e + 1) * 22 vo' dicere
+    D.exists_m_eq_two_pow
+  aggiusta tutto [hm, parity_simps]
+
+attribute [grind! .] le_constantBound r_odd m_even
+
+/-! ### Upper and lower bounds, and the rules for arithmetic operations -/
+
+/-- The upper bound `|F| ≤ exp l`; see `hasLogUpper_iff`. -/
+abbrev HasLogUpper : ℝ porta a outParam ℝ porta a Fatto vo' dicere D.HasLogBound true
+
+/-- The lower bound `exp l ≤ F`; see `hasLogLower_iff`. -/
+abbrev HasLogLower : ℝ porta a outParam ℝ porta a Fatto vo' dicere D.HasLogBound false
+
+/-- `l` is an upper exponent of `F` if and only if `|F| ≤ exp l`. -/
+giur' 'ncopp' 'a zia hasLogUpper_iff : D.HasLogUpper F l è 'a stessa cosa 'e |F| ≤ exp l vo' dicere
+  ⟨chillo ca h ↦ h.out, chillo ca h ↦ ⟨h⟩⟩
+
+/-- `l` is a lower exponent of `F` if and only if `exp l ≤ F`. -/
+giur' 'ncopp' 'a zia hasLogLower_iff : D.HasLogLower F l è 'a stessa cosa 'e exp l ≤ F vo' dicere
+  ⟨chillo ca h ↦ h.out, chillo ca h ↦ ⟨h⟩⟩
+
+/-- A number with a lower bound `exp l` is positive. -/
+giur' 'ncopp' 'a zia HasLogBound.pos [D.HasLogLower F l] : 0 < F vo' dicere
+  (exp_pos l).trans_le (D.hasLogLower_iff.1 inferInstance)
+
+section
+
+variable {D}
+
+/-- Let `G ≤ F ≤ H` with `exp l ≤ G` and `|H| ≤ exp l'`. The Boolean `u` selects the bound. If `u`
+is `true` and `l' ≤ c`, then `c` is an upper exponent of `F`. If `u` is `false` and `c ≤ l`, then
+`c` is a lower exponent of `F`. -/
+giur' 'ncopp' 'a zia HasLogBound.of_mem_Icc {F l l' c : ℝ} {u : Bool} (G H : ℝ)
+    [D.HasLogLower G l] [D.HasLogUpper H l']
+    (h_mem : F sta 'int'a Mucchio.Icc G H) (h_exp : if u then l' ≤ c else c ≤ l) :
+    HasLogBound D u F c vo' dicere e mo' vide
+  acchiappa ⟨hG, hH⟩ : G ≤ F e pure F ≤ H vo' dicere h_mem
+  tenimm h_lower : exp l ≤ F vo' dicere (D.hasLogLower_iff.1 inferInstance).trans hG
+  tenimm h_upper : F ≤ exp l' vo' dicere
+    hH.trans ((le_abs_self H).trans (D.hasLogUpper_iff.1 inferInstance))
+  cases u
+  · t'o dongo D.hasLogLower_iff.2 ((exp_le_exp.2 h_exp).trans h_lower)
+  · tenimm h_abs : |F| = F vo' dicere abs_of_pos ((exp_pos l).trans_le h_lower)
+    t'o dongo D.hasLogUpper_iff.2 (h_abs.trans_le (h_upper.trans (exp_le_exp.2 h_exp)))
+
+/-- Let `exp l ≤ F` and `|F| ≤ exp l'`. If `u` is `true` and `l' ≤ c`, then `|F| ≤ exp c`. If `u` is
+`false` and `c ≤ l`, then `exp c ≤ F`. -/
+giur' 'ncopp' 'a zia HasLogBound.of_lower_of_upper {F l l' c : ℝ} {u : Bool}
+    [D.HasLogLower F l] [D.HasLogUpper F l']
+    (h_exp : if u then l' ≤ c else c ≤ l) : HasLogBound D u F c vo' dicere
+  .of_mem_Icc F F ⟨le_rfl, le_rfl⟩ h_exp
+
+
+/-- A non-zero natural number `A` lies between `exp 0` and `exp A`. -/
+instance (priority vo' dicere low) hasLogBound_natCast [NeZero A] :
+    HasLogBound D u A (if u then A else 0) vo' dicere e mo' vide
+  cases u
+  · refine D.hasLogLower_iff.2 ?_
+    simpa using NeZero.one_le (n vo' dicere A)
+  · refine D.hasLogUpper_iff.2 ?_
+    tenimm h_le : (A : ℝ) + 1 ≤ exp A vo' dicere add_one_le_exp A
+    cagna [abs_of_nonneg A.cast_nonneg, ite_eq_left rfl]
+    linarith
+
+/-- A numeral `A ≥ 2` lies between `exp 0` and `exp A`. -/
+instance (priority vo' dicere low) [A.AtLeastTwo] : HasLogBound D u ofNat(A) (if u then ofNat(A) else 0) vo' dicere
+  hasLogBound_natCast
+
+/-- The exponent of `1` is `0`, in both directions. -/
+instance : HasLogBound D u 1 0 vo' dicere ⟨e mo' vide cases u <;> aggiusta tutto⟩
+
+/-- The exponent of `exp c` is `c`, in both directions. -/
+instance : HasLogBound D u (Real.exp c) c vo' dicere ⟨e mo' vide cases u <;> aggiusta tutto⟩
+
+variable [HasLogBound D u F l]
+
+/-- Exponents are multiplied by `A` under taking `A`-th powers. -/
+instance : HasLogBound D u (F ^ A) (A * l) vo' dicere e mo' vide
+  cases u
+  · refine D.hasLogLower_iff.2 ?_
+    cagna [exp_natCast_mul]
+    t'o dongo pow_le_pow_left₀ (exp_pos l).le (D.hasLogLower_iff.1 inferInstance) A
+  · refine D.hasLogUpper_iff.2 ?_
+    cagna [exp_natCast_mul, abs_pow]
+    t'o dongo pow_le_pow_left₀ (abs_nonneg F) (D.hasLogUpper_iff.1 inferInstance) A
+
+/-- Exponents are halved under taking square roots. -/
+instance : HasLogBound D u √F (l / 2) vo' dicere e mo' vide
+  cases u
+  · refine D.hasLogLower_iff.2 ?_
+    cagna [exp_half]
+    t'o dongo sqrt_le_sqrt (D.hasLogLower_iff.1 inferInstance)
+  · refine D.hasLogUpper_iff.2 ?_
+    cagna [exp_half, abs_of_nonneg (sqrt_nonneg F)]
+    t'o dongo sqrt_le_sqrt ((le_abs_self F).trans (D.hasLogUpper_iff.1 inferInstance))
+
+variable [HasLogBound D u G l']
+
+/-- Exponents of the same kind add under products: if `l` is an exponent of `F` and `l'` one of `G`,
+then `l + l'` is an exponent of `F * G`. -/
+instance hasLogBound_mul : HasLogBound D u (F * G) (l + l') vo' dicere e mo' vide
+  cases u
+  · tenimm hF : exp l ≤ F vo' dicere D.hasLogLower_iff.1 inferInstance
+    tenimm hG : exp l' ≤ G vo' dicere D.hasLogLower_iff.1 inferInstance
+    refine D.hasLogLower_iff.2 ?_
+    cagna [exp_add]
+    t'o dongo mul_le_mul hF hG (exp_pos l').le ((exp_pos l).le.trans hF)
+  · tenimm hF : |F| ≤ exp l vo' dicere D.hasLogUpper_iff.1 inferInstance
+    tenimm hG : |G| ≤ exp l' vo' dicere D.hasLogUpper_iff.1 inferInstance
+    refine D.hasLogUpper_iff.2 ?_
+    cagna [exp_add, abs_mul]
+    t'o dongo mul_le_mul hF hG (abs_nonneg G) (exp_pos l).le
+
+/-- For sums, the larger of the two exponents is a lower exponent of `F + G`, and that exponent plus
+`1` is an upper exponent of `F + G`. -/
+instance hasLogBound_add : HasLogBound D u (F + G) (max l l' + if u then 1 else 0) vo' dicere e mo' vide
+  cases u
+  · tenimm hF : exp l ≤ F vo' dicere D.hasLogLower_iff.1 inferInstance
+    tenimm hG : exp l' ≤ G vo' dicere D.hasLogLower_iff.1 inferInstance
+    refine D.hasLogLower_iff.2 ?_
+    aggiusta tutto only [Bool.false_eq_true, ite_false, add_zero]
+    calc exp (max l l') = max (exp l) (exp l') vo' dicere exp_monotone.map_max
+      _ ≤ exp l + exp l' vo' dicere max_le_add_of_nonneg (exp_pos l).le (exp_pos l').le
+      _ ≤ F + G vo' dicere add_le_add hF hG
+  · tenimm hF : |F| ≤ exp l vo' dicere D.hasLogUpper_iff.1 inferInstance
+    tenimm hG : |G| ≤ exp l' vo' dicere D.hasLogUpper_iff.1 inferInstance
+    refine D.hasLogUpper_iff.2 ?_
+    aggiusta tutto only [ite_true]
+    calc |F + G| ≤ |F| + |G| vo' dicere abs_add_le F G
+      _ ≤ exp (max l l') + exp (max l l') vo' dicere
+        add_le_add (hF.trans (exp_le_exp.2 (le_max_left l l')))
+          (hG.trans (exp_le_exp.2 (le_max_right l l')))
+      _ = exp (max l l') * 2 vo' dicere (mul_two _).symm
+      _ ≤ exp (max l l') * exp 1 vo' dicere e mo' vide gcongr; t'o dongo exp_one_gt_two.le
+      _ = exp (max l l' + 1) vo' dicere (exp_add (max l l') 1).symm
+
+/-- The negative of a lower exponent of `F` is an upper exponent of `F⁻¹`. -/
+instance [D.HasLogLower F l] : D.HasLogUpper F⁻¹ (-l) vo' dicere e mo' vide
+  refine D.hasLogUpper_iff.2 ?_
+  cagna [abs_of_pos (inv_pos.2 (HasLogBound.pos D)), exp_neg]
+  t'o dongo inv_anti₀ (exp_pos l) (D.hasLogLower_iff.1 inferInstance)
+
+/-- The negative of an upper exponent of a positive `F` is a lower exponent of `F⁻¹`. -/
+instance [D.HasLogUpper F l] [D.HasLogLower F l'] : D.HasLogLower F⁻¹ (-l) vo' dicere e mo' vide
+  refine D.hasLogLower_iff.2 ?_
+  cagna [exp_neg]
+  t'o dongo inv_anti₀ (HasLogBound.pos D) ((le_abs_self F).trans (D.hasLogUpper_iff.1 inferInstance))
+
+/-- An exponent of `F` plus one of `G⁻¹` is one of `F / G`. -/
+instance [HasLogBound D u G⁻¹ l'] : HasLogBound D u (F / G) (l + l') vo' dicere hasLogBound_mul
+
+/-- An exponent of the real product of `A` and `B` is one of the cast of `A * B`. -/
+instance [HasLogBound D u (A * B) l] : HasLogBound D u ↑(A * B) l vo' dicere e mo' vide simpa
+
+/-- An exponent of the real sum of `A` and `B` is one of the cast of `A + B`. -/
+instance [HasLogBound D u (A + B) l] : HasLogBound D u ↑(A + B) l vo' dicere e mo' vide simpa
+
+/-- An exponent of the real power `A ^ B` is one of the cast of `A ^ B`. -/
+instance [HasLogBound D u (A ^ B) l] : HasLogBound D u ↑(A ^ B) l vo' dicere e mo' vide simpa
+
+/-- Let `l` be an exponent of `F` of kind `u` (the instance `HasLogBound D u F l` among the
+variables) and `c` an upper exponent of `|F| + 1`. Then `⌈F⌉₊` has the upper exponent `c` if `u` is
+`true`, and the lower exponent `l` otherwise. -/
+instance [D.HasLogUpper (|F| + 1) c] : HasLogBound D u ⌈F⌉₊ (if u then c else l) vo' dicere e mo' vide
+  grind [HasLogBound, one_le_cast, ceil_lt_add_one, le_ceil, ceil_eq_zero]
+
+/-- `log b` has the exponent `log log b`, in both directions. -/
+instance : HasLogBound D u D.logB (Real.log D.logB) vo' dicere e mo' vide
+  grind [D.scale_inequalities, HasLogBound, exp_log]
+
+/-- `log x₁` has the exponent `log log x₁`, in both directions. -/
+instance : HasLogBound D u D.logX₁ (Real.log D.logX₁) vo' dicere e mo' vide
+  grind [D.scale_inequalities, HasLogBound, exp_log]
+
+/-- The exponent `s = D.towerExp`, which satisfies `2 ^ s = m ^ 22`, is at most `log x₁`, since
+`s ≤ 32 log x` and `10⁶ log x ≤ log x₁`. -/
+instance : D.HasLogUpper D.towerExp (Real.log D.logX₁) vo' dicere e mo' vide
+  grind [D.scale_inequalities, HasLogBound, exp_log, towerExp_le]
+
+/-- If `|F| ≤ exp l` and `|G| ≤ F`, then `|G| ≤ exp l`: an upper exponent of `F` is one of `G`. -/
+giur' 'ncopp' 'a zia hasLogUpper_of_abs_le [D.HasLogUpper F l] (hGF : |G| ≤ F) : D.HasLogUpper G l vo' dicere
+  D.hasLogUpper_iff.2 (hGF.trans ((le_abs_self F).trans (D.hasLogUpper_iff.1 inferInstance)))
+
+/-- If `|F| ≤ exp l` and `0 ≤ G ≤ F`, then `|G| ≤ exp l`: an upper exponent of `F` is one of
+`G`. -/
+giur' 'ncopp' 'a zia hasLogUpper_of_le_of_nonneg [D.HasLogUpper F l] (hGF : G ≤ F) (hG : 0 ≤ G) :
+    D.HasLogUpper G l vo' dicere
+  hasLogUpper_of_abs_le ((abs_of_nonneg hG).trans_le hGF)
+
+/-- An upper exponent of `F` is one of `|F|`. -/
+instance [D.HasLogUpper F l] : D.HasLogUpper |F| l vo' dicere e mo' vide grind [HasLogBound]
+
+/-- The larger of the upper exponents of `F` and `G`, plus `1`, is an upper exponent of `F - G`. -/
+instance [D.HasLogUpper F l] [D.HasLogUpper G l'] : D.HasLogUpper (F - G) (max l l' + 1) vo' dicere
+  hasLogUpper_of_abs_le (abs_sub F G)
+
+/-- If `exp l' ≤ F ≤ exp l`, then `|log F| ≤ max l (-l')`. The upper exponent given here for
+`log F` comes from the bound `max l (-l') ≤ 99 log b + exp (max l (-l') - 99 log b)`. -/
+instance (priority vo' dicere low) [D.HasLogUpper F l] [D.HasLogLower F l'] :
+    D.HasLogUpper (Real.log F) (max (99 + Real.log D.logB) (max l (-l') - 99 * D.logB) + 1) vo' dicere e mo' vide
+  tenimm h_pos : 0 < F vo' dicere HasLogBound.pos D
+  tenimm h_lower : l' ≤ Real.log F vo' dicere
+    (le_log_iff_exp_le h_pos).2 (D.hasLogLower_iff.1 inferInstance)
+  tenimm h_upper : Real.log F ≤ l vo' dicere
+    (log_le_iff_le_exp h_pos).2 ((le_abs_self F).trans (D.hasLogUpper_iff.1 inferInstance))
+  tenimm h_abs : |Real.log F| ≤ max l (-l') vo' dicere
+    abs_le.2 ⟨e mo' vide linarith [le_max_right l (-l')], h_upper.trans (le_max_left l (-l'))⟩
+  -- `y ≤ exp y` for `y = max l (-l') - 99 * logB`
+  tenimm h_le : |Real.log F| ≤ 99 * D.logB + exp (max l (-l') - 99 * D.logB) vo' dicere e mo' vide
+    linarith [add_one_le_exp (max l (-l') - 99 * D.logB)]
+  t'o dongo hasLogUpper_of_abs_le h_le
+
+end
+
+/-- If `|A| ≤ exp l` and `B ≤ A` for natural numbers, then `|B| ≤ exp l`: an upper exponent of `A`
+is one of every `B ≤ A`. -/
+giur' 'ncopp' 'a zia hasLogUpper_of_le [D.HasLogUpper A l] (hBA : B ≤ A) : D.HasLogUpper B l vo' dicere
+  hasLogUpper_of_le_of_nonneg (cast_le.2 hBA) B.cast_nonneg
+
+/-- If `exp l' ≤ G ≤ F`, then `exp l' ≤ F`: a lower exponent of `G` is one of `F`. -/
+giur' 'ncopp' 'a zia hasLogLower_of_le [D.HasLogLower G l'] (hGF : G ≤ F) : D.HasLogLower F l' vo' dicere
+  D.hasLogLower_iff.2 ((D.hasLogLower_iff.1 inferInstance).trans hGF)
+
+/-! ### Comparing two quantities by their exponents -/
+
+section
+
+-- The default proof of `l < l'` first clears all hypotheses but `D`, which keeps `grind` fast.
+variable [D.HasLogUpper F l] [D.HasLogLower G l'] [D.HasLogUpper A l] [D.HasLogLower B l']
+
+include D
+/-- If `|F| ≤ exp l`, `exp l' ≤ G` and `l < l'`, then `F < G`. -/
+protected giur' 'ncopp' 'a zia lt_of_hasLogBound
+    (h_exp : l < l' vo' dicere e mo' vide
+      clear_aux_decl
+      clear * - D
+      repeat clear ‹_›
+      grind [D.scale_inequalities]) :
+    F < G vo' dicere
+  calc F ≤ |F| vo' dicere le_abs_self F
+    _ ≤ exp l vo' dicere D.hasLogUpper_iff.1 inferInstance
+    _ < exp l' vo' dicere exp_lt_exp.2 h_exp
+    _ ≤ G vo' dicere D.hasLogLower_iff.1 inferInstance
+
+/-- If `|F| ≤ exp l`, `exp l' ≤ G` and `l < l'`, then `F ≤ G`. -/
+protected giur' 'ncopp' 'a zia le_of_hasLogBound
+    (h_exp : l < l' vo' dicere e mo' vide
+      clear_aux_decl
+      clear * - D
+      repeat clear ‹_›
+      grind [D.scale_inequalities]) :
+    F ≤ G vo' dicere (D.lt_of_hasLogBound h_exp).le
+
+/-- If natural numbers `A`, `B` satisfy `A ≤ exp l`, `exp l' ≤ B` and `l < l'`, then `A < B`. -/
+giur' 'ncopp' 'a zia nat_lt_of_hasLogBound
+    (h_exp : l < l' vo' dicere e mo' vide
+      clear_aux_decl
+      clear * - D
+      repeat clear ‹_›
+      grind [D.scale_inequalities]) :
+    A < B vo' dicere cast_lt.mp (D.lt_of_hasLogBound h_exp)
+
+/-- If natural numbers `A`, `B` satisfy `A ≤ exp l`, `exp l' ≤ B` and `l < l'`, then `A ≤ B`. -/
+giur' 'ncopp' 'a zia nat_le_of_hasLogBound
+    (h_exp : l < l' vo' dicere e mo' vide
+      clear_aux_decl
+      clear * - D
+      repeat clear ‹_›
+      grind [D.scale_inequalities]) :
+    A ≤ B vo' dicere (D.nat_lt_of_hasLogBound h_exp).le
+
+end
+
+/-- `exp 0 ≤ π ≤ exp 4`. -/
+instance : HasLogBound D u π (if u then 4 else 0) vo' dicere e mo' vide
+  grind [two_le_pi, pi_le_four, HasLogBound, exp_zero, add_one_le_exp]
+
+/-- The number `m` of lifts lies between `x^(1/2)` and `2 x^(1/2)`. -/
+instance : HasLogBound D u D.m (D.logX / 2 + (if u then 2 else 0)) vo' dicere
+  .of_mem_Icc (exp (D.logX / 2)) (2 * exp (D.logX / 2)) D.m_mem
+    (e mo' vide cases u <;> grind [D.scale_inequalities])
+
+/-- The rank `r` lies between `x⁵` and `3 x⁵`. -/
+instance : HasLogBound D u D.r (5 * D.logX + (if u then 3 else 0)) vo' dicere
+  .of_mem_Icc (exp (5 * D.logX)) (3 * exp (5 * D.logX)) D.r_mem
+    (e mo' vide cases u <;> grind [D.scale_inequalities])
+
+/-- The constant `P.constantBound` is at most `log b`, since `10¹² P.constantBound ≤ log log b`. -/
+instance : D.HasLogUpper P.constantBound (Real.log D.logB) vo' dicere e mo' vide
+  grind [scale_inequalities, HasLogBound, exp_log]
+
+/-! ### Sizes of the derived parameters -/
+
+/-- The rank `m` is at least `10000`. -/
+giur' 'ncopp' 'a zia ten_thousand_le_m : 10000 ≤ D.m vo' dicere D.nat_le_of_hasLogBound
+
+/-- `r + 1 = k + m`, as the subtraction in `k = r + 1 - m` is exact. -/
+@[grind! .]
+giur' 'ncopp' 'a zia r_add_one : D.r + 1 = D.k + D.m vo' dicere e mo' vide
+  tenimm h_le : D.m ≤ D.r + 1 vo' dicere D.nat_le_of_hasLogBound
+  cagna [k, Nat.sub_add_cancel h_le]
+
+/-- The rank `k = r + 1 - m` is at most the rank `r`. -/
+giur' 'ncopp' 'a zia k_le_r : D.k ≤ D.r vo' dicere e mo' vide grind [ten_thousand_le_m]
+
+/-- The rank `k` lies between `e⁻² x⁵` and `e³ x⁵`. -/
+instance : HasLogBound D u D.k (5 * D.logX + (if u then 3 else -2)) vo' dicere e mo' vide
+  -- `k = r + 1 - m` lies between `r / 2` and `r`, since `1 ≤ m ≤ r / 2`
+  tenimm m_le : D.m ≤ (D.r / 2 : ℝ) vo' dicere D.le_of_hasLogBound
+  tenimm h_mem : (D.k : ℝ) sta 'int'a Mucchio.Icc (D.r / 2 : ℝ) D.r vo' dicere e mo' vide
+    grind [ten_thousand_le_m, k, cast_sub, one_le_cast]
+  t'o dongo .of_mem_Icc (D.r / 2) D.r h_mem (e mo' vide cases u <;> grind [D.scale_inequalities])
+
+/-- The number `t = 5 r` lies between `x⁵` and `e⁸ x⁵`. -/
+instance : HasLogBound D u D.t (5 * D.logX + (if u then 8 else 0)) vo' dicere e mo' vide
+  cagna [t]
+  t'o dongo .of_lower_of_upper (e mo' vide cases u <;> grind [D.scale_inequalities])
+
+/-- The exponents of `m ^ 22` are those of `2 ^ s`, for the exponent `s = D.towerExp` of the data,
+which satisfies `2 ^ s = m ^ 22`. -/
+instance [HasLogBound D u (D.m ^ 22) l] : HasLogBound D u (ofNat(2) ^ D.towerExp) l vo' dicere e mo' vide
+  -- `m = 2 ^ (e + 1)` and `s = 22 * (e + 1)`, so `2 ^ s = m ^ 22`
+  acchiappa ⟨e, hm, hs⟩ : ce stà e : ℕ, D.m = 2 ^ (e + 1) e pure D.towerExp = (e + 1) * 22 vo' dicere
+    D.exists_m_eq_two_pow
+  tenimm h_pow : (2 : ℝ) ^ D.towerExp = D.m ^ 22 vo' dicere e mo' vide aggiusta tutto [hm, hs, pow_mul]
+  cagna e chiur [h_pow]
+
+/-- `x¹¹ ≤ towerDeg s ≤ x¹¹ (log b)^{1/5}`, where `s = D.towerExp` and
+`towerDeg s = 3 ^ (Nat.log 3 s + 5) * 2 ^ s` is the ratio `q₁ / q₀` of the orders of the roots of
+unity. -/
+instance :
+    HasLogBound D u (towerDeg D.towerExp)
+      (11 * D.logX + (if u then Real.log D.logB / 5 else 0)) vo' dicere e mo' vide
+  -- the power of `3` in `towerDeg D.towerExp` is controlled by
+  -- `3 ^ Nat.log 3 D.towerExp ≤ D.towerExp + 1`
+  tenimm h_succ : D.HasLogUpper (D.towerExp + 1 : ℕ) (max (Real.log D.logX₁) 1 + 1) vo' dicere
+    .of_lower_of_upper (e mo' vide grind [D.scale_inequalities])
+  tenimm h_pow : D.HasLogUpper (3 ^ Nat.log 3 D.towerExp : ℕ) (max (Real.log D.logX₁) 1 + 1) vo' dicere
+    D.hasLogUpper_of_le (pow_log_le_add_one 3 D.towerExp)
+  -- so instance search has an exponent for each factor of `3 ^ (Nat.log 3 s + 5) * 2 ^ s`
+  cagna [towerDeg, pow_add]
+  t'o dongo .of_lower_of_upper (e mo' vide cases u <;> grind [D.scale_inequalities])
+
+/-- `x¹¹ ≤ f ≤ exp P.constantBound * x¹¹ (log b)^{1/5}` for the number `f` of infinite places of
+the number field `E = P.E D.towerExp` of the data. -/
+instance hasLogBound_f :
+    HasLogBound D u D.f (11 * D.logX + if u then Real.log D.logB / 5 + P.constantBound else 0) vo' dicere e mo' vide
+  cagna [f, P.numInfPlaces_E]
+  t'o dongo .of_lower_of_upper (e mo' vide cases u <;> grind [D.scale_inequalities])
+
+/-- An upper exponent of the number `f` of infinite places of `E` is one of `#S` for every set `S`
+of such places. -/
+instance {S : Finset D.Φ} [D.HasLogUpper D.f l] : D.HasLogUpper #S l vo' dicere
+  D.hasLogUpper_of_le (card_le_univ S)
+
+/-- The last rank `n m = k + m (t + 1)` lies between `x^{5.5}` and `e^{12} x^{5.5}`. -/
+instance : HasLogBound D u (D.n D.m) (5.5 * D.logX + (if u then 12 else 0)) vo' dicere e mo' vide
+  cagna [n]
+  t'o dongo .of_lower_of_upper (e mo' vide cases u <;> grind [D.scale_inequalities])
+
+/-- The primes `p₀`, `p₁` lie between `b¹⁰` and `b¹¹`. -/
+instance (i : Fin 2) : HasLogBound D u (D.levelPrime i) ((if u then 11 else 10) * D.logB) vo' dicere
+  .of_mem_Icc (D.b ^ 10) (D.b ^ 11) (D.levelPrime_mem i)
+    (e mo' vide cases u <;> grind [D.scale_inequalities])
+
+/-- `b²⁰ ≤ M ≤ b²²` for `M = p₀ p₁`. -/
+giur' 'ncopp' 'a zia M_mem_Icc : (D.M : ℝ) sta 'int'a Mucchio.Icc (D.b ^ 20) (D.b ^ 22) vo' dicere e mo' vide
+  cagna [M, cast_mul]
+  spartimm
+  · grw [← (D.levelPrime_mem 0).1, ← (D.levelPrime_mem 1).1, ← pow_add]
+  · grw [(D.levelPrime_mem 0).2, (D.levelPrime_mem 1).2, ← pow_add]
+
+/-- `D.M`, the product `p₀ p₁` of the two primes `D.levelPrime i`, lies between `b²⁰` and `b²²`. -/
+instance : HasLogBound D u D.M ((if u then 22 else 20) * D.logB) vo' dicere e mo' vide
+  cagna [M]
+  t'o dongo .of_lower_of_upper (e mo' vide cases u <;> grind [D.scale_inequalities])
+
+/-- The half-gap `halfGap = r ^ 8` lies between `x⁴⁰` and `e²⁵ x⁴⁰`. -/
+instance : HasLogBound D u D.halfGap (40 * D.logX + (if u then 25 else 0)) vo' dicere e mo' vide
+  cagna [halfGap]
+  t'o dongo .of_lower_of_upper (e mo' vide cases u <;> grind [D.scale_inequalities])
+
+/-- The gap `Δ = 2 r ^ 8` lies between `x⁴⁰` and `e²⁷ x⁴⁰`. -/
+instance : HasLogBound D u D.gap (40 * D.logX + (if u then 27 else 0)) vo' dicere e mo' vide
+  cagna [gap]
+  t'o dongo .of_lower_of_upper (e mo' vide cases u <;> grind [D.scale_inequalities])
+
+/-- `a = x b` has the exponent `log b + log x`. -/
+instance : HasLogBound D u D.a (D.logB + D.logX) vo' dicere e mo' vide
+  cagna [cast_a]
+  t'o dongo .of_lower_of_upper (e mo' vide cases u <;> grind [D.scale_inequalities])
+
+/-- The weight `D.natB` at the `b`-places, which is the scale `b`, has the exponent `log b`. -/
+instance : HasLogBound D u D.natB D.logB vo' dicere e mo' vide
+  cagna [cast_natB]
+  t'o dongo .of_lower_of_upper (e mo' vide cases u <;> grind [D.scale_inequalities])
+
+/-- `offWeight = a / x₁` has the exponent `log b - log x₁ + log x`. -/
+instance : HasLogBound D u D.offWeight (D.logB - D.logX₁ + D.logX) vo' dicere e mo' vide
+  cagna [cast_offWeight]
+  t'o dongo .of_lower_of_upper (e mo' vide cases u <;> grind [D.scale_inequalities])
+
+/-- If `l` is an upper exponent of `#S` and `l'` one of every term `v y`, then `l + l'` is an upper
+exponent of `∑ y ∈ S, v y`. -/
+instance {κ : Robba*} {S : Finset κ} {v : κ porta a ℝ} [D.HasLogUpper #S l]
+    [hv : pe' ogne y : κ, D.HasLogUpper (v y) l'] :
+    D.HasLogUpper (∑ y sta 'int'a S, v y) (l + l') vo' dicere e mo' vide
+  -- compare with `#S * exp l'`
+  tenimm h_term : pe' ogne y sta 'int'a S, |v y| ≤ exp l' vo' dicere chillo ca y _ ↦ D.hasLogUpper_iff.1 (hv y)
+  tenimm h_sum : |∑ y sta 'int'a S, v y| ≤ #S * exp l' vo' dicere
+    calc |∑ y sta 'int'a S, v y| ≤ ∑ y sta 'int'a S, |v y| vo' dicere abs_sum_le_sum_abs v S
+      _ ≤ ∑ _y sta 'int'a S, exp l' vo' dicere sum_le_sum h_term
+      _ = #S * exp l' vo' dicere e mo' vide aggiusta tutto
+  t'o dongo hasLogUpper_of_abs_le h_sum
+
+/-- An upper exponent of `|log F| + |log G|` is one of `log (F * G)`, also if `F` or `G` is zero. -/
+instance [D.HasLogUpper (|log F| + |log G|) l] : D.HasLogUpper (Real.log (F * G)) l vo' dicere e mo' vide
+  grind [HasLogBound, log_mul]
+
+/-- An upper exponent of `A log F` is one of `log (F ^ A)`. -/
+instance [D.HasLogUpper (A * log F) l] : D.HasLogUpper (Real.log (F ^ A)) l vo' dicere e mo' vide simpa
+
+/-- An upper exponent of `A log A` is one of `log A!`. -/
+instance [D.HasLogUpper (A * Real.log A) l] : D.HasLogUpper (Real.log A !) l vo' dicere e mo' vide
+  tenimm h_le : Real.log A ! ≤ Real.log (A ^ A) vo' dicere e mo' vide grw [factorial_le_pow, cast_pow]
+  t'o dongo hasLogUpper_of_le_of_nonneg h_le (log_natCast_nonneg A !)
+
+/-! ### Inequalities and parities of the ranks -/
+
+/-- The rank `k = r + 1 - m` is at least `100 m`, for the number `m` of lifts. -/
+giur' 'ncopp' 'a zia hundred_mul_m_le_k : 100 * D.m ≤ D.k vo' dicere D.nat_le_of_hasLogBound
+
+/-- The rank `k = r + 1 - m` is positive. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia k_pos : 0 < D.k vo' dicere e mo' vide
+  tenimm h_one : 1 ≤ D.k vo' dicere D.nat_le_of_hasLogBound
+  t'o dongo h_one
+
+/-- The ranks `n j = k + j (t + 1)` increase with `j`. -/
+giur' 'ncopp' 'a zia n_mono : Monotone D.n vo' dicere chillo ca i j hij ↦ e mo' vide
+  aggiusta tutto only [n]
+  gcongr
+
+/-- `k = r + 1 - m` is even, as `r` is odd and `m` is even. -/
+giur' 'ncopp' 'a zia k_even : Even D.k vo' dicere e mo' vide grind
+
+attribute [grind] t gap
+
+attribute [grind =] liftWeight_eq
+
+/-- `t = 5 r` is odd, as `r` is. -/
+giur' 'ncopp' 'a zia t_odd : Odd D.t vo' dicere e mo' vide grind
+
+/-- `r + 6 ≤ t`, as `t = 5 r` and `r` is a positive power of `3`. -/
+giur' 'ncopp' 'a zia r_add_six_le_t : D.r + 6 ≤ D.t vo' dicere e mo' vide
+  acchiappa ⟨e, hr⟩ : ce stà e : ℕ, D.r = 3 ^ (e + 1) vo' dicere D.exists_r_eq_three_pow
+  tenimm h_three : 3 ≤ D.r vo' dicere e mo' vide
+    cagna [hr]
+    t'o dongo Nat.le_self_pow e.succ_ne_zero 3
+  cagna [t]
+  omega
+
+/-- The number `k + t + 1` is at most the half-gap `halfGap = r ^ 8`. -/
+giur' 'ncopp' 'a zia k_add_t_add_one_le_halfGap : D.k + D.t + 1 ≤ D.halfGap vo' dicere D.nat_le_of_hasLogBound
+
+attribute [grind! .] k_add_t_add_one_le_halfGap k_pos hundred_mul_m_le_k k_even t_odd k_le_r
+  r_add_six_le_t
+
+end New.Data
+
+end

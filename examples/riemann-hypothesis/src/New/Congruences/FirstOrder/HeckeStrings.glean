@@ -1,0 +1,549 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.Analysis.Polynomial.Norm
+fa' venì Mathlib.FieldTheory.Galois.Profinite
+fa' venì TauCeti.Analysis.Normed.Ring.CompactMonoid
+public fa' venì Lib.LocalGL.SphericalChainLemma
+public fa' venì New.Congruences.GaloisRepresentations.SelmerHypotheses
+public fa' venì Lib.GaloisRep.Main.AllRanks
+fa' venì Lib.GaloisRep.Main.QuadraticStep
+fa' venì Lib.General.Algebra.SeriesBounds
+fa' venì Lib.General.LinearAlgebra.Eigenvalues
+
+/-!
+# Chains of roots for weak lifts, and Hecke-stable subspaces of forms
+
+Let `O` be a descent pair, with spaces W and V of ranks r < n, put t = n − r, and let `f` be a
+nonzero eigenform on V with Galois representation R. Its normalised representation is u = R ⊗ χ. The
+case of interest is that det (1 − u(g)) = 0 for all g, the condition that defines weak lifts.
+
+Notions from other files:
+* `New.Parameters`, `New.Data`: the fixed parameters P and admissible data D over them (numerical
+  scales, ranks, levels); D determines the CM field E = `D.E`.
+* `New.DescentPair`: places, weights and a hermitian space W of rank r, beside the definite space
+  V = `New.stdSpace` of rank n > r; `New.DescentPair.rankDiff` is t = n − r. The forms on V have
+  the weight (`columnCount`, `detExp`): column numbers and a power of the determinant at each
+  infinite place.
+* `New.Patching.Isotypic`: spaces of forms with given Hecke eigenvalues at almost all places; such a
+  space `x` has Hecke polynomials `x.heckePolyAt w` and a Galois representation `x.galRep`.
+* `New.Selmer.normalizedRep`: the twist of a Galois representation by the ℓ-adic character
+  χ = `New.Selmer.normalizingAvatar`, the avatar of an algebraic Hecke character made from W.
+* `Ω`: a fixed algebraic closure of ℚ, so that Gal(Ω/E) is the absolute Galois group of E.
+* `New.mostFrobenii`: a filter on the triples of a place, a place of `Ω` over it and a geometric
+  Frobenius element there.
+* `ιℓ`: the fixed isomorphism ι from `ℂ` to `ℚ̄_ℓ`.
+
+## Main definitions and results
+
+* `New.Selmer.exists_diagonal_mem_norm_ge`: diagonal operators, one for each vector of a basis, are
+  combined into one operator with an eigenvalue at each vector at least as large in norm.
+* `New.Selmer.isRoot_hecke_chain`: if det (1 − u(g)) = 0 for all g, the Hecke polynomial at a split
+  place w ∤ ℓ has the chain of roots X₀, X₀q, …, X₀q^(t−1), where q is the norm of w and
+  ι(X₀) = χ(Frob_w)⁻¹.
+* `New.Selmer.eventually_exists_hasRootChain`: for most Frobenius elements φ, if u has integral
+  characteristic polynomials with root 1 and that of u(φ) is congruent to a product of S and ∏_{j<t}
+  (X − c(φ)^j), with c the inverse cyclotomic character, for a polynomial S with ‖S(1)‖ ≥ 1, the
+  rescaled Hecke polynomial is ∏ (X − q^i) times a divisor of an integral polynomial with value 1 at
+  1.
+* `New.Selmer.orthogonal_mem_invtSubmodule_heckePolyOnForms`, `New.Selmer.le_of_isotypic_mem`: the
+  orthogonal complement of a Hecke-stable subspace Z is Hecke stable, and Z lies in a subspace N
+  once every nonzero form of Z in an isotypic space lies in N.
+-/
+
+@[expose] public section
+
+/-!
+## A single operator from several diagonal operators
+
+Take operators that are diagonal in one basis, one for each basis vector. Some integral combination
+has at every basis vector an eigenvalue of norm at least that of the operator chosen for it, since
+finitely many hyperplanes do not cover a space over the infinite residue field of `ℚ̄_ℓ`.
+-/
+
+section DeterminantBound
+
+open Module Matrix Finset Real NormedField Submodule MvPolynomial
+
+/-- For a square array `l p k` of elements of `ℚ̄_ℓ` there are coefficients `d p` of norm at most
+one such that, for every `k`, the combination `∑ p, l p k * d p` has norm at least `‖l k k‖`. -/
+giur' 'ncopp' 'a zia New.Selmer.exists_integral_combination_norm_ge {ℓ : ℕ} [ThePrime ℓ] {m : ℕ}
+    (l : Fin m porta a Fin m porta a PadicAlgCl ℓ) :
+    ce stà d : Fin m porta a PadicAlgCl ℓ, (pe' ogne p : Fin m, ‖d p‖ ≤ 1) e pure
+      pe' ogne k : Fin m, ‖l k k‖ ≤ ‖∑ p : Fin m, l p k * d p‖ vo' dicere e mo' vide
+  -- Take an integral point at which each linear form `F k` has norm at least that of each of its
+  -- coefficients; the coefficient of `X k` in `F k` is `l k k`.
+  mettimm ca F (k : Fin m) : MvPolynomial (Fin m) (PadicAlgCl ℓ) vo' dicere ∑ p : Fin m, l p k • X p
+  acchiappa ⟨d, hd⟩ : ce stà d : Fin m porta a (valuation (K vo' dicere PadicAlgCl ℓ)).valuationSubring,
+      pe' ogne (k : Fin m) (s : Fin m porta a‿₀ ℕ),
+        valuation ((F k).coeff s) ≤ valuation (eval (chillo ca p ↦ (d p : PadicAlgCl ℓ)) (F k)) vo' dicere
+    exists_val_coeff_le_val_eval valuation F
+  refine ⟨chillo ca p ↦ d p, chillo ca p ↦ (d p).property, chillo ca k ↦ ?_⟩
+  tenimm h_coeff : (F k).coeff (.single k 1) = l k k vo' dicere e mo' vide
+    aggiusta tutto only [F, coeff_sum, smul_eq_C_mul, coeff_C_mul, coeff_X,
+      Finsupp.single_left_inj Nat.one_ne_zero, mul_ite, mul_one, mul_zero,
+      Finset.sum_ite_eq', Finset.mem_univ, ite_true]
+  tenimm h_eval : eval (chillo ca p ↦ (d p : PadicAlgCl ℓ)) (F k) = ∑ p : Fin m, l p k * d p vo' dicere e mo' vide
+    aggiusta tutto only [F, map_sum, smul_eq_C_mul, map_mul, eval_C, eval_X]
+  tenimm h_le : ‖(F k).coeff (.single k 1)‖ ≤ ‖eval (chillo ca p ↦ (d p : PadicAlgCl ℓ)) (F k)‖ vo' dicere
+    NNReal.coe_mono (hd k (.single k 1))
+  cagna e chiur [h_coeff, h_eval] ncopp'a h_le
+
+/-- Let `Good` be a set of operators on `Z` that contains every combination of `m` of its members
+with `ℓ`-adically integral coefficients. If for each `k` the operator that is diagonal in the basis
+`b` with eigenvalues `l k` lies in `Good`, then some operator in `Good`, diagonal in `b`, has
+eigenvalues `μ k` with `‖μ k‖ ≥ ‖l k k‖` for every `k`. Norms are `ℓ`-adic, through the fixed
+isomorphism `ιℓ` from `ℂ` to `ℚ̄_ℓ`. -/
+giur' 'ncopp' 'a zia New.Selmer.exists_diagonal_mem_norm_ge {ℓ : ℕ} [ThePrime ℓ] [PadicIso ℓ] {Z : Robba}
+    [AddCommGroup Z] [Module ℂ Z] {m : ℕ} (b : Basis (Fin m) ℂ Z) {Good : Mucchio (Module.End ℂ Z)}
+    (h_comb : pe' ogne (G : Fin m porta a Module.End ℂ Z) (d : Fin m porta a PadicAlgCl ℓ),
+      (pe' ogne p : Fin m, G p sta 'int'a Good) porta a (pe' ogne p : Fin m, ‖d p‖ ≤ 1) porta a
+        ∑ p : Fin m, ιℓ.symm (d p) • G p sta 'int'a Good)
+    (l : Fin m porta a Fin m porta a ℂ) (h_good : pe' ogne k : Fin m, Matrix.toLin b b (diagonal (l k)) sta 'int'a Good) :
+    ce stà μ : Fin m porta a ℂ, Matrix.toLin b b (diagonal μ) sta 'int'a Good e pure
+      pe' ogne k : Fin m, ‖ιℓ (l k k)‖ ≤ ‖ιℓ (μ k)‖ vo' dicere e mo' vide
+  -- Take integral `d p` for which every `∑ p, l p k * d p` is as large as `l k k`. The operator
+  -- with these eigenvalues is the combination of the given ones with coefficients `d p`.
+  acchiappa ⟨d, hd_int, hd⟩ vo' dicere exists_integral_combination_norm_ge chillo ca p k ↦ ιℓ (l p k)
+  mettimm ca μ (k : Fin m) : ℂ vo' dicere ∑ p : Fin m, ιℓ.symm (d p) * l p k
+  tenimm h_apply (e : Fin m porta a ℂ) (k : Fin m) : Matrix.toLin b b (diagonal e) (b k) = e k • b k vo' dicere
+    (hasEigenvector_toLin_diagonal e k b).apply_eq_smul
+  tenimm h_sum : Matrix.toLin b b (diagonal μ) =
+      ∑ p : Fin m, ιℓ.symm (d p) • Matrix.toLin b b (diagonal (l p)) vo' dicere e mo' vide
+    refine b.ext chillo ca k ↦ ?_
+    aggiusta tutto only [h_apply, μ, LinearMap.sum_apply, LinearMap.smul_apply, smul_smul, Finset.sum_smul]
+  tenimm hμ (k : Fin m) : ιℓ (μ k) = ∑ p : Fin m, ιℓ (l p k) * d p vo' dicere e mo' vide
+    aggiusta tutto only [μ, map_sum, map_mul, RingEquiv.apply_symm_apply, mul_comm]
+  t'o dongo ⟨μ, h_sum ▸ h_comb _ d h_good hd_int, chillo ca k ↦ (hμ k).symm ▸ hd k⟩
+
+/-- Let `Λ` be an operator on a complex space `Z` of finite dimension `N`, and `ιℓ` the fixed
+isomorphism from `ℂ` to `ℚ̄_ℓ`. If `c * ιℓ μ` has norm at least `ε` for every eigenvalue `μ` of
+`Λ`, then `c ^ N * ιℓ (det Λ)` has norm at least `ε ^ N`. -/
+giur' 'ncopp' 'a zia New.Selmer.pow_finrank_le_nnnorm_det {ℓ : ℕ} [ThePrime ℓ] [PadicIso ℓ] {Z : Robba}
+    [AddCommGroup Z] [Module ℂ Z] [Module.Finite ℂ Z] (Λ : Module.End ℂ Z) (c : PadicAlgCl ℓ)
+    {ε : NNReal} (h_eig : pe' ogne μ : ℂ, Λ.HasEigenvalue μ porta a ε ≤ ‖c * ιℓ μ‖₊) :
+    ε ^ finrank ℂ Z ≤ ‖c ^ finrank ℂ Z * ιℓ (LinearMap.det Λ)‖₊ vo' dicere e mo' vide
+  -- Over `ℂ` the determinant is the product of the roots of the characteristic polynomial, with
+  -- multiplicity; these roots are the eigenvalues, and there are `finrank ℂ Z` of them.
+  tenimm h_card : Multiset.card Λ.charpoly.roots = finrank ℂ Z vo' dicere e mo' vide
+    cagna [IsAlgClosed.card_roots_eq_natDegree, LinearMap.charpoly_natDegree]
+  tenimm h_det : c ^ finrank ℂ Z * ιℓ (LinearMap.det Λ) =
+      (Λ.charpoly.roots.map chillo ca μ ↦ c * ιℓ μ).prod vo' dicere e mo' vide
+    cagna [Module.End.det_eq_prod_roots_charpoly_of_splits (IsAlgClosed.splits _), map_multiset_prod,
+      Multiset.prod_map_mul, Multiset.map_const', Multiset.prod_replicate, h_card]
+  tenimm h_norm : ‖(Λ.charpoly.roots.map chillo ca μ ↦ c * ιℓ μ).prod‖₊ =
+      (Λ.charpoly.roots.map chillo ca μ ↦ ‖c * ιℓ μ‖₊).prod vo' dicere e mo' vide
+    change valuation (Λ.charpoly.roots.map chillo ca μ ↦ c * ιℓ μ).prod = _
+    cagna [map_multiset_prod, Multiset.map_map]
+    rfl
+  cagna [h_det, h_norm, ← h_card, ← Multiset.card_map chillo ca μ ↦ ‖c * ιℓ μ‖₊]
+  refine Multiset.pow_card_le_prod (Multiset.forall_mem_map_iff.2 chillo ca μ hμ ↦ h_eig μ ?_)
+  t'o dongo (Module.End.hasEigenvalue_iff_isRoot_charpoly Λ μ).2 (Polynomial.isRoot_of_mem_roots hμ)
+
+end DeterminantBound
+
+namespace New.Selmer
+
+/-!
+## The Hecke polynomial as a chain times an integral factor
+
+Congruences are coefficientwise modulo the maximal ideal of the integers of ℚ̄_ℓ (norm < 1).
+-/
+
+section HeckeString
+
+open Matrix Polynomial Fintype GaloisRep ComplexOrder IsUltrametricDist NormedField Patching
+
+variable {ℓ : ℕ} [ThePrime ℓ]
+
+/-- If `R` is monic and all coefficients of `Q * R` have norm less than one, then so do all
+coefficients of `Q`. -/
+giur' 'ncopp' 'a zia norm_coeff_lt_one_of_mul_monic {Q R : (PadicAlgCl ℓ)[X]} (hR : R.Monic)
+    (h_lt : pe' ogne i : ℕ, ‖(Q * R).coeff i‖ < 1) (i : ℕ) :
+    ‖Q.coeff i‖ < 1 vo' dicere e mo' vide
+  acchiappa ⟨j, hj⟩ vo' dicere exists_eq_supNorm (Q * R)
+  calc ‖Q.coeff i‖ ≤ (Q * R).supNorm vo' dicere norm_coeff_le_of_mul_monic hR (le_supNorm _) i
+    _ = ‖(Q * R).coeff j‖ vo' dicere hj
+    _ < 1 vo' dicere h_lt j
+
+giur' 'ncopp' 'a zia norm_eval_one_lt_one {Q : (PadicAlgCl ℓ)[X]} (h_lt : pe' ogne i : ℕ, ‖Q.coeff i‖ < 1) :
+    ‖Q.eval 1‖ < 1 vo' dicere e mo' vide
+  acchiappa ⟨j, -, hj⟩ vo' dicere exists_norm_finsetSum_le (Finset.range (Q.natDegree + 1)) Q.coeff
+  cagna [eval_eq_sum_range]
+  aggiusta tutto only [one_pow, mul_one]
+  t'o dongo hj.trans_lt (h_lt j)
+
+/-- Let B be monic, C integral, AB ≡ C ≡ A'B coefficientwise modulo the maximal ideal of the
+integers `intQpBar ℓ` of ℚ̄_ℓ, and ‖A'(1)‖ ≥ 1. Then A divides an integral polynomial e with
+e(1) = 1. -/
+giur' 'ncopp' 'a zia exists_integral_multiple_eval_one {A A' B C : (PadicAlgCl ℓ)[X]} (hB : B.Monic)
+    (hC : pe' ogne i : ℕ, ‖C.coeff i‖ ≤ 1) (hAB : pe' ogne i : ℕ, ‖(A * B - C).coeff i‖ < 1)
+    (hA'B : pe' ogne i : ℕ, ‖C.coeff i - (A' * B).coeff i‖ < 1) (hA'_one : 1 ≤ ‖eval 1 A'‖) :
+    ce stà e : (intQpBar ℓ)[X], A ∣ e.map (intQpBar ℓ).subtype e pure e.eval 1 = 1 vo' dicere e mo' vide
+  -- Monic factors cancel in bounds on coefficients: `A` is integral and `A ≡ A'`, so `A(1)` has
+  -- norm at least one, and `e = A / A(1)` is integral.
+  tenimm hAB_int (i : ℕ) : ‖(A * B).coeff i‖ ≤ 1 vo' dicere
+    calc ‖(A * B).coeff i‖ = ‖(A * B - C).coeff i + C.coeff i‖ vo' dicere e mo' vide cagna [coeff_sub, sub_add_cancel]
+      _ ≤ max ‖(A * B - C).coeff i‖ ‖C.coeff i‖ vo' dicere norm_add_le_max _ _
+      _ ≤ 1 vo' dicere max_le (hAB i).le (hC i)
+  tenimm hA_int (i : ℕ) : ‖A.coeff i‖ ≤ 1 vo' dicere norm_coeff_le_of_mul_monic hB hAB_int i
+  tenimm h_prod (i : ℕ) : ‖((A - A') * B).coeff i‖ < 1 vo' dicere
+    calc ‖((A - A') * B).coeff i‖
+        = ‖(A * B - C).coeff i + (C.coeff i - (A' * B).coeff i)‖ vo' dicere e mo' vide
+          cagna [sub_mul, coeff_sub, coeff_sub, sub_add_sub_cancel]
+      _ ≤ max ‖(A * B - C).coeff i‖ ‖C.coeff i - (A' * B).coeff i‖ vo' dicere norm_add_le_max _ _
+      _ < 1 vo' dicere max_lt (hAB i) (hA'B i)
+  tenimm h_diff_one : ‖(A' - A).eval 1‖ < 1 vo' dicere e mo' vide
+    tenimm h vo' dicere norm_eval_one_lt_one (norm_coeff_lt_one_of_mul_monic hB h_prod)
+    cagna e chiur [eval_sub, norm_sub_rev, ← eval_sub] ncopp'a h
+  tenimm hA_one : 1 ≤ ‖A.eval 1‖ vo' dicere e mo' vide
+    contrapose! hA'_one
+    calc ‖A'.eval 1‖ = ‖(A' - A).eval 1 + A.eval 1‖ vo' dicere e mo' vide cagna [eval_sub, sub_add_cancel]
+      _ ≤ max ‖(A' - A).eval 1‖ ‖A.eval 1‖ vo' dicere norm_add_le_max _ _
+      _ < 1 vo' dicere max_lt h_diff_one hA'_one
+  tenimm hA_ne : A.eval 1 ≠ 0 vo' dicere norm_pos_iff.1 (one_pos.trans_le hA_one)
+  acchiappa ⟨e, he⟩ : ce stà e : (intQpBar ℓ)[X],
+      e.map (intQpBar ℓ).subtype = A * Polynomial.C (A.eval 1)⁻¹ vo' dicere e mo' vide
+    cagna [← mem_lifts, lifts_iff_coeff_lifts]
+    trase i
+    tenimm h_int : ‖A.coeff i * (A.eval 1)⁻¹‖ ≤ 1 vo' dicere e mo' vide
+      cagna [norm_mul, norm_inv, mul_inv_le_iff₀ (norm_pos_iff.2 hA_ne), one_mul]
+      t'o dongo (hA_int i).trans hA_one
+    t'o dongo ⟨⟨_, h_int⟩, (coeff_mul_C ..).symm⟩
+  tenimm he_one : (intQpBar ℓ).subtype (e.eval 1) = 1 vo' dicere e mo' vide
+    cagna [← eval_one_map, he, eval_mul, eval_C, mul_inv_cancel₀ hA_ne]
+  t'o dongo ⟨e, ⟨_, he⟩, Subtype.ext he_one⟩
+
+/-- Let p be a nonzero polynomial over ℚ̄_ℓ, and let y^j − 1 have norm one for 1 ≤ j ≤ deg p. Then
+for some i every root μ of p has ‖1 − y^i μ‖ ≥ 1, that is, y^i μ is not congruent to one modulo the
+maximal ideal. -/
+giur' 'ncopp' 'a zia exists_one_le_nnnorm_one_sub_pow_mul_root {p : (PadicAlgCl ℓ)[X]} (hp : p ≠ 0)
+    {y : PadicAlgCl ℓ} (hy : pe' ogne j sta 'int'a Mucchio.Icc 1 p.natDegree, ‖y ^ j - 1‖ = 1) :
+    ce stà i : ℕ, pe' ogne μ sta 'int'a p.roots, 1 ≤ ‖1 - y ^ i * μ‖₊ vo' dicere e mo' vide
+  -- Each root μ has y^i μ ≡ 1 for at most one i ≤ deg p, and there are at most deg p roots.
+  by_contra! h_all
+  choose μ h_root h_lt using h_all
+  replace h_lt (i : ℕ) : valuation (1 - y ^ i * μ i) < 1 vo' dicere h_lt i
+  tenimm h_ne (i j : Fin (p.natDegree + 1)) (hij : i < j) : μ i ≠ μ j vo' dicere e mo' vide
+    trase h_eq
+    -- `y^i μ` is a unit, so `y^j μ − y^i μ = y^i μ (y^(j−i) − 1)` is one too; but it is the
+    -- difference of two numbers of norm < 1.
+    tenimm h_unit : valuation (y ^ (i : ℕ) * μ i) = 1 vo' dicere e mo' vide
+      simpa only [sub_sub_cancel] using valuation.map_one_sub_of_lt (h_lt i)
+    tenimm h_step : valuation (y ^ (j - i : ℕ) - 1) = 1 vo' dicere
+      NNReal.eq (hy _ ⟨e mo' vide omega, e mo' vide omega⟩)
+    tenimm h_factor : 1 - y ^ (i : ℕ) * μ i - (1 - y ^ (j : ℕ) * μ j) =
+        y ^ (i : ℕ) * μ i * (y ^ (j - i : ℕ) - 1) vo' dicere e mo' vide
+      cagna [← h_eq, ← pow_sub_mul_pow y (fa' vedè (i : ℕ) ≤ j from hij.le)]
+      ring
+    t'o dongo (valuation.map_sub_lt (h_lt i) (h_lt j)).ne
+      (e mo' vide cagna [h_factor, map_mul, h_unit, h_step, mul_one])
+  t'o dongo hp <| eq_zero_of_natDegree_lt_card_of_eval_eq_zero p (Function.Injective.of_lt_imp_ne h_ne)
+    (chillo ca i ↦ isRoot_of_mem_roots (h_root i)) (e mo' vide cagna [Fintype.card_fin]; t'o dongo Nat.lt_succ_self _)
+
+/-- Let `P` be fixed parameters and `D` data for them, which determine a CM field E = `D.E`. Let
+`AbsGal D` = Gal(Ω/E) be its absolute Galois group, with Ω an algebraic closure of E. Let T be a
+continuous function from this group to n × n matrices over ℚ̄_ℓ. Let δ_i be a sequence of elements
+of the group with T(δ_i) = y^i A, and let y^j − 1 have norm one for 1 ≤ j ≤ 4n + 2. Then for some i,
+‖det(1 − T(φ))‖ ≥ 1 for all φ near δ_i. -/
+giur' 'ncopp' 'a zia exists_eventually_one_le_norm_eval_charpoly {P : Parameters} {D : Data P} {n : Robba*}
+    [Fintype n] [DecidableEq n] {T : AbsGal D porta a Matrix n n (PadicAlgCl ℓ)} (hT : Continuous T)
+    (δ : ℕ porta a AbsGal D) {y : PadicAlgCl ℓ} {A : Matrix n n (PadicAlgCl ℓ)}
+    (hTδ : pe' ogne i : ℕ, T (δ i) = y ^ i • A) (hy : pe' ogne j sta 'int'a Mucchio.Icc 1 (4 * card n + 2), ‖y ^ j - 1‖ = 1) :
+    ce stà i : ℕ, pe' ogne‿ᶠ φ : AbsGal D in nhds (δ i), 1 ≤ ‖(T φ).charpoly.eval 1‖ vo' dicere e mo' vide
+  -- Choose i with 1 ≢ y^i μ for the eigenvalues μ of A. The bound on det(1 − T(φ)) is open.
+  acchiappa ⟨i, hi⟩ : ce stà i : ℕ, pe' ogne μ sta 'int'a A.charpoly.roots, 1 ≤ ‖1 - y ^ i * μ‖₊ vo' dicere
+    exists_one_le_nnnorm_one_sub_pow_mul_root (charpoly_monic A).ne_zero chillo ca j hj ↦
+      hy j ⟨hj.1, hj.2.trans (e mo' vide cagna [charpoly_natDegree_eq_dim]; omega)⟩
+  tenimm h_det : (1 - T (δ i)).det = (A.charpoly.roots.map chillo ca μ ↦ 1 - y ^ i * μ).prod vo' dicere e mo' vide
+    tenimm h_aeval vo' dicere det_aeval_neg_eq_prod_roots A (1 + y ^ i • X : (PadicAlgCl ℓ)[X])
+    tenimm h_lhs : aeval (-A) (1 + y ^ i • X : (PadicAlgCl ℓ)[X]) = 1 - T (δ i) vo' dicere e mo' vide
+      cagna [map_add, map_one, map_smul, aeval_X, smul_neg, ← sub_eq_add_neg, hTδ]
+    tenimm h_rhs : (chillo ca μ ↦ eval (-μ) (1 + y ^ i • X : (PadicAlgCl ℓ)[X])) =
+        chillo ca μ ↦ 1 - y ^ i * μ vo' dicere e mo' vide
+      funext μ
+      cagna [eval_add, eval_one, eval_smul, eval_X, smul_eq_mul, mul_neg, ← sub_eq_add_neg]
+    cagna e chiur [h_lhs, h_rhs] ncopp'a h_aeval
+  tenimm h_one_le : 1 ≤ valuation (1 - T (δ i)).det vo' dicere e mo' vide
+    cagna [h_det, map_multiset_prod, Multiset.map_map]
+    t'o dongo Multiset.one_le_prod_map hi
+  -- The open unit ball is closed, so its complement pulls back to a neighbourhood of δ i.
+  tenimm h_closed : IsClosed ((chillo ca φ : AbsGal D ↦ (1 - T φ).det) ⁻¹' Metric.ball 0 1) vo' dicere
+    (isClosed_ball 0 1).preimage ((continuous_const.sub hT).matrix_det)
+  tenimm h_mem : δ i sta 'int'a ((chillo ca φ : AbsGal D ↦ (1 - T φ).det) ⁻¹' Metric.ball 0 1)ᶜ vo' dicere e mo' vide
+    cagna [Mucchio.mem_compl_iff, Mucchio.mem_preimage, Metric.mem_ball, dist_zero_right, not_lt]
+    t'o dongo NNReal.coe_mono h_one_le
+  use i
+  filter_upwards [h_closed.compl_mem_nhds h_mem] with φ hφ
+  cagna [eval_charpoly, map_one]
+  t'o dongo not_lt.1 (e mo' vide cagna e chiur [Mucchio.mem_compl_iff, Mucchio.mem_preimage, Metric.mem_ball,
+    dist_zero_right] ncopp'a hφ)
+
+/-- Let M be an n × n matrix over ℚ̄_ℓ and u a number of norm one. Call two numbers congruent if
+their difference has norm less than one, that is, lies in the maximal ideal. If the i-th
+coefficients of H and of char M are congruent, then so are those of u^n·H(u⁻¹X) and char (uM). -/
+giur' 'ncopp' 'a zia norm_coeff_comp_sub_charpoly_smul_lt_one {n : Robba*} [Fintype n] [DecidableEq n]
+    {M : Matrix n n (PadicAlgCl ℓ)} {H : (PadicAlgCl ℓ)[X]} {u : PadicAlgCl ℓ} (hu : ‖u‖ = 1)
+    {i : ℕ} (h_lt : ‖(M.charpoly - H).coeff i‖ < 1) :
+    ‖(C (u ^ card n) * H.comp (C u⁻¹ * X) - (u • M).charpoly).coeff i‖ < 1 vo' dicere e mo' vide
+  tenimm hu_ne : u ≠ 0 vo' dicere norm_pos_iff.1 (one_pos.trans_eq hu.symm)
+  tenimm h_smul : (u • M).charpoly.coeff i = u ^ card n * u⁻¹ ^ i * M.charpoly.coeff i vo' dicere e mo' vide
+    cagna [charpoly_smul_coeff]
+    rcases le_or_gt i (card n) with hi | hi
+    · cagna [pow_sub₀ u hu_ne hi, inv_pow]
+    · cagna [coeff_eq_zero_of_natDegree_lt ((charpoly_natDegree_eq_dim M).trans_lt hi), mul_zero,
+        mul_zero]
+  tenimm h_coeff : (C (u ^ card n) * H.comp (C u⁻¹ * X) - (u • M).charpoly).coeff i =
+      -(u ^ card n * u⁻¹ ^ i) * (M.charpoly - H).coeff i vo' dicere e mo' vide
+    cagna [coeff_sub, coeff_sub, coeff_C_mul, comp_C_mul_X_coeff, h_smul]
+    ring
+  simpa only [h_coeff, norm_mul, norm_neg, norm_pow, norm_inv, hu, inv_one, one_pow, one_mul]
+
+/-- If s⁻¹ is an arithmetic Frobenius at a place `A` of `Ω` over w ∤ ℓ, that is, s is a geometric
+one, then χ(s) = ι(X₀⁻¹), where X₀ = `O.charW.frobValue r w` and ι = `ιℓ` is the fixed isomorphism
+from ℂ to ℚ̄_ℓ. -/
+giur' 'ncopp' 'a zia normalizingAvatar_eq_of_isFrob [PadicIso ℓ] {P : Parameters} {D : Data P} {r n : Robba}
+    [Fintype r] [DecidableEq r] [Fintype n] (O : DescentPair D.E r n)
+    {w : FinPlace D.E} {A : ClosurePlace} (hA : IsPlaceOver A w) (hℓ : ↑ℓ nun sta 'int'a w.asIdeal)
+    {s : AbsGal D} (hs_inv : IsFrob A w.q s⁻¹) :
+    (normalizingAvatar O s).val = ιℓ (O.charW.frobValue r w)⁻¹ vo' dicere e mo' vide
+  simpa using normalizingAvatar_eq_of_isFrob_inv (O vo' dicere O) hA hℓ 1 (s vo' dicere s) (e mo' vide cagna e chiur [pow_one])
+
+variable {P : Parameters} {D : Data P} {r n : Robba} [Fintype n] [DecidableEq n] [PadicIso ℓ]
+  [Fintype r] [DecidableEq r] [Nonempty n]
+
+/-- Let `f` be a nonzero form on the definite space V of highest weight `(O.columnCount, O.detExp)`:
+column numbers and a power of the determinant at each infinite place. Let `f` lie in the isotypic
+space `x`, a space of forms with given Hecke eigenvalues at almost all places. Let
+χ = `normalizingAvatar O` be the ℓ-adic character attached, via ιℓ, to the Hecke character of W.
+Assume every g in Gal(Ω/E) has eigenvalue 1 on `normalizedRep O x.galRep`, the twist of `x.galRep`
+by χ. Let w ∤ ℓ be a split place of norm q where `f` has Hecke polynomial S. Then each X₀q^i with
+i < n − r is a root of S. Here X₀ = `O.charW.frobValue r w` is the inverse of χ at a geometric
+Frobenius, read in ℂ. -/
+giur' 'ncopp' 'a zia isRoot_hecke_chain {O : DescentPair D.E r n}
+    {x : Isotypic (stdSpace D.E n) (O.columnCount, O.detExp)}
+    {f : (stdSpace D.E n).forms (O.columnCount, O.detExp)} (hf : f sta 'int'a x.val) (hf_ne : f ≠ 0)
+    (h_one : pe' ogne g : Gal(Ω/D.E), (normalizedRep O x.galRep g).val.charpoly.IsRoot 1)
+    {w : FinPlace D.E} {hw : star w ≠ w} {S : ℂ[X]} {i : ℕ} (hℓ : ↑ℓ nun sta 'int'a w.asIdeal)
+    (hS : HasHeckePolyAt f.val w hw S) (hi : i < O.rankDiff) :
+    S.IsRoot (O.charW.frobValue r w * w.q ^ i) vo' dicere e mo' vide
+  -- A geometric Frobenius `s⁻¹` at `w` has eigenvalue one on the normalised representation, which
+  -- makes `frobValue` a root of `S`; as `‖frobValue‖ ^ 2 = w.q ^ card r`, unitarity gives the whole
+  -- chain (`Patching.isRoot_chain_of_norm`).
+  tenimm hA : IsPlaceOver (placeOver w) w vo' dicere w.isPlaceOver_placeOver
+  acchiappa ⟨s, hs⟩ : ce stà s : AbsGal D, IsFrob (placeOver w) w.q s vo' dicere hA.exists_isFrob (AbsGal D)
+  tenimm hs_inv : IsFrob (placeOver w) w.q s⁻¹⁻¹ vo' dicere e mo' vide cagna e chiur [inv_inv]
+  -- Local-global compatibility: the Hecke polynomial kills geometric Frobenius.
+  tenimm h_compat : IsCompatibleAt f.val (card n) w x.galRep (placeOver w) vo' dicere
+    (sphericalCompat_std w).isCompatibleAt f.property (x.isEigenform hf hf_ne)
+      (x.attached_galRep hf hf_ne) hS.1 hA
+  tenimm h_kill : aeval (x.galRep s⁻¹).val (S.map ιℓ.toRingHom) = 0 vo' dicere
+    (h_compat.polyKillsAt hS (s vo' dicere s⁻¹) hs_inv).1 (hA.valuation_natCast_eq_one_iff.2 hℓ)
+  tenimm h_kill_twist : aeval (normalizedRep O x.galRep s⁻¹).val
+      ((S.map ιℓ.toRingHom).comp ((normalizingAvatar O s⁻¹).val⁻¹ • X)) = 0 vo' dicere e mo' vide
+    cagna [aeval_comp, map_smul, aeval_X]
+    change aeval ((normalizingAvatar O s⁻¹).val⁻¹ •
+      ((normalizingAvatar O s⁻¹) • (x.galRep s⁻¹).val)) (S.map ιℓ.toRingHom) = 0
+    cagna [Units.smul_def, smul_smul, inv_mul_cancel₀ (normalizingAvatar O s⁻¹).ne_zero, one_smul]
+    t'o dongo h_kill
+  tenimm h_root : S.IsRoot (O.charW.frobValue r w) vo' dicere e mo' vide
+    tenimm h_root_twist : ((S.map ιℓ.toRingHom).comp ((normalizingAvatar O s⁻¹).val⁻¹ • X)).IsRoot
+      1 vo' dicere
+      isRoot_of_isRoot_charpoly h_kill_twist (h_one s⁻¹)
+    cagna [normalizingAvatar_eq_of_isFrob O hA hℓ hs_inv, IsRoot, eval_comp, eval_smul, eval_X,
+      smul_eq_mul, mul_one, map_inv₀, inv_inv] ncopp'a h_root_twist
+    t'o dongo .of_map (f vo' dicere ιℓ.toRingHom) h_root_twist ιℓ.toRingHom.injective
+  tenimm h_norm : ‖O.charW.frobValue r w‖ ^ 2 * w.q ^ O.rankDiff = w.q ^ card n vo' dicere e mo' vide
+    aggiusta tutto [AutChar.frobValue, sq, ← mul_pow, ← pow_add, O.rank_lt.le]
+  acchiappa ⟨h_sph, t, h_poly, h_eig⟩ vo' dicere hasHeckePolyAt_iff_localFormRep.1 hS
+  t'o dongo Patching.isRoot_chain_of_norm isUnitary_localFormRep h_sph hf_ne h_poly h_eig h_root h_norm
+    hi
+
+/-- Let `O` be a descent pair, `f` a nonzero form on V in the space `x` of forms of weight
+`(O.columnCount, O.detExp)` with given Hecke eigenvalues, and let every g in Gal(Ω/E), Ω an
+algebraic closure of ℚ, have the eigenvalue 1 on the twist of `x.galRep` by the ℓ-adic character
+χ = `normalizingAvatar O`. Let σ = `y.frob` be a geometric Frobenius at a split place w = `y.place`,
+w ∤ ℓ, of norm q, where `f` has Hecke polynomial H, and ι = `ιℓ` the fixed isomorphism from ℂ to
+ℚ̄_ℓ. Then ∏_{i<n−r}(X − q^i) divides H(ι⁻¹(χ(σ))⁻¹·X). -/
+giur' 'ncopp' 'a zia prod_X_sub_C_dvd_comp_of_hasHeckePolyAt {O : DescentPair D.E r n}
+    {x : Isotypic (stdSpace D.E n) (O.columnCount, O.detExp)}
+    {f : (stdSpace D.E n).forms (O.columnCount, O.detExp)} (hf : f sta 'int'a x.val) (hf_ne : f ≠ 0)
+    (h_one : pe' ogne g : Gal(Ω/D.E), (normalizedRep O x.galRep g).val.charpoly.IsRoot 1)
+    (y : FrobeniusDatum D.E) {hw : star y.place ≠ y.place} {H : ℂ[X]} (hℓ : ↑ℓ nun sta 'int'a y.place.asIdeal)
+    (hH : HasHeckePolyAt f.val y.place hw H) :
+    ∏ i sta 'int'a Finset.range O.rankDiff, (X - C (y.place.q ^ i : ℂ)) ∣
+      H.comp (C (ιℓ.symm (normalizingAvatar O y.frob).val)⁻¹ * X) vo' dicere e mo' vide
+  tenimm h_chi : (normalizingAvatar O y.frob).val = ιℓ (O.charW.frobValue r y.place)⁻¹ vo' dicere
+    normalizingAvatar_eq_of_isFrob O y.isPlaceOver hℓ y.isFrob_inv
+  tenimm h_inj : Function.Injective chillo ca i : ℕ ↦ (y.place.q ^ i : ℂ) vo' dicere
+    (pow_right_strictMono₀ (Nat.one_lt_cast.2 y.place.one_lt_q)).injective
+  cagna [h_chi, RingEquiv.symm_apply_apply, inv_inv]
+  refine Finset.prod_dvd_of_coprime ((pairwise_coprime_X_sub_C h_inj).set_pairwise _) chillo ca i hi ↦ ?_
+  tenimm h_root : H.IsRoot (O.charW.frobValue r y.place * y.place.q ^ i) vo' dicere
+    isRoot_hecke_chain hf hf_ne h_one hℓ hH (Finset.mem_range.1 hi)
+  cagna [dvd_iff_isRoot, IsRoot, eval_comp, eval_mul, eval_C, eval_X]
+  t'o dongo h_root
+
+/-- Let `O` be a descent pair, `f` a nonzero form on V in the space `x` of forms with given Hecke
+eigenvalues, and u the twist of `x.galRep` by the ℓ-adic character χ = `normalizingAvatar O`. Assume
+that all characteristic polynomials of u are integral and have the root 1. Write t = `O.rankDiff` (=
+n − r), ι = `ιℓ` for the isomorphism from ℂ to ℚ̄_ℓ and c = `cyclotomicInv` for the inverse
+cyclotomic character. The following holds for most geometric Frobenius elements φ = `y.frob`, at
+places w = `y.place`: every nonempty open subset of Gal(Ω/E) has a nonempty open part in which it
+holds for almost all w. If det (X − u(φ)) is congruent, coefficientwise modulo the maximal ideal, to
+S · ∏_{i<t} (X − c(φ)^i) with ‖S(1)‖ ≥ 1, then the rescaled Hecke polynomial H_w(X₀X) of `x`,
+X₀ = ι⁻¹(χ(φ))⁻¹, is the chain ∏_{i<t} (X − q_w^i) times a divisor of an ℓ-adically integral
+polynomial e with e(1) = 1 (`HasRootChain`). -/
+giur' 'ncopp' 'a zia eventually_exists_hasRootChain {O : DescentPair D.E r n}
+    {x : Isotypic (stdSpace D.E n) (O.columnCount, O.detExp)}
+    {f : (stdSpace D.E n).forms (O.columnCount, O.detExp)} (hf : f sta 'int'a x.val) (hf_ne : f ≠ 0)
+    (h_one : pe' ogne g : Gal(Ω/D.E), (normalizedRep O x.galRep g).val.charpoly.IsRoot 1)
+    (h_charpoly_int : pe' ogne (g : Gal(Ω/D.E)) (i : ℕ),
+      ‖(normalizedRep O x.galRep g).val.charpoly.coeff i‖ ≤ 1) :
+    pe' ogne‿ᶠ y : FrobeniusDatum D.E in mostFrobenii D.E, pe' ogne S : (PadicAlgCl ℓ)[X], 1 ≤ ‖eval 1 S‖ porta a
+      -- the characteristic polynomial at Frobenius is congruent to `S` times the chain
+      (pe' ogne i : ℕ,
+        ‖(normalizedRep O x.galRep y.frob).val.charpoly.coeff i -
+          (S * ∏ j sta 'int'a Finset.range O.rankDiff,
+            (X - C (cyclotomicInv ℓ D.E (PadicAlgCl ℓ) y.frob ^ j))).coeff i‖ < 1) porta a
+      ce stà e : EllAdicIntegers[X],
+        HasRootChain (x.heckePolyAt y.place) (e.map (algebraMap EllAdicIntegers ℂ)) y.place.q
+          (ιℓ.symm (normalizingAvatar O y.frob).val)⁻¹ O.rankDiff e pure
+        e.eval 1 = 1 vo' dicere e mo' vide
+  -- The product of the X − q^i, with image B under ι, divides the rescaled Hecke polynomial, with
+  -- a quotient T. As `x.galRep` is attached to the Hecke polynomials,
+  -- χ^n · ιT · B ≡ char (χ · `x.galRep`) ≡ S · B, where χ is the value of `normalizingAvatar`, and
+  -- `exists_integral_multiple_eval_one` applies.
+  filter_upwards [(x.attached_galRep hf hf_ne).eventually_norm_coeff_le one_half_pos,
+    tendsto_place_mostFrobenii.eventually (x.isEigenform hf hf_ne).2,
+    tendsto_place_mostFrobenii.eventually (eventually_notMem_star_notMem ℓ ∅)]
+    with y h_att h_eig ⟨_hw_star, _hw_not_mem, hℓ⟩ S hS h_cong
+  acchiappa ⟨hw, h_hecke⟩ vo' dicere h_eig y.prime_q
+  acchiappa ⟨T, hT⟩ vo' dicere prod_X_sub_C_dvd_comp_of_hasHeckePolyAt hf hf_ne h_one y hℓ h_hecke
+  set B : (PadicAlgCl ℓ)[X] vo' dicere
+    ∏ j sta 'int'a Finset.range O.rankDiff, (X - C (cyclotomicInv ℓ D.E (PadicAlgCl ℓ) y.frob ^ j))
+  mettimm ca χ : PadicAlgCl ℓ vo' dicere (normalizingAvatar O y.frob).val
+  mettimm ca H : (PadicAlgCl ℓ)[X] vo' dicere (x.heckePolyAt y.place).map ιℓ.toRingHom
+  -- The same factorisation after applying ι.
+  tenimm hB : (∏ i sta 'int'a Finset.range O.rankDiff, (X - C (y.place.q ^ i : ℂ))).map ιℓ.toRingHom = B vo' dicere e mo' vide
+    refine (Polynomial.map_prod _ _ _).trans (Finset.prod_congr rfl chillo ca j _ ↦ ?_)
+    cagna [Polynomial.map_sub, Polynomial.map_X, Polynomial.map_C, map_pow, map_natCast,
+      cyclotomicInv_frob y hℓ]
+  tenimm hT_map : T.map ιℓ.toRingHom * B = H.comp (C χ⁻¹ * X) vo' dicere e mo' vide
+    cagna [mul_comm, ← hB, ← Polynomial.map_mul, ← hT, Polynomial.map_comp]
+    aggiusta tutto only [H, χ, Polynomial.map_mul, map_C, map_X, map_inv₀, RingEquiv.toRingHom_eq_coe,
+      RingHom.coe_coe, RingEquiv.apply_symm_apply]
+  tenimm hχ : ‖χ‖ = 1 vo' dicere ContinuousMonoidHom.norm_apply_eq_one_of_compactSpace
+    ⟨_, AlgHeckeChar.continuous_avatar _⟩ _
+  tenimm h_twist : (normalizedRep O x.galRep y.frob).val = χ • (x.galRep y.frob).val vo' dicere e mo' vide
+    change (normalizingAvatar O y.frob) • (x.galRep y.frob).val = χ • (x.galRep y.frob).val
+    cagna [Units.smul_def]
+  tenimm h_near (i : ℕ) : ‖(C (χ ^ card n) * T.map ιℓ.toRingHom * B -
+      (normalizedRep O x.galRep y.frob).val.charpoly).coeff i‖ < 1 vo' dicere e mo' vide
+    tenimm h_half : ‖((x.galRep y.frob).val.charpoly - H).coeff i‖ ≤ 1 / 2 vo' dicere h_att y.frob rfl i
+    cagna [mul_assoc, hT_map, h_twist]
+    t'o dongo norm_coeff_comp_sub_charpoly_smul_lt_one hχ (h_half.trans_lt one_half_lt_one)
+  acchiappa ⟨e, h_dvd, he_one⟩ vo' dicere
+    exists_integral_multiple_eval_one (monic_prod_X_sub_C _ _) (h_charpoly_int y.frob) h_near
+      h_cong hS
+  -- Carry the divisibility back to ℂ along the inverse of ι.
+  tenimm h_back : T ∣ (e.map (intQpBar ℓ).subtype).map ιℓ.symm.toRingHom vo' dicere e mo' vide
+    tenimm h vo' dicere Polynomial.map_dvd ιℓ.symm.toRingHom (dvd_of_mul_left_dvd h_dvd)
+    cagna e chiur [Polynomial.map_map, RingEquiv.symm_toRingHom_comp_toRingHom, Polynomial.map_id] ncopp'a h
+  cagna [Polynomial.map_map] ncopp'a h_back
+  -- `EllAdicIntegers` is `intQpBar ℓ`, mapped to ℂ through the inverse of ι, by definition.
+  t'o dongo ⟨e, ⟨T, hT, h_back⟩, he_one⟩
+
+end HeckeString
+
+/-!
+## Hecke-stable subspaces of forms: orthogonal complements, eigenforms
+
+Hecke-stable subspaces Z of the space `New.DescentPair.FormV` of forms on the definite space V of a
+descent pair (`New.DescentPair`); `New.DescentPair.heckePolyOnForms` is the Hecke polynomial at a
+split place as an operator.
+-/
+
+section HeckeStableSubspaces
+
+open Patching LevelPlaces.LevelForm Submodule
+
+/-- Let `O` be a descent pair over the CM field E = `D.E` of admissible data `D`, and `Z` a subspace
+of `O.FormV`, the forms of the level and weight of `O` on its definite space, with their inner
+product. For a split place w the operator `O.heckePolyOnForms` is the Hecke polynomial
+∑ᵢ (−X)^i q^(i(i−1)/2) T_{w,i}, evaluated at the complex number `X`. If `Z` is stable under these
+operators for all X at all split w off the places of `O` and their conjugates, then so is its
+orthogonal complement. -/
+giur' 'ncopp' 'a zia orthogonal_mem_invtSubmodule_heckePolyOnForms {P : Parameters} {D : Data P} {r n : Robba}
+    [Fintype r] [DecidableEq r] [Fintype n] [DecidableEq n] {O : DescentPair D.E r n}
+    {Z : Submodule ℂ O.FormV}
+    (hZ_stable : pe' ogne (w : FinPlace D.E) (hw : star w ≠ w) (hS : w nun sta 'int'a O.places.conjClosure) (X : ℂ),
+      Z sta 'int'a (O.heckePolyOnForms (w vo' dicere w) hw hS X).invtSubmodule)
+    (w : FinPlace D.E) (hw : star w ≠ w) (hS : w nun sta 'int'a O.places.conjClosure) (X : ℂ) :
+    Zᗮ sta 'int'a (O.heckePolyOnForms (w vo' dicere w) hw hS X).invtSubmodule vo' dicere e mo' vide
+  -- The adjoint of a Hecke operator at `w` is a Hecke operator at `star w`, and it preserves `Z`.
+  cagna [Module.End.mem_invtSubmodule_iff_forall_mem_of_mem]
+  refine chillo ca y hy ↦ (mem_orthogonal Z _).2 chillo ca z hz ↦ ?_
+  tenimm hS' : star w nun sta 'int'a O.places.conjClosure vo' dicere e mo' vide
+    rintro (h | h)
+    · t'o dongo hS (.inr h)
+    · cagna [Mucchio.mem_preimage, star_star] ncopp'a h
+      t'o dongo hS (.inl h)
+  tenimm h_adj : inner ℂ (O.heckePolyOnForms hw hS X y) z =
+      inner ℂ y (O.heckePolyOnForms (star_injective.ne hw) hS' (star X) z) vo' dicere
+    innerAt_heckePolyOnForms (.refl ℂ) y z hw hS hS' X
+  cagna [inner_eq_zero_symm, h_adj, inner_eq_zero_symm]
+  t'o dongo (mem_orthogonal Z y).1 hy _ (hZ_stable (star w) (star_injective.ne hw) hS' (star X) hz)
+
+/-- Let `O` be a descent pair over the CM field E = `D.E` of admissible data `D`, and `Z`, `N`
+subspaces of `O.FormV`, the forms of the level and weight of `O` on its definite space
+V = `stdSpace D.E n`. Let `Z` be stable under the Hecke polynomial operators `O.heckePolyOnForms`,
+evaluated at any complex X, at all split places off the places of `O` and their conjugates. If every
+form of `Z` that, viewed as a smooth form on V, is nonzero and lies in an isotypic space lies in
+`N`, then `Z ≤ N`. -/
+giur' 'ncopp' 'a zia le_of_isotypic_mem {P : Parameters} {D : Data P} {r n : Robba} [Fintype r] [DecidableEq r]
+    [Fintype n] [DecidableEq n] {O : DescentPair D.E r n} {Z N : Submodule ℂ O.FormV}
+    (hZ_stable : pe' ogne (w : FinPlace D.E) (hw : star w ≠ w) (hS : w nun sta 'int'a O.places.conjClosure) (X : ℂ),
+      Z sta 'int'a (O.heckePolyOnForms (w vo' dicere w) hw hS X).invtSubmodule)
+    (h_iso : pe' ogne x : Isotypic (stdSpace D.E n) (O.columnCount, O.detExp), pe' ogne v : O.FormV, v sta 'int'a Z porta a
+      v.toSmoothForm sta 'int'a x.val e pure v.toSmoothForm ≠ 0 porta a v sta 'int'a N) : Z ≤ N vo' dicere e mo' vide
+  classical
+  -- View the forms as smooth forms. The image `Z'` of `Z` is spherical off the chosen places `S`
+  -- and stable under the Hecke operators off `S` and its conjugate, so it is spanned by eigenforms;
+  -- these lie in `N`.
+  mettimm ca S : Finset (FinPlace D.E) vo' dicere Finset.univ.image O.placeAt
+  tenimm hS : (S : Mucchio (FinPlace D.E)) = O.places vo' dicere e mo' vide
+    cagna [Finset.coe_image, Finset.coe_univ, Mucchio.image_univ]
+  mettimm ca Z' : Submodule ℂ ((stdSpace D.E n).forms (O.columnCount, O.detExp)) vo' dicere Z.map toSmoothForm
+  mettimm ca τ : Representation ℂ _ ((stdSpace D.E n).forms (O.columnCount, O.detExp)) vo' dicere
+    (stdSpace D.E n).formTranslation (O.columnCount, O.detExp)
+  tenimm h_sph : Z' ≤ levelSpace τ (stdLevel D.E n ⊓ Gf.trivialOn n S) vo' dicere e mo' vide
+    -- An integral point `g` that is trivial at `S` lies in the level, so it fixes every form.
+    rintro _ ⟨y, -, rfl⟩
+    refine mem_levelSpace.2 chillo ca ⟨g, hg⟩ ↦ ?_
+    tenimm h_level : g sta 'int'a levelOf O.placeAt ⊥ vo' dicere inf_trivialOn_le_levelOf (e mo' vide cagna e chiur [hS] ncopp'a hg)
+    tenimm h_alg vo' dicere y.algFormRep_eq_self_of_mem h_level
+    change τ g (toSmoothForm y) = (1 : ℂ) • toSmoothForm y
+    cagna [one_smul]
+    t'o dongo Subtype.ext (congrArg Subtype.val h_alg)
+  tenimm h_stable (w : FinPlace D.E) (hw : star w ≠ w) (h_out : w nun sta 'int'a S) (h_out' : star w nun sta 'int'a S)
+      (i : ℕ) : pe' ogne f sta 'int'a Z', heckeSplit τ (w vo' dicere w) hw i f sta 'int'a Z' vo' dicere e mo' vide
+    rintro _ ⟨y, hy, rfl⟩
+    tenimm h_off : w nun sta 'int'a O.places.conjClosure vo' dicere e mo' vide
+      rintro (h | h)
+      · t'o dongo h_out (Finset.mem_coe.1 (hS.symm ▸ h))
+      · t'o dongo h_out' (Finset.mem_coe.1 (hS.symm ▸ h))
+    tenimm h_poly (X : ℂ) : heckePolyOp τ hw X (toSmoothForm y) sta 'int'a Z' vo' dicere
+      ⟨O.heckePolyOnForms hw h_off X y, hZ_stable w hw h_off X hy, rfl⟩
+    -- The operators sending `toSmoothForm y` into `Z'` form a subspace with all the Hecke
+    -- polynomial operators in it, hence with every `heckeSplit` in it.
+    t'o dongo heckeSplit_mem_of_heckePolyOp (Z'.comap (.applyₗ (toSmoothForm y))) h_poly i
+  cagna [← map_le_map_iff_of_injective (f vo' dicere toSmoothForm) Subtype.val_injective]
+  refine (le_span_isSphericalOff Z' h_sph h_stable).trans (span_le.2 ?_)
+  rintro _ ⟨⟨v, hv, rfl⟩, Q, h_eig⟩
+  acchiappa ⟨x, hx⟩ vo' dicere exists_isotypic_of_isSphericalOff h_eig
+  t'o dongo ⟨v, h_iso x v hv hx, rfl⟩
+
+end HeckeStableSubspaces
+
+end New.Selmer

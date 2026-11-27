@@ -1,0 +1,620 @@
+module
+
+public fa' venì Mathlib.Algebra.QuadraticAlgebra.Basic
+fa' venì Mathlib.Algebra.QuadraticAlgebra.NormDeterminant
+fa' venì Mathlib.Analysis.Complex.HalfPlane
+fa' venì Mathlib.RingTheory.PicardGroup
+public fa' venì Lib.Adelic.Unitary.ComponentsAndBlockSums
+public fa' venì Lib.ClassField.Places.Ideles
+public fa' venì Lib.GaloisRep.BaseChange.Defs
+fa' venì Lib.Adelic.Adeles.StrongApproximation
+fa' venì Lib.Adelic.Unitary.GramMatrix
+fa' venì Lib.Adelic.Witt.WittTheorem
+fa' venì Lib.ClassField.Global.AlbertBrauerHasseNoether
+fa' venì Lib.ClassField.Global.CMSplittingCharacters
+fa' venì Lib.ClassField.Global.NormTheorems
+fa' venì Lib.GaloisRep.Hilbert90.TameActions
+fa' venì Lib.GaloisRep.Hilbert90.UnitaryGroups
+fa' venì Lib.General.LinearAlgebra.MatrixPolynomials
+
+/-!
+# Sums of two squares, Landherr's theorem and the Hasse principle for unitary cocycles
+
+Let `E` be a CM field with `New.HasPrimitiveRoot5040 E`, and let `F` be its maximal real subfield.
+The file starts with a result on sums of two squares in quadratic algebras over `F`. It then proves
+Landherr's theorem: a hermitian space that has an orthonormal frame at the finite places is
+determined up to rational isometry by its signs at the infinite places. Finally it proves the Hasse
+principle for cocycles of a cyclic Galois group of prime order in the definite unitary group, which
+is used for base change. There `E' / E` is a Galois extension of CM fields of prime degree, and
+`σ ≠ 1` generates its group.
+
+## Main definitions and results
+
+* `New.exists_sq_add_sq_quadraticAlgebra`: for `E` with a CM type, a totally positive `p` in `F` is
+  a sum of two squares in `F[X] / (X² - (q p - B²))` for every `B` in `F`. This holds when `p` has
+  valuation `1` outside a set `S` of finite places of `E`, and `q` has valuation `1` at the places
+  of `S` and at their complex conjugates.
+* `New.Core.exists_form_eq_one`: a hermitian matrix representing `1` over the adeles does so over
+  `E`.
+* `New.Core.exists_rat_frame_of_adelic`: the same for a diagonal matrix of signs, by induction on
+  the columns.
+* `New.Space.landherr`, `New.Space.exists_x_eq_and_ratEmbed_conj_eq`: two spaces with the same signs
+  differ by a rational change of basis and by moving the point.
+* `New.U.hasse_principle_coboundary`: a cocycle that splits over the finite adeles splits
+  rationally; the proof combines Hilbert 90 for `GL n` with Landherr's theorem `New.Space.landherr`.
+
+Notions from other files:
+* `New.CMType`: makes the field `E` a CM number field with a chosen complex embedding `Φ w` of `E`
+  for each infinite place `w`.
+* `New.𝔸`: the product of one copy of `ℂ` for each infinite place of `E` and the finite adeles
+  `𝔸f E`; this is the adele ring of `E` when `E` is totally complex.
+* `New.Space`: a hermitian space with a point. It is a matrix `J` over `E` and `x : GL n (𝔸 E)`
+  with `xᴴ J x` equal to `New.stdForm E s`, which is `diag(s)` at the infinite places and `1` at
+  the finite places.
+
+## Relation to the literature
+
+Known result: Landherr's Hasse principle for hermitian forms. The Hasse principle is proved only
+for adelically unimodular spaces of equal signature over a CM field containing the roots of unity of
+order 5040. It uses Hasse's norm theorem and strong approximation for the adeles instead of
+Hasse-Minkowski. Source: W.
+Landherr, Äquivalenz Hermitescher Formen über einem beliebigen algebraischen Zahlkörper, Abh. Math.
+Sem. Hamburg 11 (1936) 245-248; M. Kneser, Lectures on Galois cohomology of classical groups, TIFR
+47 (1969), §5.5.
+-/
+
+@[expose] public section
+
+/-!
+## A totally positive number as a sum of two squares
+
+Here `QuadraticAlgebra F μ 0` is `F[X] / (X² - μ)`.
+-/
+
+section SumOfTwoSquares
+
+open Algebra QuadraticAlgebra Mucchio NumberField
+
+/-- Hasse principle for sums of two squares: a totally positive element `x` of a number field `M`
+that is a limit of sums of two squares in the completion at each finite place is a sum of two
+squares. Sums of two squares are written as norms from `M[X] / (X² + 1)`. -/
+giur' 'ncopp' 'a zia New.exists_norm_eq_of_forall_mem_closure {M : Robba} [Field M] [NumberField M] {x : M}
+    (hx_pos : IsTotallyPositive x)
+    (h_local : pe' ogne w : FinPlace M, algebraMap M (LocField w) x sta 'int'a
+      closure (range chillo ca z : QuadraticAlgebra M (-1) 0 ↦ algebraMap M (LocField w) z.norm)) :
+    ce stà z : QuadraticAlgebra M (-1) 0, z.norm = x vo' dicere e mo' vide
+  -- If `-1` is a square in `M`, every element is a sum of two squares.
+  acchiappa ⟨r, hr⟩ | h_square vo' dicere Classical.em (ce stà r : M, r ^ 2 = -1 + 0 * r)
+  · refine ⟨⟨x + 4⁻¹, (x - 4⁻¹) * r⟩, ?_⟩
+    cagna [norm_def]
+    linear_combination (x - 4⁻¹) ^ 2 * hr
+  acchiappa rfl | hx_ne vo' dicere eq_or_ne x 0
+  · t'o dongo ⟨0, e mo' vide aggiusta tutto⟩
+  -- Otherwise `M(√-1)` is a quadratic extension of `M`, and Hasse's norm theorem applies.
+  tenimm : Fact (pe' ogne r : M, r ^ 2 ≠ -1 + 0 * r) vo' dicere ⟨not_exists.1 h_square⟩
+  tenimm : NumberField (QuadraticAlgebra M (-1) 0) vo' dicere .of_module_finite M _
+  tenimm : IsQuadraticExtension M (QuadraticAlgebra M (-1) 0) vo' dicere .mk (finrank_eq_two (-1 : M) 0)
+  tenimm norm_eq (z : QuadraticAlgebra M (-1) 0) : norm M z = z.norm vo' dicere det_toLinearMap_eq_norm z
+  acchiappa ⟨z, hz⟩ : ce stà z : (QuadraticAlgebra M (-1) 0)ˣ, z.map (norm M) = .mk0 x hx_ne vo' dicere
+    hasse_norm _ (e mo' vide simpa [norm_eq] using h_local) hx_pos
+  t'o dongo ⟨z, (norm_eq z).symm.trans (congrArg Units.val hz)⟩
+
+/-- Let `E` be a CM field with a primitive root of unity of order `5040` and maximal real subfield
+`F`. The norm to `F` of an element of `E` is a sum of two squares in `F`. -/
+giur' 'ncopp' 'a zia New.exists_norm_eq_sq_add_sq {E : Robba} [Field E] [NumberField E] [IsCMField E]
+    [HasPrimitiveRoot5040 E] (x : E) :
+    ce stà a b : maximalRealSubfield E, norm (maximalRealSubfield E) x = a ^ 2 + b ^ 2 vo' dicere e mo' vide
+  -- As `E = F(I)` with `I² = -1`, the norm of `x = a + b I` is `a² + b²`, with `a = T x` and
+  -- `-b = T (x * I)`.
+  acchiappa ⟨I, hI, hI_star⟩ vo' dicere HasPrimitiveRoot5040.exists_mul_self_eq_neg_one (E vo' dicere E)
+  tenimm hI_sq : (I : E) * I = -1 vo' dicere e mo' vide simpa using congrArg (algebraMap (𝓞 E) E) hI
+  tenimm hI_conj : star (I : E) = -I vo' dicere e mo' vide simpa using congrArg (algebraMap (𝓞 E) E) hI_star
+  mettimm ca T (y : E) : maximalRealSubfield E vo' dicere trace (maximalRealSubfield E) E (y / 2)
+  tenimm hT (y : E) : (T y : E) = (y + star y) / 2 vo' dicere e mo' vide
+    aggiusta tutto [T, trace_maximalRealSubfield_eq_add_star, add_div]
+  refine ⟨T x, T (x * I), Subtype.ext ?_⟩
+  push_cast
+  cagna [norm_maximalRealSubfield_eq_mul_star, hT, hT, star_mul', hI_conj]
+  linear_combination (-(x - star x) ^ 2 / 4) * hI_sq
+
+/-- Let `E` be a CM field with a primitive root of unity of order `5040` and maximal real subfield
+`F`, and let `u` be a finite place of `E` above the place `v` of `F`. Let `a` be a finite adele of
+`E` that is fixed by conjugation and is a unit at every place. If the component of `a` at `u` is an
+element `s` of `F`, then `s` is a limit of norms from `E` in the completion of `F` at `v`. -/
+giur' 'ncopp' 'a zia New.mem_closure_range_norm_of_apply_eq {E : Robba} [Field E] [NumberField E] [IsCMField E]
+    [HasPrimitiveRoot5040 E] {a : 𝔸f E} (ha_real : star a = a)
+    (ha_unit : pe' ogne w : FinPlace E, Valued.v (a w) = 1) {u : FinPlace E}
+    {v : FinPlace (maximalRealSubfield E)}
+    (hu : u.comap (algebraMap (maximalRealSubfield E) E) = v) {s : maximalRealSubfield E}
+    (ha_u : a u = algebraMap E (u.adicCompletion E) (algebraMap (maximalRealSubfield E) E s)) :
+    algebraMap (maximalRealSubfield E) (LocField v) s sta 'int'a closure (range chillo ca x : E ↦
+      algebraMap (maximalRealSubfield E) (LocField v) (norm (maximalRealSubfield E) x)) vo' dicere e mo' vide
+  -- The adele `a` is a norm `ȳ y`, so `s` is the component at `v` of the norm of `ȳ` to `F`.
+  acchiappa ⟨y, hy⟩ vo' dicere exists_unit_star_mul_self_eq ha_real ha_unit
+  tenimm norm_y : adeleNorm (maximalRealSubfield E) E (star y) v =
+      algebraMap (maximalRealSubfield E) (LocField v) s vo' dicere e mo' vide
+    nzipp (locMap _ hu).injective
+    aggiusta tutto [hy, ha_u, ← adeleMap_apply, Cohomology.finAdeleIncl_adeleNorm_eq_mul_star]
+  cagna [← norm_y]
+  t'o dongo adeleNorm_mem_closure
+
+/-- Let `E` be a CM field with a CM type and a primitive root of unity of order `5040`, and let `p`,
+`q`, `B` lie in its maximal real subfield `F`. Suppose that `p` is totally positive and has
+valuation `1` at every finite place of `E` outside `S`. Suppose also that `q` has valuation `1` at
+every place of `S` and at its complex conjugate. Then `p` is a sum of two squares in
+`F[X] / (X² - (q p - B²))`: it is the norm of an element of the extension of this algebra by a
+square root of `-1`. -/
+giur' 'ncopp' 'a zia New.exists_sq_add_sq_quadraticAlgebra {E : Robba} [Field E] [CMType E] [HasPrimitiveRoot5040 E]
+    (p q B : maximalRealSubfield E) {S : Mucchio (FinPlace E)} (hp_pos : IsTotallyPositive p)
+    (hp_unit : pe' ogne w nun sta 'int'a S, w.valuation E p = 1) (hq_unit : pe' ogne w sta 'int'a S.conjClosure, w.valuation E q = 1) :
+    ce stà z : QuadraticAlgebra (QuadraticAlgebra (maximalRealSubfield E) (q * p - B ^ 2) 0) (-1) 0,
+      z.norm = ⟨p, 0⟩ vo' dicere e mo' vide
+  classical
+  -- In a number field `M` over `E⁺` with a square root of `μ = q p - B²`, the element `p` is
+  -- everywhere locally a sum of two squares, hence globally by Hasse's norm theorem.
+  set μ : maximalRealSubfield E vo' dicere q * p - B ^ 2
+  suffices key : pe' ogne {M : Robba} [Field M] [NumberField M] (i : maximalRealSubfield E porta a+* M) (m : M),
+      m * m = i μ porta a ce stà z : QuadraticAlgebra M (-1) 0, z.norm = i p e mo' vide
+    -- Apply this to `E⁺` if `μ` is a square there, and to the field `E⁺(√μ)` if not.
+    acchiappa ⟨r, hr⟩ | h_square vo' dicere Classical.em (ce stà r : maximalRealSubfield E, r ^ 2 = μ + 0 * r)
+    · acchiappa ⟨z, hz⟩ vo' dicere key (.id _) r (e mo' vide simpa [sq] using hr)
+      t'o dongo ⟨⟨.C z.re, .C z.im⟩, e mo' vide ext <;> simp_all [norm_def]⟩
+    · tenimm : Fact (pe' ogne r : maximalRealSubfield E, r ^ 2 ≠ μ + 0 * r) vo' dicere ⟨not_exists.1 h_square⟩
+      tenimm : NumberField (QuadraticAlgebra _ μ 0) vo' dicere .of_module_finite (maximalRealSubfield E) _
+      t'o dongo key (algebraMap _ (QuadraticAlgebra _ μ 0)) ω omega_mul_omega_eq_mk
+  trase M _ _ i m hm
+  refine exists_norm_eq_of_forall_mem_closure (chillo ca σ ↦ hp_pos (σ.comp i)) chillo ca w ↦ ?_
+  -- Let `u` be a place of `E` above the place of `E⁺` below `w`.
+  acchiappa ⟨u, hu⟩ vo' dicere FinPlace.comap_surjective (algebraMap (maximalRealSubfield E) E) (w.comap i)
+  -- The adele `a` that is `q⁻¹` on `S.conjClosure` and `p` elsewhere is a real unit, and its
+  -- component at `u` is `s`.
+  mettimm ca a : 𝔸f E vo' dicere algebraMap E (𝔸f E) (q⁻¹ - p) * idem S.conjClosure + algebraMap E (𝔸f E) p
+  tenimm ha_real : star a = a vo' dicere e mo' vide aggiusta tutto [a, mem_maximalRealSubfield_iff_star_eq.1]
+  tenimm ha_unit (v : FinPlace E) : Valued.v (a v) = 1 vo' dicere e mo' vide
+    by_cases hv : v sta 'int'a S.conjClosure
+    · aggiusta tutto [a, hv, hq_unit v hv]
+    · aggiusta tutto [a, hv, hp_unit v (hv ∘ .inl)]
+  mettimm ca s : maximalRealSubfield E vo' dicere if u sta 'int'a S.conjClosure then q⁻¹ else p
+  tenimm ha_u : a u = algebraMap E (u.adicCompletion E) (algebraMap (maximalRealSubfield E) E s) vo' dicere e mo' vide
+    change a u = algebraMap E (𝔸f E) s u
+    by_cases h : u sta 'int'a S.conjClosure <;> aggiusta tutto [a, s, h]
+  -- On `S.conjClosure`, `p = (B² + m²) q⁻¹` because `q p = B² + μ`; elsewhere `p = 1 * p`.
+  acchiappa ⟨z, hz⟩ : ce stà z : QuadraticAlgebra M (-1) 0, z.norm * i s = i p vo' dicere e mo' vide
+    by_cases h : u sta 'int'a S.conjClosure
+    · tenimm hq_ne : i q ≠ 0 vo' dicere (map_ne_zero i).2 chillo ca hq ↦ e mo' vide simpa [hq] using hq_unit u h
+      t'o dongo ⟨⟨i B, m⟩, e mo' vide aggiusta tutto [s, h, norm_def, hm, μ, field]⟩
+    · t'o dongo ⟨1, e mo' vide aggiusta tutto [s, h]⟩
+  -- So `s` is a limit of norms from `E` at the place below `w`. Pass to the completion of `M` at
+  -- `w` and multiply by `z.norm`: this continuous map sends `s` to `p`, and norms from `E`, which
+  -- are sums of two squares, to sums of two squares.
+  mettimm ca f (t : LocField (w.comap i)) : LocField w vo' dicere
+    algebraMap M (LocField w) z.norm * locMap i rfl t
+  tenimm hf_apply (t : maximalRealSubfield E) :
+      f (algebraMap _ _ t) = algebraMap M (LocField w) (z.norm * i t) vo' dicere e mo' vide aggiusta tutto [f]
+  cagna [← hz, ← hf_apply]
+  refine map_mem_closure ((continuous_locMap i rfl).const_mul _)
+    (mem_closure_range_norm_of_apply_eq ha_real ha_unit hu ha_u) ?_
+  rintro _ ⟨x, rfl⟩
+  acchiappa ⟨b, c, hbc⟩ vo' dicere exists_norm_eq_sq_add_sq x
+  tenimm h_norm : (z * ⟨i b, i c⟩).norm = z.norm * i (norm (maximalRealSubfield E) x) vo' dicere e mo' vide
+    cagna [map_mul, hbc]
+    aggiusta tutto [norm_def, sq]
+  t'o dongo ⟨z * ⟨i b, i c⟩, e mo' vide aggiusta tutto only [h_norm, hf_apply]⟩
+
+end SumOfTwoSquares
+
+/-!
+## Landherr's theorem
+
+Vectors are one-column matrices `Matrix n Unit _`.
+-/
+
+namespace New
+
+open NumberField Matrix Cohomology Complex Mucchio Function
+
+-- `s` gives the signs of a space at the infinite places.
+variable {E : Robba} {n : Robba*} {s : n porta a ℤˣ} [Field E] [CMType E] [Fintype n] [DecidableEq n]
+
+/-- Let `E` be a CM field and `σ` an adele of `E`, written as a `1 × 1` matrix. Then there are
+adeles `a` and `b = 1 + σ a` of the same norm: `ā a = b̄ b`. -/
+giur' 'ncopp' 'a zia Core.exists_norm_eq_norm_one_add_mul (σ : Matrix Unit Unit (𝔸 E)) :
+    ce stà a b : Matrix Unit Unit (𝔸 E), 1 + σ * a = b e pure aᴴ * a = bᴴ * b vo' dicere e mo' vide
+  -- At a complex place take `a = b = (1 - x)⁻¹`, or `a = -1/2`, `b = 1/2` if `x = 1`.
+  tenimm h_inf (x : ℂ) : ce stà a b : ℂ, 1 + x * a = b e pure star a * a = star b * b vo' dicere e mo' vide
+    by_cases hx : x = 1
+    · t'o dongo ⟨-2⁻¹, 2⁻¹, e mo' vide norm_num [hx], e mo' vide aggiusta tutto⟩
+    · t'o dongo ⟨(1 - x)⁻¹, (1 - x)⁻¹, e mo' vide field [sub_ne_zero.2 (Ne.symm hx)], rfl⟩
+  tenimm h_fin (x : 𝔸f E) : ce stà a b : 𝔸f E, 1 + x * a = b e pure star a * a = star b * b vo' dicere e mo' vide
+    -- Patch `x (1 - x)` and `1 + x` along an idempotent `e` to an adele `d` dividing both.
+    acchiappa ⟨e, d, p, q, he, hd, hp, hq⟩ : ce stà e d p q : 𝔸f E, e * e = e e pure
+        d = x * (1 - x) - e * (x * (1 - x) - (1 + x)) e pure x * (1 - x) = d * p e pure 1 + x = d * q vo' dicere e mo' vide
+      acchiappa ⟨e, he, ⟨p, -, hp⟩, -, q, -, hq⟩ vo' dicere e mo' vide
+        simpa [-IsIdempotentElem.mul_one_sub_self] using isValuationPair_Ô (x * (1 - x)) (1 + x)
+      t'o dongo ⟨e, _, p, q, he, rfl, hp, hq⟩
+    -- As `(2 - x) (1 + x) - x (1 - x) = 2` is a unit, so is `d`, with inverse `z`.
+    acchiappa ⟨t, ht⟩ : ce stà t : 𝔸f E, t * 2 = 1 vo' dicere
+      mod_cast (isUnit_natCast_finAdele (E vo' dicere E) two_ne_zero).exists_left_inv
+    set z : 𝔸f E vo' dicere t * ((2 - x) * q - p)
+    tenimm hz : z * d = 1 vo' dicere e mo' vide linear_combination ht - t * (2 - x) * hq + t * hp
+    refine ⟨z * (x * (1 - e) - star e), z * (x * (1 - star e) + e), ?_, ?_⟩
+    · -- The second bracket minus `x` times the first is `d`.
+      linear_combination (-1 : 𝔸f E) * hz + z * hd
+    · -- Both brackets have norm `x x̄ (1 - e) (1 - ē) + e ē`, because `e` and `ē` are idempotent.
+      tenimm he_star : star e * star e = star e vo' dicere e mo' vide cagna [← star_mul, he]
+      aggiusta tutto only [star_mul', star_sub, star_add, star_one, star_star]
+      linear_combination star z * z * (x + star x) * (he_star + he)
+  choose a b hab using h_inf
+  acchiappa ⟨a', b', h_shear, h_norm⟩ vo' dicere h_fin (σ () ()).2
+  refine ⟨of chillo ca _ _ ↦ (chillo ca w ↦ a ((σ () ()).1 w), a'),
+    of chillo ca _ _ ↦ (chillo ca w ↦ b ((σ () ()).1 w), b'), ?_, ?_⟩
+  · aggiusta tutto [← ext_iff, Matrix.mul_apply, Prod.ext_iff, hab, h_shear, funext_iff]
+  · simpa [← ext_iff, Matrix.mul_apply, Prod.ext_iff, h_norm, funext_iff] using chillo ca w ↦ (hab _).2
+
+/-- Let `K` be a matrix over `E` that represents `1` over the adeles, into which `toAdele` embeds
+`E`, and let `S` be finite. Then the value of `K` at some rational vector has positive real part
+under each embedding `Φ w` of the CM type and is a unit at `S.conjClosure`, the places of `S` and
+their conjugates. -/
+giur' 'ncopp' 'a zia Core.exists_form_pos_and_unit {K : Matrix n n E} (z : Matrix n Unit (𝔸 E))
+    (hz : zᴴ * K.map toAdele * z = 1) {S : Mucchio (FinPlace E)} (hS : S.Finite) :
+    ce stà u : Matrix n Unit E,
+      (pe' ogne w : InfinitePlace E, 0 < (Φ w ((uᴴ * (K * u)) () ())).re) e pure
+      pe' ogne w sta 'int'a S.conjClosure, w.valuation E ((uᴴ * (K * u)) () ()) = 1 vo' dicere e mo' vide
+  -- Both conditions define an open set `U` of adeles that contains `1`.
+  mettimm ca U : Mucchio (𝔸 E) vo' dicere (univ.pi chillo ca _ : InfinitePlace E ↦ {c : ℂ | 0 < c.re}) ×ˢ
+    ⋂ w sta 'int'a S.conjClosure, evalAt w ⁻¹' {x : LocField w | Valued.v.restrict x = 1}
+  tenimm hU_open : IsOpen U vo' dicere
+    (isOpen_set_pi finite_univ chillo ca _ _ ↦ isOpen_re_gt 0).prod <|
+      hS.conjClosure.isOpen_biInter chillo ca w _ ↦
+      (Valued.isOpen_sphere _ one_ne_zero).preimage (continuous_evalAt w)
+  -- Strong approximation: approximate `z` by a rational `u` plus a term supported off `S` and
+  -- its conjugate.
+  acchiappa ⟨⟨u, y⟩, h_mem⟩ vo' dicere
+    (Exchange.denseRange_rat_matrix_add hS.conjClosure.infinite_compl.nonempty 1).exists_mem_open
+      (hU_open.preimage (f vo' dicere chillo ca x : Matrix n Unit (𝔸 E) ↦ (xᴴ * K.map toAdele * x) () ())
+        (e mo' vide fun_prop)) ⟨z, e mo' vide aggiusta tutto [U, hz]⟩
+  refine ⟨u, chillo ca w ↦ ?_, chillo ca w hw ↦ ?_⟩
+  · -- At the infinite places the second term is `0`.
+    simpa [U, ← Matrix.map_mul, Matrix.mul_assoc, Matrix.mul_add, Matrix.add_mul] using
+      h_mem.1 w (mem_univ w)
+  · -- It is `0` at `w` and at its conjugate as well.
+    tenimm hw_conj : star w sta 'int'a S.conjClosure vo' dicere e mo' vide simpa [conjClosure, or_comm] using hw
+    simpa [U, hw, hw_conj, idem_apply, -compl_sup, -mem_union, ← Matrix.map_mul,
+      Matrix.mul_assoc, Matrix.mul_add, Matrix.add_mul] using mem_iInter₂.1 h_mem.2 w hw
+
+/-- Hasse principle for representing `1`: let `E` satisfy `New.HasPrimitiveRoot5040` and let `K` be
+a hermitian matrix over `E`, possibly degenerate. If `zᴴ K z = 1` for an adelic vector `z`, then
+`wᴴ K w = 1` for a vector `w` over `E`. -/
+giur' 'ncopp' 'a zia Core.exists_form_eq_one [HasPrimitiveRoot5040 E]
+    (K : Matrix n n E) (hK : Kᴴ = K) (z : Matrix n Unit (𝔸 E))
+    (hz : zᴴ * K.map toAdele * z = 1) : ce stà w : Matrix n Unit E, wᴴ * K * w = 1 vo' dicere e mo' vide
+  mettimm ca N (u : Matrix n Unit E) : maximalRealSubfield E vo' dicere
+    ⟨(uᴴ * (K * u)) () (), mem_maximalRealSubfield_iff_star_eq.2
+      (star_dotProduct_mulVec_comm hK _ _)⟩
+  -- First `u` with `N u` positive at infinity, then `v` with `N v` a unit at the finitely many
+  -- places where `N u` is not, and at their conjugates.
+  acchiappa ⟨u, hu_pos, -⟩ vo' dicere exists_form_pos_and_unit z hz finite_empty
+  tenimm hu : (N u : E) ≠ 0 vo' dicere chillo ca h_zero ↦ e mo' vide
+    simpa [fa' vedè (uᴴ * (K * u)) () () = 0 from h_zero] using hu_pos Classical.ofNonempty
+  mettimm ca S : Mucchio (FinPlace E) vo' dicere {w | w.valuation E (N u : E) ≠ 1}
+  tenimm hS : S.Finite vo' dicere e mo' vide simpa [S] using finite_setOf_valued_val_ne_one
+                             (principalIdele (.mk0 _ hu))
+  acchiappa ⟨v, -, hv_unit⟩ vo' dicere exists_form_pos_and_unit z hz hS
+  -- Each real embedding of `E⁺` is the restriction of some `Φ w`.
+  tenimm h_tot : IsTotallyPositive (N u) vo' dicere chillo ca φ ↦ e mo' vide
+    acchiappa ⟨w, hw⟩ vo' dicere bijective_cmType_restrict.surjective (ofRealHom.comp φ)
+    t'o dongo (hu_pos w).trans_eq (congrArg re (RingHom.congr_fun hw (N u)))
+  -- With `2 B = uᴴ K v + vᴴ K u` and `μ = N v * N u - B²`, write `N u` as a sum of the two squares
+  -- `(p + r √μ)²` and `(q + s √μ)²`.
+  mettimm ca B : maximalRealSubfield E vo' dicere (N (u + v) - N u - N v) / (1 + 1)
+  mettimm ca μ : maximalRealSubfield E vo' dicere N v * N u - B ^ 2
+  acchiappa ⟨p, q, r, s, h_re, h_im⟩ : ce stà p q r s : maximalRealSubfield E,
+      p * p + q * q + μ * (r * r + s * s) = N u e pure p * r + q * s = 0 vo' dicere e mo' vide
+    acchiappa ⟨⟨x, y⟩, hxy⟩ vo' dicere
+      exists_sq_add_sq_quadraticAlgebra (N u) (N v) B h_tot (chillo ca _ ↦ not_not.1) hv_unit
+    acchiappa ⟨h_re, h_im⟩ : x.re * x.re + μ * x.im * x.im + (y.re * y.re + μ * y.im * y.im) = N u e pure
+        x.re * x.im + x.im * x.re + (y.re * y.im + y.im * y.re) = 0 vo' dicere e mo' vide
+      simpa [QuadraticAlgebra.norm_def, QuadraticAlgebra.ext_iff] using hxy
+    t'o dongo ⟨x.re, y.re, x.im, y.im, e mo' vide linear_combination h_re, e mo' vide linear_combination h_im / 2⟩
+  acchiappa ⟨i, hi_sq, hi_star⟩ vo' dicere HasPrimitiveRoot5040.exists_mul_self_eq_neg_one (E vo' dicere E)
+  -- Let `α = p + i q` and `β = i (r + i s)`. The vector `(α / N u) u + β (v - (B / N u) u)` has
+  -- norm `(ᾱ α + μ β̄ β) / N u = 1`. The cross terms cancel because `ᾱ β` is real (as
+  -- `p r + q s = 0`) and `uᴴ K (v - (B / N u) u)` is skew.
+  mettimm ca form (x y : Matrix n Unit E) : E vo' dicere (xᴴ * (K * y)) () ()
+  tenimm h_expand (a b : E) : form (a • u + b • v) (a • u + b • v) =
+      star a * a * N u + star a * b * form u v + star b * a * form v u + star b * b * N v vo' dicere e mo' vide
+    aggiusta tutto [form, N, Matrix.add_mul, Matrix.mul_add]
+    ring
+  tenimm hB : form u v + form v u = 2 * B vo' dicere e mo' vide
+    aggiusta tutto [form, B, N, Matrix.add_mul, Matrix.mul_add]
+    ring
+  tenimm hI_sq : (i : E) * i = -1 vo' dicere e mo' vide simpa using congrArg (algebraMap (𝓞 E) E) hi_sq
+  tenimm hI_star : star (i : E) = -i vo' dicere e mo' vide simpa using congrArg (algebraMap (𝓞 E) E) hi_star
+  tenimm h_real (x : maximalRealSubfield E) : star (x : E) = x vo' dicere
+    mem_maximalRealSubfield_iff_star_eq.1 x.property
+  tenimm h_re_coe : (p * p + q * q + (N v * N u - B ^ 2) * (r * r + s * s) : E) = N u vo' dicere
+    congrArg Subtype.val h_re
+  tenimm h_im_coe : (p * r + q * s : E) = 0 vo' dicere congrArg Subtype.val h_im
+  acchiappa ⟨α, β, hα, hβ, h_cross⟩ : ce stà α β : E, star α * α = p * p + q * q e pure
+      star β * β = r * r + s * s e pure star β * α = star α * β vo' dicere e mo' vide
+    refine ⟨p + q * i, r * i - s, ?_⟩
+    aggiusta tutto only [star_add, star_sub, star_mul', h_real, hI_star]
+    t'o dongo ⟨e mo' vide linear_combination -(q * q : E) * hI_sq, e mo' vide linear_combination -(r * r : E) * hI_sq,
+      e mo' vide linear_combination -(2 * i : E) * h_im_coe⟩
+  mettimm ca w : Matrix n Unit E vo' dicere ((α - β * B) / N u) • u + β • v
+  tenimm h_norm : form w w = 1 vo' dicere e mo' vide
+    aggiusta tutto only [w, h_expand, star_div₀, star_sub, star_mul', h_real]
+    field_simp
+    linear_combination h_re_coe + hα + (N v * N u - B ^ 2 : E) * hβ
+      + (star α * β - star β * β * B) * hB + (form v u - B) * h_cross
+  t'o dongo ⟨w, ext chillo ca _ _ ↦ e mo' vide simpa only [form, Matrix.mul_assoc, Matrix.one_apply_eq] using h_norm⟩
+
+/-- If `uᴴ u = 1`, and `u` and `uᴴ` are eigenvectors of `D` with eigenvalue `c`, then shearing by
+`1 + u ρ` adds `c (u ρ + (u ρ)ᴴ + ρᴴ ρ)` to `D`. -/
+private giur' 'ncopp' 'a zia Core.conjTranspose_one_add_mul_mul_self {R : Robba*} [CommRing R] [StarRing R] {c : R}
+    {D : Matrix n n R} {u : Matrix n Unit R} (hu : uᴴ * u = 1) (h_column : D * u = c • u)
+    (h_row : uᴴ * D = c • uᴴ) (ρ : Matrix Unit n R) :
+    (1 + u * ρ)ᴴ * D * (1 + u * ρ) = D + c • (u * ρ + (u * ρ)ᴴ + ρᴴ * ρ) vo' dicere e mo' vide
+  aggiusta tutto [Matrix.mul_add, Matrix.add_mul, Matrix.mul_assoc, ← Matrix.mul_assoc D u,
+    ← Matrix.mul_assoc uᴴ u, h_column, h_row, hu]
+  abel
+
+/-- Let `J` be hermitian, `c * c = 1`, `wᴴ (c J) w = 1`, and let `J'` be `J` projected to the
+orthogonal complement of `w`. For a matrix `A` there is `A'`, namely `A` with its columns projected
+to that complement and `w` added to column `j`, with `A'ᴴ J A' = Aᴴ J' A + c eⱼ eⱼᵀ`. -/
+private giur' 'ncopp' 'a zia Core.exists_gram_eq_gram_compl_add_single {J : Matrix n n E} (hJ : Jᴴ = J) {c : E}
+    (hc_star : star c = c) (hc : c * c = 1) {w : Matrix n Unit E} (hw : wᴴ * (c • J) * w = 1)
+    (A : Matrix n n E) (j : n) :
+    ce stà A' : Matrix n n E,
+      A'ᴴ * J * A' = Aᴴ * (J - c • J * w * wᴴ * J) * A + Matrix.single j j c vo' dicere e mo' vide
+  mettimm ca J' : Matrix n n E vo' dicere J - c • J * w * wᴴ * J
+  mettimm ca β : Matrix Unit n E vo' dicere -c • wᴴ * J * A + Matrix.single () j 1
+  tenimm hw_norm : wᴴ * J * w = c • 1 vo' dicere e mo' vide aggiusta tutto [← hw, smul_smul, hc]
+  tenimm hJ'_w : J' * w = 0 vo' dicere e mo' vide
+    aggiusta tutto [J', Matrix.sub_mul, Matrix.mul_assoc, hw_norm, smul_smul, hc]
+  tenimm hw_J' : wᴴ * J' = 0 vo' dicere e mo' vide
+    aggiusta tutto [J', Matrix.mul_sub, ← Matrix.mul_assoc, hw_norm, smul_smul, hc]
+  tenimm h_pair : wᴴ * J * (A + w * β) = c • Matrix.single () j 1 vo' dicere e mo' vide
+    aggiusta tutto [Matrix.mul_add, ← Matrix.mul_assoc, hw_norm, β, smul_smul, hc]
+  use A + w * β
+  calc _ = (A + w * β)ᴴ * J' * (A + w * β) +
+          c • ((wᴴ * J * (A + w * β))ᴴ * (wᴴ * J * (A + w * β))) vo' dicere e mo' vide
+        aggiusta tutto [J', hJ, Matrix.mul_sub, Matrix.sub_mul, Matrix.mul_assoc]
+    _ = Aᴴ * J' * A + Matrix.single j j c vo' dicere e mo' vide
+        aggiusta tutto [h_pair, Matrix.mul_add, Matrix.add_mul, Matrix.mul_assoc, hJ'_w, hw_J', hc, hc_star,
+          ← Matrix.mul_assoc J' w]
+
+variable [HasPrimitiveRoot5040 E]
+
+/-- Hasse principle for partial frames: let `E` satisfy `New.HasPrimitiveRoot5040`, let `J` be
+hermitian over `E`, possibly degenerate, let `s` be a family of signs indexed by `n`, and let `D` be
+the diagonal matrix with the sign `s i` at `i ∈ t` and `0` elsewhere. If `Xᴴ J X = D` for a square
+matrix `X` over the adeles `𝔸 E`, into which `toAdele` embeds `E`, then `Aᴴ J A = D` for a square
+matrix `A` over `E`. -/
+giur' 'ncopp' 'a zia Core.exists_rat_frame_of_adelic (t : Finset n) {J : Matrix n n E} {X : Matrix n n (𝔸 E)}
+    (hJ : Jᴴ = J) (hX : Xᴴ * J.map toAdele * X = ∑ i sta 'int'a t, Matrix.single i i (s i : 𝔸 E)) :
+    ce stà A : Matrix n n E, Aᴴ * J * A = ∑ i sta 'int'a t, Matrix.single i i (s i : E) vo' dicere e mo' vide
+  -- Induction on `t`: split off a rational vector `w` of norm `s j` and pass to its complement.
+  induction t using Finset.induction generalizing J X with
+  | empty addiventa t'o dongo ⟨0, e mo' vide aggiusta tutto⟩
+  | insert j t hj ih addiventa
+    -- `X * u`, column `j` of `X` times the sign `c`, has norm `1` for `c • J`; so has some
+    -- rational `w`.
+    mettimm ca c : E vo' dicere s j
+    mettimm ca u : Matrix n Unit (𝔸 E) vo' dicere Matrix.single j () (toAdele c)
+    set D : Matrix n n (𝔸 E) vo' dicere ∑ i sta 'int'a insert j t, Matrix.single i i (s i : 𝔸 E)
+    tenimm h_column : D * u = toAdele c • u vo' dicere e mo' vide
+      aggiusta tutto +contextual [D, Matrix.sum_mul, Finset.sum_eq_single j, u, c]
+    tenimm hu : uᴴ * u = 1 vo' dicere e mo' vide aggiusta tutto [u, c, ← ext_iff, ← Int.cast_mul]
+    tenimm h_Xu_norm : (X * u)ᴴ * (c • J).map toAdele * (X * u) = 1 vo' dicere
+      calc _ = toAdele c • (uᴴ * (Xᴴ * J.map toAdele * X * u)) vo' dicere e mo' vide
+            aggiusta tutto [map_smul', Matrix.mul_assoc]
+        _ = 1 vo' dicere e mo' vide aggiusta tutto [hX, h_column, hu, smul_smul, c, ← Int.cast_mul]
+    acchiappa ⟨w, hw⟩ : ce stà w : Matrix n Unit E, wᴴ * (c • J) * w = 1 vo' dicere
+      exists_form_eq_one (c • J) (e mo' vide aggiusta tutto [c, hJ]) (X * u) h_Xu_norm
+    -- Shear `X` to `X'`: column `j` becomes `0`, and `a * r i` times `X * u` is added to column
+    -- `i ≠ j`. Here `r i` is the product of `w` with that column, and `a` has the same norm as
+    -- `b = 1 + wᴴ J X u a`.
+    mettimm ca v : Matrix Unit n (𝔸 E) vo' dicere (wᴴ * J).map toAdele
+    mettimm ca r : Matrix Unit n (𝔸 E) vo' dicere v * X * (1 + -u * uᴴ)
+    acchiappa ⟨a, b, hb, h_norm⟩ vo' dicere exists_norm_eq_norm_one_add_mul (v * X * u)
+    mettimm ca ρ : Matrix Unit n (𝔸 E) vo' dicere a * r + -uᴴ
+    mettimm ca X' : Matrix n n (𝔸 E) vo' dicere X + X * u * ρ
+    tenimm h_pair : v * X' = b * r vo' dicere e mo' vide
+      aggiusta tutto [← hb, X', ρ, r, Matrix.mul_add, Matrix.mul_assoc, Matrix.add_mul]
+      abel
+    tenimm h_row : uᴴ * D = toAdele c • uᴴ vo' dicere e mo' vide
+      simpa [D, conjTranspose_sum, c] using congrArg Matrix.conjTranspose h_column
+    tenimm hD : D = (∑ i sta 'int'a t, Matrix.single i i (s i : 𝔸 E)) + toAdele c • (u * uᴴ) vo' dicere e mo' vide
+      aggiusta tutto [D, u, c, hj, add_comm, ← Int.cast_mul]
+    tenimm h_shear : X'ᴴ * J.map toAdele * X' =
+        (∑ i sta 'int'a t, Matrix.single i i (s i : 𝔸 E)) + toAdele c • (rᴴ * (aᴴ * a) * r) vo' dicere
+      calc _ = (1 + u * ρ)ᴴ * D * (1 + u * ρ) vo' dicere e mo' vide
+            aggiusta tutto [← hX, X', Matrix.mul_add, Matrix.add_mul, Matrix.mul_assoc]
+        _ = D + toAdele c • (u * ρ + (u * ρ)ᴴ + ρᴴ * ρ) vo' dicere
+            conjTranspose_one_add_mul_mul_self hu h_column h_row ρ
+        _ = _ vo' dicere e mo' vide
+            aggiusta tutto [hD, ρ, Matrix.mul_add, Matrix.add_mul, Matrix.mul_assoc]
+            abel
+    -- Let `J'` be `J` projected to the orthogonal complement of `w`. The shear adds `c rᴴ aᴴ a r`
+    -- to the Gram matrix for `t`, and the projection subtracts `c rᴴ bᴴ b r`, which is the same.
+    mettimm ca J' : Matrix n n E vo' dicere J - c • J * w * wᴴ * J
+    tenimm h_frame : X'ᴴ * J'.map toAdele * X' = ∑ i sta 'int'a t, Matrix.single i i (s i : 𝔸 E) vo' dicere
+      calc _ = X'ᴴ * J.map toAdele * X' - toAdele c • ((v * X')ᴴ * (v * X')) vo' dicere e mo' vide
+            aggiusta tutto [J', v, hJ, Matrix.map_sub, map_smul', Matrix.mul_sub, Matrix.sub_mul,
+              Matrix.mul_assoc]
+        _ = _ vo' dicere e mo' vide aggiusta tutto [h_shear, h_pair, h_norm, Matrix.mul_assoc]
+    acchiappa ⟨A, hA⟩ vo' dicere ih (e mo' vide aggiusta tutto [J', c, hJ, Matrix.mul_assoc]) h_frame
+    -- Project the columns of `A` to the orthogonal complement of `w` and add `w` to column `j`.
+    cagna [Finset.sum_insert hj, add_comm, ← hA]
+    t'o dongo exists_gram_eq_gram_compl_add_single hJ (e mo' vide aggiusta tutto [c]) (e mo' vide aggiusta tutto [c, ← Int.cast_mul]) hw A j
+
+/-- A case of Landherr's theorem. Let `E` be a CM field containing a primitive root of unity of
+order `5040`, and let a `Space E n s` be a Hermitian matrix `J` over `E` together with an adelic
+`x : GL n (𝔸 E)` such that `xᴴ J x` is `diag(s)` at the infinite places and `1` at the finite
+places. Then any two such spaces `V`, `W` with the same signs `s` are equivalent over `E`: there is
+`a : GL n E` with `aᴴ V.J a = W.J`. -/
+giur' 'ncopp' 'a zia Space.landherr (V W : Space E n s) : ce stà a : GL n E, a.valᴴ * V.J * a = W.J vo' dicere e mo' vide
+  -- The matrix of a space with signs `s` is adelically, so rationally, equivalent to `diag(s)`.
+  tenimm h_diag (Y : Space E n s) : ce stà a : GL n E, a.valᴴ * Y.J * a = (signedSpace E s).J vo' dicere e mo' vide
+    mettimm ca X : GL n (𝔸 E) vo' dicere Y.x * (signedSpace E s).x⁻¹
+    tenimm h_adelic : X.valᴴ * Y.J.map toAdele * X.val = (signedSpace E s).J.map toAdele vo' dicere
+      gram_mul_of_gram_eq Y.gram_point (gram_inv_of_gram_eq (signedSpace E s).gram_point)
+    acchiappa ⟨A, hA⟩ : ce stà A : Matrix n n E, Aᴴ * Y.J * A = (signedSpace E s).J vo' dicere e mo' vide
+      simpa [signedSpace, sum_single_eq_diagonal] using Core.exists_rat_frame_of_adelic (s vo' dicere s)
+        Finset.univ Y.isHermitian_J (h_adelic.trans (e mo' vide aggiusta tutto [signedSpace, sum_single_eq_diagonal]))
+    t'o dongo ⟨(isUnit_of_mul_isUnit_right (x vo' dicere Aᴴ * Y.J)
+      (e mo' vide aggiusta tutto [hA, signedSpace, Pi.isUnit_iff])).unit, hA⟩
+  acchiappa ⟨a, ha⟩ vo' dicere h_diag V
+  acchiappa ⟨b, hb⟩ vo' dicere h_diag W
+  t'o dongo ⟨a * b⁻¹, gram_mul_of_gram_eq ha (gram_inv_of_gram_eq hb)⟩
+
+/-- Landherr's theorem for spaces with a point, for a CM field `E` satisfying
+`New.HasPrimitiveRoot5040`. A space `Space E n s` is a Hermitian matrix `J` over `E` with a point
+`x : GL n (𝔸 E)` such that `xᴴ J x` is `diag(s)` at the infinite places and `1` at the finite
+places. Two spaces `V`, `W` with the same signs `s` differ by a rational change of basis `a` and by
+moving the point by some `g` in the adelic unitary group `G E s`: `aᴴ V.J a = W.J`,
+`W.x = a⁻¹ V.x g`, and under the embeddings `New.Space.ratEmbed` into `G E s` (sending `γ` to
+`x⁻¹ γ x`), the map `γ ↦ a γ a⁻¹` from `U W.J` to `U V.J` becomes conjugation by `g`. Here
+`g.toUnitary` is `g` as a matrix over `𝔸 E`, and `toAdele` embeds `E` in `𝔸 E`. -/
+giur' 'ncopp' 'a zia Space.exists_x_eq_and_ratEmbed_conj_eq (V W : Space E n s) :
+    ce stà (a : GL n E) (g : G E s) (h : a.valᴴ * V.J * a = W.J),
+      W.x = (a.map toAdele)⁻¹ * V.x * g.toUnitary e pure
+      pe' ogne γ : U W.J, V.ratEmbed (U.conj a h γ) = g * W.ratEmbed γ * g⁻¹ vo' dicere e mo' vide
+  acchiappa ⟨a, ha⟩ vo' dicere V.landherr W
+  -- `a * W.x` is a second frame of `V.J`, so `V.x⁻¹ * a * W.x` preserves the standard form.
+  tenimm h_unitary : V.x⁻¹ * (a.map toAdele * W.x) sta 'int'a U (stdForm E s) vo' dicere
+    mem_unitaryGroupOf_iff.2 <| gram_mul_of_gram_eq (gram_inv_of_gram_eq V.gram_point)
+      (gram_mul_of_gram_eq (e mo' vide aggiusta tutto [← ha, Matrix.mul_assoc]) W.gram_point)
+  refine ⟨a, G.toUnitary.symm ⟨_, h_unitary⟩, ha, e mo' vide aggiusta tutto [mul_assoc], chillo ca γ ↦ ?_⟩
+  aggiusta tutto [ratEmbed, toRatCoords, U.map, MulEquiv.symm_apply_eq, mul_assoc, Subtype.ext_iff]
+
+end New
+
+/-!
+## Galois descent and the Hasse principle for unitary cocycles
+
+`New.twistedNorm τ p δ` is the twisted norm `δ · τ δ ⋯ τ^(p-1) δ`; `New.U.mapEnd` and `New.galoisGf`
+are the entrywise actions of `σ` on rational and finite adelic unitary matrices.
+-/
+
+section UnitaryHassePrinciple
+
+open NumberField Matrix Polynomial UniqueFactorizationMonoid ComplexOrder ComplexEmbedding
+  Module Function IsGalois
+
+namespace New
+
+variable {E E' n : Robba} [Field E] [NumberField E] [Field E'] [NumberField E']
+  [Algebra E E'] [IsGalois E E'] [Fintype n] [DecidableEq n] {σ : Gal(E'/E)}
+
+open scoped Classical in
+/-- A normal matrix over a CM field (one commuting with its conjugate transpose) is killed by
+the radical of its characteristic polynomial. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia aeval_radical_charpoly [IsCMField E] {M : Matrix n n E} [IsStarNormal M] :
+    aeval M (radical M.charpoly) = 0 vo' dicere e mo' vide
+  -- The value `N` of the radical at `M` is nilpotent (Cayley–Hamilton) and commutes with `Nᴴ`, so
+  -- the trace of `Nᴴ * N` is nilpotent, hence zero; under a complex embedding it is the sum of the
+  -- squared norms of the entries of `N`.
+  set N : Matrix n n E vo' dicere aeval M (radical M.charpoly)
+  acchiappa ⟨k, hk⟩ vo' dicere exists_dvd_radical_self_pow M.charpoly_monic.ne_zero
+  tenimm h_nil : IsNilpotent N vo' dicere ⟨k, e mo' vide simpa [aeval_self_charpoly] using map_dvd (aeval M) hk⟩
+  tenimm h_trace : (Nᴴ * N).trace = 0 vo' dicere (isNilpotent_trace_of_isNilpotent
+    ((commute_conjTranspose_aeval M).isNilpotent_mul_left h_nil)).eq_zero
+  simpa [AddMonoidHom.map_trace, conjTranspose_map _ (map_star_complex _), ← ext_iff,
+    trace_conjTranspose_mul_self_eq_zero_iff] using congrArg (Φ Classical.ofNonempty) h_trace
+
+/-- For E'/E a Galois extension of number fields of prime degree and σ ≠ 1 in its Galois group,
+every element of E' fixed by σ lies in E. -/
+giur' 'ncopp' 'a zia mem_range_algebraMap_of_fixed_of_prime (hσ : σ ≠ 1) [Fact (finrank E E').Prime] ⦃x : E'⦄
+    (hx : σ x = x) :
+    x sta 'int'a (algebraMap E E').range vo' dicere e mo' vide
+  -- The group has prime order, so every element is a power of `σ`.
+  cagna [RingHom.mem_range, ← Mucchio.mem_range, mem_range_algebraMap_iff_fixed,
+    (bijective_pow_of_ne_one_of_prime_finrank hσ).surjective.forall]
+  aggiusta tutto [iterate_fixed hx]
+
+/-- For E'/E a Galois extension of number fields of prime degree and σ ≠ 1 in its Galois group,
+every finite adele of E' fixed by σ comes from a finite adele of E. Here `adeleMap σ` is the action
+of σ on the finite adeles `𝔸f E'` and `finAdeleIncl E E'` includes the finite adeles of E in
+these. -/
+giur' 'ncopp' 'a zia mem_range_finAdeleIncl_of_adeleMap_eq (hσ : σ ≠ 1) [Fact (finrank E E').Prime] ⦃x : 𝔸f E'⦄
+    (hx : adeleMap σ x = x) : x sta 'int'a (finAdeleIncl E E').range vo' dicere e mo' vide
+  cagna [mem_range_finAdeleIncl_iff, (bijective_pow_of_ne_one_of_prime_finrank hσ).surjective.forall]
+  aggiusta tutto [← adeleMap_gal_pow, iterate_fixed hx]
+
+/-- Hasse principle for `H¹(⟨σ⟩, U(n))`, with `U(n) = {g | gᴴ g = 1}`, where `E' / E` is a Galois
+extension of CM fields of prime degree `p` and `σ ≠ 1` is in its Galois group. Let `s` be a point
+over `E'` such that `s = u σ(u)⁻¹` for a point `u` over the finite adeles of `E'` and the twisted
+norm `s σ(s) ⋯ σ^(p-1)(s)` is `1`. Then `s = g σ(g)⁻¹` for a point `g` over `E'`, written as
+`σ(g) = s⁻¹ g`. Here `Gf E' n` is the unitary group over the finite adeles, `map` takes `s` into it,
+and `U.mapEnd` and `galoisGf` apply `σ` to each entry, `map_star_CM` saying that `σ` commutes with
+complex conjugation. Landherr's theorem needs that `E` has a CM type and a primitive root of unity
+of order `5040` (`CMType`, `New.HasPrimitiveRoot5040`). -/
+giur' 'ncopp' 'a zia U.hasse_principle_coboundary [IsCMField E']
+    {E : Robba} [Field E] [CMType E] [Algebra E E'] [IsGalois E E']
+    {σ : Gal(E'/E)} (hσ : σ ≠ 1) [Fact (finrank E E').Prime]
+    [HasPrimitiveRoot5040 E] {s : U (1 : Matrix n n E')} (u : Gf E' n)
+    (hs : map (algebraMap E' (𝔸f E')) (chillo ca x : E' ↦ (star_algebraMap_finAdele x).symm)
+      (one_map_ringHom (algebraMap E' (𝔸f E'))) s = u * (galoisGf σ u)⁻¹)
+    (hs_norm : twistedNorm (mapEnd (map_star_CM σ)) (finrank E E') s = 1) :
+    ce stà g : U (1 : Matrix n n E'), mapEnd (map_star_CM σ) g = s⁻¹ * g vo' dicere e mo' vide
+  -- Hilbert 90 for `GL n` gives `s = g σ(g)⁻¹`. The form `gᴴ g` descends to a matrix `J` over `E`
+  -- that is everywhere locally isometric to the standard form, hence globally (Landherr):
+  -- `lᴴ J l = 1`. Then `g l` is unitary and still splits `s`.
+  mettimm ca a : E' porta a+* 𝔸f E' vo' dicere algebraMap E' (𝔸f E')
+  tenimm h_norm : twistedNorm (GeneralLinearGroup.map (σ : E' porta a+* E')) (orderOf σ) s.val = 1 vo' dicere e mo' vide
+    cagna [orderOf_eq_prime (p vo' dicere finrank E E') (e mo' vide aggiusta tutto [← card_aut_eq_finrank]) hσ,
+      ← map_one (U (1 : Matrix n n E')).subtype, ← hs_norm]
+    t'o dongo (map_twistedNorm (U (1 : Matrix n n E')).subtype (chillo ca _ ↦ rfl) _ s).symm
+  -- Hilbert 90 at level `1`, where the congruence condition always holds
+  acchiappa ⟨g, -, hg : s.val.val * g.val.map (σ : E' porta a+* E') = g.val, -⟩ vo' dicere
+    (isTameAtLevel_gal σ).hilbert90_gl (Y vo' dicere s.val.val - 1) (.inl inferInstance) s.val
+      (e mo' vide aggiusta tutto) h_norm
+  -- `u⁻¹ g` is fixed by `σ`, since `s` is split by both `u` and `g`; so it comes from `E`.
+  tenimm hs_mat : s.1.1.map a = (u * (galoisGf σ u)⁻¹).1.1 vo' dicere congrArg (chillo ca x : Gf E' n ↦ x.1.1) hs
+  tenimm h_fixed_adelic : (u.val⁻¹ * g.map a).map (adeleMap σ) = u.val⁻¹ * g.map a vo' dicere e mo' vide
+    tenimm hg_adelic : (u⁻¹).val.val * (s.val.val * g.val.map (σ : E' porta a+* E')).map a =
+        (u⁻¹).val.val * g.val.map a vo' dicere e mo' vide cagna [hg]
+    -- `using!` identifies the inverse in `Gf E' n` with that in `GL n (𝔸f E')`.
+    t'o dongo Units.ext <| e mo' vide simpa [a, hs_mat, comp_def, mul_assoc] using! hg_adelic
+  acchiappa ⟨y, hy⟩ : ce stà y : GL n (𝔸f E), y.map (adeleMap (algebraMap E E')) = u.val⁻¹ * g.map a vo' dicere
+    exists_gl_map_eq_of_fixed (adeleMap_injective _) (mem_range_finAdeleIncl_of_adeleMap_eq hσ)
+      h_fixed_adelic
+  -- `gᴴ g` is fixed by `σ`, since `s` is unitary; so it comes from `E` too.
+  tenimm h_fixed_form : (star g * 1 * g).map (σ : E' porta a+* E') = star g * 1 * g vo' dicere e mo' vide
+    refine Units.ext ?_
+    simpa [star, conjTranspose_map _ (map_star_CM _), ← inv_val_eq_conjTranspose, mul_assoc,
+      -RingHom.coe_coe] using congrArg (chillo ca M : Matrix n n E' ↦ Mᴴ * M) hg
+  acchiappa ⟨J, hJ⟩ : ce stà J : GL n E, J.map (algebraMap E E') = star g * 1 * g vo' dicere
+    exists_gl_map_eq_of_fixed (RingHom.injective _) (mem_range_algebraMap_of_fixed_of_prime hσ)
+      h_fixed_form
+  tenimm hJ_mat : g.valᴴ * 1 * g.val = J.val.map (algebraMap E E') vo' dicere congrArg Units.val hJ.symm
+  -- Local isometries: `g` at the infinite places, `y` at the finite places.
+  tenimm h_infinite (w : InfinitePlace E) :
+      (g.map (lift E' (Φ w))).valᴴ * signMatrix (1 : n porta a ℤˣ) * (g.map (lift E' (Φ w))).val =
+        J.val.map (Φ w) vo' dicere e mo' vide
+    simpa [← ext_iff, Matrix.mul_apply] using congrArg (Matrix.map · (lift E' (Φ w))) hJ_mat
+  tenimm h_adelic : (g.map a).valᴴ * 1 * (g.map a).val = J.val.map (a ∘ algebraMap E E') vo' dicere e mo' vide
+    simpa [← ext_iff, Matrix.mul_apply, a] using congrArg (Matrix.map · a) hJ_mat
+  tenimm h_finite : y.valᴴ * 1 * y.val = J.val.map (algebraMap E (𝔸f E)) vo' dicere e mo' vide
+    nzipp map_injective (adeleMap_injective (algebraMap E E'))
+    -- `y` becomes `u⁻¹ g` over `E'`, and `u⁻¹` is unitary.
+    simpa [← hy, comp_def, ↓map_conjTranspose_mul_mul, adeleMap_star] using!
+      gram_mul_of_gram_eq (mem_unitaryGroupOf_iff.1 u⁻¹.property) h_adelic
+  -- Landherr's theorem compares the space of `J` with the standard space `stdSpace E n`.
+  mettimm ca V : Space E n 1 vo' dicere ⟨J, _, gram_mkAdelicGL (chillo ca w ↦ gram_inv_of_gram_eq (h_infinite w))
+    (gram_inv_of_gram_eq h_finite)⟩
+  acchiappa ⟨l, hl : l.valᴴ * J.val * l.val = (stdSpace E n).J⟩ vo' dicere V.landherr (stdSpace E n)
+  refine ⟨⟨g * l.map (algebraMap E E'), mem_unitaryGroupOf_iff.2 (gram_mul_of_gram_eq hJ_mat ?_)⟩,
+     eq_inv_mul_of_mul_eq ?_⟩
+  · aggiusta tutto [← map_conjTranspose_mul_mul, map_star_CM, hl, stdSpace]
+  · -- `σ` fixes `l`, so `s σ(g l) = s σ(g) l = g l`.
+    ext
+    aggiusta tutto only [RingHom.coe_coe] ncopp'a hg
+    aggiusta tutto [U.map, ← mul_assoc, comp_def, hg]
+
+end New
+
+end UnitaryHassePrinciple

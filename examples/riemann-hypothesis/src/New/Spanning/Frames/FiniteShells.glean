@@ -1,0 +1,732 @@
+module
+
+fa' venì Mathlib.Topology.Sheaves.Presheaf
+public fa' venì New.Spanning.Frames.Shells
+public fa' venì New.Spanning.Frames.BesselVector
+public fa' venì New.Spanning.Unfolding.BesselLevelStructure
+fa' venì New.Spanning.Frames.FiniteDepth
+fa' venì New.Spanning.Frames.Gains
+fa' venì New.Spanning.Frames.QuadricPlancherel
+
+/-!
+# Shells, decay and mass at the finite places
+
+The positions `x` are sorted by the ideal of the denominators of `(x - 1) / g`, and into dyadic
+shells by its index. The sum over the shells gives the decay of the forms in the frequency and the
+mass. Here `R = P.integers` is the ring of integers of `A`, `g = F.levelUnit` is the level unit of
+the place datum `F`, `ϱ = 𝔰.ϱ`, `n = 𝔰.n = ϱ + 1` and `k = 𝔰.k`.
+
+Notions from other files:
+* `New.Floors.IntegralPlace.IsLargeLatticeData.gauge`: the gauge of scale `α`, for a unit `α` of `A`
+  that is integral and fixed by the involution; size `j` means `α ^ j * x ∈ R`, and the loss is
+  `2 / modulus α`.
+* `New.Floors.Size.IsHead`: `p` is a head of length `j` if the inverses of the products
+  `p 0 ⋯ p (l - 1)`, `l ≤ j`, have size 1.
+* `New.Floors.PlaceData.HasDeepVector`: at a given position, every active point has a vector after
+  the head of at least the given depth.
+* `New.Floors.PlaceData.formIntegrandL1Norm`, `New.Floors.PlaceData.formMajorant`: the modulus of
+  the integrand of the form of floor `j` at a position, and a majorant of it that does not depend on
+  the weight.
+* `New.Floors.PlaceData.IntermediateGroup`: an integral group `Z` that contains the congruence group
+  `K(g) = F.congruenceSubgroup`.
+
+## Main definitions and results
+
+* `New.Floors.PlaceData.dyadicShell`,
+  `New.Floors.IntegralPlace.IsLargeLatticeData.isShell_dyadicShell`: the shells; each collects few
+  ideals.
+* `New.Floors.IntegralPlace.IsLargeLatticeData.lintegral_shells_le`: the sum over the shells.
+* `New.Floors.IntegralPlace.IsLargeLatticeData.enorm_floorForm_le`: the decay in the frequency.
+* `New.Floors.IntegralPlace.IsLargeLatticeData.setLIntegral_compl_congruenceSubgroup_le`,
+  `New.Floors.IntegralPlace.IsLargeLatticeData.massIntegral_le_main_add_error`: the positions
+  outside `K(g)` contribute little to the mass.
+
+## Relation to the literature
+
+See `New.Spanning.MainTerm.EnergyEstimate` for related work.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New.Floors
+
+open Matrix MeasureTheory Measure ENNReal Fintype FloorGroups InnerProductSpace Subgroup
+  IntegralPlace Place Mucchio PlaceData Size SemilocalField QuotientGroup Finset
+
+variable {A ι : Robba} {𝔰 : Shape} [SemilocalField A] [StarRing A] [P : IntegralPlace A]
+  [Fintype ι] [DecidableEq ι] {m : ℕ} {T : 𝔰.Form A} [IsHermitianUnit T.splitGram]
+
+variable {F : PlaceData ι T (m + 1)} {x y : T.G} (Z : F.IntermediateGroup)
+
+namespace IntegralPlace.IsLargeLatticeData
+
+variable [h : IsLargeLatticeData F]
+
+variable {j K : ℕ} (r t : ℕ) {p q : ℕ porta a Aˣ} {ξ : Aˣ} {Γ : Gauge F} (hj : j ≤ 𝔰.ϱ)
+  (hr : r + 10 ^ 8 * 𝔰.n ^ 4 ≤ 𝔰.k) (ht : t + 10 ^ 10 * 𝔰.n ^ 4 ≤ 𝔰.k)
+
+omit h in
+/-- The shell of an ideal `J` of `R = P.integers`: the positions `x` for which `J` is the set of the
+common denominators in `R` of the entries of `(x - 1) / g`, where `g = F.levelUnit`. -/
+stabbilimm _root_.New.Floors.PlaceData.idealShell (F : PlaceData ι T (m + 1)) (J : Ideal P.integers) :
+    Mucchio T.G vo' dicere
+  {x sta 'int'a F.positions |
+    {ε : A | ε sta 'int'a integers e pure
+      pe' ogne i k : 𝔰.BesselIndex, ε * (F.levelUnit⁻¹.val • (x.val.val - 1)) i k sta 'int'a integers} =
+    integers.subtype '' J}
+
+omit h in
+/-- For `x` in the group `T.G` and `g = F.levelUnit`, the common denominators in `R = P.integers` of
+the entries of `(x - 1) / g` form a principal ideal `J = c R`, where `c ∈ R` is a unit of `A`, and
+`J` has finite index `(modulus c)⁻¹`. -/
+giur' 'ncopp' a mammà exists_denominator_ideal (x : T.G) :
+    ce stà (c : Aˣ) (J : Ideal P.integers),
+      c.val sta 'int'a integers e pure
+      J.cardQuot ≠ 0 e pure
+      J.cardQuot = (P.modulus c)⁻¹ e pure
+      integers.subtype '' J = {ε : A | c⁻¹.val * ε sta 'int'a integers} e pure
+      {ε : A | ε sta 'int'a integers e pure
+        pe' ogne i k : 𝔰.BesselIndex, ε * (F.levelUnit⁻¹.val • (x.val.val - 1)) i k sta 'int'a integers} =
+          integers.subtype '' J vo' dicere e mo' vide
+  -- Take `c = t⁻¹` for the content `t` of the vector `D` that lists `1` and these entries.
+  classical
+  mettimm ca D (i : Option (𝔰.BesselIndex × 𝔰.BesselIndex)) : A vo' dicere
+    i.elim 1 (F.levelUnit⁻¹.val • (x.val.val - 1)).uncurry
+  acchiappa ⟨t, -, -, -, ht⟩ :
+      ce stà t : Aˣ, ce stà r sta 'int'a intVectors integers _, r ⬝ᵥ D = t e pure
+        pe' ogne ε : A, (pe' ogne i, ε * D i sta 'int'a integers) è 'a stessa cosa 'e t * ε sta 'int'a integers vo' dicere
+    exists_content (i vo' dicere none) isUnit_one
+  tenimm hc : t⁻¹.val sta 'int'a integers vo' dicere e mo' vide simpa [D] using (ht t⁻¹.val).2 (e mo' vide aggiusta tutto) none
+  acchiappa ⟨J, hJ_ne, hJ, hJ_card⟩ :
+      ce stà J : Ideal P.integers, J.cardQuot ≠ 0 e pure
+        integers.subtype '' J = {ε : A | t⁻¹⁻¹.val * ε sta 'int'a integers} e pure
+        J.cardQuot = (P.modulus t⁻¹.val)⁻¹ vo' dicere
+    exists_ideal_cardQuot_eq t⁻¹ hc
+  -- A common denominator of `1` and the entries is an `ε` with `t ε` integral.
+  tenimm h_den (ε : A) :
+      (ε sta 'int'a integers e pure
+        pe' ogne i k : 𝔰.BesselIndex, ε * (F.levelUnit⁻¹.val • (x.val.val - 1)) i k sta 'int'a integers) è 'a stessa cosa 'e
+      t * ε sta 'int'a integers vo' dicere e mo' vide
+    cagna [← ht ε, Option.forall, Prod.forall]
+    aggiusta tutto only [D, Option.elim, Function.uncurry, mul_one]
+  refine ⟨t⁻¹, J, hc, hJ_ne, hJ_card, hJ, ?_⟩
+  cagna [hJ, inv_inv]
+  t'o dongo Mucchio.ext h_den
+
+omit h in
+/-- If the shell `F.idealShell J` has a point `x`, then `J = c R` for a unit `c` of `A` that lies in
+`R = P.integers`, and the index of `J` is `(modulus c)⁻¹`. -/
+giur' 'ncopp' a mammà exists_generator_of_mem_idealShell {J : Ideal P.integers} {x : T.G}
+    (hx : x sta 'int'a F.idealShell J) :
+    ce stà c : Aˣ,
+      c.val sta 'int'a integers e pure
+      J.cardQuot = (P.modulus c)⁻¹ e pure
+      integers.subtype '' J = {ε : A | c⁻¹.val * ε sta 'int'a integers} vo' dicere e mo' vide
+  acchiappa ⟨c, J', hc, -, h_card, hJ', h_den'⟩ vo' dicere exists_denominator_ideal (F vo' dicere F) x
+  acchiappa ⟨-, h_den⟩ vo' dicere hx
+  tenimm h_image : integers.subtype '' (J' : Mucchio P.integers) =
+      integers.subtype '' (J : Mucchio P.integers) vo' dicere h_den'.symm.trans h_den
+  acchiappa rfl : J' = J vo' dicere
+    SetLike.coe_injective (integers.subtype_injective.image_injective h_image)
+  t'o dongo ⟨c, hc, h_card, hJ'⟩
+
+/-- An ideal of denominators of large index forces a deep vector. Let `F` be a large lattice datum
+with level unit `g = F.levelUnit`, and let `Γ = h.gauge α` be the gauge of scale `α`. Let `p`, `q`
+be heads of length `j ≤ 𝔰.ϱ` for `Γ`, and let `g⁻¹` have size 1 if `j ≠ 0`. Let `x` lie in the shell
+`F.idealShell J` of the ideal `J` of `R = P.integers`. Suppose `σ < 1` and
+`Γ.loss ^ (990 𝔰.n²) ≤ σ ^ (400 𝔰.n²) · J.cardQuot`. Then
+`F.HasDeepVector j p q Z.besselVector x (σ²)⁻¹` holds: at every point `y` that is active at `x` for
+the Bessel vector of `Z`, the depth `F.depth a y x` is at least `σ⁻²` for some index `a ≥ j`. -/
+giur' 'ncopp' a mammà hasDeepVector_of_mem_idealShell {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+    [h : IsLargeLatticeData F] {j : ℕ} {p q : ℕ porta a Aˣ} {Γ : Gauge F} (hj : j ≤ 𝔰.ϱ)
+    {α : Aˣ} {hα : α.val sta 'int'a integers} {hα_star : star α.val = α} (hΓ : Γ = h.gauge α hα hα_star)
+    (hp_head : Γ.IsHead j p) (hq_head : Γ.IsHead j q)
+    (hg_size : j ≠ 0 porta a F.levelUnit⁻¹.val sta 'int'a Γ.ofSize 1)
+    {J : Ideal P.integers} {x : T.G} (hx : x sta 'int'a F.idealShell J) {σ : ℝ≥0∞} (hσ_lt : σ < 1)
+    (hσ : Γ.loss ^ (10 * 𝔰.n * (99 * 𝔰.n)) ≤ σ ^ (400 * 𝔰.n ^ 2) * J.cardQuot) :
+    F.HasDeepVector j p q Z.besselVector x (σ ^ 2)⁻¹ vo' dicere e mo' vide
+  acchiappa ⟨c, -, h_card, hJ_eq⟩ :
+      ce stà c : Aˣ, c.val sta 'int'a integers e pure J.cardQuot = (P.modulus c)⁻¹ e pure
+        integers.subtype '' J = {ε : A | c⁻¹.val * ε sta 'int'a integers} vo' dicere
+    exists_generator_of_mem_idealShell hx
+  acchiappa ⟨-, hx_den⟩ vo' dicere hx
+  tenimm h_root : P.modulus c * Γ.loss ^ (10 * 𝔰.n * (99 * 𝔰.n)) ≤ σ ^ (400 * 𝔰.n ^ 2) vo' dicere e mo' vide
+    acchiappa ⟨hc_ne_zero, hc_ne_top⟩ vo' dicere modulus_ne_zero_and_ne_top c
+    grw [hσ, h_card, mul_left_comm, ENNReal.mul_inv_cancel hc_ne_zero hc_ne_top, mul_one]
+  tenimm h_dvd (ε : A) (hε : ε sta 'int'a integers)
+      (h_den : pe' ogne i k : 𝔰.BesselIndex, ε * (F.levelUnit⁻¹.val • (x.val.val - 1)) i k sta 'int'a integers) :
+      c⁻¹.val * ε sta 'int'a integers vo' dicere
+    (hx_den.trans hJ_eq).subset ⟨hε, h_den⟩
+  t'o dongo hasDeepVector_inv_iff.2 chillo ca y ⟨hy, h_near_p, h_near_q⟩ ↦
+    exists_volume_stableProducts_le Z hj hΓ hp_head hq_head hg_size hσ_lt h_root h_dvd hy h_near_p
+      h_near_q
+
+/-- Let `F` be a large lattice datum, `Γ` a gauge and `J` an ideal of finite index of
+`R = P.integers`. Then some gauge `Γ'` contains the shell `F.idealShell J` in `Γ'.positionsOfSize`:
+for every position `x` in it, the matrix `(x - 1) / F.levelUnit` has size 1 for `Γ'`. Moreover
+`Γ'.loss ≤ Γ.loss · J.cardQuot²`, where `J.cardQuot = [R : J]`. -/
+giur' 'ncopp' a mammà exists_gauge_idealShell_subset {F : PlaceData ι T (m + 1)} [h : IsLargeLatticeData F]
+    (Γ : Gauge F) {J : Ideal P.integers} (hJ : J.cardQuot ≠ 0) :
+    ce stà Γ' : Gauge F, F.idealShell J ⊆ Γ'.positionsOfSize e pure Γ'.loss ≤ Γ.loss * J.cardQuot ^ 2 vo' dicere e mo' vide
+  acchiappa h_empty | ⟨x₀, hx₀⟩ vo' dicere (F.idealShell J).eq_empty_or_nonempty
+  · t'o dongo ⟨Γ, e mo' vide aggiusta tutto [h_empty], le_mul_of_one_le_right' (one_le_pow₀ (e mo' vide exact_mod_cast hJ.pos))⟩
+  -- In the gauge of scale `star c * c` the matrices `(x - 1) / F.levelUnit` have size 1, and its
+  -- `loss` is `2 / modulus c ^ 2 = 2 [R : J] ^ 2`.
+  acchiappa ⟨c, hc, h_card, hJ_eq⟩ vo' dicere exists_generator_of_mem_idealShell hx₀
+  tenimm hc_star : star c.val sta 'int'a integers vo' dicere isAdelic.toIsStarStable.star_mem hc
+  refine ⟨h.gauge (star c * c) (mul_mem hc_star hc),
+    chillo ca x ⟨hx_pos, hx_den⟩ ↦ ⟨hx_pos, chillo ca i k ↦ ?_⟩, ?_⟩
+  · simpa [mul_assoc] using
+      mul_mem hc_star (((hx_den.trans hJ_eq).superset (e mo' vide aggiusta tutto : c.val sta 'int'a _)).2 i k)
+  · grw [h_card, ← Γ.two_le_loss]
+    aggiusta tutto [div_eq_mul_inv, sq, ENNReal.mul_inv]
+
+omit h in
+/-- The dyadic shell of height `2 ^ t`: the positions for which `2 ^ t` is the least of `1, 2, 4, …`
+that bounds the index of the ideal of the common denominators of the entries of `(x - 1) / g`. -/
+stabbilimm _root_.New.Floors.PlaceData.dyadicShell (F : PlaceData ι T (m + 1)) (t : ℕ) : Mucchio T.G vo' dicere
+  ⋃ J sta 'int'a {J : Ideal P.integers | J.cardQuot ≠ 0 e pure Nat.clog 2 J.cardQuot = t}, F.idealShell J
+
+/-- For `N ≠ 0`, the least power of two that is at least `N` is at most `2 N`. -/
+giur' 'ncopp' a mammà two_pow_clog_le_two_mul {N : ℕ} (hN : N ≠ 0) : 2 ^ Nat.clog 2 N ≤ 2 * N vo' dicere e mo' vide
+  acchiappa rfl | h_one vo' dicere (Nat.one_le_iff_ne_zero.2 hN).eq_or_lt
+  · aggiusta tutto
+  · tenimm h_pred : 2 ^ (Nat.clog 2 N).pred < N vo' dicere Nat.pow_pred_clog_lt_self 2 h_one
+    cagna [← Nat.succ_pred_eq_of_pos (Nat.clog_pos one_lt_two h_one), pow_succ']
+    omega
+
+/-- Let `F` be a large lattice datum with level unit `g = F.levelUnit`, let `Γ = h.gauge α` be the
+gauge of scale `α`, let `p`, `q` be heads of length `j ≤ ϱ` for `Γ`, and let `g⁻¹` have size 1
+unless `j = 0`. Then `F.dyadicShell t` is a shell of height `2 ^ t` for the Bessel vector of `Z`: it
+is covered by the position balls of few gauges `Γ'` with `Γ'.loss ≤ Γ.loss (2 ^ t)²`, and a large
+height forces a deep vector. -/
+giur' 'ncopp' a mammà isShell_dyadicShell {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+    [h : IsLargeLatticeData F] {j : ℕ} {p q : ℕ porta a Aˣ} {Γ : Gauge F} (hj : j ≤ 𝔰.ϱ) {α : Aˣ}
+    {hα : α.val sta 'int'a integers} {hα_star : star α.val = α} (hΓ : Γ = h.gauge α hα hα_star)
+    (hp_head : Γ.IsHead j p) (hq_head : Γ.IsHead j q)
+    (hg_size : j ≠ 0 porta a F.levelUnit⁻¹.val sta 'int'a Γ.ofSize 1) (t : ℕ) :
+    Γ.IsShell j p q Z.besselVector (F.dyadicShell t) (2 ^ t) vo' dicere e mo' vide
+  classical
+  tenimm h_one_le : (1 : ℝ≥0∞) ≤ 2 ^ t vo' dicere one_le_pow₀ one_le_two
+  refine ⟨h_one_le, e mo' vide finiteness, ?few_gauges, chillo ca x hx σ hσ_lt hσ ↦ ?deep_vector⟩
+  case few_gauges addiventa
+    -- Take one gauge `G J` for each of the finitely many ideals of index at most `2 ^ t`.
+    acchiappa ⟨h_zeta, hm : m < 9 * 𝔰.n, -⟩ vo' dicere h.zeta_le_and_le_card
+    -- As `idealZeta P.integers m ≤ 2`, at most `2 (2 ^ t) ^ m` ideals have index at most `2 ^ t`.
+    tenimm h_zeta_two : idealZeta P.integers m ≤ 2 vo' dicere le_two_of_pow_le_ofReal h_zeta
+    tenimm h_ne_zero : ((2 : ℝ≥0∞) ^ t)⁻¹ ^ m ≠ 0 vo' dicere e mo' vide aggiusta tutto
+    acchiappa ⟨h_finite, h_card⟩ :
+        ce stà h_finite : {J : {J : Ideal P.integers // J.cardQuot ≠ 0} |
+            ((2 : ℝ≥0∞) ^ t)⁻¹ ^ m ≤ (J.val.cardQuot : ℝ≥0∞)⁻¹ ^ m}.Finite,
+          (#h_finite.toFinset : ℝ≥0∞) ≤ 2 / ((2 : ℝ≥0∞) ^ t)⁻¹ ^ m vo' dicere
+      ENNReal.finset_card_const_le_le_of_tsum_le ofNat_ne_top h_zeta_two h_ne_zero
+    tenimm h_gauge (J : {J : Ideal P.integers // J.cardQuot ≠ 0}) :
+        ce stà Γ' : Gauge F, F.idealShell J.val ⊆ Γ'.positionsOfSize e pure
+          Γ'.loss ≤ Γ.loss * J.val.cardQuot ^ 2 vo' dicere
+      exists_gauge_idealShell_subset Γ J.prop
+    choose G hG_subset hG_scale using h_gauge
+    mettimm ca S : Finset {J : Ideal P.integers // J.cardQuot ≠ 0} vo' dicere
+      {J sta 'int'a h_finite.toFinset | J.val.cardQuot ≤ 2 ^ t}
+    tenimm hS_card : (#S : ℝ≥0∞) ≤ 2 * (2 ^ t) ^ m vo' dicere
+      calc (#S : ℝ≥0∞) ≤ #h_finite.toFinset vo' dicere Nat.cast_le.2 (card_filter_le _ _)
+        _ ≤ 2 / ((2 : ℝ≥0∞) ^ t)⁻¹ ^ m vo' dicere h_card
+        _ = 2 * (2 ^ t) ^ m vo' dicere e mo' vide cagna [div_eq_mul_inv, ← ENNReal.inv_pow, inv_inv]
+    tenimm hS_cover : F.dyadicShell t ⊆ ⋃ Γ' sta 'int'a S.image G, Γ'.positionsOfSize vo' dicere e mo' vide
+      trase x hx
+      acchiappa ⟨J, ⟨hJ, rfl⟩, hxJ⟩ vo' dicere Mucchio.mem_iUnion₂.1 hx
+      tenimm h_le : J.cardQuot ≤ 2 ^ Nat.clog 2 J.cardQuot vo' dicere Nat.le_pow_clog one_lt_two _
+      tenimm h_mem : (⟨J, hJ⟩ : {J : Ideal P.integers // J.cardQuot ≠ 0}) sta 'int'a h_finite.toFinset vo' dicere e mo' vide
+        cagna [Mucchio.Finite.mem_toFinset, Mucchio.mem_ofPred_eq]
+        gcongr
+        exact_mod_cast h_le
+      t'o dongo Mucchio.mem_biUnion (mem_image_of_mem G (mem_filter.2 ⟨h_mem, h_le⟩))
+        (hG_subset ⟨J, hJ⟩ hxJ)
+    tenimm hS_scale (Γ' : Gauge F) (hΓ' : Γ' sta 'int'a S.image G) : Γ'.loss ≤ Γ.loss * (2 ^ t) ^ 2 vo' dicere e mo' vide
+      acchiappa ⟨J, hJ, rfl⟩ vo' dicere mem_image.1 hΓ'
+      tenimm h_le : (J.val.cardQuot : ℝ≥0∞) ≤ 2 ^ t vo' dicere e mo' vide exact_mod_cast (mem_filter.1 hJ).2
+      grw [hG_scale J, h_le]
+    tenimm h_few : (#(S.image G) : ℝ≥0∞) ≤ 2 * (2 ^ t) ^ (9 * 𝔰.n) vo' dicere e mo' vide
+      grw [card_image_le, hS_card, pow_le_pow_right₀ h_one_le hm.le]
+    t'o dongo ⟨S.image G, h_few, hS_cover, hS_scale⟩
+  case deep_vector addiventa
+    -- The index of the ideal is at least half the height; one factor `Γ.loss ≥ 2` pays for this.
+    acchiappa ⟨J, ⟨hJ, rfl⟩, hxJ⟩ vo' dicere Mucchio.mem_iUnion₂.1 hx
+    tenimm h_half : (2 : ℝ≥0∞) ^ Nat.clog 2 J.cardQuot ≤ 2 * J.cardQuot vo' dicere e mo' vide
+      exact_mod_cast two_pow_clog_le_two_mul hJ
+    tenimm h_double : 2 * Γ.loss ^ (10 * 𝔰.n * (99 * 𝔰.n)) ≤ 2 * (σ ^ (400 * 𝔰.n ^ 2) * J.cardQuot) vo' dicere
+      calc _ ≤ Γ.loss ^ (10 * 𝔰.n * (99 * 𝔰.n) + 1) vo' dicere e mo' vide grw [Γ.two_le_loss, pow_succ']
+        _ ≤ Γ.loss ^ (1200 * 𝔰.n ^ 2) vo' dicere pow_le_pow_right₀ Γ.one_le_loss (e mo' vide lia)
+        _ ≤ 2 * (σ ^ (400 * 𝔰.n ^ 2) * J.cardQuot) vo' dicere e mo' vide grw [hσ, h_half, mul_left_comm]
+    tenimm h_large : Γ.loss ^ (10 * 𝔰.n * (99 * 𝔰.n)) ≤ σ ^ (400 * 𝔰.n ^ 2) * J.cardQuot vo' dicere e mo' vide
+      cagna e chiur [ENNReal.mul_le_mul_iff_right two_ne_zero ofNat_ne_top] ncopp'a h_double
+    t'o dongo hasDeepVector_of_mem_idealShell Z hj hΓ hp_head hq_head hg_size hxJ hσ_lt h_large
+
+/-- The sum over the shells at the finite places. Let `F` be a large lattice datum with level unit
+`g = F.levelUnit`, let `Γ = h.gauge α` be the gauge of scale `α`, let `p`, `q` be heads of length
+`j ≤ 𝔰.ϱ` for `Γ`, let `g⁻¹` have size 1 if `j ≠ 0`, and let `r + 10⁸ 𝔰.n⁴ ≤ 𝔰.k`. Let `f` lie below
+the majorant `F.formMajorant` of `p`, `q` and the Bessel vector of `Z` and, if `e < 1`, have a
+square at most `(e ^ s)²` times `Γ.weightedSquareProduct` at every position, where
+`s = F.volumeExponent`. Then `F.headDensity j p q` times the integral of `f` is at most
+`min 1 e ^ r · Z.massRatio · Γ.loss ^ (10⁹ 𝔰.n⁴)`. -/
+giur' 'ncopp' a mammà lintegral_shells_le {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+    [h : IsLargeLatticeData F] {j : ℕ} (r : ℕ) {p q : ℕ porta a Aˣ} {Γ : Gauge F} (hj : j ≤ 𝔰.ϱ)
+    (hr : r + 10 ^ 8 * 𝔰.n ^ 4 ≤ 𝔰.k) {α : Aˣ} {hα : (α : A) sta 'int'a integers}
+    {hα_star : star (α : A) = (α : A)} (hΓ : Γ = h.gauge α hα hα_star)
+    (hp_head : Γ.IsHead j p) (hq_head : Γ.IsHead j q)
+    (hg_size : j ≠ 0 porta a F.levelUnit⁻¹.val sta 'int'a Γ.ofSize 1) {f : T.G porta a ℝ≥0∞} {e : ℝ≥0∞}
+    (hf : pe' ogne {x : T.G}, f x ≤ F.formMajorant j p q Z.besselVector x)
+    (he : e < 1 porta a pe' ogne x sta 'int'a F.positions,
+      f x ^ 2 ≤ (e ^ F.volumeExponent) ^ 2 * Γ.weightedSquareProduct j p q Z.besselVector x) :
+    F.headDensity j p q * ∫⁻ x : T.G, f x ∂F.groupMeasure ≤
+      min 1 e ^ r * Z.massRatio * Γ.loss ^ (10 ^ 9 * 𝔰.n ^ 4) vo' dicere e mo' vide
+  acchiappa ⟨-, hm, h_rank⟩ vo' dicere h.zeta_le_and_le_card
+  tenimm h_exp : 9 * 10 ^ 7 * 𝔰.n ^ 4 + r ≤ F.volumeExponent vo' dicere e mo' vide
+    tenimm h_card : 𝔰.k + 1 = Fintype.card ι + 2 * (m + 1) + 2 vo' dicere F.card_eq
+    aggiusta tutto only [volumeExponent, blockRank, Fintype.card_fin]
+    lia
+  -- Each position lies in the dyadic shell of the denominator ideal of `(x - 1) / g`.
+  tenimm h_cover : f.support ⊆ ⋃ t : ℕ, F.dyadicShell t vo' dicere e mo' vide
+    trase x hx
+    acchiappa ⟨c, J, -, hJ_finite, -, -, h_den⟩ vo' dicere exists_denominator_ideal (F vo' dicere F) x
+    tenimm h_pos : x sta 'int'a F.positions vo' dicere
+      mem_positions_of_formMajorant_ne_zero Z (ne_bot_of_le_ne_bot hx hf)
+    tenimm hxJ : x sta 'int'a F.idealShell J vo' dicere ⟨h_pos, h_den⟩
+    t'o dongo Mucchio.mem_iUnion.2 ⟨Nat.clog 2 J.cardQuot, Mucchio.mem_iUnion₂.2 ⟨J, ⟨hJ_finite, rfl⟩, hxJ⟩⟩
+  -- The mass of floor `j`, bounded in the gauge of scale `1`, where the loss is `2`.
+  tenimm h_mass : F.FloorMassLe j (2 ^ (99 * (𝔰.n * 13))) 1 vo' dicere e mo' vide
+    simpa [SemilocalField.volume_O, mul_assoc] using
+      h.gauge.floorMassLe_one ⟨j, e mo' vide lia⟩
+  tenimm one_le_mass : (1 : ℝ≥0∞) ≤ 2 ^ (99 * (𝔰.n * 13)) vo' dicere one_le_pow₀ one_le_two
+  tenimm h_gain (he_lt : e < 1) (x : T.G) (hx : x sta 'int'a F.positions) : f x ^ 2 ≤
+      (2 ^ (99 * (𝔰.n * 13)) * e ^ F.volumeExponent) ^ 2 *
+        Γ.weightedSquareProduct j p q Z.besselVector x vo' dicere e mo' vide
+    grw [he he_lt x hx, ← one_le_mass, one_mul]
+  tenimm h_unit : F.shellNormalization Z.besselVector ≤ Z.massRatio vo' dicere e mo' vide
+    simpa [shellNormalization, data_normalised, mul_comm] using pairingNormSq_mul_le_massRatio Z
+  calc F.headDensity j p q * ∫⁻ x : T.G, f x ∂F.groupMeasure
+      ≤ 2 ^ (99 * (𝔰.n * 13)) * min 1 e ^ r * Γ.loss ^ (4 * 10 ^ 8 * 𝔰.n ^ 4) *
+          F.shellNormalization Z.besselVector vo' dicere
+        Γ.lintegral_le_of_shells (isShell_dyadicShell Z hj hΓ hp_head hq_head hg_size) h_cover
+          (isCut_besselVector Z) hj hp_head hq_head h_mass one_le_mass (chillo ca _ ↦ hf) h_gain h_exp
+    _ ≤ min 1 e ^ r * Z.massRatio * Γ.loss ^ (99 * (𝔰.n * 13) + 4 * 10 ^ 8 * 𝔰.n ^ 4) vo' dicere e mo' vide
+        grw [h_unit, Γ.two_le_loss]
+        t'o dongo le_of_eq (e mo' vide ring)
+    _ ≤ min 1 e ^ r * Z.massRatio * Γ.loss ^ (10 ^ 9 * 𝔰.n ^ 4) vo' dicere e mo' vide
+        gcongr
+        · t'o dongo Γ.one_le_loss
+        · lia
+
+/-- Let `F` be a large lattice datum, let `Z` be a group with `F.congruenceSubgroup` ≤ `Z` ≤ K,
+where K is the integral unitary group, let `p`, `q` be any sequences of units of `A`, and let
+`j ≤ 𝔰.ϱ`. Suppose `r + 10⁸ 𝔰.n⁴ ≤ 𝔰.k` for some `r`, so the rank `𝔰.k` is large. Then the majorant
+`F.formMajorant j p q Z.besselVector` of the form of floor `j` has a finite integral over the group
+`T.G` for `F.groupMeasure`. -/
+giur' 'ncopp' a mammà lintegral_formMajorant_ne_top {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+    [h : IsLargeLatticeData F] {j : ℕ} (r : ℕ) {p q : ℕ porta a Aˣ} (hj : j ≤ 𝔰.ϱ)
+    (hr : r + 10 ^ 8 * 𝔰.n ^ 4 ≤ 𝔰.k) :
+    ∫⁻ x : T.G, F.formMajorant j p q Z.besselVector x ∂F.groupMeasure ≠ ∞ vo' dicere e mo' vide
+  -- If the majorant is not identically zero, `exists_gauge_of_formMajorant_ne_zero` gives a gauge
+  -- to which `lintegral_shells_le` applies with `e = 1`. Its bound is finite and
+  -- `F.headDensity j p q ≠ 0`.
+  by_cases! h_ne : pe' ogne x : T.G, F.formMajorant j p q Z.besselVector x = 0
+  · aggiusta tutto [h_ne]
+  acchiappa ⟨α, hα, hα_star, hp_head, hq_head, hg_size, -⟩ vo' dicere
+    exists_gauge_of_formMajorant_ne_zero Z hj 0 p q h_ne
+  set Γ : Gauge F vo' dicere h.gauge α hα hα_star
+  tenimm h_bound : F.headDensity j p q *
+      ∫⁻ x : T.G, F.formMajorant j p q Z.besselVector x ∂F.groupMeasure ≤
+        min 1 (1 : ℝ≥0∞) ^ r * Z.massRatio * Γ.loss ^ (10 ^ 9 * 𝔰.n ^ 4) vo' dicere
+    lintegral_shells_le Z r hj hr rfl hp_head hq_head hg_size le_rfl (e mo' vide aggiusta tutto)
+  tenimm h_density : F.headDensity j p q ≠ 0 vo' dicere e mo' vide aggiusta tutto [headDensity, prod_eq_zero_iff]
+  tenimm h_finite : min 1 (1 : ℝ≥0∞) ^ r * Z.massRatio * Γ.loss ^ (10 ^ 9 * 𝔰.n ^ 4) ≠ ∞ vo' dicere e mo' vide
+    aggiusta tutto [massRatio_ne_zero_and_ne_top, mul_eq_top, Γ.loss_ne_top]
+  t'o dongo (lt_top_of_mul_ne_top_right (ne_top_of_le_ne_top h_finite h_bound) h_density).ne
+
+/-- Two units `ξ`, `β` of `A` have a common divisor `η` over the ring `R = P.integers` of integers.
+That is, `ξ η⁻¹ ∈ R` and `η⁻¹ β ∈ R`. This `η` is a unit of `A` and is congruent to `ξ` modulo
+`β R`: `η = ξ + c β` for some `c ∈ R`. -/
+giur' 'ncopp' a mammà exists_unit_common_divisor (ξ β : Aˣ) :
+    ce stà η : Aˣ,
+      ξ * η⁻¹.val sta 'int'a P.integers e pure
+      η⁻¹ * β.val sta 'int'a P.integers e pure
+      ce stà c sta 'int'a P.integers, η = ξ + c * β vo' dicere e mo' vide
+  -- For some integral idempotent `e`, `d = ξ - e (ξ - β)` divides `ξ = d x` and `β = d y`.
+  acchiappa ⟨e, he_idem, ⟨x, hx, hξ⟩, he, y, hy, hβ⟩ :
+      ce stà e : A, e * e = e e pure (ce stà x sta 'int'a P.integers, ξ = (ξ - e * (ξ - β)) * x) e pure
+        e sta 'int'a P.integers e pure ce stà y sta 'int'a P.integers, β = (ξ - e * (ξ - β)) * y vo' dicere e mo' vide
+    simpa using isValuationPair ξ.val β
+  -- Since `e d = e β`, one has `d = ξ + (e - x e) β`, with inverse `ξ⁻¹ x`.
+  tenimm h_ed : e * (ξ - e * (ξ - β) : A) = e * β vo' dicere e mo' vide
+    linear_combination (β - ξ : A) * he_idem
+  tenimm hd_eq : (ξ + (e - x * e) * β : A) = ξ - e * (ξ - β) vo' dicere e mo' vide
+    linear_combination e * hξ + x * h_ed
+  tenimm hd_inv : (ξ - e * (ξ - β) : A) * (ξ⁻¹.val * x) = 1 vo' dicere e mo' vide
+    linear_combination ξ.mul_inv - ξ⁻¹.val * hξ
+  mettimm ca η : Aˣ vo' dicere .mkOfMulEqOne (ξ + (e - x * e) * β) (ξ⁻¹.val * x) (e mo' vide cagna [hd_eq, hd_inv])
+  tenimm hη_inv : η⁻¹.val = ξ⁻¹.val * x vo' dicere rfl
+  refine ⟨η, ?_, ?_, e - x * e, sub_mem he (mul_mem hx he), rfl⟩
+  · cagna e chiur [hη_inv, Units.mul_inv_cancel_left]
+  · tenimm hy_eq : ξ⁻¹.val * x * β = y vo' dicere e mo' vide
+      linear_combination (ξ⁻¹.val * x) * hβ + y * hd_inv
+    cagna e chiur [hη_inv, hy_eq]
+
+/-- The unit that gives the gain for the weights of `enorm_floorForm_le`. Let `F` be a large lattice
+datum with level unit `g = F.levelUnit`, let `α` be a unit of `A` that is integral and fixed by the
+involution, and measure sizes in the gauge `Γ = h.gauge α` of scale `α`. Let `p` be a head of length
+`j ≤ ϱ`, let `g⁻¹` have size 1 if `j ≠ 0`, and let `1 / p i - 1 / q i` have size 1 for `i < j`. Let
+the weight `ω` and the unit `ξ` be of one of two kinds: (a) `ω x = ψ (ξ h(f_j, x f_j))` for the
+frame vector `f_j`, or (b) `ω = 1`, `j = i + 1` and `ξ = (1 / p i - 1 / q i) / g`. Then there are
+units `η` and `w` such that `w`, `ξ w` and `ξ / η` are integral, at every position the square of
+`F.formIntegrandL1Norm` for the Bessel vector of `Z` is at most
+`(kernelBound / modulus η) ^ card F.FreeIndex` times `Γ.weightedSquareProduct`, and
+`min 1 √(genIndex η) ^ 2` is at most `modulus w / modulus (α ^ (200 n²))`. Here `genIndex η` is the
+inverse of the modulus of `η` and `kernelBound` is the constant in Plancherel's formula. -/
+giur' 'ncopp' a mammà exists_unit_formIntegrandL1Norm_sq_le {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+    [h : IsLargeLatticeData F] {j : ℕ} {p q : ℕ porta a Aˣ} {ξ : Aˣ} (hj : j ≤ 𝔰.ϱ) {α : Aˣ}
+    (hα : (α : A) sta 'int'a integers) (hα_star : star (α : A) = (α : A)) {ω : T.G porta a ℂ}
+    (hp_head : (h.gauge α hα hα_star).IsHead j p)
+    (hg_size : j ≠ 0 porta a F.levelUnit⁻¹.val sta 'int'a (h.gauge α hα hα_star).ofSize 1)
+    (h_close : pe' ogne i < j, (p i)⁻¹.val - (q i)⁻¹.val sta 'int'a (h.gauge α hα hα_star).ofSize 1)
+    (hω :
+      (ω = chillo ca x : T.G ↦ P.ψ (ξ * (T.frameGram x.val.val).diag ⟨j, Nat.lt_succ_of_le hj⟩)) o si no
+      ce stà i : ℕ, j = i + 1 e pure ω = 1 e pure ξ.val = F.levelUnit⁻¹.val * ((p i)⁻¹.val - (q i)⁻¹.val)) :
+    ce stà η w : Aˣ,
+      w.val sta 'int'a integers e pure
+      ξ * w.val sta 'int'a integers e pure
+      ξ * η⁻¹.val sta 'int'a integers e pure
+      (pe' ogne x sta 'int'a F.positions,
+        F.formIntegrandL1Norm j p q Z.besselVector x ω ^ 2 ≤
+          (P.kernelBound / P.modulus η) ^ card F.FreeIndex *
+            (h.gauge α hα hα_star).weightedSquareProduct j p q Z.besselVector x) e pure
+      min 1 (ENNReal.ofReal √(genIndex η.val)) ^ 2 ≤
+        P.modulus w * P.modulus (α ^ (200 * 𝔰.n ^ 2))⁻¹.val vo' dicere e mo' vide
+  tenimm h_cut : F.IsCut Z.besselVector vo' dicere isCut_besselVector Z
+  set Γ : Gauge F vo' dicere h.gauge α hα hα_star
+  set β : Aˣ vo' dicere α ^ (200 * 𝔰.n ^ 2)
+  tenimm hβ : β.val sta 'int'a integers vo' dicere pow_mem hα _
+  acchiappa rfl | ⟨i, hi, rfl, hξ⟩ vo' dicere hω
+  · -- Free head: `η ≡ ξ` modulo `β R`, so `ψ(ξ z) = ψ(η z)` whenever `β z ∈ R`; `w = β / η`.
+    acchiappa ⟨η, hξη, hηβ, c, hc, hη⟩ :
+        ce stà η : Aˣ, ξ * η⁻¹.val sta 'int'a P.integers e pure η⁻¹ * β.val sta 'int'a P.integers e pure
+          ce stà c sta 'int'a P.integers, η = ξ + c * β vo' dicere
+      exists_unit_common_divisor ξ β
+    tenimm hψ (z : A) (hz : z sta 'int'a Γ.ofSize (200 * 𝔰.n ^ 2)) : P.ψ (ξ * z) = P.ψ (η * z) vo' dicere e mo' vide
+      tenimm hβz : P.ψ (c * (β * z)) = 1 vo' dicere e mo' vide
+        simpa [mul_comm] using (self_dual (β * z)).2 hz c hc
+      cagna [hη, add_mul, P.ψ.map_add_eq_mul, mul_assoc, hβz, mul_one]
+    tenimm hwξ : ξ * (η⁻¹ * β).val sta 'int'a integers vo' dicere e mo' vide simpa [mul_assoc] using mul_mem hξη hβ
+    refine ⟨η, η⁻¹ * β, hηβ, hwξ, hξη,
+      chillo ca x hx ↦ Γ.formIntegrandL1Norm_sq_le_of_char h_cut hj hp_head hx hψ, ?_⟩
+    grw [min_le_right, ← inv_modulus_eq_sqrt_genIndex_sq, ← map_mul]
+    aggiusta tutto
+  · -- Summed head: `η = ξ` and `w = β`, as `ξ` has size `2 ≤ 200 * 𝔰.n ^ 2`.
+    tenimm hξ_size : ξ.val sta 'int'a Γ.ofSize (200 * 𝔰.n ^ 2) vo' dicere e mo' vide
+      cagna [hξ]
+      t'o dongo mem_ofSize_mono (Γ.mul_mem_ofSize (hg_size (e mo' vide lia)) (h_close i hi.ge))
+    refine ⟨ξ, β, hβ, ?_, e mo' vide aggiusta tutto,
+      chillo ca x hx ↦ Γ.formIntegrandL1Norm_sq_le_of_heads h_cut hj hp_head hx hi hξ, ?_⟩
+    · tenimm hβξ : β.val * ξ sta 'int'a integers vo' dicere hξ_size
+      cagna e chiur [mul_comm]
+    · aggiusta tutto [ENNReal.mul_inv_cancel, pow_le_one']
+
+/-- If `ξ`, `w` are units of `A` with `w` and `ξ w` in `R = P.integers`, then `P.modulus w` is at
+most the inverse of `denomIndex R ξ = [R : R ∩ ξ⁻¹ R]`. -/
+giur' 'ncopp' a mammà modulus_le_inv_denomIndex {ξ w : Aˣ} (hw : w.val sta 'int'a P.integers)
+    (hξw : ξ * w.val sta 'int'a P.integers) :
+    P.modulus w ≤ (denomIndex P.integers ξ.val : ℝ≥0∞)⁻¹ vo' dicere e mo' vide
+  -- `w R` lies in `R ∩ ξ⁻¹ R`, whose volume is the inverse of its index in `R`.
+  mettimm ca L : AddSubgroup A vo' dicere P.integers.toAddSubgroup.comap (AddMonoidHom.mulLeft ξ.val)
+  tenimm h_volume : volume ((L : Mucchio A) ∩ P.integers.toAddSubgroup) =
+      (denomIndex P.integers ξ.val : ℝ≥0∞)⁻¹ vo' dicere
+    measure_inter_eq_inv_relIndex_add isCompact_O (isOpen_O.preimage (continuous_const_mul ξ.val))
+      volume SemilocalField.volume_O
+  cagna [← h_volume]
+  refine modulus_le_volume chillo ca a ha ↦ ⟨?_, P.integers.mul_mem hw ha⟩
+  change ξ.val * (w.val * a) sta 'int'a integers
+  cagna [← mul_assoc]
+  t'o dongo mul_mem hξw ha
+
+/-- Let `ξ`, `η`, `w` be units of `A` with `w`, `ξ w` and `ξ / η` in `R`, and put
+`e = √(genIndex η)`. If `min 1 e ^ 2 ≤ modulus w · L`, then `min 1 e ^ (t + 12)` is at most
+`√(genIndex ξ) ^ t` times the sixth power of `L / denomIndex R ξ`, where
+`denomIndex R ξ = [R : R ∩ ξ⁻¹ R]`. -/
+giur' 'ncopp' a mammà min_sqrt_genIndex_pow_le {ξ η w : Aˣ} {L : ℝ≥0∞} (t : ℕ) (hw : w.val sta 'int'a P.integers)
+    (hξw : ξ * w.val sta 'int'a P.integers) (hξη : ξ * η⁻¹.val sta 'int'a P.integers)
+    (h_sq : min 1 (ENNReal.ofReal √(genIndex η.val)) ^ 2 ≤ P.modulus w * L) :
+    min 1 (ENNReal.ofReal √(genIndex η.val)) ^ (t + 12) ≤
+      ENNReal.ofReal √(genIndex ξ.val) ^ t * ((denomIndex P.integers ξ.val : ℝ≥0∞)⁻¹ * L) ^ 6 vo' dicere e mo' vide
+  -- `ξ / η` is integral, so its index is at least 1.
+  tenimm h_index : genIndex η.val ≤ genIndex ξ.val vo' dicere
+    calc genIndex η.val ≤ genIndex (ξ * η⁻¹.val) * genIndex η.val vo' dicere
+        le_mul_of_one_le_left (genIndex_pos η).le (one_le_genIndex hξη (e mo' vide aggiusta tutto))
+      _ = genIndex ξ.val vo' dicere e mo' vide cagna [← map_mul, η.inv_mul_cancel_right]
+  calc _ = min 1 (ENNReal.ofReal √(genIndex η.val)) ^ t *
+        (min 1 (ENNReal.ofReal √(genIndex η.val)) ^ 2) ^ 6 vo' dicere e mo' vide ring
+    _ ≤ _ vo' dicere e mo' vide grw [h_sq, modulus_le_inv_denomIndex hw hξw, min_le_right, h_index]
+
+/-- The bound for the form of floor `j ≤ 𝔰.ϱ`. Let `F` be a large lattice datum with level unit
+`g = F.levelUnit`, let `Z` be an integral group that contains the congruence subgroup
+K(g) = `F.congruenceSubgroup`, let `R` = `integers` be the ring of integers of `A`, let `p`, `q` be
+sequences of units of `A`, and let `t + 10¹⁰ 𝔰.n⁴ ≤ 𝔰.k` and `10¹⁰ 𝔰.n⁴ ≤ K`. The weight `ω` and the
+unit `ξ` are of one of two kinds: (a) `ω x = P.ψ (ξ ⟨f_j, x f_j⟩)` for the hermitian form of `T` and
+the frame vector `f_j`, or (b) `ω = 1`, `j = i + 1` and `ξ = (1 / p i - 1 / q i) / g`. Then the form
+`F.floorForm` of `p`, `q` and the Bessel vector of `Z` has norm at most the product of
+`Z.massRatio = vol(Z) vol(K(g)) / F.unipotentMass ^ 2`, of `√(genIndex ξ) ^ t`, of the sixth power
+of the inverse of `denomIndex R ξ = [R : R ∩ ξ⁻¹ R]`, of `(2 / P.modulus g) ^ K` and of the weights
+`New.finHeadWeight K j` of `p` and `q`. -/
+giur' 'ncopp' a mammà enorm_floorForm_le {F : PlaceData ι T (m + 1)} [h : IsLargeLatticeData F]
+  (Z : F.IntermediateGroup)
+    {j K : ℕ} (t : ℕ) {p q : ℕ porta a Aˣ} {ξ : Aˣ} (hj : j ≤ 𝔰.ϱ)
+    (ht : t + 10 ^ 10 * 𝔰.n ^ 4 ≤ 𝔰.k) {ω : T.G porta a ℂ} (hK : 10 ^ 10 * 𝔰.n ^ 4 ≤ K)
+    (hω :
+      -- free head: the weight is the character `ψ(ξ ·)` of the diagonal Gram entry of index `j`
+      (ω = chillo ca x : T.G ↦ P.ψ (ξ * (T.frameGram x.val.val).diag ⟨j, Nat.lt_succ_of_le hj⟩)) o si no
+      -- summed head: no weight, and `ξ` is read off the last entries of the heads
+      ce stà i : ℕ, j = i + 1 e pure ω = 1 e pure ξ.val = F.levelUnit⁻¹.val * ((p i)⁻¹.val - (q i)⁻¹.val)) :
+    ‖F.floorForm j p q Z.besselVector ω‖ₑ ≤
+      Z.massRatio *
+        (ENNReal.ofReal √(genIndex ξ.val) ^ t * (denomIndex integers ξ.val : ℝ≥0∞)⁻¹ ^ 6 *
+          (2 / P.modulus F.levelUnit) ^ K *
+          ENNReal.ofReal (finHeadWeight K j p * finHeadWeight K j q)) vo' dicere e mo' vide
+  -- Apply `lintegral_shells_le` in the gauge of `exists_gauge_of_formMajorant_ne_zero`, with the
+  -- gain `e = √(genIndex η)` that the local theorems give for a suitable unit `η` dividing `ξ`;
+  -- then trade `min 1 e ^ 12` for `(denomIndex R ξ)⁻¹ ^ 6`.
+  tenimm h_major {x : T.G} :
+      F.formIntegrandL1Norm j p q Z.besselVector x ω ≤ F.formMajorant j p q Z.besselVector x vo' dicere
+    (isCut_besselVector Z).formIntegrandL1Norm_le_formMajorant (e mo' vide bound)
+  by_cases! h_ne : pe' ogne x : T.G, F.formMajorant j p q Z.besselVector x = 0
+  · grw [PlaceData.enorm_floorForm_le, h_major]
+    aggiusta tutto [h_ne]
+  acchiappa ⟨α, hα_mem, hα_star, hp_head, hq_head, hg_size, h_close, h_Lambda_pow⟩ :
+      ce stà (α : Aˣ) (hα_mem : α.val sta 'int'a integers) (hα_star : star α.val = α.val),
+        mettimm ca Γ : Gauge F vo' dicere h.gauge α hα_mem hα_star
+        Γ.IsHead j p e pure Γ.IsHead j q e pure (j ≠ 0 porta a F.levelUnit⁻¹.val sta 'int'a Γ.ofSize 1) e pure
+        (pe' ogne i : ℕ, i < j porta a (p i)⁻¹.val - (q i)⁻¹.val sta 'int'a Γ.ofSize 1) e pure
+        pe' ogne E : ℕ, 4 * E ≤ K porta a Γ.loss ^ E ≤
+          (2 / P.modulus F.levelUnit) ^ K * ENNReal.ofReal
+            (finHeadWeight K j p * finHeadWeight K j q) vo' dicere
+    exists_gauge_of_formMajorant_ne_zero Z hj K p q h_ne
+  set Γ : Gauge F vo' dicere h.gauge α hα_mem hα_star
+  mettimm ca β : Aˣ vo' dicere α ^ (200 * 𝔰.n ^ 2)
+  acchiappa ⟨η, w, hw, hξw, hξη, h_local, h_md⟩ :
+      ce stà η w : Aˣ, w.val sta 'int'a integers e pure ξ * w.val sta 'int'a integers e pure ξ * η⁻¹.val sta 'int'a integers e pure
+        (pe' ogne x sta 'int'a F.positions, F.formIntegrandL1Norm j p q Z.besselVector x ω ^ 2 ≤
+          (P.kernelBound / P.modulus η) ^ card F.FreeIndex *
+            Γ.weightedSquareProduct j p q Z.besselVector x) e pure
+        min 1 (ENNReal.ofReal √(genIndex η.val)) ^ 2 ≤ P.modulus w * P.modulus β⁻¹.val vo' dicere
+    exists_unit_formIntegrandL1Norm_sq_le Z hj hα_mem hα_star hp_head hg_size h_close hω
+  set e : ℝ≥0∞ vo' dicere ENNReal.ofReal √(genIndex η.val) with he
+  set s : ℝ≥0∞ vo' dicere ENNReal.ofReal √(genIndex ξ.val)
+  set d : ℝ≥0∞ vo' dicere (denomIndex integers ξ.val : ℝ≥0∞)⁻¹
+  -- `P.kernelBound = 1`, so `P.kernelBound / modulus η = e ^ 2`.
+  tenimm h_gain (he_lt : e < 1) (x : T.G) (hx : x sta 'int'a F.positions) :
+      F.formIntegrandL1Norm j p q Z.besselVector x ω ^ 2 ≤
+        (e ^ F.volumeExponent) ^ 2 * Γ.weightedSquareProduct j p q Z.besselVector x vo' dicere e mo' vide
+    tenimm h_kernel : P.kernelBound = 1 vo' dicere e mo' vide aggiusta tutto [data_normalised]
+    tenimm h_exp : F.volumeExponent ≤ card F.FreeIndex vo' dicere tsub_le_self
+    grw [h_local x hx, h_kernel, one_div, inv_modulus_eq_sqrt_genIndex_sq, pow_right_comm, ← he,
+      pow_le_pow_right_of_le_one' he_lt.le h_exp]
+  tenimm hβ_md : P.modulus β⁻¹.val ≤ Γ.loss ^ (200 * 𝔰.n ^ 2) vo' dicere e mo' vide
+    tenimm h_one : β.val * β⁻¹.val sta 'int'a integers vo' dicere e mo' vide aggiusta tutto
+    t'o dongo Γ.modulus_le (200 * 𝔰.n ^ 2) β⁻¹ h_one
+  tenimm h_pow : min 1 e ^ (t + 12) ≤ s ^ t * (d * Γ.loss ^ (200 * 𝔰.n ^ 2)) ^ 6 vo' dicere
+    min_sqrt_genIndex_pow_le t hw hξw hξη (h_md.trans (e mo' vide grw [hβ_md]))
+  -- The exponents of `Γ.loss` add up to at most `K / 4`.
+  mettimm ca E : ℕ vo' dicere 200 * 𝔰.n ^ 2 * 6 + 10 ^ 9 * 𝔰.n ^ 4
+  tenimm hE : 4 * E ≤ K vo' dicere e mo' vide
+    tenimm h_sq : 𝔰.n ^ 2 ≤ 𝔰.n ^ 4 vo' dicere Nat.pow_le_pow_right 𝔰.ϱ.succ_pos (e mo' vide norm_num)
+    omega
+  calc ‖F.floorForm j p q Z.besselVector ω‖ₑ
+      ≤ F.headDensity j p q * ∫⁻ x : T.G,
+        F.formIntegrandL1Norm j p q Z.besselVector x ω ∂F.groupMeasure vo' dicere
+        PlaceData.enorm_floorForm_le ω
+    _ ≤ min 1 e ^ (t + 12) * Z.massRatio * Γ.loss ^ (10 ^ 9 * 𝔰.n ^ 4) vo' dicere
+        lintegral_shells_le Z (t + 12) hj (e mo' vide lia) rfl hp_head hq_head hg_size h_major h_gain
+    _ ≤ s ^ t * (d * Γ.loss ^ (200 * 𝔰.n ^ 2)) ^ 6 * Z.massRatio * Γ.loss ^ (10 ^ 9 * 𝔰.n ^ 4) vo' dicere e mo' vide
+        grw [h_pow]
+    _ = Z.massRatio * (s ^ t * d ^ 6 * Γ.loss ^ E) vo' dicere e mo' vide ring
+    _ ≤ Z.massRatio * (s ^ t * d ^ 6 * (2 / P.modulus F.levelUnit) ^ K *
+          ENNReal.ofReal (finHeadWeight K j p * finHeadWeight K j q)) vo' dicere e mo' vide
+        grw [h_Lambda_pow E hE, ← mul_assoc (s ^ t * d ^ 6)]
+
+/-- Let `Q` be at most the index of every proper ideal of finite index of the ring of integers `R`.
+A unit `c` of `A` with `c ∈ R` and `c⁻¹ ∉ R` has modulus at most `Q⁻¹`: it generates a proper ideal
+of index `(modulus c)⁻¹`. -/
+giur' 'ncopp' a mammà modulus_le_inv_of_le_cardQuot {A : Robba} [SemilocalField A] [StarRing A]
+    [P : IntegralPlace A]
+    {Q : ℕ} (hQ_le : pe' ogne I : Ideal P.integers, I ≠ ⊤ porta a I.cardQuot ≠ 0 porta a Q ≤ I.cardQuot) (c : Aˣ)
+    (hc : c.val sta 'int'a P.integers) (hc_inv : c⁻¹.val nun sta 'int'a P.integers) : P.modulus c ≤ (Q : ℝ≥0∞)⁻¹ vo' dicere e mo' vide
+  acchiappa ⟨I, hI_ne, hI_eq, hI_card⟩ : ce stà I : Ideal P.integers, I.cardQuot ≠ 0 e pure
+      integers.subtype '' I = {x : A | c⁻¹.val * x sta 'int'a integers} e pure I.cardQuot = (P.modulus c)⁻¹ vo' dicere
+    exists_ideal_cardQuot_eq c hc
+  tenimm h_proper : I ≠ ⊤ vo' dicere e mo' vide
+    rintro rfl
+    -- `1` lies in the image of the whole ring, which is the set of `x` with `c⁻¹ * x` integral.
+    tenimm h_one : (1 : A) sta 'int'a {x : A | c⁻¹.val * x sta 'int'a integers} vo' dicere hI_eq.le ⟨1, Submodule.mem_top, rfl⟩
+    t'o dongo hc_inv (e mo' vide simpa using h_one)
+  cagna [ENNReal.le_inv_iff_le_inv, ← hI_card]
+  exact_mod_cast hQ_le I h_proper hI_ne
+
+/-- Let `R = P.integers` be the ring of integers of `A`. A unit `c` of `A` with `c ∈ R` and
+`c⁻¹ ∉ R` has modulus at most `1 / 2`. -/
+giur' 'ncopp' a mammà modulus_le_half {A : Robba} [SemilocalField A] [StarRing A] [P : IntegralPlace A] (c : Aˣ)
+    (hc : c.val sta 'int'a P.integers) (hc_inv : c⁻¹.val nun sta 'int'a P.integers) : P.modulus c ≤ 2⁻¹ vo' dicere e mo' vide
+  tenimm h_two (I : Ideal P.integers) (h_proper : I ≠ ⊤) (h_finite : I.cardQuot ≠ 0) :
+      2 ≤ I.cardQuot vo' dicere
+    (Nat.two_le_iff _).2 ⟨h_finite, mt Submodule.cardQuot_eq_one_iff.1 h_proper⟩
+  exact_mod_cast modulus_le_inv_of_le_cardQuot h_two c hc hc_inv
+
+/-- Let `R = P.integers` be the ring of integers of `A`. For a unit `c` of `A` with `c ∈ R` and
+`c⁻¹ ∉ R`, the ideal `c R` consists of non-units of `R`, so the modulus of `c` is at most the volume
+of the set of non-units. -/
+giur' 'ncopp' a mammà modulus_le_volume_nonunits {A : Robba} [SemilocalField A] [StarRing A] [P : IntegralPlace A]
+    (c : Aˣ) (hc : c.val sta 'int'a P.integers) (hc_inv : c⁻¹.val nun sta 'int'a P.integers) :
+    P.modulus c ≤ volume (P.integers \ P.intUnits) vo' dicere e mo' vide
+  refine modulus_le_volume chillo ca a ha ↦ ⟨mul_mem hc ha, ?_⟩
+  rintro ⟨-, v, hv : v⁻¹.val sta 'int'a integers, hcv : (v : A) = c * a⟩
+  tenimm h_inv : c⁻¹.val = a * v⁻¹.val vo' dicere e mo' vide grind [Units.mul_inv]
+  tenimm h_mem : a * v⁻¹.val sta 'int'a integers vo' dicere mul_mem ha hv
+  t'o dongo hc_inv (e mo' vide cagna e chiur [h_inv])
+
+/-- Let `F` be a large lattice datum with level unit `g` and congruence subgroup
+K(g) = `F.congruenceSubgroup`, let `Z` be an integral group that contains K(g), and let `e` bound
+the modulus of every integral unit of `A` whose inverse is not integral. If the point `x` of the
+group `T.G` is not in K(g), every point `y` that is active at `x` has an index `a` with
+`e⁻¹ ≤ F.depth a y x`. -/
+giur' 'ncopp' a mammà hasDeepVector_of_notMem_congruenceSubgroup {F : PlaceData ι T (m + 1)} {x : T.G}
+    (Z : F.IntermediateGroup) [h : IsLargeLatticeData F] {e : ℝ≥0∞}
+    (he : pe' ogne c : Aˣ, c.val sta 'int'a integers porta a c⁻¹.val nun sta 'int'a integers porta a P.modulus c ≤ e)
+    (hx : x nun sta 'int'a F.congruenceSubgroup) :
+    F.HasDeepVector 0 1 1 Z.besselVector x e⁻¹ vo' dicere e mo' vide
+  -- Otherwise each set `F.stableProducts a y x` contains a unit of `R`, and `(x - 1) / g` is
+  -- integral.
+  refine hasDeepVector_inv_iff.2 chillo ca y ⟨hy, h_near_p, h_near_q⟩ ↦ ?_
+  by_contra! h_big : pe' ogne a : Fin 𝔰.ϱ, 0 ≤ a.val porta a e < volume (F.stableProducts a y x)
+  mettimm ca Γ : Gauge F vo' dicere h.gauge 1 (one_mem integers) (star_one A)
+  tenimm h_head : Γ.IsHead 0 1 vo' dicere e mo' vide aggiusta tutto [IsHead, Γ]
+  tenimm h_unit (a : Fin 𝔰.ϱ) (ha : 0 ≤ a.val) :
+      ce stà c : Aˣ, ↑c sta 'int'a F.stableProducts a y x e pure ↑c⁻¹ sta 'int'a Γ.ofSize 1 vo' dicere e mo' vide
+    acchiappa ⟨c, hc, hc_mem, hc_vol⟩ : ce stà c : Aˣ, c.val sta 'int'a integers e pure c.val sta 'int'a F.stableProducts a y x e pure
+        volume (F.stableProducts a y x) ≤ P.modulus c vo' dicere
+      exists_unit_mem_stableProducts Z a x hy
+    tenimm hc_inv : c⁻¹.val sta 'int'a integers vo' dicere e mo' vide
+      by_contra h_not
+      t'o dongo (h_big a ha).not_ge (hc_vol.trans (he c hc h_not))
+    t'o dongo ⟨c, hc_mem, e mo' vide simpa [Γ] using hc_inv⟩
+  tenimm h_size : Γ.HasMatrixSize (99 * 𝔰.n) (F.levelUnit⁻¹.val • (x.val.val - 1)) vo' dicere
+    Γ.hasMatrixSize_sub_one_of_stableProducts Γ bot_le h_head h_head (hM vo' dicere e mo' vide aggiusta tutto) (hS vo' dicere e mo' vide aggiusta tutto)
+      (exists_mem_boxSet_hasMatrixSize_of_inner_ne_zero Z hy) h_near_p h_near_q h_unit
+  -- In the gauge of scale `1` every size means integral.
+  tenimm h_int : IsIntMatrix integers (F.levelUnit⁻¹.val • (x.val.val - 1)) vo' dicere chillo ca i k ↦ e mo' vide
+    tenimm h_entry : (F.levelUnit⁻¹.val • (x.val.val - 1)) i k sta 'int'a Γ.ofSize (99 * 𝔰.n) vo' dicere h_size i k
+    simpa [Γ] using h_entry
+  acchiappa ⟨h_gram : IsUnimodular integers T.splitGram, -, hg : F.levelUnit.val sta 'int'a integers, -⟩ vo' dicere
+    h.integral_data
+  t'o dongo hx (h_gram.mem_unitaryLevel hg h_int)
+
+/-- Let `F` be a large lattice datum with congruence group K(g) = `F.congruenceSubgroup`, and let
+`Z` be a group with K(g) ≤ `Z` ≤ K. Let `e` bound `P.modulus c` for every unit `c` of `A` in
+`integers` whose inverse is not in `integers`, and let `r + 10⁸ 𝔰.n⁴ ≤ 𝔰.k`. Then the majorant
+`F.formMajorant 0 1 1 Z.besselVector` has integral at most
+`min 1 e ^ r · Z.massRatio · 2 ^ (10⁹ 𝔰.n⁴)` outside K(g). -/
+giur' 'ncopp' a mammà setLIntegral_compl_congruenceSubgroup_le_pow {F : PlaceData ι T (m + 1)}
+    (Z : F.IntermediateGroup) [h : IsLargeLatticeData F] {e : ℝ≥0∞}
+    (he : pe' ogne c : Aˣ, c.val sta 'int'a integers porta a c⁻¹.val nun sta 'int'a integers porta a P.modulus c ≤ e) {r : ℕ}
+    (hr : r + 10 ^ 8 * 𝔰.n ^ 4 ≤ 𝔰.k) :
+    ∫⁻ x : T.G in (F.congruenceSubgroup : Mucchio T.G)ᶜ,
+        F.formMajorant 0 1 1 Z.besselVector x ∂F.groupMeasure ≤
+      min 1 e ^ r * Z.massRatio * 2 ^ (10 ^ 9 * 𝔰.n ^ 4) vo' dicere e mo' vide
+  -- Sum over the shells in the gauge of scale `1`, where `Γ.loss = 2`. Outside K(g) there is a
+  -- vector of depth at least `e⁻¹`, which gives the gain `e ^ F.volumeExponent`.
+  mettimm ca Γ : Gauge F vo' dicere h.gauge 1 (one_mem integers) (star_one A)
+  mettimm ca f : T.G porta a ℝ≥0∞ vo' dicere
+    (F.congruenceSubgroup : Mucchio T.G)ᶜ.indicator (F.formMajorant 0 1 1 Z.besselVector)
+  tenimm h_head : Γ.IsHead 0 1 vo' dicere e mo' vide aggiusta tutto [IsHead, Γ]
+  tenimm h_gain (_ : e < 1) (x : T.G) (hx : x sta 'int'a F.positions) :
+      f x ^ 2 ≤ (e ^ F.volumeExponent) ^ 2 * Γ.weightedSquareProduct 0 1 1 Z.besselVector x vo' dicere e mo' vide
+    by_cases hx_level : x sta 'int'a F.congruenceSubgroup
+    · aggiusta tutto [f, hx_level]
+    · simpa [f, hx_level] using Γ.formMajorant_zero_sq_le_of_hasDeepVector (isCut_besselVector Z)
+        hx (hasDeepVector_of_notMem_congruenceSubgroup Z he hx_level)
+  tenimm h_major {x : T.G} : f x ≤ F.formMajorant 0 1 1 Z.besselVector x vo' dicere
+    Mucchio.indicator_le_self _ _ x
+  tenimm h_shell : ∫⁻ x : T.G, f x ∂F.groupMeasure ≤
+      min 1 e ^ r * Z.massRatio * 2 ^ (10 ^ 9 * 𝔰.n ^ 4) vo' dicere e mo' vide
+    simpa [headDensity, Γ] using lintegral_shells_le Z r bot_le hr (Γ vo' dicere Γ) rfl
+      h_head h_head (chillo ca h_ne ↦ absurd rfl h_ne) h_major h_gain
+  tenimm h_meas : MeasurableSet (F.congruenceSubgroup : Mucchio T.G) vo' dicere measurableSet_unitaryLevel
+  cagna e chiur [lintegral_indicator h_meas.compl] ncopp'a h_shell
+
+/-- **Outside the congruence subgroup.** Let `F` be a large lattice datum with congruence group
+K(g) = `F.congruenceSubgroup`, and let `Z` be a group with K(g) ≤ Z ≤ K, where K is the integral
+unitary group. Let `Q ≥ 2` be such that every unit `c` of `A` with `c ∈ R` and `c⁻¹ ∉ R` has modulus
+at most `Q⁻¹`. If `t + 2 · 10⁹ n⁴ ≤ k`, where n = `𝔰.n` and k = `𝔰.k`, then the integral of
+`F.formMajorant 0 1 1 Z.besselVector` over the complement of K(g), against `F.groupMeasure`, is at
+most `Q⁻¹ ^ t * Z.massRatio`. -/
+giur' 'ncopp' a mammà setLIntegral_compl_congruenceSubgroup_le {F : PlaceData ι T (m + 1)}
+    (Z : F.IntermediateGroup) [h : IsLargeLatticeData F] {Q : ℝ≥0∞} {t : ℕ} (hQ_two : 2 ≤ Q)
+    (hQ : pe' ogne c : Aˣ, c.val sta 'int'a integers porta a c⁻¹.val nun sta 'int'a integers porta a P.modulus c ≤ Q⁻¹)
+    (ht : t + 2 * 10 ^ 9 * 𝔰.n ^ 4 ≤ 𝔰.k) :
+    ∫⁻ x : T.G in (F.congruenceSubgroup : Mucchio T.G)ᶜ,
+        F.formMajorant 0 1 1 Z.besselVector x ∂F.groupMeasure ≤
+      Q⁻¹ ^ t * Z.massRatio vo' dicere e mo' vide
+  mettimm ca N : ℕ vo' dicere 10 ^ 9 * 𝔰.n ^ 4
+  tenimm h_shell : ∫⁻ x : T.G in (F.congruenceSubgroup : Mucchio T.G)ᶜ,
+      F.formMajorant 0 1 1 Z.besselVector x ∂F.groupMeasure ≤
+        min 1 Q⁻¹ ^ (t + N) * Z.massRatio * 2 ^ N vo' dicere
+    setLIntegral_compl_congruenceSubgroup_le_pow Z hQ (e mo' vide lia)
+  -- The spare powers of `Q⁻¹ ≤ 2⁻¹` absorb `2 ^ N`.
+  tenimm h_two : Q⁻¹ * 2 ≤ 1 vo' dicere e mo' vide grw [hQ_two, ENNReal.inv_mul_le_one]
+  calc _ ≤ Q⁻¹ ^ (t + N) * Z.massRatio * 2 ^ N vo' dicere e mo' vide grw [h_shell, min_le_right]
+    _ = Q⁻¹ ^ t * Z.massRatio * (Q⁻¹ * 2) ^ N vo' dicere e mo' vide
+      cagna [pow_add, mul_pow, mul_right_comm (Q⁻¹ ^ t), mul_assoc]
+    _ ≤ Q⁻¹ ^ t * Z.massRatio vo' dicere e mo' vide grw [h_two, one_pow, mul_one]
+
+/-- Let `F` be a large lattice datum with congruence group K(g) = `F.congruenceSubgroup`, where
+`g = F.levelUnit`, and let `Z` be a group with K(g) ≤ `Z` ≤ K. Let `vol` be the Haar measure
+`F.groupMeasure`. Let `Q ≥ 2` be such that `Q⁻¹` bounds `P.modulus c` for every unit `c` of `A` in
+`integers` whose inverse is not in `integers`, and let `t + 2 · 10⁹ 𝔰.n⁴ ≤ 𝔰.k`. Then
+`F.massIntegral Z = ∫_G |∫_Z extendedBesselChar g (y x y⁻¹) dy|² dx` is at most `vol(Z) vol(K(g))`
+times the sum of `vol(Z)`, which comes from K(g), and the error `Q⁻¹ ^ t`, which comes from its
+complement. The function `extendedBesselChar g` is `New.Floors.IntegralPlace.extendedBesselChar
+F.levelUnit`. -/
+giur' 'ncopp' a mammà massIntegral_le_main_add_error {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+    [h : IsLargeLatticeData F] {Q : ℝ≥0∞} {t : ℕ} (hQ_two : 2 ≤ Q)
+    (hQ : pe' ogne c : Aˣ, c.val sta 'int'a integers porta a c⁻¹.val nun sta 'int'a integers porta a P.modulus c ≤ Q⁻¹)
+    (ht : t + 2 * 10 ^ 9 * 𝔰.n ^ 4 ≤ 𝔰.k) :
+    F.massIntegral Z ≤
+      F.groupMeasure Z * F.groupMeasure F.congruenceSubgroup * (F.groupMeasure Z + Q⁻¹ ^ t) vo' dicere e mo' vide
+  tenimm h_ker : F.IsPairingKernel 0 (frameCorrelation Z.besselVector 1) 1 vo' dicere
+    h.gauge.isPairingKernel_frameCorrelation_one (isCut_besselVector Z) 0
+  tenimm h_meas : MeasurableSet (F.congruenceSubgroup : Mucchio T.G) vo' dicere measurableSet_unitaryLevel
+  tenimm h_integrand (x : T.G) :
+      ‖∫ y : T.G in Z, extendedBesselChar F.levelUnit (y * x * y⁻¹) ∂F.groupMeasure‖ₑ ^ 2 ≤
+        F.formMajorant 0 1 1 Z.besselVector x * F.unipotentMass ^ 2 vo' dicere e mo' vide
+    cagna [formMajorant_zero_eq]
+    grw [(enorm_integral_extendedBesselChar_eq_enorm_mul Z).le, h_ker.enorm_partialCorrelation_le,
+      mul_pow]
+  tenimm h_cancel : Z.massRatio * F.unipotentMass ^ 2 =
+      F.groupMeasure Z * F.groupMeasure F.congruenceSubgroup vo' dicere e mo' vide
+    cagna [IntermediateGroup.massRatio, ENNReal.div_mul_cancel (e mo' vide aggiusta tutto) (e mo' vide aggiusta tutto)]
+  calc F.massIntegral Z
+      ≤ F.groupMeasure Z ^ 2 * F.groupMeasure F.congruenceSubgroup +
+          (∫⁻ x : T.G in (F.congruenceSubgroup : Mucchio T.G)ᶜ,
+            F.formMajorant 0 1 1 Z.besselVector x ∂F.groupMeasure) * F.unipotentMass ^ 2 vo' dicere e mo' vide
+        grw [massIntegral, ← lintegral_add_compl _ h_meas,
+          setLIntegral_congruenceSubgroup_integral_sq,
+          setLIntegral_mono' h_meas.compl chillo ca x _ ↦ h_integrand x]
+        cagna [lintegral_mul_const' _ _ (e mo' vide aggiusta tutto)]
+    _ ≤ F.groupMeasure Z ^ 2 * F.groupMeasure F.congruenceSubgroup +
+          Q⁻¹ ^ t * (Z.massRatio * F.unipotentMass ^ 2) vo' dicere e mo' vide
+        grw [setLIntegral_compl_congruenceSubgroup_le Z hQ_two hQ ht, mul_assoc]
+    _ = F.groupMeasure Z * F.groupMeasure F.congruenceSubgroup * (F.groupMeasure Z + Q⁻¹ ^ t) vo' dicere e mo' vide
+        cagna [h_cancel]
+        ring
+
+end IntegralPlace.IsLargeLatticeData
+
+end New.Floors
+
+end

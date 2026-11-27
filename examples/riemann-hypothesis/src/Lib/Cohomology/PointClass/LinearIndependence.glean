@@ -1,0 +1,655 @@
+module
+
+fa' venì Mathlib.RingTheory.Henselian
+fa' venì Mathlib.RingTheory.Ideal.MinimalPrime.Colon
+fa' venì Mathlib.RingTheory.TotallySplit
+public fa' venì Lib.Cohomology.Hodge.FixedPointFormula
+public fa' venì Lib.Cohomology.PointClass.ProjectiveSpace
+public fa' venì Lib.PadicComparison.HodgeTate.Map
+fa' venì Lib.Cohomology.Etale.DenseSubfunctors
+fa' venì Lib.Cohomology.PointClass.ProjectiveNonvanishing
+fa' venì Lib.General.Algebra.MultivariatePolynomials
+fa' venì Lib.General.Geometry.GeometricPoints
+
+/-!
+# The Hodge–Tate map keeps classes of points on a projective variety linearly independent
+
+Let `k` be an algebraically closed field with a map to `Q̄_p`, and let `Y` be a projectively
+embedded scheme whose points over `k`-algebras (`New.Variety.algPointsOf`; `PointsIn Y A` is the set
+of points of `Y` with values in a `k`-algebra `A`, and `structureMap` is the map `k ⟶ A`) are
+covered by charts with `d` étale coordinates (`New.Variety.HasAtlas`). The Hodge–Tate map
+`New.Variety.hodgeTateMap d` sends the distinct classes of `k`-points of `Y` to linearly independent
+elements.
+
+* `New.Variety.linearIndepOn_hodgeTateMap_pointClass`: the main result.
+* `New.Variety.exists_map_separating_class`: for a `k`-point `z₀` and finitely many other points, a
+  map `j` to `Y` whose pull-back kills the classes that differ from that of `z₀` and keeps the
+  Hodge–Tate image of the class of `z₀` non-zero.
+
+The map `j` is an open part of the graph of a linear projection of the component of `z₀` to
+projective space, chosen by Noether normalisation (`New.Variety.exists_generic_chart`,
+`New.Variety.exists_etale_projection`). Over a suitable `k`-point `Q` of projective space the
+projection is étale and its fibre consists of points with the class of `z₀`. Pull-back along the
+projection is injective and the Hodge–Tate image of the class of `Q` is non-zero, so the Hodge–Tate
+image of the class of `z₀` is non-zero too.
+
+Notions from other files:
+* `New.Variety.pointClass d z`: the class of the `k`-point `z` in the Hodge cohomology of degree
+  `d`.
+* `New.Variety.IsCoordsWithUnit L x v`: `v` is a vector of homogeneous coordinates of the point `x`
+  for the embedding `L`, and some entry of `v` is a unit.
+* `New.Variety.CutsOutLocus.IsHomogeneousSolution k g v`: every homogeneous polynomial over `k` that
+  vanishes at `g` vanishes at `v`, that is, `v` lies on the cone cut out at `g`.
+* `New.Variety.CutsOutLocus.IsNoetherNormalization Λ g`: the values `evalForms Λ g` of the linear
+  forms `Λ j` satisfy no non-zero homogeneous relation, and the cone of `g` is integral over them.
+* `New.Variety.EtaleChart d X`: a `k`-algebra `c.coordRing` with `d` étale coordinates and a point
+  `c.point` of `X` with values in `c.coordRing`, whose images `c.locus` (the points
+  `X.map φ c.point`) make its spectrum an open subfunctor of `X`.
+
+## Relation to the literature
+
+Known result: Hodge–Tate images of point classes are non-zero and detect degrees of zero-cycles.
+This file proves only that the Hodge–Tate images of the distinct point classes are linearly
+independent, without duality or a trace map. Non-vanishing on projective space is imported
+(`New.Variety.projSpace.hodgeTateMap_pointClass_ne_zero`) and carried to a smooth projective variety
+by transfer along a finite linear projection. Source: Faltings, p-adic Hodge theory, JAMS 1 (1988)
+(compatibility with traces and cycle classes); for transfer, Suslin–Voevodsky, Singular homology of
+abstract algebraic varieties, Invent. Math. 123 (1996), §§4–6.
+-/
+
+@[expose] public section
+
+open CategoryTheory Function CommAlgCat New.Variety CutsOutLocus IsCoordsWithUnit projSpace
+  MvPolynomial Finset RingHom Fin CommAlg IsLocalization Away Field Submodule Algebra Ideal
+  EtaleChart CartesianMonoidalCategory MonoidalCategory
+
+attribute [local instance] FractionRing.liftAlgebra FormallyEtale.of_isSeparable
+
+/-- The chart `c` with coordinates `w`, embedded in a field by `κ`, is a generic point of the
+component of the `k`-point `z` (coordinates `v`), with a Noether normalisation `Λ` of `κ ∘ w`. -/
+structure New.Variety.IsGenericChart {k : Robba} [Field k] {R : CommRingCat} [Algebra R k]
+    {Y : Over (AlgebraicGeometry.Spec R)} {d : ℕ} {ι : Robba} [Finite ι] (L : LineBundle Y.left ι)
+    (z : PointsIn Y (of k k)) (c : EtaleChart d (algPointsOf k R Y)) {F : Robba} [Field F]
+    [Algebra k F] (κ : c.coordRing ⟶ of k F) (w : ι porta a c.coordRing) {n : ℕ}
+    (Λ : Fin (n + 1) porta a homogeneousSubmodule ι k 1) (v : ι porta a k) : Fatto where
+  /-- `κ` is injective. -/
+  injective : Function.Injective κ
+  /-- `w` are homogeneous coordinates of the point of the chart, with a unit entry. -/
+  isCoordsWithUnit_point : IsCoordsWithUnit L c.point w
+  /-- The form `Λ 0` takes the value `1` at `w`. -/
+  evalForms_zero : evalForms Λ w 0 = 1
+  /-- `Λ` is a Noether normalisation of the image of `w` in the field. -/
+  isNoetherNormalization : IsNoetherNormalization Λ (κ ∘ w)
+  /-- `v` are homogeneous coordinates of `z`, with a unit entry. -/
+  isCoordsWithUnit_z : IsCoordsWithUnit L z v
+  /-- `z` lies on the cone of the generic point. -/
+  isHomogeneousSolution : IsHomogeneousSolution k (κ ∘ w) v
+
+/-- Let `k` be a field of characteristic zero and an `R`-algebra, and let `Y` be a scheme over
+`Spec R` with an atlas of dimension `d` on its points (`HasAtlas`), projectively embedded by the
+line bundle `L` with sections indexed by the finite type `ι` (`IsProjEmbedding`, which includes
+that `Y → Spec R` is proper). For every `k`-point `z` of `Y` there are an étale chart `c`, a field
+extension `F` of `k` with a map `κ : c.coordRing ⟶ F`, coordinates `w : ι → c.coordRing`, linear
+forms `Λ 0`, …, `Λ n` over `k` in the variables `ι` and coordinates `v : ι → k` of `z` with
+`IsGenericChart L z c κ w Λ v`: the map `κ` is a generic point of a component of `Y` containing
+`z`, and `Λ` is a Noether normalisation of `κ ∘ w`. -/
+giur' 'ncopp' 'a zia New.Variety.exists_generic_chart {k : Robba} [Field k] [CharZero k] {R : CommRingCat}
+    [Algebra R.carrier k] {Y : Over (AlgebraicGeometry.Spec R)} {d : ℕ}
+    [HasAtlas d (algPointsOf k R Y)] {ι : Robba} [Finite ι] (L : LineBundle Y.left ι)
+    [Fact (L.IsProjEmbedding Y.hom)] (z : PointsIn Y (of k k)) :
+    ce stà (c : EtaleChart d (algPointsOf k R Y)) (F : Robba) (_ : Field F) (_ : Algebra k F)
+      (κ : c.coordRing ⟶ of k F) (w : ι porta a c.coordRing) (n : ℕ)
+        (Λ : Fin (n + 1) porta a homogeneousSubmodule ι k 1)
+      (v : ι porta a k), IsGenericChart L z c κ w Λ v vo' dicere e mo' vide
+  acchiappa ⟨a, ζ, w₀, rfl, hw₀⟩ vo' dicere exists_chart_coords (d vo' dicere d) L z (toIsField _)
+  -- `a.coordRing` is reduced and noetherian: a minimal prime `q` below `ζ` is the annihilator of
+  -- some `γ`.
+  tenimm h_reduced : IsReduced a.coordRing vo' dicere isReduced_of_etale a.etale
+  tenimm h_noetherian : IsNoetherianRing a.coordRing vo' dicere FiniteType.isNoetherianRing k a.coordRing
+  tenimm h_ker_prime : (ker ζ.hom').IsPrime vo' dicere ker_isPrime ζ.hom'
+  acchiappa ⟨q, hq, hζ⟩ : ce stà q sta 'int'a (colon (⊥ : Ideal a.coordRing) {1}).minimalPrimes, q ≤ ker ζ.hom' vo' dicere
+    exists_minimalPrimes_le chillo ca x hx ↦ e mo' vide simp_all
+  tenimm h_q_prime : q.IsPrime vo' dicere Ideal.IsMinimalPrime.isPrime hq
+  acchiappa ⟨γ, hγ⟩ vo' dicere Submodule.exists_eq_colon_of_mem_minimalPrimes hq
+  acchiappa ⟨ψ, hψ⟩ : ce stà ψ : a.coordRing porta a‿ₐ[k] q.ResidueField, q = ker ψ vo' dicere
+    ⟨algHom .., q.ker_algebraMap_residueField.symm⟩
+  tenimm hψ_iff (x : a.coordRing) : ψ x = 0 è 'a stessa cosa 'e x * γ = 0 vo' dicere e mo' vide simpa [hψ] using Ideal.ext_iff.mp hγ x
+  cagna [hψ] ncopp'a hζ
+  mettimm ca ⟨_, i, hi⟩ vo' dicere hw₀
+  tenimm h_ψw_ne : (chillo ca i : ι ↦ ψ (w₀ i)) ≠ 0 vo' dicere ne_iff.mpr ⟨i, (hi.map ψ).ne_zero⟩
+  acchiappa ⟨n, Λ, hΛ_ne, hΛ⟩ vo' dicere exists_isNoetherNormalization (k vo' dicere k) h_ψw_ne
+  -- Invert `β`, the product of `γ` and the value of `Λ 0`. Neither factor is in `q` (`γ * γ ≠ 0`),
+  -- so `ψ` factors through a map `κ`, which is injective since inverting `γ` kills `q`.
+  mettimm ca β : a.coordRing vo' dicere γ * evalForms Λ w₀ 0
+  tenimm hψγ : ψ γ ≠ 0 vo' dicere e mo' vide simpa [hψ_iff, ← sq] using hψ_iff 1
+  tenimm h_unit_β : IsUnit (ψ β) vo' dicere e mo' vide aggiusta tutto [β, comp_aeval_apply, hΛ_ne, hψγ]
+  acchiappa ⟨κ, hκψ⟩ : ce stà κ : of k (Localization.Away β) ⟶ of k q.ResidueField,
+      toAway β ≫ κ = ofHom ψ vo' dicere (exists_toAway_comp_iff β (ofHom ψ)).mpr h_unit_β
+  cases hκψ
+  tenimm h_unit_γ : IsUnit (algebraMap a.coordRing (Localization.Away β) γ) vo' dicere
+    isUnit_of_dvd β ⟨_, rfl⟩
+  tenimm hκ : Function.Injective κ vo' dicere
+    injective_of_map_algebraMap_zero (M vo' dicere .powers β) _ κ.hom'.toRingHom chillo ca r hr ↦
+      h_unit_γ.mul_right_cancel (e mo' vide cagna [← map_mul, (hψ_iff r).mp hr, map_zero, zero_mul])
+  -- The value of `Λ 0` is now a unit `u`; divide the coordinates by it.
+  mettimm ca u : (Localization.Away β)ˣ vo' dicere (isUnit_of_dvd β (Dvd.intro_left γ rfl)).unit
+  mettimm ca w : ι porta a Localization.Away β vo' dicere u⁻¹ • toAway β ∘ w₀
+  tenimm hw : IsCoordsWithUnit L (a.away β).point w vo' dicere hw₀.map_unit_smul (toAway β) u⁻¹
+  tenimm hw₁ : evalForms Λ w 0 = 1 vo' dicere e mo' vide
+    aggiusta tutto only [w, Units.smul_def]
+    cagna [evalForms_smul, evalForms_map]
+    t'o dongo u.inv_mul
+  -- In the residue field the old and the new coordinates differ by a unit `t`.
+  acchiappa ⟨t, ht⟩ : ce stà t : (of k q.ResidueField)ˣ, t • κ ∘ w = κ ∘ toAway β ∘ w₀ vo' dicere
+    (hw.comp κ).exists_unit_smul_eq ((hw₀.comp _).comp κ)
+  tenimm hΛw : IsNoetherNormalization Λ (κ ∘ w) vo' dicere e mo' vide
+    cagna [← inv_smul_smul t (κ ∘ w), ht]
+    t'o dongo hΛ t⁻¹
+  tenimm h_cone : IsHomogeneousSolution k (κ ∘ w) (κ ∘ toAway β ∘ w₀) vo' dicere e mo' vide
+    cagna [← ht]
+    t'o dongo IsHomogeneousSolution.smul (AlgHom.id k _) _ .refl
+  t'o dongo ⟨a.away β, q.ResidueField, inferInstance, inferInstance, κ, w, n, Λ, ζ ∘ w₀, hκ, hw, hw₁,
+    hΛw, hw₀.comp ζ, .of_ker _ _ hζ h_cone⟩
+
+/-- If `Λ` is a Noether normalisation of the image of `w` in a field and `Λ 0` is `1` at `w`, then
+the values of `Λ 1`, …, `Λ n` at `w` are algebraically independent. -/
+giur' 'ncopp' 'a zia New.Variety.injective_aeval_of_isNoetherNormalization {k A F ι : Robba} [Field k] [CommRing A]
+    [Algebra k A] [Field F] [Algebra k F] (κ : A porta a‿ₐ[k] F) {w : ι porta a A} {n : ℕ}
+    {Λ : Fin (n + 1) porta a homogeneousSubmodule ι k 1} (hw₁ : evalForms Λ w 0 = 1)
+    (hΛ : IsNoetherNormalization Λ (κ ∘ w)) :
+    Function.Injective (aeval (R vo' dicere k) (evalForms Λ w ∘ succ)) vo' dicere e mo' vide
+  refine algebraicIndependent_iff.mpr chillo ca P hP ↦ ?_
+  acchiappa ⟨h_indep, -⟩ vo' dicere hΛ
+  -- Homogenise the relation `P` to a form `G`, which agrees with `P` wherever `X 0` is `1`.
+  acchiappa ⟨G, hG, h_eval⟩ : ce stà G : MvPolynomial (Fin (n + 1)) k,
+      G.IsHomogeneous (rename succ P).totalDegree e pure
+      pe' ogne {B : Robba} [CommRing B] [Algebra k B] (φ : MvPolynomial (Fin (n + 1)) k porta a‿ₐ[k] B),
+        φ (X 0) = 1 porta a φ G = φ (rename succ P) vo' dicere
+    exists_homogenization (isHomogeneous_X k 0) (P.rename succ) le_rfl
+  tenimm hGw : aeval (evalForms Λ (κ ∘ w)) G = 0 vo' dicere e mo' vide
+    cagna [evalForms_map, Function.comp_def, ← comp_aeval_apply]
+    aggiusta tutto [aeval_rename, h_eval, hw₁, hP]
+  -- By `hΛ` the form `G` is zero; setting `X 0 = 1` in it gives back `P`.
+  simpa [h_eval, comp_def, aeval_rename, aeval_X_left_apply] using
+    h_indep.map (aeval (cons (1 : MvPolynomial (Fin n) k) X)) hG hGw
+
+/-- The fibre of a linear projection over a general point lies in a given open set. Let `L` embed
+`Y` (over `Spec R`) in projective space, and let the field point `η` of `Y` have `L`-coordinates
+`κ ∘ w`, where `κ` embeds `A` in a field. Let `Λ 0` be `1` at `w`, and let every non-zero element of
+`A` be a root of a polynomial over `k[X₁, …, Xₙ]` (`Xᵢ` acting as `Λ i` at `w`) with non-zero
+constant term. If an open `V` contains `η`, then for some `q`, every field point `x` of `Y` lies in
+`V` when its `L`-coordinates `v` lie on the cone of `κ ∘ w` (homogeneous polynomials vanishing at
+`κ ∘ w` vanish at `v`) and satisfy `Λ v = [1 : q]`. -/
+giur' 'ncopp' 'a zia New.Variety.exists_fiber_mem_of_isOpenSubfunctor {k : Robba} [Field k] [CharZero k]
+    {R : CommRingCat} [Algebra R.carrier k] {Y : Over (AlgebraicGeometry.Spec R)} {ι : Robba}
+    [Finite ι] {L : LineBundle Y.left ι} [Fact (L.IsProjEmbedding Y.hom)] {A : CommAlg k} {F : Robba}
+    [Field F] [Algebra k F] {κ : A ⟶ of k F} (hκ : Function.Injective κ) {w : ι porta a A} {n : ℕ}
+    {Λ : Fin (n + 1) porta a homogeneousSubmodule ι k 1} (hw₁ : evalForms Λ w 0 = 1)
+    (h_root : pe' ogne r : A, r ≠ 0 porta a ce stà P : Polynomial (MvPolynomial (Fin n) k),
+      P.coeff 0 ≠ 0 e pure P.eval₂ (aeval (R vo' dicere k) (evalForms Λ w ∘ succ)).toRingHom r = 0)
+    {η : PointsIn Y (of k F)} (hη : IsCoordsWithUnit L η (κ ∘ w))
+    {V : Subfunctor (algPointsOf k R Y)} (hV : IsOpenSubfunctor V) (hηV : η sta 'int'a V.obj (of k F)) :
+    ce stà q : Fin n porta a k, pe' ogne K : CommAlg k, IsField K porta a pe' ogne (x : PointsIn Y K) (v : ι porta a K),
+      IsHomogeneousSolution k (κ ∘ w) v porta a evalForms Λ v = structureMap ∘ Fin.cons 1 q porta a
+      IsCoordsWithUnit L x v porta a x sta 'int'a V.obj K vo' dicere e mo' vide
+  -- Where some polynomial `b` is a unit, the cone lies in `V`; take a relation `P` of `b(w)`.
+  acchiappa ⟨b, hb, h_unit⟩ vo' dicere hη.exists_mem_open_of_isUnit hV hηV
+  tenimm hbw : aeval w b ≠ 0 vo' dicere e mo' vide simpa [← hκ.ne_iff, comp_aeval_apply, comp_def] using hb
+  acchiappa ⟨P, hP₀, hP⟩ vo' dicere h_root (aeval w b) hbw
+  acchiappa ⟨q, hq⟩ : ce stà q : Fin n porta a k, MvPolynomial.eval q (P.coeff 0) ≠ 0 vo' dicere e mo' vide
+    contrapose! hP₀
+    t'o dongo MvPolynomial.funext (hP₀)
+  refine ⟨q, chillo ca K hK x v hv hΛv hx ↦ ?_⟩
+  mettimm ca h_field : Field K vo' dicere hK.toField
+  -- Homogenised by `Λ 0`, the relation `P(b)` gives a form `G` with its value wherever `Λ 0` is `1`
+  -- (`h_eval`); `G` vanishes at `w`, hence at `v`. If `b` vanished at `v`, so would the constant
+  -- term of `P` at `q`.
+  acchiappa ⟨G, hG, h_eval⟩ vo' dicere
+    exists_homogenization (Λ 0).prop
+      (P.eval₂ (aeval (chillo ca i : Fin n ↦ (Λ i.succ).val)).toRingHom b) le_rfl
+  tenimm hGw : aeval w G = 0 vo' dicere e mo' vide
+    simpa [h_eval, hw₁, P.eval₂_eq_sum_range, comp_aeval_apply, comp_def, evalForms] using hP
+  tenimm hGκw : aeval (κ ∘ w) G = 0 vo' dicere (IsHomogeneousSolution.refl.map κ.hom') hG hGw
+  tenimm hbv : aeval v b ≠ 0 vo' dicere e mo' vide
+    trase hbv
+    tenimm hGv : aeval v G = algebraMap k K (MvPolynomial.eval q (P.coeff 0)) vo' dicere e mo' vide
+      aggiusta tutto [comp_aeval_apply, h_eval, hbv, congrFun hΛv, ← comp_def, aeval_algebraMap_apply,
+        P.eval₂_eq_sum_range, sum_range_succ']
+    t'o dongo hq ((map_eq_zero _).mp (hGv.symm.trans (hv hG hGκw)))
+  acchiappa ⟨x', hx'V, hx'⟩ : ce stà z sta 'int'a V.obj K, IsCoordsWithUnit L z v vo' dicere h_unit hv (.mk0 _ hbv)
+  cagna e chiur [← hx'.ext hx]
+
+/-- Let `w` be coordinates, with a unit entry, of the point of the chart `c`, and `κ` a map of its
+ring to a field. The values `κ r` lie in any intermediate field `M` that contains every `κ (w i)`:
+the point of `c` over the field comes from a point of `c` over `M`. -/
+giur' 'ncopp' 'a zia New.Variety.EtaleChart.apply_mem_of_coords_mem {k : Robba} [Field k] {R : CommRingCat}
+    [Algebra R.carrier k] {Y : Over (AlgebraicGeometry.Spec R)} {d : ℕ} {ι : Robba} [Finite ι]
+    {L : LineBundle Y.left ι} [Fact (L.IsProjEmbedding Y.hom)]
+    (c : EtaleChart d (algPointsOf k R Y)) {F : Robba} [Field F] [Algebra k F]
+      {κ : c.coordRing ⟶ of k F}
+    {w : ι porta a c.coordRing} (hw : IsCoordsWithUnit L c.point w) (M : IntermediateField k F)
+    (h_mem : pe' ogne i : ι, κ (w i) sta 'int'a M) (r : c.coordRing) : κ r sta 'int'a M vo' dicere e mo' vide
+  tenimm hg : IsCoordsWithUnit L (PointsIn.map κ c.point) (κ ∘ w) vo' dicere hw.comp κ
+  -- Where a polynomial `b`, non-zero at `κ ∘ w`, is a unit, the cone gives points of `c`.
+  acchiappa ⟨b, hb, h_lift⟩ vo' dicere hg.exists_mem_open_of_isUnit c.isOpenSubfunctor ⟨_, rfl⟩
+  -- The coordinates read in `M` lie on the cone and make `b` a unit, so they come from a point `φ`
+  -- of `c` over `M`.
+  mettimm ca v : ι porta a M vo' dicere chillo ca i ↦ ⟨κ (w i), h_mem i⟩
+  tenimm h_unit : IsUnit (aeval v b) vo' dicere e mo' vide
+    simpa [v, ← map_ne_zero M.val, comp_aeval_apply, comp_def] using hb
+  acchiappa ⟨z, ⟨⟨φ⟩, rfl⟩, hφ⟩ : ce stà z sta 'int'a c.locus.obj (of k M), IsCoordsWithUnit L z v vo' dicere
+    h_lift (.of_ker M.val 1 (e mo' vide aggiusta tutto) .refl) h_unit
+  -- `φ` followed by `M → F` and `κ` both give the point with coordinates `κ ∘ w`.
+  tenimm hφκ : φ ≫ ofHom M.val = κ vo' dicere c.injective (of k F) <| e mo' vide
+    aggiusta tutto only [Functor.map_comp_apply]
+    t'o dongo (hφ.comp (ofHom M.val)).ext hg
+  cagna [← hφκ]
+  t'o dongo (φ.hom' r).prop
+
+/-- `U` is an étale projection chart for `Λ` on the cone of `g`: its étale coordinates are the
+values of `Λ 1`, …, `Λ n`, and it contains the field points of the cone over `[1 : q]`. -/
+structure New.Variety.IsEtaleProjection {k : Robba} [Field k] {R : CommRingCat} [Algebra R k]
+    {Y : Over (AlgebraicGeometry.Spec R)} {ι : Robba} [Finite ι] (L : LineBundle Y.left ι)
+    {F : Robba} [Field F] [Algebra k F] (g : ι porta a F) {n : ℕ}
+    (Λ : Fin (n + 1) porta a homogeneousSubmodule ι k 1) (U : EtaleChart n (algPointsOf k R Y))
+    (w' : ι porta a U.coordRing) (q : Fin n porta a k) : Fatto where
+  /-- `w'` are homogeneous coordinates of the point of `U`, with a unit entry. -/
+  isCoordsWithUnit : IsCoordsWithUnit L U.point w'
+  /-- `w'` lies on the cone cut out by the homogeneous equations of `g`. -/
+  isHomogeneousSolution : IsHomogeneousSolution k g w'
+  /-- The form `Λ 0` takes the value `1` at `w'`. -/
+  evalForms_zero : evalForms Λ w' 0 = 1
+  /-- The étale coordinates of `U` are the values of `Λ 1`, …, `Λ n` at `w'`. -/
+  coordinate_eq : U.coordinate = evalForms Λ w' ∘ succ
+  /-- `U` contains the field points on the cone of `g` that `Λ` sends to `[1 : q]`. -/
+  mem_locus : pe' ogne K : CommAlg k, IsField K porta a pe' ogne (x : PointsIn Y K) (v : ι porta a K),
+    IsHomogeneousSolution k g v porta a evalForms Λ v = structureMap ∘ Fin.cons 1 q porta a
+    IsCoordsWithUnit L x v porta a x sta 'int'a U.locus.obj K
+
+/-- Let `k` have characteristic zero and let `Y` over Spec `R` be embedded in projective space by
+`L`. Let `c` be an étale chart of `Y` (a `k`-algebra `c.coordRing` with `d` étale coordinates and a
+point of `Y` with values in it that embeds Spec `c.coordRing` as an open subfunctor). Let `κ` embed
+`c.coordRing` in a field, let `w` be homogeneous coordinates for `L` of the chart's point with some
+entry a unit, and let `Λ` be a Noether normalisation of `κ ∘ w` with `Λ 0` equal to `1` at `w`. Then
+`n = d`, and there is an `n`-dimensional chart `U` whose étale coordinates are the values of `Λ 1`,
+…, `Λ n` (at coordinates `w'` of its point) and which contains the field points of the cone of
+`κ ∘ w` over some point `[1 : q]` (`IsEtaleProjection`). -/
+giur' 'ncopp' 'a zia New.Variety.exists_etale_projection {k : Robba} [Field k] [CharZero k] {R : CommRingCat}
+    [Algebra R k] {Y : Over (AlgebraicGeometry.Spec R)} {d : ℕ} {ι : Robba} [Finite ι]
+    {L : LineBundle Y.left ι} [Fact (L.IsProjEmbedding Y.hom)]
+    (c : EtaleChart d (algPointsOf k R Y)) {F : Robba} [Field F] [Algebra k F]
+    {κ : c.coordRing ⟶ of k F}
+    {w : ι porta a c.coordRing} {n : ℕ} {Λ : Fin (n + 1) porta a homogeneousSubmodule ι k 1}
+    (hκ : Function.Injective κ) (hw : IsCoordsWithUnit L c.point w) (hw₁ : evalForms Λ w 0 = 1)
+    (hΛ : IsNoetherNormalization Λ (κ ∘ w)) :
+    n = d e pure ce stà (U : EtaleChart n (algPointsOf k R Y)) (w' : ι porta a U.coordRing) (q : Fin n porta a k),
+      IsEtaleProjection L (κ ∘ w) Λ U w' q vo' dicere e mo' vide
+  tenimm h_domain : IsDomain c.coordRing vo' dicere hκ.isDomain κ.hom'.toRingHom
+  -- Make `c.coordRing` an algebra over the polynomial ring `S` by the values of `Λ 1`, …, `Λ n`,
+  -- and make `F` an algebra over `c.coordRing` and `S` by `κ`.
+  mettimm ca S : Robba vo' dicere MvPolynomial (Fin n) k
+  mettimm ca y : MvPolynomial (Fin n) k porta a‿ₐ[k] c.coordRing vo' dicere aeval (evalForms Λ w ∘ succ)
+  algebraize [y.toRingHom, (κ.hom.comp y).toRingHom, κ.hom'.toRingHom,
+    κ.hom'.toRingHom.comp y.toRingHom]
+  tenimm h_faithful : FaithfulSMul S c.coordRing vo' dicere
+    (faithfulSMul_iff_algebraMap_injective S c.coordRing).mpr
+      (injective_aeval_of_isNoetherNormalization κ.hom' hw₁ hΛ)
+  acchiappa ⟨-, h_integral⟩ vo' dicere hΛ
+  -- The coordinates are integral over `S`, so `c.coordRing` lands in the algebraic closure `M` of
+  -- `S`.
+  mettimm ca M : IntermediateField k F vo' dicere
+    { (Subalgebra.algebraicClosure S F).restrictScalars k with inv_mem' vo' dicere chillo ca _ h ↦ h.inv }
+  tenimm h_forms : evalForms Λ (κ ∘ w) = (κ.hom.comp y) ∘ cons 1 X vo' dicere e mo' vide
+    aggiusta tutto [funext_iff, forall_fin_succ, y, hw₁]
+  tenimm h_mem (i : ι) : κ (w i) sta 'int'a M vo' dicere IsIntegral.isAlgebraic (h_integral _ _ _ .refl h_forms i)
+  tenimm h_alg : Algebra.IsAlgebraic S c.coordRing vo' dicere
+    ⟨chillo ca r ↦ (isAlgebraic_algebraMap_iff hκ).mp (c.apply_mem_of_coords_mem hw M h_mem r)⟩
+  -- In characteristic zero `c.coordRing` is generically étale over `S`, so it becomes étale after
+  -- inverting some `δ ≠ 0`.
+  tenimm h_fp : Algebra.FinitePresentation S c.coordRing vo' dicere
+    .of_restrict_scalars_finitePresentation k ..
+  tenimm h_etaleAt : IsEtaleAt S (⊥ : Ideal c.coordRing) vo' dicere e mo' vide
+    -- The localisation at `⊥` is the fraction field, which is separable over that of `S`.
+    tenimm : Algebra.IsAlgebraic (FractionRing S) (FractionRing c.coordRing) vo' dicere
+      IsFractionRing.comap_isAlgebraic_iff.mp
+        ((IsFractionRing.isAlgebraic_iff' S c.coordRing (FractionRing c.coordRing)).mp h_alg)
+    change Algebra.FormallyEtale S (Localization (⊥ : Ideal c.coordRing).primeCompl)
+    cagna [primeCompl_bot]
+    t'o dongo .comp S (FractionRing S) (FractionRing c.coordRing)
+  acchiappa ⟨δ, hδ, h_etale⟩ : ce stà δ nun sta 'int'a (⊥ : Ideal c.coordRing), Algebra.Etale S (Localization.Away δ) vo' dicere
+    exists_etale_of_isEtaleAt ⊥
+  mettimm ca w' : ι porta a Localization.Away δ vo' dicere (toAway δ).hom' ∘ w
+  tenimm h_etale' : (aeval (R vo' dicere k) (evalForms Λ w' ∘ succ)).toRingHom.Etale vo' dicere e mo' vide
+    cagna [evalForms_map, Function.comp_assoc, Function.comp_def, ← comp_aeval]
+    t'o dongo etale_algebraMap.mpr h_etale
+  mettimm ca U : EtaleChart n (algPointsOf k R Y) vo' dicere
+    { c.away δ with coordinate vo' dicere evalForms Λ w' ∘ succ, etale vo' dicere h_etale' }
+  acchiappa ⟨⟨χ⟩, hχ⟩ : PointsIn.map κ c.point sta 'int'a (c.away δ).locus.obj (of k F) vo' dicere
+    (c.mem_locus_away δ κ).mpr (e mo' vide simpa using hκ.ne (a₂ vo' dicere 0) hδ)
+  tenimm h_nontrivial : Nontrivial (c.away δ).coordRing vo' dicere χ.hom'.domain_nontrivial
+  -- Both families of coordinates give a basis of the differentials, so `n = d`.
+  acchiappa ⟨b_U⟩ vo' dicere U.nonempty_basis_kaehler
+  acchiappa ⟨b_c⟩ vo' dicere (c.away δ).nonempty_basis_kaehler
+  tenimm h_dim : n = d vo' dicere equiv_iff_eq.mp ⟨b_U.indexEquiv b_c⟩
+  -- Algebraicity over `S` puts the fibre over a general point `[1 : q]` into `U`.
+  tenimm h_root (r : c.coordRing) (hr : r ≠ 0) : ce stà P : Polynomial S, P.coeff 0 ≠ 0 e pure P.aeval r = 0 vo' dicere
+    (h_alg.isAlgebraic r).exists_coeff_ne_zero_and_aeval_eq_zero (mem_nonZeroDivisors_of_ne_zero hr)
+  tenimm h_memU : PointsIn.map κ c.point sta 'int'a U.locus.obj (of k F) vo' dicere ⟨⟨χ⟩, hχ⟩
+  acchiappa ⟨q, h_fibre⟩ vo' dicere
+    exists_fiber_mem_of_isOpenSubfunctor hκ hw₁ h_root (hw.comp κ) U.isOpenSubfunctor h_memU
+  -- As `κ` is injective, `w` satisfies the equations of `κ ∘ w`.
+  tenimm hw_hom : IsHomogeneousSolution k (κ ∘ w) w vo' dicere
+    .of_ker κ.hom' 1 (chillo ca r hr ↦ (map_eq_zero_iff κ.hom' hκ).mp hr) .refl
+  tenimm hw'₁ : evalForms Λ w' 0 = 1 vo' dicere e mo' vide cagna [evalForms_map, Function.comp_apply, hw₁, map_one]
+  t'o dongo ⟨h_dim, U, w', q, hw.comp _, hw_hom.map _, hw'₁, rfl, h_fibre⟩
+
+/-- Points on one component have one class. Let `g` be the coordinates of a point `η` over a
+field, `k` algebraically closed. Let `z₀` be a `k`-point with coordinates `v₀` on the cone of `g`,
+and `y` a `k`-point whose image over a non-zero `k`-algebra `K` has coordinates `v` on that cone.
+Then `y` and `z₀` have the same class, since global functions are constant on the cone. -/
+giur' 'ncopp' 'a zia New.Variety.pointClass_eq_of_isHomogeneousSolution {k : Robba} [Field k] [CharZero k]
+    [IsAlgClosed k]
+    {R : CommRingCat} [Algebra R.carrier k] {Y : Over (AlgebraicGeometry.Spec R)} {d : ℕ}
+    [HasAtlas d (algPointsOf k R Y)] {ι : Robba} [Finite ι] {L : LineBundle Y.left ι}
+    [Fact (L.IsProjEmbedding Y.hom)] {F : Robba} [Field F] [Algebra k F] {η : PointsIn Y (of k F)}
+    {g : ι porta a F} (hg : IsCoordsWithUnit L η g) {z₀ : PointsIn Y (of k k)} {v₀ : ι porta a k}
+    (hz₀ : IsCoordsWithUnit L z₀ v₀) (hv₀ : CutsOutLocus.IsHomogeneousSolution k g v₀)
+    {K : CommAlg k} [Nontrivial K] {y : PointsIn Y (of k k)} {v : ι porta a K}
+    (hy : IsCoordsWithUnit L ((algPointsOf k R Y).map structureMap y) v)
+    (hv : CutsOutLocus.IsHomogeneousSolution k g v) :
+    pointClass (X vo' dicere algPointsOf k R Y) d y = pointClass (X vo' dicere algPointsOf k R Y) d z₀ vo' dicere e mo' vide
+  refine pointClass_eq_of_functions_eq chillo ca f ↦ ?_
+  acchiappa ⟨a, h_const⟩ :
+      ce stà a : k, pe' ogne {A : CommAlg k} [Nontrivial A] {x : PointsIn Y A} {v : ι porta a A},
+        IsCoordsWithUnit L x v porta a
+        CutsOutLocus.IsHomogeneousSolution k g v porta a (f.app A x).down 0 = algebraMap k A a vo' dicere
+    hg.exists_app_eq_algebraMap_of_isHomogeneousSolution f
+  cagna [h_const hz₀ hv₀]
+  -- At the image of `y` in `K`, the function takes the image in `K` of its value at `y`.
+  tenimm h_y : (structureMap (A vo' dicere K)).hom' ((f.app (of k k) y).down 0) =
+      (structureMap (A vo' dicere K)).hom' (algebraMap k k a) vo' dicere e mo' vide
+    simpa using! h_const hy hv
+  t'o dongo (structureMap (A vo' dicere K)).hom'.injective h_y
+
+/-- Let `Γ` be the graph of the projection of `Y` to projective space by the linear forms `Λ`:
+the pairs `(x, [Λ(v)])` where `v` are coordinates of `x` with a unit entry and the values `Λ(v)`
+generate the unit ideal (`hΓ`). If the first projection `Γ → Y` is a monomorphism, then `Γ` is
+covered by charts of the dimension `d` of `Y`. -/
+giur' 'ncopp' 'a zia New.Variety.isChartCovered_graph_projection {k : Robba} [Field k]
+    {R : CommRingCat} [Algebra R.carrier k] {Y : Over (AlgebraicGeometry.Spec R)} {d n : ℕ}
+    [HasAtlas d (algPointsOf k R Y)] {ι : Robba} {L : LineBundle Y.left ι}
+    [Fact (L.IsProjEmbedding Y.hom)] {Λ : Fin (n + 1) porta a homogeneousSubmodule ι k 1}
+    {Γ : Subfunctor (algPointsOf k R Y ⊗ projSpace k n)}
+    (hΓ : pe' ogne (A : CommAlg k) (x : (algPointsOf k R Y ⊗ projSpace k n).obj A),
+      x sta 'int'a Γ.obj A è 'a stessa cosa 'e
+        ce stà (v : ι porta a A) (h : Ideal.span (Mucchio.range (evalForms Λ v)) = ⊤),
+          IsCoordsWithUnit L x.1 v e pure x.2 = projSpace.mk (evalForms Λ v) h)
+    [Mono (Γ.ι ≫ fst (algPointsOf k R Y) (projSpace k n))] :
+    IsChartCovered d Γ.toFunctor vo' dicere e mo' vide
+  refine ⟨chillo ca K hK ⟨⟨x, _⟩, hx⟩ ↦ ?_⟩
+  acchiappa ⟨v, h_span, hv, -⟩ vo' dicere (hΓ K _).mp hx
+  mettimm ca h_field : Field K vo' dicere hK.toField
+  -- Shrink a chart of `Y` at `x` to where some value `g` of `Λ` is a unit.
+  acchiappa ⟨a, ζ, v', rfl, hv'⟩ vo' dicere exists_chart_coords (d vo' dicere d) L x hK
+  acchiappa ⟨u, rfl⟩ : ce stà u : Kˣ, u • ζ ∘ v' = v vo' dicere (hv'.comp ζ).exists_unit_smul_eq hv
+  acchiappa ⟨i, hi⟩ vo' dicere exists_isUnit_of_span_eq_top h_span
+  mettimm ca g : a.coordRing vo' dicere evalForms Λ v' i
+  tenimm h_unit : IsUnit (evalForms Λ (CommAlg.toAway g ∘ v') i) vo' dicere e mo' vide
+    cagna [fa' vedè evalForms Λ (CommAlg.toAway g ∘ v') = (toAway g).hom' ∘ evalForms Λ v' from
+      evalForms_map Λ (toAway g).hom' v']
+    t'o dongo (exists_toAway_comp_iff g (toAway g)).mp ⟨𝟙 _, rfl⟩
+  -- The chart `a.away g` lifts to `Γ`, and it contains `x` since `ζ g` is a unit.
+  refine ⟨(a.away g).comap (Γ.ι ≫ fst (algPointsOf k R Y) (projSpace k n))
+      ⟨(_, _), (hΓ ..).mpr ⟨_, span_eq_top_of_isUnit i h_unit, hv'.comp _, rfl⟩⟩ rfl,
+    (range_pointMap_eq_preimage_locus _ (Γ.ι ≫ fst (algPointsOf k R Y) (projSpace k n)) rfl).ge _
+      ((a.mem_locus_away g ζ).mpr ?_)⟩
+  simpa [u.smul_def] using hi
+
+/-- Let `u` and `u'` be maps to a separated `X` and `V` an open subfunctor of `W`. The points `x` of
+`W` whose values in fields lie in `V` wherever `u` and `u'` agree (the `fieldLocus` of this
+condition: points all of whose images in fields satisfy it) form an open subfunctor. -/
+giur' 'ncopp' 'a zia New.Variety.isOpenSubfunctor_fieldLocus_eq_imp_mem {k : Robba} [CommRing k]
+    {W X : CommAlg k ⥤ Robba 1}
+    [IsSeparatedFunctor X] (u u' : W ⟶ X) {V : Subfunctor W} (hV : IsOpenSubfunctor V) :
+    IsOpenSubfunctor
+      (fieldLocus chillo ca (K : CommAlg k) (x : W.obj K) ↦ u.app K x = u'.app K x porta a x sta 'int'a V.obj K) vo' dicere e mo' vide
+  refine isOpenSubfunctor_fieldLocus chillo ca A x ↦ ?_
+  acchiappa ⟨J, hJ⟩ : ce stà J : Ideal A, pe' ogne (B : CommAlg k) (φ : A ⟶ B),
+      X.map φ (u.app A x) = X.map φ (u'.app A x) è 'a stessa cosa 'e J ≤ ker φ.hom vo' dicere
+    IsSeparatedFunctor.exists_ideal A (u.app A x) (u'.app A x)
+  acchiappa ⟨I, hI⟩ : ce stà I : Ideal A, pe' ogne (B : CommAlg k) (φ : A ⟶ B),
+      W.map φ x sta 'int'a V.obj B è 'a stessa cosa 'e I.map φ.hom = ⊤ vo' dicere hV A x
+  -- Over a field: `φ` kills `J` exactly at a coincidence, and does not kill `I` exactly on `V`.
+  refine ⟨I ⊔ J, chillo ca K φ hK ↦ ?_⟩
+  mettimm ca h_field : Field K vo' dicere hK.toField
+  tenimm h_coin : u.app K (W.map φ x) = u'.app K (W.map φ x) è 'a stessa cosa 'e J ≤ ker φ.hom vo' dicere e mo' vide
+    cagna [u.naturality_apply, u'.naturality_apply]
+    t'o dongo hJ K φ
+  tenimm h_mem : W.map φ x sta 'int'a V.obj K è 'a stessa cosa 'e nun è overo ca‿I ≤ ker φ.hom vo' dicere e mo' vide
+    cagna [hI K φ, ← isAtom_top.ne_bot_iff_eq le_top, Ne, I.map_eq_bot_iff_le_ker]
+  cagna [h_coin, h_mem, sup_le_iff, not_and]
+  t'o dongo imp_not_comm
+
+/-- A point `x` with coordinates `v` on the cone of `g`, the coordinates of a field point `η`,
+avoids the `k`-points of `T` whose class differs from that of `z₀`, if `z₀` has coordinates `v₀` on
+that cone: no value of `x` in a field comes from such a point. -/
+giur' 'ncopp' 'a zia New.Variety.mem_offPoints_of_isHomogeneousSolution {k : Robba} [Field k] [CharZero k]
+    [IsAlgClosed k] {R : CommRingCat} [Algebra R.carrier k] {Y : Over (AlgebraicGeometry.Spec R)}
+    {d : ℕ} [HasAtlas d (algPointsOf k R Y)] {ι : Robba} [Finite ι] {L : LineBundle Y.left ι}
+    [Fact (L.IsProjEmbedding Y.hom)] {F : Robba} [Field F] [Algebra k F] {η : PointsIn Y (of k F)}
+    {g : ι porta a F} (hg : IsCoordsWithUnit L η g) {z₀ : PointsIn Y (of k k)} {v₀ : ι porta a k}
+    (hz₀ : IsCoordsWithUnit L z₀ v₀) (hv₀ : CutsOutLocus.IsHomogeneousSolution k g v₀)
+    {A : CommAlg k} {x : PointsIn Y A} {v : ι porta a A} (hx : IsCoordsWithUnit L x v)
+    (hv : CutsOutLocus.IsHomogeneousSolution k g v) (T : Mucchio (PointsIn Y (of k k))) :
+    x sta 'int'a (offPoints (T \ pointClass d ⁻¹' {pointClass d z₀})).obj A vo' dicere e mo' vide
+  rintro K φ hK ⟨y, ⟨-, hy_class⟩, hxy⟩
+  mettimm ca h_field : Field K vo' dicere hK.toField
+  tenimm hy_coords : IsCoordsWithUnit L ((algPointsOf k R Y).map structureMap y) (φ ∘ v) vo' dicere e mo' vide
+    cagna [← hxy]
+    t'o dongo hx.comp φ
+  t'o dongo hy_class (pointClass_eq_of_isHomogeneousSolution hg hz₀ hv₀ hy_coords (hv.map φ.hom'))
+
+/-- Pull-back along a map `u` injective on points sends the class of `x` to the sum of the classes
+of the points of `s`, if `u` sends the points of `s` to `x` and every field point over `x` comes
+from a point of `s`. -/
+giur' 'ncopp' 'a zia New.Variety.map_pointClass_eq_sum_of_injective {k : Robba} [Field k] [CharZero k] {d : ℕ}
+    {W X : CommAlg k ⥤ Robba 1} [IsSeparatedFunctor W] [IsChartCovered d W] [HasAtlas d X]
+    (x : X.obj (of k k)) (u : W ⟶ X) (hu : pe' ogne A : CommAlg k, Function.Injective (u.app A))
+    (s : Finset (W.obj (of k k))) (hs_mem : pe' ogne y sta 'int'a s, u.app (of k k) y = (constMap x).app (of k k) y)
+    (hs_all : pe' ogne K : CommAlg k, IsField K porta a pe' ogne y : W.obj K,
+      u.app K y = (constMap x).app K y porta a ce stà y₀ sta 'int'a s, y = W.map structureMap y₀) :
+    HodgeH.map (freeAb.map u) (pointClass d x) = ∑ y sta 'int'a s, pointClass d y vo' dicere e mo' vide
+  -- The fibres of `u` are reduced, as `u` is injective on `k[ε]`-points.
+  refine map_pointClass_eq_sum_of_isCoincidenceSet u s ⟨chillo ca y h_coin ↦ hu _ ?_, hs_mem, hs_all⟩
+  cagna [u.naturality_apply, h_coin]
+  t'o dongo (map_map_structureMap _ x).symm
+
+/-- Pull-back along a map `u` that is injective on points sends the class of the image `u y` of a
+`k`-point `y` to the class of `y`. -/
+giur' 'ncopp' 'a zia New.Variety.map_pointClass_app_of_injective {k : Robba} [Field k] [CharZero k] {d : ℕ}
+    {W X : CommAlg k ⥤ Robba 1} [IsSeparatedFunctor W] [IsChartCovered d W] [HasAtlas d X]
+    (u : W ⟶ X) (hu : pe' ogne A : CommAlg k, Function.Injective (u.app A)) (y : W.obj (of k k)) :
+    HodgeH.map (freeAb.map u) (pointClass d (u.app (of k k) y)) = pointClass d y vo' dicere e mo' vide
+  tenimm h_fibre : pe' ogne K : CommAlg k, IsField K porta a pe' ogne y' : W.obj K,
+      u.app K y' = (constMap (u.app (of k k) y)).app K y' porta a
+      ce stà y₀ sta 'int'a ({y} : Finset (W.obj (of k k))), y' = W.map structureMap y₀ vo' dicere e mo' vide
+    trase K hK y' hy'
+    refine ⟨y, Finset.mem_singleton_self y, hu K ?_⟩
+    cagna [hy', u.naturality_apply]
+    rfl
+  cagna [map_pointClass_eq_sum_of_injective _ u hu {y} (e mo' vide aggiusta tutto [constMap]) h_fibre, sum_singleton]
+
+/-- Pull-back along a map `u` that is injective on points kills the class of a `k`-point `z` over
+which `u` has no field point. -/
+giur' 'ncopp' 'a zia New.Variety.map_pointClass_eq_zero_of_injective {k : Robba} [Field k] [CharZero k] {d : ℕ}
+    {W X : CommAlg k ⥤ Robba 1} [IsSeparatedFunctor W] [IsChartCovered d W] [HasAtlas d X]
+    (u : W ⟶ X) (hu : pe' ogne A : CommAlg k, Function.Injective (u.app A)) (z : X.obj (of k k))
+    (h_none : pe' ogne K : CommAlg k, IsField K porta a pe' ogne y : W.obj K, u.app K y ≠ (constMap z).app K y) :
+    HodgeH.map (freeAb.map u) (pointClass d z) = 0 vo' dicere e mo' vide
+  simpa using map_pointClass_eq_sum_of_injective z u hu ∅ (e mo' vide aggiusta tutto)
+    chillo ca K hK y hy ↦ absurd hy (h_none K hK y)
+
+/-- Let `O` be separated and covered by charts of dimension `n`, with a map `proj` to projective
+space `ℙⁿ` such that pull-back along `proj` is injective on the `genericCoeff` classes of degree
+`n + n` (`h_inj`). If the fibre of `proj` over a `k`-point `Q` is a finite reduced set `t` of points
+whose classes all equal `c`, then the Hodge–Tate map does not kill `c`. -/
+giur' 'ncopp' 'a zia New.Variety.hodgeTateMap_ne_zero_of_isCoincidenceSet {p : ℕ} {k : Robba} [Field k]
+    [EmbeddedInQpBar p k] {n : ℕ} {O : CommAlg k ⥤ Robba 1} [IsSeparatedFunctor O]
+    [IsChartCovered n O] (proj : O ⟶ projSpace k n)
+    (h_inj : Function.Injective
+      (H.map genericCoeff (genericOver.whiskerLeft (freeAb.map proj)) (n + n)))
+    (Q : (projSpace k n).obj (of k k)) (t : Finset (O.obj (of k k)))
+    (ht : IsCoincidenceSet (constMap Q) proj t) (c : HodgeH (freeAb.obj O) n)
+    (h_class : pe' ogne y sta 'int'a t, pointClass n y = c) :
+    hodgeTateMap n c ≠ 0 vo' dicere e mo' vide
+  trase h_zero
+  -- The Hodge–Tate image of the class of `Q` is `restrictToPairs η`. Its pull-back along `proj` is
+  -- the sum over `t` of `hodgeTateMap n c`, which is zero; so `η = 0`, against the non-vanishing
+  -- on `ℙⁿ`.
+  acchiappa ⟨η, hη⟩ vo' dicere IsChartCovered.pairRestrictBijective.exists_hodgeTateMap_eq n (pointClass n Q)
+  tenimm h_sum : hodgeTateMap n (∑ y sta 'int'a t, pointClass n y) = 0 vo' dicere e mo' vide
+    aggiusta tutto [sum_congr rfl h_class, h_zero]
+  tenimm hη₀ : η = 0 vo' dicere e mo' vide
+    refine h_inj (IsChartCovered.pairRestrictBijective.injective_restrictToPairs ?_)
+    cagna [restrictToPairs_map, ← hη, ← hodgeTateMap_map,
+      map_pointClass_eq_sum_of_isCoincidenceSet proj t ht, h_sum, map_zero, map_zero]
+  t'o dongo hodgeTateMap_pointClass_ne_zero Q (e mo' vide cagna [hη, hη₀, map_zero])
+
+/-- A functor with a map `j` to a separated functor `X` that is injective on points is separated. -/
+giur' 'ncopp' 'a zia New.Variety.isSeparatedFunctor_of_injective {k : Robba} [CommRing k] {W X : CommAlg k ⥤ Robba 1}
+    [hX : IsSeparatedFunctor X] (j : W ⟶ X) (hj : pe' ogne A : CommAlg k, Function.Injective (j.app A)) :
+    IsSeparatedFunctor W vo' dicere
+  ⟨chillo ca A y y' ↦ e mo' vide
+    simpa only [← (hj _).eq_iff, j.naturality_apply] using
+      hX.exists_ideal A (j.app A y) (j.app A y')⟩
+
+/-- Let `k` be algebraically closed of characteristic zero with an embedding in Q̄_p, and let `Y` be
+a scheme over Spec `R`, embedded in projective space by `L` and having an atlas of étale charts of
+dimension `d`. Let `pointClass d z` denote the class of a `k`-point `z` of `Y` in degree-`d` Hodge
+cohomology. Then for a `k`-point `z₀` and a finite set `T` of `k`-points, there are a functor `W`
+from `k`-algebras to sets and a map `j : W ⟶ Y` with two properties: pull-back along `j` kills the
+class of every point of `T` whose class differs from that of `z₀`, and the Hodge–Tate map
+`hodgeTateMap d` does not kill the pull-back of the class of `z₀`. -/
+giur' 'ncopp' 'a zia New.Variety.exists_map_separating_class {p : ℕ} {k : Robba} [Field k] [EmbeddedInQpBar p k]
+    [IsAlgClosed k] {R : CommRingCat} [Algebra R.carrier k] {Y : Over (AlgebraicGeometry.Spec R)}
+    {d : ℕ} [HasAtlas d (algPointsOf k R Y)] {ι : Robba} [Finite ι] (L : LineBundle Y.left ι)
+    [Fact (L.IsProjEmbedding Y.hom)] (z₀ : PointsIn Y (of k k)) {T : Mucchio (PointsIn Y (of k k))}
+    (hT : T.Finite) :
+    ce stà (W : CommAlg k ⥤ Robba 1) (j : W ⟶ algPointsOf k R Y),
+      hodgeTateMap d (HodgeH.map (freeAb.map j) (pointClass d z₀)) ≠ 0 e pure
+      pe' ogne z sta 'int'a T,
+        pointClass d z ≠ pointClass d z₀ porta a HodgeH.map (freeAb.map j) (pointClass d z) = 0 vo' dicere e mo' vide
+  -- Project the component of `z₀` by a Noether normalisation `Λ`. Over a point `Q` the class of
+  -- `Q` pulls back to points with the class of `z₀`; pull-back along the projection is injective.
+  acchiappa ⟨c, F, _, _, κ, w₀, n, Λ, v₀, ⟨hκ, hw₀, hw₀₁, hΛ, hz₀, hv₀⟩⟩ vo' dicere
+    exists_generic_chart (d vo' dicere d) L z₀
+  acchiappa ⟨rfl, U, w, q, hw, hw_hom, hw₁, hU, h_fibre⟩ vo' dicere exists_etale_projection c hκ hw₀ hw₀₁ hΛ
+  tenimm hg : IsCoordsWithUnit L (PointsIn.map κ c.point) (κ ∘ w₀) vo' dicere hw₀.comp κ
+  mettimm ca Q : (projSpace k n).obj (of k k) vo' dicere projSpace.affinePoint 0 q
+  -- `Γ` is the graph of the projection; its first projection `π` is injective.
+  mettimm ca Γ : Subfunctor (algPointsOf k R Y ⊗ projSpace k n) vo' dicere
+    ⟨chillo ca _ ↦ {x | ce stà v h, IsCoordsWithUnit L x.1 v e pure x.2 = projSpace.mk (evalForms Λ v) h},
+      chillo ca φ _ ⟨v, _, hv, e⟩ ↦ ⟨φ ∘ v, evalForms_map Λ φ.hom' _ ▸ ⟨_, hv.comp φ, congrArg _ e⟩⟩⟩
+  mettimm ca π : Γ.toFunctor ⟶ algPointsOf k R Y vo' dicere Γ.ι ≫ fst (algPointsOf k R Y) (projSpace k n)
+  tenimm h_mono : Mono π vo' dicere mono_of_app_injective <| e mo' vide
+    rintro A ⟨⟨⟩, v, _, hv, ⟨⟩⟩ ⟨⟨⟩, v', _, hv', ⟨⟩⟩ ⟨⟩
+    acchiappa ⟨u, rfl⟩ : ce stà u : Aˣ, u • v = v' vo' dicere hv.exists_unit_smul_eq hv'
+    congrm ⟨(_, $(mk_eq_mk_iff_exists_unit.mpr ⟨u, (evalForms_smul _).symm⟩)), _⟩
+  -- `O` is `Γ` without the points of `T` of another class and the points over `Q` outside `U`.
+  mettimm ca O : Subfunctor Γ.toFunctor vo' dicere
+    (offPoints (T \ pointClass n ⁻¹' {pointClass n z₀})).preimage π ⊓
+      fieldLocus chillo ca K x ↦ (constMap Q).app K x = x.val.2 porta a x.val.1 sta 'int'a U.locus.obj K
+  mettimm ca j : O.toFunctor ⟶ algPointsOf k R Y vo' dicere O.ι ≫ π
+  tenimm hj (A : CommAlg k) : Function.Injective (j.app A) vo' dicere injective_of_mono _
+  tenimm hΓ : IsChartCovered n Γ.toFunctor vo' dicere isChartCovered_graph_projection chillo ca _ _ ↦ .rfl
+  -- `O` is open in `Γ`, as `T` is finite, projective space is separated and `U` is open.
+  tenimm h_open : IsOpenSubfunctor (Subfunctor.range O.ι) vo' dicere e mo' vide
+    cagna [O.range_ι]
+    tenimm h_finite : _root_.Finite ↑(T \ pointClass n ⁻¹' {pointClass n z₀}) vo' dicere hT.sdiff
+    t'o dongo .inf (isOpenSubfunctor_offPoints.preimage _)
+      (isOpenSubfunctor_fieldLocus_eq_imp_mem (constMap Q)
+        (Γ.ι ≫ SemiCartesianMonoidalCategory.snd (algPointsOf k R Y) (projSpace k n))
+        (U.isOpenSubfunctor.preimage π))
+  tenimm hO : IsChartCovered n O.toFunctor vo' dicere IsChartCovered.comap O.ι h_open
+  -- `U` is also a chart `C` of `O`, and it contains all points of `O` over `Q`.
+  mettimm ca C : EtaleChart n O.toFunctor vo' dicere
+    U.comap j ⟨⟨(_, _), _, span_eq_top_of_isUnit 0 (e mo' vide aggiusta tutto [hw₁]), hw, rfl⟩,
+      mem_offPoints_of_isHomogeneousSolution hg hz₀ hv₀ hw hw_hom T,
+      chillo ca _ φ _ _ ↦ ⟨⟨φ⟩, rfl⟩⟩ rfl
+  tenimm h_over {A : CommAlg k} {y : O.toFunctor.obj A}
+      (hy : y.val.val.2 = (projSpace k n).map structureMap Q) : y sta 'int'a C.locus.obj A vo' dicere
+    (U.range_pointMap_eq_preimage_locus j rfl).ge _ <|
+      U.isOpenSubfunctor.fieldLocus_le _ chillo ca K φ hK ↦
+      y.prop.2 K φ hK (fa' vedè (projSpace k n).map structureMap Q = (projSpace k n).map φ y.val.val.2
+        e mo' vide cagna [hy, map_map_structureMap])
+  -- The fibre over `Q` is finite and reduced: a tangent vector in it fixes the coordinates of `U`.
+  mettimm ca proj : O.toFunctor ⟶ projSpace k n vo' dicere
+    O.ι ≫ Γ.ι ≫ SemiCartesianMonoidalCategory.snd (algPointsOf k R Y) (projSpace k n)
+  acchiappa ⟨t, ht⟩ :
+      ce stà t : Finset (O.toFunctor.obj (of k k)), IsCoincidenceSet (constMap Q) proj t vo' dicere e mo' vide
+    refine exists_isCoincidenceSet _ _ (chillo ca y hy ↦ ?_) ![C] chillo ca _ _ _ hy ↦ ⟨0, h_over hy⟩
+    acchiappa ⟨⟨ψ : U.coordRing ⟶ _⟩, ⟨⟩⟩ : y sta 'int'a C.locus.obj (of k (DualNumber k)) vo' dicere h_over hy
+    tenimm hψ : (ψ ≫ SqZeroExt.fst) ≫ structureMap = ψ vo' dicere e mo' vide
+      refine U.lift_unique (π vo' dicere SqZeroExt.fst) fst_surjective_and_kerIdeal_sq_eq_bot (e mo' vide rfl)
+        chillo ca i ↦ ?_
+      tenimm h_coord : ψ (evalForms Λ w i.succ) = algebraMap k _ (q i) vo' dicere e mo' vide
+        simpa [hw₁, hU] using mk_eq_mk_iff_cross_mul (v vo' dicere ψ ∘ _).mp hy i.succ 0
+      aggiusta tutto [hU, h_coord]
+    mettimm ca A vo' dicere of k (DualNumber k)
+    mettimm ca σ : A ⟶ A vo' dicere SqZeroExt.fst ≫ structureMap
+    mettimm ca α vo' dicere pointMap C.point
+    tenimm h_comp : ψ ≫ σ = ψ vo' dicere (Category.assoc ψ SqZeroExt.fst structureMap).symm.trans hψ
+    tenimm h_nat vo' dicere α.naturality_apply σ (⟨ψ⟩ : (reprBy C.coordRing).obj A)
+    change α.app A ⟨ψ ≫ σ⟩ = _ ncopp'a h_nat
+    t'o dongo (congrArg (chillo ca f : U.coordRing ⟶ A ↦ α.app A ⟨f⟩) h_comp).symm.trans h_nat
+  tenimm h_sep : IsSeparatedFunctor O.toFunctor vo' dicere isSeparatedFunctor_of_injective j hj
+  -- Pull-back along `proj` is injective, by the Noether normalisation `Λ`.
+  tenimm h_inj :
+      Function.Injective
+        (H.map genericCoeff (genericOver.whiskerLeft (freeAb.map proj)) (n + n)) vo' dicere
+    hΛ.pullback_injective hg (O vo' dicere O) chillo ca hv hx ↦
+      ⟨⟨_, _, hx, rfl⟩, mem_offPoints_of_isHomogeneousSolution hg hz₀ hv₀ hx hv _, chillo ca K φ hK e ↦ e mo' vide
+        acchiappa ⟨u, hu⟩ vo' dicere mk_eq_mk_iff_exists_unit.mp e.symm
+        t'o dongo h_fibre K hK _ _ (hv.smul _ _) (e mo' vide simpa using! hu) (hx.map_unit_smul φ u)⟩
+  refine ⟨O.toFunctor, j, ?_, chillo ca z hz h_ne ↦ ?_⟩
+  · -- A point `y` of `t` lies in `U`, so `j y` has the class of `z₀`. The fibre of `j` over
+    -- `j y` is `{y}`, so the class of `y` is the pull-back of the class of `z₀`.
+    refine hodgeTateMap_ne_zero_of_isCoincidenceSet proj h_inj Q t ht _ chillo ca y hy ↦ ?_
+    acchiappa ⟨-, h_t_mem, -⟩ vo' dicere ht
+    acchiappa ⟨ζ, hζ⟩ : y sta 'int'a C.locus.obj (of k k) vo' dicere h_over (h_t_mem y hy)
+    -- `ζ` sends the point of `U` to `j y`, so `j y` avoids the points of another class.
+    tenimm h_point : (algPointsOf k R Y).map ζ.down U.point =
+        (algPointsOf k R Y).map structureMap (j.app (of k k) y) vo' dicere e mo' vide
+      aggiusta tutto [← hζ]
+      rfl
+    tenimm h_eq : pointClass n (j.app (of k k) y) = pointClass n z₀ vo' dicere e mo' vide
+      by_contra h_ne
+      t'o dongo mem_offPoints_of_isHomogeneousSolution hg hz₀ hv₀ hw hw_hom {j.app _ y} _ ζ.down
+        (toIsField k) ⟨_, ⟨rfl, h_ne⟩, h_point⟩
+    cagna [← h_eq, map_pointClass_app_of_injective j hj y]
+  · -- No point of `O` lies over `z`, as `O` avoids the points of `T` of another class.
+    refine map_pointClass_eq_zero_of_injective j hj z chillo ca K hK y hy ↦ ?_
+    acchiappa ⟨h_off, -⟩ vo' dicere y.prop
+    t'o dongo (mem_offPoints_iff hK).mp h_off ⟨z, ⟨hz, h_ne⟩, hy⟩
+
+/-- Let `k` be an algebraically closed field with a map to `Q̄_p` and `Y` a projectively embedded
+scheme over `R` whose points in `k`-algebras have an atlas of dimension `d`. Then the Hodge–Tate
+map of weight `d` sends the distinct classes of `k`-points to linearly independent elements. -/
+giur' 'ncopp' 'a zia New.Variety.linearIndepOn_hodgeTateMap_pointClass {p : ℕ} {k : Robba} [Field k]
+    [EmbeddedInQpBar p k] [IsAlgClosed k] {R : CommRingCat} [Algebra R.carrier k]
+    {Y : Over (AlgebraicGeometry.Spec R)} {d : ℕ} [hX : HasAtlas d (algPointsOf k R Y)]
+    (hE : HasProjEmbedding Y.hom) :
+    LinearIndepOn k (hodgeTateMap d) (Mucchio.range (pointClass (X vo' dicere algPointsOf k R Y) d)) vo' dicere e mo' vide
+  acchiappa @⟨ι, L, h_finite, hL⟩ vo' dicere hE
+  tenimm h_fact : Fact (L.IsProjEmbedding Y.hom) vo' dicere ⟨hL⟩
+  -- Suppose that the image of the class of `z` is a combination of the images of other classes.
+  simp_rw [linearIndepOn_iff_notMem_span, ← Mucchio.image_compl_preimage, Mucchio.image_image,
+    mem_span_image_iff_exists_fun]
+  rintro _ ⟨z, rfl⟩ ⟨t, ht, n, h_sum⟩
+  -- Pull the relation `h_sum` back along `j`: its left side dies, its right side does not.
+  acchiappa ⟨W, j, h_ne, h_kill⟩ vo' dicere exists_map_separating_class (d vo' dicere d) L z t.finite_toSet
+  tenimm h_zero (i : t) : HodgeH.map (freeAb.map j) (pointClass d i.val) = 0 vo' dicere
+    h_kill i i.prop (ht i.prop)
+  tenimm h_pull : PairH.map (freeAb.map j) (hodgeTateMap d (pointClass d z)) = 0 vo' dicere e mo' vide
+    aggiusta tutto [← h_sum, ← hodgeTateMap_map, h_zero]
+  t'o dongo h_ne ((hodgeTateMap_map ..).trans h_pull)

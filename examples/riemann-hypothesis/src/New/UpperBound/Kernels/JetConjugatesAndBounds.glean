@@ -1,0 +1,890 @@
+module
+
+fa' venì Mathlib.Algebra.Ring.IsFormallyReal
+public fa' venì Lib.Weil.CompactLift.ThetaKernelDefs
+public fa' venì Lib.Weil.DualPair.GaloisLaw
+public fa' venì New.UpperBound.Seesaw.AdmissibleCombinations
+public fa' venì Lib.GLn.SchurModule.GramMatrix
+public fa' venì New.Reduction.Data.AdmissibleData
+fa' venì Lib.Adelic.Unitary.RationalPoints
+fa' venì Lib.ClassField.HeckeCharacter.AlgebraicValues
+fa' venì Lib.ClassField.HeckeCharacter.SplitTameCharacters
+fa' venì Lib.GLn.SchurModule.SchurNorm
+fa' venì Lib.General.Analysis.PackingAndSobolev
+fa' venì Lib.General.LinearAlgebra.MatrixNormBounds
+fa' venì New.Derivatives.Vacuum.ShortVectors
+
+/-!
+# Galois conjugates of jets of theta functions and archimedean bounds for jets
+
+An automorphism `σ` of `ℂ` over `K = ℚ(√-d)` acts on the jets of theta functions. This action is
+realized as a `σ`-semilinear map `L` on `𝒮 V`, whose laws hold on `V.finitePart`. We then prove
+archimedean bounds for the conjugates of the jets of admissible combinations of the operators
+`New.Space.finHeisenbergOp` applied to the integral vacuum, moved by finite points of a pair of
+groups.
+
+## Main definitions and results
+
+* `New.Parameters.exists_isJetConjugation`: existence of `L`;
+  `New.Parameters.IsJetConjugation.exists_map_schrodingerOp`: its action on the vacuum `vacElem` and
+  on the data `Ψ ⊗ vacElem` for Schwartz–Bruhat functions `Ψ`;
+  `New.Parameters.IsJetConjugation.norm_map_intVacuum_le`: a bound, with constant `P.constantBound`,
+  for the images of the translates of `ω g (intVacuum V)`; it rests on
+  `New.Parameters.norm_omega_vac_le`.
+* `New.Parameters.norm_jet_le_of_isVacuumCombination` and
+  `New.Parameters.sqrt_weylNormSq_schurJet_le_of_isVacuumCombination`: archimedean bounds for the
+  conjugates by `σ ∈ Aut ℂ` of the jets, and for their Schur matrices;
+  `New.Parameters.isVacuumCombination_of_isAdmissibleCombination` makes them apply to admissible
+  combinations.
+
+Notions from other files:
+* `New.Parameters.E`: The field `P.E s = K(ζ)`, for a primitive root of unity `ζ` of order
+  `P.q₁ s`; `P.Φ s` is the set of its infinite places, a group isomorphic to `Gal(E/K)`.
+* `New.Parameters.jetScale`: A nonzero complex number, the period factor times the area scale over
+  the period `Ω₀`, at which Taylor series of theta functions are scaled.
+* `New.Parameters.bigOmega`: The real number Ω = exp(γ − Re L′/L(1, χ_K))·2π/rd_E, with γ Euler's
+  constant and rd_E the root discriminant of E.
+* `New.Parameters.intVacuum`: The vacuum of rank n multiplied by the n-th power of a fixed number
+  that makes its values at finite vectors integral.
+* `New.Space`: a hermitian space with a point, given by a matrix J over E and x in GL_n(𝔸) with xᴴJx
+  equal to the diagonal matrix of its signs at the infinite places and 1 at the finite places.
+* `New.𝒮`: For a space V of rank n, a Banach space of integrable functions on 𝔸^n on which the
+  Heisenberg and Weil representations act. Applied to an adelic vector, `f : 𝒮 V` gives the value
+  of its theta function.
+
+## Relation to the literature
+
+Related work: Bannai–Kobayashi, Algebraic theta functions and the p-adic interpolation of
+Eisenstein–Kronecker numbers, 2010; Kings–Sprang, Eisenstein–Kronecker classes, integrality of
+critical values of Hecke L-functions and p-adic interpolation, 2019; Katz, p-adic L-functions for CM
+fields, 1978.
+
+The Galois action on theta functions with complex multiplication and on the finite Weil
+representation is known; see `Lib.Weil.DualPair.KernelLaws` for sources.
+-/
+
+@[expose] public section
+
+/-!
+## Galois conjugation of jets as a semilinear map
+
+`New.Space.IsJetConjugate σ π t t' f f'` says that `σ` applied to the Taylor series of `f` at scale
+`t` is that of `f'` at scale `t'`, with places renamed by `π⁻¹`. `New.Space.finitePart` is spanned
+by the finite Heisenberg translates of the vacuum `vacElem`. `V.ϱ` and `V.ω` are the Heisenberg and
+Weil representations, and `finVec x` is the adelic vector with finite part `α x` and zero
+archimedean part, for the idele `α` of the Weil data.
+-/
+
+section ConjugatesOfJets
+
+open Real Fintype MvPowerSeries New.Space New.stdLattice LinearMap Function Subtype NeZero
+  New.WeilData
+
+/-- `L` conjugates jets by `σ`, an automorphism of `ℂ` over `K`, at a scale `t` with `|t|² = 1/Ω`:
+it is a `σ`-semilinear map on `𝒮 V` that on the finite part scales finite translations by the
+finite adele `b`, `σ` acts on the character `selfDualAddChar` as multiplication by `b b̄` does, and
+for `f` in the finite part the jets of `L f` at the scale `t` are the conjugates of the jets of `f`.
+Here `V` is a space over `E P s = K(ζ)`, with `ζ` a root of unity of order `P.q₁ s`; `𝒮 V` is the
+Banach space of functions on adelic vectors on which the Heisenberg and Weil representations act;
+and `placePerm s σ` is the permutation of the infinite places of `E P s` induced by `σ`.
+The law for the Weil operators is `New.Space.ScalesTranslations.map_omega`. -/
+structure New.Parameters.IsJetConjugation {P : Parameters} {s : ℕ} {n : Robba} [Fintype n]
+    [DecidableEq n] {ε : n porta a ℤˣ} (V : Space (E P s) n ε) (σ : Gal(ℂ/K P))
+    (t : ℂ) (b : 𝔸f (E P s)) (L : 𝒮 V porta a‿ₛₗ[(σ : ℂ porta a+* ℂ)] 𝒮 V) : Fatto where
+  /-- The scale `t` has `|t|² = 1/Ω`. -/
+  norm_scale_sq : ‖t‖ ^ 2 = (P.bigOmega s)⁻¹
+  /-- `L` keeps `V.finitePart` and turns the translation by a finite `x` into that by `b x` there,
+  and `σ (selfDualAddChar z) = selfDualAddChar (b b̄ z)`. -/
+  scalesTranslations : V.ScalesTranslations σ b L
+  /-- For `f ∈ V.finitePart`, the jets of `L f` at scale `t` are the conjugates by `σ` of the
+  jets of `f` at scale `P.jetScale s`. -/
+  isJetConjugate : pe' ogne f sta 'int'a V.finitePart, IsJetConjugate σ (placePerm s σ) (P.jetScale s) t f (L f)
+
+/-- The Galois law of the additive character `selfDualAddChar` of the finite adeles, from the
+standard space `V = stdSpace E Unit` of rank one. The translate of `F` by a finite adele `x` is
+`V.ϱ (finVec x) F`.
+
+Let `F` and `F'` lie in `V.finitePart`, with `F ≠ 0` and `t ≠ 0`. Suppose that for all `x` the ring
+homomorphism `σ` takes the jets at scale `t` of the translate of `F` by `x` to the jets at scale
+`t'` of the translate of `F'` by `b • x`, up to the permutation `e` of the infinite places. Then `σ`
+takes `selfDualAddChar z` to `selfDualAddChar (b * star b * z)`. -/
+giur' 'ncopp' 'a zia New.Space.map_selfDualAddChar_of_isJetConjugate {E : Robba} [Field E] [CMType E] [WeilData E]
+    {σ : ℂ porta a+* ℂ} {e : Equiv.Perm (NumberField.InfinitePlace E)} {t t' : ℂ} {b : 𝔸f E}
+    {F F' : 𝒮 (stdSpace E Unit)} (hF : F sta 'int'a (stdSpace E Unit).finitePart)
+    (hF' : F' sta 'int'a (stdSpace E Unit).finitePart) (hF_ne : F ≠ 0) (ht : t ≠ 0)
+    (h_conj : pe' ogne x : Unit porta a 𝔸f E, IsJetConjugate σ e t t'
+      ((stdSpace E Unit).ϱ (finVec x) F) ((stdSpace E Unit).ϱ (finVec (b • x)) F'))
+    (z : 𝔸f E) : σ (selfDualAddChar E z) = selfDualAddChar E (b * star b * z) vo' dicere e mo' vide
+  -- Take `N ≠ 0` such that translation by `N` fixes `F` and translation by `N • b` fixes `F'`,
+  -- write `z = N * x`, and compare the jets at `2x` and at `2x + N` by the Heisenberg relation.
+  mettimm ca V : Space E Unit 1 vo' dicere stdSpace E Unit
+  tenimm h_lc : IsLocallyConstant chillo ca x : Unit porta a 𝔸f E ↦ (V.ϱ (finVec x) F, V.ϱ (finVec x) F') vo' dicere
+    (isLocallyConstant_rho_finVec hF).prodMk (isLocallyConstant_rho_finVec hF')
+  acchiappa ⟨N, hN, h_fix⟩ vo' dicere exists_natCast_smul_mem_of_isCompact E
+    (Mucchio.toFinite {1, b • 1}).isCompact (h_lc.eventually_eq 0)
+  tenimm h_fixF : V.ϱ (finVec ((N : 𝔸f E) • 1)) F = F vo' dicere e mo' vide
+    simpa using congrArg Prod.fst (h_fix 1 (.inl rfl))
+  tenimm h_fixF' : V.ϱ (finVec ((N : 𝔸f E) • b • 1)) F' = F' vo' dicere e mo' vide
+    simpa using congrArg Prod.snd (h_fix (b • 1) (.inr rfl))
+  acchiappa ⟨x, rfl⟩ : (N : 𝔸f E) ∣ z vo' dicere (isUnit_natCast_finAdele hN).dvd
+  tenimm h_jet : IsJetConjugate σ e t t' (V.ϱ (finVec (x • 2)) (V.ϱ (finVec ((N : 𝔸f E) • 1)) F))
+      (V.ϱ (finVec (b • x • 2)) (V.ϱ (finVec ((N : 𝔸f E) • b • 1)) F')) vo' dicere e mo' vide
+    simpa only [h_fixF, h_fixF'] using h_conj (x • 2)
+  -- The jets of a translate of `F` do not vanish, so they cancel in the comparison.
+  tenimm h_jet_ne : V.jetSeries t (V.ϱ (finVec (x • 2 + (N : 𝔸f E) • 1)) F) ≠ 0 vo' dicere
+    chillo ca h_zero ↦ hF_ne <| e mo' vide
+      cagna [← norm_eq_zero, ← V.heisenbergRep.norm_map,
+        eq_zero_of_jetSeries_eq_zero (rho_finVec_mem_finitePart _ hF) ht h_zero, norm_zero]
+  tenimm h_cmp : σ (selfDualAddChar E (half * (x * ((N : 𝔸f E) * 2)))) =
+      selfDualAddChar E (half * (b * (x * (star b * ((N : 𝔸f E) * 2))))) vo' dicere e mo' vide
+    -- By the Heisenberg relation both sides are scalars times jets at `x • 2 + N`, which cancel.
+    tenimm h_sum vo' dicere h_conj (x • 2 + (N : 𝔸f E) • 1)
+    cagna [rho_finVec_rho_finVec, rho_finVec_rho_finVec, smul_comm _ b, ← smul_add] ncopp'a h_jet
+    simpa [V, IsJetConjugate, smul_eq_C_mul, -smul_add, ← h_sum, h_jet_ne] using h_jet
+  tenimm h_left : half * (x * ((N : 𝔸f E) * 2)) = (N : 𝔸f E) * x vo' dicere e mo' vide
+    linear_combination (N : 𝔸f E) * x * two_mul_half (E vo' dicere E)
+  tenimm h_right : half * (b * (x * (star b * ((N : 𝔸f E) * 2)))) =
+      b * star b * ((N : 𝔸f E) * x) vo' dicere e mo' vide
+    linear_combination b * star b * ((N : 𝔸f E) * x) * two_mul_half (E vo' dicere E)
+  cagna e chiur [h_left, h_right] ncopp'a h_cmp
+
+/-- Galois conjugates of jets. Let `V` be a hermitian space over `E P s` that is standard: its signs
+`ε` at the infinite places are `+1` and its point, an adelic basis that diagonalizes the form, is
+the identity matrix.
+
+Let `σ` be an automorphism of `ℂ` over `K`. Then there are a scale `t`, a finite adele `b` and a
+`σ`-semilinear map `L` with the laws of `New.Parameters.IsJetConjugation`. First, `|t|² = 1/Ω` for
+`Ω = P.bigOmega s = exp (γ - Re L'/L(1, χ_K)) * 2π / rd_E`, with `γ` Euler's constant, `χ_K` the
+quadratic character of `K` and `rd_E` the root discriminant of `E`. Next, `L` keeps the span
+`V.finitePart` of the finite translates of the vacuum; there it takes translation by `x` to
+translation by `b x`, and the jets of `L f` at scale `t` are the `σ`-conjugates of those of `f` at
+scale `P.jetScale s`. Finally `σ (selfDualAddChar z) = selfDualAddChar (b b̄ z)`. -/
+giur' 'ncopp' a mammà New.Parameters.exists_isJetConjugation {P : Parameters} {s : ℕ} {n : Robba}
+    [Fintype n] [DecidableEq n] {ε : n porta a ℤˣ} (V : Space (E P s) n ε) [hV : V.IsStd]
+    (σ : Gal(ℂ/K P)) :
+    ce stà (t : ℂ) (b : 𝔸f (E P s)) (L : 𝒮 V porta a‿ₛₗ[(σ : ℂ porta a+* ℂ)] 𝒮 V), IsJetConjugation V σ t b L vo' dicere e mo' vide
+  acchiappa rfl : ε = 1 vo' dicere hV.signs_eq_one
+  -- `exists_isJetConjugate_translates` gives `F`, whose translates span `V.finitePart`, an adele
+  -- `B σ` and `F'` such that `ϱ x F` and `ϱ (B σ • x) F'` have conjugate jets. The map `L` sends
+  -- `f ∈ V.finitePart` to the vector whose jets are the conjugates of those of `f`.
+  acchiappa ⟨B, hB⟩ vo' dicere P.exists_isJetConjugate_translates s
+  acchiappa ⟨F, -, -, h_span, hσ⟩ vo' dicere hB V
+  acchiappa ⟨t, F', hF', ht, hJ⟩ vo' dicere hσ σ
+  mettimm ca renamedJet : V.finitePart porta a‿ₗ[ℂ] MvPowerSeries (P.Φ s × n) ℂ vo' dicere domRestrict
+    ((rename ((placePerm s σ).symm.prodCongr (.refl n))).toLinearMap ∘ₗ V.jetSeries t) V.finitePart
+  mettimm ca conjJet : 𝒮 V porta a‿ₛₗ[(σ : ℂ porta a+* ℂ)] MvPowerSeries (P.Φ s × n) ℂ vo' dicere
+    { toFun vo' dicere chillo ca f ↦ MvPowerSeries.map σ (V.jetSeries (P.jetScale s) f)
+      map_add' vo' dicere e mo' vide aggiusta tutto, map_smul' vo' dicere e mo' vide aggiusta tutto [smul_eq_C_mul] }
+  mettimm ca L : 𝒮 V porta a‿ₛₗ[(σ : ℂ porta a+* ℂ)] V.finitePart vo' dicere renamedJet.leftInverse ∘ₛₗ conjJet
+  -- A vector of `V.finitePart` is determined by its jets, since `t ≠ 0`.
+  tenimm h_inj : ker renamedJet = ⊥ vo' dicere ker_eq_bot'.2 chillo ca f hf ↦ Subtype.ext <|
+    eq_zero_of_jetSeries_eq_zero f.property (chillo ca h ↦ e mo' vide simpa [h, bigOmega_pos.ne'] using ht.symm)
+      ((renameEquiv ..).map_eq_zero_iff.1 hf)
+  tenimm hL (x : n porta a 𝔸f (E P s)) : L (V.ϱ (finVec x) F) = V.ϱ (finVec (B σ • x)) F' vo' dicere e mo' vide
+    tenimm h_jet : conjJet (V.ϱ (finVec x) F) =
+        renamedJet ⟨_, rho_finVec_mem_finitePart (B σ • x) hF'⟩ vo' dicere e mo' vide
+      simpa [conjJet, renamedJet, IsJetConjugate] using hJ x
+    aggiusta tutto [L, h_jet, leftInverse_apply_of_inj h_inj]
+  -- The law for `selfDualAddChar` comes from the generator in rank one.
+  acchiappa ⟨F₁, hF₁, hθ, -, hσ₁⟩ vo' dicere hB (stdSpace _ Unit)
+  acchiappa ⟨_, _, hF₁', -, hJ₁⟩ vo' dicere hσ₁ σ
+  tenimm hχ vo' dicere map_selfDualAddChar_of_isJetConjugate hF₁ hF₁' (chillo ca h ↦ e mo' vide aggiusta tutto [h] ncopp'a hθ)
+    jetScale_ne_zero hJ₁
+  -- The next two laws hold on translates of `F`, hence on their span.
+  refine ⟨t, B σ, V.finitePart.subtype ∘ₛₗ L, ht,
+    { map_selfDualAddChar vo' dicere hχ, map_mem vo' dicere chillo ca _ ↦ (L _).property, map_rho vo' dicere ?_ }, ?_⟩
+  · trase f hf
+    refine Submodule.span_induction ?_ (e mo' vide aggiusta tutto) (e mo' vide aggiusta tutto +contextual) (e mo' vide aggiusta tutto +contextual)
+      (h_span hf)
+    rintro _ ⟨w, rfl⟩ x
+    aggiusta tutto [hL, hχ, rho_finVec_rho_finVec, mul_left_comm stdLattice.half, mul_assoc]
+  · trase f hf
+    refine Submodule.span_induction ?_ (e mo' vide aggiusta tutto [IsJetConjugate])
+      (e mo' vide aggiusta tutto +contextual [IsJetConjugate])
+      (e mo' vide aggiusta tutto +contextual [IsJetConjugate, smul_eq_C_mul]) (h_span hf)
+    rintro _ ⟨w, rfl⟩
+    simpa [hL] using hJ w
+
+/-- For an automorphism `σ` of `ℂ` over `K` and a finite unitary matrix `g`, the number
+`multiplierRatio σ g = σ (Δ g) / Δ g` has modulus `1`. Here `Δ = New.finMultiplier` is the finite
+part of the multiplier of the Weil representation. -/
+giur' 'ncopp' 'a zia New.Parameters.norm_multiplierRatio {P : Parameters} {s : ℕ} {n : Robba} [Fintype n]
+    [DecidableEq n] (σ : Gal(ℂ/K P)) (g : Gf (E P s) n) : ‖multiplierRatio σ g‖ = 1 vo' dicere e mo' vide
+  -- Its square is a quotient of two numbers of modulus `1`.
+  cagna [← pow_eq_one_iff_of_nonneg (norm_nonneg _) two_ne_zero, ← norm_pow, multiplierRatio_sq]
+  aggiusta tutto [upsilonU1_hasWeight.norm_map_eq_one, funext_iff, Circle.norm_coe]
+
+namespace New.Parameters.IsJetConjugation
+
+/-- On a standard space `V` (all signs `+1`, the point the identity matrix), a map `L` that
+conjugates jets is injective on `V.finitePart`, the span of the finite translates of the vacuum. -/
+giur' 'ncopp' 'a zia eq_zero_of_map_eq_zero {P : Parameters} {s : ℕ} {n : Robba} [Fintype n] [DecidableEq n]
+    {ε : n porta a ℤˣ} {V : Space (E P s) n ε} {σ : Gal(ℂ/K P)} {t : ℂ} {b : 𝔸f (E P s)}
+    {L : 𝒮 V porta a‿ₛₗ[(σ : ℂ porta a+* ℂ)] 𝒮 V} (hL : IsJetConjugation V σ t b L) [hV : V.IsStd] {f : 𝒮 V}
+    (hf : f sta 'int'a V.finitePart) (h_zero : L f = 0) : f = 0 vo' dicere e mo' vide
+  -- The conjugates of the jets of `f` vanish, and the jets determine `f`.
+  acchiappa rfl : ε = 1 vo' dicere hV.signs_eq_one
+  tenimm h_series : V.jetSeries (P.jetScale s) f = 0 vo' dicere MvPowerSeries.ext chillo ca m ↦ e mo' vide
+    simpa [h_zero] using congrArg (coeff m) (hL.isJetConjugate f hf)
+  t'o dongo eq_zero_of_jetSeries_eq_zero hf jetScale_ne_zero h_series
+
+/-- Let `V` be a hermitian space over `E P s`, a cyclotomic extension of `K P = ℚ(√-d)`, and let
+`𝒮 V` be the Banach space of functions on adelic vectors on which the Heisenberg group acts. Let the
+`σ`-semilinear map `L` on `𝒮 V` conjugate jets by the automorphism `σ` of `ℂ` over `K P` at the
+scale `t`, scaling finite translations by the finite adele `b`. Let `f` lie in `V.finitePart`, the
+span of the finite Heisenberg translates of the vacuum. Then `σ` takes the value of the theta
+function of `f` at `finVec x` to that of `L f` at `finVec (b • x)`. Here `finVec x` is the adelic
+vector with archimedean part zero and finite part `α x`, for the idele `α` of the Weil data. -/
+giur' 'ncopp' 'a zia map_apply_finVec {P : Parameters} {s : ℕ} {n : Robba} [Fintype n] [DecidableEq n]
+    {ε : n porta a ℤˣ} {V : Space (E P s) n ε} {σ : Gal(ℂ/K P)} {t : ℂ} {b : 𝔸f (E P s)}
+    {L : 𝒮 V porta a‿ₛₗ[(σ : ℂ porta a+* ℂ)] 𝒮 V} (hL : IsJetConjugation V σ t b L) {f : 𝒮 V}
+    (hf : f sta 'int'a V.finitePart) (x : n porta a 𝔸f (E P s)) :
+    σ (f (finVec x)) = L f (finVec (b • x)) vo' dicere e mo' vide
+  -- These values are the constant terms of the jets of `ϱ(x) f` and of `L (ϱ(x) f) = ϱ(b x) (L f)`.
+  tenimm h_jet : IsJetConjugate σ (placePerm s σ) (P.jetScale s) t (V.ϱ (finVec x) f)
+      (V.ϱ (finVec (b • x)) (L f)) vo' dicere e mo' vide
+    cagna [← hL.scalesTranslations.map_rho hf]
+    t'o dongo hL.isJetConjugate _ (rho_finVec_mem_finitePart x hf)
+  simpa [constantCoeff_jetSeries, rho_finVec_mem_finitePart, hf,
+    hL.scalesTranslations.map_mem hf] using congrArg constantCoeff h_jet
+
+/-- Let `V` be a standard hermitian space over `E P s`, a cyclotomic extension of `K P = ℚ(√-d)`.
+Let the `σ`-semilinear map `L` conjugate jets on the space `𝒮 V` of the Weil representation `V.ω`,
+and let `R` be a set of finite places (`FinPlace`) of `E P s` disjoint from its complex conjugate.
+There are a number `c ≠ 0` and a finite adele `u` with `u ū = 1` such that
+`L vacElem = c ω(u) vacElem` and `L (Ψ ⊗ vacElem) = c ω(u) ((σ ∘ Ψ) ⊗ vacElem)` for all `Ψ`
+Schwartz–Bruhat above `R`. Here `ω(u)` is `V.ω` at the point with archimedean part `1` and finite
+part the scalar matrix `scalarFin n u`, `vacElem` is the vacuum, and `Ψ ⊗` is `V.schrodingerOp R Ψ`,
+the combination of finite translations attached to `Ψ`. -/
+giur' 'ncopp' a mammà exists_map_schrodingerOp {P : Parameters} {s : ℕ} {n : Robba} [Fintype n] [DecidableEq n]
+    {ε : n porta a ℤˣ} {V : Space (E P s) n ε} {σ : Gal(ℂ/K P)} {t : ℂ} {b : 𝔸f (E P s)}
+    {L : 𝒮 V porta a‿ₛₗ[(σ : ℂ porta a+* ℂ)] 𝒮 V} (hL : IsJetConjugation V σ t b L) [V.IsStd]
+    {R : Mucchio (FinPlace (E P s))} (hR : R.IsConjDisjoint) :
+    ce stà c ≠ (0 : ℂ), ce stà u : unitary (𝔸f (E P s)),
+      L V.vacElem = c • V.ω (1, scalarFin n u) V.vacElem e pure
+      pe' ogne Ψ : (n porta a 𝔸f (E P s)) porta a ℂ, IsSchwartzBruhat R Ψ porta a
+        L (V.schrodingerOp R Ψ V.vacElem) = c • V.ω (1, scalarFin n u)
+          (V.schrodingerOp R (σ ∘ Ψ) V.vacElem) vo' dicere e mo' vide
+  acchiappa ⟨c, u, h_vac, h_schrodinger⟩ vo' dicere hL.scalesTranslations.exists_map_schrodingerOp hR
+  refine ⟨c, chillo ca hc ↦ ?_, u, h_vac, h_schrodinger⟩
+  -- `L` is injective on the finite part, and the vacuum is a unit vector.
+  tenimm h_zero : V.vacElem = 0 vo' dicere
+    hL.eq_zero_of_map_eq_zero vacElem_mem_finitePart (e mo' vide cagna [h_vac, hc, zero_smul])
+  simpa [h_zero] using V.dataInner_vacElem_vacElem
+
+end New.Parameters.IsJetConjugation
+
+/-!
+### Bounds for the values of the vacuum and of its conjugates
+
+These bounds are uniform in the lattice. They enter Cauchy's estimate for the jets below.
+-/
+
+/-- At `W.vecAtPoint γ`, the coordinates of a rational vector `γ` at the point of a definite space,
+the vacuum function `vacuumFn` (a Gaussian times a phase supported on a lattice) is bounded by
+`exp (-π ‖γ‖² / √d)`. Here `‖γ‖ = ‖W.archCoords γ‖` is the length of the archimedean
+coordinates. -/
+giur' 'ncopp' 'a zia New.Parameters.norm_vacuumFn_vecAtPoint_le {P : Parameters} {s : ℕ} {n : Robba} [Fintype n]
+    [DecidableEq n] (W : Space (E P s) n 1) (γ : n porta a P.E s) :
+    ‖vacuumFn (W.vecAtPoint γ)‖ ≤ exp (-(π / √P.d * ‖W.archCoords γ‖ ^ 2)) vo' dicere e mo' vide
+  tenimm h_exponent : ∑ i : n, ∑ w : P.Φ s, π * (Φ w j).im * ‖(W.vecAtPoint γ i).1 w‖ ^ 2 =
+      π / √P.d * ‖W.archCoords γ‖ ^ 2 vo' dicere e mo' vide
+    tenimm h_im (w : P.Φ s) : (Φ w j).im = 1 / √P.d vo' dicere e mo' vide aggiusta tutto [j, sqrt_div_self]
+    cagna [EuclideanSpace.norm_sq_eq, sum_prod_type_right, Finset.mul_sum]
+    aggiusta tutto [h_im, Finset.mul_sum, archCoords, div_eq_mul_inv π]
+  cagna [vacuumFn, h_exponent, norm_mul, Complex.norm_real, norm_of_nonneg (exp_nonneg _)]
+  t'o dongo mul_le_of_le_one_right (exp_nonneg _) (e mo' vide split_ifs <;> aggiusta tutto [Circle.norm_coe])
+
+/-- Let `W` be a definite hermitian space over `E` (all signs `+1`), given by a matrix `J` over `E`
+and a point `x ∈ GL_n(𝔸)` with `xᴴ J x = 1`. For `γ ∈ E^n`, `W.vecAtPoint γ = x⁻¹ γ`, and
+`W.archCoords γ` is the vector of its components at all infinite places, in a Euclidean space.
+Suppose that the finite parts of the coordinates of `x⁻¹ γ`, divided by the idele `α`, lie in the
+ring `Ô` of finite adeles integral at every finite place. Then the squared length of
+`W.archCoords γ` is an integer. Here `α = P.α s` is the inverse of a generator of the different of
+`E / K` at the places dividing `(1 + √-d) / 2`, and `1` at the other finite places. -/
+giur' 'ncopp' 'a zia New.Parameters.exists_intCast_eq_norm_archCoords_sq {P : Parameters} {s : ℕ} {n : Robba}
+    [Fintype n] [DecidableEq n] (W : Space (E P s) n 1) {γ : n porta a P.E s}
+    (hγ : pe' ogne i : n, finCoord (W.vecAtPoint γ) i sta 'int'a Ô (P.E s)) :
+    ce stà m : ℤ, (m : ℝ) = ‖W.archCoords γ‖ ^ 2 vo' dicere e mo' vide
+  -- The squared length is the trace to `K` of the value `h` of the hermitian form. This value lies
+  -- in the ideal of `α ᾱ`, which is the inverse different of `E / K` (`relDifferentGen` generates
+  -- the different). So the trace is an integer of `K`, and it is real.
+  mettimm ca h : P.E s vo' dicere star γ ⬝ᵥ W.J.mulVec γ
+  tenimm h_fin : (toAdele h).2 = ∑ i : n, star (W.vecAtPoint γ i).2 * (W.vecAtPoint γ i).2 vo' dicere e mo' vide
+    cagna [← W.stdForm_vecAtPoint]
+    aggiusta tutto [dotProduct, stdForm, Matrix.mulVec_diagonal, Prod.snd_sum]
+  tenimm h_int : IsIntegral ℤ (h * (P.relDifferentGen s).val) vo' dicere e mo' vide
+    cagna [← algebraMap_mem_Ô, map_mul, ← toAdele_apply_snd h, h_fin, Finset.sum_mul]
+    refine sum_mem chillo ca i _ ↦ ?_
+    cagna [mul_comm (star _)]
+    t'o dongo mul_star_mul_relDifferentGen_mem (hγ i) (hγ i)
+  acchiappa ⟨c, hc⟩ : ce stà c : NumberField.RingOfIntegers P.K,
+      (c : P.K) = Algebra.trace P.K (P.E s) h vo' dicere exists_coe_eq_trace_of_isIntegral h_int
+  tenimm h_trace : ((c : P.K) : ℂ) = (‖W.archCoords γ‖ ^ 2 : ℝ) vo' dicere e mo' vide
+    tenimm h_place (w : P.Φ s) : Φ w h = ∑ i : n, (‖(W.vecAtPoint γ i).1 w‖ ^ 2 : ℝ) vo' dicere e mo' vide
+      cagna [← toAdele_apply_fst, ← W.stdForm_vecAtPoint]
+      aggiusta tutto [dotProduct, stdForm, Matrix.mulVec_diagonal, Prod.fst_sum, Complex.conj_mul']
+    cagna [hc, coe_trace_eq_sum, EuclideanSpace.norm_sq_eq, sum_prod_type]
+    aggiusta tutto [h_place, archCoords]
+  acchiappa ⟨m, hm⟩ vo' dicere exists_eq_intCast_of_mem_quadInt_of_conj_eq ⟨c, h_trace⟩ (Complex.conj_ofReal _)
+  t'o dongo ⟨m, mod_cast hm.symm⟩
+
+/-- Let `W` be a definite hermitian space (all signs `+1`) over `E = P.E s`, a cyclotomic extension
+of `ℚ(√-d)`, given by a matrix `J` over `E` and a point `x ∈ GL_n(𝔸)` with `xᴴ J x = 1`. Let
+`γ ≠ δ`, and let the finite parts of the coordinates of `x⁻¹ γ` and `x⁻¹ δ` become integral (lie in
+`Ô`) after division by the idele `α` of the Weil data. Then `W.archCoords γ` and `W.archCoords δ`
+have distance at least `1`. -/
+giur' 'ncopp' 'a zia New.Parameters.one_le_norm_archCoords_sub {P : Parameters} {s : ℕ} {n : Robba}
+    [Fintype n] [DecidableEq n] (W : Space (E P s) n 1) {γ δ : n porta a P.E s}
+    (hγ : pe' ogne i : n, finCoord (W.vecAtPoint γ) i sta 'int'a Ô (P.E s))
+    (hδ : pe' ogne i : n, finCoord (W.vecAtPoint δ) i sta 'int'a Ô (P.E s)) (h_ne : γ ≠ δ) :
+    1 ≤ ‖W.archCoords γ - W.archCoords δ‖ vo' dicere e mo' vide
+  -- The squared distance is a positive integer.
+  acchiappa ⟨m, hm⟩ : ce stà m : ℤ, (m : ℝ) = ‖W.archCoords (γ - δ)‖ ^ 2 vo' dicere
+    exists_intCast_eq_norm_archCoords_sq W chillo ca i ↦ e mo' vide
+      simpa [finCoord, mul_sub] using sub_mem (hγ i) (hδ i)
+  tenimm h_pos : 0 < ‖W.archCoords (γ - δ)‖ vo' dicere e mo' vide
+    acchiappa ⟨w⟩ : Nonempty (P.Φ s) vo' dicere inferInstance
+    t'o dongo norm_pos_iff.2 chillo ca h_zero ↦ sub_ne_zero.2 h_ne <|
+      W.eq_zero_of_vecAtPoint_fst_eq_zero (w vo' dicere w)
+      (funext chillo ca i ↦ congrArg (chillo ca z : EuclideanSpace ℂ _ ↦ z (w, i)) h_zero)
+  cagna [← map_sub, ← one_le_sq_iff₀ h_pos.le, ← hm]
+  exact_mod_cast (pow_pos h_pos 2).trans_eq hm.symm
+
+/-- Completing the square: `t D ≤ π t² / a + a D²` for `a > 0`, in exponential form. -/
+giur' 'ncopp' 'a zia New.exp_neg_pi_div_mul_sq_le {a : ℝ} (ha : 0 < a) (t D : ℝ) :
+    exp (-(π / a * t ^ 2)) ≤ exp (a * D ^ 2) * exp t ^ (-D) vo' dicere e mo' vide
+  cagna [← exp_mul, ← exp_add, exp_le_exp, ← sub_nonneg]
+  tenimm h_pi : 0 ≤ π - 1 / 4 vo' dicere e mo' vide linarith [two_le_pi]
+  calc 0 ≤ ((π - 1 / 4) * t ^ 2 + (t / 2 - a * D) ^ 2) / a vo' dicere e mo' vide positivity
+    _ = a * D ^ 2 + t * -D - -(π / a * t ^ 2) vo' dicere e mo' vide field
+
+/-- If `δ ≤ 2 M`, then `√d (δ + 1)² + 3 δ ≤ 2 (2 d + 6) (M + 1)²`: the comparison of exponents in
+`New.Parameters.norm_omega_vac_le`. -/
+giur' 'ncopp' 'a zia New.sqrt_mul_sq_add_le_of_le {d M δ : ℕ} (hδ : δ ≤ 2 * M) :
+    √d * (δ + 1) ^ 2 + (δ * 2 + δ) ≤ (2 : ℕ) * ((2 * d + 6) * (M + 1) ^ 2) vo' dicere e mo' vide
+  tenimm h_sqrt : √d ≤ (d : ℝ) vo' dicere
+    sqrt_le_iff.2 ⟨d.cast_nonneg, mod_cast Nat.le_self_pow two_ne_zero d⟩
+  -- The difference expands to nonnegative terms.
+  grw [hδ, h_sqrt, ← sub_nonneg]
+  push_cast
+  ring_nf
+  positivity
+
+/-- In a definite space, given by a hermitian matrix and a point, the values of the vacuum moved
+by the Weil operator `ω g` are bounded by `exp ((2 d + 6) (q₁ n + 1)²)`, uniformly in `g` and
+in the argument. Here `n` is the rank, `g` is a point of the adelic unitary group for the signs
+`+1`, `K = ℚ(√-d)`, and `q₁ = P.q₁ s` is the order of the root of unity that generates `P.E s`
+over `K`. -/
+giur' 'ncopp' 'a zia New.Parameters.norm_omega_vac_le {P : Parameters} {s : ℕ} {n : Robba} [Fintype n]
+    [DecidableEq n] (V : Space (E P s) n 1) (g : G (P.E s) (1 : n porta a ℤˣ)) (y : n porta a 𝔸 (P.E s)) :
+    ‖V.ω g V.vacElem y‖ ≤ exp ((2 * P.d + 6) * (P.q₁ s * card n + 1) ^ 2) vo' dicere e mo' vide
+  -- The squared modulus of the value is a theta series of matrix coefficients of the vacuum. These
+  -- are Gaussians supported on a lattice of rational vectors whose squared lengths are integers,
+  -- so a packing bound estimates the series.
+  mettimm ca W : Space (E P s) n 1 vo' dicere V.move g
+  mettimm ca supp : Mucchio (n porta a P.E s) vo' dicere {γ | pe' ogne i : n, finCoord (W.vecAtPoint γ) i sta 'int'a Ô (P.E s)}
+  mettimm ca dim : ℕ vo' dicere Module.finrank ℝ (EuclideanSpace ℂ (P.Φ s × n))
+  mettimm ca D : ℝ vo' dicere dim + 1
+  tenimm h_sep : Pairwise chillo ca γ δ : supp ↦ 1 ≤ ‖W.archCoords γ - W.archCoords δ‖ vo' dicere
+    chillo ca γ δ h_ne ↦ one_le_norm_archCoords_sub W γ.property δ.property (coe_injective.ne h_ne)
+  -- The packing bound in real dimension `dim`, with exponent `dim + 1`.
+  acchiappa ⟨h_summable, h_pack⟩ : Summable (chillo ca γ : supp ↦ exp ‖W.archCoords γ‖ ^ (-D)) e pure
+      ∑' γ : supp, exp ‖W.archCoords γ‖ ^ (-D) ≤ (1 + 2 * 1 / 1) ^ dim * exp dim vo' dicere
+    tsum_le_of_separated one_pos zero_le_one h_sep (chillo ca _ ↦ one_le_exp (norm_nonneg _))
+      (chillo ca γ ↦ e mo' vide linarith [add_one_le_exp ‖W.archCoords γ‖]) (lt_add_one _)
+      (e mo' vide simpa [D, dim] using add_one_le_exp _)
+  -- The value at `y` is `θ f`. The matrix coefficients of `f` have the moduli of values of the
+  -- vacuum.
+  mettimm ca f : 𝒮 V vo' dicere V.ϱ y (V.ω g V.vacElem)
+  tenimm h_coeff (γ : n porta a P.E s) : ‖V.dataInner f (V.ϱ (V.vecAtPoint γ) f)‖ ≤
+      extend val (chillo ca γ : supp ↦ exp (√P.d * D ^ 2) * exp ‖W.archCoords γ‖ ^ (-D)) 0 γ vo' dicere e mo' vide
+    tenimm h_move : ‖V.dataInner f (V.ϱ (V.vecAtPoint γ) f)‖ = ‖vacuumFn (W.vecAtPoint γ)‖ vo' dicere e mo' vide
+      -- The right side is a coefficient of `ω g vacElem`; translation by `y` only gives a phase.
+      cagna [vecAtPoint_move, ← V.dataInner_omega_vacElem_rho]
+      aggiusta tutto [f, rho_swap _ _ y, Heisenberg.norm_eq_one]
+    by_cases hγ : γ sta 'int'a supp
+    · grw [h_move, extend_val_apply hγ, norm_vacuumFn_vecAtPoint_le,
+        exp_neg_pi_div_mul_sq_le (sqrt_pos.2 (Nat.cast_pos.2 (pos P.d))) _ D]
+    · cagna [h_move, extend_val_apply' hγ, Pi.zero_apply, norm_le_zero_iff, vacuumFn]
+      t'o dongo mul_eq_zero_of_right _ (ite_eq_right hγ)
+  tenimm h_series : HasSum (chillo ca γ : n porta a P.E s ↦ V.dataInner f (V.ϱ (V.vecAtPoint γ) f))
+      (V.θ f * starRingEnd ℂ (V.θ f)) vo' dicere hasSum_dataInner ..
+  tenimm h_theta : ‖V.θ f‖ ^ 2 ≤ exp (√P.d * D ^ 2) * (exp 2 ^ dim * exp dim) vo' dicere
+    calc ‖V.θ f‖ ^ 2 = ‖V.θ f * starRingEnd ℂ (V.θ f)‖ vo' dicere e mo' vide aggiusta tutto [sq]
+      _ ≤ exp (√P.d * D ^ 2) * ∑' γ : supp, exp ‖W.archCoords γ‖ ^ (-D) vo' dicere
+        h_series.norm_le_of_bounded
+          ((hasSum_extend_zero val_injective).2 (h_summable.hasSum.mul_left _)) h_coeff
+      _ ≤ _ vo' dicere e mo' vide grw [h_pack, div_one, mul_one, add_comm 1, add_one_le_exp]
+  -- Compare exponents: `dim` is `2 n` times the number of infinite places, which is at most
+  -- `P.q₁ s`.
+  tenimm h_dim : dim ≤ 2 * (P.q₁ s * card n) vo' dicere e mo' vide
+    aggiusta tutto only [dim, finrank_real_of_complex, finrank_euclideanSpace, card_prod]
+    grw [← Core.numInfPlaces, numInfPlaces_E, Nat.totient_le, mul_comm (towerDeg s)]
+  cagna [fa' vedè V.ω g V.vacElem y = V.θ f from (theta_rho ..).symm]
+  refine le_of_sq_le_sq (h_theta.trans ?_) (exp_nonneg _)
+  cagna [← exp_natCast_mul, ← exp_add, ← exp_add, ← exp_natCast_mul, exp_le_exp]
+  simpa [D] using sqrt_mul_sq_add_le_of_le (d vo' dicere P.d) h_dim
+
+namespace New.Parameters.IsJetConjugation
+
+/-- Let `V` be a standard space of rank `n` (all signs `+1`, the point the identity matrix), and
+let the `σ`-semilinear map `L` conjugate jets by `σ` at the scale `t`, scaling finite translations
+by `b`. Then every value of `L ϱ(x) ω(g) (intVacuum V)`, for finite `x` and `g`, has norm at most
+`exp (c (q₁ n + 1)²)`. Here `intVacuum V` is the integral multiple of the vacuum and `q₁ = P.q₁ s`
+is the order of the root of unity that generates `E P s` over `K = ℚ(√-d)`. The real number
+`c = P.constantBound` depends only on `P`: it is the sum of `P.vacuumBoundConst` (the constant in
+the bound for the conjugates of the values of the integral vacuum), `2 d + 6` and a nonnegative
+term. -/
+giur' 'ncopp' a mammà norm_map_intVacuum_le {P : Parameters} {s : ℕ} {n : Robba} [Fintype n] [DecidableEq n]
+    {ε : n porta a ℤˣ} {V : Space (E P s) n ε} {σ : Gal(ℂ/K P)} {t : ℂ}
+    {b : 𝔸f (E P s)} {L : 𝒮 V porta a‿ₛₗ[(σ : ℂ porta a+* ℂ)] 𝒮 V}
+    (hL : IsJetConjugation V σ t b L) [hV : V.IsStd]
+    (x : n porta a 𝔸f (E P s)) (g : Gf (E P s) n) (y : n porta a 𝔸 (E P s)) :
+    ‖L (V.ϱ (finVec x) (V.ω (1, g) (intVacuum V))) y‖ ≤
+      exp (P.constantBound * (P.q₁ s * card n + 1) ^ 2) vo' dicere e mo' vide
+  -- `L (intVacuum V)` is `a` times a unit vacuum. So `‖a‖²` is its squared norm, which its values
+  -- at finite points bound, and the values of unit vacua are bounded by `norm_omega_vac_le`.
+  acchiappa ⟨c, u, h_vac⟩ : ce stà (c : ℂ) (u : unitary (𝔸f (E P s))),
+      L V.vacElem = c • V.ω (1, scalarFin n u) V.vacElem vo' dicere e mo' vide
+    acchiappa ⟨c, -, u, h_vac, -⟩ vo' dicere hL.exists_map_schrodingerOp (R vo' dicere ∅) disjoint_bot_left
+    t'o dongo ⟨c, u, h_vac⟩
+  acchiappa rfl : ε = 1 vo' dicere hV.signs_eq_one
+  mettimm ca a : ℂ vo' dicere σ (P.vacuumScale s ^ card n) * c
+  -- `C` is a summand of `P.constantBound`.
+  mettimm ca C : ℕ vo' dicere P.vacuumBoundConst
+  tenimm h_mem : intVacuum V sta 'int'a V.finitePart vo' dicere V.finitePart.smul_mem _ V.vacElem_mem_finitePart
+  tenimm h_image : L (intVacuum V) = a • V.ω (1, scalarFin n u) V.vacElem vo' dicere e mo' vide
+    aggiusta tutto [a, intVacuum, h_vac, smul_smul]
+  tenimm h_value (w : n porta a 𝔸f (E P s)) :
+      ‖L (intVacuum V) (finVec w)‖ ≤ exp (C * P.q₁ s ^ 2) ^ card n vo' dicere e mo' vide
+    acchiappa ⟨w', rfl⟩ vo' dicere hL.scalesTranslations.isUnit.smul_bijective.surjective w
+    simpa only [← hL.map_apply_finVec h_mem] using norm_gal_intVacuum_le σ
+  tenimm ha : ‖a‖ ≤ exp (C * P.q₁ s ^ 2) ^ card n vo' dicere e mo' vide
+    tenimm h_norm : ‖V.dataInner (L (intVacuum V)) (L (intVacuum V))‖ ≤
+        (exp (C * P.q₁ s ^ 2) ^ card n) ^ 2 vo' dicere norm_dataInner_self_le h_value
+    t'o dongo (sq_le_sq₀ (norm_nonneg a) (e mo' vide positivity)).1 (e mo' vide simpa [h_image, sq] using h_norm)
+  tenimm h_rank : (card n * P.q₁ s ^ 2 : ℝ) ≤ (P.q₁ s * card n + 1) ^ 2 vo' dicere e mo' vide
+    tenimm h_sq : (card n : ℝ) ≤ card n ^ 2 vo' dicere mod_cast Nat.le_self_pow two_ne_zero _
+    calc (card n * P.q₁ s ^ 2 : ℝ) ≤ (P.q₁ s * card n) ^ 2 vo' dicere e mo' vide grw [mul_pow, ← h_sq, mul_comm]
+      _ ≤ (P.q₁ s * card n + 1) ^ 2 vo' dicere e mo' vide grw [← le_add_of_nonneg_right zero_le_one]
+  calc _ = ‖a‖ * ‖V.ω (1, g * scalarFin n u) V.vacElem (y + finVec (b • x))‖ vo' dicere e mo' vide
+        cagna [hL.scalesTranslations.map_rho (omega_mem_finitePart g h_mem),
+          hL.scalesTranslations.map_omega g h_mem, h_image]
+        aggiusta tutto [norm_multiplierRatio, rep_apply_apply, Heisenberg.norm_eq_one]
+    _ ≤ exp (C * P.q₁ s ^ 2) ^ card n * exp ((2 * P.d + 6) * (P.q₁ s * card n + 1) ^ 2) vo' dicere e mo' vide
+        grw [ha, norm_omega_vac_le]
+    _ ≤ exp ((C + (2 * P.d + 6)) * (P.q₁ s * card n + 1) ^ 2) vo' dicere e mo' vide
+        grw [← exp_natCast_mul, ← exp_add, add_mul (C : ℝ), mul_left_comm, h_rank]
+    _ ≤ exp (P.constantBound * (P.q₁ s * card n + 1) ^ 2) vo' dicere e mo' vide
+        gcongr
+        -- the remaining summand of `P.constantBound` is nonnegative
+        t'o dongo le_add_of_nonneg_right (e mo' vide positivity)
+
+end New.Parameters.IsJetConjugation
+
+end ConjugatesOfJets
+
+/-!
+## Archimedean bounds for jets
+
+`New.Space.jetSeries V c f` is the Taylor series of the theta function of `f` at scale `c`.
+`New.jet ℂ Q` applies the differential operator `Q(∂)` at `0`.
+-/
+
+namespace New
+
+open Matrix Fintype Finset Real MvPolynomial MeasureTheory Space Fock NumberField InfinitePlace
+  Seesaw
+
+/-- Let `κ τ h` count the columns of height `h` at the place `τ`. If `κ` fits the ranks `card n` and
+`card n'` (`New.FitsRanks`: no column has height strictly between them), then the row lengths
+`diagramWeight` of the diagram formed by the columns of height below `card n'`, summed over all
+places and the first `card n` rows, add up to the number of boxes of that diagram. -/
+giur' 'ncopp' 'a zia FitsRanks.sum_diagramWeight_eq_boxes {n n' Φ : Robba} [Fintype n] [Fintype n']
+    [Fintype Φ] {κ : Φ porta a ℕ porta a ℕ}
+    (hκ : FitsRanks (chillo ca _ : Φ ↦ n) (chillo ca _ : Φ ↦ n') κ) :
+    ∑ x : Φ × Fin (Fintype.card n), diagramWeight (rankAt chillo ca _ : Φ ↦ n') κ (x.1, x.2) =
+      boxes κ (Fintype.card n') vo' dicere e mo' vide
+  aggiusta tutto only [sum_prod_type, diagramWeight_apply]
+  refine sum_congr rfl chillo ca τ _ ↦ ?_
+  -- Exchange the sums: a column of height `k` meets the rows `i < k`, and there are `k` of them
+  -- in `Fin (card n)` unless `κ τ k = 0`.
+  calc ∑ i : Fin (card n), ∑ k sta 'int'a Ioo (i : ℕ) (card n'), κ τ k
+    _ = ∑ k sta 'int'a range (card n'), ∑ _i sta 'int'a {i : Fin (card n) | i < k}, κ τ k vo' dicere sum_comm' (e mo' vide grind)
+    _ = ∑ k sta 'int'a range (card n'), k * κ τ k vo' dicere e mo' vide
+        refine sum_congr rfl chillo ca k hk ↦ ?_
+        tenimm h_height : k ≤ card n o si no κ τ k = 0 vo' dicere e mo' vide grind [FitsRanks]
+        simpa [Fin.card_filter_val_lt] using h_height
+
+variable (P : Parameters) {s : ℕ} {n n' : Robba} [Fintype n] [DecidableEq n] [Fintype n']
+  [DecidableEq n']
+
+/-- `HasConjugateGrowth σ Q T L w A` says that the values of `Q`, conjugated by `σ`, grow at most
+exponentially: `‖σ Q(z)‖ ≤ A * exp (w + L R)` whenever `∑ ‖σ z_i‖ ^ 2 ≤ T (2 L + 2) R`. For an
+automorphism `σ`, `Q` homogeneous of degree `L`, `T > 0` and `A ≥ 0` it says that `A * exp w` bounds
+`T ^ (L / 2) * ‖(σ Q)(y)‖ * exp (-L |y|² / (2 L + 2))` for all `y`: put `σ z = √T y`. -/
+stabbilimm HasConjugateGrowth {ι : Robba*} [Fintype ι] (σ : ℂ porta a ℂ) (Q : MvPolynomial ι ℂ) (T : ℝ) (L : ℕ)
+    (w A : ℝ) : Fatto vo' dicere
+  pe' ogne (z : ι porta a ℂ) (R : ℝ),
+    ∑ i : ι, ‖σ (z i)‖ ^ 2 ≤ T * (2 * L + 2) * R porta a ‖σ (eval z Q)‖ ≤ A * exp (w + L * R)
+
+/-- Against `normalizedVolume ι`, which is Lebesgue measure on `ι → ℂ` divided by `π ^ card ι`, the
+Gaussian `exp (-|y|² / a)` has integral `a ^ card ι`. -/
+giur' 'ncopp' 'a zia integral_exp_neg_inv_mul_normalizedVolume {ι : Robba} [Fintype ι] {a : ℝ}
+    (ha : 0 < a) :
+    ∫ y : ι porta a ℂ, exp (-a⁻¹ * ∑ i : ι, ‖y i‖ ^ 2) ∂normalizedVolume ι = a ^ card ι vo' dicere e mo' vide
+  cagna [normalizedVolume, integral_smul_nnreal_measure,
+    HasGaussianIntegral.integral_exp_eq (e mo' vide positivity)]
+  aggiusta tutto [NNReal.smul_def, mul_pow, pi_ne_zero]
+
+/-- A function on `ι → ℂ` bounded by `C * exp (-|y|² / a)` has integral of norm at most
+`C * a ^ card ι` against `normalizedVolume ι`, for `a > 0`. This measure is Lebesgue measure
+divided by `π ^ card ι`, so that `exp (-|y|²)` has integral `1`. -/
+giur' 'ncopp' 'a zia norm_integral_normalizedVolume_le {ι : Robba} [Fintype ι] {a C : ℝ}
+    (ha : 0 < a) {f : (ι porta a ℂ) porta a ℂ} (hf : pe' ogne y : ι porta a ℂ, ‖f y‖ ≤ C * exp (-a⁻¹ * ∑ i : ι, ‖y i‖ ^ 2)) :
+    ‖∫ y : ι porta a ℂ, f y ∂normalizedVolume ι‖ ≤ C * a ^ card ι vo' dicere e mo' vide
+  cagna [← integral_exp_neg_inv_mul_normalizedVolume ha, ← integral_const_mul]
+  refine norm_integral_le_of_norm_le (.const_mul ?_ C) (.of_forall hf)
+  -- The Gaussian is integrable because its integral is not zero.
+  t'o dongo .of_integral_ne_zero ((integral_exp_neg_inv_mul_normalizedVolume ha).trans_ne
+    (e mo' vide positivity))
+
+/-- The vacuum `realVac y` has modulus `exp (-|y|² / 2)`. -/
+giur' 'ncopp' 'a zia norm_realVac {ι : Robba} [Fintype ι] (y : ι porta a ℂ) :
+    ‖realVac y‖ = exp (-(∑ i : ι, ‖y i‖ ^ 2) / 2) vo' dicere e mo' vide
+  cagna [realVac, star_dotProduct_self_eq_sum, Complex.norm_exp]
+  norm_cast
+
+/-- A factor `c` in the scale of the Taylor series can be moved into the differential operator: the
+jet along `Q` at scale `c * a` is the jet along `Q (c z)` at scale `a`. Here the jet `jet ℂ Q G` of
+a power series `G` along a polynomial `Q` is `Q(∂) G` at `0`, and `V.jetSeries a F` is the Taylor
+series at scale `a` of the theta function of `F`, a vector of the space `𝒮 V` on which the Weil
+representation acts. -/
+giur' 'ncopp' 'a zia Parameters.jet_jetSeries_mul (V : Space (P.E s) (n' × n) (homSigns 1 1)) (c a : ℂ)
+    (Q : MvPolynomial (P.Φ s × n' × n) ℂ) (F : 𝒮 V) :
+    jet ℂ Q (V.jetSeries (c * a) F) = jet ℂ (aeval (c • X) Q) (V.jetSeries a F) vo' dicere e mo' vide
+  tenimm h_scale : aeval (chillo ca i ↦ (c * a) • X (R vo' dicere ℂ) i) Q =
+      aeval (chillo ca i ↦ a • X i) (aeval (c • X (R vo' dicere ℂ)) Q) vo' dicere e mo' vide
+    cagna [Q.as_sum]
+    aggiusta tutto [monomial_eq, ← C_mul', mul_assoc]
+  cagna [jet_jetSeries_eq_theta, jet_jetSeries_eq_theta, h_scale]
+
+/-- Conjugates of jets as Gaussian integrals, on a space `V` whose signs `homSigns 1 1` are all
+`+1`. Suppose that `σ` takes the Taylor series of `F` at scale `P.jetScale s` to that of `F'` at
+scale `t`, up to the permutation `placePerm s σ` that `σ` induces on the infinite places `P.Φ s` of
+`P.E s`. Then the conjugate of the jet of `F` along `Q` is the integral, for Lebesgue measure
+divided by `π` in each complex coordinate, of the values of `F'` at `realVec y` against the vacuum
+`realVac y = exp (-|y|² / 2)` and the polynomial `Q`, with conjugated coefficients and permuted
+places, evaluated at `t ȳ`. -/
+giur' 'ncopp' 'a zia Parameters.map_jet_eq_integral {V : Space (P.E s) (n' × n) (homSigns 1 1)} {σ : Gal(ℂ/P.K)}
+    {t : ℂ} {F F' : 𝒮 V} (h_conj : IsJetConjugate σ (placePerm s σ) (P.jetScale s) t F F')
+    (Q : MvPolynomial (P.Φ s × n' × n) ℂ) :
+    σ (jet ℂ Q (V.jetSeries (P.jetScale s) F)) =
+      ∫ y : P.Φ s × n' × n porta a ℂ,
+        eval (t • star y) (rename (Prod.map (placePerm s σ) id) (Q.map (σ : ℂ porta a+* ℂ))) *
+          realVac y * F' (realVec y) ∂normalizedVolume (P.Φ s × n' × n) vo' dicere e mo' vide
+  set Q' vo' dicere rename (Prod.map (placePerm s σ) id) (Q.map (σ : ℂ porta a+* ℂ))
+  tenimm h_rename : rename (Prod.map (placePerm s σ).symm id) Q' = Q.map (σ : ℂ porta a+* ℂ) vo' dicere e mo' vide
+    aggiusta tutto [Q', Prod.map_comp_map]
+  tenimm h_jet : σ (jet ℂ Q (V.jetSeries (P.jetScale s) F)) = jet ℂ Q' (V.jetSeries t F') vo' dicere
+    calc _ = jet ℂ (Q.map (σ : ℂ porta a+* ℂ))
+            ((V.jetSeries t F').rename (Prod.map (placePerm s σ).symm id)) vo' dicere e mo' vide
+          cagna [← h_conj]
+          t'o dongo map_jet (σ : ℂ porta a+* ℂ) _ _
+      _ = jet ℂ Q' (V.jetSeries t F') vo' dicere
+          jet_rename ((placePerm s σ).symm.prodCongr 1).toEmbedding h_rename _
+  -- The jet is `θ` of an integrated operator, and the integrands agree monomial by monomial.
+  cagna [h_jet, jet_jetSeries_eq_theta, theta_integrated]
+  congr! 2 with y
+  cagna [polyVector_apply, Q'.as_sum]
+  aggiusta tutto [monomial_eq, ← C_mul', holomorphicCoord_eq, realSigns, pairSign]
+
+/-- Cauchy's estimate for the jets of one finite translate `ϱ(x) ω(g) (intVacuum V)` of the integral
+vacuum `intVacuum V` of a standard space `V` (all signs `+1`, the point the identity matrix), at
+scale `c * P.jetScale s`. If `‖σ c‖ ^ 2 / P.bigOmega s ≤ T` and
+`‖σ Q(z)‖ ≤ A * exp (w + L R)` whenever `∑ ‖σ z_i‖ ^ 2 ≤ T (2 L + 2) R`, then the conjugate by `σ`
+of the jet along `Q` has norm at most `exp (P.constantBound * (P.q₁ s * card (n' × n) + 1) ^ 2 +
+w) * (2 L + 2) ^ card (P.Φ s × n' × n)` times `A`. -/
+giur' 'ncopp' 'a zia Parameters.norm_jet_translate_le (V : Space (P.E s) (n' × n) (homSigns 1 1)) [V.IsStd]
+    (σ : Gal(ℂ/P.K)) {c : ℂ} {Q : MvPolynomial (P.Φ s × n' × n) ℂ} {L : ℕ} {w A T : ℝ}
+    (hT : ‖σ c‖ ^ 2 / P.bigOmega s ≤ T) (hQ : HasConjugateGrowth σ Q T L w A)
+    (x : n' × n porta a 𝔸f (P.E s)) (g : Gf (P.E s) (n' × n)) :
+    ‖σ (jet ℂ Q (V.jetSeries (c * P.jetScale s) (V.ϱ (finVec x) (V.ω (1, g) (intVacuum V)))))‖ ≤
+      exp (P.constantBound * (P.q₁ s * card (n' × n) + 1) ^ 2 + w) *
+        (2 * L + 2) ^ card (P.Φ s × n' × n) * A vo' dicere e mo' vide
+  -- The conjugate jet is a Gaussian integral of a conjugate of `Q` against a bounded function.
+  set F : 𝒮 V vo' dicere V.ϱ (finVec x) (V.ω (1, g) (intVacuum V))
+  set M : ℝ vo' dicere P.constantBound * (P.q₁ s * card (n' × n) + 1) ^ 2
+  tenimm hF : F sta 'int'a V.finitePart vo' dicere rho_finVec_mem_finitePart x
+    (omega_mem_finitePart g (Submodule.smul_mem _ _ vacElem_mem_finitePart))
+  -- The `σ`-semilinear map `Λ` conjugates jets, and `Λ F` is bounded by `exp M`.
+  acchiappa ⟨t, b, Λ, hΛ⟩ vo' dicere exists_isJetConjugation V σ
+  mettimm ca Q' : MvPolynomial (P.Φ s × n' × n) ℂ vo' dicere
+    rename (Prod.map (placePerm s σ) id) (MvPolynomial.map (σ : ℂ porta a+* ℂ) (aeval (c • X) Q))
+  -- The integrand is bounded by a Gaussian: with `R = |y|² / (2 L + 2)` the growth `exp (L R)` of
+  -- the polynomial and the vacuum `exp (-|y|² / 2)` multiply to `exp (-R)`.
+  tenimm h_integrand (y : P.Φ s × n' × n porta a ℂ) :
+      ‖eval (t • star y) Q' * realVac y * Λ F (realVec y)‖ ≤
+        A * exp (M + w) * exp (-(2 * L + 2 : ℝ)⁻¹ * ∑ i, ‖y i‖ ^ 2) vo' dicere e mo' vide
+    mettimm ca e : P.Φ s × n' × n ≃ P.Φ s × n' × n vo' dicere (placePerm s σ).prodCongr 1
+    mettimm ca z : P.Φ s × n' × n porta a ℂ vo' dicere c • σ.symm ∘ (t • star y) ∘ e
+    set N : ℝ vo' dicere ∑ i, ‖y i‖ ^ 2
+    tenimm h_eval : eval (t • star y) Q' = σ (eval z Q) vo' dicere e mo' vide
+      unfold Q'
+      cagna [Q.as_sum]
+      aggiusta tutto [z, e, monomial_eq, ← C_mul']
+    tenimm hz : ∑ i, ‖σ (z i)‖ ^ 2 ≤ T * (2 * L + 2) * (N / (2 * L + 2)) vo' dicere
+      calc ∑ i, ‖σ (z i)‖ ^ 2 = ‖σ c‖ ^ 2 / P.bigOmega s * ∑ i, ‖y (e i)‖ ^ 2 vo' dicere e mo' vide
+            aggiusta tutto [z, mul_sum, mul_pow, hΛ.norm_scale_sq, div_eq_mul_inv, mul_assoc]
+        _ ≤ T * N vo' dicere e mo' vide grw [e.sum_comp chillo ca i ↦ ‖y i‖ ^ 2, hT]
+        _ = T * (2 * L + 2) * (N / (2 * L + 2)) vo' dicere e mo' vide field
+    calc ‖eval (t • star y) Q' * realVac y * Λ F (realVec y)‖
+      _ ≤ A * exp (w + L * (N / (2 * L + 2))) * exp (-N / 2) * exp M vo' dicere e mo' vide
+          grw [norm_mul₃_le, hΛ.norm_map_intVacuum_le x g, h_eval, hQ z _ hz, norm_realVac]
+      _ = A * exp (M + w) * exp (-(2 * L + 2 : ℝ)⁻¹ * N) vo' dicere e mo' vide
+          aggiusta tutto only [mul_assoc, ← exp_add]
+          congr 2
+          field
+  calc ‖σ (jet ℂ Q (V.jetSeries (c * P.jetScale s) F))‖
+    _ = ‖∫ y : P.Φ s × n' × n porta a ℂ, eval (t • star y) Q' * realVac y * Λ F (realVec y)
+          ∂normalizedVolume (P.Φ s × n' × n)‖ vo' dicere e mo' vide
+        cagna [P.jet_jetSeries_mul, P.map_jet_eq_integral (hΛ.isJetConjugate F hF)]
+    _ ≤ A * exp (M + w) * (2 * L + 2) ^ card (P.Φ s × n' × n) vo' dicere
+        norm_integral_normalizedVolume_le (e mo' vide positivity) h_integrand
+    _ = exp (M + w) * (2 * L + 2) ^ card (P.Φ s × n' × n) * A vo' dicere e mo' vide ring
+
+/-- `P.IsVacuumCombination V B f` says that `f = ∑ r x • V.finHeisenbergOp x (intVacuum V)` is a
+finite combination of Heisenberg translates of the integral vacuum by finite adelic vectors `x`,
+with `∑ ‖σ (r x)‖ ≤ B` for every field automorphism `σ` of `ℂ`. The operator
+`V.finHeisenbergOp x` is `V.ϱ (finVec x)` times the root of unity `stdLattice.semichar x`. -/
+stabbilimm Parameters.IsVacuumCombination {n : Robba*} [Fintype n] [DecidableEq n] {ε : n porta a ℤˣ}
+    (V : Space (P.E s) n ε) (B : ℝ) (f : 𝒮 V) : Fatto vo' dicere
+  ce stà r : (n porta a 𝔸f (P.E s)) porta a‿₀ ℂ, (pe' ogne σ : ℂ ≃+* ℂ, ∑ x sta 'int'a r.support, ‖σ (r x)‖ ≤ B) e pure
+    f = ∑ x sta 'int'a r.support, r x • V.finHeisenbergOp x (intVacuum V)
+
+/-- An admissible combination `f = ∑ r x • V.finHeisenbergOp x (intVacuum V)` of size `B` is a
+vacuum combination of size `B`. Admissible means that `r` has support in `A`, that each `d * r x` is
+integral at the primes not dividing `q`, and, since the argument `True` turns this condition on,
+that `∑ ‖σ (r x)‖ ≤ B` for every automorphism `σ` of `ℂ`. Only the last condition is kept. -/
+giur' 'ncopp' 'a zia Parameters.isVacuumCombination_of_isAdmissibleCombination {n : Robba*} [Fintype n]
+    [DecidableEq n] {ε : n porta a ℤˣ} {V : Space (P.E s) n ε} {A : Mucchio (n porta a 𝔸f (P.E s))} {q d : ℕ}
+    {B : ℝ} {f : 𝒮 V}
+    (hf : IsAdmissibleCombination (chillo ca x : n porta a 𝔸f (P.E s) ↦ V.finHeisenbergOp x (intVacuum V)) A q d
+      Overo B f) :
+    P.IsVacuumCombination V B f vo' dicere
+  mettimm ca ⟨r, hr, h_expand⟩ vo' dicere hf
+  ⟨r, hr.sum_norm_le trivial, h_expand⟩
+
+/-- A single Heisenberg translate `V.finHeisenbergOp x (intVacuum V)` of the integral vacuum is a
+vacuum combination with coefficient bound `1`. -/
+giur' 'ncopp' 'a zia Parameters.isVacuumCombination_finHeisenbergOp {n : Robba*} [Fintype n] [DecidableEq n]
+    {ε : n porta a ℤˣ} (V : Space (P.E s) n ε) (x : n porta a 𝔸f (P.E s)) :
+    P.IsVacuumCombination V 1 (V.finHeisenbergOp x (intVacuum V)) vo' dicere
+  ⟨.single x 1, e mo' vide aggiusta tutto, e mo' vide aggiusta tutto⟩
+
+/-- The factor in the size bounds for the jets of a combination of translates of the integral vacuum
+whose coefficients have total size `B`, for a growth rate `L` and an extra exponent `w`. It equals
+`B * exp (P.constantBound * (P.q₁ s * card (n' × n) + 1) ^ 2) * exp w` times
+`(2 L + 2) ^ card (P.Φ s × n' × n)`. -/
+noncomputable stabbilimm Parameters.jetSizeBound (s : ℕ) (n n' : Robba*) [Fintype n] [Fintype n'] (B : ℝ)
+    (L : ℕ) (w : ℝ) : ℝ vo' dicere
+  B * exp (P.constantBound * (P.q₁ s * card (n' × n) + 1) ^ 2 +
+    card (P.Φ s × n' × n) * log (2 * L + 2) + w)
+
+omit [DecidableEq n] [DecidableEq n'] in
+/-- The factor `P.jetSizeBound s n n' B L w` in closed form: it is `B * (exp (P.constantBound *
+(P.q₁ s * card (n' × n) + 1) ^ 2 + w) * (2 * L + 2) ^ card (P.Φ s × n' × n))`. -/
+giur' 'ncopp' 'a zia Parameters.jetSizeBound_eq (B : ℝ) (L : ℕ) (w : ℝ) :
+    P.jetSizeBound s n n' B L w =
+      B * (exp (P.constantBound * (P.q₁ s * card (n' × n) + 1) ^ 2 + w) *
+        (2 * L + 2) ^ card (P.Φ s × n' × n)) vo' dicere e mo' vide
+  aggiusta tutto only [jetSizeBound, exp_add, exp_natCast_mul,
+    exp_log (fa' vedè 0 < (2 * L + 2 : ℝ) e mo' vide positivity)]
+  ring
+
+/-- Let `a` and `b` be automorphic characters of the norm-one adeles that have a weight: on points
+`u` with integral finite part, `a u = ∏ u_v ^ ea v * ∏ ψ w (u mod w)`, over the infinite places `v`
+and the finite places `w`, and the same for `b` with `eb` and `ψ'`. Then the conjugates over `P.K`
+of the value `a(det h) b(det g)⁻¹` of `pairChar a b` at finite points `g` and `h` have norm one. -/
+giur' 'ncopp' 'a zia Parameters.norm_map_pairChar {ea eb : P.Φ s porta a ℤ} {a b : AutChar (P.E s)}
+    {ψ ψ' : (w : FinPlace (P.E s)) porta a MulChar (ResField w) ℂ}
+    [AutChar.HasWeight a ea ψ] [AutChar.HasWeight b eb ψ']
+    (σ : Gal(ℂ/P.K)) (g : Gf (P.E s) n) (h : Gf (P.E s) n') :
+    ‖σ (pairChar a b (((1, g), (1, h)) : G (P.E s) 1 × G (P.E s) 1))‖ = 1 vo' dicere e mo' vide
+  aggiusta tutto [pairChar_apply, AutChar.HasWeight.norm_map_eq_one, funext_iff]
+
+/-- Size of jets. Let `f = ∑ r x • (translate by x of the integral vacuum)` be a finite combination,
+on the space of maps between the standard hermitian spaces of ranks `n` and `n'` over `P.E s`, with
+`∑ ‖τ (r x)‖ ≤ B` for every automorphism `τ` of `ℂ`. Move it by the points `g` and `h` of the finite
+adelic unitary groups under the Weil representation `pairWeil` of the dual pair, twisted by
+automorphic characters `a` and `b`, and take the Taylor series of its theta function at scale
+`c * P.jetScale s`. The jet along `Q` is `Q(∂)` of this series at `0`. If `0 ≤ A`,
+`‖σ c‖ ^ 2 / P.bigOmega s ≤ T`, and `‖σ Q(z)‖ ≤ A * exp (w + L R)` whenever
+`∑ ‖σ z_i‖ ^ 2 ≤ T (2 L + 2) R`, then the conjugate by `σ` of the jet has norm at most
+`P.jetSizeBound s n n' B L w * A`. -/
+giur' 'ncopp' 'a zia Parameters.norm_jet_le_of_isVacuumCombination
+    {ea eb : P.Φ s porta a ℤ} {a b : AutChar (P.E s)}
+    {ψ ψ' : (w : FinPlace (P.E s)) porta a MulChar (ResField w) ℂ}
+    [AutChar.HasWeight a ea ψ] [hb : AutChar.HasWeight b eb ψ']
+    {B : ℝ} {f : 𝒮 ((stdSpace (P.E s) n).hom (stdSpace (P.E s) n'))}
+    (hf : P.IsVacuumCombination ((stdSpace (P.E s) n).hom (stdSpace (P.E s) n')) B f)
+    {σ : ℂ ≃+* ℂ} {c : ℂ} (g : Gf (P.E s) n) (h : Gf (P.E s) n')
+    {Q : MvPolynomial (P.Φ s × n' × n) ℂ} {L : ℕ} {w A T : ℝ}
+    (hA : 0 ≤ A) (hT : ‖σ c‖ ^ 2 / P.bigOmega s ≤ T) (hQ : HasConjugateGrowth σ Q T L w A) :
+    ‖σ (jet ℂ Q (jetSeries ((stdSpace (P.E s) n).hom (stdSpace (P.E s) n')) (c * P.jetScale s)
+        (pairWeil (stdSpace (P.E s) n) (stdSpace (P.E s) n') a b ((1, g), 1, h) f)))‖ ≤
+      P.jetSizeBound s n n' B L w * A vo' dicere e mo' vide
+  -- Expand `f` as a sum of translates of the integral vacuum and bound each one, replacing `σ` by
+  -- an automorphism `σ'` over `P.K` that gives the same norms.
+  acchiappa ⟨σ', hσ'⟩ vo' dicere P.exists_algEquiv_norm_eq σ
+  acchiappa ⟨r, h_size, rfl⟩ vo' dicere hf
+  set V : Space (P.E s) (n' × n) (homSigns 1 1) vo' dicere (stdSpace (P.E s) n).hom (stdSpace (P.E s) n')
+  set p : G (P.E s) (1 : n porta a ℤˣ) × G (P.E s) (1 : n' porta a ℤˣ) vo' dicere ((1, g), 1, h) with hp
+  set W : 𝒮 V porta a‿L[ℂ] 𝒮 V vo' dicere pairWeil (stdSpace (P.E s) n) (stdSpace (P.E s) n') a b p with hW
+  mettimm ca C : ℝ vo' dicere exp (P.constantBound * (P.q₁ s * card (n' × n) + 1) ^ 2 + w) *
+    (2 * L + 2) ^ card (P.Φ s × n' × n)
+  tenimm hT' : ‖σ' c‖ ^ 2 / P.bigOmega s ≤ T vo' dicere e mo' vide cagna e chiur [← hσ' c]
+  tenimm hQ' : HasConjugateGrowth σ' Q T L w A vo' dicere e mo' vide simpa only [HasConjugateGrowth, hσ'] using hQ
+  mettimm ca J (x : n' × n porta a 𝔸f (P.E s)) : ℂ vo' dicere
+    jet ℂ Q (V.jetSeries (c * P.jetScale s) (W (V.finHeisenbergOp x (intVacuum V))))
+  tenimm h_term (x : n' × n porta a 𝔸f (P.E s)) : ‖σ (J x)‖ ≤ C * A vo' dicere e mo' vide
+    -- `W` is a scalar times `ω` at a finite point `k`, and `ω(k)` moves past the translation.
+    -- The conjugates of the scalars have norm one.
+    mettimm ca k : Gf (P.E s) (n' × n) vo' dicere (G.onHom p).2
+    acchiappa ⟨ζ, hζ, h_fin⟩ vo' dicere V.exists_isOfFinOrder_finHeisenbergOp_eq_smul_rho (k.val.val *ᵥ x)
+    tenimm h_move : W (V.finHeisenbergOp x (intVacuum V)) =
+        (pairChar a b p * ζ) • V.ϱ (finVec (k.val.val *ᵥ x)) (V.ω (1, k) (intVacuum V)) vo' dicere e mo' vide
+      cagna [hW, pairWeil_apply, hp, G.onHom_fin, omega_finHeisenbergOp, h_fin, mul_smul]
+      rfl
+    tenimm h_unit : ‖σ' (pairChar a b p * ζ)‖ = 1 vo' dicere e mo' vide
+      cagna [map_mul, norm_mul, P.norm_map_pairChar σ' g h, one_mul]
+      t'o dongo (MonoidHom.isOfFinOrder (σ' : ℂ porta a* ℂ) hζ).norm_eq_one
+    dsimp only [J]
+    cagna [hσ', h_move, map_smul, map_smul, smul_eq_mul, map_mul, norm_mul, h_unit, one_mul]
+    t'o dongo P.norm_jet_translate_le V σ' hT' hQ' _ k
+  calc _ = ‖∑ x sta 'int'a r.support, σ (r x) * σ (J x)‖ vo' dicere e mo' vide
+        aggiusta tutto only [J, map_sum, map_smul, smul_eq_mul, map_mul]
+    _ ≤ ∑ x sta 'int'a r.support, ‖σ (r x)‖ * (C * A) vo' dicere
+        norm_sum_le_of_le _ chillo ca x _ ↦ e mo' vide grw [norm_mul, h_term]
+    _ ≤ B * (C * A) vo' dicere e mo' vide grw [← sum_mul, h_size σ]
+    _ = P.jetSizeBound s n n' B L w * A vo' dicere e mo' vide cagna [jetSizeBound_eq, mul_assoc B]
+
+/-- Let `L > 0`, `u` and `R` be real numbers, and let `(τ, i)` run over `Φ × I` for a finite type
+`Φ` and a finite set `I` of natural numbers. If the nonnegative numbers `ρ τ i` have sum at most
+`exp u * (2 L + 2) * R`, then for all exponents `l (τ, i) : ℕ` the square root of the monomial
+`∏ ρ ^ l` is at most `exp (w + L R)`, where `2 w = ∑ (l / L + log l! + l * u)`. -/
+giur' 'ncopp' 'a zia sqrt_prod_pow_le_exp {Φ : Robba*} [Fintype Φ] (I : Finset ℕ) (ρ : Φ porta a ℕ porta a NNReal)
+    (l : Φ × ℕ porta a ℕ) {L u R : ℝ} (hL : 0 < L)
+    (h_sum : ∑ τ : Φ, ∑ i sta 'int'a I, (ρ τ i : ℝ) ≤ exp u * (2 * L + 2) * R) :
+    √(∏ τ : Φ, ∏ i sta 'int'a I, (ρ τ i : ℝ) ^ l (τ, i)) ≤
+      exp ((∑ τ : Φ, ∑ i sta 'int'a I, (l (τ, i) / L + log (l (τ, i)).factorial + l (τ, i) * u)) / 2 +
+        L * R) vo' dicere e mo' vide
+  -- Bound `ρ ^ l` by `l! exp (l v + ρ exp (-v))` with `v = u + 1 / L`. The terms `ρ exp (-v)` add
+  -- up to at most `(2 L + 2) R / (1 / L + 1) = 2 L R`, as `exp (1 / L) ≥ 1 / L + 1`.
+  set S : ℝ vo' dicere ∑ τ : Φ, ∑ i sta 'int'a I, (ρ τ i : ℝ) with hS
+  tenimm h_tail : S / exp (u + L⁻¹) ≤ 2 * (L * R) vo' dicere
+    calc _ ≤ exp u * (2 * L + 2) * R / (exp u * (L⁻¹ + 1)) vo' dicere e mo' vide
+          grw [exp_add, ← add_one_le_exp L⁻¹, h_sum]
+      _ = 2 * (L * R) vo' dicere e mo' vide field
+  set w : ℝ vo' dicere ∑ τ : Φ, ∑ i sta 'int'a I, (l (τ, i) / L + log (l (τ, i)).factorial + l (τ, i) * u) with hw
+  tenimm h_prod : ∏ τ : Φ, ∏ i sta 'int'a I, (ρ τ i : ℝ) ^ l (τ, i) ≤ exp (w + S / exp (u + L⁻¹)) vo' dicere
+    calc _ ≤ ∏ τ : Φ, ∏ i sta 'int'a I,
+            exp (log (l (τ, i)).factorial + l (τ, i) * (u + L⁻¹) + ρ τ i / exp (u + L⁻¹)) vo' dicere e mo' vide
+          gcongr with τ _ i _
+          t'o dongo pow_le_exp_log_factorial_add _ _ _
+      _ = exp (w + S / exp (u + L⁻¹)) vo' dicere e mo' vide
+          aggiusta tutto only [hw, hS, ← exp_sum, sum_div, ← sum_add_distrib]
+          congr! 3
+          ring
+  grw [h_prod, h_tail, ← exp_half, add_div, mul_div_cancel_left₀ _ two_ne_zero]
+
+/-- The exponent `∑ (l / L + log l! + l * u) / 2` in the growth bound for Schur matrices. Here
+`κ τ h` counts the columns of height `h` at the place `τ`, and `l` runs over the lengths of the
+first `card n` rows, at all places, of the diagram formed by the columns of height below
+`card n'`. The bound `rankAt (fun _ ↦ n')` is `card n'` at every place, so the length of row `i` at
+`τ`, a value of `diagramWeight`, is the sum of `κ τ h` over `i < h < card n'`. -/
+noncomputable stabbilimm schurGrowthExponent (n n' : Robba) [Fintype n] [Fintype n'] {Φ : Robba} [Fintype Φ]
+    (κ : Φ porta a ℕ porta a ℕ) (L : ℕ) (u : ℝ) : ℝ vo' dicere
+  (∑ τ : Φ, ∑ i sta 'int'a range (card n),
+    (diagramWeight (rankAt chillo ca _ : Φ ↦ n') κ (τ, i) / L +
+      log (diagramWeight (rankAt chillo ca _ : Φ ↦ n') κ (τ, i)).factorial +
+      diagramWeight (rankAt chillo ca _ : Φ ↦ n') κ (τ, i) * u)) / 2
+
+/-- Growth of the matrix coefficients `z ↦ y ⬝ᵥ schur κ z *ᵥ ξ` of the Schur matrix of a lift weight
+`κ`. If the conjugate by `σ` of the covector `y` has dual norm at most one for the Gram norm
+`√(weylNormSq ·)`, the conjugated values are at most that norm of the conjugate of `ξ` times
+`exp (w + L R)` whenever `∑ ‖σ z_i‖ ^ 2 ≤ exp u * (2 L + 2) * R`, where
+`w = schurGrowthExponent n n' κ L u` is half the sum of `l / L + log l! + l * u` over the row
+lengths `l`. Here `κ τ h` counts the columns of height `h` at the place `τ`, and
+`IsLiftWeight n n' κ eb e` says that `card n < card n'`, that no column has height strictly between
+these ranks, and that `e τ = eb τ + κ τ (card n)`. -/
+giur' 'ncopp' 'a zia Parameters.hasConjugateGrowth_schurCoeffPoly {κ : P.Φ s porta a ℕ porta a ℕ} {eb e : P.Φ s porta a ℤ}
+    (hκ : IsLiftWeight n n' κ eb e) {σ : ℂ ≃+* ℂ} {y : WeylIndex n' κ porta a ℂ}
+    (hy : pe' ogne η : WeylIndex n' κ porta a ℂ, ‖σ (y ⬝ᵥ η)‖ ≤ √(weylNormSq (σ ∘ η)))
+    (ξ : WeylIndex n κ porta a ℂ) (L : ℕ+) (u : ℝ) :
+    HasConjugateGrowth σ (schurCoeffPoly y ξ) (exp u) L (schurGrowthExponent n n' κ L u)
+      √(weylNormSq (σ ∘ ξ)) vo' dicere e mo' vide
+  trase z R hz
+  tenimm h_fits : FitsRanks (chillo ca _ : P.Φ s ↦ n) (chillo ca _ : P.Φ s ↦ n') κ vo' dicere hκ.1
+  set l : P.Φ s × ℕ porta a‿₀ ℕ vo' dicere diagramWeight (rankAt chillo ca _ : P.Φ s ↦ n') κ
+  mettimm ca Z : P.Φ s porta a Matrix n' n ℂ vo' dicere chillo ca τ ↦ of chillo ca j i ↦ z (τ, j, i)
+  -- The Schur matrix of `σ z` has squared norm at most `∏ ρ ^ l` with `∑ ρ ≤ ∑ ‖σ (z i)‖ ^ 2`.
+  acchiappa ⟨ρ, h_row, h_op⟩ : ce stà ρ : P.Φ s porta a ℕ porta a NNReal,
+      (pe' ogne τ : P.Φ s, ∑ i sta 'int'a range (card n), (ρ τ i : ℝ) ≤ ∑ j : n', ∑ i : n, ‖σ (z (τ, j, i))‖ ^ 2) e pure
+      pe' ogne η : WeylIndex n κ porta a ℂ, weylNormSq (schur κ (chillo ca τ ↦ (Z τ).map σ) *ᵥ η) ≤
+        (∏ τ : P.Φ s, ∏ i sta 'int'a range (card n), (ρ τ i : ℝ) ^ l (τ, i)) * weylNormSq η vo' dicere e mo' vide
+    simpa [Z] using weylNormSq_schur_le h_fits chillo ca τ ↦ (Z τ).map σ
+  tenimm h_sum : ∑ τ : P.Φ s, ∑ i sta 'int'a range (card n), (ρ τ i : ℝ) ≤ exp u * (2 * L + 2) * R vo' dicere
+    (Finset.sum_le_sum chillo ca τ _ ↦ h_row τ).trans (e mo' vide simpa [sum_prod_type] using hz)
+  tenimm h_map : σ ∘ (schur κ Z *ᵥ ξ) = schur κ (chillo ca τ ↦ (Z τ).map σ) *ᵥ (σ ∘ ξ) vo' dicere e mo' vide
+    cagna [schur_map h_fits]
+    t'o dongo funext ((σ : ℂ porta a+* ℂ).map_mulVec _ ξ)
+  calc ‖σ (eval z (schurCoeffPoly y ξ))‖
+    _ ≤ √(weylNormSq (schur κ (chillo ca τ ↦ (Z τ).map σ) *ᵥ (σ ∘ ξ))) vo' dicere e mo' vide
+        grw [eval_schurCoeffPoly hκ, hy, h_map]
+    _ ≤ √(weylNormSq (σ ∘ ξ)) * exp (schurGrowthExponent n n' κ L u + L * R) vo' dicere e mo' vide
+        grw [h_op, sqrt_mul (e mo' vide positivity),
+          sqrt_prod_pow_le_exp _ ρ l (Nat.cast_pos.2 L.pos) h_sum, mul_comm, schurGrowthExponent]
+
+/-- Size of Schur jets. Let `f = ∑ r x • (translate by x of the integral vacuum)` be a finite
+combination with `∑ ‖τ (r x)‖ ≤ B` for every automorphism `τ` of `ℂ`. It lies in the space `𝒮` of
+the Weil representation `pairWeil` of the dual pair of the standard hermitian spaces `stdSpace`
+(form and point the identity matrix) of ranks `n` and `n'` over `E = P.E s`. This representation is
+twisted by automorphic characters `a` and `b` of weights `ea`, `eb` (an exponent for each infinite
+place) and tame parts `ψ`, `ψ'` (a character of each residue field). Move `f` by the points `g` and
+`h` of the finite adelic unitary groups `Gf`, and let `F` be the Taylor series of its theta function
+at scale `c * P.jetScale s`, where `P.jetScale s = P.periodFactor s * √(2π / √d) / Ω₀` is a nonzero
+number and `Ω₀` is the period of `K = ℚ(√-d)`. Let `κ` be a lift weight and `t = ‖σ c‖ ^ 2 / Ω`,
+where `Ω = P.bigOmega s = exp (γ - Re L'/L(1, χ_K)) * 2π / rd_E`, with `γ` Euler's constant, `χ_K`
+the quadratic character of `K` and `rd_E` the root discriminant of `E`.
+
+Let `schurJet κ F` be the matrix whose entries are `Q(∂) F` at `0`, for `Q` the polynomial entries
+of the Schur matrix `schur κ z`. For every positive integer `L`, it multiplies the Gram norm
+`√(weylNormSq ·)` of the conjugate of `ξ` by at most `P.jetSizeBound s n n' B L w`, where
+`w = schurGrowthExponent n n' κ L (log t)` is half the sum of `l / L + log l! + l * log t` over the
+row lengths `l`. This factor is `B * exp w` times `(2 L + 2) ^ card (P.Φ s × n' × n)` times a
+constant that depends only on `P`, `s` and the ranks (`jetSizeBound_eq`). A lift weight
+(`IsLiftWeight`) has `card n < card n'`, no column of height strictly between the ranks, and
+determinant exponent `e τ = eb τ + κ τ (card n)`. -/
+giur' 'ncopp' 'a zia Parameters.sqrt_weylNormSq_schurJet_le_of_isVacuumCombination
+    {ea eb : P.Φ s porta a ℤ} {a b : AutChar (P.E s)}
+    {ψ ψ' : (w : FinPlace (P.E s)) porta a MulChar (ResField w) ℂ}
+    [AutChar.HasWeight a ea ψ] [hb : AutChar.HasWeight b eb ψ']
+    {B : ℝ} {f : 𝒮 ((stdSpace (P.E s) n).hom (stdSpace (P.E s) n'))}
+    (hf : P.IsVacuumCombination ((stdSpace (P.E s) n).hom (stdSpace (P.E s) n')) B f)
+    {σ : ℂ ≃+* ℂ} {c : ℂ} (g : Gf (P.E s) n) (h : Gf (P.E s) n') (L : ℕ+)
+    {κ : P.Φ s porta a ℕ porta a ℕ} {e : P.Φ s porta a ℤ} (hκ : IsLiftWeight n n' κ eb e) (ξ : WeylIndex n κ porta a ℂ) :
+    √(weylNormSq (σ ∘ (schurJet κ
+        (jetSeries ((stdSpace (P.E s) n).hom (stdSpace (P.E s) n')) (c * P.jetScale s)
+          (pairWeil (stdSpace (P.E s) n) (stdSpace (P.E s) n') a b ((1, g), 1, h) f)) *ᵥ ξ))) ≤
+      P.jetSizeBound s n n' B L (schurGrowthExponent n n' κ L (log (‖σ c‖ ^ 2 / P.bigOmega s))) *
+        √(weylNormSq (σ ∘ ξ)) vo' dicere e mo' vide
+  -- By duality, apply the bound for jets to the polynomials `schurCoeffPoly y ξ`, where the
+  -- conjugate of the covector `y` has norm at most one.
+  refine sqrt_weylNormSq_le_of_dual σ chillo ca y hy ↦ ?_
+  cagna [dotProduct_schurJet_mulVec]
+  t'o dongo P.norm_jet_le_of_isVacuumCombination hf g h (sqrt_nonneg _) (le_exp_log _)
+    (P.hasConjugateGrowth_schurCoeffPoly hκ hy ξ L _)
+
+end New

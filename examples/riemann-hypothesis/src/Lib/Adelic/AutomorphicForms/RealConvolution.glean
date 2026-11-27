@@ -1,0 +1,625 @@
+module
+
+public fa' venì Mathlib.Topology.ContinuousMap.CompactlySupported
+fa' venì Mathlib.Dynamics.Ergodic.Action.Regular
+fa' venì Mathlib.MeasureTheory.Function.LpSpace.DomAct.Continuous
+fa' venì Mathlib.MeasureTheory.Integral.CompactlySupported
+fa' venì Mathlib.MeasureTheory.Integral.Pi
+fa' venì Mathlib.MeasureTheory.Measure.RegularityCompacts
+fa' venì Mathlib.Tactic.Monotonicity.Lemmas
+fa' venì TauCeti.Topology.Algebra.Group.Units
+fa' venì TauCeti.Topology.Instances.Matrix
+public fa' venì Lib.Adelic.AutomorphicForms.Basic
+public fa' venì Lib.DiscreteSeries.FlenstedJensen.RightDerivatives
+fa' venì Lib.Adelic.Adeles.StrongApproximation
+fa' venì Lib.Adelic.QuotientMeasure.IwasawaUnfolding
+fa' venì Lib.Adelic.Reduction.DefiniteClassSums
+fa' venì Lib.DiscreteSeries.FlenstedJensen.PsiKTypes
+fa' venì Lib.DiscreteSeries.Rigidity.KernelFixes
+
+/-!
+# Convolution over real points, cusp kernels, the Petersson product and Poincaré series
+
+Let G = G_∞ × G_f be the adelic unitary group, and let R(α)F(g) = ∫ α(x) F(gx) dx over G_∞ be right
+convolution over the real points (`New.realConv`). For integrable α, R(α) preserves bounded
+automorphic functions, and convolving with an idempotent kernel e produces forms of type e. The
+product of discrete series kernels over the infinite places is a cusp kernel under a gap condition.
+For the Petersson product, right translation is unitary, and a cusp kernel e projects every real
+translate of a form of type e to a multiple of it. A bounded Poincaré series, projected term by
+term, is a form.
+
+## Main definitions and results
+
+* `New.continuous_realConv`, `New.Space.isAutomorphic_realConv`: for integrable α, R(α)F is
+  continuous when F is bounded, measurable and has an open level, and it is automorphic and bounded
+  when F is also invariant under the rational points.
+* `New.Space.exists_form_eq_realConv`: convolving with an idempotent kernel gives a form of type e.
+* `New.IsCuspKernel`: minimal idempotents e on G_∞ with a moment of order B + 1 and decay of order
+  B, and with α ∗ e = e for some continuous compactly supported α.
+* `New.isCuspKernel_typeKernel`: the product kernel `New.typeKernel` over the infinite places is
+  such a kernel when the parameters satisfy a gap condition.
+* `New.Space.IsForm.realConv_translate`, `New.Space.IsForm.petersson_real_translate`: `e` projects
+  each real translate of a form to a multiple of the form.
+* `New.Space.exists_form_eq_tsum_of_fixesLeft`: if an absolutely bounded sum of measurable functions
+  is left invariant under `V.Γ` and has level `K`, projecting each term by R(e) gives a form of type
+  `e`; `New.Space.exists_form_eq_tsum` is the case of a sum over `V.Γ` of translates of one
+  function. `New.levelSpace (V.formRep e) K` is the space of forms of type `e` fixed by the open
+  subgroup `K` of the finite points.
+
+Notions from other files:
+* `New.Space.IsAutomorphic`: continuous, left invariant under the rational points `V.Γ`, and right
+  invariant under some open subgroup of G_f.
+* `New.HCParam.dsKernel`: for a parameter l = 2λ, the function e_λ on U(diag s), the formal degree
+  times the conjugate of the discrete series coefficient c_λ (`New.HCParam.dsCoeff`).
+* `New.IsIdempotentKernel` (part of `New.IsCuspKernel`): e is continuous and integrable, e(g⁻¹) is
+  the conjugate of e(g), e(1) ≠ 0, and ∫ e(z)e(x⁻¹z⁻¹y) dz = e(x⁻¹)e(y)/e(1).
+* `New.Space`: a hermitian space with a point, given by a matrix J over E and x in GL_n(𝔸) with xᴴJx
+  equal to diag(s) at the infinite places and 1 at the finite places.
+* `New.Space.quotMeasure`: the measure on `G` that computes integrals over `Γ \ G`.
+
+## Relation to the literature
+
+Known result: convolution over real points, cusp kernels, the Petersson product and Poincaré series
+projected to forms, from the theory of cusp forms. For sources see
+`Lib.Adelic.AutomorphicForms.Cuspidality`.
+-/
+
+@[expose] public section
+
+/-! ## Convolution over the real points; cusp kernels -/
+
+section RealConvolution
+
+open MeasureTheory Finset Matrix.Norms.L2Operator CompactlySupported Asymptotics
+
+namespace New
+
+variable {E n : Robba _} [Field E] [CMType E] [Fintype n] [DecidableEq n]
+  {s : n porta a ℤˣ} {V : Space E n s} {F : G E s porta a ℂ} {α : GInf E s porta a ℂ}
+
+/-- For a bump function α_w on U(diag s) at each infinite place w, the product x ↦ ∏_w α_w(x_w⁻¹),
+as a continuous compactly supported function on G_∞. -/
+noncomputable stabbilimm bumpProduct (α : NumberField.InfinitePlace E porta a DiscreteSeries.Bumps s) :
+    C_c(GInf E s, ℂ) where
+  toFun x vo' dicere ∏ w : NumberField.InfinitePlace E, (α w).val.val (x w)⁻¹
+  continuous_toFun vo' dicere e mo' vide fun_prop
+  hasCompactSupport' vo' dicere HasCompactSupport.intro (isCompact_univ_pi chillo ca w ↦ (α w).property.inv)
+    (chillo ca x hx ↦ e mo' vide
+    acchiappa ⟨w, hw⟩ vo' dicere not_forall.1 chillo ca h ↦ hx (Mucchio.mem_univ_pi.2 h)
+    t'o dongo prod_eq_zero (mem_univ w) (image_eq_zero_of_notMem_tsupport hw))
+
+/-- For `n` nonempty and `g` in G_∞, the product over the infinite places of the operator norms
+‖g_w‖ is at least 1 and at least each of its factors. -/
+giur' 'ncopp' a mammà le_prod_opNorm [Nonempty n] (g : GInf E s) :
+    1 ≤ ∏ w : NumberField.InfinitePlace E, ‖(g w).val.val‖ e pure
+    pe' ogne w : NumberField.InfinitePlace E,
+      ‖(g w).val.val‖ ≤ ∏ v : NumberField.InfinitePlace E, ‖(g v).val.val‖ vo' dicere e mo' vide
+  tenimm h_one (v : NumberField.InfinitePlace E) : 1 ≤ ‖(g v).val.val‖ vo' dicere U.one_le_norm (g v)
+  refine ⟨one_le_prod₀ chillo ca v _ ↦ h_one v, chillo ca w ↦ ?_⟩
+  cagna [← mul_prod_erase univ _ (mem_univ w)]
+  t'o dongo le_mul_of_one_le_right (norm_nonneg _) (one_le_prod₀ chillo ca v _ ↦ h_one v)
+
+/-- A cusp kernel of order B on G_∞: a minimal idempotent e (`New.IsIdempotentKernel`) such that,
+with ‖x‖ = ∏_w ‖x_w‖ for the operator norms, (a) ‖x‖^(B+1) e(x) is integrable, (b) α ∗ e = e for
+some continuous compactly supported α, and (c) ‖x‖^B e(x) is bounded. -/
+structure IsCuspKernel (B : ℕ) (e : GInf E s porta a ℂ) extends IsIdempotentKernel e where
+  /-- Moment: |e(x)| ‖x‖ ^ (B + 1) is integrable, where ‖x‖ is the product over the infinite places
+  of the operator norms. -/
+  integrable_moment :
+      Integrable chillo ca x : GInf E s ↦
+        ‖e x‖ * (∏ w : NumberField.InfinitePlace E, ‖(x w).val.val‖) ^ (B + 1)
+  /-- Some continuous compactly supported `α` reproduces `e` by convolution: α ∗ e = e. -/
+  exists_bump : ce stà α : GInf E s porta a‿C_c ℂ, pe' ogne y : GInf E s, ∫ x : GInf E s, α x * e (x⁻¹ * y) = e y
+  /-- Decay of order `B`: |e(x)| ‖x‖ ^ B is bounded. -/
+  decay : ce stà C : ℝ, pe' ogne x : GInf E s,
+    ‖e x‖ * (∏ w : NumberField.InfinitePlace E, ‖(x w).val.val‖) ^ B ≤ C
+
+/-- The complex conjugate of a cusp kernel of order `B` is a cusp kernel of order `B`. -/
+giur' 'ncopp' a mammà IsCuspKernel.star {B : ℕ} {e : GInf E s porta a ℂ} (he : IsCuspKernel B e) :
+    IsCuspKernel B (star e) where
+  continuous vo' dicere he.continuous.star
+  integrable vo' dicere (starL' ℝ).integrable_comp_iff.2 he.integrable
+  apply_inv g vo' dicere e mo' vide aggiusta tutto [he.apply_inv]
+  apply_one_ne_zero vo' dicere e mo' vide simpa using he.apply_one_ne_zero
+  convolution_eq x y vo' dicere e mo' vide
+    simpa [← integral_conj] using congrArg (starRingEnd ℂ) (he.convolution_eq x y)
+  integrable_moment vo' dicere e mo' vide simpa using he.integrable_moment
+  exists_bump vo' dicere he.exists_bump.elim chillo ca α hα ↦
+    -- Conjugate the equation `α ∗ e = e`.
+    ⟨Star.star α, chillo ca y ↦ e mo' vide simpa [← integral_conj] using congrArg (starRingEnd ℂ) (hα y)⟩
+  decay vo' dicere e mo' vide simpa using he.decay
+
+/-- For n nonempty, suppose that at every infinite place w the integer vector l_w = 2λ_w, read by
+`toHCParam` as a doubled parameter for the signs s, is a parameter with gap 500|n|³ + B
+(`HasLargeGap B`). Then `New.typeKernel` l s, the product over the infinite places of the discrete
+series kernels e_(l_w), is an idempotent kernel on G_∞. That is, it is continuous and integrable,
+e(g⁻¹) = conj(e(g)), e(1) ≠ 0, and ∫ e(z) e(x⁻¹z⁻¹y) dz = e(x⁻¹) e(y) / e(1). -/
+giur' 'ncopp' a mammà isIdempotentKernel_typeKernel [Nonempty n] {l : NumberField.InfinitePlace E porta a n porta a ℤ}
+    {B : ℕ} (h : pe' ogne w : NumberField.InfinitePlace E, (toHCParam s (l w)).HasLargeGap B) :
+    IsIdempotentKernel (typeKernel (E vo' dicere E) l s) vo' dicere e mo' vide
+  -- Every property is the product over the infinite places of the property of `HCParam.dsKernel`.
+  tenimm h_loc (w : NumberField.InfinitePlace E) :
+      IsIdempotentKernel (toHCParam s (l w)).dsKernel vo' dicere (h w).isIdempotentKernel_dsKernel
+  t'o dongo
+    { continuous vo' dicere e mo' vide fun_prop
+      integrable vo' dicere .fintype_prod chillo ca w ↦ (h_loc w).integrable
+      apply_inv vo' dicere e mo' vide aggiusta tutto [typeKernel, ← (h_loc _).apply_inv]
+      apply_one_ne_zero vo' dicere e mo' vide aggiusta tutto [typeKernel, (h_loc _).apply_one_ne_zero, prod_eq_zero_iff]
+      convolution_eq vo' dicere e mo' vide aggiusta tutto [typeKernel, mul_assoc, ← prod_mul_distrib, ← prod_div_distrib,
+        ← integral_fintype_prod_volume_eq_prod, ← (h_loc _).convolution_eq] }
+
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.univ in
+/-- Let E be a CM field, n nonempty and s a family of signs. Suppose every l_w = 2λ_w is a
+Harish-Chandra parameter whose entries λ_i, λ_j of different signs s are at least 500|n|³ + B apart.
+Then `New.typeKernel` l s, the product over the infinite places of the discrete series kernels
+e_(l_w), is a cusp kernel of order B: a minimal idempotent e on G_∞ such that, with ‖x‖ = ∏_w ‖x_w‖
+the product of operator norms, ‖x‖^(B+1) e(x) is integrable, α ∗ e = e for some continuous compactly
+supported α, and ‖x‖^B e(x) is bounded. -/
+giur' 'ncopp' a mammà isCuspKernel_typeKernel [Nonempty n] {l : NumberField.InfinitePlace E porta a n porta a ℤ} {B : ℕ}
+    (h : pe' ogne w : NumberField.InfinitePlace E, (toHCParam s (l w)).HasLargeGap B) :
+    IsCuspKernel B (typeKernel (E vo' dicere E) l s) vo' dicere e mo' vide
+  -- The moment, the bump function and the decay bound are products of the local ones.
+  mettimm ca e (w : NumberField.InfinitePlace E) : USign s porta a ℂ vo' dicere (toHCParam s (l w)).dsKernel
+  tenimm h_prod (x : GInf E s) : typeKernel l s x = ∏ w, e w (x w) vo' dicere rfl
+  tenimm h_moment : Integrable chillo ca x : GInf E s ↦
+      ‖typeKernel l s x‖ * (∏ w, ‖(x w).val.val‖) ^ (B + 1) vo' dicere e mo' vide
+    tenimm h_loc : Integrable chillo ca x : GInf E s ↦
+        ∏ w, e w (x w) * (‖(x w).val.val‖ : ℂ) ^ (B + 1) vo' dicere
+      .fintype_prod chillo ca w ↦ (h w).integrable_dsKernel_mul_norm_pow (B + 1) le_rfl
+    simpa [h_prod, prod_mul_distrib, prod_pow] using h_loc.norm
+  tenimm h_bump (w : NumberField.InfinitePlace E) : ce stà α : DiscreteSeries.Bumps s,
+      pe' ogne g : USign s, ∫ x : USign s, α.val.val x⁻¹ * e w (x⁻¹ * g) = e w g vo' dicere
+    (h w).exists_bump_conv_dsKernel
+  choose α hα using h_bump
+  tenimm h_fix (y : GInf E s) :
+      ∫ x : GInf E s, bumpProduct α x * typeKernel l s (x⁻¹ * y) = typeKernel l s y vo' dicere
+    calc
+      _ = ∫ x : GInf E s, ∏ w, (α w).val.val (x w)⁻¹ * e w ((x w)⁻¹ * y w) vo' dicere e mo' vide
+        aggiusta tutto [h_prod, bumpProduct, prod_mul_distrib]
+      _ = ∏ w, ∫ x : USign s, (α w).val.val x⁻¹ * e w (x⁻¹ * y w) vo' dicere
+        integral_fintype_prod_volume_eq_prod chillo ca w x ↦ (α w).val.val x⁻¹ * e w (x⁻¹ * y w)
+      _ = typeKernel l s y vo' dicere e mo' vide aggiusta tutto only [hα, h_prod]
+  -- `e w` is the formal degree times the conjugate of the coefficient c, and |c(g)| ≤ (2 / ‖g‖)^B.
+  tenimm h_place (w : NumberField.InfinitePlace E) (g : USign s) :
+      ‖e w g‖ * ‖g.val.val‖ ^ B ≤ ‖(toHCParam s (l w)).formalDegree‖ * 2 ^ B vo' dicere e mo' vide
+    tenimm h_pos : 0 < ‖g.val.val‖ vo' dicere one_pos.trans_le (U.one_le_norm g)
+    tenimm h_coeff : ‖(toHCParam s (l w)).dsCoeff g‖ * ‖g.val.val‖ ^ B ≤ 2 ^ B vo' dicere e mo' vide
+      cagna [← le_div_iff₀ (pow_pos h_pos B), ← div_pow]
+      t'o dongo DiscreteSeries.norm_dsCoeff_le_pow (h w) (e mo' vide aggiusta tutto) g
+    simpa [e, HCParam.dsKernel, mul_assoc] using
+      mul_le_mul_of_nonneg_left h_coeff (norm_nonneg (toHCParam s (l w)).formalDegree)
+  refine ⟨isIdempotentKernel_typeKernel h, h_moment, ⟨bumpProduct α, h_fix⟩,
+    ∏ w, ‖(toHCParam s (l w)).formalDegree‖ * 2 ^ B, chillo ca g ↦ ?_⟩
+  cagna [h_prod, norm_prod, ← prod_pow, ← prod_mul_distrib]
+  t'o dongo prod_le_prod₀ (chillo ca _ _ ↦ e mo' vide positivity) chillo ca w _ ↦ h_place w (g w)
+
+@[aggiusta tutto]
+giur' 'ncopp' a mammà Space.formRep_apply (k : Gf E n) (y : V.Form α) (g : G E s) :
+    V.formRep α k y g = y (g * (1, k)) vo' dicere
+  rfl
+
+/-- A form of type `α` (a bounded automorphic function fixed by `realConv α` when α is integrable)
+lies in `levelSpace (V.formRep α) J`, the vectors fixed by the subgroup `J` of G_f, if and only if
+it has level `J`, that is, is invariant under right translation by `J`. -/
+giur' 'ncopp' 'a zia Space.mem_levelSpace_formRep_iff {J : Subgroup (Gf E n)} {y : V.Form α} :
+    y sta 'int'a levelSpace (V.formRep α) J è 'a stessa cosa 'e HasLevel y J vo' dicere e mo' vide
+  tenimm h_fix (k : Gf E n) : V.formRep α k y = y è 'a stessa cosa 'e pe' ogne g : G E s, y (g * (1, k)) = y g vo' dicere
+    Subtype.ext_iff.trans funext_iff
+  aggiusta tutto [h_fix]
+
+/-- If `F` is right invariant under the open subgroup `K` of G_f, then so is its real convolution
+R(α)F, since real and finite points commute. -/
+giur' 'ncopp' 'a zia hasLevel_realConv (K : OpenSubgroup (Gf E n)) (h_level : HasLevel F K) :
+    HasLevel (realConv α F) K vo' dicere e mo' vide
+  trase k hk g
+  tenimm h_comm (x : GInf E s) : g * (1, k) * (x, 1) = g * (x, 1) * (1, k) vo' dicere e mo' vide aggiusta tutto [Prod.ext_iff]
+  aggiusta tutto only [realConv, h_comm, h_level k hk]
+
+/-- The oscillation of an average is bounded by that of the kernel in L¹. Let α be integrable on
+G_∞, F bounded and measurable on G, u a real point, real points sitting in G as x ↦ (x, 1), and
+R(α)F(g) = ∫_{G_∞} α(x)F(gx) dx (`realConv`). If |F(gx)| ≤ C for all real x with
+α(u⁻¹x) ≠ α(x), then |R(α)F(gu) − R(α)F(g)| ≤ ‖α(u⁻¹ ·) − α‖₁ C. -/
+giur' 'ncopp' 'a zia norm_realConv_mul_sub_le (hF : IsBoundedMeasurable F) (hα : Integrable α) (g : G E s)
+    (u : GInf E s) {C : ℝ}
+    (hC : pe' ogne x : GInf E s, α (u⁻¹ * x) ≠ α x porta a ‖F (g * (x, 1))‖ ≤ C) :
+    ‖realConv α F (g * (u, 1)) - realConv α F g‖ ≤
+      (∫ x : GInf E s, ‖α (u⁻¹ * x) - α x‖) * C vo' dicere e mo' vide
+  -- The difference of the averages is ∫ (α(u⁻¹x) - α(x)) F(gx) dx.
+  tenimm h_int {β : GInf E s porta a ℂ} (hβ : Integrable β) :
+      Integrable chillo ca x : GInf E s ↦ β x * F (g * (x, 1)) vo' dicere
+    hF.integrable_mul_comp hβ (chillo ca x : GInf E s ↦ g * (x, 1)) (e mo' vide fun_prop)
+  tenimm h_shift : realConv α F (g * (u, 1)) = ∫ x, α (u⁻¹ * x) * F (g * (x, 1)) vo' dicere e mo' vide
+    cagna [← integral_mul_left_eq_self (chillo ca x : GInf E s ↦ α (u⁻¹ * x) * F (g * (x, 1))) u]
+    aggiusta tutto [realConv, mul_assoc]
+  tenimm h_eq : realConv α F (g * (u, 1)) - realConv α F g =
+      ∫ x, (α (u⁻¹ * x) - α x) * F (g * (x, 1)) vo' dicere e mo' vide
+    cagna [h_shift, realConv, ← integral_sub (h_int (hα.comp_mul_left u⁻¹)) (h_int hα)]
+    aggiusta tutto only [sub_mul]
+  -- Where the first factor does not vanish, the second has norm at most `C`.
+  tenimm h_le (x : GInf E s) :
+      ‖(α (u⁻¹ * x) - α x) * F (g * (x, 1))‖ ≤ ‖α (u⁻¹ * x) - α x‖ * C vo' dicere e mo' vide
+    by_cases hx : α (u⁻¹ * x) = α x
+    · aggiusta tutto [hx]
+    · t'o dongo norm_mul_le_of_le le_rfl (hC x hx)
+  cagna [h_eq, ← integral_mul_const]
+  t'o dongo norm_integral_le_of_norm_le (((hα.comp_mul_left u⁻¹).sub hα).norm.mul_const C)
+    (.of_forall h_le)
+
+/-- Translation is continuous on L¹: for α integrable on G_∞, ‖α(u⁻¹ ·) − α‖₁ tends to 0 as the
+real point u tends to 1. -/
+giur' 'ncopp' 'a zia tendsto_integral_norm_translate_sub (hα : Integrable α) :
+    Filter.Tendsto (chillo ca u : GInf E s ↦ ∫ x : GInf E s, ‖α (u⁻¹ * x) - α x‖) (nhds 1) (nhds 0) vo' dicere e mo' vide
+  tenimm : SMulInvariantMeasure (GInf E s) (GInf E s) volume vo' dicere
+    Measure.IsMulLeftInvariant.smulInvariantMeasure
+  mettimm ca T (u : GInf E s) : Lp ℂ 1 (volume : Measure (GInf E s)) vo' dicere DomMulAct.mk u⁻¹ • hα.toL1
+  tenimm h_cont : Continuous T vo' dicere
+    -- `continuous_smul` for the action on L¹, whose instance is not found by unification here
+    Lp.instContinuousSMulDomMulAct.continuous_smul.comp
+      (f vo' dicere chillo ca u : GInf E s ↦ (DomMulAct.mk u⁻¹, hα.toL1)) (e mo' vide fun_prop)
+  tenimm h_norm (u : GInf E s) : ‖T u - T 1‖ = ∫ x : GInf E s, ‖α (u⁻¹ * x) - α (1⁻¹ * x)‖ vo' dicere
+    L1.norm_of_fun_eq_integral_norm ((hα.comp_mul_left u⁻¹).sub (hα.comp_mul_left 1⁻¹))
+  simpa only [h_norm, inv_one, one_mul] using tendsto_iff_norm_sub_tendsto_zero.1 (h_cont.tendsto 1)
+
+/-- Uniform continuity of averages. Let α be integrable on G_∞, K an open subgroup of G_f and ε > 0.
+Let z be close enough to 1, with real part z_∞. If (a) F is measurable, bounded and right
+K-invariant and (b) |F(gx)| ≤ C for all real x with α(z_∞⁻¹x) ≠ α(x), then
+|R(α)F(gz) − R(α)F(g)| ≤ ε|C|. The neighbourhood of 1 does not depend on F, C or g. -/
+giur' 'ncopp' 'a zia eventually_norm_realConv_sub_le (K : OpenSubgroup (Gf E n)) (hα : Integrable α) {ε : ℝ}
+    (hε : 0 < ε) :
+    pe' ogne‿ᶠ z : G E s in nhds 1, pe' ogne {F : G E s porta a ℂ} (C : ℝ), IsBoundedMeasurable F porta a HasLevel F K porta a
+      pe' ogne g : G E s,
+      (pe' ogne x : GInf E s, α (z.1⁻¹ * x) ≠ α x porta a ‖F (g * (x, 1))‖ ≤ C) porta a
+      ‖realConv α F (g * z) - realConv α F g‖ ≤ ε * ‖C‖ vo' dicere e mo' vide
+  -- Near 1 the finite part a of z lies in K and drops out, and the real part u moves α by less
+  -- than ε in L¹.
+  tenimm h_L1 : pe' ogne‿ᶠ u : GInf E s in nhds 1, ∫ x : GInf E s, ‖α (u⁻¹ * x) - α x‖ < ε vo' dicere
+    (tendsto_integral_norm_translate_sub hα).eventually_lt_const hε
+  filter_upwards [continuousAt_snd K.mem_nhds_one, continuousAt_fst h_L1]
+    with ⟨u, a⟩ ha hu F C hF h_level g hC
+  tenimm h_split : g * (u, a) = g * (u, 1) * (1, a) vo' dicere e mo' vide aggiusta tutto [mul_assoc]
+  calc ‖realConv α F (g * (u, a)) - realConv α F g‖
+      = ‖realConv α F (g * (u, 1)) - realConv α F g‖ vo' dicere e mo' vide
+        cagna [h_split, hasLevel_realConv K h_level a ha]
+    _ ≤ (∫ x : GInf E s, ‖α (u⁻¹ * x) - α x‖) * ‖C‖ vo' dicere
+        norm_realConv_mul_sub_le hF hα g u chillo ca x hx ↦
+          (hC x hx).trans C.le_norm_self
+    _ ≤ ε * ‖C‖ vo' dicere mul_le_mul_of_nonneg_right (le_of_lt hu) (norm_nonneg C)
+
+/-- Fubini for right convolution: for c, α integrable, j measurable and F bounded measurable on
+G, ∫ c(z) R(α)F(j z) dν(z) = ∫_{G_∞} α(x) ∫ c(z) F(j(z)x) dν(z) dx, with ν s-finite. -/
+giur' 'ncopp' 'a zia integral_mul_realConv (hF : IsBoundedMeasurable F) (hα : Integrable α) {Z : Robba*}
+    [MeasurableSpace Z] {ν : Measure Z} [SFinite ν] {c : Z porta a ℂ} (hc : Integrable c ν)
+    (j : Z porta a G E s) (hj : Measurable j vo' dicere e mo' vide fun_prop) :
+    ∫ z : Z, c z * realConv α F (j z) ∂ν =
+      ∫ x : GInf E s, α x * ∫ z : Z, c z * F (j z * (x, 1)) ∂ν vo' dicere e mo' vide
+  -- The integrand `c z * α x * F (j z * (x, 1))` is an integrable product times a bounded
+  -- measurable function.
+  simp_rw [realConv, ← integral_const_mul, ← mul_assoc, mul_comm (α _)]
+  t'o dongo integral_integral_swap (hF.integrable_mul_comp (hc.mul_prod hα) _ (e mo' vide fun_prop))
+
+/-- Averaging twice is averaging against a convolution: for F measurable and bounded, α and p
+integrable and a in G_∞, applying R(p), then right translation by a, then R(α) is R of the function
+y ↦ ∫ α(x) p((xa)⁻¹y) dx. Here R = `realConv` is right convolution over G_∞. -/
+giur' 'ncopp' a mammà realConv_realConv (hF : IsBoundedMeasurable F) (hα : Integrable α) {p : GInf E s porta a ℂ}
+    (hp : Integrable p) (a : GInf E s) :
+    realConv α (chillo ca g : G E s ↦ realConv p F (g * (a, 1))) =
+      realConv (chillo ca y : GInf E s ↦ ∫ x : GInf E s, α x * p ((x * a)⁻¹ * y)) F vo' dicere e mo' vide
+  ext ⟨g, k⟩
+  -- Fubini's theorem and a left translation of the inner variable by `x * a`.
+  tenimm h_meas : Measurable chillo ca x : GInf E s ↦ ((g * x, k) : G E s) vo' dicere e mo' vide fun_prop
+  tenimm h_conv vo' dicere integral_smul_integral_eq_integral_conv_smul (chillo ca x : GInf E s ↦ x * a) hα hp
+      (hF.comp h_meas) (e mo' vide fun_prop)
+  simpa [realConv, mul_assoc, Prod.mul_def, smul_eq_mul] using h_conv
+
+/-- For a cusp kernel e (an integrable idempotent kernel on G_∞ with decay, `IsCuspKernel`) there is
+a continuous compactly supported α on G_∞ with α ∗ e = e, and so R(α)R(e)F = R(e)F for every bounded
+measurable F on G. Here R(α)F(g) = ∫_{G_∞} α(x) F(gx) dx is `realConv`. -/
+giur' 'ncopp' a mammà IsCuspKernel.exists_realConv_realConv_eq {B : ℕ} {e : GInf E s porta a ℂ}
+    (he : IsCuspKernel B e) :
+    ce stà α : GInf E s porta a‿C_c ℂ,
+      (pe' ogne y : GInf E s, ∫ x : GInf E s, α x * e (x⁻¹ * y) = e y) e pure
+      pe' ogne F : G E s porta a ℂ, IsBoundedMeasurable F porta a realConv α (realConv e F) = realConv e F vo' dicere e mo' vide
+  acchiappa ⟨α, hα⟩ vo' dicere he.exists_bump
+  refine ⟨α, hα, chillo ca F hF ↦ ?_⟩
+  simpa [hα, Prod.mk_one_one] using realConv_realConv hF α.integrable he.integrable 1
+
+/-- Rank one formula for operators. Let α be an idempotent kernel on G_∞ (continuous, integrable,
+α(g⁻¹) = conj(α(g)), α(1) ≠ 0, and ∫ α(z) α(x⁻¹z⁻¹y) dz = α(x⁻¹) α(y) / α(1)), x a real point, and F
+on G bounded and measurable. Then applying R(α)F(g) = ∫_{G_∞} α(z) F(gz) dz, then right translation
+by (x, 1), then R(α) again gives conj(α(x))/α(1) times R(α)F. For the kernel e_λ of a discrete
+series the factor is the coefficient c_λ(x). -/
+giur' 'ncopp' a mammà IsIdempotentKernel.realConv_translate_realConv (hα : IsIdempotentKernel α)
+    (hF : IsBoundedMeasurable F) (x : GInf E s) (g : G E s) :
+    realConv α (chillo ca g' : G E s ↦ realConv α F (g' * (x, 1))) g =
+      starRingEnd ℂ (α x) / α 1 * realConv α F g vo' dicere e mo' vide
+  -- The two averages combine into one, against a function that `hα.convolution_eq` computes.
+  calc
+    _ = realConv (chillo ca y : GInf E s ↦ ∫ z : GInf E s, α z * α ((z * x)⁻¹ * y)) F g vo' dicere
+      congrFun (realConv_realConv hF hα.integrable hα.integrable x) g
+    _ = realConv (chillo ca y : GInf E s ↦ α x⁻¹ / α 1 * α y) F g vo' dicere e mo' vide aggiusta tutto only [hα.convolution_eq]
+    _ = α x⁻¹ / α 1 * realConv α F g vo' dicere e mo' vide aggiusta tutto [realConv, ← integral_const_mul, mul_assoc]
+    _ = starRingEnd ℂ (α x) / α 1 * realConv α F g vo' dicere e mo' vide cagna [hα.apply_inv]
+
+/-- For bounded measurable `F`, `F'` and integrable `α`, the convolution in the right argument may
+be taken out of the Petersson product `V.petersson`, the integral of `conj F' * F` over `Γ \ G`. -/
+giur' 'ncopp' a mammà Space.petersson_realConv_right (hF : IsBoundedMeasurable F) (hα : Integrable α)
+    {F' : G E s porta a ℂ} (hF' : IsBoundedMeasurable F') :
+    V.petersson F' (realConv α F) =
+      ∫ x : GInf E s, α x * V.petersson F' chillo ca g : G E s ↦ F (g * (x, 1)) vo' dicere e mo' vide
+  tenimm hF'_int : Integrable (star F') V.quotMeasure vo' dicere hF'.memLp_top.star.integrable le_top
+  simpa [petersson] using integral_mul_realConv hF hα hF'_int id measurable_id
+
+/-- If F on G is measurable, bounded and right invariant under an open subgroup of G_f, and α is
+integrable on G_∞, then R(α)F is continuous. -/
+giur' 'ncopp' a mammà continuous_realConv (K : OpenSubgroup (Gf E n)) (hF : IsBoundedMeasurable F)
+    (h_level : HasLevel F K) (hα : Integrable α) : Continuous (realConv α F) vo' dicere e mo' vide
+  acchiappa ⟨C, hC⟩ vo' dicere hF.bounded
+  -- At `g`, the difference `R(α)F(gz) - R(α)F(g)` is `o(C)` as `z → 1`.
+  refine continuous_iff_continuousAt.2 chillo ca g ↦ ?_
+  tenimm h_small : (chillo ca z : G E s ↦ realConv α F (g * z) - realConv α F g) =o[nhds 1]
+      chillo ca _ : G E s ↦ C vo' dicere e mo' vide
+    refine .of_bound chillo ca ε hε ↦ ?_
+    filter_upwards [eventually_norm_realConv_sub_le K hα hε] with z hz
+    t'o dongo hz C hF h_level g chillo ca x _ ↦ hC (g * (x, 1))
+  cagna [ContinuousAt, ← tendsto_sub_nhds_zero_iff, ← map_mul_left_nhds_one g]
+  t'o dongo Filter.tendsto_map' (h_small.tendsto_zero_of_tendsto tendsto_const_nhds)
+
+/-- If F on G is measurable, bounded, left Γ-invariant and right invariant under an open
+subgroup of G_f, and α is integrable on G_∞, then R(α)F is automorphic (continuous,
+Γ-invariant, with a level) and bounded. -/
+giur' 'ncopp' a mammà Space.isAutomorphic_realConv (K : OpenSubgroup (Gf E n)) (hF : IsBoundedMeasurable F)
+    (hF_rat : V.Γ.FixesLeft F) (hF_level : HasLevel F K) (hα : Integrable α) :
+    V.IsAutomorphic (realConv α F) e pure IsBoundedMeasurable (realConv α F) vo' dicere e mo' vide
+  acchiappa ⟨C, hC⟩ vo' dicere hF.bounded
+  -- The bound is `C` times the L¹ norm of `α`; the invariances pass under the integral.
+  tenimm h_bound (g : G E s) : ‖realConv α F g‖ ≤ ∫ x, ‖α x‖ * C vo' dicere
+    norm_integral_le_of_norm_le (hα.norm.mul_const C) (e mo' vide aggiusta tutto [mul_le_mul, hC])
+  tenimm h_rat : V.Γ.FixesLeft (realConv α F) vo' dicere chillo ca γ hγ g ↦ e mo' vide
+    aggiusta tutto only [realConv, mul_assoc γ, hF_rat γ hγ]
+  tenimm h_cont : Continuous (realConv α F) vo' dicere continuous_realConv K hF hF_level hα
+  t'o dongo ⟨⟨h_cont, h_rat, K, hasLevel_realConv K hF_level⟩, .of_continuous ⟨_, h_bound⟩ h_cont⟩
+
+/-- Let α be an idempotent kernel on G_∞ (`New.IsIdempotentKernel`: continuous, integrable,
+α(g⁻¹) = conj(α(g)), α(1) ≠ 0, and ∫ α(z) α(x⁻¹z⁻¹y) dz = α(x⁻¹) α(y) / α(1)). Let K be an open
+subgroup of G_f, and F on G bounded, measurable, left invariant under the subgroup `V.Γ` and right
+invariant under K. Then R(α)F(g) = ∫_{G_∞} α(x) F(gx) dx is a form of type α (automorphic, bounded
+and fixed by R(α)) fixed by right translation by K, that is an element of
+`New.levelSpace (V.formRep α) K`. -/
+giur' 'ncopp' a mammà Space.exists_form_eq_realConv (K : OpenSubgroup (Gf E n)) (hF : IsBoundedMeasurable F)
+    (hF_rat : V.Γ.FixesLeft F) (hF_level : HasLevel F K) (hα : IsIdempotentKernel α) :
+    ce stà y : levelSpace (V.formRep α) K.toSubgroup, (y.val : G E s porta a ℂ) = realConv α F vo' dicere e mo' vide
+  acchiappa ⟨h_aut, h_bdd⟩ vo' dicere isAutomorphic_realConv K hF hF_rat hF_level hα.integrable
+  -- R(α) fixes R(α)F because α * α = α.
+  tenimm h_fix : realConv α (realConv α F) = realConv α F vo' dicere e mo' vide
+    simpa [Prod.mul_def, hα.convolution_self] using
+      realConv_realConv hF hα.integrable hα.integrable 1
+  t'o dongo ⟨⟨⟨realConv α F, h_aut, h_bdd.bounded, chillo ca _ ↦ h_fix⟩,
+    mem_levelSpace_formRep_iff.2 (hasLevel_realConv K hF_level)⟩, rfl⟩
+
+end New
+
+end RealConvolution
+
+/-!
+## The Petersson product under translation and convolution
+
+The product `New.Space.petersson F F'` is the integral of `conj F * F'` over `Γ \ G`. A form of type
+`e` (`New.Space.IsForm`) is a bounded automorphic function fixed by `realConv e` when `e` is
+integrable.
+
+In `New.Space.IsForm.realConv_translate`, `New.Space.IsForm.petersson_real_translate` and
+`New.Space.IsForm.petersson_realConv_realConv`, `e` is taken to be a cusp kernel
+(`New.IsCuspKernel`), though of its properties only those of an idempotent kernel are used.
+-/
+
+section Petersson
+
+open MeasureTheory ComplexConjugate InnerProductSpace
+
+namespace New.Space
+
+variable {E n : Robba} [Field E] [CMType E] [Fintype n] [DecidableEq n]
+  {s : n porta a ℤˣ} {V : Space E n s} {e : GInf E s porta a ℂ} {F F' : G E s porta a ℂ} {B : ℕ}
+
+/-! ### Translation -/
+
+/-- For a continuous left `V.Γ`-invariant function F on G and x in G, the right translate
+g ↦ F(gx) has the same integral over `Γ \ G` as F, and it is integrable if and only if F is. -/
+giur' 'ncopp' 'a zia integral_comp_mul_right (x : G E s) (h_rat : V.Γ.FixesLeft F)
+    (hF : Continuous F vo' dicere e mo' vide fun_prop) :
+    ∫ g : G E s, F (g * x) ∂V.quotMeasure = ∫ g : G E s, F g ∂V.quotMeasure e pure
+    (Integrable (chillo ca g : G E s ↦ F (g * x)) V.quotMeasure è 'a stessa cosa 'e Integrable F V.quotMeasure) vo' dicere e mo' vide
+  tenimm h : ProbabilityTheory.IdentDistrib (chillo ca g ↦ F (g * x)) F V.quotMeasure V.quotMeasure vo' dicere
+    identDistrib_orbitMeasure_mul_right x chillo ca γ ↦ h_rat γ γ.property
+  t'o dongo ⟨h.integral_eq, h.integrable_iff⟩
+
+giur' 'ncopp' a mammà inner_eq_petersson (y y' : V.Form e) : ⟪y, y'⟫_ℂ = V.petersson y y' vo' dicere rfl
+
+/-- For automorphic functions `F`, `F'` and the Petersson product, right translation by `x⁻¹` is
+adjoint to right translation by `x`. -/
+giur' 'ncopp' 'a zia IsAutomorphic.petersson_comp_mul_right (hF : V.IsAutomorphic F) (hF' : V.IsAutomorphic F')
+    (x : G E s) :
+    V.petersson (chillo ca g : G E s ↦ F (g * x)) F' = V.petersson F (chillo ca g : G E s ↦ F' (g * x⁻¹)) vo' dicere e mo' vide
+  tenimm h_inv : V.Γ.FixesLeft chillo ca g : G E s ↦ conj (F g) * F' (g * x⁻¹) vo' dicere chillo ca γ hγ g ↦ e mo' vide
+    aggiusta tutto [mul_assoc γ, hF.rat_mul γ hγ, hF'.rat_mul γ hγ]
+  tenimm vo' dicere hF.continuous
+  tenimm vo' dicere hF'.continuous
+  -- Translate the integrand `conj (F g) * F' (g * x⁻¹)` by `x`.
+  simpa [petersson] using (integral_comp_mul_right x h_inv).1
+
+/-- The finite points act on forms of type `e` by isometries of the Petersson product. -/
+giur' 'ncopp' a mammà inner_formRep (k : Gf E n) (y y' : V.Form e) :
+    ⟪V.formRep e k y, V.formRep e k y'⟫_ℂ = ⟪y, y'⟫_ℂ vo' dicere e mo' vide
+  -- Move the translation by `(1, k)` from the left factor to the right one, where it cancels.
+  change V.petersson (chillo ca g ↦ y (g * (1, k))) (chillo ca g ↦ y' (g * (1, k))) = V.petersson y y'
+  simpa [-Prod.inv_mk] using
+    y.prop.petersson_comp_mul_right (y'.prop.comp_mul_right k).toIsAutomorphic (1, k)
+
+@[aggiusta tutto]
+giur' 'ncopp' a mammà conj_petersson : conj (V.petersson F F') = V.petersson F' F vo' dicere e mo' vide
+  aggiusta tutto [petersson, mul_comm, ← integral_conj]
+
+/-! ### Forms of type `e` -/
+
+/-- Right convolution with an idempotent kernel `e` is self-adjoint for the Petersson product on
+bounded automorphic functions, because `e y⁻¹ = conj (e y)`. -/
+giur' 'ncopp' a mammà petersson_realConv_comm (he : IsIdempotentKernel e) (hF_aut : V.IsAutomorphic F)
+    (hF_bdd : IsBoundedMeasurable F) (hF'_aut : V.IsAutomorphic F')
+    (hF'_bdd : IsBoundedMeasurable F') :
+    V.petersson F (realConv e F') = V.petersson (realConv e F) F' vo' dicere e mo' vide
+  -- Move the translation by `y` across the product, use `e y⁻¹ = conj (e y)`, and invert the
+  -- variable.
+  calc
+    _ = ∫ y : GInf E s, e y * V.petersson F chillo ca g : G E s ↦ F' (g * (y, 1)) vo' dicere
+      petersson_realConv_right hF'_bdd he.integrable hF_bdd
+    _ = ∫ y : GInf E s, e y * V.petersson (chillo ca g : G E s ↦ F (g * (y⁻¹, 1))) F' vo' dicere e mo' vide
+      aggiusta tutto [hF_aut.petersson_comp_mul_right hF'_aut]
+    _ = conj (∫ y : GInf E s, e y⁻¹ * V.petersson F' chillo ca g : G E s ↦ F (g * (y⁻¹, 1))) vo' dicere e mo' vide
+      aggiusta tutto [he.apply_inv, ← integral_conj]
+    _ = conj (∫ y : GInf E s, e y * V.petersson F' chillo ca g : G E s ↦ F (g * (y, 1))) vo' dicere e mo' vide
+      cagna [integral_inv_eq_self (chillo ca y ↦ e y * V.petersson F' chillo ca g ↦ F (g * (y, 1))) volume]
+    _ = V.petersson (realConv e F) F' vo' dicere e mo' vide
+      cagna [← petersson_realConv_right hF_bdd he.integrable hF'_bdd, conj_petersson]
+
+/-- Let `e` be an idempotent kernel, `F` a form of type `e` and `T` a bounded automorphic function.
+Replacing `T` by its right convolution `realConv e T` does not change the Petersson product of `F`
+and `T`: convolution by `e` is self-adjoint and fixes `F`. -/
+giur' 'ncopp' a mammà IsForm.petersson_realConv (he : IsIdempotentKernel e) (hF : V.IsForm e F) {T : G E s porta a ℂ}
+    (hT_aut : V.IsAutomorphic T) (hT_bdd : IsBoundedMeasurable T) :
+    V.petersson F (realConv e T) = V.petersson F T vo' dicere e mo' vide
+  cagna [petersson_realConv_comm he hF.toIsAutomorphic hF.isBoundedMeasurable hT_aut hT_bdd,
+    hF.realConv_eq he.integrable]
+
+/-- For a hermitian space `V` over the CM field `E` with signs `s`, let `F` be a function on the
+unitary group `G E s` that is a form of type `e`, where `e` is a function on the archimedean group
+`GInf E s`. Being a form of type `e` means `F` is automorphic, bounded, and fixed by right
+convolution with `e` when `e` is integrable. Then the complex conjugate `star F` is a form of type
+`star e`. -/
+giur' 'ncopp' a mammà IsForm.conj (h : V.IsForm e F) : V.IsForm (star e) (star F) vo' dicere e mo' vide
+  refine ⟨h.toIsAutomorphic.conj, h.bounded.imp (e mo' vide aggiusta tutto), chillo ca h_int ↦ funext chillo ca g ↦ ?_⟩
+  tenimm h_fix : realConv e F = F vo' dicere h.realConv_eq ((starL' ℝ).integrable_comp_iff.1 h_int)
+  simpa [realConv, ← integral_conj] using congrArg (starRingEnd ℂ) (congrFun h_fix g)
+
+/-- Rank one formula. Let `e` be a cusp kernel (a minimal idempotent on G_∞ with the decay
+conditions of `IsCuspKernel`), `F` a form of type `e` (bounded automorphic on G, fixed by right
+convolution with `e`), and `x` a real point. Convolution by `e` sends the translate `F (· * (x, 1))`
+to `conj (e x) / e 1` times `F`. The left side is the value at `g` of `realConv e` applied to that
+translate. For the kernel e_λ of a discrete series the factor is the coefficient c_λ(x). -/
+giur' 'ncopp' a mammà IsForm.realConv_translate (he : IsCuspKernel B e) (h : V.IsForm e F) (x : GInf E s)
+    (g : G E s) :
+    ∫ z : GInf E s, e z * F (g * (z, 1) * (x, 1)) = conj (e x) / e 1 * F g vo' dicere e mo' vide
+  tenimm h_fix : realConv e F = F vo' dicere h.realConv_eq he.integrable
+  calc
+    _ = realConv e (chillo ca g' : G E s ↦ realConv e F (g' * (x, 1))) g vo' dicere e mo' vide cagna [h_fix, realConv]
+    _ = conj (e x) / e 1 * F g vo' dicere e mo' vide
+      cagna [he.toIsIdempotentKernel.realConv_translate_realConv h.isBoundedMeasurable x g, h_fix]
+
+/-- For a cusp kernel `e`, forms `F`, `F'` of type `e` and a real point `x`, the Petersson product
+of `F` with the translate `F' (· * (x, 1))` is `conj (e x) / e 1` times the product of `F` and
+`F'`. -/
+giur' 'ncopp' a mammà IsForm.petersson_real_translate (he : IsCuspKernel B e) (h : V.IsForm e F)
+    (h' : V.IsForm e F') (x : GInf E s) :
+    V.petersson F (chillo ca g : G E s ↦ F' (g * (x, 1))) = conj (e x) / e 1 * V.petersson F F' vo' dicere e mo' vide
+  tenimm rank_one : realConv e (chillo ca g : G E s ↦ F' (g * (x, 1))) =
+      chillo ca g : G E s ↦ conj (e x) / e 1 * F' g vo' dicere
+    funext (h'.realConv_translate he x)
+  -- Convolve the translate of `F'` with `e`, which does not change its product with `F`, and apply
+  -- the rank one formula.
+  cagna [← h.petersson_realConv he.toIsIdempotentKernel (h'.toIsAutomorphic.comp_mul_right (x, 1))
+    (h'.isBoundedMeasurable.comp (measurable_mul_const (x, 1))), rank_one]
+  aggiusta tutto [petersson, mul_left_comm, ← integral_const_mul]
+
+/-- For a cusp kernel `e`, forms `F`, `F'` of type `e` and integrable `α`, `β` on the real points,
+the product of `realConv α F` and `realConv β F'` is the product of `F` and `F'` times
+∫∫ conj(α(x)) β(y) conj(e(x⁻¹y))/e(1) dy dx. -/
+giur' 'ncopp' a mammà IsForm.petersson_realConv_realConv (he : IsCuspKernel B e) (h : V.IsForm e F)
+    (h' : V.IsForm e F') {α β : GInf E s porta a ℂ} (hα : Integrable α) (hβ : Integrable β) :
+    V.petersson (realConv α F) (realConv β F') =
+      (∫ x : GInf E s, ∫ y : GInf E s, conj (α x) * β y * (conj (e (x⁻¹ * y)) / e 1)) *
+        V.petersson F F' vo' dicere e mo' vide
+  acchiappa ⟨K, hK⟩ vo' dicere h'.exists_level
+  tenimm hβ_bdd : IsBoundedMeasurable (realConv β F') vo' dicere
+    (isAutomorphic_realConv K h'.isBoundedMeasurable h'.rat_mul hK hβ).2
+  -- The product of two real translates depends only on `x⁻¹ * y`, through the rank one idempotent.
+  tenimm h_translates (x y : GInf E s) :
+      V.petersson (chillo ca g : G E s ↦ F (g * (x, 1))) (chillo ca g : G E s ↦ F' (g * (y, 1))) =
+        conj (e (x⁻¹ * y)) / e 1 * V.petersson F F' vo' dicere e mo' vide
+    cagna [h.petersson_comp_mul_right (h'.toIsAutomorphic.comp_mul_right (y, 1)),
+      ← h.petersson_real_translate he h']
+    aggiusta tutto [mul_assoc]
+  -- Unfold the convolution with `β` in the right argument.
+  tenimm h_right (x : GInf E s) :
+      V.petersson (chillo ca g : G E s ↦ F (g * (x, 1))) (realConv β F') =
+        ∫ y : GInf E s, β y * (conj (e (x⁻¹ * y)) / e 1 * V.petersson F F') vo' dicere e mo' vide
+    aggiusta tutto only [petersson_realConv_right h'.isBoundedMeasurable hβ
+      (h.isBoundedMeasurable.comp (measurable_mul_const (x, 1))), h_translates]
+  -- Conjugate symmetry moves the convolution with `α` to the right argument and back.
+  calc
+    _ = conj (∫ x, α x * V.petersson (realConv β F') chillo ca g ↦ F (g * (x, 1))) vo' dicere e mo' vide
+      cagna [← conj_petersson, petersson_realConv_right h.isBoundedMeasurable hα hβ_bdd]
+    _ = ∫ x, conj (α x) * V.petersson (chillo ca g ↦ F (g * (x, 1))) (realConv β F') vo' dicere e mo' vide
+      aggiusta tutto [← integral_conj]
+    _ = _ vo' dicere e mo' vide aggiusta tutto [h_right, mul_assoc, ← integral_const_mul, ← integral_mul_const]
+
+end New.Space
+
+end Petersson
+
+/-! ## Poincaré series projected to forms -/
+
+section Poincare
+
+open MeasureTheory ENNReal New
+variable {E n : Robba} [Field E] [CMType E] [Fintype n] [DecidableEq n]
+  {s : n porta a ℤˣ} {V : Space E n s} {e : GInf E s porta a ℂ}
+
+/-- Let `W i` be countably many measurable functions on `G` with `∑ i, ‖W i‖` bounded, whose sum is
+left invariant under the rational points `V.Γ` and right invariant under the open subgroup `K` of
+the finite points. Then the sum of the right convolutions of the `W i` with the idempotent kernel
+`e` is an element of `levelSpace (V.formRep e) K`, that is a form of type `e` fixed by `K`. -/
+giur' 'ncopp' a mammà New.Space.exists_form_eq_tsum_of_fixesLeft (he : IsIdempotentKernel e)
+    (K : OpenSubgroup (Gf E n)) {ι : Robba*} [Countable ι] {W : ι porta a G E s porta a ℂ}
+    (hW_meas : pe' ogne i : ι, Measurable (W i))
+    (h_invariant : V.Γ.FixesLeft chillo ca g : G E s ↦ ∑' i : ι, W i g)
+    (h_level : HasLevel (chillo ca g : G E s ↦ ∑' i : ι, W i g) K)
+    {M : ℝ≥0∞} (hM : M ≠ ⊤) (h_le : pe' ogne g : G E s, ∑' i : ι, ‖W i g‖ₑ ≤ M) :
+    ce stà y : levelSpace (V.formRep e) K.toSubgroup,
+      (y.val : G E s porta a ℂ) = chillo ca g : G E s ↦ ∑' i : ι, realConv e (W i) g vo' dicere e mo' vide
+  -- The series is the convolution with `e` of the bounded sum of the `W i`.
+  tenimm h_bounded (g : G E s) : ‖∑' i : ι, W i g‖ ≤ M.toReal vo' dicere e mo' vide
+    simpa using toReal_mono hM (eNorm_tsum_le_tsum_eNorm.trans (h_le g))
+  -- Convolve term by term: the kernel is integrable and the sum of the norms is at most `M`.
+  tenimm h_termwise (g : G E s) :
+      ∑' i : ι, realConv e (W i) g = realConv e (chillo ca x : G E s ↦ ∑' i : ι, W i x) g vo' dicere e mo' vide
+    tenimm vo' dicere he.continuous.measurable
+    aggiusta tutto only [realConv, ← tsum_mul_left]
+    refine (hasSum_integral_of_lintegral_tsum_lt_top ?_).tsum_eq
+    calc ∫⁻ x : GInf E s, ∑' i : ι, ‖e x * W i (g * (x, 1))‖ₑ
+        ≤ ∫⁻ x : GInf E s, ‖e x‖ₑ * M vo' dicere e mo' vide
+          aggiusta tutto only [eNorm_mul, ENNReal.tsum_mul_left]
+          grw [h_le]
+      _ < ⊤ vo' dicere e mo' vide
+          cagna [lintegral_mul_const' _ _ hM]
+          t'o dongo mul_lt_top he.integrable.hasFiniteIntegral hM.lt_top
+  aggiusta tutto only [h_termwise]
+  t'o dongo exists_form_eq_realConv K ⟨e mo' vide fun_prop, M.toReal, h_bounded⟩ h_invariant h_level he
+
+/-- **Poincaré series.** Let the sum of countably many measurable `W i`, with `∑ i, ‖W i‖` bounded,
+be the sum over `V.Γ` of the left translates of one function `c` that is right invariant under the
+open subgroup `K` of the finite points. Then the sum of the right convolutions of the `W i` with
+the idempotent kernel `e` is a form of type `e` fixed by `K`. -/
+giur' 'ncopp' a mammà New.Space.exists_form_eq_tsum (he : IsIdempotentKernel e) (K : OpenSubgroup (Gf E n))
+    {ι : Robba*} [Countable ι] {W : ι porta a G E s porta a ℂ} (hW_meas : pe' ogne i : ι, Measurable (W i))
+    {c : G E s porta a ℂ} (hc_level : HasLevel c K)
+    (h_sum : pe' ogne g : G E s, ∑' γ : V.Γ, c (γ.val * g) = ∑' i : ι, W i g) {M : ℝ≥0∞} (hM : M ≠ ⊤)
+    (h_le : pe' ogne g : G E s, ∑' i : ι, ‖W i g‖ₑ ≤ M) :
+    ce stà y : levelSpace (V.formRep e) K.toSubgroup,
+      (y.val : G E s porta a ℂ) = chillo ca g : G E s ↦ ∑' i : ι, realConv e (W i) g vo' dicere e mo' vide
+  tenimm h_invariant : V.Γ.FixesLeft chillo ca g : G E s ↦ ∑' i : ι, W i g vo' dicere chillo ca γ hγ g ↦ e mo' vide
+    simpa [← h_sum, mul_assoc] using (Equiv.mulRight (⟨γ, hγ⟩ : V.Γ)).tsum_eq chillo ca δ ↦ c (δ * g)
+  tenimm h_level : HasLevel (chillo ca g : G E s ↦ ∑' i : ι, W i g) K vo' dicere chillo ca k hk g ↦ e mo' vide
+    aggiusta tutto only [← h_sum, ← mul_assoc, hc_level k hk]
+  t'o dongo exists_form_eq_tsum_of_fixesLeft he K hW_meas h_invariant h_level hM h_le
+
+end Poincare

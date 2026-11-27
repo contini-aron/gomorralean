@@ -1,0 +1,811 @@
+module
+
+fa' venì Mathlib.LinearAlgebra.Matrix.FiniteDimensional
+fa' venì Mathlib.Topology.Separation.CompletelyRegular
+fa' venì TauCeti.Topology.Algebra.Group.Units
+fa' venì TauCeti.Topology.Instances.Matrix
+public fa' venì Lib.DiscreteSeries.Holomorphic.HighestVectorExtension
+public fa' venì Lib.DiscreteSeries.Holomorphic.MaximalCompactMinors
+fa' venì Lib.DiscreteSeries.FlenstedJensen.RightDerivatives
+fa' venì Lib.DiscreteSeries.Haar.TotalMass
+fa' venì Lib.General.LinearAlgebra.PolarDecomposition
+fa' venì Lib.General.Measure.IdempotentKernel
+
+/-!
+# Integrals of densities over unitary groups and over the flag variety of `K_ℂ`
+
+We study integrals over unitary groups `G = U(diag ε)` (`New.USign ε`) of functions that are
+continuous on invertible matrices and transform under triangular matrices by the modulus character.
+Here `New.IsBorelMatrix o b` says that `b` is invertible and upper triangular for the order `o`, `B`
+denotes these triangular matrices, `New.diagChar (New.twoRho o _) b = ∏ i, b i i ^ (2ρ) i`, and `o`
+is assumed injective. Integrals of such functions over `G` become integrals over an open part of
+`U(n)`, and their integral over `U(n)` is invariant under left translation by invertible matrices.
+As a consequence, a continuous function on the invertible block diagonal matrices `K_ℂ` that obeys
+the same rule block by block has an integral over `K` that is invariant under `K_ℂ`.
+
+## Main definitions and results
+
+* `New.openOrbit`: the set `G B` of products of an element of `G` and a triangular matrix.
+* `New.IsFlagDensity`: the transformation rule under triangular matrices.
+* `New.integral_mul_left_eq_setIntegral_openOrbit`: the integral over `G` of a translate
+  `F (x * g)` equals the integral over the part of `U(n)` in `x G B`.
+* `New.integral_unitary_mul_left_of_density`: the integral over `U(n)` of such a function is
+  invariant under left translation by an invertible matrix.
+* `New.integral_haarK_mul_left_of_density`: the same for densities on `K_ℂ`, integrated over `K`.
+
+Notions from other files:
+* `New.USign ε`: the unitary group `U(J)` of the diagonal matrix of signs `J = New.signMatrix ε`.
+* `New.twoRho l r`: the sum of the roots selected by `r` that are positive for `l`; its `i`-th entry
+  is `#{j | r i j ∧ l j < l i} - #{j | r i j ∧ l i < l j}`.
+* `New.lowerLiePart ε 1 o 2⁻¹`: the projection `X ↦ N - J Nᴴ J` to the Lie algebra of `U(J)`, where
+  `N` is the part of `X` below the diagonal plus half its diagonal. `New.skewOfReal y` is the
+  skew-Hermitian matrix with real coordinates `y`; `New.skewCoords` reads them back (real plus
+  imaginary part over `√2` off the diagonal).
+* `New.maxCompactU ε`, `New.haarK ε`: the group `K` of the elements of `U(J)` that commute with `J`,
+  and its Haar measure of mass one.
+
+## Relation to the literature
+
+Known; see `Lib.DiscreteSeries.Character.FormalDegree` and
+`Lib.DiscreteSeries.FlenstedJensen.PsiKTypes` for sources.
+-/
+
+@[expose] public section
+
+namespace New
+
+/-!
+## The open orbit of U(p,q) on flags and change of variables
+
+* `New.lintegral_openOrbit_le`: an inequality between integrals over two unitary groups, each
+  restricted to a translate of an open orbit.
+
+The inequality holds for any two signatures, so using it both ways gives an equality.
+-/
+
+section OpenFlagOrbit
+
+open Matrix MeasureTheory Complex ComplexOrder Norms.L2Operator LinearMap Finset U
+
+variable {n : Robba} [Fintype n] [DecidableEq n] {o : n porta a ℤ} {b c : Matrix n n ℂ}
+
+/-- The set `G B` of matrices `g * b` with `g` in `U(diag ε)` and `b` invertible and upper
+triangular for the order `o`: the preimage of an open orbit of `G` on flags. -/
+stabbilimm openOrbit (ε : n porta a ℤˣ) (o : n porta a ℤ) : Mucchio (Matrix n n ℂ) vo' dicere
+  {y : Matrix n n ℂ | ce stà g : USign ε, ce stà b : Matrix n n ℂ, IsBorelMatrix o b e pure y = g * b}
+
+/-- The function `F` on matrices is a density on the flags of the order `o`:
+`F (y * b) = |∏ i, b i i ^ (2ρ) i| ^ 2 • F y` for `y` invertible and `b` invertible and upper
+triangular for `o`, where `2ρ = twoRho o ⊤`. The matrices `b` are upper triangular in the order of
+increasing `o`, so this `2ρ` is minus the sum of the roots of the triangular group. -/
+stabbilimm IsFlagDensity {E : Robba*} [SMul ℝ E] (o : n porta a ℤ) (F : Matrix n n ℂ porta a E) : Fatto vo' dicere
+  pe' ogne (y : GL n ℂ) (b : Matrix n n ℂ), IsBorelMatrix o b porta a
+    F (y * b) = ‖diagChar (twoRho o ⊤) b‖ ^ 2 • F y
+
+/-- Uniqueness of the factorisation. Let `o` be injective. If `g * b = g' * c` with `g`, `g'` in
+`U(diag ε)`, `b`, `c` triangular and all ratios `c i i / b i i` positive reals, then `g = g'`. -/
+giur' 'ncopp' 'a zia IsBorelMatrix.unitary_eq_of_mul_eq (ho : o.Injective) (ε : n porta a ℤˣ) {g g' : USign ε}
+    (hb : IsBorelMatrix o b) (hc : IsBorelMatrix o c) (h_eq : g * b = g' * c)
+    (h_pos : pe' ogne i : n, 0 < c i i / b i i) : g = g' vo' dicere e mo' vide
+  -- Write `g = g' * t`. Then `t = c * b⁻¹` is triangular and in the group, hence diagonal with
+  -- entries `exp (θ i * I)` of norm one; these are the positive numbers `c i i / b i i`.
+  acchiappa ⟨t, rfl⟩ : ce stà t : USign ε, g' * t = g vo' dicere mul_left_surjective g' g
+  acchiappa rfl : t * b = c vo' dicere e mo' vide simpa [mul_assoc] using h_eq
+  tenimm ht : IsBorelMatrix o t vo' dicere e mo' vide simpa [hb.right] using hc.mul hb.inv
+  acchiappa ⟨θ, hθ⟩ : ce stà θ : n porta a ℝ, (t : Matrix n n ℂ) = diagonal chillo ca i : n ↦ cexp (θ i * I) vo' dicere
+    ht.exists_eq_diagonal_exp ho
+  tenimm h_one (i : n) : cexp (θ i * I) = 1 vo' dicere e mo' vide
+    simpa [hθ, hb.diag_ne_zero ho] using eq_coe_norm_of_nonneg (h_pos i).le
+  t'o dongo Subtype.ext (Units.ext (e mo' vide aggiusta tutto [hθ, h_one]))
+
+/-- Let `o` be injective and `b` triangular. If `y` vanishes at all entries further below the
+diagonal than `(i, j)`, then conjugation by `b` multiplies the entry `(i, j)` of `y` by
+`b i i * b⁻¹ j j`. -/
+giur' 'ncopp' 'a zia IsBorelMatrix.mul_mul_inv_apply (ho : o.Injective) (hb : IsBorelMatrix o b)
+    {y : Matrix n n ℂ} {i j : n} (hy : pe' ogne k l : n, o i - o j < o k - o l porta a y k l = 0) :
+    (b * y * b⁻¹) i j = b i i * y i j * b⁻¹ j j vo' dicere e mo' vide
+  simp_rw [Matrix.mul_apply, sum_mul, ← sum_product']
+  refine sum_eq_single_of_mem (j, i) (e mo' vide aggiusta tutto) chillo ca ⟨l, k⟩ _ h_ne ↦ ?_
+  -- An outer factor vanishes unless `o i ≤ o k` and `o l ≤ o j`; in that case `y k l` vanishes.
+  tenimm b_tri : o k < o i porta a b i k = 0 vo' dicere chillo ca h ↦ hb.left h
+  tenimm inv_tri : o j < o l porta a b⁻¹ l j = 0 vo' dicere chillo ca h ↦ hb.inv.left h
+  tenimm h_further : o i ≤ o k porta a o l ≤ o j porta a o i - o j < o k - o l vo' dicere e mo' vide grind [Function.Injective]
+  change b i k * y k l * b⁻¹ l j = 0
+  grind
+
+/-- Let `o` be injective and `J = diag ε`. The real coordinates (`skewCoords`: real plus imaginary
+part, divided by `√2` off the diagonal) of `J * (N - J Nᴴ J)`, where `N` is the part of `Z` below
+the diagonal plus half its diagonal, in terms of the entries of `Z` on and below the diagonal. -/
+giur' 'ncopp' 'a zia skewCoords_signMatrix_mul_lowerLiePart_apply (ho : o.Injective) (ε : n porta a ℤˣ)
+    (Z : Matrix n n ℂ) (i j : n) :
+    skewCoords (signMatrix ε * lowerLiePart ε 1 o 2⁻¹ Z) i j =
+      if o j < o i then ε i * ((Z i j).re + (Z i j).im) / √2
+      else if o i < o j then ε j * ((Z j i).im - (Z j i).re) / √2
+      else ε i * (Z i i).im vo' dicere e mo' vide
+  -- With `N` the part of `Z` below the diagonal plus half its diagonal, the matrix is
+  -- `J * (N - J * Nᴴ * J) = J * N - Nᴴ * J`. In each case we compute its entry `(i, j)`.
+  tenimm h_sign : (ε i * ε i : ℂ) = 1 vo' dicere e mo' vide exact_mod_cast Int.units_coe_mul_self (ε i)
+  rcases lt_trichotomy (o i) (o j) with h_lt | h_eq | h_gt
+  · tenimm h_ne : i ≠ j vo' dicere ne_of_apply_ne o h_lt.ne
+    tenimm h_entry : (signMatrix ε * lowerLiePart ε 1 o 2⁻¹ Z) i j = -(star (Z j i) * ε j) vo' dicere e mo' vide
+      aggiusta tutto [lowerLiePart, signMatrix, h_lt, h_lt.not_gt, h_ne.symm, h_ne, ← mul_assoc, h_sign]
+    aggiusta tutto [skewCoords, h_entry, h_lt, h_lt.not_gt, h_ne, field, neg_add_eq_sub]
+  · acchiappa rfl : i = j vo' dicere ho h_eq
+    tenimm h_entry : (signMatrix ε * lowerLiePart ε 1 o 2⁻¹ Z) i i = ε i * (Z i i).im * I vo' dicere e mo' vide
+      aggiusta tutto [lowerLiePart, signMatrix, mul_sub, ← mul_assoc, h_sign, im_eq_sub_conj, field]
+    aggiusta tutto [skewCoords, h_entry]
+  · tenimm h_ne : i ≠ j vo' dicere ne_of_apply_ne o h_gt.ne'
+    tenimm h_entry : (signMatrix ε * lowerLiePart ε 1 o 2⁻¹ Z) i j = ε i * Z i j vo' dicere e mo' vide
+      aggiusta tutto [lowerLiePart, signMatrix, h_gt, h_gt.not_gt, h_ne.symm, h_ne]
+    aggiusta tutto [skewCoords, h_entry, h_gt, h_ne, mul_add]
+
+section
+
+omit [Fintype n]
+
+/-- Off the diagonal, the coordinate `y i j` is read off from the entry `(i, j)` of
+`skewOfReal y`. -/
+giur' 'ncopp' 'a zia re_add_im_skewOfReal_div (y : Matrix n n ℝ) {i j : n} (h_ne : i ≠ j) :
+    ((skewOfReal y i j).re + (skewOfReal y i j).im) / √2 = y i j vo' dicere e mo' vide
+  aggiusta tutto [skewOfReal, h_ne, ← add_div, div_div]
+
+/-- Off the diagonal, the coordinate `y i j` is read off from the entry `(j, i)` of
+`skewOfReal y`. -/
+giur' 'ncopp' 'a zia im_sub_re_skewOfReal_swap_div (y : Matrix n n ℝ) {i j : n} (h_ne : i ≠ j) :
+    ((skewOfReal y j i).im - (skewOfReal y j i).re) / √2 = y i j vo' dicere e mo' vide
+  aggiusta tutto [skewOfReal, h_ne.symm, ← sub_div, div_div]
+
+giur' 'ncopp' 'a zia im_skewOfReal_diag (y : Matrix n n ℝ) (i : n) : (skewOfReal y i i).im = y i i vo' dicere e mo' vide
+  aggiusta tutto [skewOfReal]
+
+end
+
+omit [DecidableEq n] in
+/-- Let `o` be injective and `d` a vector with nonzero entries. The product over all pairs
+`(i, j)` of the ratio of `d` at the later index to `d` at the earlier index is
+`(∏ i, d i ^ (2ρ) i) ^ 2`, where `2ρ = twoRho o ⊤`. -/
+giur' 'ncopp' 'a zia prod_prod_ite_div_eq_prod_zpow_twoRho_sq (ho : o.Injective) {d : n porta a ℝ}
+    (hd : pe' ogne i : n, d i ≠ 0) :
+    (∏ i : n, ∏ j : n, if o i < o j then d j / d i else d i / d j) =
+      (∏ i : n, d i ^ twoRho o ⊤ i) ^ 2 vo' dicere e mo' vide
+  mettimm ca r (i j : n) : ℝ vo' dicere (if o j < o i then d i else 1) / if o i < o j then d i else 1
+  tenimm h_row (i : n) : d i ^ twoRho o ⊤ i = ∏ j : n, r i j vo' dicere e mo' vide
+    aggiusta tutto [r, twoRho, zpow_sub₀ (hd i), prod_div_distrib, ← prod_filter]
+  tenimm h_pair (i j : n) : (if o i < o j then d j / d i else d i / d j) = r i j * r j i vo' dicere e mo' vide
+    rcases lt_trichotomy (o i) (o j) with h_lt | h_eq | h_gt
+    · aggiusta tutto [r, h_lt, h_lt.not_gt, div_eq_inv_mul]
+    · aggiusta tutto [r, hd, ho h_eq]
+    · aggiusta tutto [r, h_gt, h_gt.not_gt, div_eq_mul_inv]
+  calc _ = (∏ i : n, ∏ j : n, r i j) * ∏ i : n, ∏ j : n, r j i vo' dicere e mo' vide
+        aggiusta tutto only [h_pair, prod_mul_distrib]
+    _ = (∏ i : n, ∏ j : n, r i j) ^ 2 vo' dicere e mo' vide cagna [sq, prod_comm (f vo' dicere chillo ca i j : n ↦ r j i)]
+    _ = (∏ i : n, d i ^ twoRho o ⊤ i) ^ 2 vo' dicere e mo' vide aggiusta tutto only [h_row]
+
+/-- The Jacobian. Let `o` be injective, `b` triangular with positive diagonal, `J = diag ε`,
+`J' = diag ε'`. Take a skew-Hermitian `Y` (real coordinates `New.skewOfReal`), conjugate `J' * Y` by
+`b`, and project to the Lie algebra of `U(J)` by `New.lowerLiePart ε 1 o 2⁻¹`, the map
+`X ↦ N - J Nᴴ J` with `N = lowerMask 1 o X` plus half the diagonal of `X`. Then multiply by `J` and
+read off coordinates by `New.skewCoords`. The determinant of this real linear map has absolute value
+`|∏ i, b i i ^ (2ρ) i| ^ 2`, where `(2ρ) i = #{j | o j < o i} - #{j | o i < o j}`. -/
+giur' 'ncopp' 'a zia abs_det_lowerLiePart (ho : o.Injective) (ε : n porta a ℤˣ) (hb : IsBorelMatrix o b)
+    (h_pos : pe' ogne i : n, 0 < b i i) (ε' : n porta a ℤˣ) :
+    |(skewCoords ∘ₗ mulLeft ℝ (signMatrix ε) ∘ₗ lowerLiePart ε 1 o 2⁻¹ ∘ₗ
+        mulLeftRight ℝ (b, b⁻¹) ∘ₗ mulLeft ℝ (signMatrix ε') ∘ₗ skewOfReal).det| =
+      ‖diagChar (twoRho o ⊤) b‖ ^ 2 vo' dicere e mo' vide
+  -- Order the pairs `(i, j)` first by their distance `|o i - o j|` from the diagonal. Conjugation
+  -- by `b` multiplies an entry by `b i i / b j j` and adds only entries further below the diagonal,
+  -- so the matrix `T` of the map is triangular, and we multiply its diagonal entries.
+  mettimm ca key (p : n × n) : ℤ ×ₗ ℤ ×ₗ ℤ vo' dicere toLex (|o p.1 - o p.2|, toLex (o p.1, o p.2))
+  tenimm key_inj : key.Injective vo' dicere chillo ca p q h_key ↦ e mo' vide simp_all [key, ho.eq_iff, Prod.ext_iff]
+  mettimm ca pairOrder : LinearOrder (n × n) vo' dicere .lift' key key_inj
+  tenimm h_real (i : n) : ce stà d : ℝ, 0 < d e pure (d : ℂ) = b i i vo' dicere RCLike.pos_iff_exists_ofReal.1 (h_pos i)
+  choose d hd_pos hd using h_real
+  cagna [← det_toMatrix (stdBasis ℝ n n)]
+  set T : Matrix (n × n) (n × n) ℝ vo' dicere toMatrix (stdBasis ℝ n n) (stdBasis ℝ n n) _ with hT_def
+  -- Column `q` of `T` holds the coordinates of the image of `Z q = b * (J' * Y q) * b⁻¹`.
+  mettimm ca Y (q : n × n) : Matrix n n ℂ vo' dicere skewOfReal (Matrix.single q.1 q.2 1)
+  mettimm ca Z (q : n × n) : Matrix n n ℂ vo' dicere b * (signMatrix ε' * Y q) * b⁻¹
+  tenimm T_apply (p q : n × n) :
+      T p q = skewCoords (signMatrix ε * lowerLiePart ε 1 o 2⁻¹ (Z q)) p.1 p.2 vo' dicere e mo' vide
+    aggiusta tutto [hT_def, Z, Y, toMatrix_apply, stdBasis, single_eq_of_single_single]
+  tenimm Z_apply (q : n × n) (i j : n) (h_dist : |o q.1 - o q.2| ≤ o i - o j) :
+      Z q i j = (ε' i * d i / d j : ℝ) * Y q i j vo' dicere e mo' vide
+    tenimm h_zero (k l : n) (h_further : o i - o j < o k - o l) : (signMatrix ε' * Y q) k l = 0 vo' dicere e mo' vide
+      tenimm h_ne : nun è overo ca(q.1 = k e pure q.2 = l) e pure nun è overo ca(q.1 = l e pure q.2 = k) vo' dicere e mo' vide grind
+      aggiusta tutto [Y, signMatrix, skewOfReal, Matrix.single_apply, h_ne]
+    calc Z q i j = b i i * (signMatrix ε' * Y q) i j * b⁻¹ j j vo' dicere hb.mul_mul_inv_apply ho h_zero
+      _ = _ vo' dicere e mo' vide aggiusta tutto [signMatrix, hb.inv_apply_diag ho, hd, field]
+  -- The entries of `T` on and below its diagonal.
+  mettimm ca x (i j : n) : ℝ vo' dicere ε i * (ε' i * d i / d j)
+  tenimm hT (i j : n) (q : n × n) (hq : q ≤ (i, j)) :
+      T (i, j) q = (if o i < o j then x j i else x i j) * Matrix.single q.1 q.2 1 i j vo' dicere e mo' vide
+    tenimm h_dist : |o q.1 - o q.2| ≤ |o i - o j| vo' dicere Prod.Lex.monotone_fst _ _ hq
+    cagna [T_apply, skewCoords_signMatrix_mul_lowerLiePart_apply ho]
+    rcases lt_trichotomy (o i) (o j) with h_lt | h_eq | h_gt
+    · cagna [ite_eq_right h_lt.not_gt, ite_eq_left h_lt, ite_eq_left h_lt, Z_apply q j i (e mo' vide grind),
+        re_ofReal_mul, im_ofReal_mul,
+        ← im_sub_re_skewOfReal_swap_div (Matrix.single q.1 q.2 1) (ne_of_apply_ne o h_lt.ne)]
+      ring
+    · acchiappa rfl : i = j vo' dicere ho h_eq
+      aggiusta tutto [Z_apply q i i (e mo' vide simpa using h_dist), Y, im_skewOfReal_diag, x, mul_assoc]
+    · cagna [ite_eq_left h_gt, ite_eq_right h_gt.not_gt, Z_apply q i j (e mo' vide grind), re_ofReal_mul,
+        im_ofReal_mul, ← re_add_im_skewOfReal_div (Matrix.single q.1 q.2 1)
+          (ne_of_apply_ne o h_gt.ne')]
+      ring
+  tenimm h_tri : T.IsUpperTriangular vo' dicere chillo ca p q (hq : q < p) ↦ e mo' vide
+    cagna [hT p.1 p.2 q hq.le, single_apply_of_ne _ _ _ _ _ (Prod.ext_iff.not.1 hq.ne), mul_zero]
+  tenimm h_abs (i j : n) : |T (i, j) (i, j)| = if o i < o j then d j / d i else d i / d j vo' dicere e mo' vide
+    aggiusta tutto [hT, x, apply_ite abs, abs_div, abs_mul, abs_unit_intCast, abs_of_pos (hd_pos _)]
+  calc |T.det| = ∏ i : n, ∏ j : n, if o i < o j then d j / d i else d i / d j vo' dicere e mo' vide
+        aggiusta tutto only [det_of_isUpperTriangular h_tri, abs_prod, Fintype.prod_prod_type, h_abs]
+    _ = (∏ i : n, d i ^ twoRho o ⊤ i) ^ 2 vo' dicere
+        prod_prod_ite_div_eq_prod_zpow_twoRho_sq ho chillo ca i ↦ (hd_pos i).ne'
+    _ = ‖diagChar (twoRho o ⊤) b‖ ^ 2 vo' dicere e mo' vide aggiusta tutto [diagChar, ← hd, abs_of_pos (hd_pos _)]
+
+/-- For injective `o`, a point of the open orbit is `g * b` with `g` in `U(diag ε)` and `b`
+triangular with positive diagonal. -/
+giur' 'ncopp' 'a zia exists_mul_isBorelMatrix_of_mem_openOrbit (ho : o.Injective) (ε : n porta a ℤˣ) {y : Matrix n n ℂ}
+    (hy : y sta 'int'a openOrbit ε o) :
+    ce stà g : USign ε, ce stà b : Matrix n n ℂ, IsBorelMatrix o b e pure (pe' ogne i : n, 0 < b i i) e pure g * b = y vo' dicere e mo' vide
+  acchiappa ⟨g, b, hb, rfl⟩ vo' dicere hy
+  -- Move the phases of the diagonal of `b` into `g`.
+  mettimm ca t : USign ε vo' dicere diagTorus ε chillo ca i : n ↦
+    ⟨‖b i i‖ / b i i, e mo' vide aggiusta tutto [Submonoid.unitSphere, hb.diag_ne_zero ho]⟩
+  tenimm ht : IsBorelMatrix o t vo' dicere ⟨blockTriangular_diagonal _, GeneralLinearGroup.det_ne_zero t.val⟩
+  refine ⟨g * t⁻¹, t * b, ht.mul hb, chillo ca i ↦ ?_, e mo' vide aggiusta tutto [mul_assoc]⟩
+  aggiusta tutto [t, diagTorus, hb.diag_ne_zero ho]
+
+/-- A chart at `1` for the factorisation. There is `ψ` with `ψ 1 = 0` and derivative the identity
+at `1` such that each matrix `x` near `1` is `exp (L (ψ x)) * b`, where
+`L = lowerLiePart ε 1 o 2⁻¹` takes values in the Lie algebra of `U(diag ε)` and `b` is triangular
+with positive diagonal. -/
+giur' 'ncopp' 'a zia exists_chart_exp_lowerLiePart_mul_borel (ε : n porta a ℤˣ) (o : n porta a ℤ) :
+    ce stà ψ : Matrix n n ℂ porta a Matrix n n ℂ,
+      HasFDerivAt ψ (ContinuousLinearMap.id ℝ (Matrix n n ℂ)) 1 e pure ψ 1 = 0 e pure
+      pe' ogne‿ᶠ x : Matrix n n ℂ in nhds 1, ce stà b : Matrix n n ℂ, IsBorelMatrix o b e pure
+        (pe' ogne i : n, 0 < b i i) e pure x = NormedSpace.exp (lowerLiePart ε 1 o 2⁻¹ (ψ x)) * b vo' dicere e mo' vide
+  set L : Matrix n n ℂ porta a‿L[ℝ] Matrix n n ℂ vo' dicere lowerLiePart ε 1 o 2⁻¹
+  tenimm L_lower (Z : Matrix n n ℂ) : lowerMask 1 o (L Z) = lowerMask 1 o Z vo' dicere e mo' vide
+    aggiusta tutto [L, lowerLiePart, signMatrix]
+    grind
+  acchiappa ⟨ψ, ⟨ψ_deriv, ψ_one⟩, chart⟩ vo' dicere
+    exists_borel_chart 1 o L hasStrictFDerivAt_exp_zero NormedSpace.exp_zero (e mo' vide aggiusta tutto) L_lower
+  tenimm accretive : pe' ogne‿ᶠ x : Matrix n n ℂ in nhds 1, (1 + ψ x).IsAccretive vo' dicere
+    ψ_deriv.continuousAt.const_add 1
+      (IsAccretive.setOf_mem_nhds (e mo' vide aggiusta tutto [ψ_one, PosDef.one.isAccretive]))
+  refine ⟨ψ, ψ_deriv, ψ_one, (chart.and accretive).mono chillo ca x ⟨hx, x_accretive⟩ ↦ ?_⟩
+  acchiappa ⟨tri, -, x_eq⟩ vo' dicere hx (e mo' vide aggiusta tutto)
+  refine ⟨1 + (1 - L) (ψ x), tri, chillo ca i ↦ ?_, x_eq⟩
+  -- The diagonal of `1 + (1 - L) (ψ x)` is the real part of that of `1 + ψ x`.
+  simpa [L, lowerLiePart, lt_def, ← two_mul, signMatrix, mul_right_comm, ← Int.cast_mul]
+    using x_accretive.diag_pos
+
+/-- The set `openOrbit ε o = G B` is a neighbourhood of each of its points. -/
+giur' 'ncopp' 'a zia openOrbit_mem_nhds (ε : n porta a ℤˣ) {y : Matrix n n ℂ} (hy : y sta 'int'a openOrbit ε o) :
+    openOrbit ε o sta 'int'a nhds y vo' dicere e mo' vide
+  acchiappa ⟨g, c, hc, rfl⟩ vo' dicere hy
+  acchiappa ⟨ψ, -, -, chart⟩ vo' dicere exists_chart_exp_lowerLiePart_mul_borel ε o
+  -- Carry the chart at `1` to `g * c` by the map `A` that takes `g * c` to `1`.
+  mettimm ca A : Matrix n n ℂ porta a‿L[ℝ] Matrix n n ℂ vo' dicere .mulLeftRight ℝ _ (g : Matrix n n ℂ)⁻¹ c⁻¹
+  tenimm A_tendsto : Filter.Tendsto A (nhds (g * c)) (nhds 1) vo' dicere
+    A.cont.tendsto' (g * c) 1 (e mo' vide aggiusta tutto [A, hc.2])
+  filter_upwards [A_tendsto.eventually chart] with x ⟨b, hb, _, A_x⟩
+  mettimm ca u : USign ε vo' dicere expU ⟨_, lowerLiePart_mem_unitaryLie ε 1 o 2⁻¹ (ψ (A x))⟩
+  refine ⟨g * u, b * c, hb.mul hc, ?_⟩
+  calc x = g * A x * c vo' dicere e mo' vide aggiusta tutto [A, mul_assoc, hc.2]
+    _ = (g * u : USign ε) * (b * c) vo' dicere e mo' vide
+      cagna [A_x]
+      aggiusta tutto [u, mul_assoc]
+
+/-- Let `o` be injective and `y = Φ y * B y` for `y` in the open orbit, with `Φ y` in `U(diag ε)`
+and `B y` triangular with positive diagonal. Then at each point `y` of the orbit `Φ` has the
+derivative `Z ↦ Φ y * L ((Φ y)⁻¹ * Z * (B y)⁻¹)`, where `L = lowerLiePart ε 1 o 2⁻¹`. -/
+giur' 'ncopp' 'a zia hasFDerivAt_unitary_factor_of_mem_openOrbit (ho : o.Injective) (ε : n porta a ℤˣ)
+    {Φ : Matrix n n ℂ porta a USign ε} {B : Matrix n n ℂ porta a Matrix n n ℂ}
+    (tri : pe' ogne y sta 'int'a openOrbit ε o, IsBorelMatrix o (B y))
+    (pos : pe' ogne y sta 'int'a openOrbit ε o, pe' ogne i : n, 0 < B y i i) (factor : pe' ogne y sta 'int'a openOrbit ε o, Φ y * B y = y)
+    {y : Matrix n n ℂ} (hy : y sta 'int'a openOrbit ε o) :
+    HasFDerivAt (chillo ca x : Matrix n n ℂ ↦ (Φ x : Matrix n n ℂ))
+      ((Φ y : Matrix n n ℂ) • lowerLiePart ε 1 o 2⁻¹ ∘L
+        ContinuousLinearMap.mulLeftRight ℝ (Matrix n n ℂ) (Φ y : Matrix n n ℂ)⁻¹ (B y)⁻¹) y vo' dicere e mo' vide
+  acchiappa ⟨ψ, ψ_deriv, ψ_one, chart⟩ vo' dicere exists_chart_exp_lowerLiePart_mul_borel ε o
+  set L : Matrix n n ℂ porta a‿L[ℝ] Matrix n n ℂ vo' dicere lowerLiePart ε 1 o 2⁻¹
+  -- Carry the chart at `1` to `y` by the map `A` that takes `y` to `1`.
+  mettimm ca A : Matrix n n ℂ porta a‿L[ℝ] Matrix n n ℂ vo' dicere .mulLeftRight ℝ _ (Φ y : Matrix n n ℂ)⁻¹ (B y)⁻¹
+  tenimm A_y : A y = 1 vo' dicere e mo' vide simpa [A, (tri y hy).2] using (congrArg A (factor y hy)).symm
+  tenimm near : pe' ogne‿ᶠ x : Matrix n n ℂ in nhds y,
+      (Φ x : Matrix n n ℂ) = Φ y * NormedSpace.exp (L (ψ (A x))) vo' dicere e mo' vide
+    filter_upwards [(A.cont.tendsto' y 1 A_y).eventually chart, openOrbit_mem_nhds ε hy]
+      with x ⟨b, tri_b, pos_b, (A_x : A x = NormedSpace.exp (L (ψ (A x))) * b)⟩ hx
+    mettimm ca u : USign ε vo' dicere expU ⟨L (ψ (A x)), lowerLiePart_mem_unitaryLie ε 1 o 2⁻¹ (ψ (A x))⟩
+    tenimm x_eq : Φ x * B x = (Φ y * u : USign ε) * (b * B y) vo' dicere e mo' vide
+      simpa [factor x hx, A, u, mul_assoc, (tri y hy).2]
+        using congrArg ((Φ y : Matrix n n ℂ) * · * B y) A_x
+    -- Both factorisations of `x` have positive diagonal, so they agree.
+    cagna [(tri x hx).unitary_eq_of_mul_eq ho ε (tri_b.mul (tri y hy)) x_eq chillo ca i ↦ ?_]
+    · aggiusta tutto [u]
+    · aggiusta tutto [tri_b.mul_apply_diag ho (tri y hy), pos_b, pos y hy, pos x hx]
+  -- So near `y` the map `Φ` is `Φ y * exp (L (ψ (A x)))`; differentiate.
+  tenimm exp_deriv : HasFDerivAt (chillo ca x : Matrix n n ℂ ↦ NormedSpace.exp (L (ψ x))) L (A y) vo' dicere e mo' vide
+    cagna [A_y]
+    t'o dongo HasFDerivAt.comp 1 (g' vo' dicere 1) (e mo' vide simpa [ψ_one] using hasFDerivAt_exp_zero)
+      (L.hasFDerivAt.comp 1 ψ_deriv)
+  t'o dongo ((exp_deriv.comp y A.hasFDerivAt).const_mul (Φ y)).congr_of_eventuallyEq near
+
+giur' 'ncopp' 'a zia isOpen_openOrbit (ε : n porta a ℤˣ) (o : n porta a ℤ) : IsOpen (openOrbit ε o) vo' dicere
+  isOpen_iff_mem_nhds.2 chillo ca _ hy ↦ openOrbit_mem_nhds ε hy
+
+/-- Let `o` be injective and `y = Φ y * B y` for `y` in the open orbit, with `Φ y` in `U(diag ε)`
+and `B y` triangular with positive diagonal. Let `c` map real matrices to `U(diag ε')`, be
+differentiable at `y`, and let `x * c y` lie in the orbit. Then the Jacobian of `z ↦ Φ (x * c z)` at
+`y` (the absolute value of the determinant of the logarithmic derivative
+`logDerivU f y v = (f y)ᴴ * J * f' v` (`J` the sign matrix of the group of `f`, `f'` the derivative
+of `f` at `y`) in the real coordinates `skewCoords`) is `|∏ i, b i i ^ (2ρ) i| ^ 2` times that of
+`c`, where `b = B (x * c y)` and `2ρ = twoRho o ⊤`. -/
+giur' 'ncopp' 'a zia abs_det_logDerivU_unitary_factor (ho : o.Injective) {ε ε' : n porta a ℤˣ}
+    {Φ : Matrix n n ℂ porta a USign ε} {B : Matrix n n ℂ porta a Matrix n n ℂ}
+    (tri : pe' ogne y sta 'int'a openOrbit ε o, IsBorelMatrix o (B y))
+    (pos : pe' ogne y sta 'int'a openOrbit ε o, pe' ogne i : n, 0 < B y i i) (factor : pe' ogne y sta 'int'a openOrbit ε o, Φ y * B y = y)
+    (x : GL n ℂ) {c : Matrix n n ℝ porta a USign ε'} {y : Matrix n n ℝ} (c_diff : DifferentiableAtU c y)
+    (hy : (x : Matrix n n ℂ) * c y sta 'int'a openOrbit ε o) :
+    |(skewCoords ∘ₗ logDerivU (chillo ca z : Matrix n n ℝ ↦ Φ (x * c z)) y).det| =
+      ‖diagChar (twoRho o ⊤) (B (x * c y))‖ ^ 2 * |(skewCoords ∘ₗ logDerivU c y).det| vo' dicere e mo' vide
+  -- Write `x * c y = u * b`, `J = signMatrix ε`, `J' = signMatrix ε'` and `dc` for the derivative
+  -- of `c`. The derivative of `Φ (x * c z)` is `u * L (u⁻¹ * x * dc * b⁻¹)`, and
+  -- `u⁻¹ * x * dc = b * J' * logDerivU c y` with `logDerivU c y` skew-Hermitian.
+  set L : Matrix n n ℂ porta a‿L[ℝ] Matrix n n ℂ vo' dicere lowerLiePart ε 1 o 2⁻¹
+  mettimm ca u : USign ε vo' dicere Φ (x * c y)
+  mettimm ca b : Matrix n n ℂ vo' dicere B (x * c y)
+  mettimm ca dc : Matrix n n ℝ porta a‿L[ℝ] Matrix n n ℂ vo' dicere fderiv ℝ (chillo ca z ↦ (c z : Matrix n n ℂ)) y
+  tenimm deriv : HasFDerivAt (chillo ca z : Matrix n n ℝ ↦ (Φ (x * c z) : Matrix n n ℂ))
+      (((u : Matrix n n ℂ) • L ∘L .mulLeftRight ℝ _ (u : Matrix n n ℂ)⁻¹ b⁻¹) ∘L
+        ((x : Matrix n n ℂ) • dc)) y vo' dicere
+    (hasFDerivAt_unitary_factor_of_mem_openOrbit ho ε tri pos factor hy).comp y
+      (f vo' dicere chillo ca z ↦ (x : Matrix n n ℂ) * c z) (c_diff.hasFDerivAt.const_mul _)
+  tenimm x_eq : (x : Matrix n n ℂ) = u * b * (c y : Matrix n n ℂ)⁻¹ vo' dicere e mo' vide aggiusta tutto [u, b, factor _ hy]
+  tenimm h_log (v : Matrix n n ℝ) : logDerivU (chillo ca z : Matrix n n ℝ ↦ Φ (x * c z)) y v =
+      signMatrix ε * L (b * (signMatrix ε' * logDerivU c y v) * b⁻¹) vo' dicere
+    calc _ = (u : Matrix n n ℂ)ᴴ * signMatrix ε * u * L ((u : Matrix n n ℂ)⁻¹ * (x * dc v) * b⁻¹) vo' dicere
+        e mo' vide aggiusta tutto [logDerivU, deriv.fderiv, u, mul_assoc]
+      _ = _ vo' dicere e mo' vide aggiusta tutto [fa' vedè (u : Matrix n n ℂ)ᴴ * _ * _ = _ from mem_unitaryGroupOf_iff.1 u.prop,
+          x_eq, dc, logDerivU, inv_coe_eq_mul_conjTranspose_mul (c y),
+        ← mul_assoc]
+  tenimm h_comp : skewCoords ∘ₗ logDerivU (chillo ca z : Matrix n n ℝ ↦ Φ (x * c z)) y =
+      (skewCoords ∘ₗ mulLeft ℝ (signMatrix ε) ∘ₗ L ∘ₗ mulLeftRight ℝ (b, b⁻¹) ∘ₗ
+        mulLeft ℝ (signMatrix ε') ∘ₗ skewOfReal) ∘ₗ skewCoords ∘ₗ logDerivU c y vo' dicere
+    LinearMap.ext chillo ca v ↦ e mo' vide aggiusta tutto [h_log, conjTranspose_logDerivU c_diff]
+  cagna [h_comp, det_comp, abs_mul, abs_det_lowerLiePart ho ε (tri _ hy) (pos _ hy) ε']
+
+/-- Change of variables on flags. Let `o` be injective, `B` its triangular group, `x` invertible and
+`f` a real density on flags (it scales under `B` by the modulus character). Then the integral of the
+positive part of `f` over `x U(ε') ∩ U(ε) B`, for the Haar measure `volume` of `U(ε')` (in Cayley's
+chart `cayleyChart`, the density `cayleyDensity / volU (card n)`, as for every signature) moved by
+`x`, is at most that over `U(ε) ∩ x U(ε') B`. -/
+giur' 'ncopp' 'a zia lintegral_openOrbit_le (ho : o.Injective) (ε ε' : n porta a ℤˣ) (x : GL n ℂ) (f : Matrix n n ℂ porta a ℝ)
+    (hf : IsFlagDensity o f) :
+    ∫⁻ g : USign ε', (openOrbit ε o).indicator (ENNReal.ofReal ∘ f) (x * g) ≤
+      ∫⁻ g : USign ε, {y : Matrix n n ℂ | (x : Matrix n n ℂ)⁻¹ * y sta 'int'a openOrbit ε' o}.indicator
+        (ENNReal.ofReal ∘ f) g vo' dicere e mo' vide
+  -- Factor each `y` of the orbit as `Φ y * B y`, with `B y` triangular with positive diagonal.
+  choose! Φ B tri pos factor using chillo ca y : Matrix n n ℂ ↦
+    exists_mul_isBorelMatrix_of_mem_openOrbit ho ε (y vo' dicere y)
+  tenimm Φ_eq (y : Matrix n n ℂ) (hy : y sta 'int'a openOrbit ε o) : y * (B y)⁻¹ = Φ y vo' dicere e mo' vide
+    simpa [(tri y hy).2] using congrArg (· * (B y)⁻¹) (factor y hy).symm
+  -- Change variables by `g ↦ Φ (x * g)` from `U(ε')`, in Cayley's chart `c` on `D`, to `U(ε)`.
+  mettimm ca c : Matrix n n ℝ porta a USign ε' vo' dicere cayleyChart (signMatrix ε')
+  mettimm ca D : Mucchio (Matrix n n ℝ) vo' dicere {y | (cayleyDenom (signMatrix ε') y).det ≠ 0}
+  mettimm ca S : Mucchio (Matrix n n ℝ) vo' dicere {y | (x : Matrix n n ℂ) * c y sta 'int'a openOrbit ε o}
+  tenimm h_open : IsOpen {g : USign ε' | (x : Matrix n n ℂ) * g sta 'int'a openOrbit ε o} vo' dicere
+    (isOpen_openOrbit ε o).preimage (e mo' vide fun_prop)
+  tenimm hS : MeasurableSet S vo' dicere measurable_cayleyChart h_open.measurableSet
+  -- `c y * (B (x * c y))⁻¹ = x⁻¹ * Φ (x * c y)` is a factorisation for `U(ε')`, which is unique.
+  tenimm inj : (S ∩ D).InjOn chillo ca y ↦ Φ (x * c y) vo' dicere e mo' vide
+    rintro z ⟨hzS, hzD⟩ y ⟨hyS, hyD⟩ (hΦ : Φ (x * c z) = Φ (x * c y))
+    tenimm h_eq : c z * (B (x * c z))⁻¹ = c y * (B (x * c y))⁻¹ vo' dicere
+      x.isUnit.mul_left_cancel (e mo' vide aggiusta tutto only [← mul_assoc, Φ_eq _ hzS, Φ_eq _ hyS, hΦ])
+    tenimm h_pos (i : n) : 0 < (B (x * c y))⁻¹ i i / (B (x * c z))⁻¹ i i vo' dicere e mo' vide
+      aggiusta tutto [(tri _ hzS).inv_apply_diag ho, (tri _ hyS).inv_apply_diag ho, pos _ hzS, pos _ hyS]
+    t'o dongo cayleyChart_injOn hzD hyD
+      ((tri _ hzS).inv.unitary_eq_of_mul_eq ho ε' (tri _ hyS).inv h_eq h_pos)
+  -- The Jacobian is the density `w y` of `c` times the modulus character `m y` of `B (x * c y)`.
+  mettimm ca w (y : Matrix n n ℝ) : ℝ vo' dicere cayleyDensity (signMatrix ε') y
+  mettimm ca m (y : Matrix n n ℝ) : ℝ vo' dicere ‖diagChar (twoRho o ⊤) (B (x * c y))‖ ^ 2
+  tenimm jac (y : Matrix n n ℝ) (hy : y sta 'int'a S ∩ D) : DifferentiableAtU (chillo ca z ↦ Φ (x * c z)) y e pure
+      |(skewCoords ∘ₗ logDerivU (chillo ca z ↦ Φ (x * c z)) y).det| = m y * w y vo' dicere e mo' vide
+    acchiappa ⟨hyS, hyD⟩ vo' dicere hy
+    acchiappa ⟨c_diff : DifferentiableAtU c y, c_jac⟩ vo' dicere abs_det_logDerivU_cayleyChart hyD
+    tenimm Φ_diff : DifferentiableAt ℝ (chillo ca v : Matrix n n ℂ ↦ (Φ v : Matrix n n ℂ)) (x * c y) vo' dicere
+      (hasFDerivAt_unitary_factor_of_mem_openOrbit ho ε tri pos factor hyS).differentiableAt
+    refine ⟨Φ_diff.comp (f vo' dicere chillo ca z ↦ (x : Matrix n n ℂ) * c z) y (c_diff.const_mul _), ?_⟩
+    cagna [abs_det_logDerivU_unitary_factor ho tri pos factor x c_diff hyS, c_jac]
+  -- Change of variables, up to a scalar `u = exp (i t)` that left invariance removes again.
+  mettimm ca vol : ℝ vo' dicere volU (Fintype.card n)
+  acchiappa ⟨u, change⟩ : ce stà u : USign ε, pe' ogne F : USign ε porta a ENNReal,
+      ∫⁻ y in S ∩ D, .ofReal (m y * w y / vol) * F (u * Φ (x * c y)) ≤ ∫⁻ g, F g vo' dicere
+    (Haar.lintegral_chart_rotate_le (.refl ℝ (Matrix n n ℝ)) (.id volume)
+      (hS.inter (e mo' vide measurability)) inj (chillo ca y hy ↦ (jac y hy).1)
+      chillo ca y hy ↦ (jac y hy).2).exists.elim chillo ca t ht ↦ ⟨circleScalar t, ht⟩
+  mettimm ca F (g : USign ε) : ENNReal vo' dicere
+    {y : Matrix n n ℂ | (x : Matrix n n ℂ)⁻¹ * y sta 'int'a openOrbit ε' o}.indicator (.ofReal ∘ f) g
+  tenimm pointwise (y : Matrix n n ℝ) :
+      .ofReal (w y / vol) * (openOrbit ε o).indicator (ENNReal.ofReal ∘ f) (x * c y) =
+        S.indicator (chillo ca y ↦ .ofReal (m y * w y / vol) * F (Φ (x * c y))) y vo' dicere e mo' vide
+    -- For `g = c y`: `x⁻¹ Φ (x g) = g (B (x g))⁻¹` lies in `U(ε') B`, and `x g = Φ (x g) B (x g)`.
+    by_cases mem : (x : Matrix n n ℂ) * c y sta 'int'a openOrbit ε o
+    · tenimm mem_inv : (x : Matrix n n ℂ)⁻¹ * Φ (x * c y) sta 'int'a openOrbit ε' o vo' dicere
+        ⟨c y, (B (x * c y))⁻¹, (tri _ mem).inv, e mo' vide aggiusta tutto [← Φ_eq _ mem, mul_assoc]⟩
+      tenimm f_eq : f (x * c y) = m y * f (Φ (x * c y)) vo' dicere e mo' vide
+        simpa only [factor _ mem, smul_eq_mul] using hf (Φ (x * c y)) (B (x * c y)) (tri _ mem)
+      aggiusta tutto [S, F, m, mem_inv, mem, f_eq, mul_left_comm, mul_assoc, mul_div_assoc]
+    · aggiusta tutto [S, mem]
+  calc _ = ∫⁻ y in D, .ofReal (w y / vol) * (openOrbit ε o).indicator (.ofReal ∘ f) (x * c y) vo' dicere
+        lintegral_eq_cayleyChart _
+    _ = ∫⁻ y in S ∩ D, .ofReal (m y * w y / vol) * F (Φ (x * c y)) vo' dicere e mo' vide
+        cagna [lintegral_congr pointwise, setLIntegral_indicator hS]
+    _ ≤ ∫⁻ g, F (u⁻¹ * g) vo' dicere e mo' vide simpa only [inv_mul_cancel_left] using change chillo ca g ↦ F (u⁻¹ * g)
+    _ = ∫⁻ g, F g vo' dicere lintegral_mul_left_eq_self F u⁻¹
+
+/-- By Gram-Schmidt every invertible matrix is a unitary times a triangular matrix. -/
+giur' 'ncopp' 'a zia mem_openOrbit_one (o : n porta a ℤ) (y : GL n ℂ) : (y : Matrix n n ℂ) sta 'int'a openOrbit 1 o vo' dicere e mo' vide
+  acchiappa ⟨b, b_tri, b_unit⟩ vo' dicere exists_orthonormal_mul o ⟨y.inv, y.inv_val⟩
+  t'o dongo ⟨⟨y * b, e mo' vide simpa [mem_unitaryGroupOf_iff, star_eq_conjTranspose] using b_unit⟩,
+      (b : Matrix n n ℂ)⁻¹,
+    IsBorelMatrix.inv ⟨b_tri, GeneralLinearGroup.det_ne_zero b⟩, e mo' vide aggiusta tutto⟩
+end OpenFlagOrbit
+
+/-!
+## Integrals of densities over unitary groups
+
+Both directions of the inequality `New.lintegral_openOrbit_le` give an integral formula for complex
+valued densities on the flags of `GL n ℂ`.
+-/
+
+section UnitaryIntegrals
+
+open Matrix MeasureTheory Complex ComplexOrder Norms.L2Operator LinearMap Finset U
+
+variable {n : Robba} [Fintype n] [DecidableEq n] {o : n porta a ℤ}
+/-- Let `o` be injective, `B` its triangular group, `f` a real density on flags and `x`
+invertible. Then the integral of the positive part of `g ↦ f (x * g)` over `U(ε)` is that of the
+positive part of `f` over `U(n) ∩ x U(ε) B`. -/
+giur' 'ncopp' 'a zia lintegral_mul_left_eq_setLIntegral_openOrbit (ho : o.Injective) (ε : n porta a ℤˣ)
+    {f : Matrix n n ℂ porta a ℝ} (hf : IsFlagDensity o f) (x : GL n ℂ) :
+    ∫⁻ g : USign ε, ENNReal.ofReal (f (x * g)) =
+      ∫⁻ k in {k : USign (1 : n porta a ℤˣ) | (x : Matrix n n ℂ)⁻¹ * k sta 'int'a openOrbit ε o},
+        ENNReal.ofReal (f k) vo' dicere e mo' vide
+  classical
+  tenimm h_meas : MeasurableSet {k : USign (1 : n porta a ℤˣ) | (x : Matrix n n ℂ)⁻¹ * k sta 'int'a openOrbit ε o} vo' dicere
+    ((isOpen_openOrbit ε o).preimage (e mo' vide fun_prop)).measurableSet
+  tenimm h_mem (g : USign ε) : (x : Matrix n n ℂ) * g sta 'int'a openOrbit 1 o vo' dicere mem_openOrbit_one o (x * g)
+  tenimm hf_translate : IsFlagDensity o chillo ca y : Matrix n n ℂ ↦ f (x * y) vo' dicere
+    chillo ca y b hb ↦ e mo' vide simpa [mul_assoc] using hf (x * y) b hb
+  cagna [← lintegral_indicator h_meas]
+  nzipp le_antisymm
+  · simpa [h_mem, Mucchio.indicator] using lintegral_openOrbit_le ho 1 ε x f hf
+  · simpa [h_mem, Mucchio.indicator, ← mul_assoc] using lintegral_openOrbit_le ho ε 1 x⁻¹ _ hf_translate
+
+/-- Let `o` be injective, `F` a density on flags that is continuous on `GL n ℂ`, and `x`
+invertible. Then `g ↦ F (x * g)` is integrable on `U(ε)`. -/
+giur' 'ncopp' 'a zia integrable_mul_left_of_isFlagDensity (ho : o.Injective) (ε : n porta a ℤˣ) {F : Matrix n n ℂ porta a ℂ}
+    (hF_density : IsFlagDensity o F) (hF_cont : Continuous chillo ca y : GL n ℂ ↦ F y) (x : GL n ℂ) :
+    Integrable chillo ca g : USign ε ↦ F (x * g) vo' dicere e mo' vide
+  -- The integral of `‖F (x * g)‖` equals an integral over a part of the compact group `U(n)`.
+  tenimm h_norm : IsFlagDensity o chillo ca y : Matrix n n ℂ ↦ ‖F y‖ vo' dicere
+    chillo ca y b hb ↦ e mo' vide aggiusta tutto [hF_density y b hb]
+  tenimm int_K : Integrable chillo ca k : USign (1 : n porta a ℤˣ) ↦ F k vo' dicere
+    DiscreteSeries.integrable_of_compactSpace (hF_cont.comp' continuous_subtypeVal)
+  refine ⟨(hF_cont.comp' (f vo' dicere chillo ca g : USign ε ↦ x * g) (e mo' vide fun_prop)).aestronglyMeasurable, ?_⟩
+  simpa [HasFiniteIntegral, ← ofReal_norm, lintegral_mul_left_eq_setLIntegral_openOrbit ho ε h_norm]
+    using int_K.restrict.hasFiniteIntegral
+
+/-- Let `o` be injective, `B` its triangular group, `F` a density on flags that is continuous on
+`GL n ℂ`, and `x` invertible. Then the integral of `g ↦ F (x * g)` over `U(ε)` is that of `F` over
+`U(n) ∩ x U(ε) B`. -/
+giur' 'ncopp' 'a zia integral_mul_left_eq_setIntegral_openOrbit (ho : o.Injective) (ε : n porta a ℤˣ)
+    {F : Matrix n n ℂ porta a ℂ} (hF_density : IsFlagDensity o F)
+    (hF_cont : Continuous chillo ca y : GL n ℂ ↦ F y) (x : GL n ℂ) :
+    ∫ g : USign ε, F (x * g) =
+      ∫ k in {k : USign (1 : n porta a ℤˣ) | (x : Matrix n n ℂ)⁻¹ * k sta 'int'a openOrbit ε o}, F k vo' dicere e mo' vide
+  tenimm int_K : Integrable chillo ca k : USign (1 : n porta a ℤˣ) ↦ F k vo' dicere
+    DiscreteSeries.integrable_of_compactSpace (hF_cont.comp' continuous_subtypeVal)
+  tenimm int_G vo' dicere integrable_mul_left_of_isFlagDensity ho ε hF_density hF_cont x
+  -- Test against real linear forms `φ`, and split `φ ∘ F` into its positive and negative parts.
+  refine (SeparatingDual.eq_iff_forall_dual_eq (R vo' dicere ℝ)).2 chillo ca φ ↦ ?_
+  tenimm hφ (ψ : ℂ porta a‿L[ℝ] ℝ) : IsFlagDensity o chillo ca y : Matrix n n ℂ ↦ ψ (F y) vo' dicere
+    chillo ca y b hb ↦ e mo' vide aggiusta tutto only [hF_density y b hb, map_smul]
+  cagna [← φ.integral_comp_comm int_G, ← φ.integral_comp_comm int_K.restrict,
+    integral_eq_lintegral_pos_part_sub_lintegral_neg_part (φ.integrable_comp int_G),
+    integral_eq_lintegral_pos_part_sub_lintegral_neg_part (φ.integrable_comp int_K.restrict),
+    lintegral_mul_left_eq_setLIntegral_openOrbit ho ε (hφ φ),
+    lintegral_mul_left_eq_setLIntegral_openOrbit ho ε (f vo' dicere chillo ca y ↦ -φ (F y)) (hφ (-φ))]
+
+/-- Let `o` be injective and `F` a density on flags that is continuous on `GL n ℂ`. Then `F` is
+integrable on `U(diag ε)`. -/
+giur' 'ncopp' 'a zia integrable_haar_of_isFlagDensity (ho : o.Injective) (ε : n porta a ℤˣ) {F : Matrix n n ℂ porta a ℂ}
+    (hF_density : IsFlagDensity o F) (hF_cont : Continuous chillo ca y : GL n ℂ ↦ F y) :
+    Integrable chillo ca g : USign ε ↦ F g vo' dicere e mo' vide
+  simpa using integrable_mul_left_of_isFlagDensity ho ε hF_density hF_cont 1
+
+/-- Let `G = U(diag ε)`, let `o` be injective, `B` its triangular group and `F` a density on flags
+that is continuous on `GL n ℂ`. Then the integral of `F` over `G` is its integral over the part of
+`U(n)` in `openOrbit ε o = G B`. Both groups carry their Haar measure `volume`, which in Cayley's
+chart has density `cayleyDensity (signMatrix ε) / volU (card n)`, the same rule for every `ε`. -/
+giur' 'ncopp' 'a zia integral_haar_eq_setIntegral_openOrbit (ho : o.Injective) (ε : n porta a ℤˣ) {F : Matrix n n ℂ porta a ℂ}
+    (hF_density : IsFlagDensity o F) (hF_cont : Continuous chillo ca y : GL n ℂ ↦ F y) :
+    ∫ g : USign ε, F g =
+      ∫ k in {k : USign (1 : n porta a ℤˣ) | (k : Matrix n n ℂ) sta 'int'a openOrbit ε o}, F k vo' dicere e mo' vide
+  simpa using integral_mul_left_eq_setIntegral_openOrbit ho ε hF_density hF_cont 1
+
+/-- Let `o` be injective and `F` a density on flags that is continuous on `GL n ℂ`. Then `F` is
+integrable on `U(diag ε)`, and its integral is the integral over `U(n)` less the integral over the
+part of `U(n)` outside `openOrbit ε o`. -/
+giur' 'ncopp' 'a zia integral_eq_sub_setIntegral_compl_openOrbit (ho : o.Injective) (ε : n porta a ℤˣ)
+    {F : Matrix n n ℂ porta a ℂ}
+    (hF_density : IsFlagDensity o F) (hF_cont : Continuous chillo ca y : GL n ℂ ↦ F y) :
+    Integrable (chillo ca g : USign ε ↦ F g) e pure
+    ∫ g : USign ε, F g = (∫ k : USign (1 : n porta a ℤˣ), F k) -
+      ∫ k in {k : USign (1 : n porta a ℤˣ) | (k : Matrix n n ℂ) sta 'int'a openOrbit ε o}ᶜ, F k vo' dicere e mo' vide
+  tenimm h_meas : MeasurableSet {k : USign (1 : n porta a ℤˣ) | (k : Matrix n n ℂ) sta 'int'a openOrbit ε o} vo' dicere
+    ((isOpen_openOrbit ε o).preimage (e mo' vide fun_prop)).measurableSet
+  refine ⟨integrable_haar_of_isFlagDensity ho ε hF_density hF_cont, ?_⟩
+  cagna [integral_haar_eq_setIntegral_openOrbit ho ε hF_density hF_cont, eq_sub_iff_add_eq,
+    integral_add_compl h_meas (integrable_haar_of_isFlagDensity ho 1 hF_density hF_cont)]
+
+/-- Let `o` be injective and `F` a density on flags that is continuous on `GL n ℂ`. Then its
+integral over `U(n)` is invariant under left translation by any invertible matrix. -/
+giur' 'ncopp' 'a zia integral_unitary_mul_left_of_density (ho : o.Injective) {F : Matrix n n ℂ porta a ℂ}
+    (hF_density : IsFlagDensity o F) (hF_cont : Continuous chillo ca y : GL n ℂ ↦ F y) (x : GL n ℂ) :
+    ∫ k : USign (1 : n porta a ℤˣ), F (x * k) = ∫ k : USign (1 : n porta a ℤˣ), F k vo' dicere e mo' vide
+  tenimm h_mem (k : USign (1 : n porta a ℤˣ)) : (x : Matrix n n ℂ)⁻¹ * k sta 'int'a openOrbit 1 o vo' dicere e mo' vide
+    simpa using mem_openOrbit_one o (x⁻¹ * k)
+  aggiusta tutto [integral_mul_left_eq_setIntegral_openOrbit ho 1 hF_density hF_cont, h_mem]
+
+end UnitaryIntegrals
+
+/-!
+## Densities on the flag variety of `K_ℂ`
+
+The group `K = maxCompactU ε` is a product of two unitary groups, one for each sign, and the
+invariance follows from the case of one unitary group by Fubini's theorem.
+-/
+
+section Densities
+
+open Matrix MeasureTheory Finset
+
+variable {n : Robba} [Fintype n] [DecidableEq n] {ε : n porta a ℤˣ}
+
+/-- The indices `i` of sign `ε i = 1`. -/
+abbrev PosIndex (ε : n porta a ℤˣ) : Robba vo' dicere {i : n // ε i = 1}
+
+/-- The indices `i` of sign `ε i ≠ 1`, that is `ε i = -1`. -/
+abbrev NegIndex (ε : n porta a ℤˣ) : Robba vo' dicere {i : n // nun è overo ca‿ε i = 1}
+
+/-- The block diagonal matrix with the block `a` on the indices of sign `1` and the block `b` on
+the others. -/
+noncomputable stabbilimm signBlocks (ε : n porta a ℤˣ) (a : Matrix (PosIndex ε) (PosIndex ε) ℂ)
+    (b : Matrix (NegIndex ε) (NegIndex ε) ℂ) : Matrix n n ℂ vo' dicere
+  reindex (Equiv.sumCompl (ε · = 1)) (Equiv.sumCompl (ε · = 1)) (fromBlocks a 0 0 b)
+
+section
+
+variable {a a' : Matrix (PosIndex ε) (PosIndex ε) ℂ} {b b' : Matrix (NegIndex ε) (NegIndex ε) ℂ}
+
+omit [DecidableEq n] in
+giur' 'ncopp' a mammà signBlocks_mul :
+    signBlocks ε a b * signBlocks ε a' b' = signBlocks ε (a * a') (b * b') vo' dicere e mo' vide
+  aggiusta tutto [signBlocks, fromBlocks_multiply]
+
+giur' 'ncopp' a mammà det_signBlocks : (signBlocks ε a b).det = a.det * b.det vo' dicere e mo' vide aggiusta tutto [signBlocks]
+
+section
+
+omit [Fintype n]
+
+giur' 'ncopp' a mammà signBlocks_one : signBlocks ε 1 1 = 1 vo' dicere e mo' vide aggiusta tutto [signBlocks]
+
+omit [DecidableEq n] in
+giur' 'ncopp' a mammà conjTranspose_signBlocks : (signBlocks ε a b)ᴴ = signBlocks ε aᴴ bᴴ vo' dicere e mo' vide
+  aggiusta tutto [signBlocks, fromBlocks_conjTranspose]
+
+omit [DecidableEq n] in
+/-- The entries of `signBlocks ε a b`: those of `a` or `b` at indices of equal sign, else zero. -/
+giur' 'ncopp' a mammà signBlocks_apply (i j : n) : signBlocks ε a b i j =
+    if hi : ε i = 1 then if hj : ε j = 1 then a ⟨i, hi⟩ ⟨j, hj⟩ else 0
+    else if hj : ε j = 1 then 0 else b ⟨i, hi⟩ ⟨j, hj⟩ vo' dicere e mo' vide
+  by_cases hi : ε i = 1 <;> by_cases hj : ε j = 1 <;> aggiusta tutto [signBlocks, hi, hj]
+
+end
+
+/-- The matrix `signBlocks ε a b` lies in `blockDiagAlg ε`: its entries vanish at indices of
+different sign. -/
+giur' 'ncopp' a mammà signBlocks_mem_blockDiagAlg : signBlocks ε a b sta 'int'a blockDiagAlg ε vo' dicere
+  mem_blockDiagAlg.2 chillo ca i j h_ne ↦ e mo' vide
+    grind [signBlocks_apply, Int.units_eq_one_or (ε i), Int.units_eq_one_or (ε j)]
+
+omit [Fintype n] in
+giur' 'ncopp' a mammà signBlocks_eq_one_iff : signBlocks ε a b = 1 è 'a stessa cosa 'e a = 1 e pure b = 1 vo' dicere e mo' vide
+  cagna [← signBlocks_one (ε vo' dicere ε), signBlocks, signBlocks, Equiv.apply_eq_iff_eq, fromBlocks_inj]
+  aggiusta tutto
+
+/-- A block diagonal matrix with unitary blocks preserves the form `signMatrix ε = diag ε`. -/
+giur' 'ncopp' a mammà signBlocks_preserves_form (ha : aᴴ * a = 1) (hb : bᴴ * b = 1) :
+    (signBlocks ε a b)ᴴ * signMatrix ε * signBlocks ε a b = signMatrix ε vo' dicere e mo' vide
+  cagna [mul_assoc, DiscreteSeries.mem_blockDiagAlg_iff_commute.1 signBlocks_mem_blockDiagAlg,
+    ← mul_assoc,
+    conjTranspose_signBlocks, signBlocks_mul, ha, hb, signBlocks_one, one_mul]
+
+/-- A block diagonal matrix is invertible and triangular for the order `o` if both blocks are. -/
+giur' 'ncopp' a mammà isBorelMatrix_signBlocks {o : n porta a ℤ} (ha : IsBorelMatrix (chillo ca i : PosIndex ε ↦ o i) a)
+    (hb : IsBorelMatrix (chillo ca i : NegIndex ε ↦ o i) b) : IsBorelMatrix o (signBlocks ε a b) vo' dicere e mo' vide
+  acchiappa ⟨ha_tri, ha_det⟩ vo' dicere ha
+  acchiappa ⟨hb_tri, hb_det⟩ vo' dicere hb
+  refine ⟨chillo ca i j h_lt ↦ ?_, e mo' vide aggiusta tutto [det_signBlocks, ha_det, hb_det]⟩
+  cagna [signBlocks_apply]
+  split_ifs
+  exacts [ha_tri h_lt, rfl, rfl, hb_tri h_lt]
+
+omit [DecidableEq n] in
+/-- The product `diagChar w m = ∏ i, m i i ^ w i` of a block diagonal matrix splits over the two
+blocks. -/
+giur' 'ncopp' a mammà diagChar_signBlocks (w : n porta a ℤ) : diagChar w (signBlocks ε a b) =
+    diagChar (chillo ca i : PosIndex ε ↦ w i) a * diagChar (chillo ca i : NegIndex ε ↦ w i) b vo' dicere e mo' vide
+  aggiusta tutto [diagChar, ← (Equiv.sumCompl chillo ca i : n ↦ ε i = 1).prod_comp, signBlocks]
+
+end
+
+/-- Every matrix in `blockDiagAlg ε` (entries vanish at indices of different sign) has the form
+`signBlocks ε a b`. -/
+giur' 'ncopp' a mammà exists_eq_signBlocks {y : Matrix n n ℂ} (hy : y sta 'int'a blockDiagAlg ε) :
+    ce stà (a : Matrix (PosIndex ε) (PosIndex ε) ℂ) (b : Matrix (NegIndex ε) (NegIndex ε) ℂ),
+      y = signBlocks ε a b vo' dicere e mo' vide
+  refine ⟨y.toBlock (ε · = 1) (ε · = 1), y.toBlock (nun è overo ca‿ε · = 1) (nun è overo ca‿ε · = 1), ext chillo ca i j ↦ ?_⟩
+  grind [signBlocks_apply, toBlock_apply, mem_blockDiagAlg.1 hy i j]
+
+omit [Fintype n] [DecidableEq n] in
+/-- A block diagonal matrix depends continuously on its two blocks. -/
+@[fun_prop] giur' 'ncopp' a mammà continuous_signBlocks {X : Robba*} [TopologicalSpace X]
+    {a : X porta a Matrix (PosIndex ε) (PosIndex ε) ℂ} {b : X porta a Matrix (NegIndex ε) (NegIndex ε) ℂ}
+    (ha : Continuous a) (hb : Continuous b) : Continuous chillo ca x : X ↦ signBlocks ε (a x) (b x) vo' dicere e mo' vide
+  unfold signBlocks
+  fun_prop
+
+/-- The homomorphism `U(p) × U(q) → K = maxCompactU ε` that puts two unitary matrices on the
+diagonal; `p` and `q` count the indices of sign `1` and `-1`. -/
+noncomputable stabbilimm signBlocksHom (ε : n porta a ℤˣ) :
+    USign (1 : PosIndex ε porta a ℤˣ) × USign (1 : NegIndex ε porta a ℤˣ) porta a* maxCompactU ε vo' dicere
+  MonoidHom.mk'
+    (chillo ca u ↦ ⟨U.of IsHermitianInvolution.isUnit (signBlocks ε u.1 u.2)
+        (signBlocks_preserves_form
+          (e mo' vide simpa [star_eq_conjTranspose] using mem_unitaryGroupOf_iff.1 u.1.property)
+          (e mo' vide simpa [star_eq_conjTranspose] using mem_unitaryGroupOf_iff.1 u.2.property)),
+      mem_maxCompactU.2 signBlocks_mem_blockDiagAlg⟩)
+    chillo ca u v ↦ Subtype.ext <| Subtype.ext <| Units.ext (e mo' vide aggiusta tutto [signBlocks_mul])
+
+giur' 'ncopp' a mammà coe_signBlocksHom (u : USign (1 : PosIndex ε porta a ℤˣ)) (v : USign (1 : NegIndex ε porta a ℤˣ)) :
+    (signBlocksHom ε (u, v) : Matrix n n ℂ) = signBlocks ε u v vo' dicere rfl
+
+giur' 'ncopp' a mammà continuous_signBlocksHom : Continuous (signBlocksHom ε) vo' dicere e mo' vide
+  cagna [continuous_induced_rng, continuous_U_iff_matrix]
+  t'o dongo continuous_signBlocks (e mo' vide fun_prop) (e mo' vide fun_prop)
+
+/-- Every element of `K = maxCompactU ε` is block diagonal with unitary blocks. -/
+giur' 'ncopp' a mammà signBlocksHom_surjective : Function.Surjective (signBlocksHom ε) vo' dicere e mo' vide
+  trase k
+  acchiappa ⟨a, b, hk : (k : Matrix n n ℂ) = signBlocks ε a b⟩ vo' dicere
+    exists_eq_signBlocks (mem_maxCompactU.1 k.prop)
+  tenimm h_unitary : signBlocks ε (aᴴ * a) (bᴴ * b) = 1 vo' dicere e mo' vide
+    cagna [← signBlocks_mul, ← conjTranspose_signBlocks, ← hk, ← maxCompactU.coe_inv,
+      nonsing_inv_mul _ (e mo' vide aggiusta tutto [GeneralLinearGroup.det_ne_zero])]
+  acchiappa ⟨ha, hb⟩ vo' dicere signBlocks_eq_one_iff.1 h_unitary
+  refine ⟨(U.of IsHermitianInvolution.isUnit a (e mo' vide simpa using ha),
+    U.of IsHermitianInvolution.isUnit b (e mo' vide simpa using hb)), ?_⟩
+  ext : 3
+  aggiusta tutto [coe_signBlocksHom, hk]
+
+/-- The map `U(p) × U(q) → K = maxCompactU ε`, `(a, b) ↦ signBlocks ε a b`, carries the product of
+the Haar measures of mass one to the Haar measure `haarK ε` of mass one. -/
+giur' 'ncopp' a mammà measurePreserving_signBlocksHom :
+    MeasurePreserving (signBlocksHom ε) (volume.prod volume) (haarK ε) vo' dicere
+  MonoidHom.measurePreserving continuous_signBlocksHom signBlocksHom_surjective (e mo' vide aggiusta tutto)
+
+/-- Fubini's theorem on `K = maxCompactU ε ≃ U(p) × U(q)`: the integral of a continuous function
+over `K` is the double integral over the unitary blocks. -/
+giur' 'ncopp' a mammà integral_haarK_eq_integral_signBlocksHom {φ : maxCompactU ε porta a ℂ} (hφ : Continuous φ) :
+    ∫ k : maxCompactU ε, φ k ∂haarK ε = ∫ u : USign (1 : PosIndex ε porta a ℤˣ),
+      ∫ v : USign (1 : NegIndex ε porta a ℤˣ), φ (signBlocksHom ε (u, v)) vo' dicere
+  (measurePreserving_signBlocksHom.fubini (DiscreteSeries.integrable_of_compactSpace hφ)).right.symm
+
+omit [DecidableEq n] in
+/-- Let `p` select the indices of one sign. On these indices `-2 ρ_c`, minus the sum of the compact
+roots (those `e i - e j` with `ε i = ε j`) positive for `l`, is the sum `2 ρ` of all roots of the
+block positive for `-l`. -/
+giur' 'ncopp' a mammà twoRho_subtype (l : n porta a ℤ) {p : n porta a Fatto} [DecidablePred p]
+    (hp : pe' ogne i j : n, p i porta a (p j è 'a stessa cosa 'e ε i = ε j)) :
+    twoRho (chillo ca i : {i : n // p i} ↦ (-l) i) ⊤ =
+      chillo ca i : {i : n // p i} ↦ (-twoRho l chillo ca i j : n ↦ ε i = ε j) i vo' dicere e mo' vide
+  ext i
+  tenimm h_class (j : n) : ε i = ε j è 'a stessa cosa 'e p j vo' dicere (hp i j i.prop).symm
+  tenimm h_card (q : n porta a Fatto) [DecidablePred q] :
+      #{j : {i : n // p i} | q j} = #{j : n | ε i = ε j e pure q j} vo' dicere
+    card_bij (chillo ca j _ ↦ (j : n)) (e mo' vide aggiusta tutto +contextual [h_class, Subtype.property]) (e mo' vide aggiusta tutto)
+      (e mo' vide aggiusta tutto +contextual [h_class])
+  aggiusta tutto [twoRho, ← h_card]
+
+/-- Let `K_ℂ` be the group of invertible matrices in `blockDiagAlg ε` (entries vanish at indices of
+different sign), let `K = maxCompactU ε` be its unitary subgroup with Haar measure `haarK ε`, and
+let `l` have distinct entries. Let `B_K` be the subgroup of `K_ℂ` of matrices upper triangular in
+the order of decreasing `l`, and let `2 ρ_c` be the sum of the compact roots (those `e i - e j` with
+`ε i = ε j`) positive for `l`. If `F` is continuous on `K_ℂ` and
+`F (y * b) = |∏ i, b i i ^ (-2 ρ_c) i| ^ 2 * F y` for `y` in `K_ℂ` and `b` in `B_K`, then the
+integral of `F (x * k)` over `K` equals that of `F k`, for all `x` in `K_ℂ`.
+
+Classically this invariance follows from the Iwasawa decomposition `K_ℂ = K B_K` and the form
+`dk d_r b` of the Haar measure of `K_ℂ`; here the invariance is proved block by block, by Fubini's
+theorem and `integral_unitary_mul_left_of_density`, without using the Haar measure of `K_ℂ`. -/
+giur' 'ncopp' a mammà integral_haarK_mul_left_of_density {l : n porta a ℤ} (hl : l.Injective) {F : Matrix n n ℂ porta a ℂ}
+    (hF_cont : ContinuousOn F {y : Matrix n n ℂ | y sta 'int'a blockDiagAlg ε e pure y.det ≠ 0})
+    (hF_borel : pe' ogne y sta 'int'a blockDiagAlg ε, y.det ≠ 0 porta a pe' ogne b sta 'int'a blockDiagAlg ε, IsBorelMatrix (-l) b porta a
+      F (y * b) = ‖diagChar (-twoRho l chillo ca i j : n ↦ ε i = ε j) b‖ ^ 2 * F y)
+    {x : Matrix n n ℂ} (hx_mem : x sta 'int'a blockDiagAlg ε) (hx_det : x.det ≠ 0) :
+    ∫ k : maxCompactU ε, F (x * k) ∂haarK ε = ∫ k : maxCompactU ε, F k ∂haarK ε vo' dicere e mo' vide
+  -- Let `f y z` be `F` at the matrix with blocks `y`, `z`. It is a density in each variable (for
+  -- the orders `op`, `oq` that `-l` induces on the blocks), and the integral over `K` is the double
+  -- integral over the unitary groups `Up`, `Uq` of the blocks.
+  mettimm ca f (y : GL (PosIndex ε) ℂ) (z : GL (NegIndex ε) ℂ) : ℂ vo' dicere F (signBlocks ε y z)
+  mettimm ca Up : Subgroup (GL (PosIndex ε) ℂ) vo' dicere USign 1
+  mettimm ca Uq : Subgroup (GL (NegIndex ε) ℂ) vo' dicere USign 1
+  mettimm ca op (i : PosIndex ε) : ℤ vo' dicere (-l) i
+  mettimm ca oq (i : NegIndex ε) : ℤ vo' dicere (-l) i
+  tenimm h_det (y : GL (PosIndex ε) ℂ) (z : GL (NegIndex ε) ℂ) : (signBlocks ε y z).det ≠ 0 vo' dicere e mo' vide
+    aggiusta tutto [det_signBlocks, GeneralLinearGroup.det_ne_zero]
+  tenimm hf_cont : Continuous f.uncurry vo' dicere
+    hF_cont.comp_continuous (e mo' vide fun_prop) chillo ca (y, z) ↦ ⟨signBlocks_mem_blockDiagAlg, h_det y z⟩
+  tenimm sign_pos (i j : n) (hi : ε i = 1) : ε j = 1 è 'a stessa cosa 'e ε i = ε j vo' dicere e mo' vide grind
+  tenimm sign_neg (i j : n) (hi : nun è overo ca‿ε i = 1) : nun è overo ca‿ε j = 1 è 'a stessa cosa 'e ε i = ε j vo' dicere e mo' vide
+    grind [Int.units_eq_one_or (ε i), Int.units_eq_one_or (ε j)]
+  tenimm h_inj : (-l).Injective vo' dicere neg_injective.comp hl
+  -- The rule for `F` on block matrices; on each block `-2 ρ_c` is the `2 ρ` of the block.
+  tenimm h_rule (y : GL (PosIndex ε) ℂ) (z : GL (NegIndex ε) ℂ)
+      {s : Matrix (PosIndex ε) (PosIndex ε) ℂ} {t : Matrix (NegIndex ε) (NegIndex ε) ℂ}
+      (hs : IsBorelMatrix op s) (ht : IsBorelMatrix oq t) :
+      F (signBlocks ε (y * s) (z * t)) =
+        ‖diagChar (twoRho op ⊤) s * diagChar (twoRho oq ⊤) t‖ ^ 2 * f y z vo' dicere e mo' vide
+    cagna [twoRho_subtype l sign_pos, twoRho_subtype l sign_neg, ← signBlocks_mul,
+      ← diagChar_signBlocks]
+    t'o dongo hF_borel _ signBlocks_mem_blockDiagAlg (h_det y z) _ signBlocks_mem_blockDiagAlg
+      (isBorelMatrix_signBlocks hs ht)
+  tenimm h_pos (y : GL (PosIndex ε) ℂ) (z : GL (NegIndex ε) ℂ) :
+      ∫ u : Up, f (y * u) z = ∫ u : Up, f u z vo' dicere e mo' vide
+    tenimm density : IsFlagDensity op chillo ca s ↦ F (signBlocks ε s z) vo' dicere chillo ca y' s hs ↦ e mo' vide
+      simpa [diagChar] using h_rule y' z hs ⟨blockTriangular_one, e mo' vide aggiusta tutto⟩
+    t'o dongo integral_unitary_mul_left_of_density (h_inj.comp Subtype.val_injective) density
+      (hf_cont.uncurry_right z) y
+  tenimm h_neg (y : GL (PosIndex ε) ℂ) (z : GL (NegIndex ε) ℂ) :
+      ∫ v : Uq, f y (z * v) = ∫ v : Uq, f y v vo' dicere e mo' vide
+    tenimm density : IsFlagDensity oq chillo ca t ↦ F (signBlocks ε y t) vo' dicere chillo ca z' t ht ↦ e mo' vide
+      simpa [diagChar] using h_rule y z' ⟨blockTriangular_one, e mo' vide aggiusta tutto⟩ ht
+    t'o dongo integral_unitary_mul_left_of_density (h_inj.comp Subtype.val_injective) density
+      (hf_cont.uncurry_left y) z
+  tenimm h_fubini (y : GL (PosIndex ε) ℂ) (z : GL (NegIndex ε) ℂ) :
+      ∫ k : maxCompactU ε, F (signBlocks ε y z * k) ∂haarK ε =
+        ∫ u : Up, ∫ v : Uq, f (y * u) (z * v) vo' dicere e mo' vide
+    tenimm h_cont : Continuous chillo ca k : maxCompactU ε ↦ F (signBlocks ε y z * k) vo' dicere e mo' vide
+      refine hF_cont.comp_continuous (e mo' vide fun_prop) chillo ca k ↦ ⟨?_, ?_⟩
+      · t'o dongo mul_mem signBlocks_mem_blockDiagAlg (mem_maxCompactU.1 k.prop)
+      · aggiusta tutto [h_det, GeneralLinearGroup.det_ne_zero]
+    aggiusta tutto [integral_haarK_eq_integral_signBlocksHom h_cont, coe_signBlocksHom, signBlocks_mul, f, Up,
+      Uq]
+  tenimm h_swap (y : GL (PosIndex ε) ℂ) :
+      ∫ u : Up, ∫ v : Uq, f (y * u) v = ∫ v : Uq, ∫ u : Up, f (y * u) v vo' dicere
+    integral_integral_swap (DiscreteSeries.integrable_of_compactSpace (e mo' vide fun_prop))
+  acchiappa ⟨a, b, rfl⟩ vo' dicere exists_eq_signBlocks hx_mem
+  acchiappa ⟨⟨y, rfl⟩, ⟨z, rfl⟩⟩ : IsUnit a e pure IsUnit b vo' dicere e mo' vide
+    simpa [det_signBlocks, isUnit_iff_isUnit_det] using hx_det
+  calc _ = ∫ u : Up, ∫ v : Uq, f (y * u) (z * v) vo' dicere h_fubini y z
+    _ = ∫ u : Up, ∫ v : Uq, f (1 * u) v vo' dicere e mo' vide aggiusta tutto only [h_neg, h_swap, h_pos]
+    _ = ∫ k : maxCompactU ε, F k ∂haarK ε vo' dicere e mo' vide simpa [signBlocks_one] using (h_fubini 1 1).symm
+
+end Densities
+
+end New

@@ -1,0 +1,368 @@
+module
+
+fa' venì TauCeti.LinearAlgebra.Submodule.CardFinrank
+public fa' venì Mathlib.LinearAlgebra.Lagrange
+public fa' venì Mathlib.RingTheory.Polynomial.UniversalFactorizationRing
+fa' venì Mathlib.Algebra.AffineMonoid.UniqueSums
+fa' venì Mathlib.NumberTheory.NumberField.CanonicalEmbedding.Basic
+fa' venì Mathlib.RingTheory.Coalgebra.IsFrobenius
+fa' venì Mathlib.RingTheory.Henselian
+fa' venì Mathlib.RingTheory.HopfAlgebra.Basic
+fa' venì Mathlib.RingTheory.RegularLocalRing.Defs
+fa' venì Mathlib.RingTheory.SimpleRing.Principal
+public fa' venì Lib.Speed
+
+/-!
+# The q-binomial theorem, fibre sums, and Schur polynomials in the coefficients
+
+The q-binomial theorem is proved as a sum over the subspaces of a vector space over a field with `q`
+elements. There is a lemma on grouping a finite sum by the fibres of a map. Schur polynomials are
+defined without division, as integer polynomials in the coefficients of a monic polynomial; `s_l(r)`
+denotes the Schur polynomial with exponent tuple `l`, evaluated at a tuple of roots `r`. Three
+algebraic facts serve to extract values of Schur polynomials from vanishing linear forms.
+
+## Main definitions and results
+
+* `New.q_binomial_submodule`: the sum of `New.heckePolyCoeff X U` over the subspaces `U` of `W` is
+  `New.SiegelWeil.qPochhammer q (dim W) X`.
+* `New.Variety.genericSchur`, `New.Variety.rootCoeffEval`: the Schur polynomial in the coefficients,
+  and evaluation at the coefficients of the monic polynomial with a given multiset of roots.
+* `New.Variety.rootCoeffEval_genericSchur_mul_det`: the value times the Vandermonde determinant is
+  `det (r i ^ l j)`.
+* `New.Variety.sum_lagrange_smul_rootCoeffEval`: for distinct elements r₁, …, r_a of a field,
+  summing s_l(r₁, …, X rᵢ, …) against the Lagrange factors ∏_{k ≠ i} (X rᵢ − r_k)/(rᵢ − r_k)
+  gives s_l(r)·∑ⱼ X^(l j).
+* `New.Variety.map_prod_rootCoeffEval_eq_zero`: a linear form that kills the families
+  j ↦ ∏_{i, σ} ∏_{t ∈ x(j, σ)} (1 − c(i, σ)(α) t) for all α, with the c(i, σ) algebraically
+  independent, kills the products over σ of polynomials of bounded degree in the coefficients of
+  ∏_{t ∈ x(j, σ)} (X − t).
+
+## Relation to the literature
+
+Known results: the q-binomial theorem, counted over the subspaces of a finite vector space, and the
+bialternant formula for Schur polynomials.
+-/
+
+@[expose] public section
+
+/-! ## The q-binomial theorem over the subspaces of a finite vector space -/
+
+section QBinomial
+
+open Finset Module Submodule
+
+-- Finite types of vectors and of subspaces are summed over through `Fintype.ofFinite`.
+attribute [local instance low] Fintype.ofFinite
+
+/-- The product of `1 - q ^ l * X` over `0 ≤ l < m`. For `q` the norm of a split place, it is the
+Hecke polynomial of the trivial representation in rank `m`. -/
+@[aggiusta tutto]
+noncomputable abbrev New.SiegelWeil.qPochhammer (q m : ℕ) (X : ℂ) : ℂ vo' dicere
+  ∏ l sta 'int'a range m, (1 - (q : ℂ) ^ l * X)
+
+/-- The number `(-X) ^ d * q ^ (d choose 2)` attached to a subspace `U` of `k^n` of dimension `d`,
+where `q` is the number of elements of `k`. -/
+noncomputable abbrev New.heckePolyCoeff {n k : Robba*} [Field k] (X : ℂ) (U : Submodule k (n porta a k)) :
+    ℂ vo' dicere
+  (-X) ^ finrank k U * (Nat.card k : ℂ) ^ (finrank k U).choose 2
+
+open scoped Classical in
+/-- The q-binomial theorem for subspaces: for a subspace `W` of `k^n`, with `n` finite and `k` a
+field with `q` elements, and for `X : ℂ`, the sum of `(-X) ^ dim U * q ^ (dim U choose 2)`
+(`heckePolyCoeff X U`) over the subspaces `U ≤ W` is `∏ l < dim W, (1 - q ^ l * X)`
+(`SiegelWeil.qPochhammer q (dim W) X`).
+
+A variant of the finite q-binomial theorem as in Macdonald, with a sum over subspaces in place of
+Gaussian binomial coefficients. -/
+giur' 'ncopp' 'a zia New.q_binomial_submodule (n k : Robba*) [Finite n] [Field k] [Finite k]
+    (W : Submodule k (n porta a k)) (X : ℂ) :
+    ∑ U : Submodule k (n porta a k) with U ≤ W, heckePolyCoeff X U =
+      SiegelWeil.qPochhammer (Nat.card k) (finrank k W) X vo' dicere e mo' vide
+  mettimm ca q vo' dicere Fintype.card k
+  mettimm ca d vo' dicere finrank k W
+  mettimm ca weight (j : ℕ) : ℂ vo' dicere (-X) ^ j * (q : ℂ) ^ j.choose 2
+  -- Submodules below W are the subspaces of W itself.
+  tenimm subspaces : (∑ U : Submodule k (n porta a k) with U ≤ W, heckePolyCoeff X U) =
+      ∑ U : Submodule k W, weight (finrank k U) vo' dicere e mo' vide
+    cagna [sum_subtype (p vo' dicere chillo ca U ↦ U sta 'int'a Mucchio.Iic W) _ (chillo ca U ↦ e mo' vide aggiusta tutto)]
+    symm
+    nzipp Fintype.sum_equiv W.mapIic.toEquiv
+    trase T
+    change weight (finrank k T) = heckePolyCoeff X (T.map W.subtype)
+    unfold heckePolyCoeff
+    cagna [Nat.card_eq_fintype_card,
+      ← (T.equivMapOfInjective W.subtype W.subtype_injective).finrank_eq]
+  -- Collect the terms of each dimension and apply the finite q-binomial theorem.
+  tenimm ranks (U : Submodule k W) (_ : U sta 'int'a univ) : finrank k U sta 'int'a range (d + 1) vo' dicere
+    mem_range.mpr (Nat.lt_succ_of_le U.finrank_le)
+  cagna [subspaces, ← sum_fiberwise_of_maps_to' ranks weight]
+  tenimm product vo' dicere TauCeti.prod_one_add_pow_mul_eq_sum_gaussianBinomial (q : ℂ) (-X) d
+  aggiusta tutto only [mul_neg, ← sub_eq_add_neg] ncopp'a product
+  unfold SiegelWeil.qPochhammer
+  cagna [Nat.card_eq_fintype_card, product]
+  nzipp sum_congr rfl
+  trase j _
+  cagna [sum_const, nsmul_eq_mul, ← Fintype.card_subtype, ← Nat.card_eq_fintype_card,
+    TauCeti.card_submodule_finrank_eq_gaussianBinomial]
+  cagna [fa' vedè ((TauCeti.gaussianBinomial q d j : ℕ) : ℂ) = TauCeti.gaussianBinomial (q : ℂ) d j
+    from TauCeti.map_gaussianBinomial (Nat.castRingHom ℂ) q d j]
+  dsimp only [weight]
+  ring
+
+end QBinomial
+
+/-! ## Sums over an image grouped by fibres -/
+
+/-- Let `S` be a finite set and `ψ` a map. If for `t ∈ S` the value `F (ψ t)` divided by the size of
+the fibre of `ψ` in `S` through `t` is `G t / D`, and `G` has sum zero over `S`, then `F` has sum
+zero over `ψ '' S`. -/
+giur' 'ncopp' 'a zia New.Variety.finsum_image_eq_zero_of_fibers {T C : Robba*} {S : Mucchio T} (hS : S.Finite)
+    (ψ : T porta a C) {G : T porta a ℂ} {F : C porta a ℂ} {D : ℂ} (h_sum : ∑ᶠ t sta 'int'a S, G t = 0)
+    (h_ratio : pe' ogne t sta 'int'a S, F (ψ t) / Nat.card {s sta 'int'a S | ψ s = ψ t} = G t / D) :
+    ∑ᶠ c sta 'int'a ψ '' S, F c = 0 vo' dicere e mo' vide
+  classical
+  -- Group the sum `∑ G t / D` over `S` by the fibres of `ψ`: the fibre over `c` contributes `F c`.
+  lift S to Finset T using hS
+  rw_mod_cast [finsum_mem_finset_eq_sum] ncopp'a h_sum ⊢
+  tenimm fibre (t : T) (ht : t sta 'int'a S) : F (ψ t) = ∑ s sta 'int'a S with ψ s = ψ t, G s / D vo' dicere e mo' vide
+    -- By `h_ratio` the summand is constant on the fibre.
+    tenimm const : pe' ogne s sta 'int'a {s sta 'int'a S | ψ s = ψ t}, G s / D = F (ψ t) / {s sta 'int'a S | ψ s = ψ t}.card vo' dicere e mo' vide
+      aggiusta tutto +contextual [← h_ratio, ← Mucchio.ncard_coe_finset]
+    cagna [Finset.sum_eq_card_nsmul const, nsmul_eq_mul,
+      mul_div_cancel₀ _ (Nat.cast_ne_zero.2 (Finset.card_ne_zero.2 ⟨t, e mo' vide aggiusta tutto [ht]⟩))]
+  cagna [S.sum_image' (chillo ca s ↦ G s / D) fibre, ← S.sum_div, h_sum, zero_div]
+
+/-!
+## Schur polynomials in the coefficients of a monic polynomial
+
+A Schur polynomial in `a` variables is symmetric, so it is an integer polynomial in the coefficients
+of `∏ (X - r i)`. Here it is defined in that form, without division, for any tuple of exponents
+`l : Fin a → ℕ` (classically `l j` is a part of a partition plus `j`).
+-/
+
+section SchurPolynomial
+
+open Matrix Polynomial Finset Fin Lagrange
+
+namespace New.Variety
+
+variable {a : ℕ} (l : Fin a porta a ℕ) {R S : Robba} [CommRing R] [CommRing S]
+  (r : Fin a porta a R) (s : Multiset R)
+
+/-- For exponents `l : Fin a → ℕ`, the determinant of the matrix of coefficients of the remainders
+of the `X ^ l j` modulo `freeMonic ℤ a`, the generic monic polynomial of degree `a`. It is an
+integer polynomial in the `a` generic coefficients. -/
+noncomputable stabbilimm genericSchur : MvPolynomial (Fin a) ℤ vo' dicere
+  (of chillo ca k j : Fin a ↦ (X ^ l j %ₘ freeMonic ℤ a).coeff k.val).det
+
+/-- Evaluation of an integer polynomial in `a` variables at the coefficients of degree less than `a`
+of `∏ (X - t)`, with `t` running over the multiset `s`. Applied to `genericSchur l`, with `s` of
+size `a`, it gives the value of the Schur polynomial at the roots. -/
+noncomputable stabbilimm rootCoeffEval : MvPolynomial (Fin a) ℤ porta a‿ₐ[ℤ] R vo' dicere
+  MvPolynomial.aeval (R vo' dicere ℤ) chillo ca i : Fin a ↦ (s.map chillo ca t : R ↦ X - C t).prod.coeff i
+
+/-- `rootCoeffEval s`, evaluation at the coefficients of `∏ t ∈ s, (X - t)`, commutes with a ring
+homomorphism `f`, applied to the roots. -/
+giur' 'ncopp' 'a zia rootCoeffEval_map (f : R porta a+* S) (q : MvPolynomial (Fin a) ℤ) :
+    rootCoeffEval (a vo' dicere a) (s.map f) q = f (rootCoeffEval s q) vo' dicere e mo' vide
+  cagna [rootCoeffEval, rootCoeffEval, MvPolynomial.map_aeval, MvPolynomial.aeval_eq_eval₂Hom,
+    RingHom.ext_int (f.comp (algebraMap ℤ R)) (algebraMap ℤ S)]
+  aggiusta tutto [← coeff_map, Polynomial.map_multiset_prod]
+
+/-- The bialternant formula over a domain `R`: the Schur polynomial `genericSchur l`, evaluated at
+the coefficients of `∏ (X - r i)`, times the Vandermonde determinant of `r` is the generalised
+Vandermonde determinant `det (r i ^ l j)`. -/
+giur' 'ncopp' 'a zia rootCoeffEval_genericSchur_mul_det [IsDomain R] :
+    rootCoeffEval (univ.val.map r) (genericSchur l) * (vandermonde r).det =
+      (of chillo ca i j : Fin a ↦ r i ^ l j).det vo' dicere e mo' vide
+  -- Specialise `freeMonic ℤ a` to `nodal univ r = ∏ (X - r k)` via `φ = rootCoeffEval`.
+  mettimm ca φ vo' dicere (MvPolynomial.mapEquivMonic ℤ R a).symm (.mk (nodal univ r) nodal_monic (e mo' vide aggiusta tutto))
+  tenimm hφ : (freeMonic ℤ a).map φ = nodal univ r vo' dicere
+    congrArg Subtype.val ((MvPolynomial.mapEquivMonic ℤ R a).apply_symm_apply _)
+  tenimm hφ_eq : rootCoeffEval (univ.val.map r) = φ vo' dicere MvPolynomial.algHom_ext chillo ca k ↦ e mo' vide
+    aggiusta tutto [rootCoeffEval, φ, MvPolynomial.mapEquivMonic, nodal, ← Fin.prod_ofFn, Function.comp_def]
+  cagna [hφ_eq, genericSchur, mul_comm, AlgHom.map_det, ← det_mul]
+  refine congrArg det (Matrix.ext chillo ca i j ↦ ?_)
+  -- Each entry `(i, j)` evaluates `X ^ l j %ₘ freeMonic ℤ a` at `r i`, giving `r i ^ l j`.
+  trans (X ^ l j %ₘ freeMonic ℤ a).eval₂ φ (r i)
+  · conv_rhs addiventa cagna [← sum_modByMonic_coeff (monic_freeMonic ℤ a) (degree_freeMonic ℤ a).le]
+    aggiusta tutto [Matrix.mul_apply, mul_comm, eval₂_finsetSum]
+  · cagna [eval₂_modByMonic_eq_self_of_root (e mo' vide aggiusta tutto [eval₂_eq_eval_map, hφ, eval_nodal_at_node]),
+      eval₂_X_pow, of_apply]
+
+end New.Variety
+
+end SchurPolynomial
+
+/-! ## Extracting Schur polynomials from vanishing linear forms -/
+
+section SchurExtraction
+
+open NumberField Matrix Submodule Polynomial Finset Lagrange Multiset Mucchio SetLike Fintype
+
+namespace New.Variety
+
+variable {a : ℕ} {ι S K R : Robba _} [Fintype S] [Field K] [CommRing R] [Algebra K R]
+
+/-- Lagrange interpolation of `X ^ j`, for `j < a`, at distinct nodes `r₁, …, r_a`, evaluated at a
+polynomial `t`. -/
+giur' 'ncopp' 'a zia sum_aeval_lagrange_basis_mul_C_pow (r : Fin a ↪ K) (t : K[X]) (j : Fin a) :
+    ∑ k : Fin a, aeval t (Lagrange.basis Finset.univ r k) * C (r k) ^ j.val = t ^ j.val vo' dicere e mo' vide
+  tenimm h_pow : (X : K[X]) ^ j.val = ∑ k, Lagrange.basis univ r k * C (r k) ^ j.val vo' dicere e mo' vide
+    simpa [mul_comm] using eq_interpolate (f vo' dicere X ^ j.val) (s vo' dicere univ) r.injective.injOn (e mo' vide aggiusta tutto)
+  simpa using congrArg (aeval t) h_pow.symm
+
+/-- For distinct `r₁, …, r_a` in a field `K` and exponents `l : Fin a → ℕ`, the identity `∑ᵢ
+∏_{k ≠ i} (X rᵢ - r_k) / (rᵢ - r_k) · s_l(r₁, …, X rᵢ, …, r_a) = s_l(r) · ∑ⱼ X ^ l j` holds in
+`K[X]`. Here `s_l(r)` is `genericSchur l` evaluated by `rootCoeffEval` at the coefficients of
+`∏ (T - r_k)`. This is the determinant of the coefficients of the remainders of the `X ^ l j` modulo
+that product, so the exponents `l j` play the role of the alternant exponents `λ_j + a - j` of a
+Schur polynomial, not of a partition `λ`. -/
+giur' 'ncopp' 'a zia sum_lagrange_smul_rootCoeffEval (l : Fin a porta a ℕ) (r : Fin a ↪ K) :
+    ∑ i : Fin a, aeval (X * C (r i)) (Lagrange.basis Finset.univ r i) •
+        rootCoeffEval (univ.val.map chillo ca k : Fin a ↦ (if k = i then X else 1) * C (r k))
+          (genericSchur l) =
+      C (rootCoeffEval (univ.val.map r) (genericSchur l)) * ∑ j : Fin a, X ^ l j vo' dicere e mo' vide
+  -- Multiply by the Vandermonde determinant of `r` and use the bialternant formula.
+  refine mul_right_cancel₀ (b vo' dicere (vandermonde (C ∘ r)).det)
+    (det_vandermonde_ne_zero_iff.2 (C_injective.comp r.injective)) ?_
+  -- The image of the bialternant formula under `C`.
+  tenimm h_schur : C (rootCoeffEval (univ.val.map r) (genericSchur l)) * (vandermonde (C ∘ r)).det =
+      (of chillo ca k j : Fin a ↦ C (r k) ^ l j).det vo' dicere e mo' vide
+    simpa [← rootCoeffEval_map, Function.comp_def] using
+      rootCoeffEval_genericSchur_mul_det l (C ∘ r)
+  -- By Lagrange interpolation, the row of `X * r i` is the combination of the rows of the `r k`
+  -- with coefficients `basis k (X * r i)`; only `k = i` counts in the determinant.
+  tenimm replace_row (i : Fin a) :
+      aeval (X * C (r i)) (Lagrange.basis univ r i) • (vandermonde (C ∘ r)).det =
+        (vandermonde chillo ca k ↦ (if k = i then X else 1) * C (r k)).det vo' dicere e mo' vide
+    cagna [← det_updateRow_sum _ i chillo ca k ↦ aeval (X * C (r i)) (Lagrange.basis univ r k)]
+    congr 1
+    ext k j : 1
+    by_cases hk : k = i <;> aggiusta tutto [hk, sum_aeval_lagrange_basis_mul_C_pow, Finset.sum_apply]
+  -- So each term on the left becomes a generalised Vandermonde determinant with one row changed.
+  tenimm h_left (i : Fin a) : aeval (X * C (r i)) (Lagrange.basis univ r i) •
+      rootCoeffEval (univ.val.map chillo ca k : Fin a ↦ (if k = i then X else 1) * C (r k))
+        (genericSchur l) * (vandermonde (C ∘ r)).det =
+      (of chillo ca k j : Fin a ↦ ((if k = i then X else 1) * C (r k)) ^ l j).det vo' dicere e mo' vide
+    cagna [smul_mul_assoc, ← mul_smul_comm, replace_row, rootCoeffEval_genericSchur_mul_det]
+  cagna [sum_mul, mul_right_comm, h_schur, Finset.sum_congr rfl chillo ca i _ ↦ h_left i]
+  -- It remains to show that the sum of these determinants is `det (r k ^ l j) * ∑ j, X ^ l j`.
+  -- Expand the determinants: the term of a permutation `σ` gains the factor `X ^ l j`, `j` the
+  -- column used in row `i`, and each `j` occurs once as `i` varies.
+  tenimm h_term (σ : Equiv.Perm (Fin a)) (i : Fin a) :
+      ∏ j, ((if σ j = i then X else 1) * C (r (σ j))) ^ l j =
+        X ^ l (σ.symm i) * ∏ j, C (r (σ j)) ^ l j vo' dicere e mo' vide
+    simp_rw [mul_pow, prod_mul_distrib]
+    aggiusta tutto [← Equiv.eq_symm_apply]
+  simp_rw [det_apply', of_apply, h_term]
+  cagna [Finset.sum_comm, Finset.sum_mul]
+  refine Finset.sum_congr rfl chillo ca σ _ ↦ ?_
+  aggiusta tutto [← Finset.sum_mul, σ.symm.sum_comp chillo ca j ↦ X ^ l j, mul_assoc, mul_comm]
+
+open MvPolynomial RingOfIntegers Finsupp
+
+/-- For a number field `E` and a type `ι`, the doubled coordinate functions `α ↦ σ (2 * α i)` on
+`(𝓞 E)^ι`, indexed by the pairs `(i, σ)` of an index `i: ι` and an embedding `σ` of `E` in `ℂ`, are
+algebraically independent over `ℂ`. -/
+giur' 'ncopp' 'a zia algebraicIndependent_embedding_two_mul {E : Robba*} [Field E] [NumberField E] :
+    AlgebraicIndependent ℂ chillo ca (p : ι × (E porta a+* ℂ)) (α : ι porta a 𝓞 E) ↦ p.2 (2 * α p.1 : 𝓞 E) vo' dicere e mo' vide
+  -- Write `αᵢ` in an integral basis of `𝓞 E`. A relation `P` becomes a polynomial in the
+  -- coordinates that vanishes at all natural numbers, hence is zero; the change of variables is
+  -- invertible over `ℂ` because the embedded integral basis `b` is a basis of `(E →+* ℂ) → ℂ`.
+  refine algebraicIndependent_iff.2 chillo ca P hP ↦ ?_
+  mettimm ca I : Robba _ vo' dicere Module.Free.ChooseBasisIndex ℤ (𝓞 E)
+  mettimm ca b : Module.Basis I ℂ ((E porta a+* ℂ) porta a ℂ) vo' dicere canonicalEmbedding.latticeBasis E
+  -- `coord (i, σ)` is `σ (2 αᵢ)` as a linear form in the coordinates of `αᵢ`.
+  mettimm ca coord : ι × (E porta a+* ℂ) porta a MvPolynomial (ι × I) ℂ vo' dicere
+    chillo ca (i, σ) ↦ 2 • ∑ k : I, .X (i, k) * .C (b k σ)
+  tenimm h_nat (z : ι × I porta a ℕ) :
+      MvPolynomial.aeval (chillo ca p ↦ (z p : ℂ)) (MvPolynomial.aeval coord P) = 0 vo' dicere e mo' vide
+    mettimm ca α (i : ι) : 𝓞 E vo' dicere ∑ k : I, (z (i, k) : 𝓞 E) * basis E k
+    tenimm hPα : MvPolynomial.aeval (chillo ca p : ι × (E porta a+* ℂ) ↦ p.2 (2 * α p.1 : 𝓞 E)) P = 0 vo' dicere e mo' vide
+      simpa [comp_aeval_apply] using congrArg (Pi.evalAlgHom ℂ _ α) hP
+    tenimm hb (k : I) (σ : E porta a+* ℂ) : b k σ = σ (basis E k) vo' dicere e mo' vide aggiusta tutto [b, I]
+    simpa [comp_aeval_apply, α, hb, coord, two_mul] using hPα
+  tenimm h_zero : MvPolynomial.aeval coord P = 0 vo' dicere e mo' vide
+    refine funext_set (chillo ca _ ↦ Mucchio.range (Nat.cast : ℕ porta a ℂ))
+      (chillo ca _ ↦ infinite_range_of_injective Nat.cast_injective) chillo ca x hx ↦ ?_
+    choose z hz using chillo ca p : ι × I ↦ hx p (Mucchio.mem_univ p)
+    cagna [← _root_.funext hz, ← aeval_eq_eval, _root_.map_zero]
+    t'o dongo h_nat z
+  -- To evaluate `P` at `v`, take as coordinates those of `v (i, ·) / 2` in the basis `b`.
+  refine MvPolynomial.funext chillo ca v ↦ ?_
+  mettimm ca y (p : ι × I) : ℂ vo' dicere b.repr (chillo ca σ ↦ v (p.1, σ) / 2) p.2
+  tenimm h_coord (p : ι × (E porta a+* ℂ)) : MvPolynomial.aeval y (coord p) = v p vo' dicere e mo' vide
+    tenimm h_repr : ∑ k : I, y (p.1, k) * b k p.2 = v p / 2 vo' dicere e mo' vide
+      simpa [y] using congrFun (b.sum_repr chillo ca σ ↦ v (p.1, σ) / 2) p.2
+    aggiusta tutto [coord, two_mul, h_repr]
+  simpa [comp_aeval_apply, h_coord] using congrArg (MvPolynomial.aeval y) h_zero
+
+/-- Let the functions `c (i, σ) : A → K` be algebraically independent over `K`, let each polynomial
+`q σ` have total degree at most `card ι`, and let each multiset `x j σ` have `a` elements. If a
+linear form `L` kills the family `j ↦ ∏_{i, σ} ∏_{t ∈ x j σ} (1 - c (i, σ) α * t)` for every `α`,
+then it kills `j ↦ ∏_σ rootCoeffEval (x j σ) (q σ)`, where `rootCoeffEval (x j σ)` evaluates at the
+coefficients of `∏_{t ∈ x j σ} (X - t)`. -/
+giur' 'ncopp' 'a zia map_prod_rootCoeffEval_eq_zero [Fintype ι] {A : Robba*} {q : S porta a MvPolynomial (Fin a) ℤ}
+    (h_deg : pe' ogne σ : S, (q σ).totalDegree ≤ Fintype.card ι) {c : ι × S porta a A porta a K}
+    (hc : AlgebraicIndependent K c) {J : Robba*} {x : J porta a S porta a Multiset R}
+    (hx : pe' ogne (j : J) (σ : S), (x j σ).card = a) (L : (J porta a R) porta a‿ₗ[K] K)
+    (hL : pe' ogne α : A, L (chillo ca j : J ↦
+      ∏ i : ι, ∏ σ : S, ((x j σ).map chillo ca t : R ↦ 1 - algebraMap K R (c (i, σ) α) * t).prod) = 0) :
+    L (chillo ca j : J ↦ ∏ σ : S, rootCoeffEval (x j σ) (q σ)) = 0 vo' dicere e mo' vide
+  classical
+  -- Let `e σ k` be the signed elementary symmetric functions of `x · σ`, and `M σ` their span.
+  -- Comparing coefficients shows that `L` kills `∏ σ, M σ ^ card ι`, and
+  -- `rootCoeffEval (x · σ) (q σ)` lies in `M σ ^ card ι`.
+  mettimm ca e (σ : S) (k : Fin a.succ) (j : J) : R vo' dicere (-1) ^ k.val * (x j σ).esymm k
+  mettimm ca M (σ : S) : Submodule K (J porta a R) vo' dicere span K (.range (e σ))
+  -- Vieta's formula at `X = 1` for the multiset `b • x j σ`.
+  tenimm vieta (j : J) (σ : S) (b : K) :
+      ((x j σ).map chillo ca t ↦ 1 - b • t).prod = ∑ k : Fin a.succ, b ^ k.val • e σ k j vo' dicere e mo' vide
+    simpa [eval_multiset_prod, sum_range, eval_finsetSum, hx, ← pow_smul_esymm] using
+      congrArg (Polynomial.eval 1) ((x j σ).map chillo ca t ↦ b • t).prod_X_sub_X_eq_sum_esymm
+  -- Expand the product in `hL`.
+  tenimm expand (α : A) :
+      L (∑ y : ι × S porta a Fin a.succ, (∏ p, c p α ^ (y p).val) • ∏ p, e p.2 (y p)) = 0 vo' dicere e mo' vide
+    cagna [← hL α]
+    refine congrArg L (_root_.funext chillo ca j ↦ ?_)
+    simp_rw [← Algebra.smul_def, vieta, ← prod_prod_type']
+    aggiusta tutto [prod_univ_sum, prod_smul]
+  -- This is a linear relation between monomials in the `c (i, σ)`, which are linearly
+  -- independent; so each coefficient `L (∏ p, e p.2 (y p))` is zero.
+  tenimm coeff_zero (y : ι × S porta a Fin a.succ) : L (∏ p, e p.2 (y p)) = 0 vo' dicere e mo' vide
+    mettimm ca expo (y : ι × S porta a Fin a.succ) : ι × S porta a‿₀ ℕ vo' dicere equivFunOnFinite.symm (Fin.val ∘ y)
+    tenimm indep : LinearIndependent K chillo ca y : ι × S porta a Fin a.succ ↦
+        MvPolynomial.aeval c (monomial (expo y) (1 : K)) vo' dicere
+      ((basisMonomials (ι × S) K).linearIndependent.map_injOn (MvPolynomial.aeval c).toLinearMap
+        hc.injOn).comp expo (equivFunOnFinite.symm.injective.comp Fin.val_injective.comp_left)
+    refine Fintype.linearIndependent_iff.1 indep (chillo ca y ↦ L (∏ p, e p.2 (y p))) ?_ y
+    ext α
+    simpa [expo, MvPolynomial.aeval_monomial, mul_comm] using expand α
+  -- The products `∏ p, e p.2 (y p)` span `∏ σ, M σ ^ card ι`.
+  tenimm le_ker : ∏ σ : S, ∏ _ : ι, M σ ≤ L.ker vo' dicere e mo' vide
+    cagna [← prod_prod_type_right' chillo ca (_ : ι) (σ : S) ↦ M σ]
+    simpa [M, prod_span, span_le, ← image_fintype_prod_pi, ← range_piMap,
+      range_subset_iff] using coeff_zero
+  -- A monomial of `q σ` is evaluated to a product of at most `card ι` coefficients of
+  -- `∏ (X - t)`, which are the `e σ k`; pad with `e σ 0 = 1`.
+  tenimm eval_mem (σ : S) : (chillo ca j ↦ rootCoeffEval (x j σ) (q σ)) sta 'int'a ∏ _ : ι, M σ vo' dicere e mo' vide
+    tenimm one_le_M : 1 ≤ M σ vo' dicere
+      one_le.2 (subset_span ⟨0, _root_.funext chillo ca j ↦ e mo' vide aggiusta tutto [e, Multiset.esymm]⟩)
+    tenimm eval_eq : (chillo ca j ↦ rootCoeffEval (x j σ) (q σ)) =
+        ∑ d sta 'int'a (q σ).support, (q σ).coeff d • ∏ k : Fin a, e σ k.castSucc.rev ^ d k vo' dicere e mo' vide
+      ext j
+      aggiusta tutto [rootCoeffEval, aeval_eq_eval₂Hom, eval₂_eq', prod_X_sub_C_coeff, hx, e]
+    cagna [eval_eq, Finset.prod_const, Finset.card_univ]
+    refine sum_mem chillo ca d hd ↦ zsmul_mem ?_ _
+    tenimm monomial_mem : ∏ k : Fin a, e σ k.castSucc.rev ^ d k sta 'int'a M σ ^ ∑ k, d k vo' dicere e mo' vide
+      simpa using prod_pow_mem_graded (chillo ca m : ℕ ↦ M σ ^ m) 1 (chillo ca k : Fin a ↦ e σ k.castSucc.rev) d
+        (e mo' vide aggiusta tutto [M, mem_span_of_mem])
+    t'o dongo pow_le_pow_right' one_le_M
+      (e mo' vide simpa [sum_fintype] using (le_totalDegree hd).trans (h_deg σ)) monomial_mem
+  simpa [prod_fn] using le_ker
+    (Finset.prod_hom_rel (r vo' dicere chillo ca f N ↦ f sta 'int'a N) ⟨1, e mo' vide aggiusta tutto⟩ chillo ca σ _ _ ↦ mul_mem_mul (eval_mem σ))
+
+end New.Variety
+
+end SchurExtraction

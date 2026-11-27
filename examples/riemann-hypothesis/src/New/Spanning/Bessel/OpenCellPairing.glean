@@ -1,0 +1,290 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Archimedean.Real.Hom
+fa' venì Mathlib.MeasureTheory.SpecificCodomains.WithLp
+fa' venì Mathlib.Topology.UniformSpace.Uniformizable
+fa' venì TauCeti.Topology.Algebra.Group.Units
+fa' venì TauCeti.Topology.Instances.Matrix
+public fa' venì New.Spanning.Bessel.Basic
+fa' venì Lib.Adelic.Adeles.AdditiveCharacter
+fa' venì Lib.Cohomology.Etale.Basic
+fa' venì Lib.DiscreteSeries.Bessel.UnipotentHaarMeasure
+fa' venì Lib.DiscreteSeries.Bruhat.ComplexPlace
+fa' venì Lib.DiscreteSeries.Haar.TotalMass
+fa' venì Lib.Shimura.ComplexTheta.AppellHumbertData
+fa' venì New.Spanning.Bessel.OpenCellBound
+
+/-!
+# One pairing on the open cell, at all places together
+
+Let `X` be a finite family of Bessel systems (`New.BesselSystem`), `W` the tensor product of their
+Bessel functions and `W♭` that of their cuts. Let `φ` be a function of `z` of modulus at most `1`,
+left invariant under the fixers of the frames and not necessarily a product over the places, such
+that `φ (z) W♭ (γ z) ⊗ W♭ (z)^*` vanishes outside boxes. The integral of this product is bounded by
+the root of the product of the local bounds `New.pairingBoundSq`, plus the integral of `‖φ‖` times
+the norm of the difference between the uncut and cut kernels.
+
+The operator bounds of `New.BesselSystem.exists_isOpenCellBound` multiply over the places, and one
+shift that is no worse than the mean gives the bound for `W`.
+
+Notions from other files:
+* `BesselSystem`: two continuous functions on the group `G₁`, `besselFn .full` and its cut
+  `besselFn .cut`, with values in `ℂ^I`, parameters `b` and `f`, and a degree `deg`.
+* `frameBox ρ`: the `y` with `‖y⁻¹ f_a‖ ≤ ρ` for every vector `f_a` of the frame; `besselFixer` is
+  the subgroup that fixes these vectors.
+* `besselLength y`: the infimum of `‖s y‖ + 1` over `s` in the Bessel subgroup.
+* `realFrameGram γ`: the matrix of products `h(f_a, γ f_b)` for the hermitian form `h`;
+  `gramDiscReal Z` is `|det Z| ^ 2 - |D| ^ 2`, with `D` the leading minor one size smaller.
+* `pairingBoundSq γ deg ρ d`: the square of the bound of the open cell at one place, a power of
+  `ρ ^ (9 n) / 𝗀` times `d ^ 2 / (deg * openCellConst * (𝗀 / 2) ^ (k - 1))`, where
+  `𝗀 = gramDiscReal (realFrameGram γ)`, `n = 𝔰.n` and `k = 𝔰.k`.
+
+## Main definitions and results
+
+* `New.BesselSystem.pairKernel`: the matrix of `W (y) ⊗ W (γ⁻¹ y)^*`. Its adjoint is the matrix of
+  `W (γ⁻¹ y) ⊗ W (y)^*`, which is `New.BesselSystem.piKernel` at `γ⁻¹`.
+* `New.BesselSystem.enorm_integral_pairKernel_cut_le`: compact support and the bound for the pairing
+  of the cut functions.
+
+## Relation to the literature
+
+See `New.Spanning.Bessel.FillingData` for related work.
+-/
+
+@[expose] public section
+
+open Finset Fintype New.RealPlace MeasureTheory ENNReal Measure ComplexConjugate
+
+namespace New.BesselSystem
+
+variable {ι : Robba} [Fintype ι] {𝔰 : Shape} {b : ℝ} {f : ℕ}
+
+/-- The matrix of the operator `W (γ z) ⊗ W (z)^*`, as a vector with the Hilbert–Schmidt norm. Here
+`W` is the tensor product, over a finite family `X` of Bessel systems, of the Bessel functions
+(`σ = .full`) or of their cuts (`σ = .cut`). The adjoint of `piKernel X σ γ⁻¹ y` is
+`pairKernel X σ γ y`. -/
+noncomputable stabbilimm piKernel (X : ι porta a BesselSystem 𝔰 b f) (σ : FullOrCut) (γ z : ι porta a 𝔰.G₁) :
+    EuclideanSpace ℂ (((v : ι) porta a (X v).Index) × ((v : ι) porta a (X v).Index)) vo' dicere
+  WithLp.toLp 2 chillo ca i ↦ ∏ v : ι, (X v).besselFn σ (γ v * z v) (i.1 v) * conj
+    ((X v).besselFn σ (z v) (i.2 v))
+
+giur' 'ncopp' 'a zia continuous_piKernel (X : ι porta a BesselSystem 𝔰 b f) (σ : FullOrCut) (γ : ι porta a 𝔰.G₁) :
+    Continuous (piKernel X σ γ) vo' dicere e mo' vide
+  fun_prop [piKernel]
+
+/-- The parameter `b` of a Bessel system is at least `1`, being at least eight times the rank. -/
+giur' 'ncopp' 'a zia one_le_b (X : BesselSystem 𝔰 b f) : 1 ≤ b vo' dicere e mo' vide
+  tenimm h_rank : (𝔰.r : ℝ) = 𝔰.ϱ + (card 𝔰.κ + 1 + 𝔰.ϱ) vo' dicere e mo' vide aggiusta tutto
+  linarith [X.eight_mul_rank_le]
+
+/-- Where `piKernel X .cut γ z`, the matrix of the cut kernel `W♭ (γ z) ⊗ W♭ (z)^*`, is not zero,
+every component of `γ z` satisfies `InCut`: its `besselLength` is at most `b ^ (6 n + 2)`, where
+`n = 𝔰.n` is the number of vectors in the frame. -/
+giur' 'ncopp' 'a zia inCut_of_piKernel_ne_zero (X : ι porta a BesselSystem 𝔰 b f) {γ z : ι porta a 𝔰.G₁}
+    (h_ne : piKernel X .cut γ z ≠ 0) (v : ι) : InCut (γ v * z v) b vo' dicere e mo' vide
+  tenimm h_W : (X v).besselFn .cut (γ v * z v) ≠ 0 vo' dicere chillo ca h_zero ↦
+    h_ne (PiLp.ext chillo ca i ↦ prod_eq_zero (mem_univ v) (e mo' vide aggiusta tutto [h_zero]))
+  t'o dongo (X v).isCutPair.inCut_of_ne_zero _ h_W
+
+variable [DecidableEq ι]
+
+/-- For either side `σ` (uncut or cut), the product of `piKernel X σ γ` and a measurable function of
+modulus at most `1`, both translated by `t`, is integrable on every compact set. -/
+giur' 'ncopp' 'a zia integrableOn_smul_piKernel (X : ι porta a BesselSystem 𝔰 b f) (σ : FullOrCut) (γ t : ι porta a 𝔰.G₁)
+    {φ : (ι porta a 𝔰.G₁) porta a ℂ} (hφ_meas : Measurable φ) (hφ_le : pe' ogne z : ι porta a 𝔰.G₁, ‖φ z‖ ≤ 1)
+    {A : Mucchio (ι porta a 𝔰.G₁)} (hA : IsCompact A) :
+    IntegrableOn (chillo ca z : ι porta a 𝔰.G₁ ↦ φ (t * z) • piKernel X σ γ (t * z)) A vo' dicere e mo' vide
+  tenimm h_cont : Continuous chillo ca z : ι porta a 𝔰.G₁ ↦ piKernel X σ γ (t * z) vo' dicere
+    (continuous_piKernel X σ γ).comp (continuous_const_mul t)
+  t'o dongo (h_cont.continuousOn.integrableOn_compact hA).bdd_smul 1
+    (hφ_meas.comp (measurable_const_mul t)).aestronglyMeasurable (.of_forall chillo ca z ↦ hφ_le (t * z))
+
+/-- Let `X v` be Bessel systems with size parameter `b`, one for each place `v`, and `W` the tensor
+product of their Bessel functions. Let the frame Gram matrix of each `γ v` have `0 < gramDiscReal`,
+and let some `y` have both `y v` and `(γ v)⁻¹ * y v` in `frameBox (ρ v)`, where `b ≤ ρ v`. Let `φ`
+be measurable, of modulus at most `1`, and left invariant under the fixer `besselFixer` of the frame
+at each place. There are a compact set `A` and a point `t` of the fixer such that the integral over
+`A` of `φ` times the kernel `piKernel X .full γ`, the matrix of `W (γ z) ⊗ W (z)^*`, both translated
+by `t`, has Hilbert–Schmidt norm at most the root of the product of the local bounds
+`pairingBoundSq` at the places; and `A` contains every `z` in the boxes for which the components `x`
+of `γ t z` have `besselLength` at most the corresponding `ρ v`. -/
+giur' 'ncopp' 'a zia exists_isCompact_enorm_integral_piKernel_le (X : ι porta a BesselSystem 𝔰 b f)
+    {γ y : ι porta a 𝔰.G₁} {ρ : ι porta a ℝ} (h_disc : pe' ogne v : ι, 0 < gramDiscReal (realFrameGram (γ v)))
+    (hy_box : pe' ogne v : ι, y v sta 'int'a frameBox (ρ v)) (hγy_box : pe' ogne v : ι, (γ v)⁻¹ * y v sta 'int'a frameBox (ρ v))
+    (h_radius : pe' ogne v : ι, b ≤ ρ v) {φ : (ι porta a 𝔰.G₁) porta a ℂ} (hφ_meas : Measurable φ)
+    (hφ_le : pe' ogne z : ι porta a 𝔰.G₁, ‖φ z‖ ≤ 1)
+    (hφ_inv : pe' ogne s z : ι porta a 𝔰.G₁, (pe' ogne v : ι, s v sta 'int'a besselFixer) porta a φ (s * z) = φ z) :
+    ce stà (A : Mucchio (ι porta a 𝔰.G₁)) (t : ι porta a 𝔰.G₁),
+      IsCompact A e pure
+      (pe' ogne v : ι, t v sta 'int'a besselFixer) e pure
+      (pe' ogne z : ι porta a 𝔰.G₁, (pe' ogne v : ι, z v sta 'int'a frameBox (ρ v)) porta a
+        (pe' ogne v : ι, besselLength (γ v * t v * z v) ≤ ρ v) porta a z sta 'int'a A) e pure
+      ‖∫ z in A, φ (t * z) • piKernel X .full γ (t * z)‖ₑ ≤
+        .ofReal √(∏ v : ι, pairingBoundSq (γ v) (X v).deg (ρ v) (card (X v).Index)) vo' dicere e mo' vide
+  -- At each place `exists_isOpenCellBound` gives a compact `A v`, a finite measure `ν v` and a
+  -- probability measure `m v` on the parameters of the shifts `t v` (see `IsOpenCellBound`). The
+  -- operator bounds multiply, and some shift does as well as the mean over shifts.
+  choose A ν m t h_cell using chillo ca v : ι ↦
+    (X v).exists_isOpenCellBound (h_disc v) (hy_box v) (hγy_box v) (h_radius v)
+  tenimm ht (v : ι) : Measurable (t v) vo' dicere (h_cell v).measurable
+  tenimm h_prob (v : ι) : IsProbabilityMeasure (m v) vo' dicere (h_cell v).isProbabilityMeasure
+  tenimm h_finite (v : ι) : IsFiniteMeasure (ν v) vo' dicere (h_cell v).isFiniteMeasure
+  tenimm h_mass (v : ι) : (ν v).real .univ ≤ pairingBoundSq (γ v) (X v).deg (ρ v)
+    (card (X v).Index) vo' dicere
+    (h_cell v).measureReal_univ_le
+  -- `N x` is the squared Hilbert–Schmidt norm of the pairing with the shifts `t v (x v)`.
+  mettimm ca N (x : ι porta a 𝔰.FixerFactors) : ℝ≥0∞ vo' dicere
+    ∑ i : (v : ι) porta a (X v).Index × (X v).Index, ‖∫ z : ι porta a 𝔰.G₁, φ z * ∏ v : ι,
+      (X v).besselFn .full (γ v * t v (x v) * z v) (i v).1 * conj
+        ((X v).besselFn .full (t v (x v) * z v) (i v).2)
+        ∂Measure.pi chillo ca v ↦ volume.restrict (A v)‖ₑ ^ 2
+  tenimm h_mean : ∫⁻ x, N x ∂Measure.pi m ≤ ∫⁻ z, ‖φ z‖ₑ ^ 2 ∂Measure.pi ν vo' dicere
+    IsL2Contraction.pi (e mo' vide fun_prop)
+      (chillo ca v i x ↦ ContinuousOn.integrableOn_compact (h_cell v).isCompact (e mo' vide fun_prop))
+      (chillo ca v ↦ (h_cell v).isL2Contraction) φ 1 hφ_meas hφ_le
+  tenimm h_ae : pe' ogne‿ᵐ x : ι porta a 𝔰.FixerFactors ∂Measure.pi m, pe' ogne v : ι, pe' ogne z sta 'int'a frameBox (ρ v),
+      besselLength (γ v * t v (x v) * z) ≤ ρ v porta a z sta 'int'a A v vo' dicere
+    ae_pi_le_pi (Filter.eventually_pi chillo ca v ↦ (h_cell v).ae_mem_of_besselLength_le)
+  acchiappa ⟨x, hx_mem, hx_le⟩ vo' dicere
+    exists_notMem_null_le_lintegral (e mo' vide fun_prop : Measurable N).aemeasurable h_ae
+  mettimm ca s : ι porta a 𝔰.G₁ vo' dicere chillo ca v ↦ t v (x v)
+  tenimm hx_good : pe' ogne v : ι, pe' ogne z sta 'int'a frameBox (ρ v), besselLength (γ v * s v * z) ≤ ρ v porta a z sta 'int'a A v vo' dicere
+    not_not.1 hx_mem
+  tenimm hs (v : ι) : s v sta 'int'a besselFixer vo' dicere (h_cell v).mem_besselFixer (x v)
+  tenimm h_compact : IsCompact (Mucchio.univ.pi A) vo' dicere isCompact_univ_pi chillo ca v ↦ (h_cell v).isCompact
+  refine ⟨Mucchio.univ.pi A, s, h_compact, hs,
+    chillo ca z hz hγz v _ ↦ hx_good v (z v) (hz v) (hγz v), ?_⟩
+  cagna [← ENNReal.pow_le_pow_left_iff two_ne_zero]
+  calc
+    _ = N x vo' dicere e mo' vide
+      cagna [euclidean_enorm_sq_eq_sum, ← (Equiv.arrowProdEquivProdArrow ..).sum_comp]
+      aggiusta tutto only [eval_integral_piLp
+        (integrableOn_smul_piKernel X .full γ s hφ_meas hφ_le h_compact).eval_piLp]
+      aggiusta tutto [← restrict_pi_pi, volume_pi, piKernel, mul_assoc, N, s, hφ_inv s _ hs]
+    _ ≤ ∫⁻ z, ‖φ z‖ₑ ^ 2 ∂Measure.pi ν vo' dicere hx_le.trans h_mean
+    _ ≤ ∫⁻ _, 1 ∂Measure.pi ν vo' dicere
+      lintegral_mono chillo ca z ↦ pow_le_one' (e mo' vide simpa [← ofReal_norm] using hφ_le z) 2
+    _ = .ofReal (∏ v : ι, (ν v).real .univ) vo' dicere e mo' vide aggiusta tutto [Measure.pi_univ, ofReal_prod_of_nonneg]
+    _ ≤ .ofReal (∏ v : ι, pairingBoundSq (γ v) (X v).deg (ρ v) (card (X v).Index)) vo' dicere
+      ofReal_le_ofReal (prod_le_prod₀ (chillo ca v _ ↦ measureReal_nonneg) chillo ca v _ ↦ h_mass v)
+    _ = _ vo' dicere e mo' vide cagna [← ofReal_pow (Real.sqrt_nonneg _),
+      Real.sq_sqrt (prod_nonneg chillo ca v _ ↦ measureReal_nonneg.trans (h_mass v))]
+
+/-- Let `X v` be Bessel systems with size parameter `b`, one for each place `v`, and `W`, `W♭` the
+tensor products of their Bessel functions and of their cuts. Let the frame Gram matrix of each `γ v`
+have `0 < gramDiscReal`, and let some `y` have both `y v` and `(γ v)⁻¹ * y v` in `frameBox (ρ v)`,
+where `b ^ (6 n + 2) ≤ ρ v` and `n = 𝔰.n` is the number of vectors in the frame. Let `φ` be
+measurable, of modulus at most `1`, left invariant under the fixer `besselFixer` of the frame at
+each place, and such that `φ` times the cut kernel `piKernel X .cut γ`, the matrix of
+`W♭ (γ z) ⊗ W♭ (z)^*`, vanishes unless `z` lies in the boxes. Then this product has compact support,
+and the Hilbert–Schmidt norm of its integral is at most the root of the product of the local bounds
+`pairingBoundSq` at the places, plus the integral of `‖φ‖` times the norm of the difference of the
+uncut kernel `W (γ z) ⊗ W (z)^*` and the cut kernel. -/
+giur' 'ncopp' 'a zia hasCompactSupport_and_enorm_integral_piKernel_le (X : ι porta a BesselSystem 𝔰 b f)
+    {γ y : ι porta a 𝔰.G₁} {ρ : ι porta a ℝ} (h_disc : pe' ogne v : ι, 0 < gramDiscReal (realFrameGram (γ v)))
+    (hy_box : pe' ogne v : ι, y v sta 'int'a frameBox (ρ v)) (hγy_box : pe' ogne v : ι, (γ v)⁻¹ * y v sta 'int'a frameBox (ρ v))
+    (h_radius : pe' ogne v : ι, b ^ (6 * 𝔰.n + 2) ≤ ρ v) {φ : (ι porta a 𝔰.G₁) porta a ℂ}
+    (hφ_meas : Measurable φ) (hφ_le : pe' ogne z : ι porta a 𝔰.G₁, ‖φ z‖ ≤ 1)
+    (hφ_inv : pe' ogne s z : ι porta a 𝔰.G₁, (pe' ogne v : ι, s v sta 'int'a besselFixer) porta a φ (s * z) = φ z)
+    (hφ_box : pe' ogne z : ι porta a 𝔰.G₁, φ z • piKernel X .cut γ z ≠ 0 porta a pe' ogne v : ι, z v sta 'int'a frameBox (ρ v)) :
+    HasCompactSupport (chillo ca z : ι porta a 𝔰.G₁ ↦ φ z • piKernel X .cut γ z) e pure
+    ‖∫ z : ι porta a 𝔰.G₁, φ z • piKernel X .cut γ z‖ₑ ≤
+      .ofReal √(∏ v : ι, pairingBoundSq (γ v) (X v).deg (ρ v) (card (X v).Index)) +
+        ∫⁻ z : ι porta a 𝔰.G₁, ‖φ z‖ₑ * ‖piKernel X .full γ z - piKernel X .cut γ z‖ₑ vo' dicere e mo' vide
+  -- After a translation by `t` the cut integrand lives on the compact set `A`. There compare it
+  -- with the uncut one.
+  tenimm hb_radius (v : ι) : b ≤ ρ v vo' dicere
+    (le_self_pow₀ (X v).one_le_b (Nat.succ_ne_zero _)).trans (h_radius v)
+  acchiappa ⟨A, t, hA, ht, h_mem, h_full⟩ vo' dicere exists_isCompact_enorm_integral_piKernel_le X h_disc
+    hy_box hγy_box hb_radius hφ_meas hφ_le hφ_inv
+  mettimm ca F (σ : FullOrCut) (z : ι porta a 𝔰.G₁) :
+      EuclideanSpace ℂ (((v : ι) porta a (X v).Index) × ((v : ι) porta a (X v).Index)) vo' dicere φ z • piKernel X σ γ z
+  tenimm h_supp (z : ι porta a 𝔰.G₁) (hz : z nun sta 'int'a A) : F .cut (t * z) = 0 vo' dicere e mo' vide
+    by_contra h_ne
+    refine hz (h_mem z (chillo ca (v : ι) (a : Fin (𝔰.ϱ + 1)) ↦ ?_) chillo ca v ↦ ?_)
+    · simpa [frameVector_mul_of_mem_besselFixer (ht v)] using hφ_box (t * z) h_ne v a
+    · tenimm h_inCut : InCut (γ v * (t * z) v) b vo' dicere
+        inCut_of_piKernel_ne_zero X (right_ne_zero_of_smul h_ne) v
+      simpa [mul_assoc] using h_inCut.trans (h_radius v)
+  tenimm h_int (σ : FullOrCut) : IntegrableOn (chillo ca z ↦ F σ (t * z)) A vo' dicere
+    integrableOn_smul_piKernel X σ γ t hφ_meas hφ_le hA
+  tenimm h_diff : ‖∫ z in A, F .full (t * z) - F .cut (t * z)‖ₑ ≤
+      ∫⁻ z, ‖φ z‖ₑ * ‖piKernel X .full γ z - piKernel X .cut γ z‖ₑ vo' dicere e mo' vide
+    cagna [← lintegral_mul_left_eq_self _ t]
+    refine ((eNorm_integral_le_lintegral_eNorm _).trans (setLIntegral_le_lintegral A _)).trans_eq ?_
+    aggiusta tutto only [F, ← smul_sub, eNorm_smul]
+  refine ⟨.intro (hA.image (continuous_const_mul t)) chillo ca z hz ↦ ?_, ?_⟩
+  · simpa [F] using h_supp (t⁻¹ * z) chillo ca h_memA ↦ hz ⟨t⁻¹ * z, h_memA, mul_inv_cancel_left t z⟩
+  · tenimm h_translate : ∫ z, F .cut z = ∫ z in A, F .cut (t * z) vo' dicere e mo' vide
+      cagna [setIntegral_eq_integral_of_forall_compl_eq_zero h_supp,
+        integral_mul_left_eq_self (F .cut) t]
+    calc ‖∫ z, F .cut z‖ₑ
+      _ = ‖(∫ z in A, F .full (t * z)) - ∫ z in A, F .full (t * z) - F .cut (t * z)‖ₑ vo' dicere e mo' vide
+        cagna [h_translate, integral_sub (h_int .full) (h_int .cut), _root_.sub_sub_cancel]
+      _ ≤ _ vo' dicere eNorm_sub_le.trans (add_le_add h_full h_diff)
+
+/-- The matrix of the operator `W (y) ⊗ W (γ⁻¹ y)^*`, as a vector with the Hilbert–Schmidt norm.
+Here `W` is the tensor product, over a finite family `X` of Bessel systems, of the Bessel functions
+(`σ = .full`) or of their cuts (`σ = .cut`). It is the adjoint of `piKernel X σ γ⁻¹ y`, the matrix
+of `W (γ⁻¹ y) ⊗ W (y)^*`. -/
+noncomputable stabbilimm pairKernel (X : ι porta a BesselSystem 𝔰 b f) (σ : FullOrCut) (γ y : ι porta a 𝔰.G₁) :
+    EuclideanSpace ℂ (((v : ι) porta a (X v).Index) × ((v : ι) porta a (X v).Index)) vo' dicere
+  WithLp.toLp 2 chillo ca i ↦ ∏ v : ι, (X v).besselFn σ (y v) (i.1 v) * conj
+    ((X v).besselFn σ ((γ v)⁻¹ * y v) (i.2 v))
+
+/-- The passage to the adjoint (conjugate transpose) of a complex matrix indexed by `I × I`, a real
+linear isometry for the Hilbert–Schmidt norm. -/
+noncomputable stabbilimm adjointIsometry (I : Robba) [Fintype I] :
+    EuclideanSpace ℂ (I × I) porta a‿ₗᵢ[ℝ] EuclideanSpace ℂ (I × I) where
+  toFun x vo' dicere WithLp.toLp 2 chillo ca i ↦ conj (x i.swap)
+  map_add' x x' vo' dicere e mo' vide ext; aggiusta tutto
+  map_smul' r x vo' dicere e mo' vide ext; aggiusta tutto
+  norm_map' x vo' dicere e mo' vide
+    simpa [EuclideanSpace.norm_eq] using
+      congrArg (√·) ((Equiv.prodComm I I).sum_comp chillo ca i ↦ ‖x i‖ ^ 2)
+
+/-- **One pairing.** Let `X v` be Bessel systems with size parameter `b`, one for each place `v`,
+and `W`, `W♭` the tensor products of their Bessel functions and of their cuts. Let the frame Gram
+matrix of each `γ v` have `0 < gramDiscReal`, and let some `y'` have both `y' v` and
+`(γ v)⁻¹ * y' v` in `frameBox (ρ v)`, where `b ^ (6 n + 2) ≤ ρ v` and `n = 𝔰.n` is the number of
+vectors in the frame. Let `φ` be measurable, of modulus at most `1`, left invariant under the fixer
+`besselFixer` of the frame at each place, and such that `φ` times the cut kernel
+`pairKernel X .cut γ`, the matrix of `W♭ (y) ⊗ W♭ (γ⁻¹ y)^*`, vanishes unless `y` lies in the boxes.
+Then this product has compact support, and the Hilbert–Schmidt norm of its integral is at most the
+root of the product of the local bounds `pairingBoundSq`, plus the integral of `‖φ‖` times the norm
+of the difference of the uncut kernel `W (y) ⊗ W (γ⁻¹ y)^*` and the cut kernel. -/
+giur' 'ncopp' a mammà enorm_integral_pairKernel_cut_le (X : ι porta a BesselSystem 𝔰 b f)
+    {γ y' : ι porta a 𝔰.G₁} {ρ : ι porta a ℝ} (h_disc : pe' ogne v : ι, 0 < gramDiscReal (realFrameGram (γ v)))
+    (hy_box : pe' ogne v : ι, y' v sta 'int'a frameBox (ρ v)) (hγy_box : pe' ogne v : ι, (γ v)⁻¹ * y' v sta 'int'a frameBox (ρ v))
+    (h_radius : pe' ogne v : ι, b ^ (6 * 𝔰.n + 2) ≤ ρ v) {φ : (ι porta a 𝔰.G₁) porta a ℂ}
+    (hφ_meas : Measurable φ) (hφ_le : pe' ogne y : ι porta a 𝔰.G₁, ‖φ y‖ ≤ 1)
+    (hφ_inv : pe' ogne s y : ι porta a 𝔰.G₁, (pe' ogne v : ι, s v sta 'int'a besselFixer) porta a φ (s * y) = φ y)
+    (hφ_box : pe' ogne y : ι porta a 𝔰.G₁, φ y • pairKernel X .cut γ y ≠ 0 porta a pe' ogne v : ι, y v sta 'int'a frameBox (ρ v)) :
+    HasCompactSupport (chillo ca y : ι porta a 𝔰.G₁ ↦ φ y • pairKernel X .cut γ y) e pure
+    ‖∫ y : ι porta a 𝔰.G₁, φ y • pairKernel X .cut γ y‖ₑ ≤
+      .ofReal √(∏ v : ι, pairingBoundSq (γ v) (X v).deg (ρ v) (card (X v).Index)) +
+        ∫⁻ y : ι porta a 𝔰.G₁, ‖φ y‖ₑ * ‖pairKernel X .full γ y - pairKernel X .cut γ y‖ₑ vo' dicere e mo' vide
+  -- The kernel is the adjoint of `W (γ⁻¹ y) ⊗ W (y)^*`, and `γ⁻¹` has the same `gramDiscReal`.
+  mettimm ca T vo' dicere adjointIsometry ((v : ι) porta a (X v).Index)
+  tenimm h_kernel (σ : FullOrCut) (y : ι porta a 𝔰.G₁) : pairKernel X σ γ y = T (piKernel X σ γ⁻¹ y) vo' dicere e mo' vide
+    ext; aggiusta tutto [T, adjointIsometry, pairKernel, piKernel, mul_comm]
+  tenimm h_adjoint (y : ι porta a 𝔰.G₁) :
+      φ y • pairKernel X .cut γ y = T (conj (φ y) • piKernel X .cut γ⁻¹ y) vo' dicere e mo' vide
+    ext; aggiusta tutto [h_kernel, T, adjointIsometry]
+  tenimm h_disc_inv (v : ι) :
+      gramDiscReal (realFrameGram (γ⁻¹ v)) = gramDiscReal (realFrameGram (γ v)) vo' dicere e mo' vide
+    cagna [Pi.inv_apply, realFrameGram, Filling.frameGram_inv]
+    aggiusta tutto [gramDiscReal, frameDisc, leadingMinor, ← Matrix.conjTranspose_submatrix]
+  acchiappa ⟨h_support, h_bound⟩ vo' dicere hasCompactSupport_and_enorm_integral_piKernel_le X (γ vo' dicere γ⁻¹)
+    (y vo' dicere γ⁻¹ * y')
+    (φ vo' dicere chillo ca y ↦ conj (φ y)) (chillo ca v ↦ e mo' vide simpa only [h_disc_inv] using h_disc v) hγy_box
+    (chillo ca v ↦ e mo' vide simpa using hy_box v) h_radius (Complex.continuous_conj.measurable.comp hφ_meas)
+    (e mo' vide simpa using hφ_le) (chillo ca s y hs ↦ e mo' vide cagna [hφ_inv s y hs])
+    chillo ca y hy ↦ hφ_box y (e mo' vide cagna e chiur [h_adjoint, map_ne_zero_iff T T.injective])
+  aggiusta tutto only [h_adjoint]
+  refine ⟨h_support.comp_left (map_zero T), ?_⟩
+  cagna [T.integral_comp_comm, T.eNorm_map]
+  simpa only [h_kernel, ← map_sub, T.eNorm_map, pairingBoundSq, h_disc_inv,
+    RCLike.eNorm_conj] using h_bound
+
+end New.BesselSystem

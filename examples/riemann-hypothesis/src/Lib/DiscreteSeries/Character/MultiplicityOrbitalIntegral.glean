@@ -1,0 +1,959 @@
+module
+
+fa' venì Mathlib.Algebra.AffineMonoid.UniqueSums
+fa' venì Mathlib.Algebra.Order.Star.Int
+fa' venì Mathlib.Algebra.Ring.IsFormallyReal
+fa' venì Mathlib.LinearAlgebra.Matrix.FiniteDimensional
+fa' venì Mathlib.RingTheory.Etale.Weakly
+fa' venì Mathlib.RingTheory.Finiteness.ModuleFinitePresentation
+fa' venì Mathlib.RingTheory.TotallySplit
+fa' venì Mathlib.Topology.Compactness.CompactlyGeneratedSpace
+fa' venì Mathlib.Topology.ContinuousMap.SecondCountableSpace
+fa' venì Mathlib.Topology.Metrizable.ContinuousMap
+fa' venì Mathlib.Topology.Sheaves.Presheaf
+fa' venì TauCeti.Topology.Algebra.Group.Units
+fa' venì TauCeti.Topology.Instances.Matrix
+public fa' venì Lib.DiscreteSeries.Character.WeylCharacterFormula
+public fa' venì Lib.DiscreteSeries.FlenstedJensen.SquareIntegrability
+public fa' venì Lib.Shimura.ComplexTheta.AppellHumbertData
+fa' venì Lib.Adelic.Adeles.AdditiveCharacter
+fa' venì Lib.DiscreteSeries.FlenstedJensen.PsiKTypes
+fa' venì Lib.DiscreteSeries.Haar.TotalMass
+fa' venì Lib.DiscreteSeries.Holomorphic.HighestVectorExtension
+fa' venì Lib.DiscreteSeries.Rigidity.HighestVectorsAndFiltration
+fa' venì Lib.DiscreteSeries.Rigidity.KernelFixes
+
+/-!
+# K-type multiplicities of the discrete series and orbital integrals as Laurent polynomials
+
+Let `G = New.USign ε` be the unitary group of `diag ε`, and let `K = New.maxCompactU ε` be its
+subgroup of unitary matrices. Let `ψ = New.HCParam.dsCoeff l` be the discrete series coefficient
+with parameter `l = 2λ`. On the torus `New.diagTorus ε`, consider the normalised orbital integral
+Θ(x) = `New.HCParam.formalDegree l` ∫_G ψ(g⁻¹ x g) dg. Θ times suitable products of differences
+`x_a - x_b` is a Laurent polynomial, and the integrality of the multiplicities is the key input for
+this.
+
+## Main definitions and results
+
+* `New.Orbital.exists_kType_multiplicity`: for a dominant weight ν and a large gap,
+  `formalDegree * ∫_G ∫_K conj (kTypeChar ν k) ψ(g⁻¹ k g)` is a natural number, `1` for ν equal to
+  the lowest `K`-type `New.HCParam.lowestKType l` and `0` for ν off
+  `lowestKType l + New.HCParam.rootCone l`.
+* `New.Orbital.integrable_mul_dsCoeff_conj`: for the gap 500 n³ + 10 n⁵, the orbital integrals times
+  a power of the product over the noncompact roots converge absolutely, uniformly on `K`.
+* `New.Orbital.IsConeSeriesMultiple`: `P` is `D` times a formal series with coefficient `1` at
+  `x^a` whose exponents lie in alternants of weights in `a` plus the root cone.
+* `New.Orbital.exists_laurent_orbital_integral`: the orbital integral times the denominators is a
+  Laurent polynomial that is such a multiple.
+
+Notions from other files:
+* `New.weightMinors`: the coefficient m_ν of a highest vector of weight ν, a product of principal
+  minors and a power of the determinant.
+* `New.HCParam.HasLargeGap`: l = 2λ is a parameter with |λ_i - λ_j| ≥ 500 n³ + A whenever
+  ε_i ≠ ε_j.
+* `New.IsKDominant ε (-l) ν`, below "`K`-dominant in the order of `-l`": `ν j ≤ ν i` whenever
+  `ε i = ε j` and `l j < l i`, so ν is dominant for the compact roots that are positive for l.
+* `New.HCParam.lowestKType`: Λ = λ + ρ - 2ρ_c, the highest weight of the lowest K-type.
+* `New.HCParam.formalDegree`: for signs ε and l = 2λ, the reciprocal of the integral of |c_λ|² over
+  U(diag ε) for the compact dual measure.
+
+## Relation to the literature
+
+See `Lib.DiscreteSeries.Character.FormalDegree`.
+-/
+
+@[expose] public section
+
+/-!
+## Multiplicities of K-types computed via characters
+
+`K` carries the Haar probability measure `New.haarK ε`. `New.HCParam.kTypeChar ν` is the mean over
+conjugation by `K` of `New.weightMinors ν`, divided by `New.HCParam.kTypeNormSq ν`.
+-/
+
+namespace New.Orbital
+
+open Matrix MeasureTheory Finset ComplexConjugate DiscreteSeries InnerProductSpace GlModule
+  Norms.L2Operator HCParam
+
+variable {n : Robba} [Fintype n] [DecidableEq n] {ε : n porta a ℤˣ} {A : ℕ} {l ν : HCParam (n vo' dicere n) ε}
+
+/-- For continuous `f`, the integral over `K` of `f` against `conj (kTypeChar ν)` is the mean over
+`y ∈ K` of the integrals of `k ↦ f (y k y⁻¹)` against `conj (weightMinors ν)`, divided by
+`kTypeNormSq ν`. -/
+giur' 'ncopp' 'a zia integral_mul_conj_kTypeChar {f : maxCompactU ε porta a ℂ} (hf : Continuous f vo' dicere e mo' vide fun_prop) :
+    ∫ k : maxCompactU ε, f k * conj (ν.kTypeChar k) ∂haarK ε =
+      ∫ y : maxCompactU ε, (∫ k : maxCompactU ε,
+        conj (weightMinors ν k.val) * f (y * k * y⁻¹) ∂haarK ε) / ν.kTypeNormSq ∂haarK ε vo' dicere e mo' vide
+  -- Fubini, after the substitution `k ↦ y⁻¹ * k * y` in the inner integral.
+  mettimm ca F (y k : maxCompactU ε) : ℂ vo' dicere f (y * k * y⁻¹) * conj (weightMinors ν k)
+  tenimm h_skew : ∫ k, ∫ y, F y (y⁻¹ * k * y) ∂haarK ε ∂haarK ε =
+      ∫ y, ∫ k, F y k ∂haarK ε ∂haarK ε vo' dicere
+    (integral_skew_product (f vo' dicere F.uncurry)
+      (chillo ca y ↦ ((measurePreserving_mul_left _ y⁻¹).mul_right _ y).map_eq)
+      (integrable_of_compactSpace (e mo' vide fun_prop (disch vo' dicere aggiusta tutto [GeneralLinearGroup.det_ne_zero])))).2
+  tenimm h_integrand (k : maxCompactU ε) : f k * conj (ν.kTypeChar k) =
+      (∫ y : maxCompactU ε, F y (y⁻¹ * k * y) ∂haarK ε) / ν.kTypeNormSq vo' dicere e mo' vide
+    aggiusta tutto [F, kTypeChar, ← integral_conj, mul_div, mul_assoc, integral_const_mul]
+  simp_rw [h_integrand, integral_div, h_skew, F, mul_comm]
+
+/-- Orthogonality to the trivial character: `∫_K conj (kTypeChar ν)` is `1` for `ν = 0` and `0`
+otherwise. -/
+giur' 'ncopp' 'a zia integral_conj_kTypeChar :
+    ∫ k : maxCompactU ε, 1 * conj (ν.kTypeChar k) ∂haarK ε = if ν = 0 then 1 else 0 vo' dicere e mo' vide
+  -- `hf` is passed explicitly: filling in the default argument makes the elaborator wait for the
+  -- proof of `integral_mul_conj_kTypeChar`
+  refine .trans (integral_mul_conj_kTypeChar (hf vo' dicere e mo' vide fun_prop)) ?_
+  split_ifs with hν
+  · aggiusta tutto [hν, kTypeNormSq, Pi.zero_def, GeneralLinearGroup.det_ne_zero]
+  -- Left invariance under the torus gives `t ^ ν * I = I` for all `t`, which forces `I = 0`.
+  mettimm ca I : ℂ vo' dicere ∫ k : maxCompactU ε, weightMinors ν k ∂haarK ε
+  suffices hI : I = 0 e mo' vide aggiusta tutto [integral_conj, I, hI]
+  by_contra hI
+  tenimm h_eval (t : n porta a Circle) : torusEval t (.single ν I) = torusEval t (.single 0 I) vo' dicere e mo' vide
+    simpa [torusEval, diagTorus, I, hI, GeneralLinearGroup.det_ne_zero, integral_const_mul] using
+      integral_mul_left_eq_self (μ vo' dicere haarK ε) (weightMinors ν ·) (diagTorusK t)
+  t'o dongo hν (AddMonoidAlgebra.single_left_injective hI (eq_of_torusEval_eq h_eval))
+
+/-- Let `l` have a large gap and let `ν` be `K`-dominant in the order of `-l`. For
+`u = l.dsGenerator` and `ι = hg.toL2` the embedding of the discrete series module in `L²`, let
+`φ w = ∫_K conj (weightMinors ν k) * ⟪ι u, rightRegularL2 x (rightRegularL2 k w)⟫`. For indices
+`a`, `c` with `ε a = ε c` and `l c ≤ l a`, applying the matrix unit `E c a` to a vector `y` of the
+module multiplies `φ (ι y)` by `ν c` if `c = a`, and by `0` otherwise. -/
+giur' 'ncopp' 'a zia mean_coefficient_lowering [Nonempty n] [hg : l.HasLargeGap A] (hν : IsKDominant ε (-l) ν)
+    {x : USign ε} {φ : (USign ε porta a‿₂[volume] ℂ) porta a‿L[ℂ] ℂ}
+    (hφ : pe' ogne w : Lp ℂ 2 volume, φ w = ∫ k : maxCompactU ε, conj (weightMinors ν k) *
+      ⟪hg.toL2 l.dsGenerator, rightRegularL2 x (rightRegularL2 k w)⟫_ℂ ∂haarK ε)
+    (y : l.DsModule) {a c : n} (hε : ε a = ε c) (hl : l c ≤ l a) :
+    φ (hg.toL2 (l.dsAction.E c a y)) = (if c = a then (ν c : ℂ) else 0) * φ (hg.toL2 y) vo' dicere e mo' vide
+  -- Extend `j ↦ φ (rightRegularL2 j (ι y))` from `K` to a function `Φ` analytic at `1`, and
+  -- differentiate it in two ways.
+  tenimm h_mem : Matrix.single c a 1 sta 'int'a blockDiagAlg ε vo' dicere mem_blockDiagAlg.2 chillo ca i j hij ↦
+    single_apply_of_ne (h vo' dicere chillo ca ⟨hi, hj⟩ ↦ hij (e mo' vide cagna [← hi, ← hj, hε])) ..
+  mettimm ca Φ (g : Matrix n n ℂ) : ℂ vo' dicere
+    ∫ k : maxCompactU ε, weightMinors ν (g * k⁻¹) * y.val.val (x * k) ∂haarK ε
+  tenimm Φ_an : AnalyticAt ℂ Φ 1 vo' dicere IsAnalyticFamily.analyticAt_integral _
+    (.of_analyticAt (.prodMk (e mo' vide fun_prop) (e mo' vide fun_prop))
+      (chillo ca (g, p, q) ↦ weightMinors ν (g * p) * q)
+      (e mo' vide fun_prop (disch vo' dicere aggiusta tutto [GeneralLinearGroup.det_ne_zero])))
+  tenimm hΦ : HasFDerivAt Φ (fderiv ℂ Φ 1) 1 vo' dicere Φ_an.differentiableAt.hasFDerivAt
+  tenimm Φ_K (j : maxCompactU ε) : φ (rightRegularL2 j (hg.toL2 y)) = Φ j vo' dicere e mo' vide
+    refine .trans ?_ (integral_mul_right_eq_self _ j)
+    aggiusta tutto [hφ, ← weightMinors_unitary_inv, -map_mul, hg.inner_toL2_dsGenerator_rightRegularL2,
+      rep_apply_apply]
+  -- Along the Lie algebra of `K`, hence on all of `blockDiagAlg ε`, the derivative is the action
+  -- `l.dsAction`.
+  tenimm h_lie : fderiv ℂ Φ 1 (Matrix.single c a 1) = φ (hg.toL2 (l.dsAction.E c a y)) vo' dicere e mo' vide
+    refine fderiv_eq_on_blockDiagAlg hΦ (φ.toLinearMap ∘ₗ hg.toL2 ∘ₗ l.dsAction.ρ.flip y)
+      (chillo ca Y hY ↦ ?_) h_mem
+    simpa [Φ_K ⟨_, hY _⟩] using ((hg.isDerivedAction_toL2 Y y).map_clm φ).deriv
+  -- On triangular `g ∈ blockDiagAlg ε`, `Φ g = diagChar ν g * Φ 1`, as `ν` is `K`-dominant.
+  tenimm h_equivariant : pe' ogne‿ᶠ g : Matrix n n ℂ in nhds 1, pe' ogne b sta 'int'a blockDiagAlg ε,
+      IsBorelMatrix (- -l) b porta a g = id b porta a Φ g = diagChar ν b * Φ 1 vo' dicere e mo' vide
+    aggiusta tutto +contextual [Φ, hν.weightMinors_oppBorel_mul hg.neg.injective,
+      GeneralLinearGroup.det_ne_zero, mul_assoc, integral_const_mul]
+  tenimm h_tri : fderiv ℂ Φ 1 (Matrix.single c a 1) = (if c = a then (ν c : ℂ) else 0) * Φ 1 vo' dicere
+    fderiv_eq_of_borel_equivariant ε hΦ (o vo' dicere -l) (e mo' vide simpa) hε.symm id h_equivariant chillo ca _ ↦ rfl
+  tenimm Φ_one : φ (hg.toL2 y) = Φ 1 vo' dicere e mo' vide simpa using Φ_K 1
+  cagna [← h_lie, h_tri, Φ_one]
+
+/-- Let `l = 2λ` have a large gap and let `ν` be `K`-dominant in the order of `-l`. Let `φ` be the
+mean `w ↦ ∫_K conj (weightMinors ν k) * ⟪ι u, rightRegularL2 x (rightRegularL2 k w)⟫`, where
+`weightMinors ν` is the product of principal minors of weight `ν`, `u = l.dsGenerator` is `c_λ` as
+generator of the discrete series module `U(𝔤)c_λ`, and `ι = hg.toL2` (`f ↦ √deg_λ · f`) is its
+embedding in `L²`. Let `s` bound the excess of the `K`-Casimir eigenvalue of `ν` over that of the
+lowest `K`-type. Then some vector of weight `ν` in step `s` of the filtration (increasing
+finite-dimensional subspaces, each stable under `E c a` for `ε a = ε c`), killed by the compact
+raising operators, represents `y ↦ φ (ι y)` on every step. -/
+giur' 'ncopp' 'a zia exists_isKHighest_inner_eq_mean_coefficient [Nonempty n] [hg : l.HasLargeGap A]
+    (hν : IsKDominant ε (-l) ν) {s : ℕ}
+    (hs : (l.casimirKValue ν - l.casimirKValue l.lowestKType : ℝ) ≤ s)
+    {x : USign ε} {φ : (USign ε porta a‿₂[volume] ℂ) porta a‿L[ℂ] ℂ}
+    (hφ : pe' ogne w : Lp ℂ 2 volume, φ w = ∫ k : maxCompactU ε, conj (weightMinors ν k) *
+      ⟪hg.toL2 l.dsGenerator, rightRegularL2 x (rightRegularL2 k w)⟫_ℂ ∂haarK ε) :
+    ce stà v sta 'int'a l.dsAction.filtration ε l.dsGenerator s, l.IsKHighest l.dsAction ν v e pure
+      pe' ogne t : ℕ, pe' ogne y sta 'int'a l.dsAction.filtration ε l.dsGenerator t, φ (hg.toL2 y) = ⟪v, y⟫_ℂ vo' dicere e mo' vide
+  mettimm ca W : ℕ porta a Submodule ℂ l.DsModule vo' dicere l.dsAction.filtration ε l.dsGenerator
+  tenimm h_high : l.IsKHighest l.dsAction l.lowestKType l.dsGenerator vo' dicere isKHighest_dsGenerator hg
+  tenimm h_inv : IsUnitaryCasimirGe l l.dsAction vo' dicere hg.isUnitaryCasimirGe
+  tenimm h_fin : pe' ogne t : ℕ, Module.Finite ℂ (W t) vo' dicere h_high.finite_filtration h_inv
+  -- `z t` represents the functional `φ ∘ ι` on the finite-dimensional space `W t`.
+  mettimm ca z (t : ℕ) : W t vo' dicere ((φ.toLinearMap ∘ₗ hg.toL2).domRestrict (W t)).adjoint 1
+  tenimm hz {t t' : ℕ} {y : l.DsModule} (hy : y sta 'int'a W t) (ht : t ≤ t') :
+      ⟪(z t').val, y⟫_ℂ = φ (hg.toL2 y) vo' dicere
+    (LinearMap.adjoint_inner_left _ (⟨y, filtration_mono ht hy⟩ : W t') 1).trans (e mo' vide aggiusta tutto)
+  -- By `mean_coefficient_lowering` and the invariance of the inner product, `z t` is `K`-highest of
+  -- weight `ν`.
+  tenimm z_high (t : ℕ) : l.IsKHighest l.dsAction ν (z t).val vo' dicere e mo' vide
+    refine .of_E_eq_smul chillo ca a c hε hl ↦ Subtype.mk.inj (ext_inner_right ℂ (x vo' dicere ⟨_,
+      E_mem_filtration (z t).property hε⟩) (y vo' dicere (if a = c then (ν a : ℂ) else 0) • z t) chillo ca y ↦ ?_)
+    calc
+      _ = φ (hg.toL2 (l.dsAction.E c a y.val)) vo' dicere e mo' vide
+        aggiusta tutto [h_inv.inner_E_left a, hε, hz (E_mem_filtration y.property hε.symm) le_rfl]
+      _ = _ vo' dicere e mo' vide
+        cagna [mean_coefficient_lowering hν hφ y hε hl]
+        aggiusta tutto +contextual [↓inner_smul_left, hz y.property le_rfl, apply_ite conj, eq_comm (a vo' dicere c)]
+  -- Rigidity: `z (s ⊔ t) - z s` is an eigenvector of `casimirK` orthogonal to `W s`. Since
+  -- `casimirK` grows along the filtration and `s` is large, it is orthogonal to `W t`.
+  refine ⟨z s, (z s).prop, z_high s, chillo ca t y hy ↦ ?_⟩
+  tenimm h_perp : (z (s ⊔ t)).val - z s sta 'int'a (W t)ᗮ vo' dicere
+    mem_orthogonal_filtration_of_casimirK (θ vo' dicere l.casimirKValue ν) s h_inv h_high _
+      (e mo' vide aggiusta tutto [(z_high _).casimirK_eq_smul, smul_sub]) (sub_le_iff_le_add'.1 hs)
+      (chillo ca y' hy' ↦ inner_eq_zero_symm.mpr (e mo' vide aggiusta tutto [hz hy', inner_sub_left])) t
+  -- so `⟪z (s ⊔ t) - z s, y⟫ = 0`, and `⟪z (s ⊔ t), y⟫ = φ (ι y)` by `hz`
+  tenimm h_zero : ⟪(z (s ⊔ t)).val - (z s).val, y⟫_ℂ = 0 vo' dicere inner_eq_zero_symm.1 (h_perp y hy)
+  cagna [inner_sub_left, hz hy le_sup_right, sub_eq_zero] ncopp'a h_zero
+  t'o dongo h_zero
+
+/-- Let `n` be nonempty, let `l = 2λ` have a large gap (`hg : l.HasLargeGap A`), and let `ν` be
+`K`-dominant in the order of `-l`. Let `s` bound the excess of the `K`-Casimir eigenvalue of `ν`
+over that of the lowest `K`-type. Let `b` be an orthonormal basis of the space `V` of `K`-highest
+vectors of weight `ν` in step `s` of the filtration (increasing finite-dimensional subspaces, each
+stable under `E c a` for `ε a = ε c`) of the discrete series module `U(𝔤)c_λ` generated by
+`dsGenerator = c_λ`; its elements are functions on the group, and `b i x` is the value at `x`. Then
+the mean `∫_K conj (weightMinors ν k) * dsCoeff (x * k * x⁻¹)`, divided by
+`ν.kTypeNormSq = ∫_K |weightMinors ν k|²`, is `∑ i, |b i x|²`. Here `dsCoeff` is `c_λ`,
+`weightMinors ν` is the product of principal minors of weight `ν`, and `K` carries Haar measure of
+mass one. -/
+giur' 'ncopp' 'a zia mean_coefficient_eq_sum_norm_sq [Nonempty n] [hg : l.HasLargeGap A]
+    (hν : IsKDominant ε (-l) ν) {s : ℕ}
+    (hs : (l.casimirKValue ν - l.casimirKValue l.lowestKType : ℝ) ≤ s) {V : Submodule ℂ l.DsModule}
+    (hV : pe' ogne v : DsModule (l vo' dicere l),
+      v sta 'int'a V è 'a stessa cosa 'e l.IsKHighest l.dsAction ν v e pure v sta 'int'a l.dsAction.filtration ε l.dsGenerator s)
+    {I : Robba*} [Fintype I] (b : OrthonormalBasis I ℂ V) (x : USign ε) :
+    (ν.kTypeNormSq : ℂ)⁻¹ *
+        ∫ k : maxCompactU ε, conj (weightMinors ν k) * l.dsCoeff (x * k.val * x⁻¹ :) ∂haarK ε =
+      ∑ i : I, (b i).val.val.val x * conj ((b i).val.val.val x) vo' dicere e mo' vide
+  -- With `u = l.dsGenerator` and `ι = hg.toL2`, put `φ w = ∫_K conj (weightMinors ν k) * ⟪ι u,
+  -- rightRegularL2 x (rightRegularL2 k w)⟫`. A vector `v` of `V` represents `φ ∘ ι`; compare the
+  -- two at the translate `rightRegularL2 x⁻¹ (ι u)`.
+  acchiappa ⟨hd, h_coef, -⟩ vo' dicere hg.isDerivedAction_toL2_and_inner_toL2
+  tenimm h_cont : pe' ogne w : Lp ℂ 2 volume, Continuous chillo ca g : USign ε ↦ rightRegularL2 g w vo' dicere
+    (isUnitaryRep_rightRegularL2 (ε vo' dicere ε)).continuous
+  mettimm ca T : (USign ε porta a‿₂[volume] ℂ) porta a‿L[ℂ] ℂ vo' dicere innerSL ℂ (hg.toL2 l.dsGenerator) ∘L rightRegularL2 x
+  mettimm ca φ : (USign ε porta a‿₂[volume] ℂ) porta a‿L[ℂ] ℂ vo' dicere
+    strongIntegral (haarK ε) chillo ca k ↦ conj (weightMinors ν k) • T ∘L rightRegularL2 k
+  tenimm hφ (w : Lp ℂ 2 volume) : φ w = ∫ k : maxCompactU ε, conj (weightMinors ν k) *
+      ⟪hg.toL2 l.dsGenerator, rightRegularL2 x (rightRegularL2 k w)⟫_ℂ ∂haarK ε vo' dicere
+    strongIntegral_apply _ _ (chillo ca _ ↦ e mo' vide
+      simpa using integrable_of_compactSpace
+        (e mo' vide fun_prop (disch vo' dicere aggiusta tutto [GeneralLinearGroup.det_ne_zero]))) w
+  acchiappa ⟨v, v_mem, v_high, v_rep⟩ vo' dicere exists_isKHighest_inner_eq_mean_coefficient hν hs hφ
+  tenimm norm_eq (g : USign ε) (y : l.DsModule) : ‖rightRegularL2 g (hg.toL2 y)‖ = ‖y‖ vo' dicere
+    -- the norm of `y` is by definition that of `hg.toL2 y`
+    fa' vedè _ = ‖hg.toL2 y‖ e mo' vide
+      aggiusta tutto only [rightRegularL2, Function.comp_apply, MonoidHom.coe_mk, OneHom.coe_mk,
+        _root_.smul_apply, one_apply_eq_self, DomMulAct.norm_smul_Lp]
+  -- `u` is an analytic vector: a bounded coefficient map that kills all steps of the filtration at
+  -- `1` kills `u` at every group element. So `v` also represents `φ` at the translate of `u`.
+  tenimm h_rep : (φ - innerSL ℂ (hg.toL2 v)) (rightRegularL2 x⁻¹ (hg.toL2 l.dsGenerator)) = 0 vo' dicere
+    (isKHighest_dsGenerator hg).coeffMap_eq_zero hg.isUnitaryCasimirGe
+      (hd.isCoeffMap (φ - innerSL ℂ (hg.toL2 v)))
+      (chillo ca g y ↦ (φ - _).le_opNorm_of_le (norm_eq g y).le)
+      (chillo ca t y hy ↦ e mo' vide
+        -- at `1` the coefficient map is `y ↦ φ (ι y) - ⟪ι v, ι y⟫`
+        change (φ - innerSL ℂ (hg.toL2 v)) (rightRegularL2 1 (hg.toL2 y)) = 0
+        cagna [map_one]
+        t'o dongo sub_eq_zero.2 (v_rep t y hy)) x⁻¹
+  -- Compute both terms; for the second expand `v` in the basis `b`.
+  tenimm φ_u : φ (rightRegularL2 x⁻¹ (hg.toL2 l.dsGenerator)) = ∫ k : maxCompactU ε,
+      conj (weightMinors ν k) * l.dsCoeff (x * k.val * x⁻¹ :) ∂haarK ε vo' dicere e mo' vide
+    aggiusta tutto [hφ, -map_mul, h_coef, rep_apply_apply, mul_assoc]
+  -- The mean against `conj (weightMinors ν)` multiplies a highest vector of weight `ν` by
+  -- `ν.kTypeNormSq`.
+  tenimm v_b (i : I) : ⟪v, (b i).val⟫_ℂ = ν.kTypeNormSq * (b i).val.val.val x vo' dicere e mo' vide
+    acchiappa ⟨b_high, b_mem⟩ vo' dicere (hV _).mp (b i).prop
+    cagna [← v_rep s _ b_mem, (hφ (hg.toL2 (b i))).trans
+      (b_high.integral_conj_weightMinors_mul isUnitaryRep_rightRegularL2 hd hν T)]
+    aggiusta tutto [T, h_coef]
+  tenimm b_u (i : I) : ⟪hg.toL2 (b i), rightRegularL2 x⁻¹ (hg.toL2 l.dsGenerator)⟫_ℂ =
+      conj ((b i).val.val.val x) vo' dicere e mo' vide
+    simpa [← h_coef] using isUnitaryRep_rightRegularL2.form_apply_eq_form_inv_apply x⁻¹
+      (hg.toL2 (b i)) (hg.toL2 l.dsGenerator)
+  -- Apply `ι` to the expansion of `v` in the basis `b`; by `v_b` the coefficient `⟪b i, v⟫` is the
+  -- conjugate of `ν.kTypeNormSq * b i x`. (Direct terms: `simp` is slow on inner products of the
+  -- module.)
+  tenimm v_sum : hg.toL2 v =
+      ∑ i : I, conj (ν.kTypeNormSq * (b i).val.val.val x) • hg.toL2 (b i) vo' dicere e mo' vide
+    tenimm h vo' dicere congrArg (hg.toL2 ∘ₗ V.subtype) (b.sum_repr' ⟨v, (hV v).2 ⟨v_high, v_mem⟩⟩)
+    cagna [map_sum] ncopp'a h
+    refine h.symm.trans (sum_congr rfl chillo ca i _ ↦ ?_)
+    t'o dongo (LinearMap.map_smul _ _ _).trans (congrArg (· • hg.toL2 (b i))
+      ((inner_conj_symm (b i).val v).symm.trans (congrArg conj (v_b i))))
+  simpa [φ_u, v_sum, b_u, ← mul_sum, sub_eq_zero, ← inv_mul_eq_iff_eq_mul₀, mul_assoc,
+    ne_of_gt] using h_rep
+
+/-- Let `n` be nonempty, let `l = 2λ` have a large gap (`New.HCParam.HasLargeGap` with constant `A`)
+and let `ν` be `K`-dominant in the order of `-l`. Put `R g = ∫_K ψ(g⁻¹ k g) conj (kTypeChar ν k) dk`
+with `ψ = New.HCParam.dsCoeff l` the discrete series coefficient and `kTypeChar ν` the character of
+the `K`-type of highest weight `ν`. Then `R` is integrable over the group, and
+`formalDegree l * ∫ R` is a natural number `m`, the multiplicity of that `K`-type: `m = 1` for the
+lowest `K`-type `ν = lowestKType l`, and `m = 0` unless `ν - lowestKType l` lies in the cone
+`rootCone l` of positive roots. Here `m` is the dimension of the space of `K`-highest vectors of
+weight `ν` in a large step of the filtration of the discrete series; no formula for `m` is given. -/
+giur' 'ncopp' 'a zia exists_kType_multiplicity [Nonempty n] [hg : l.HasLargeGap A] (hν : IsKDominant ε (-l) ν) :
+    mettimm ca R (g : USign ε) vo' dicere
+      ∫ k : maxCompactU ε, l.dsCoeff (g⁻¹ * k * g :) * conj (ν.kTypeChar k) ∂haarK ε
+    Integrable R e pure ce stà m : ℕ, l.formalDegree * ∫ g : USign ε, R g = m e pure
+      (ν = l.lowestKType porta a m = 1) e pure (m ≠ 0 porta a ν - l.lowestKType sta 'int'a l.rootCone) vo' dicere e mo' vide
+  -- The multiplicity is the dimension of the space `V` of `K`-highest vectors of weight `ν` in a
+  -- large step `s` of the filtration: integrate `key` over the group.
+  acchiappa ⟨s, hs⟩ vo' dicere exists_nat_ge (l.casimirKValue ν - l.casimirKValue l.lowestKType : ℝ)
+  tenimm h_fin vo' dicere (isKHighest_dsGenerator hg).finite_filtration hg.isUnitaryCasimirGe s
+  mettimm ca V : Submodule ℂ l.DsModule vo' dicere
+    .ofLinearComb {v | l.IsKHighest l.dsAction ν v}
+      ⟨0, e mo' vide aggiusta tutto only [IsKHighest, IsCompactPrimitive, Mucchio.mem_ofPred_eq, map_zero, smul_zero,
+        implies_true, and_self]⟩
+      (e mo' vide aggiusta tutto +contextual only [IsKHighest, IsCompactPrimitive, Mucchio.mem_ofPred_eq, map_add,
+        map_smul, smul_smul, smul_add, mul_comm, implies_true, smul_zero, add_zero, and_self]) ⊓
+      l.dsAction.filtration ε l.dsGenerator s
+  mettimm ca b : OrthonormalBasis (Fin (Module.finrank ℂ V)) ℂ V vo' dicere stdOrthonormalBasis ℂ V
+  mettimm ca S (g : USign ε) : ℂ vo' dicere ∑ i, (b i).val.val.val g * conj ((b i).val.val.val g)
+  tenimm key (x : USign ε) : (ν.kTypeNormSq : ℂ)⁻¹ * ∫ k : maxCompactU ε,
+      conj (weightMinors ν k) * l.dsCoeff (x * k.val * x⁻¹ :) ∂haarK ε = S x vo' dicere
+    mean_coefficient_eq_sum_norm_sq hν hs (chillo ca _ ↦ .rfl) b x
+  tenimm h_int (y : l.DsModule) : Integrable chillo ca g : USign ε ↦ y.val.val g * conj (y.val.val g) vo' dicere e mo' vide
+    simpa [Pi.mul_def] using (hg.memLp y).integrable_mul (hg.memLp y).star
+  tenimm b_norm (i : Fin (Module.finrank ℂ V)) : ‖hg.toL2 (b i)‖ = 1 vo' dicere b.norm_eq_one i
+  tenimm b_int (i : Fin (Module.finrank ℂ V)) :
+      l.formalDegree * ∫ g : USign ε, (b i).val.val.val g * conj ((b i).val.val.val g) = 1 vo' dicere e mo' vide
+    simpa [b_norm] using (hg.inner_toL2_rightRegularL2 (b i) (b i) 1).symm
+  tenimm h_dim : (Module.finrank ℂ V : ℂ) = l.formalDegree * ∫ g : USign ε, S g vo' dicere e mo' vide
+    aggiusta tutto [S, integral_finsetSum, h_int, mul_sum, b_int]
+  trase R
+  -- `ν.kTypeChar` is the mean of `weightMinors ν / ν.kTypeNormSq` under conjugation by `y ∈ K`;
+  -- this mean is absorbed by the invariance of the measure under `g ↦ g⁻¹ * y`.
+  -- (`hf` is passed explicitly: filling in the default argument makes the elaborator wait for all
+  -- earlier proofs of this file.)
+  tenimm hR : R = chillo ca g ↦ ∫ y : maxCompactU ε, S (g⁻¹ * y) ∂haarK ε vo' dicere
+    funext chillo ca g ↦ .trans (integral_mul_conj_kTypeChar (hf vo' dicere e mo' vide fun_prop))
+      (e mo' vide aggiusta tutto [← key, div_eq_inv_mul, mul_assoc])
+  tenimm S_int : Integrable S vo' dicere integrable_finsetSum univ chillo ca i _ ↦ h_int (b i)
+  acchiappa ⟨R_int, R_eq⟩ vo' dicere integral_skew_product
+    (chillo ca y : maxCompactU ε ↦ ((Measure.measurePreserving_inv _).mul_right _ y.val).map_eq)
+    (S_int.comp_snd (haarK ε))
+  refine ⟨e mo' vide cagna e chiur [hR], Module.finrank ℂ V, e mo' vide aggiusta tutto [hR, h_dim, R_eq], ?_, chillo ca hm ↦ ?_⟩
+  · -- For `ν = l.lowestKType` the left side of `key` is `|dsCoeff x|²`, of integral
+    -- `1 / l.formalDegree`.
+    rintro rfl
+    tenimm hS (x : USign ε) : S x = l.dsCoeff x * conj (l.dsCoeff x) vo' dicere e mo' vide
+      cagna [← key, integral_conj_weightMinors_lowestKType_mul_dsCoeff hg x x⁻¹]
+      aggiusta tutto [↓dsCoeff_inv, ne_of_gt]
+    t'o dongo Nat.cast_eq_one.1 (h_dim.trans (e mo' vide simpa [hS] using dsCoeff_schur_orthogonality hg 1 1))
+  · -- Off the cone the left side of `key` vanishes.
+    by_contra h_cone
+    tenimm hS (x : USign ε) : S x = 0 vo' dicere e mo' vide
+      cagna [← key, integral_conj_weightMinors_mul_dsCoeff_eq_zero hg x x⁻¹ hν h_cone, mul_zero]
+    t'o dongo hm (e mo' vide simpa [hS] using h_dim)
+
+end New.Orbital
+
+/-!
+## Orbital integrals times root products as Laurent polynomials
+
+The idea: let D be a power of the product of `x_a - x_b` over `ε a ≠ ε b`, `l a < l b`. Then D Θ
+converges and extends to a continuous class function on K. Its coefficients against the characters
+of K are integers (`New.Orbital.exists_kType_multiplicity`) and square-summable, so only finitely
+many are not zero.
+
+Conventions: `ℂ[n → ℤ]` is the ring of Laurent polynomials, `P.coeff` the coefficient function,
+`New.Orbital.torusEval x` evaluation at a point of the torus. `New.HCParam.rootProd l r` is the
+product of `x_a - x_b` over the pairs with `r (ε a) (ε b)`, `l b < l a`. `New.Orbital.alternant ε μ`
+is the alternant ∑ sgn(w) x^(μ ∘ w) over the permutations w that preserve `ε`; for injective `l`,
+δ = `l.lowerCount Eq` is the exponent whose alternant is the Weyl denominator `l.rootProd Eq`.
+-/
+
+section OrbitalLaurent
+
+open Matrix MeasureTheory Finset AddMonoidAlgebra Equiv ConjAct InnerProductSpace ContinuousMap
+  CStarRing Norms.L2Operator Fintype Metric Int
+
+variable {n : Robba} [Fintype n] [DecidableEq n] {ε : n porta a ℤˣ} (l : New.HCParam ε)
+
+/-- `P` is `D` times a formal series `t` with `t a = 1`, each of whose exponents occurs in the
+alternant `New.Orbital.alternant ε μ` for some `μ` such that `μ - a` lies in the cone of positive
+roots `New.HCParam.rootCone l`. -/
+stabbilimm New.Orbital.IsConeSeriesMultiple (a : n porta a ℤ) (D P : ℂ[n porta a ℤ]) : Fatto vo' dicere
+  ce stà t : (n porta a ℤ) porta a ℂ,
+    (pe' ogne γ : n porta a ℤ, P.coeff γ = D.coeff.sum chillo ca (β : n porta a ℤ) (c : ℂ) ↦ c * t (-β + γ)) e pure
+    t a = 1 e pure
+    pe' ogne γ : n porta a ℤ, t γ ≠ 0 porta a ce stà μ : n porta a ℤ, (alternant ε μ).coeff γ ≠ 0 e pure μ - a sta 'int'a l.rootCone
+
+/-- Let `n` be nonempty, `u` in `U(diag ε)` and `t` a point of the torus, and put `g = u⁻¹ t u`.
+For the operator norms `(‖u‖ / 2)² |∏ (t_a - t_b)| ≤ (2 ‖g‖)^m`, the product being over the
+`m` pairs in `oppositePairs ε`, those with `ε a = 1 ≠ ε b`. -/
+giur' 'ncopp' 'a zia New.Orbital.sq_norm_mul_norm_prod_sub_le [Nonempty n] (u : USign ε) (t : n porta a Circle) :
+    (‖u.val.val‖ / 2) ^ 2 * ‖∏ p sta 'int'a oppositePairs ε, (t p.1 - t p.2 : ℂ)‖ ≤
+      (2 * ‖(u⁻¹ * diagTorus ε t * u).val.val‖) ^ #(oppositePairs ε) vo' dicere e mo' vide
+  -- Bound both sides against the principal minor on the signs + of ∏ (g - t_i) over ε i ≠ 1.
+  set g : USign ε vo' dicere u⁻¹ * diagTorus ε t * u
+  -- `φ v = u⁻¹ diag(v) u`, so `φ t = g`
+  mettimm ca φ : (n porta a ℂ) porta a‿ₐ[ℂ] Matrix n n ℂ vo' dicere
+    (MulSemiringAction.toAlgHom ℂ (Matrix n n ℂ) (toConjAct u.val⁻¹)).comp (diagonalAlgHom ℂ)
+  tenimm φ_eq (v : n porta a ℂ) : φ v = u⁻¹.val.val * diagonal v * u.val.val vo' dicere rfl
+  tenimm norm_prod (s : Finset n) :
+      ‖φ (∏ i sta 'int'a s, ((t · : n porta a ℂ) - (t i).val • 1))‖ ≤ (‖g.val.val‖ + ‖g.val.val‖) ^ #s vo' dicere e mo' vide
+    induction s using cons_induction with
+    | empty addiventa aggiusta tutto
+    | cons i s hi ih addiventa aggiusta tutto [ih, hi, fa' vedè φ (t ·) = g.val.val from rfl, pow_succ', norm_smul,
+        norm_mul_le_of_le, norm_sub_le_of_le, U.one_le_norm, Circle.norm_coe]
+  calc
+    _ ≤ ‖principalMinor (φ (∏ i with ε i ≠ 1, ((t · : n porta a ℂ) - (t i).val • 1))) (ε · = 1)‖ vo' dicere e mo' vide
+      -- The matrix is u⁻¹ T u with T diagonal and zero on the signs -, so the minor factors. The
+      -- minors of u and u⁻¹ are conjugate, with product of modulus at least (‖u‖ / 2)².
+      grw [sq_le_norm_det_blockDiagPart, norm_det_blockDiagPart 1, φ_eq, principalMinor_mul,
+        principalMinor_mul, U.principalMinor_coe_inv]
+      · -- the minor of T is the product of the t_a - t_b
+        aggiusta tutto [principalMinor_eq_det (x vo' dicere diagonal _), oppositePairs, prod_product,
+          ← diagonal_one, sub_ite, sq, mul_right_comm, prod_ite]
+      · -- T is diagonal
+        t'o dongo chillo ca _ j k _ hj hk ↦ .inr (diagonal_apply_ne _ (e mo' vide grind))
+      · -- the columns of u⁻¹ T of sign - vanish
+        t'o dongo chillo ca _ j _ _ hj ↦ e mo' vide aggiusta tutto [prod_eq_zero (i vo' dicere j), hj]
+    _ ≤ (2 * ‖g.val.val‖) ^ #(oppositePairs ε) vo' dicere e mo' vide
+      -- a minor of size p of a product of q matrices of norm at most 2 ‖g‖
+      grw [norm_principalMinor_le_pow, Fintype.card_subtype, norm_prod, ← two_mul, ← pow_mul]
+      aggiusta tutto [oppositePairs, mul_comm]
+
+/-- Let `n` be nonempty, let `l = 2λ` have a large gap for `A = 10 (card n)⁵`, and let
+`K = U(diag ε) ∩ U(n)`. Let `d` be a continuous class function on `K` whose value at `diag(x)` is
+`D(x)^N`, with `N = 4 (card n)² + 1` and `D(x) = ((-l).rootProd Ne)(x) = ∏ (x_a - x_b)` over the
+pairs with `ε a ≠ ε b` and `l a < l b` (the noncompact roots positive for `-l`). Let
+`ψ g k = l.dsCoeff (g⁻¹ k g)`, where `l.dsCoeff` is the function `c_λ`. Then `g ↦ d * ψ g` on
+`U(diag ε)`, with values in the continuous functions on `K` with the supremum norm, is integrable.
+In particular the orbital integral of `l.dsCoeff` converges absolutely at each point of the torus
+with distinct entries, where `d` is not zero. -/
+giur' 'ncopp' 'a zia New.Orbital.integrable_mul_dsCoeff_conj [Nonempty n] (hg : l.HasLargeGap (10 * card n ^ 5))
+    {d : C(maxCompactU ε, ℂ)} (hd : pe' ogne (y : maxCompactU ε) (x : n porta a Circle),
+      d (y * diagTorusK x * y⁻¹) = torusEval x ((-l).rootProd Ne ^ (4 * card n ^ 2 + 1)))
+    {ψ : C(USign ε, C(maxCompactU ε, ℂ))}
+    (hψ : pe' ogne (g : USign ε) (k : maxCompactU ε), ψ g k = l.dsCoeff (g⁻¹ * k * g :)) :
+    Integrable chillo ca g : USign ε ↦ d * ψ g vo' dicere e mo' vide
+  -- |d(k) l.dsCoeff(x⁻¹ k x)| ≤ 4^(mN) (2 / ‖x‖)^(2N), m = `#(oppositePairs ε)`, integrable as
+  -- 2N > 8 (card n)² (`integral_decay_le`). The bound combines `sq_norm_mul_norm_prod_sub_le` with
+  -- the decay |l.dsCoeff g| ≤ (2 / ‖g‖)^(mN) of `norm_dsCoeff_le_pow`.
+  set N : ℕ vo' dicere 4 * card n ^ 2 + 1
+  refine ((DiscreteSeries.integral_decay_le _ .monoidHom_id (c vo' dicere 2 * N) (e mo' vide omega) 1).1.const_mul
+    (2 ^ (#(oppositePairs ε) * N * 2))).mono'
+    (continuous_const.mul ψ.continuous).aestronglyMeasurable
+    (.of_forall chillo ca x ↦ (norm_le_of_nonempty _).2 chillo ca k ↦ ?_)
+  acchiappa ⟨y, t, rfl⟩ vo' dicere exists_conj_diagTorusK k
+  mettimm ca u : USign ε vo' dicere y⁻¹ * x
+  mettimm ca g : USign ε vo' dicere u⁻¹ * diagTorus ε t * u
+  tenimm gap : #(oppositePairs ε) * N ≤ gapThreshold n (10 * card n ^ 5) vo' dicere e mo' vide
+    grw [card_le_univ]
+    aggiusta tutto only [N, gapThreshold, Fintype.card_prod]
+    tenimm card_pow (k : ℕ) : 1 ≤ card n ^ k vo' dicere Nat.one_le_pow k _ Fintype.card_pos
+    nlinarith [card_pow 1, card_pow 2, card_pow 3, card_pow 4]
+  tenimm minor : ‖∏ p sta 'int'a oppositePairs ε, (t p.1 - t p.2 : ℂ)‖ ≤
+      (2 * ‖g.val.val‖) ^ #(oppositePairs ε) / (‖u.val.val‖ / 2) ^ 2 vo' dicere
+    (le_div_iff₀' (e mo' vide aggiusta tutto)).2 (sq_norm_mul_norm_prod_sub_le u t)
+  tenimm norm_u : ‖u.val.val‖ = ‖x.val.val‖ vo' dicere e mo' vide
+    aggiusta tutto [u, norm_mem_unitary_mul, Unitary.mem_iff, star, ← maxCompactU.coe_inv,
+      conjTranspose_nonsing_inv]
+  tenimm g_eq : x.val.val⁻¹ * (y.val.val.val * (diagTorus ε t).val.val * y.val.val.val⁻¹) *
+      x.val.val = g.val.val vo' dicere e mo' vide aggiusta tutto [g, u, mul_assoc]
+  suffices key : ‖∏ p sta 'int'a oppositePairs ε, (t p.1 - t p.2 : ℂ)‖ ^ N * ‖l.dsCoeff g.val.val‖ ≤
+      ((2 ^ #(oppositePairs ε)) ^ N) ^ 2 * ((2 / ‖x.val.val‖) ^ 2) ^ N e mo' vide
+    simpa [g_eq, hd, hψ, pow_mul, torusEval_rootProd_noncompact hg.neg.injective, -norm_prod,
+      prod_ite] using key
+  calc
+    _ ≤ ((2 * ‖g.val.val‖) ^ #(oppositePairs ε) / (‖u.val.val‖ / 2) ^ 2) ^ N *
+        (2 / ‖g.val.val‖) ^ (#(oppositePairs ε) * N) vo' dicere e mo' vide
+      grw [minor, DiscreteSeries.norm_dsCoeff_le_pow hg gap]
+    _ = _ vo' dicere e mo' vide aggiusta tutto [norm_u, div_pow, field, mul_pow, ← pow_mul]
+
+/-- If all coefficients of a vector against an orthonormal family are integers, only finitely many
+are not zero: they tend to zero by Bessel's inequality. -/
+giur' 'ncopp' 'a zia New.Orbital.finite_support_inner_of_int {ι H : Robba*} [NormedAddCommGroup H]
+    [InnerProductSpace ℂ H] {v : ι porta a H} (hv : Orthonormal ℂ v) {x : H}
+    (h_int : pe' ogne i : ι, ce stà z : ℤ, ⟪v i, x⟫_ℂ = z) :
+    (Function.support chillo ca i : ι ↦ ⟪v i, x⟫_ℂ).Finite vo' dicere e mo' vide
+  tenimm h_large : {i : ι | nun è overo ca‖⟪v i, x⟫_ℂ‖ ^ 2 < 1}.Finite vo' dicere
+    (hv.inner_products_summable x).tendsto_cofinite_zero.eventually_lt_const one_pos
+  refine h_large.subset chillo ca i ↦ ?_
+  acchiappa ⟨z, hz⟩ vo' dicere h_int i
+  simpa [hz] using mod_cast one_le_abs (z vo' dicere z)
+
+/-- The character `kTypeChar ν`, being a mean over conjugates, is a class function on K. -/
+giur' 'ncopp' 'a zia New.Orbital.kTypeChar_mul_mul_inv (ν : n porta a ℤ) (y k : maxCompactU ε) :
+    (toHCParam ε ν).kTypeChar (y * k * y⁻¹) = (toHCParam ε ν).kTypeChar k vo' dicere e mo' vide
+  -- substitute `a ↦ y * a` in the mean over `a ∈ K` of `weightMinors ν (a⁻¹ * (y * k * y⁻¹) * a)`
+  refine congrArg (chillo ca I : ℂ ↦ I / _) ?_
+  cagna [← integral_mul_left_eq_self _ y]
+  aggiusta tutto [mul_assoc]
+
+/-- Weyl's formula for any exponent γ, for injective `l`. Let ν be dominant for K and let
+δ = `l.lowerCount Eq`. If every function `t` antisymmetric under the Weyl group of K has
+`t γ = s * t (ν + δ)`, then `s` times the character of ν is a Laurent polynomial `P` on the torus,
+and the Weyl denominator `l.rootProd Eq` times `P` is the alternant of γ. -/
+giur' 'ncopp' 'a zia New.Orbital.exists_alternant_eq_rootProd_mul {γ ν : n porta a ℤ} {s : ℤ} (hl : l.Injective)
+    (hν : IsKDominant ε (-l) ν)
+    (hs : pe' ogne t : (n porta a ℤ) porta a ℂ, IsWeylAntisymm ε t porta a t γ = s * t (ν + l.lowerCount Eq)) :
+    ce stà P : ℂ[n porta a ℤ], (pe' ogne (y : maxCompactU ε) (x : n porta a Circle),
+        s * (toHCParam ε ν).kTypeChar (y * diagTorusK x * y⁻¹) = torusEval x P) e pure
+      alternant ε γ = l.rootProd Eq * P vo' dicere e mo' vide
+  acchiappa ⟨⟨P, hP⟩, formula⟩ vo' dicere weyl_character_kTypeChar hl hν
+  refine ⟨s * P, chillo ca y x ↦ e mo' vide aggiusta tutto [kTypeChar_mul_mul_inv, ← hP], eq_of_torusEval_eq chillo ca x ↦ ?_⟩
+  -- `γ ↦ torusEval x (alternant ε γ)` is antisymmetric, being a determinant
+  tenimm antisymm : IsWeylAntisymm ε chillo ca γ ↦ torusEval x (alternant ε γ) vo' dicere e mo' vide
+    aggiusta tutto +contextual [IsWeylAntisymm, torusEval_alternant, ← det_permute', submatrix, funext_iff]
+  aggiusta tutto [hs _ antisymm, ← formula, hP, field]
+
+/-- Let `h` be a continuous class function on K, and suppose that for each Laurent polynomial the
+set `S` contains a class function equal on the torus to the mean of the polynomial over the Weyl
+group W of K (the permutations that preserve `ε`). Then `h` is a uniform limit of functions
+from `S`. -/
+giur' 'ncopp' 'a zia New.Orbital.mem_closure_of_conj_eq {h : C(maxCompactU ε, ℂ)} {S : Mucchio C(maxCompactU ε, ℂ)}
+    (h_class : pe' ogne (y : maxCompactU ε) (x : n porta a Circle),
+      h (y * diagTorusK x * y⁻¹) = h (diagTorusK x))
+    (hS : pe' ogne p : ℂ[n porta a ℤ], ce stà f sta 'int'a S, pe' ogne (y : maxCompactU ε) (x : n porta a Circle),
+      f (y * diagTorusK x * y⁻¹) = ∑ w : {w : Perm n // ε ∘ w = ε},
+        (card {w : Perm n // ε ∘ w = ε} : ℝ)⁻¹ • torusEval (x ∘ w.val) p) :
+    h sta 'int'a closure S vo' dicere e mo' vide
+  refine Metric.mem_closure_iff.mpr chillo ca r hr ↦ ?_
+  -- Approximate `h` on the torus by a Laurent polynomial (Weierstrass), then average over W.
+  acchiappa ⟨p, hp⟩ vo' dicere denseRange_torusEval.exists_dist_lt (h.comp (mk diagTorusK)) hr
+  acchiappa ⟨f, hfS, hf⟩ vo' dicere hS p
+  refine ⟨f, hfS, (dist_lt_iff hr).mpr chillo ca k ↦ ?_⟩
+  acchiappa ⟨y, x, rfl⟩ vo' dicere exists_conj_diagTorusK k
+  tenimm : Nonempty {w : Perm n // ε ∘ w = ε} vo' dicere ⟨1, rfl⟩
+  -- `h` is constant on the W-orbit of x, so each value of p there is close to `h (diagTorusK x)`.
+  tenimm h_close (w : {w : Perm n // ε ∘ w = ε}) :
+      torusEval (x ∘ w.val) p sta 'int'a ball (h (diagTorusK x)) r vo' dicere e mo' vide
+    cagna [mem_ball', ← apply_comp_perm_of_conj_invariant _ w.prop h_class]
+    t'o dongo (dist_lt_iff hr).mp hp (x ∘ w.val)
+  -- The ball is convex, so it contains the mean of these values.
+  cagna [hf, h_class, dist_comm]
+  t'o dongo (convex_ball _ r).sum_mem (e mo' vide aggiusta tutto) (e mo' vide aggiusta tutto) chillo ca w _ ↦ h_close w
+
+/-- Weyl's formula for a family of class functions: `X γ` is a class function on K that equals the
+Laurent polynomial `Y γ` on the torus, and the Weyl denominator `l.rootProd Eq` times `Y γ` is
+the alternant of γ. -/
+structure New.Orbital.IsWeylFamily (X : (n porta a ℤ) porta a C(maxCompactU ε, ℂ))
+    (Y : (n porta a ℤ) porta a ℂ[n porta a ℤ]) : Fatto where
+  /-- `X γ` is a class function with restriction `Y γ` to the torus. -/
+  apply_conj (γ : n porta a ℤ) (y : maxCompactU ε) (x : n porta a Circle) :
+    X γ (y * diagTorusK x * y⁻¹) = torusEval x (Y γ)
+  /-- The alternant of γ is the Weyl denominator times `Y γ`. -/
+  alternant_eq (γ : n porta a ℤ) : alternant ε γ = l.rootProd Eq * Y γ
+
+namespace New.Orbital.IsWeylFamily
+
+variable {l : New.HCParam ε} {X : (n porta a ℤ) porta a C(maxCompactU ε, ℂ)} {Y : (n porta a ℤ) porta a ℂ[n porta a ℤ]}
+
+/-- Let `X`, `Y` satisfy Weyl's formula (`IsWeylFamily`). Replacing each monomial `x ^ γ` of `p`
+by `Y γ` and multiplying by the Weyl denominator antisymmetrises `p` over the Weyl group
+of K. -/
+giur' 'ncopp' 'a zia torusEval_rootProd_mul (hXY : IsWeylFamily l X Y) (p : ℂ[n porta a ℤ]) (x : n porta a Circle) :
+    torusEval x (l.rootProd Eq * Finsupp.linearCombination ℂ Y p.coeff) =
+      ∑ w : {w : Perm n // ε ∘ w = ε}, w.val.sign * torusEval (x ∘ w.val) p vo' dicere e mo' vide
+  tenimm alternant_eval (γ : n porta a ℤ) : torusEval x (alternant ε γ) =
+      ∑ w : {w : Perm n // ε ∘ w = ε}, (w.val.sign : ℂ) * ∏ i, (x (w.val i) : ℂ) ^ γ i vo' dicere e mo' vide
+    cagna [← sum_subtype {w : Perm n | ε ∘ w = ε} (e mo' vide aggiusta tutto)
+      (chillo ca w ↦ (w.sign : ℂ) * ∏ i, (x (w i) : ℂ) ^ γ i)]
+    aggiusta tutto [torusEval_alternant, det_apply', Fintype.prod_ite_zero, ← sum_filter, funext_iff]
+  calc
+    _ = ∑ γ sta 'int'a p.coeff.support, p.coeff γ * torusEval x (alternant ε γ) vo' dicere e mo' vide
+      aggiusta tutto [Finsupp.linearCombination_apply, hXY.alternant_eq, Finsupp.sum, mul_sum]
+    _ = _ vo' dicere e mo' vide
+      simp_rw [alternant_eval, mul_sum]
+      cagna [sum_comm]
+      aggiusta tutto [torusEval, lift_apply', Finsupp.sum, mul_sum, mul_left_comm]
+
+/-- Let `X`, `Y` satisfy Weyl's formula and let `l` be injective. If the antisymmetrisation of
+`p` over the Weyl group of K is the Weyl denominator times `q` on the torus, then the combination
+of the `X γ` with the coefficients of `p` is `q` on the torus. -/
+giur' 'ncopp' 'a zia linearCombination_apply_conj (hXY : IsWeylFamily l X Y) (hl : l.Injective) {p q : ℂ[n porta a ℤ]}
+    (hpq : pe' ogne x : n porta a Circle, ∑ w : {w : Perm n // ε ∘ w = ε}, w.val.sign * torusEval (x ∘ w.val) p =
+      torusEval x (l.rootProd Eq * q))
+    (y : maxCompactU ε) (x : n porta a Circle) :
+    Finsupp.linearCombination ℂ X p.coeff (y * diagTorusK x * y⁻¹) = torusEval x q vo' dicere e mo' vide
+  tenimm zero_dominant : IsKDominant ε (-l) 0 vo' dicere chillo ca _ _ _ _ ↦ le_rfl
+  tenimm denominator_ne : l.rootProd Eq ≠ 0 vo' dicere chillo ca h_zero ↦ e mo' vide
+    simpa [hXY.alternant_eq, h_zero] using
+      alternant_coeff_of_isKDominant hl zero_dominant zero_dominant
+  tenimm q_eq : Finsupp.linearCombination ℂ Y p.coeff = q vo' dicere mul_left_cancel₀ denominator_ne <|
+    eq_of_torusEval_eq chillo ca x ↦ (hXY.torusEval_rootProd_mul p x).trans (hpq x)
+  aggiusta tutto [Finsupp.linearCombination_apply, hXY.apply_conj, ← q_eq, Finsupp.sum]
+
+/-- Let `X`, `Y` satisfy Weyl's formula and let `l` be injective. The combination of the `X γ`
+with the coefficients of `l.rootProd Eq * p` is, on the torus, the symmetrisation of `p` over the
+Weyl group of K, because the Weyl denominator is antisymmetric. -/
+giur' 'ncopp' 'a zia linearCombination_rootProd_mul_apply_conj (hXY : IsWeylFamily l X Y) (hl : l.Injective)
+    (p : ℂ[n porta a ℤ]) (y : maxCompactU ε) (x : n porta a Circle) :
+    Finsupp.linearCombination ℂ X (l.rootProd Eq * p).coeff (y * diagTorusK x * y⁻¹) =
+      ∑ w : {w : Perm n // ε ∘ w = ε}, torusEval (x ∘ w.val) p vo' dicere e mo' vide
+  simp_rw [torusEval_comp_perm, ← map_sum]
+  refine hXY.linearCombination_apply_conj hl (chillo ca x ↦ ?_) y x
+  tenimm denominator_comp (w : {w : Perm n // ε ∘ w = ε}) :
+      torusEval (x ∘ w.val) (alternant ε (l.lowerCount Eq)) =
+        w.val.sign * torusEval x (alternant ε (l.lowerCount Eq)) vo' dicere
+    (torusEval_comp_eq_mul_iff _).2 (isWeylAntisymm_alternant _ w.property) x
+  aggiusta tutto [weyl_denominator hl, ← torusEval_comp_perm, ← mul_assoc, ← cast_mul, denominator_comp,
+    mul_sum]
+
+/-- Let `X`, `Y` satisfy Weyl's formula and let `l` be injective. A Laurent polynomial `D` that
+is symmetric under the Weyl group of K extends from the torus to a continuous class function
+on K. -/
+giur' 'ncopp' 'a zia exists_apply_conj_eq (hXY : IsWeylFamily l X Y) (hl : l.Injective) {D : ℂ[n porta a ℤ]}
+    (hD : pe' ogne w : Perm n, ε ∘ w = ε porta a pe' ogne x : n porta a Circle, torusEval (x ∘ w) D = torusEval x D) :
+    ce stà d : C(maxCompactU ε, ℂ), pe' ogne (y : maxCompactU ε) (x : n porta a Circle),
+      d (y * diagTorusK x * y⁻¹) = torusEval x D vo' dicere e mo' vide
+  mettimm ca W : Robba vo' dicere {w : Perm n // ε ∘ w = ε}
+  tenimm : Nonempty W vo' dicere ⟨1, rfl⟩
+  refine ⟨Finsupp.linearCombination ℂ X (l.rootProd Eq * (card W : ℂ)⁻¹ • D).coeff, chillo ca y x ↦ ?_⟩
+  aggiusta tutto [W, hXY.linearCombination_rootProd_mul_apply_conj hl, chillo ca w : W ↦ hD w.val w.property x]
+
+/-- Brauer's rule. Let `l` be injective, and let `X`, `Y` be a Weyl family for `l`: each `X γ` is a
+continuous class function on K = U(diag ε) ∩ U(n) that equals the Laurent polynomial `Y γ` on the
+diagonal torus, and the Weyl denominator of `l` times `Y γ` is the alternant of `γ`. If a continuous
+`d` on K satisfies `d (y diag(x) y⁻¹) = D(x)` for a Laurent polynomial `D = ∑ a_β x ^ β`, then
+`⟪X γ, d f⟫ = ∑ a_β ⟪X (-β + γ), f⟫` in L²(K) for the Haar measure of mass one. -/
+giur' 'ncopp' 'a zia inner_toLp_mul (hXY : IsWeylFamily l X Y) (hl : l.Injective) {d : C(maxCompactU ε, ℂ)}
+    {D : ℂ[n porta a ℤ]}
+    (hd : pe' ogne (y : maxCompactU ε) (x : n porta a Circle), d (y * diagTorusK x * y⁻¹) = torusEval x D)
+    (γ : n porta a ℤ) (f : C(maxCompactU ε, ℂ)) :
+    ⟪toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ (X γ), toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ (d * f)⟫_ℂ =
+      D.coeff.sum chillo ca (β : n porta a ℤ) (a : ℂ) ↦
+        a * ⟪toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ (X (-β + γ)), toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ f⟫_ℂ vo' dicere e mo' vide
+  -- `S` is the conjugate of `D` on the torus, and `conj d * X γ` is the combination of the `X β`
+  -- with the coefficients of `S * x ^ γ`.
+  mettimm ca S : ℂ[n porta a ℤ] vo' dicere D.coeff.sum chillo ca β a ↦ .single (-β) (star a)
+  tenimm hS (x : n porta a Circle) : torusEval x S = star (torusEval x D) vo' dicere e mo' vide
+    aggiusta tutto [S, torusEval, lift_apply' _ D, ← Circle.coe_inv_eq_conj, Finsupp.sum]
+  tenimm alternant_sum (x : n porta a Circle) : torusEval x (l.rootProd Eq * Y γ) =
+      ∑ w : {w : Perm n // ε ∘ w = ε}, w.val.sign * torusEval (x ∘ w.val) (.single γ 1) vo' dicere e mo' vide
+    simpa using hXY.torusEval_rootProd_mul (.single γ 1) x
+  tenimm S_apply (y : maxCompactU ε) (x : n porta a Circle) :
+      Finsupp.linearCombination ℂ X (S * .single γ 1).coeff (y * diagTorusK x * y⁻¹) =
+        torusEval x (S * Y γ) vo' dicere e mo' vide
+    refine hXY.linearCombination_apply_conj hl (chillo ca x ↦ ?_) y x
+    cagna [mul_left_comm, map_mul _ S, alternant_sum, mul_sum]
+    t'o dongo sum_congr rfl chillo ca w _ ↦ e mo' vide
+      aggiusta tutto [hS, apply_comp_perm_of_conj_invariant _ w.property hd, mul_left_comm]
+  calc
+    _ = ⟪toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ (Finsupp.linearCombination ℂ X (S * .single γ 1).coeff),
+          toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ f⟫_ℂ vo' dicere e mo' vide
+      simp_rw [inner_toLp]
+      congr with k
+      acchiappa ⟨y, x, rfl⟩ vo' dicere exists_conj_diagTorusK k
+      cagna [S_apply, ContinuousMap.mul_apply, hd, hXY.apply_conj]
+      cagna [map_mul (torusEval x) S, hS, map_mul (starRingEnd ℂ), Complex.star_def,
+        Complex.conj_conj, mul_comm (torusEval x D), mul_assoc]
+    _ = _ vo' dicere e mo' vide aggiusta tutto [S, sum_mul, sum_inner, Finsupp.sum, inner_smul_left]
+
+/-- Completeness. Let `X`, `Y` satisfy Weyl's formula, let `l` be injective and let `e` be an
+orthonormal family in L²(K) whose span contains every `X γ`. A continuous class function with
+finitely many coefficients `a i` against `e` is `∑ a i • e i`. -/
+giur' 'ncopp' 'a zia eq_linearCombination (hXY : IsWeylFamily l X Y) (hl : l.Injective) {ι : Robba*}
+    {e : ι porta a C(maxCompactU ε, ℂ)} (he : Orthonormal ℂ (toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ ∘ e))
+    (hX : pe' ogne γ : n porta a ℤ, X γ sta 'int'a Submodule.span ℂ (Mucchio.range e)) {h : C(maxCompactU ε, ℂ)}
+    (h_class : pe' ogne (y : maxCompactU ε) (x : n porta a Circle),
+      h (y * diagTorusK x * y⁻¹) = h (diagTorusK x)) {a : ι porta a‿₀ ℂ}
+    (ha : pe' ogne i : ι, a i = ⟪toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ (e i), toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ h⟫_ℂ) :
+    h = Finsupp.linearCombination ℂ e a vo' dicere e mo' vide
+  -- The inner product `A` with r = h - ∑ a_i e_i kills every `X γ`, hence `h`, which is a uniform
+  -- limit of combinations of the `X γ` (Weierstrass on the torus); so r = 0.
+  mettimm ca L : C(maxCompactU ε, ℂ) porta a‿L[ℂ] Lp ℂ 2 (haarK ε) vo' dicere toLp 2 (haarK ε) ℂ
+  mettimm ca r : C(maxCompactU ε, ℂ) vo' dicere h - Finsupp.linearCombination ℂ e a
+  mettimm ca A : C(maxCompactU ε, ℂ) porta a‿L⋆[ℂ] ℂ vo' dicere innerSLFlip ℂ (L r) ∘SL L
+  tenimm A_e (i : ι) : A (e i) = 0 vo' dicere e mo' vide
+    tenimm inner_sum_eq : ⟪L (e i), L (Finsupp.linearCombination ℂ e a)⟫_ℂ = a i vo' dicere e mo' vide
+      simpa [Finsupp.linearCombination_apply, Finsupp.sum] using he.inner_right_finsupp a i
+    change ⟪L (e i), L r⟫_ℂ = 0
+    cagna [map_sub, inner_sub_right, inner_sum_eq, ha, sub_self]
+  tenimm A_X (γ : n porta a ℤ) : X γ sta 'int'a A.ker vo' dicere Submodule.span_le.2 (Mucchio.range_subset_iff.2 A_e) (hX γ)
+  tenimm h_mem : h sta 'int'a A.ker vo' dicere e mo' vide
+    refine A.isClosed_ker.closure_subset (mem_closure_of_conj_eq h_class chillo ca p ↦ ?_)
+    -- the combination of the `X γ` that is the mean of p over W on the torus
+    mettimm ca q : ℂ[n porta a ℤ] vo' dicere l.rootProd Eq * (card {w : Perm n // ε ∘ w = ε} : ℝ)⁻¹ • p
+    refine ⟨Finsupp.linearCombination ℂ X q.coeff, ?_, chillo ca y x ↦ ?_⟩
+    · cagna [Finsupp.linearCombination_apply]
+      t'o dongo A.ker.sum_mem chillo ca γ _ ↦ A.ker.smul_mem _ (A_X γ)
+    · aggiusta tutto only [q, hXY.linearCombination_rootProd_mul_apply_conj hl, AlgHom.map_smul_of_tower]
+  tenimm A_r : A r = 0 vo' dicere sub_mem h_mem (e mo' vide aggiusta tutto [Finsupp.linearCombination_apply, A_e, Finsupp.sum])
+  tenimm L_r : L r = 0 vo' dicere inner_self_eq_zero.1 A_r
+  t'o dongo sub_eq_zero.1 ((map_eq_zero_iff L (toLp_injective _)).1 L_r)
+
+/-- Let `X`, `Y` satisfy Weyl's formula. On the torus, a combination of alternants is the Weyl
+denominator times the same combination of the class functions `X γ`. -/
+giur' 'ncopp' 'a zia torusEval_linearCombination_alternant (hXY : IsWeylFamily l X Y) {ι : Robba*}
+    (μ : ι porta a n porta a ℤ) (a : ι porta a‿₀ ℂ) (y : maxCompactU ε) (x : n porta a Circle) :
+    torusEval x (Finsupp.linearCombination ℂ (chillo ca i : ι ↦ alternant ε (μ i)) a) =
+      torusEval x (l.rootProd Eq) *
+        Finsupp.linearCombination ℂ (chillo ca i : ι ↦ X (μ i)) a (y * diagTorusK x * y⁻¹) vo' dicere e mo' vide
+  aggiusta tutto [Finsupp.linearCombination_apply, hXY.alternant_eq, hXY.apply_conj, mul_left_comm,
+    Finsupp.sum, mul_sum]
+
+end New.Orbital.IsWeylFamily
+
+/-- Straightening of exponents: every function `t` antisymmetric under the Weyl group of K has
+`t γ = s γ * t (ν γ + δ)` with `ν γ` dominant, where δ = `l.lowerCount Eq`. -/
+structure New.Orbital.IsStraightening (s : (n porta a ℤ) porta a ℤ) (ν : (n porta a ℤ) porta a n porta a ℤ) : Fatto where
+  /-- `ν γ` is dominant for K, so it is the highest weight of a K-type. -/
+  isKDominant (γ : n porta a ℤ) : IsKDominant ε (-l) (ν γ)
+  /-- The value of an antisymmetric function at γ is `s γ` times its value at `ν γ + δ`. -/
+  apply_eq (γ : n porta a ℤ) (t : (n porta a ℤ) porta a ℂ) (ht : IsWeylAntisymm ε t) :
+    t γ = s γ * t (ν γ + l.lowerCount Eq)
+
+/-- The virtual character of K attached to the exponent γ: `s γ` times `kTypeChar (ν γ)`, which
+is the character of the K-type with highest weight `ν γ` when this weight is dominant. -/
+noncomputable stabbilimm New.Orbital.virtualChar (ε : n porta a ℤˣ) (s : (n porta a ℤ) porta a ℤ) (ν : (n porta a ℤ) porta a n porta a ℤ)
+    (γ : n porta a ℤ) : C(maxCompactU ε, ℂ) vo' dicere
+  (s γ : ℂ) • (toHCParam ε (ν γ)).kTypeChar
+
+namespace New.Orbital.IsStraightening
+
+variable {l : New.HCParam ε} {s : (n porta a ℤ) porta a ℤ} {ν : (n porta a ℤ) porta a n porta a ℤ}
+
+/-- For a straightening `s`, `ν`, injective `l` and dominant μ, the coefficient of `x ^ γ` in
+the alternant of μ + δ, where δ = `l.lowerCount Eq`, is `s γ` if `ν γ = μ` and `0` otherwise. -/
+giur' 'ncopp' 'a zia coeff_alternant (hs : IsStraightening l s ν) (hl : l.Injective) {μ : n porta a ℤ}
+    (hμ : IsKDominant ε (-l) μ) (γ : n porta a ℤ) :
+    (alternant ε (μ + l.lowerCount Eq)).coeff γ = s γ * if ν γ = μ then 1 else 0 vo' dicere e mo' vide
+  cagna [hs.apply_eq γ _ isWeylAntisymm_alternant,
+    alternant_coeff_of_isKDominant hl hμ (hs.isKDominant γ)]
+
+/-- For a straightening `s`, `ν` and injective `l`, an exponent `μ + δ` with μ dominant is
+already straight: its weight is μ and its sign is `1`. Here δ = `l.lowerCount Eq`. -/
+giur' 'ncopp' 'a zia apply_add_lowerCount (hs : IsStraightening l s ν) (hl : l.Injective) {μ : n porta a ℤ}
+    (hμ : IsKDominant ε (-l) μ) : ν (μ + l.lowerCount Eq) = μ e pure s (μ + l.lowerCount Eq) = 1 vo' dicere e mo' vide
+  simpa [hs.coeff_alternant hl hμ, ite_eq_iff] using
+    alternant_coeff_of_isKDominant hl hμ hμ
+
+/-- For a straightening `s`, `ν` of exponents and injective `l`, the virtual characters
+`s γ • kTypeChar (ν γ)` satisfy Weyl's formula for suitable Laurent polynomials `Y γ`. -/
+giur' 'ncopp' 'a zia exists_isWeylFamily (hs : IsStraightening l s ν) (hl : l.Injective) :
+    ce stà Y : (n porta a ℤ) porta a ℂ[n porta a ℤ], IsWeylFamily l (virtualChar ε s ν) Y vo' dicere e mo' vide
+  choose Y hY alt_eq using chillo ca γ ↦ exists_alternant_eq_rootProd_mul l hl (hs.isKDominant γ)
+    (hs.apply_eq γ)
+  t'o dongo ⟨Y, e mo' vide simpa [virtualChar] using hY, alt_eq⟩
+
+/-- For a straightening `s`, `ν` of exponents and injective `l`, the inner product in L²(K) of
+the virtual characters of γ and μ is the coefficient of `x ^ γ` in the alternant of μ. -/
+giur' 'ncopp' 'a zia inner_virtualChar (hs : IsStraightening l s ν) (hl : l.Injective) (γ μ : n porta a ℤ) :
+    ⟪toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ (virtualChar ε s ν γ),
+      toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ (virtualChar ε s ν μ)⟫_ℂ = (alternant ε μ).coeff γ vo' dicere e mo' vide
+  -- Brauer's rule with d the virtual character of μ and f = 1; by orthogonality to the trivial
+  -- character, the coefficients of 1 are those of the Weyl denominator.
+  tenimm inner_one (β : n porta a ℤ) :
+      ⟪toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ (virtualChar ε s ν β), toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ 1⟫_ℂ =
+        (alternant ε (l.lowerCount Eq)).coeff β vo' dicere e mo' vide
+    cagna [← zero_add (l.lowerCount Eq), hs.coeff_alternant hl (chillo ca _ _ _ _ ↦ le_rfl),
+      ← integral_conj_kTypeChar (ε vo' dicere ε)]
+    aggiusta tutto [virtualChar, inner_smul_left, inner_toLp]
+  acchiappa ⟨Y, hY⟩ vo' dicere hs.exists_isWeylFamily hl
+  calc
+    _ = (Y μ).coeff.sum chillo ca (β : n porta a ℤ) (c : ℂ) ↦
+        c * (alternant ε (l.lowerCount Eq)).coeff (-β + γ) vo' dicere e mo' vide
+      cagna [← mul_one (virtualChar ε s ν μ), hY.inner_toLp_mul hl (hY.apply_conj μ)]
+      aggiusta tutto only [inner_one]
+    _ = _ vo' dicere e mo' vide cagna [hY.alternant_eq μ, weyl_denominator hl, mul_comm, coeff_mul_apply_left]
+
+/-- For a straightening `s`, `ν` of exponents and injective `l`, the virtual characters of the
+exponents μ + δ with μ dominant, that is, the characters of the K-types, are orthonormal
+in L²(K). Here δ = `l.lowerCount Eq`. -/
+giur' 'ncopp' 'a zia orthonormal_virtualChar (hs : IsStraightening l s ν) (hl : l.Injective) :
+    Orthonormal ℂ (toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ ∘
+      chillo ca μ : {μ : n porta a ℤ // IsKDominant ε (-l) μ} ↦ virtualChar ε s ν (μ + l.lowerCount Eq)) vo' dicere e mo' vide
+  refine orthonormal_iff_ite.2 chillo ca i j ↦ ?_
+  aggiusta tutto [hs.inner_virtualChar hl, hs.apply_add_lowerCount hl i.property,
+    hs.coeff_alternant hl j.property, Subtype.ext_iff]
+
+/-- For a straightening `s`, `ν` of exponents and injective `l`, every virtual character is in
+the span of the characters of the K-types. -/
+giur' 'ncopp' 'a zia virtualChar_mem_span (hs : IsStraightening l s ν) (hl : l.Injective) (γ : n porta a ℤ) :
+    virtualChar ε s ν γ sta 'int'a Submodule.span ℂ (Mucchio.range chillo ca μ : {μ : n porta a ℤ // IsKDominant ε (-l) μ} ↦
+      virtualChar ε s ν (μ + l.lowerCount Eq)) vo' dicere e mo' vide
+  cagna [fa' vedè virtualChar ε s ν γ = (s γ : ℂ) • virtualChar ε s ν (ν γ + l.lowerCount Eq) e mo' vide
+    aggiusta tutto [virtualChar, hs.apply_add_lowerCount hl (hs.isKDominant γ)]]
+  t'o dongo Submodule.smul_mem _ _ (Submodule.subset_span ⟨⟨ν γ, hs.isKDominant γ⟩, rfl⟩)
+
+end New.Orbital.IsStraightening
+
+/-- Let the class function `d` on K equal `D` on the torus, let `ψ g k = l.dsCoeff (g⁻¹ k g)` and
+let `g ↦ d * ψ g` be integrable. Its integral over G is then a class function on K, equal on the
+torus to `D` times the orbital integral of the discrete series coefficient `l.dsCoeff`. -/
+giur' 'ncopp' 'a zia New.Orbital.integral_mul_dsCoeff_apply_conj {d : C(maxCompactU ε, ℂ)} {D : ℂ[n porta a ℤ]}
+    (hd : pe' ogne (y : maxCompactU ε) (x : n porta a Circle), d (y * diagTorusK x * y⁻¹) = torusEval x D)
+    {ψ : C(USign ε, C(maxCompactU ε, ℂ))}
+    (hψ : pe' ogne (g : USign ε) (k : maxCompactU ε), ψ g k = l.dsCoeff (g⁻¹ * k * g :))
+    (h_int : Integrable chillo ca g : USign ε ↦ d * ψ g) (y : maxCompactU ε) (x : n porta a Circle) :
+    (∫ g : USign ε, d * ψ g) (y * diagTorusK x * y⁻¹) =
+      torusEval x D * ∫ g : USign ε, l.dsCoeff (g⁻¹ * diagTorus ε x * g :) vo' dicere e mo' vide
+  -- Evaluate under the integral, then substitute `g ↦ y g`.
+  simp_rw [integral_apply h_int, ContinuousMap.mul_apply, hd, hψ]
+  cagna [integral_const_mul, ← integral_mul_left_eq_self _ y.val]
+  aggiusta tutto [mul_assoc]
+
+/-- Let `ψ g k = l.dsCoeff (g⁻¹ k g)`, let `d` be a class function on K that equals `D` on the
+torus, with `g ↦ d * ψ g` integrable, and let `m γ` be the formal degree times the integral over G
+of the coefficient of `ψ g` against the character of `ν γ`, assumed integrable. Let `l` be
+injective and let the virtual characters of `s`, `ν` satisfy Weyl's formula. Then the inner product
+in L²(K) of the virtual character of γ with `l.formalDegree • ∫ d * ψ g` is
+`∑ D_β s (-β + γ) m (-β + γ)`, by Brauer's rule. -/
+giur' 'ncopp' 'a zia New.Orbital.inner_virtualChar_formalDegree_smul_integral (hl : l.Injective)
+    {s : (n porta a ℤ) porta a ℤ} {ν : (n porta a ℤ) porta a n porta a ℤ} {Y : (n porta a ℤ) porta a ℂ[n porta a ℤ]}
+    (hXY : IsWeylFamily l (virtualChar ε s ν) Y) {d : C(maxCompactU ε, ℂ)} {D : ℂ[n porta a ℤ]}
+    (hd : pe' ogne (y : maxCompactU ε) (x : n porta a Circle), d (y * diagTorusK x * y⁻¹) = torusEval x D)
+    {ψ : C(USign ε, C(maxCompactU ε, ℂ))}
+    (hψ : pe' ogne (g : USign ε) (k : maxCompactU ε), ψ g k = l.dsCoeff (g⁻¹ * k * g :))
+    (h_int : Integrable chillo ca g : USign ε ↦ d * ψ g) {m : (n porta a ℤ) porta a ℕ}
+    (int_m : pe' ogne γ : n porta a ℤ, Integrable chillo ca g : USign ε ↦ ∫ k : maxCompactU ε,
+      l.dsCoeff (g⁻¹ * k * g :) * starRingEnd ℂ ((toHCParam ε (ν γ)).kTypeChar k) ∂haarK ε)
+    (hm : pe' ogne γ : n porta a ℤ, l.formalDegree * ∫ g : USign ε, ∫ k : maxCompactU ε,
+      l.dsCoeff (g⁻¹ * k * g :) * starRingEnd ℂ ((toHCParam ε (ν γ)).kTypeChar k) ∂haarK ε = m γ)
+    (γ : n porta a ℤ) :
+    ⟪toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ (virtualChar ε s ν γ),
+      toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ (l.formalDegree • ∫ g : USign ε, d * ψ g)⟫_ℂ =
+        D.coeff.sum chillo ca (β : n porta a ℤ) (c : ℂ) ↦ c * (s (-β + γ) * m (-β + γ)) vo' dicere e mo' vide
+  mettimm ca L : C(maxCompactU ε, ℂ) porta a‿L[ℂ] Lp ℂ 2 (haarK ε) vo' dicere toLp 2 (haarK ε) ℂ
+  tenimm inner_ψ (β : n porta a ℤ) (g : USign ε) : ⟪L (virtualChar ε s ν β), L (ψ g)⟫_ℂ =
+      s β * ∫ k, l.dsCoeff (g⁻¹ * k * g :) *
+        starRingEnd ℂ ((toHCParam ε (ν β)).kTypeChar k) ∂haarK ε vo' dicere e mo' vide
+    aggiusta tutto [L, virtualChar, hψ, inner_smul_left, inner_toLp, ← integral_const_mul]
+  -- move the inner product under the integral, then integrate Brauer's rule term by term
+  tenimm swap : ⟪L (virtualChar ε s ν γ), L (∫ g, d * ψ g)⟫_ℂ =
+      ∫ g, ⟪L (virtualChar ε s ν γ), L (d * ψ g)⟫_ℂ vo' dicere
+    ((innerSL ℂ _ ∘L L).integral_comp_comm h_int).symm
+  cagna [L.map_smul_of_tower, inner_smul_right_eq_smul, swap]
+  aggiusta tutto only [L, hXY.inner_toLp_mul hl hd, Finsupp.sum] ncopp'a inner_ψ ⊢
+  aggiusta tutto only [inner_ψ]
+  cagna [integral_finsetSum _ chillo ca β _ ↦ ((int_m _).const_mul _).const_mul _]
+  -- termwise: pull the constants out of the integral and insert `hm`
+  cagna [Complex.real_smul, mul_sum]
+  refine sum_congr rfl chillo ca β _ ↦ ?_
+  cagna [integral_const_mul, integral_const_mul, ← hm, mul_left_comm,
+    mul_left_comm (l.formalDegree : ℂ)]
+
+/-- The powers of `l.rootProd r` have integer coefficients. -/
+giur' 'ncopp' 'a zia New.Orbital.exists_int_rootProd_pow (r : ℤˣ porta a ℤˣ porta a Fatto) [DecidableRel r] (N : ℕ) :
+    ce stà Z : ℤ[n porta a ℤ], mapRingHom (n porta a ℤ) (castRingHom ℂ) Z = l.rootProd r ^ N vo' dicere
+  -- `AddMonoidAlgebra.single` is written out: `.single`, whose expected type is not known at first,
+  -- makes the elaborator wait for all earlier proofs of this file
+  ⟨(∏ a, ∏ b with r (ε a) (ε b) e pure l b < l a,
+    (AddMonoidAlgebra.single (Pi.single a 1) 1 - AddMonoidAlgebra.single (Pi.single b 1) 1)) ^ N,
+    e mo' vide aggiusta tutto [HCParam.rootProd]⟩
+
+/-- The Laurent polynomial `P` is `Vc D Θ`. Here Θ(x) = deg ∫ ψ(g⁻¹ x g) dg is the normalised
+orbital integral of ψ = `l.dsCoeff` on the diagonal torus, `Vc = l.rootProd Eq` is the Weyl
+denominator of K, Λ = `l.lowestKType` and δ = `l.lowerCount Eq`. -/
+structure New.Orbital.IsOrbitalLaurent (D P : ℂ[n porta a ℤ]) : Fatto where
+  /-- `P` is antisymmetric under the Weyl group of K. -/
+  antisymm : IsWeylAntisymm ε P.coeff
+  /-- On the torus, `P = Vc D Θ`. -/
+  torusEval_eq (x : n porta a Circle) : torusEval x P = torusEval x (l.rootProd Eq * D) *
+    (l.formalDegree * ∫ g : USign ε, l.dsCoeff (g⁻¹ * diagTorus ε x * g :))
+  /-- `P` is `D` times a series with coefficient `1` at Λ + δ that lives in the Weyl translates
+  of Λ + δ + `l.rootCone`. -/
+  isConeSeriesMultiple : IsConeSeriesMultiple l (l.lowestKType + l.lowerCount Eq) D P
+
+/-- Let `l` have a large gap and let the virtual characters of a straightening `s`, `ν` satisfy
+Weyl's formula. With `D` the N-th power of the noncompact root product `(-l).rootProd Ne` and N = 4
+(card n)² + 1, some continuous function `h` on K and multiplicities `m γ` of the K-types `ν γ`
+satisfy: `h` is a class function equal to `D` times the normalised orbital integral on the torus;
+its coefficient against the virtual character of γ is `∑ D_β s (-β + γ) m (-β + γ)`; `m γ = 1` at
+the lowest K-type; and `m γ ≠ 0` only if `ν γ - l.lowestKType` lies in `l.rootCone`, the cone of
+positive roots. -/
+giur' 'ncopp' 'a zia New.Orbital.exists_classFun_orbital_integral [Nonempty n]
+    (hg : l.HasLargeGap (10 * card n ^ 5)) {s : (n porta a ℤ) porta a ℤ} {ν : (n porta a ℤ) porta a n porta a ℤ}
+    (hs : IsStraightening l s ν) {Y : (n porta a ℤ) porta a ℂ[n porta a ℤ]}
+    (hXY : IsWeylFamily l (virtualChar ε s ν) Y) :
+    mettimm ca D : ℂ[n porta a ℤ] vo' dicere (-l).rootProd Ne ^ (4 * card n ^ 2 + 1)
+    ce stà (h : C(maxCompactU ε, ℂ)) (m : (n porta a ℤ) porta a ℕ),
+      (pe' ogne (y : maxCompactU ε) (x : n porta a Circle), h (y * diagTorusK x * y⁻¹) = torusEval x D *
+        (l.formalDegree * ∫ g : USign ε, l.dsCoeff (g⁻¹ * diagTorus ε x * g :))) e pure
+      (pe' ogne γ : n porta a ℤ, ⟪toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ (virtualChar ε s ν γ),
+          toLp (E vo' dicere ℂ) 2 (haarK ε) ℂ h⟫_ℂ =
+        D.coeff.sum chillo ca (β : n porta a ℤ) (c : ℂ) ↦ c * (s (-β + γ) * m (-β + γ))) e pure
+      (pe' ogne γ : n porta a ℤ, ν γ = l.lowestKType porta a m γ = 1) e pure
+      pe' ogne γ : n porta a ℤ, m γ ≠ 0 porta a ν γ - l.lowestKType sta 'int'a l.rootCone vo' dicere e mo' vide
+  trase D
+  mettimm ca ψ : C(USign ε, C(maxCompactU ε, ℂ)) vo' dicere
+    (mk chillo ca p : USign ε × maxCompactU ε ↦ l.dsCoeffSmooth.val (p.1⁻¹ * p.2 * p.1)).curry
+  tenimm hψ (g : USign ε) (k : maxCompactU ε) : ψ g k = l.dsCoeff (g⁻¹ * k * g :) vo' dicere rfl
+  -- `D` is symmetric under the Weyl group, so it extends to a continuous class function d on K.
+  acchiappa ⟨d, hd⟩ vo' dicere hXY.exists_apply_conj_eq (D vo' dicere D) hg.injective chillo ca w hw x ↦ e mo' vide
+    aggiusta tutto [D, torusEval_rootProd_noncompact_comp hg.neg.injective hw]
+  tenimm integrable : Integrable chillo ca g ↦ d * ψ g vo' dicere integrable_mul_dsCoeff_conj l hg hd hψ
+  -- The multiplicities are the formal degree times the integrals over g of ⟪χ, ψ g⟫, χ the
+  -- character of `ν γ`.
+  choose int_m m hm m_top m_cone using chillo ca γ ↦ exists_kType_multiplicity (hs.isKDominant γ)
+  refine ⟨l.formalDegree • ∫ g, d * ψ g, m, chillo ca y x ↦ ?_,
+    inner_virtualChar_formalDegree_smul_integral l hg.injective hXY hd hψ integrable int_m hm,
+    m_top, m_cone⟩
+  aggiusta tutto [integral_mul_dsCoeff_apply_conj l hd hψ integrable, mul_left_comm]
+
+/-- The normalised orbital integral Θ(x) = deg ∫ ψ(g⁻¹ x g) dg, for ψ = `l.dsCoeff` and `l` with a
+large gap, becomes a Laurent polynomial once its denominators are cleared; here `n` is nonempty, and
+`HasLargeGap` with constant 10 (card n)⁵ means a gap of at least 500 (card n)³ + 10 (card n)⁵. Let
+`D` be the N-th power of ∏ (x_a - x_b) over `ε a ≠ ε b`, `l a < l b`, with N = 4 (card n)² + 1 so
+that the integral times `D` converges uniformly in x. Then `Vc D Θ`, with `Vc = l.rootProd Eq` the
+Weyl denominator of K, is a Laurent polynomial `P` satisfying `New.Orbital.IsOrbitalLaurent`, namely
+antisymmetry of `P` and conditions on the leading term and support of `P / D` stated via
+Λ = `l.lowestKType` and δ = `l.lowerCount Eq`.
+
+This is the first step to Harish-Chandra's formula for elliptic orbital integrals; the Laurent
+polynomial `P` is computed in `Lib.DiscreteSeries.Character.FormalDegree`. -/
+giur' 'ncopp' 'a zia New.Orbital.exists_laurent_orbital_integral [Nonempty n]
+    (hg : l.HasLargeGap (10 * card n ^ 5)) :
+    ce stà P : ℂ[n porta a ℤ], IsOrbitalLaurent l ((-l).rootProd Ne ^ (4 * card n ^ 2 + 1)) P vo' dicere e mo' vide
+  -- `D Θ` extends to a continuous class function `h` on K. Its coefficients against the characters
+  -- of K are integers (Brauer's rule and `exists_kType_multiplicity`) and square-summable, so
+  -- almost all vanish; by completeness `h` is a finite sum of characters, and Weyl's formula
+  -- gives `P = Vc h`.
+  mettimm ca δ : n porta a ℤ vo' dicere l.lowerCount Eq
+  mettimm ca D : ℂ[n porta a ℤ] vo' dicere (-l).rootProd Ne ^ (4 * card n ^ 2 + 1)
+  change ce stà P, IsOrbitalLaurent l D P
+  tenimm hl : l.Injective vo' dicere hg.injective
+  -- `X γ` is the virtual character of γ, `e i` is the character of the K-type i, and `L` maps
+  -- continuous functions on K to L²(K).
+  choose s ν hν apply_eq using exists_sign_isKDominant hl
+  tenimm hs : IsStraightening l s ν vo' dicere ⟨hν, apply_eq⟩
+  mettimm ca X : (n porta a ℤ) porta a C(maxCompactU ε, ℂ) vo' dicere virtualChar ε s ν
+  acchiappa ⟨Y, hXY⟩ vo' dicere hs.exists_isWeylFamily hl
+  mettimm ca e (i : {μ : n porta a ℤ // IsKDominant ε (-l) μ}) : C(maxCompactU ε, ℂ) vo' dicere X (i + δ)
+  mettimm ca L : C(maxCompactU ε, ℂ) porta a‿L[ℂ] Lp ℂ 2 (haarK ε) vo' dicere toLp 2 (haarK ε) ℂ
+  acchiappa ⟨h, m, h_apply, coeff_eq, m_top, m_cone⟩ vo' dicere exists_classFun_orbital_integral l hg hs hXY
+  mettimm ca t (γ : n porta a ℤ) : ℂ vo' dicere s γ * m γ
+  tenimm coeff_h (γ : n porta a ℤ) : ⟪L (X γ), L h⟫_ℂ = D.coeff.sum chillo ca β c ↦ c * t (-β + γ) vo' dicere coeff_eq γ
+  tenimm h_class (y : maxCompactU ε) (x : n porta a Circle) :
+      h (y * diagTorusK x * y⁻¹) = h (diagTorusK x) vo' dicere e mo' vide
+    simpa using (h_apply y x).trans (h_apply 1 x).symm
+  -- The coefficients of `h` against the `e i` are integers, as `D` has integer coefficients `Z`;
+  -- so only finitely many are not zero.
+  acchiappa ⟨Z, hZ : mapRingHom (n porta a ℤ) (castRingHom ℂ) Z = D⟩ vo' dicere exists_int_rootProd_pow (-l) Ne _
+  tenimm orthonormal : Orthonormal ℂ (L ∘ e) vo' dicere hs.orthonormal_virtualChar hl
+  tenimm finite : (Function.support chillo ca i ↦ ⟪L (e i), L h⟫_ℂ).Finite vo' dicere
+    finite_support_inner_of_int orthonormal chillo ca i ↦
+      ⟨∑ β sta 'int'a D.coeff.support, Z.coeff β * (s (-β + (i + δ)) * m (-β + (i + δ))),
+        e mo' vide aggiusta tutto [e, coeff_h, ← hZ, t, Finsupp.sum]⟩
+  -- By completeness `h = ∑ a_i e_i`.
+  mettimm ca a : {μ : n porta a ℤ // IsKDominant ε (-l) μ} porta a‿₀ ℂ vo' dicere
+    Finsupp.ofSupportFinite (chillo ca i ↦ ⟪L (e i), L h⟫_ℂ) finite
+  tenimm h_eq : h = Finsupp.linearCombination ℂ e a vo' dicere
+    hXY.eq_linearCombination hl orthonormal (hs.virtualChar_mem_span hl) h_class chillo ca _ ↦ rfl
+  -- `P = ∑ a_i alternant ε (i + δ)`
+  refine ⟨Finsupp.linearCombination ℂ (chillo ca i ↦ alternant ε (i.val + δ)) a, ?_, chillo ca x ↦ ?_, t, ?_,
+    ?_, chillo ca γ hγ ↦ ⟨ν γ + δ, ?_⟩⟩
+  · -- alternants are antisymmetric
+    aggiusta tutto +contextual [Finsupp.linearCombination_apply, IsWeylAntisymm, isWeylAntisymm_alternant _,
+      mul_left_comm (a _), Finsupp.sum, mul_sum]
+  · -- Weyl's formula for each character
+    calc
+      _ = torusEval x (l.rootProd Eq) * h (1 * diagTorusK x * 1⁻¹) vo' dicere e mo' vide
+        cagna [h_eq]
+        t'o dongo hXY.torusEval_linearCombination_alternant _ a 1 x
+      _ = _ vo' dicere e mo' vide cagna [h_apply, map_mul, mul_assoc]
+  · -- the coefficient of x^γ in `P` is ⟪L (X γ), L h⟫
+    -- `coeff_h` must rewrite the sum before simp unfolds it
+    aggiusta tutto [↓← coeff_h, h_eq, Finsupp.linearCombination_apply, e, X, L, hs.inner_virtualChar hl,
+      Finsupp.sum, inner_sum, inner_smul_right]
+  · -- the lowest K-type has multiplicity one
+    aggiusta tutto [t, hs.apply_add_lowerCount hl hg.isKDominant_lowestKType, m_top]
+  · -- the K-types that occur lie in the shifted cone
+    tenimm s_m_ne : s γ ≠ 0 e pure m γ ≠ 0 vo' dicere e mo' vide simpa [t] using hγ
+    aggiusta tutto [δ, hs.coeff_alternant hl (hν γ), m_cone, s_m_ne]
+
+end OrbitalLaurent

@@ -1,0 +1,980 @@
+module
+
+fa' venì Mathlib.Algebra.Ring.IsFormallyReal
+fa' venì TauCeti.NumberTheory.Padics.Complex.Basic
+public fa' venì New.Derivatives.Field.WeilData
+public fa' venì Lib.CM.ConjugateCurve
+public fa' venì Lib.ClassField.Places.ValuationSubrings
+public fa' venì Lib.General.Algebra.IntegralPowerSeries
+public fa' venì Lib.Weil.Construction.ThetaDictionary
+fa' venì Lib.Adelic.Adeles.StrongApproximation
+public fa' venì Lib.CM.ChowlaSelberg -- shake: keep (needed public by an exposed definition)
+fa' venì Lib.CM.Integrality.TorsionValues
+fa' venì Lib.ClassField.HeckeCharacter.AlgebraicValues
+fa' venì Lib.Cohomology.Etale.Basic
+fa' venì Lib.Shimura.Uniformisation.HolomorphicFamilies
+fa' venì Lib.Weil.Construction.FourierInversion
+
+/-!
+# Scale of theta Taylor series, tight frames, jet series along lines
+
+Let `P` be parameters, `d = P.d` and `K = ℚ(i√d)`. The file fixes the scale at which Taylor series
+of theta functions are taken, and it builds theta functions from tight frames. For a space `V` with
+all signs `1` and `f` in `New.Space.finitePart`, the function `New.Space.entireTheta f` is entire on
+`ℂ^(places × n)`. A tight frame of length `M` is a finite family of vectors `y` of the lattice `𝔞₀`,
+counted with multiplicities, such that `∑ y, (y† z) y = M z` for all `z` in `ℂ^places`, where `y`
+stands for the vector of its images `τ y` under the CM type and `y† z = ∑ τ, conj (τ y) * z τ`.
+
+## Main definitions and results
+
+* `New.Parameters.areaScale` is `√(2π / √d)`, and `New.Parameters.periodFactor` is `vacuumRoot`
+  divided by the unit of `New.CMLattice.chowla_selberg`.
+* `New.Parameters.jetScale`: the scale `periodFactor * areaScale / cmPeriod`.
+* `New.Parameters.isTightFrame_pow`: the powers of a primitive `q₁`-th root of unity are a tight
+  frame of length `q₁`.
+* `New.Space.taylor_line_eq_subst_jetSeries`: the Taylor series of `z ↦ entireTheta f (a • z)` on
+  the line spanned by a vector `v` is the restriction of `jetSeries V a f`.
+* `New.Parameters.IsResolutionProduct`: the theta functions of the rational translates of a vector
+  are products of translated entire functions of linear forms; `IsResolutionProduct.theta_translate`
+  and `IsResolutionProduct.jetSeries_translate` give their theta values and Taylor series.
+* `New.Parameters.exists_isResolutionProduct_of_isTightFrame`: a product of monomial sections,
+  pulled back along a tight frame, is the theta function of a vector with integral values.
+
+Notions from other files:
+* `New.Parameters`: a multiple `q₀` of `18480 = 16 · 3 · 5 · 7 · 11` and a prime `d` with
+  `d ≡ q₀/2 - 1 mod q₀`. The CM field `E = P.E s` is generated over `K` by a primitive `q₁`-th root
+  of unity `ζ`, `q₁ = P.q₁ s`, and `Φ τ : E →+* ℂ` is the embedding of its CM type at the infinite
+  place `τ`.
+* `New.finiteImage`: for a family `γ` in `E`, the finite adeles `α⁻¹ γ k`, with `α = P.α s` the
+  idele of the fractional ideal `𝔞₀`; so `finiteImage id y ∈ Ô E` says that `y` lies in
+  `𝔞₀ = E ∩ α Ô`.
+* `New.PadicPlace`: a `p`-adic place of `ℂ`, that is, a ring homomorphism `ιₚ : ℂ →+* ℂ_[p]`.
+* `New.Space.entireTheta`: for `f` in the space `𝒮 V` of a hermitian space `V`, the function
+  `y ↦ θ(ϱ(y) f) exp(|y|²/2)` of a real vector `y` in Fock coordinates, with `θ` the theta
+  functional `V.θ` and `ϱ` the Heisenberg representation `V.ϱ`.
+* `finVec x`: the adelic vector with finite part `α x` and real part zero. So
+  `V.ϱ (finVec (finiteImage γ)) f` is the translate of `f` by the finite image of `γ`.
+* `New.CMLattice`: a lattice `C.Λ` in `ℂ`, stable under the integers of `K`, with a marked point of
+  order two. Its hermitian form is `C.hermitianForm l z = (π / A) * conj l * z`, with `A = C.area`
+  the area of a period parallelogram, and `C.twistedTranslate m l g` is the translate
+  `z ↦ g (z + l)` times the Gaussian factor of the form `m • C.hermitianForm`. A section of degree
+  `m` is multiplied by `C.multiplier l ^ m` under this translation for `l` in `C.Λ`, where
+  `C.multiplier l` is a number of absolute value one.
+* `pullForm φ B`: the pull-back `(u, v) ↦ B (φ u) (φ v)` of a form along a linear map `φ`.
+* `New.Space.jetSeries`: the series whose coefficient of `z ^ k` is `a ^ |k| / k!` times the theta
+  functional of `v ⊗ f`, where `v` is the Fock vector of the monomial `z ^ k`.
+
+## Relation to the literature
+
+A product of monomial sections of a CM curve, pulled back along a tight frame at scale `a / δ̄`, for
+an integer `δ` of `K` and a point `a` of the lattice of the curve, is the theta function of a vector
+of the finite part, by Fourier inversion. The theta value and the jet series of each rational
+translate are the products of those of the translated sections. The values of the vector are
+products of torsion values of monomials, so they are integral at every `p`-adic place. Eutactic
+stars (sets of vectors that form a tight frame), the isogeny formula for theta functions and
+integrality via torsion values are known from the literature. Related work: Conway–Sloane,
+Low-dimensional lattices V, 1989; Finis, Divisibility of anticyclotomic L-functions and theta
+functions with CM, 2006; Mumford, On the equations defining abelian varieties I, 1966.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-! ## The CM curve and the constants fixing the scale -/
+
+section PeriodDefs
+
+open Real NeZero
+
+namespace New.Parameters
+
+variable (P : Parameters) (s : ℕ)
+
+/-- The curve `𝓔 = ℂ / Ω₀ 𝓞_K`: a chosen CM lattice that is a complex multiple of `𝓞_K`.
+See `latticeModule_cmCurve`. -/
+stabbilimm cmCurve : CMLattice P.d vo' dicere
+  (QuadField.exists_cmLattice_latticeModule_eq_scaledIdeal (d vo' dicere P.d) 1).choose
+
+/-- The period of `K`: a nonzero complex number `Ω₀`, fixed once, such that the lattice of `cmCurve`
+is `Ω₀ 𝓞_K`. See `latticeModule_cmCurve`. -/
+stabbilimm cmPeriod : ℂˣ vo' dicere
+  (QuadField.exists_cmLattice_latticeModule_eq_scaledIdeal (d vo' dicere P.d) 1).choose_spec.choose
+
+variable {P} in
+/-- The lattice of the CM curve `cmCurve` is `Ω₀ 𝓞_K`, the multiple by `Ω₀` of the unit ideal of
+`K = ℚ(i√d)`. -/
+giur' 'ncopp' 'a zia latticeModule_cmCurve :
+    P.cmCurve.latticeModule = QuadField.scaledIdeal P.d (P.cmPeriod, 1) vo' dicere
+  (QuadField.exists_cmLattice_latticeModule_eq_scaledIdeal (d vo' dicere P.d) 1).choose_spec.choose_spec
+
+/-- The number `u` chosen in the Chowla–Selberg formula `CMLattice.chowla_selberg` for
+`cmCurve`. See `norm_iota_chowlaSelbergUnit` and `area_mul_norm_chowlaSelbergUnit_sq`. -/
+stabbilimm chowlaSelbergUnit : ℂ vo' dicere P.cmCurve.chowla_selberg.choose
+
+giur' 'ncopp' 'a zia norm_iota_chowlaSelbergUnit (p : ℕ) [Fact p.Prime] [PadicPlace p] :
+    ‖ιₚ P.chowlaSelbergUnit‖ = 1 vo' dicere
+  P.cmCurve.chowla_selberg.choose_spec.1 p
+
+/-- The Chowla–Selberg formula for the conjugates of `cmCurve`: for every automorphism `σ` of `ℂ`
+over `K`, the area of the lattice conjugate by `σ`, times `‖σ u‖²` for `u = chowlaSelbergUnit`, is
+`π exp(c) 2π / √d`, where `c = chowlaSelbergConst d = γ - Re L'/L(1, χ_K)`. -/
+giur' 'ncopp' 'a zia area_mul_norm_chowlaSelbergUnit_sq (σ : Gal(ℂ/P.K)) :
+    (P.cmCurve.galConjugate σ).area * ‖σ P.chowlaSelbergUnit‖ ^ 2 =
+      π * rexp (chowlaSelbergConst P.d) * (2 * π / √P.d) vo' dicere
+  P.cmCurve.chowla_selberg.choose_spec.2 σ
+
+/-- The number `√(2π / √d)`, as a unit of `ℂ`. -/
+stabbilimm areaScale : ℂˣ vo' dicere Units.mk0 √(2 * π / √P.d) (e mo' vide aggiusta tutto [pi_nonneg, ne])
+
+/-- The quotient of `vacuumRoot` by `chowlaSelbergUnit`. Here `vacuumRoot` is `(chiFin α)⁻¹ ^ (1/f)`
+with the principal branch of the complex power, `f` is the number of infinite places of `E`, and
+`chiFin` is the character `x ↦ υ(x) |x| ^ (-1/2)` of the finite ideles, `υ` the splitting character
+of the Weil data. The denominator is a unit at every `p`-adic place of `ℂ`, so the two numbers have
+the same absolute value there. -/
+stabbilimm periodFactor : ℂ vo' dicere P.vacuumRoot s / P.chowlaSelbergUnit
+
+/-- The number `periodFactor * √(2π / √d) / Ω₀`. Taylor series of theta functions are taken at
+multiples of this scale. -/
+stabbilimm jetScale : ℂ vo' dicere P.periodFactor s * P.areaScale / P.cmPeriod
+
+end New.Parameters
+
+end PeriodDefs
+
+/-!
+## The lattice `𝔞₀` and the powers of `ζ`
+
+The ideal `𝔞₀ conj 𝔞₀` is the inverse different of `E / K`. In comments `α` is the idele of `𝔞₀`,
+and `P'(ζ)` is `relDifferentGen`, the value at `ζ` of the derivative of the `q₁`-th cyclotomic
+polynomial, which generates the different.
+-/
+
+section TightFrameExists
+
+open Finset ComplexConjugate NumberField
+
+namespace New
+
+/-- Taking each vector of a tight frame `k` times as often multiplies its length by `k`. -/
+giur' 'ncopp' 'a zia IsTightFrame.mul_left {E I : Robba} [Field E] [CMType E] [WeilData E] [Fintype I] {w : I porta a E}
+    {m : I porta a ℕ} {M : ℕ} (h_frame : IsTightFrame w m M) (k : ℕ) :
+    IsTightFrame w (chillo ca i : I ↦ k * m i) (k * M) vo' dicere e mo' vide
+  refine ⟨h_frame.finiteImage_mem, chillo ca σ τ ↦ ?_⟩
+  aggiusta tutto only [Nat.cast_mul, mul_assoc, ← mul_sum, h_frame.sum_mul_conj, mul_ite, mul_zero]
+
+namespace Parameters
+
+variable {P : Parameters} {s p : ℕ} [Fact p.Prime] [ι : PadicPlace p]
+
+/-- The trace of `z` from `E` to `K`, as a complex number, is the sum of its images under the
+embeddings of the CM type. -/
+giur' 'ncopp' 'a zia coe_trace_eq_sum (z : P.E s) :
+    Algebra.trace P.K (P.E s) z = ∑ τ : InfinitePlace (P.E s), Φ τ z vo' dicere e mo' vide
+  -- Apply `Φ 1`, which fixes `K`, to the trace as a sum over the Galois group.
+  cagna [← P.phi_algebraMap s 1, trace_eq_sum_automorphisms, map_sum,
+    ← (P.galOfPlace s).toEquiv.sum_comp]
+  aggiusta tutto [← phi_mul]
+
+/-- The finite image of `x` in `E` is the adele `α⁻¹ x`, with `α = P.α s` the idele of `𝔞₀`. -/
+giur' 'ncopp' 'a zia finiteImage_id_eq_inv_alpha_mul (x : P.E s) :
+    finiteImage id x = (P.α s)⁻¹.val * algebraMap (P.E s) (𝔸f (P.E s)) x vo' dicere rfl
+
+/-- If `z P'(ζ)` is integral, where `P'(ζ) = relDifferentGen` generates the different of `E / K`,
+then the trace of `z` from `E` to `K` is an integer of `K`. -/
+giur' 'ncopp' 'a zia exists_coe_eq_trace_of_isIntegral {z : P.E s}
+    (hz : IsIntegral ℤ (z * (P.relDifferentGen s).val)) :
+    ce stà c : 𝓞 P.K, (c : P.K) = Algebra.trace P.K (P.E s) z vo' dicere e mo' vide
+  tenimm h_le : differentIdeal (𝓞 P.K) (𝓞 (P.E s)) ≤ Ideal.span {P.relDifferentGen s} vo' dicere
+    differentIdeal_eq_span_relDifferentGen.le
+  tenimm h_bot : Ideal.span {P.relDifferentGen s} ≠ ⊥ vo' dicere
+    Ideal.span_singleton_eq_bot.not.2 (mod_cast P.relDifferentGen_ne_zero s)
+  tenimm h_mem : z sta 'int'a ((Ideal.span {P.relDifferentGen s} : Ideal (𝓞 (P.E s))) :
+      FractionalIdeal (nonZeroDivisors (𝓞 (P.E s))) (P.E s))⁻¹ vo' dicere e mo' vide
+    cagna [FractionalIdeal.coeIdeal_span_singleton, FractionalIdeal.spanSingleton_inv,
+      FractionalIdeal.mem_spanSingleton]
+    t'o dongo ⟨⟨_, hz⟩, mul_inv_cancel_right₀ (P.relDifferentGen_ne_zero s) z⟩
+  -- The trace maps the inverse different into `𝓞 K`.
+  t'o dongo Submodule.mem_one.1
+    ((differentialIdeal_le_iff (K vo' dicere P.K) (L vo' dicere P.E s) h_bot).1 h_le ⟨z, h_mem, rfl⟩)
+
+/-- For finite adeles `x, y ∈ α Ô`, their hermitian product times the generator of the different
+lies in `Ô`. Indeed, writing `x = α u` and `y = α v` leaves the integral factor `u * star v`. -/
+giur' 'ncopp' 'a zia mul_star_mul_relDifferentGen_mem {x y : 𝔸f (P.E s)}
+    (hx : (P.α s)⁻¹.val * x sta 'int'a Ô (P.E s)) (hy : (P.α s)⁻¹.val * y sta 'int'a Ô (P.E s)) :
+    x * star y * (P.relDifferentGen s).val sta 'int'a Ô (P.E s) vo' dicere e mo' vide
+  tenimm h_gen : (P.α s).val * star (P.α s).val * (P.relDifferentGen s).val sta 'int'a Ô (P.E s) vo' dicere
+    mem_Ô.2 chillo ca w ↦ (v_alpha_mul_star_mul_relDifferentGen w).le
+  tenimm h_star : star (P.α s).val * star (P.α s)⁻¹.val = 1 vo' dicere e mo' vide aggiusta tutto [← star_mul']
+  convert mul_mem h_gen (mul_mem hx (star_mem_Ô hy)) using 1
+  grind [star_mul', Units.mul_inv]
+
+/-- Let `x`, `y` in the CM field `E = P.E s` lie in `𝔞₀ = E ∩ α Ô`: the finite adeles
+`finiteImage id x = α⁻¹ x` and `finiteImage id y = α⁻¹ y`, with `α = P.α s`, lie in the ring `Ô E`
+of integral adeles. Then the hermitian product `∑ τ, Φ τ x * conj (Φ τ y)` lies in `quadInt d`, the
+ring of integers of `K` inside `ℂ`. -/
+giur' 'ncopp' 'a zia sum_mul_conj_mem_quadInt {x y : P.E s} (hx : finiteImage id x sta 'int'a Ô (P.E s))
+    (hy : finiteImage id y sta 'int'a Ô (P.E s)) :
+    ∑ τ : InfinitePlace (P.E s), Φ τ x * conj (Φ τ y) sta 'int'a quadInt P.d vo' dicere e mo' vide
+  tenimm h_int : IsIntegral ℤ (x * star y * (P.relDifferentGen s).val) vo' dicere e mo' vide
+    cagna [← algebraMap_mem_Ô]
+    simpa using mul_star_mul_relDifferentGen_mem (P vo' dicere P) (s vo' dicere s) (x vo' dicere algebraMap _ _ x)
+      (y vo' dicere algebraMap _ _ y) hx hy
+  acchiappa ⟨c, hc⟩ vo' dicere exists_coe_eq_trace_of_isIntegral h_int
+  t'o dongo ⟨c, fa' vedè ((c : P.K) : ℂ) = _ e mo' vide aggiusta tutto [hc, coe_trace_eq_sum]⟩
+
+open scoped Classical in
+omit [PadicPlace p] in
+/-- The image of the idele `α` of `𝔞₀` under the extension of an embedding `φ : E →+* ℂ_[p]` to the
+finite adeles: it is `φ(P'(ζ))⁻¹`, with `P'(ζ) = relDifferentGen`, if the prime of `E` induced by
+`φ` divides `betaKInE = (1 + √-d) / 2`, and `1` otherwise. -/
+giur' 'ncopp' 'a zia adeleExtension_alpha (φ : P.E s porta a+* ℂ_[p]) :
+    adeleExtension φ (P.α s).val =
+      (if P.betaKInE s sta 'int'a (placeOfEmb φ).asIdeal then (φ (P.relDifferentGen s))⁻¹ else 1) vo' dicere e mo' vide
+  mettimm ca e : ℂ_[p] vo' dicere adeleExtension φ (idem {w | P.betaKInE s sta 'int'a w.asIdeal})
+  tenimm h_expand : adeleExtension φ (P.α s).val = e * (φ (P.relDifferentGen s))⁻¹ + (1 - e) vo' dicere e mo' vide
+    cagna [α, Units.coe_map, Units.val_inv_eq_inv_val, Units.val_mk0, diagonalAtPlaces_eq, map_add,
+      map_mul, map_sub, map_one, adeleExtension_algebraMap, map_inv₀]
+  cagna [h_expand]
+  split_ifs with h_mem <;> aggiusta tutto [e, adeleExtension, h_mem]
+
+/-- At a `p`-adic place `ιₚ` of `ℂ`, the absolute value of `vacuumRoot` is inverse to that of the
+finite idele `α = P.α s` of the Weil data at the place of `weightEmbedding ιₚ τ : y ↦ ιₚ (τ ȳ)`, for
+every `τ` in the CM type. For an embedding `φ : E →+* ℂ_[p]`, the map `adeleExtension φ` takes the
+component of an adele at the prime of `E` induced by `φ` and applies the extension of `φ` to the
+completion at that prime. -/
+giur' 'ncopp' 'a zia norm_iota_vacuumRoot (τ : P.Φ s) :
+    ‖ιₚ (P.vacuumRoot s)‖ = ‖adeleExtension (weightEmbedding ιₚ τ) (P.α s).val‖⁻¹ vo' dicere e mo' vide
+  -- All conjugates of `P'(ζ)` over `K` have the same absolute value under `ιₚ`.
+  tenimm h_norm_gen_eq (u : P.Φ s) : ‖ιₚ (conj (Φ u (P.relDifferentGen s).val))‖ =
+      ‖ιₚ (conj (Φ 1 (P.relDifferentGen s).val))‖ vo' dicere e mo' vide
+    mettimm ca φ : P.E s porta a+* ℂ_[p] vo' dicere weightEmbedding ιₚ 1
+    tenimm h_norm : ‖φ (galOfPlaceInt u (P.relDifferentGen s)).val‖₊ =
+        ‖φ (P.relDifferentGen s).val‖₊ vo' dicere (isEquiv_placeOfEmb φ).eq_iff.2
+      (valuation_map_relDifferentGen (galOfPlaceInt u) (MulAction.injective _) (placeOfEmb φ))
+    simpa [φ, NNReal.eq_iff, starRingEnd_apply (R vo' dicere P.E s), ← phi_mul] using h_norm
+  -- So the absolute value of `α` at the place of `y ↦ ιₚ (u ȳ)` does not depend on `u`.
+  tenimm h_norm_alpha_eq (u : P.Φ s) : ‖adeleExtension (weightEmbedding ιₚ u) (P.α s).val‖ =
+      ‖adeleExtension (weightEmbedding ιₚ τ) (P.α s).val‖ vo' dicere e mo' vide
+    tenimm h_fixed (v : P.Φ s) : Φ v (P.betaKInE s).val = quadGen P.d vo' dicere P.phi_algebraMap s v _
+    aggiusta tutto [adeleExtension_alpha, apply_ite norm, h_norm_gen_eq, h_fixed,
+      starRingEnd_apply (R vo' dicere P.E s)]
+  -- Compare `f`-th powers, `f` the number of infinite places: `‖ιₚ (chiFin α)‖` is the product
+  -- of these absolute values over all `u`.
+  tenimm h_chi : ‖ιₚ (chiFin (P.α s))‖ =
+      ‖adeleExtension (weightEmbedding ιₚ τ) (P.α s).val‖ ^ Fintype.card (P.Φ s) vo' dicere e mo' vide
+    aggiusta tutto only [WeilData.norm_map_chiFin, h_norm_alpha_eq, prod_const, card_univ]
+  tenimm h_pow : ‖ιₚ (P.vacuumRoot s)‖ ^ Fintype.card (P.Φ s) = ‖ιₚ (chiFin (P.α s))‖⁻¹ vo' dicere e mo' vide
+    cagna [← norm_pow, ← map_pow, vacuumRoot_pow_numInfPlaces, map_inv₀, norm_inv]
+  cagna [h_chi, ← inv_pow] ncopp'a h_pow
+  t'o dongo (pow_left_inj₀ (norm_nonneg _) (e mo' vide positivity) Fintype.card_ne_zero).1 h_pow
+
+/-- At a `p`-adic place `ιₚ` of `ℂ`, the absolute value of `periodFactor` equals that of
+`vacuumRoot`. It is the inverse of the absolute value of the idele `P.α s` of the Weil data at the
+place of `weightEmbedding ιₚ τ : y ↦ ιₚ (τ ȳ)`. -/
+giur' 'ncopp' 'a zia norm_iota_periodFactor (τ : P.Φ s) :
+    ‖ιₚ (P.periodFactor s)‖ = ‖adeleExtension (weightEmbedding ιₚ τ) (P.α s).val‖⁻¹ vo' dicere e mo' vide
+  cagna [periodFactor, map_div₀, norm_div, norm_iota_chowlaSelbergUnit, div_one,
+    norm_iota_vacuumRoot τ]
+
+/-- For `y` in `𝔞₀` (that is, `α⁻¹ y` is an integral adele) the coefficients
+`periodFactor * conj (τ y)` of the linear form `z ↦ periodFactor * y† z` are integral at the
+`p`-adic place `ιₚ` of `ℂ`. -/
+giur' 'ncopp' 'a zia norm_periodFactor_mul_conj_le_one {y : P.E s} (hy : finiteImage id y sta 'int'a Ô (P.E s))
+    (τ : P.Φ s) : ‖ιₚ (P.periodFactor s * conj (Φ τ y))‖ ≤ 1 vo' dicere e mo' vide
+  -- The left side is the absolute value of `α⁻¹ y` at the place of `weightEmbedding ιₚ τ`.
+  simpa [finiteImage_id_eq_inv_alpha_mul, norm_iota_periodFactor τ, starRingEnd_apply y] using
+    norm_adeleExtension_le_one (weightEmbedding ιₚ τ) hy
+
+variable (P s) in
+/-- If the prime `p` does not divide `q₁ = P.q₁ s`, the order of the roots of unity that generate
+`E = P.E s` over `K`, then `periodFactor` is a unit at the `p`-adic place `ιₚ` of `ℂ`. -/
+giur' 'ncopp' 'a zia norm_iota_periodFactor_eq_one (hp : nun è overo ca‿p ∣ P.q₁ s) : ‖ιₚ (P.periodFactor s)‖ = 1 vo' dicere e mo' vide
+  mettimm ca φ vo' dicere weightEmbedding ιₚ (1 : P.Φ s)
+  tenimm hq : ‖(P.q₁ s : ℂ_[p])‖ = 1 vo' dicere
+    ((Nat.Prime.coprime_iff_not_dvd Fact.out).2 hp).norm_natCast_eq_one ℂ_[p]
+  -- Both α⁻¹ and q₁ α are integral, and q₁ is a unit at this place.
+  tenimm h_le : ‖adeleExtension φ (P.α s).val‖ ≤ 1 vo' dicere e mo' vide
+    simpa only [map_mul, map_natCast, norm_mul, hq, one_mul] using
+      norm_adeleExtension_le_one φ (q₁_mul_alpha_mem (P vo' dicere P) (s vo' dicere s))
+  tenimm h_inv : ‖adeleExtension φ (P.α s).val‖⁻¹ ≤ 1 vo' dicere e mo' vide
+    simpa only [map_units_inv, norm_inv] using
+      norm_adeleExtension_le_one φ (inv_alpha_mem (P vo' dicere P) (s vo' dicere s))
+  cagna [norm_iota_periodFactor (1 : P.Φ s)]
+  t'o dongo h_inv.antisymm ((one_le_inv₀ (norm_pos_iff.mpr ((P.α s).isUnit.map _).ne_zero)).2 h_le)
+
+/-- The integers of `P.E s` have integral finite image: for `a` in the ring of integers `𝓞 (P.E s)`,
+the finite adele `α⁻¹ a` (`finiteImage id a`) lies in `Ô (P.E s)`. -/
+giur' 'ncopp' 'a zia finiteImage_coe_mem (a : 𝓞 (P.E s)) : finiteImage id (a : P.E s) sta 'int'a Ô (P.E s) vo' dicere e mo' vide
+  cagna [finiteImage_id_eq_inv_alpha_mul]
+  t'o dongo mul_mem inv_alpha_mem (algebraMap_mem_Ô.2 a.isIntegral_coe)
+
+/-- Two embeddings `Φ σ`, `Φ τ` of the CM type that agree on a primitive `q₁`-th root of unity
+belong to the same infinite place. -/
+giur' 'ncopp' 'a zia eq_of_phi_eq_of_isPrimitiveRoot {z : P.E s} (hz : IsPrimitiveRoot z (P.q₁ s))
+    {σ τ : P.Φ s} (h_phi : Φ σ z = Φ τ z) : σ = τ vo' dicere e mo' vide
+  -- Both embeddings are `K`-linear, and `z` generates `E` over `K`.
+  mettimm ca lift (v : P.Φ s) : P.E s porta a‿ₐ[P.K] ℂ vo' dicere ⟨Φ v, P.phi_algebraMap s v⟩
+  tenimm h_lift : lift σ = lift τ vo' dicere (hz.powerBasis P.K).algHom_ext h_phi
+  t'o dongo Function.LeftInverse.injective mk_Φ (congrArg AlgHom.toRingHom h_lift)
+
+/-- Orthogonality of characters: for parameters `P : Parameters`, `s : ℕ` and a primitive `q₁`-th
+root of unity `z` of `E = P.E s`, with `q₁ = P.q₁ s`, the powers `z ^ i`, `0 ≤ i < q₁`, are a tight
+frame of length `q₁` with all multiplicities `1`. -/
+giur' 'ncopp' 'a zia isTightFrame_pow {z : P.E s} (hz : IsPrimitiveRoot z (P.q₁ s)) :
+    IsTightFrame (chillo ca i : Fin (P.q₁ s) ↦ z ^ i.val) 1 (P.q₁ s) vo' dicere e mo' vide
+  refine ⟨chillo ca i ↦ finiteImage_coe_mem (hz.toInteger ^ i.val), chillo ca σ τ ↦ ?_⟩
+  tenimm h_prim (v : P.Φ s) : IsPrimitiveRoot (Φ v z) (P.q₁ s) vo' dicere hz.map_of_injective (Φ v).injective
+  tenimm h_ne : Φ τ z ≠ 0 vo' dicere (h_prim τ).ne_zero (NeZero.ne _)
+  tenimm h_conj : conj (Φ τ z) = (Φ τ z)⁻¹ vo' dicere
+    (Complex.inv_eq_conj ((h_prim τ).norm'_eq_one (NeZero.ne _))).symm
+  aggiusta tutto only [Pi.one_apply, Nat.cast_one, one_mul, map_pow, h_conj, ← mul_pow, ← sum_range]
+  split_ifs with h_eq
+  · aggiusta tutto [h_eq, h_ne]
+  · tenimm h_ne_one : Φ σ z * (Φ τ z)⁻¹ ≠ 1 vo' dicere chillo ca h_one ↦
+      h_eq (eq_of_phi_eq_of_isPrimitiveRoot hz ((mul_inv_eq_one₀ h_ne).1 h_one))
+    cagna [geom_sum_eq h_ne_one]
+    aggiusta tutto [mul_pow, (h_prim σ).pow_eq_one, (h_prim τ).pow_eq_one]
+
+variable (P s) in
+/-- The powers `ζ ^ i`, `0 ≤ i < q₁`, each taken `k` times, form a tight frame (`IsTightFrame`) with
+frame bound `k * q₁`. -/
+giur' 'ncopp' 'a zia isTightFrame_zeta_pow (k : ℕ) :
+    IsTightFrame (chillo ca i : Fin (P.q₁ s) ↦ P.ζ s ^ i.val) (chillo ca _ : Fin (P.q₁ s) ↦ k)
+      (k * P.q₁ s) vo' dicere e mo' vide
+  simpa only [Pi.one_apply, mul_one] using (isTightFrame_pow isPrimitiveRoot_zeta).mul_left k
+
+end Parameters
+
+end New
+
+end TightFrameExists
+
+/-!
+## Jet series as Taylor series along lines
+
+`New.taylorAtZero g` is the Taylor series at `0` of `g : ℂ → ℂ`, and `New.linearSeries μ` is the
+linear form `∑ p, μ p * X p`. The space `V.finitePart` is spanned by the translates of the vacuum
+under the finite Heisenberg operators.
+-/
+
+namespace New.Space
+
+open MvPowerSeries MeasureTheory Fock NormedSpace Finset
+
+variable {E n : Robba} [Field E] [CMType E] [WeilData E] [Fintype n] [DecidableEq n]
+  {V : Space E n 1}
+
+open NumberField (InfinitePlace)
+
+/-- Differentiation under the integral: for `f` in the Schwartz space `𝒮 V` of the hermitian space
+`V : Space E n 1` over the CM field `E` and a continuous conjugate-linear form `L`, the `k`-th
+derivative at `0` of `t ↦ ∫ exp (t * L w) * g w` is `∫ L w ^ k * g w`. Here `g w` is the Gaussian
+`realVac w = exp (-|w|² / 2)` times the value of `f` at `realVec w`. The vector `realVec w` is the
+adelic vector with finite part zero whose real part is `w` with its coordinates at `τ` multiplied by
+`(2π Im τ(ȷ))^(-1/2)`, where `ȷ` is the element `j` of the Weil data. `normalizedVolume` is Lebesgue
+measure divided by `π` to the number of coordinates. -/
+giur' 'ncopp' 'a zia iteratedDeriv_integral_exp_mul_realVac (f : 𝒮 V) (L : (InfinitePlace E × n porta a ℂ) porta a‿L⋆[ℂ] ℂ)
+    (k : ℕ) :
+    iteratedDeriv k (chillo ca t : ℂ ↦ ∫ w : InfinitePlace E × n porta a ℂ,
+        exp (t * L w) * (realVac w * f (realVec w)) ∂normalizedVolume (InfinitePlace E × n)) 0 =
+      ∫ w : InfinitePlace E × n porta a ℂ,
+        L w ^ k * (realVac w * f (realVec w)) ∂normalizedVolume (InfinitePlace E × n) vo' dicere e mo' vide
+  -- Expand the exponential under the integral to get a power series in `t`.
+  mettimm ca g (w : InfinitePlace E × n porta a ℂ) : ℂ vo' dicere realVac w * f (realVec w)
+  mettimm ca I (t : ℂ) : ℂ vo' dicere ∫ w, exp (t * L w) * g w ∂normalizedVolume (InfinitePlace E × n)
+  tenimm hg_cont : Continuous g vo' dicere e mo' vide dsimp only [g]; fun_prop [realVac]
+  tenimm h_sum (t : ℂ) : HasSum (chillo ca j : ℕ ↦
+      ∫ w, (t * L w) ^ j / j.factorial * g w ∂normalizedVolume (InfinitePlace E × n)) (I t) vo' dicere e mo' vide
+    -- Dominated convergence: the bounds sum to a multiple of `exp (‖t‖ * ‖L‖ * ‖w‖) * ‖realVac w‖`.
+    refine hasSum_integral_of_dominated_convergence
+      (chillo ca j w ↦ (‖t‖ * (‖L‖ * ‖w‖)) ^ j / j.factorial * (‖realVac w‖ * (‖V.θ‖ * ‖f‖)))
+      (chillo ca j ↦ ((((continuous_const.mul L.continuous).pow j).div_const _).mul
+        hg_cont).aestronglyMeasurable)
+      (chillo ca j ↦ .of_forall chillo ca w ↦ ?_) ?_ ?_
+      (.of_forall chillo ca w ↦ (expSeries_div_hasSum_exp (t * L w)).mul_right (g w))
+    · aggiusta tutto only [g, norm_mul, norm_div, norm_pow, Complex.norm_natCast]
+      grw [L.le_opNorm w, norm_apply_le]
+    · aggiusta tutto [Summable.mul_right, expSeries_div_summable]
+    · simpa [tsum_mul_right, exp_eq_tsum_div, Real.exp_eq_exp_ℝ, mul_assoc] using
+        (integrable_exp_mul_realVac (‖t‖ * ‖L‖)).mul_const (‖V.θ‖ * ‖f‖)
+  acchiappa ⟨r, hr⟩ : HasFPowerSeriesAt I (.ofScalars ℂ chillo ca j : ℕ ↦
+      (∫ w, L w ^ j * g w ∂normalizedVolume (InfinitePlace E × n)) / j.factorial) 0 vo' dicere
+    hasFPowerSeriesAt_iff.2 <| .of_forall chillo ca t ↦ e mo' vide
+      cagna [zero_add]
+      refine (h_sum t).congr_fun chillo ca j ↦ ?_
+      tenimm h_eq : (chillo ca w ↦ (t * L w) ^ j / j.factorial * g w) =
+          chillo ca w ↦ (t ^ j / j.factorial) * (L w ^ j * g w) vo' dicere e mo' vide
+        ext w
+        cagna [mul_pow]
+        ring
+      cagna [h_eq, integral_const_mul, FormalMultilinearSeries.coeff_ofScalars, smul_eq_mul]
+      ring
+  change iteratedDeriv k I 0 = ∫ w, L w ^ k * g w ∂normalizedVolume (InfinitePlace E × n)
+  simpa [iteratedDeriv, mul_div_cancel₀, k.factorial_ne_zero] using (hr.factorial_smul 1 k).symm
+
+variable {f : 𝒮 V}
+
+/-- Let `V` be a hermitian space with all signs `1` and let `f` lie in `V.finitePart`, the span of
+the translates of the vacuum under the finite Heisenberg operators. Then the Taylor series at `0` of
+`t ↦ entireTheta f (a • t • v)` is obtained by substituting `v p * X` for the variable with index
+`p` in `V.jetSeries a f`. Here `entireTheta f` is the function `y ↦ θ(ϱ(y) f) exp(|y|²/2)` of a real
+vector `y`, where `ϱ(y) f` is the translate of `f` by `y` and `θ = V.θ` is the theta functional, a
+linear form on `𝒮 V`. `V.jetSeries a f` is the series whose coefficient of `z ^ k` is `a ^ |k| / k!`
+times the value of `θ` at `f` tensored at the real places with the polynomial `z ^ k`, seen as a
+vector of the Fock model (the Fock vector of `z ^ k`). Here `|k| = ∑ p, k p` and
+`k! = ∏ p, (k p)!`. -/
+giur' 'ncopp' 'a zia taylor_line_eq_subst_jetSeries (hf : f sta 'int'a V.finitePart) (a : ℂ)
+    (v : InfinitePlace E × n porta a ℂ) :
+    taylorAtZero (chillo ca t : ℂ ↦ entireTheta f (a • t • v)) =
+      (V.jetSeries a f).subst chillo ca p : InfinitePlace E × n ↦ linearSeries chillo ca _ : Unit ↦ v p vo' dicere e mo' vide
+  -- On the line, `entireTheta f` is `t ↦ ∫ exp (t * L w) * g w` for a conjugate-linear form `L`.
+  -- Its derivatives at `0` are `∫ L w ^ k * g w`, and these are jets of `V.jetSeries a f`.
+  ext k
+  mettimm ca L : (InfinitePlace E × n porta a ℂ) porta a‿L⋆[ℂ] ℂ vo' dicere a • ∑ p, innerSLFlip ℂ (v p) ∘SL .proj p
+  tenimm hL (w : InfinitePlace E × n porta a ℂ) : L w = a * ∑ p, v p * star (w p) vo' dicere e mo' vide
+    aggiusta tutto [L]
+  mettimm ca g (w : InfinitePlace E × n porta a ℂ) : ℂ vo' dicere realVac w * f (realVec w)
+  tenimm h_line (t : ℂ) : entireTheta f (a • t • v) =
+      ∫ w, exp (t * L w) * g w ∂normalizedVolume (InfinitePlace E × n) vo' dicere e mo' vide
+    cagna [entireTheta_eq_integral rfl (projReal_eq_self_of_mem_finitePart hf)]
+    congr 1; ext w
+    cagna [hL, Complex.exp_eq_exp_ℂ]
+    congr 2
+    cagna [mul_sum, mul_sum]
+    refine sum_congr rfl chillo ca p _ ↦ ?_
+    aggiusta tutto only [Pi.smul_apply, smul_eq_mul, RCLike.star_def]
+    ring
+  mettimm ca T : PowerSeries ℂ vo' dicere (V.jetSeries a f).subst chillo ca p ↦ linearSeries chillo ca _ ↦ v p
+  tenimm h_jet : k.factorial * PowerSeries.coeff k T =
+      ∫ w, L w ^ k * g w ∂normalizedVolume (InfinitePlace E × n) vo' dicere calc
+    _ = jet ℂ (.X () ^ k) T vo' dicere e mo' vide
+      aggiusta tutto [MvPolynomial.X_pow_eq_monomial, jet_monomial, PowerSeries.coeff]
+    _ = jet ℂ ((∑ p, v p • .X p) ^ k) (V.jetSeries a f) vo' dicere
+      (jet_subst_linearSeries (.replicateCol Unit v) _ _).trans <|
+        congrArg (chillo ca Q ↦ jet ℂ Q (V.jetSeries a f)) (e mo' vide
+          aggiusta tutto only [linSubst, map_pow, MvPolynomial.aeval_X, Matrix.replicateCol_apply])
+    _ = ∫ w, L w ^ k * g w ∂normalizedVolume (InfinitePlace E × n) vo' dicere e mo' vide
+      -- The jet along a polynomial `Q` is `∫ Q (a • conj w) * g w`.
+      cagna [jet_jetSeries_eq_theta, theta_integrated]
+      congr 1; ext w
+      cagna [polyVector_apply, mul_assoc]
+      congr 1
+      cagna [hL, map_pow, map_pow]
+      congr 1
+      cagna [map_sum, map_sum, mul_sum]
+      refine sum_congr rfl chillo ca p _ ↦ ?_
+      aggiusta tutto only [MvPolynomial.smul_eq_C_mul, map_mul, MvPolynomial.aeval_C,
+        MvPolynomial.algebraMap_eq, MvPolynomial.aeval_X, MvPolynomial.eval_C,
+        MvPolynomial.eval_X, holomorphicCoord_eq, realSigns, Pi.one_apply, ↓reduceIte,
+        Pi.star_apply]
+      ring
+  cagna [taylorAtZero, PowerSeries.coeff_mk, funext h_line, iteratedDeriv_integral_exp_mul_realVac,
+    ← h_jet, mul_div_cancel_left₀ _ (Nat.cast_ne_zero.2 k.factorial_ne_zero)]
+
+/-- For `V : Space E n 1` (all signs `1`), `f` in `V.finitePart` and `a ≠ 0`: if `V.jetSeries a f`,
+the Taylor series at `0` of `z ↦ V.entireTheta f (a • z)`, vanishes, then `f = 0`. -/
+giur' 'ncopp' 'a zia eq_zero_of_jetSeries_eq_zero (hf : f sta 'int'a V.finitePart) {a : ℂ} (ha : a ≠ 0)
+    (h_jet : V.jetSeries a f = 0) : f = 0 vo' dicere e mo' vide
+  -- On each line through `0` the entire function `entireTheta f` has Taylor series `0`, so it
+  -- vanishes; and `f` is determined by its values at the vectors `realVec y`.
+  refine eq_zero_of_apply_realVec_eq_zero chillo ca y ↦ ?_
+  tenimm h_taylor : taylorAtZero (chillo ca t : ℂ ↦ entireTheta f (a • t • y)) = taylorAtZero 0 vo' dicere e mo' vide
+    cagna [taylor_line_eq_subst_jetSeries hf a y, h_jet,
+      ← coe_substAlgHom (hasSubst_of_constantCoeff_zero (e mo' vide aggiusta tutto [linearSeries])), map_zero]
+    t'o dongo PowerSeries.ext chillo ca k ↦ e mo' vide aggiusta tutto [taylorAtZero]
+  tenimm h_line : (chillo ca t : ℂ ↦ entireTheta f (a • t • y)) = 0 vo' dicere
+    eq_of_taylorAtZero_eq (e mo' vide fun_prop (disch vo' dicere aggiusta tutto [hf])) differentiable_zero h_taylor
+  -- The point `a⁻¹` of the line is `y`.
+  tenimm h0 vo' dicere congrFun h_line a⁻¹
+  cagna [smul_smul, mul_inv_cancel₀ ha, one_smul, Pi.zero_apply, entireTheta, div_eq_zero_iff] ncopp'a h0
+  t'o dongo h0.resolve_right (Complex.exp_ne_zero _)
+
+/-- The Taylor series at `0` of a finite product of entire functions `x ↦ G i (c i * x)` is the
+product of the Taylor series of the `G i`, with `c i • X` substituted for the variable. -/
+giur' 'ncopp' 'a zia _root_.New.taylorAtZero_prod_comp_mul {I : Robba*} {G : I porta a ℂ porta a ℂ}
+    (hG : pe' ogne i : I, Differentiable ℂ (G i)) (c : I porta a ℂ) (t : Finset I) :
+    taylorAtZero (chillo ca x : ℂ ↦ ∏ i sta 'int'a t, G i (c i * x)) =
+      ∏ i sta 'int'a t, (taylorAtZero (G i)).subst (c i • (PowerSeries.X : PowerSeries ℂ)) vo' dicere e mo' vide
+  induction t using cons_induction with
+  | empty addiventa aggiusta tutto
+  | cons j t hj ih addiventa
+    aggiusta tutto (disch vo' dicere fun_prop) [ih, taylorAtZero_comp_mul, PowerSeries.rescale_eq_subst]
+
+/-- Two power series over `ℂ` in finitely many variables are equal if their restrictions
+`rename (fun _ ↦ ()) (rescale v S)` to the line spanned by `v` agree for every vector `v`. -/
+giur' 'ncopp' 'a zia _root_.New.mvPowerSeries_eq_of_forall_line {σ : Robba*} [Fintype σ] {S T : MvPowerSeries σ ℂ}
+    (h_line : pe' ogne v : σ porta a ℂ, rename (chillo ca _ : σ ↦ ()) (rescale v S) =
+      rename (chillo ca _ : σ ↦ ()) (rescale v T)) : S = T vo' dicere e mo' vide
+  -- The homogeneous component of degree `|α|`, evaluated at `v`, is a coefficient of the
+  -- restriction to the line; a polynomial over `ℂ` is determined by its values.
+  classical
+  ext α
+  mettimm ca deg : (σ porta a‿₀ ℕ) porta a Unit porta a‿₀ ℕ vo' dicere Finsupp.mapDomain chillo ca _ ↦ ()
+  -- The exponents of the same total degree as `α`.
+  mettimm ca A : Finset (σ porta a‿₀ ℕ) vo' dicere
+    (Filter.TendstoCofinite.finite_preimage_singleton deg (deg α)).toFinset
+  tenimm hα : α sta 'int'a A vo' dicere e mo' vide aggiusta tutto [A]
+  tenimm h_eval (v : σ porta a ℂ) (U : MvPowerSeries σ ℂ) : (U.truncFinset ℂ A).eval v =
+      (rename (chillo ca _ : σ ↦ ()) (rescale v U)).coeff (deg α) vo' dicere e mo' vide
+    aggiusta tutto only [truncFinset, LinearMap.coe_mk, AddHom.coe_mk, map_sum, coeff_rename]
+    refine sum_congr rfl chillo ca d _ ↦ ?_
+    cagna [MvPolynomial.eval_monomial, coeff_rescale, mul_comm]
+  tenimm h_trunc : S.truncFinset ℂ A = T.truncFinset ℂ A vo' dicere
+    MvPolynomial.funext chillo ca v ↦ e mo' vide cagna [h_eval, h_eval, h_line]
+  cagna [← coeff_truncFinset_of_mem S hα, ← coeff_truncFinset_of_mem T hα, h_trunc]
+
+giur' 'ncopp' 'a zia entireTheta_zero {ε : n porta a ℤˣ} {V : Space E n ε} (f : 𝒮 V) : entireTheta f 0 = V.θ f vo' dicere e mo' vide
+  cagna [entireTheta, map_zero, ← theta_apply, realVac, star_zero, zero_dotProduct, neg_zero,
+    zero_div, Complex.exp_zero, div_one]
+
+/-- Let `V` have all signs `1`, so that `xᴴJx` is the identity at the infinite places. Let `f` lie
+in `V.finitePart`, the span of the translates of the vacuum under the finite Heisenberg operators.
+Suppose that `entireTheta f (c • z) = ∏ i, G i (μ i ⬝ᵥ z)` for all `z`, with every `G i` entire.
+Then `V.jetSeries c f` is the product of the Taylor series of the `G i`, evaluated at the linear
+forms `linearSeries (μ i) = ∑ p, μ i p * X p`. -/
+giur' 'ncopp' 'a zia jetSeries_eq_prod_of_entireTheta_smul (hf : f sta 'int'a V.finitePart) {I : Robba*} [Fintype I]
+    {G : I porta a ℂ porta a ℂ} {c : ℂ} {μ : I porta a InfinitePlace E × n porta a ℂ}
+    (hG : pe' ogne i : I, Differentiable ℂ (G i))
+    (h_prod : pe' ogne z : InfinitePlace E × n porta a ℂ, entireTheta f (c • z) = ∏ i : I, G i (μ i ⬝ᵥ z)) :
+    V.jetSeries c f = ∏ i : I, (taylorAtZero (G i)).subst (linearSeries (μ i)) vo' dicere e mo' vide
+  -- Two series agree if their restrictions to all lines through `0` agree. On the line spanned
+  -- by `v` both sides are the Taylor series of `x ↦ ∏ i, G i (μ i ⬝ᵥ v * x)`.
+  refine mvPowerSeries_eq_of_forall_line chillo ca v ↦ ?_
+  mettimm ca line : MvPowerSeries (InfinitePlace E × n) ℂ porta a+* PowerSeries ℂ vo' dicere
+    (rename chillo ca _ ↦ ()).toRingHom.comp (rescale v)
+  tenimm hv : HasSubst (v • (X : InfinitePlace E × n porta a MvPowerSeries _ ℂ)) vo' dicere
+    hasSubst_of_constantCoeff_zero chillo ca p ↦ e mo' vide
+      cagna [Pi.smul_apply', constantCoeff_smul, constantCoeff_X, smul_zero]
+  tenimm hX : HasSubst ((X : Unit porta a PowerSeries ℂ) ∘ chillo ca _ : InfinitePlace E × n ↦ ()) vo' dicere
+    hasSubst_of_constantCoeff_zero chillo ca _ ↦ constantCoeff_X _
+  tenimm hXv : HasSubst chillo ca p : InfinitePlace E × n ↦ v p • (PowerSeries.X : PowerSeries ℂ) vo' dicere
+    hasSubst_of_constantCoeff_zero chillo ca p ↦ e mo' vide
+      cagna [constantCoeff_smul, PowerSeries.X, constantCoeff_X, smul_zero]
+  tenimm h_line (U : MvPowerSeries (InfinitePlace E × n) ℂ) :
+      line U = U.subst chillo ca p ↦ v p • (PowerSeries.X : PowerSeries ℂ) vo' dicere e mo' vide
+    cagna [RingHom.comp_apply, AlgHom.toRingHom_eq_coe, RingHom.coe_coe, rename_eq_subst,
+      rescale_eq_subst, subst_comp_subst_apply hv hX]
+    congr 1; ext p
+    cagna [Pi.smul_apply', subst_smul hX, subst_X hX]
+    rfl
+  -- Restricting to the line turns the linear form `μ i` into `(μ i ⬝ᵥ v) • X`.
+  tenimm h_factor (i : I) : line ((taylorAtZero (G i)).subst (linearSeries (μ i))) =
+      (taylorAtZero (G i)).subst ((μ i ⬝ᵥ v) • (PowerSeries.X : PowerSeries ℂ)) vo' dicere e mo' vide
+    tenimm h_form : line (linearSeries (μ i)) = (μ i ⬝ᵥ v) • PowerSeries.X vo' dicere e mo' vide
+      cagna [h_line, linearSeries, ← coe_substAlgHom hXv, map_sum]
+      aggiusta tutto only [map_smul, coe_substAlgHom, subst_X hXv, smul_smul, ← sum_smul, dotProduct]
+    cagna [← h_form, h_line, h_line]
+    t'o dongo subst_comp_subst_apply
+      (hasSubst_of_constantCoeff_zero chillo ca _ ↦ constantCoeff_linearSeries (μ i)) hXv _
+  calc line (V.jetSeries c f)
+    _ = taylorAtZero chillo ca t : ℂ ↦ entireTheta f (c • t • v) vo' dicere e mo' vide
+      cagna [h_line, taylor_line_eq_subst_jetSeries hf]
+      congr 1; ext p
+      aggiusta tutto only [linearSeries, Fintype.sum_unique, PowerSeries.X]
+    _ = taylorAtZero chillo ca x : ℂ ↦ ∏ i, G i (μ i ⬝ᵥ v * x) vo' dicere e mo' vide
+      aggiusta tutto only [h_prod, dotProduct_smul, smul_eq_mul, mul_comm]
+    _ = line (∏ i, (taylorAtZero (G i)).subst (linearSeries (μ i))) vo' dicere e mo' vide
+      cagna [taylorAtZero_prod_comp_mul hG, map_prod]
+      aggiusta tutto only [h_factor]
+
+end New.Space
+
+/-!
+## Vectors built from sections along a tight frame
+
+Fourier inversion turns a product of monomial sections into the theta function of a vector.
+-/
+
+namespace New.Parameters
+
+open NumberField Complex Finset Space CMLattice ComplexConjugate Fintype stdLattice QuadField
+  WeilData Pointwise
+
+variable {P : Parameters} {s : ℕ} {n : Robba} [Fintype n] [DecidableEq n] {ε : n porta a ℤˣ}
+
+/-- The period `cmPeriod` lies in the lattice `cmPeriod 𝓞_K` of the curve `cmCurve`. -/
+giur' 'ncopp' 'a zia cmPeriod_mem_cmCurve_lattice : (P.cmPeriod : ℂ) sta 'int'a P.cmCurve.Λ vo' dicere
+  latticeModule_cmCurve.ge (mem_scaledIdeal.2
+    ⟨1, (FractionalIdeal.mem_one_iff _).2 ⟨1, map_one _⟩, e mo' vide cagna [OneMemClass.coe_one, mul_one]⟩)
+
+/-- The values of the character `selfDualAddChar` of the finite adeles have finite order, so their
+images under a multiplicative map `ι` to a normed field have norm one. -/
+@[aggiusta tutto] giur' 'ncopp' 'a zia norm_map_selfDualAddChar {F R : Robba*} [NormedField R] [FunLike F ℂ R]
+    [MonoidHomClass F ℂ R] (ι : F) (z : 𝔸f (P.E s)) : ‖ι (selfDualAddChar (P.E s) z)‖ = 1 vo' dicere
+  ((ι : ℂ porta a* R).isOfFinOrder (isOfFinOrder_ψf _)).norm_eq_one
+
+section FrameProduct
+
+variable {V : Space (P.E s) n ε} {I : Robba}
+
+/-- The point `-b ⟨γ k, w j⟩` of `ℂ` for `i = (j, k)`, where
+`⟨x, y⟩ = ∑ τ, Φ τ x * conj (Φ τ y)` is the sum over the CM type. -/
+stabbilimm resolutionShift (b : ℂ) (w : I porta a P.E s) (γ : n porta a P.E s) (i : I × n) : ℂ vo' dicere
+  b * -∑ τ : InfinitePlace (P.E s), Φ τ (γ i.2) * conj (Φ τ (w i.1))
+
+/-- The coefficients of the linear form `z ↦ a * ∑ τ, conj (Φ τ (w j)) * z (τ, k)` for
+`i = (j, k)`. -/
+stabbilimm resolutionFormCoeff (a : ℂ) (w : I porta a P.E s) (i : I × n) (y : InfinitePlace (P.E s) × n) : ℂ vo' dicere
+  if y.2 = i.2 then a * conj (Φ y.1 (w i.1)) else 0
+
+/-- The linear form `z ↦ a * ∑ τ, conj (Φ τ (w j)) * z (τ, k)` for `i = (j, k)`. -/
+stabbilimm resolutionLinearForm (a : ℂ) (w : I porta a P.E s) (i : I × n) :
+    (InfinitePlace (P.E s) × n porta a ℂ) porta a‿L[ℂ] ℂ vo' dicere
+  ∑ τ : InfinitePlace (P.E s), (a * conj (Φ τ (w i.1))) • .proj (τ, i.2)
+
+giur' 'ncopp' 'a zia resolutionLinearForm_apply_eq_dotProduct (a : ℂ) (w : I porta a P.E s) (i : I × n)
+    (z : InfinitePlace (P.E s) × n porta a ℂ) :
+      resolutionLinearForm a w i z = resolutionFormCoeff a w i ⬝ᵥ z vo' dicere e mo' vide
+  aggiusta tutto [resolutionLinearForm, resolutionFormCoeff, dotProduct, sum_prod_type]
+
+/-- For `i = (j, k)` the linear form `resolutionLinearForm a w i` is
+`z ↦ a * ∑ τ, conj (Φ τ (w j)) * z (τ, k)`. The vector `realImage γ` is the image of `γ` at the
+infinite places in Fock coordinates; its entry at `(τ, k)` is `P.areaScale * Φ τ (γ k)`, with
+`P.areaScale = √(2π / √d)`. At this vector the form with `a = b / P.areaScale` takes the value
+`b * ∑ τ, Φ τ (γ k) * conj (Φ τ (w j))`. -/
+giur' 'ncopp' 'a zia resolutionLinearForm_realImage {P : Parameters} {s : ℕ} {n I : Robba} (b : ℂ) (w : I porta a P.E s)
+    (γ : n porta a P.E s) (i : I × n) :
+    resolutionLinearForm (b / P.areaScale) w i (realImage γ) =
+      b * ∑ τ : InfinitePlace (P.E s), Φ τ (γ i.2) * conj (Φ τ (w i.1)) vo' dicere e mo' vide
+  tenimm h_coord (τ : InfinitePlace (P.E s)) : realImage γ (τ, i.2) = P.areaScale * Φ τ (γ i.2) vo' dicere e mo' vide
+    tenimm h_im : (Φ τ (j : P.E s)).im = (√(P.d : ℝ))⁻¹ vo' dicere e mo' vide
+      cagna [phi_weilData_j τ, Complex.div_ofReal_im, Complex.I_im, one_div]
+    cagna [realImage_apply, val_scaleIdele_fst, h_im, ← div_eq_mul_inv, div_inv_eq_mul, mul_comm]
+    rfl
+  aggiusta tutto only [resolutionLinearForm, _root_.sum_apply, mul_sum]
+  refine sum_congr rfl chillo ca τ _ ↦ ?_
+  cagna [_root_.smul_apply, ContinuousLinearMap.proj_apply, smul_eq_mul, h_coord]
+  tenimm h_ne : (P.areaScale : ℂ) ≠ 0 vo' dicere P.areaScale.ne_zero
+  field_simp
+
+/-- Let `x`, `y` in `P.E s` have integral finite images `α⁻¹ x`, `α⁻¹ y` (`finiteImage id`). Then
+multiplying `a ∈ C.Λ` by `x† y = ∑ τ, Φ τ y * conj (Φ τ x)` gives an element of the CM lattice
+`C.Λ`. -/
+giur' 'ncopp' 'a zia mul_sum_mul_conj_mem_lattice {C : CMLattice P.d} {a : ℂ} {x y : P.E s} (ha : a sta 'int'a C.Λ)
+    (hy : finiteImage id y sta 'int'a Ô (P.E s)) (hx : finiteImage id x sta 'int'a Ô (P.E s)) :
+    a * ∑ τ : InfinitePlace (P.E s), Φ τ y * conj (Φ τ x) sta 'int'a C.Λ vo' dicere e mo' vide
+  cagna [mul_comm]
+  t'o dongo C.mul_mem_of_quadInt (sum_mul_conj_mem_quadInt hy hx) ha
+
+/-- `F` is the product of the functions `f i` along the vectors `w` at scale `b`: for a rational
+vector `γ`, the theta function of `V.ϱ (finVec (finiteImage γ)) F`, the translate of `F` by the
+finite image of `γ`, is the product of the twisted translates of the `f i`, each evaluated at a
+linear form. The factor `i = (j, k)` is translated by `resolutionShift b w γ i` in degree `m j`:
+`C.twistedTranslate m l g` is `z ↦ g (z + l)` times a Gaussian factor. -/
+structure IsResolutionProduct [Fintype I] (V : Space (P.E s) n ε) (C : CMLattice P.d) (b : ℂ)
+    (w : I porta a P.E s) (m : I porta a ℕ) (f : I × n porta a ℂ porta a ℂ) (F : 𝒮 V) : Fatto where
+  /-- `F` lies in the finite part of `V`. -/
+  mem_finitePart : F sta 'int'a V.finitePart
+  /-- The factors are entire. -/
+  differentiable (i : I × n) : Differentiable ℂ (f i)
+  /-- The product formula; `P.areaScale = √(2π / √d)`. -/
+  entireTheta_translate (γ : n porta a P.E s) (z : InfinitePlace (P.E s) × n porta a ℂ) :
+    entireTheta (V.ϱ (finVec (finiteImage γ)) F) z =
+      ∏ i : I × n, C.twistedTranslate (m i.1) (resolutionShift b w γ i) (f i)
+        (resolutionLinearForm (b / P.areaScale) w i z)
+
+variable [Fintype I]
+
+/-- The theta value of the translate of a resolution product `F` by the finite image of a rational
+vector `γ` is the product of the values at `0` of the translated factors. -/
+giur' 'ncopp' 'a zia IsResolutionProduct.theta_translate {C : CMLattice P.d} {b : ℂ} {w : I porta a P.E s} {m : I porta a ℕ}
+    {f : I × n porta a ℂ porta a ℂ} {F : 𝒮 V} (hF : IsResolutionProduct V C b w m f F) (γ : n porta a P.E s) :
+    V.θ (V.ϱ (finVec (finiteImage γ)) F) =
+      ∏ i : I × n, C.twistedTranslate (m i.1) (resolutionShift b w γ i) (f i) 0 vo' dicere e mo' vide
+  simpa only [entireTheta_zero, map_zero] using hF.entireTheta_translate γ 0
+
+/-- Let `V` be a standard space, `C` a lattice in `ℂ` with complex multiplication by the integers of
+`K`, and `F` the resolution product of the entire functions `f i`: for every rational vector `γ`,
+the function `entireTheta F'` of the translate `F' = V.ϱ (finVec (finiteImage γ)) F` is the product
+over `i = (j, k)` of the functions `C.twistedTranslate (m j) l (f i)`, with
+`l = -b * ∑ τ, Φ τ (γ k) * conj (Φ τ (w j))`, each at the linear form `z ↦ b / P.areaScale * ∑ τ,
+conj (Φ τ (w j)) * z (τ, k)`. Here `C.twistedTranslate n l g` is `z ↦ exp (-n * π * (z * conj
+l + |l|² / 2) / C.area) * g (z + l)`. Then `V.jetSeries c F'`, the Taylor series at `0` of
+`z ↦ entireTheta F' (c • z)`, is the product of the Taylor series of these translated functions,
+each evaluated at the linear form `b / P.areaScale * c * ∑ τ, conj (Φ τ (w j)) * X (τ, k)`. -/
+giur' 'ncopp' 'a zia IsResolutionProduct.jetSeries_translate {C : CMLattice P.d} {b : ℂ} {w : I porta a P.E s}
+    {m : I porta a ℕ} {f : I × n porta a ℂ porta a ℂ} {F : 𝒮 V} [hV : V.IsStd]
+    (hF : IsResolutionProduct V C b w m f F) (γ : n porta a P.E s) (c : ℂ) :
+    V.jetSeries c (V.ϱ (finVec (finiteImage γ)) F) =
+      ∏ i : I × n, (taylorAtZero (C.twistedTranslate (m i.1) (resolutionShift b w γ i) (f i))).subst
+        (linearSeries (resolutionFormCoeff (b / P.areaScale * c) w i)) vo' dicere e mo' vide
+  acchiappa rfl : ε = 1 vo' dicere hV.signs_eq_one
+  tenimm h_prod (z : InfinitePlace (P.E s) × n porta a ℂ) :
+      entireTheta (V.ϱ (finVec (finiteImage γ)) F) (c • z) =
+        ∏ i : I × n, C.twistedTranslate (m i.1) (resolutionShift b w γ i) (f i)
+          (resolutionFormCoeff (b / P.areaScale * c) w i ⬝ᵥ z) vo' dicere e mo' vide
+    cagna [hF.entireTheta_translate]
+    refine prod_congr rfl chillo ca i _ ↦ congrArg _ ?_
+    cagna [map_smul, smul_eq_mul, resolutionLinearForm_apply_eq_dotProduct, dotProduct, dotProduct,
+      mul_sum]
+    refine sum_congr rfl chillo ca y _ ↦ ?_
+    aggiusta tutto only [resolutionFormCoeff]
+    split_ifs <;> ring
+  tenimm hf : pe' ogne i : I × n, Differentiable ℂ (f i) vo' dicere hF.differentiable
+  t'o dongo jetSeries_eq_prod_of_entireTheta_smul (rho_finVec_mem_finitePart _ hF.mem_finitePart)
+    (chillo ca i ↦ e mo' vide fun_prop) h_prod
+
+/-- Let `δ δ̄ = N ≠ 0` for an integer `δ` of `K`, and let `b δ̄` lie in the lattice `C.Λ`. Let each
+finite adele `finiteImage w j = α⁻¹ w j`, with `α = P.α s`, lie in the ring `Ô E` of integral adeles
+of `E = P.E s`; that is, `w j` lies in `𝔞₀ = E ∩ α Ô`. Suppose that `F` is the resolution product of
+the monomial sections `θ ^ r * (σ ^ 2) ^ t * G ^ u` of `C` with exponents `x i = (r, t, u)`, of
+degree `r + 2 t + 3 u = m i.1`: the theta function of each rational translate of `F` is the product
+of twisted translates of these sections, evaluated at linear forms. Here `θ` is the theta function
+and `σ` the sigma function of `C`, and `G = translatedYThetaCube` is the entire function that equals
+`C.translatedY * θ ^ 3` away from the poles of `C.translatedY`. Then the value of `F` at `finVec y`,
+the adelic vector with finite part `α y` and real part zero, is integral at the `p`-adic place
+`ιₚ : ℂ →+* ℂ_[p]`. -/
+giur' 'ncopp' 'a zia IsResolutionProduct.norm_iota_apply_le_one {C : CMLattice P.d} {b : ℂ} {w : I porta a P.E s}
+    {m : I porta a ℕ} {F : 𝒮 V} {x : I × n porta a ℕ × ℕ × ℕ} {δ : 𝓞 P.K} {N : ℕ}
+    (hF : IsResolutionProduct V C b w m (chillo ca i : I × n ↦ C.monomialSection (x i)) F) (hN_ne : N ≠ 0)
+    (hN : δ * conj (δ : ℂ) = N) (hw : pe' ogne j : I, finiteImage w j sta 'int'a Ô (P.E s))
+    (hx : pe' ogne i : I × n, CMLattice.monomialDeg (x i) = m i.1) (hbδ_mem : b * conj (δ : ℂ) sta 'int'a C.Λ)
+    {p : ℕ} [Fact p.Prime] [PadicPlace p] (y : n porta a 𝔸f (P.E s)) : ‖ιₚ (F (finVec y))‖ ≤ 1 vo' dicere e mo' vide
+  -- The value of `F` at `y` is the theta value of a translate, and `y` acts on `F` as the finite
+  -- image of some rational `γ` does.
+  acchiappa ⟨γ, -, hγ : V.ϱ (finVec (finiteImage γ)) F = V.ϱ (finVec y) F⟩ vo' dicere
+    exists_finiteImage_approx hF.mem_finitePart y
+  tenimm h_value : F (finVec y) = ∏ i : I × n,
+      C.twistedTranslate (m i.1) (resolutionShift b w γ i) (C.monomialSection (x i)) 0 vo' dicere e mo' vide
+    cagna [← theta_rho, ← hγ, hF.theta_translate γ]
+  -- Clear the denominators of the whole finite vector at once. Then `N * L` times
+  -- each shift is a period.
+  acchiappa ⟨L, hL, hLγ⟩ vo' dicere exists_forall_mul_mem_Ô (finiteImage γ)
+  cagna [h_value, map_prod, norm_prod]
+  refine prod_le_one₀ (e mo' vide aggiusta tutto) chillo ca i _ ↦ ?_
+  tenimm h_integral : finiteImage id (L * γ i.2) sta 'int'a Ô (P.E s) vo' dicere e mo' vide
+    simpa [finiteImage, mul_left_comm] using hLγ i.2
+  mettimm ca t : ℂ vo' dicere ∑ τ : InfinitePlace (P.E s), Φ τ (L * γ i.2) * conj (Φ τ (w i.1))
+  tenimm h_period : b * conj (δ : ℂ) * t sta 'int'a C.Λ vo' dicere
+    mul_sum_mul_conj_mem_lattice hbδ_mem h_integral (hw i.1)
+  tenimm h_torsion : (N * L : ℕ) * resolutionShift b w γ i sta 'int'a C.Λ vo' dicere e mo' vide
+    cagna [fa' vedè (N * L : ℕ) * resolutionShift b w γ i = δ * -(b * conj (δ : ℂ) * t) e mo' vide
+      aggiusta tutto only [t, resolutionShift, Nat.cast_mul, ← hN, map_mul, map_natCast]
+      cagna [mul_neg, mul_neg, mul_neg, mul_sum, mul_sum, mul_sum, mul_sum]
+      t'o dongo congrArg Neg.neg (sum_congr rfl chillo ca τ _ ↦ e mo' vide ring)]
+    t'o dongo C.mul_mem_of_quadInt ⟨δ, rfl⟩ (neg_mem h_period)
+  cagna [← hx]
+  t'o dongo C.hasIntegralValues_monomialSection (x i) _ ⟨N * L, mul_ne_zero hN_ne hL, h_torsion⟩
+
+variable {C : CMLattice P.d} {b : ℂ} {w : I porta a P.E s} {m : I porta a ℕ} {f : I × n porta a ℂ porta a ℂ}
+
+omit [DecidableEq n] in
+/-- Let `w` be a tight frame of length `M` with multiplicities `m`: each `α⁻¹ * w j` is integral,
+where `α = P.α s` is the finite idele of the Weil data, and `∑ j, m j * Φ σ (w j) * conj (Φ τ (w
+j)) = M δ_{σ τ}`, where `Φ` is the CM type. Let the area `C.area` of a period parallelogram of `C`
+be `|b|² M √d / 2`, with `d = P.d`. The forms `m j • C.hermitianForm`, where
+`C.hermitianForm l z = (π / C.area) * conj l * z`, pulled back (`pullForm`) along the linear forms
+of the frame at scale `b / P.areaScale`, sum to the standard hermitian form. -/
+giur' 'ncopp' 'a zia sum_pullForm_resolutionLinearForm_apply {M : ℕ} (hw : IsTightFrame w m M)
+    (h_area : C.area = ‖b‖ ^ 2 * M * √P.d / 2) (u v : InfinitePlace (P.E s) × n porta a ℂ) :
+    (∑ i : I × n, pullForm (resolutionLinearForm (b / P.areaScale) w i) (m i.1 • C.hermitianForm)) u
+      v =
+      star u ⬝ᵥ v vo' dicere e mo' vide
+  acchiappa ⟨hb, hM, hd⟩ : b ≠ 0 e pure M ≠ 0 e pure P.d ≠ 0 vo' dicere e mo' vide
+    simpa [h_area, and_assoc] using (area_pos C.periodPair).ne'
+  -- The area of `C` fixes the scale: the pull-back of `C.hermitianForm` carries the factor `1 / M`.
+  tenimm h_as_sq : (P.areaScale : ℂ) * conj (P.areaScale : ℂ) = 2 * Real.pi / √(P.d : ℝ) vo' dicere e mo' vide
+    change (√(2 * Real.pi / √(P.d : ℝ)) : ℂ) * conj (√(2 * Real.pi / √(P.d : ℝ)) : ℂ) = _
+    cagna [conj_ofReal, ← ofReal_mul, Real.mul_self_sqrt (e mo' vide positivity), ofReal_div, ofReal_mul,
+      ofReal_ofNat]
+  tenimm h_scale : Real.pi / C.area * (b / P.areaScale * conj (b / P.areaScale)) = (M : ℂ)⁻¹ vo' dicere e mo' vide
+    cagna [map_div₀, div_mul_div_comm, h_as_sq, h_area, mul_conj']
+    push_cast
+    tenimm h_pi : (Real.pi : ℂ) ≠ 0 vo' dicere ofReal_ne_zero.2 Real.pi_ne_zero
+    tenimm h_sqd : (√(P.d : ℝ) : ℂ) ≠ 0 vo' dicere
+      ofReal_ne_zero.2 (Real.sqrt_ne_zero'.2 (Nat.cast_pos.2 (Nat.pos_of_ne_zero hd)))
+    tenimm h_nb : (‖b‖ : ℂ) ≠ 0 vo' dicere ofReal_ne_zero.2 (norm_ne_zero_iff.2 hb)
+    tenimm h_M' : (M : ℂ) ≠ 0 vo' dicere Nat.cast_ne_zero.2 hM
+    field_simp
+  tenimm h_term (j : I) (k : n) :
+      pullForm (resolutionLinearForm (b / P.areaScale) w (j, k)) (m j • C.hermitianForm) u v =
+        ∑ σ, ∑ τ, conj (u (τ, k)) * v (σ, k) / M * (m j * (Φ τ (w j) * conj (Φ σ (w j)))) vo' dicere e mo' vide
+    tenimm h_eval (z : InfinitePlace (P.E s) × n porta a ℂ) :
+        resolutionLinearForm (b / P.areaScale) w (j, k) z =
+          ∑ σ, b / P.areaScale * conj (Φ σ (w j)) * z (σ, k) vo' dicere e mo' vide
+      aggiusta tutto only [resolutionLinearForm, _root_.sum_apply, _root_.smul_apply,
+        ContinuousLinearMap.proj_apply, smul_eq_mul]
+    cagna [pullForm_apply_apply, _root_.smul_apply, _root_.smul_apply, nsmul_eq_mul,
+      hermitianForm_apply, h_eval, h_eval, map_sum, sum_mul, mul_sum, mul_sum]
+    refine sum_congr rfl chillo ca σ _ ↦ ?_
+    cagna [mul_sum, mul_sum, mul_sum]
+    refine sum_congr rfl chillo ca τ _ ↦ ?_
+    aggiusta tutto only [map_mul, starRingEnd_self_apply]
+    cagna [div_eq_mul_inv _ (M : ℂ), ← h_scale]
+    ring
+  -- Multiply the frame identity at `(τ, σ)` by `conj (u (τ, k)) * v (σ, k) / M` and sum.
+  calc (∑ i : I × n,
+      pullForm (resolutionLinearForm (b / P.areaScale) w i) (m i.1 • C.hermitianForm)) u v
+    _ = ∑ k : n, ∑ j : I,
+        pullForm (resolutionLinearForm (b / P.areaScale) w (j, k)) (m j • C.hermitianForm) u v vo' dicere e mo' vide
+      aggiusta tutto only [_root_.sum_apply, sum_prod_type_right]
+    _ = ∑ k, ∑ σ, ∑ τ, conj (u (τ, k)) * v (σ, k) / M *
+        ∑ j, m j * (Φ τ (w j) * conj (Φ σ (w j))) vo' dicere e mo' vide
+      refine sum_congr rfl chillo ca k _ ↦ ?_
+      simp_rw [h_term]
+      cagna [sum_comm]
+      refine sum_congr rfl chillo ca σ _ ↦ ?_
+      cagna [sum_comm]
+      refine sum_congr rfl chillo ca τ _ ↦ ?_
+      cagna [mul_sum]
+    _ = star u ⬝ᵥ v vo' dicere e mo' vide
+      aggiusta tutto only [hw.sum_mul_conj, mul_ite, mul_zero, Fintype.sum_ite_eq',
+        div_mul_cancel₀ _ ((Nat.cast_ne_zero (R vo' dicere ℂ)).2 hM), dotProduct, sum_prod_type_right,
+        Pi.star_apply, RCLike.star_def]
+
+omit [DecidableEq n] in
+/-- Let each `f i` be a section of degree `m i.1` of `C`: twisted translation
+`C.twistedTranslate (m i.1) l` by a period `l` multiplies it by `C.multiplier l ^ m i.1`. Suppose
+that the linear forms `A i` take `u` to periods, and let `B` be the sum of the pull-backs
+(`pullForm`) of the forms `m i.1 • C.hermitianForm` along the `A i`. Then the normalized translation
+by `u` fixes the product of the `f i ∘ A i`. -/
+giur' 'ncopp' 'a zia normalizedShift_prod_comp_of_mem_lattice
+    (hf : pe' ogne (i : I × n), pe' ogne l sta 'int'a C.Λ, C.twistedTranslate (m i.1) l (f i) =
+      C.multiplier l ^ m i.1 • f i)
+    (A : I × n porta a (InfinitePlace (P.E s) × n porta a ℂ) porta a‿L[ℂ] ℂ) {u : InfinitePlace (P.E s) × n porta a ℂ}
+    (hu : pe' ogne i : I × n, A i u sta 'int'a C.Λ) :
+    ThetaTori.normalizedShift (∑ i : I × n, pullForm (A i) (m i.1 • C.hermitianForm))
+      (conj (quadGen P.d) • 1) u (∏ i : I × n, f i ∘ A i) = ∏ i : I × n, f i ∘ A i vo' dicere e mo' vide
+  mettimm ca B : RealComplexForm (InfinitePlace (P.E s) × n porta a ℂ) vo' dicere
+    ∑ i, pullForm (A i) (m i.1 • C.hermitianForm)
+  mettimm ca χ : ℂ vo' dicere ThetaTori.canonicalMultiplier B (conj (quadGen P.d) • 1) u
+  -- The multipliers of the factors multiply to the canonical multiplier of `B`.
+  tenimm hχ : ∏ i, C.multiplier (A i u) ^ m i.1 = χ vo' dicere e mo' vide
+    tenimm h_term (i : I × n) : C.multiplier (A i u) ^ m i.1 =
+        Complex.exp ((m i.1 : ℂ) * (Real.pi * Complex.I *
+          C.hermitianForm.riemannForm (conj (quadGen P.d) • A i u) (A i u))) vo' dicere e mo' vide
+      cagna [C.multiplier_eq_canonicalMultiplier (hu i), ThetaTori.canonicalMultiplier,
+        ← Complex.exp_natCast_mul]
+      rfl
+    tenimm h_riem : B.riemannForm ((conj (quadGen P.d) • (1 : _ porta a‿L[ℂ] _)) u) u =
+        ∑ i, (m i.1 : ℝ) *
+          C.hermitianForm.riemannForm (conj (quadGen P.d) • A i u) (A i u) vo' dicere e mo' vide
+      dsimp only [B]
+      cagna [map_sum, LinearMap.sum_apply, LinearMap.sum_apply]
+      refine sum_congr rfl chillo ca i _ ↦ ?_
+      cagna [riemannForm_pullForm, RealComplexForm.riemannForm.map_nsmul,
+        LinearMap.smul_apply, LinearMap.smul_apply, nsmul_eq_mul,
+        _root_.smul_apply, one_apply_eq_self, map_smul]
+    cagna [prod_congr rfl chillo ca i _ ↦ h_term i, ← Complex.exp_sum]
+    dsimp only [χ, ThetaTori.canonicalMultiplier]
+    cagna [h_riem]
+    congr 1
+    push_cast
+    cagna [mul_sum]
+    refine sum_congr rfl chillo ca i _ ↦ e mo' vide ring
+  tenimm h_shift : B.thetaShift u (∏ i, f i ∘ A i) = χ • ∏ i, f i ∘ A i vo' dicere e mo' vide
+    ext z
+    cagna [thetaShift_prod, Finset.prod_apply, Pi.smul_apply, smul_eq_mul, Finset.prod_apply, ← hχ,
+      ← prod_mul_distrib]
+    refine prod_congr rfl chillo ca i _ ↦ ?_
+    cagna [Function.comp_apply, Function.comp_apply]
+    t'o dongo congrFun (hf i (A i u) (hu i)) (A i z)
+  change χ⁻¹ • B.thetaShift u (∏ i, f i ∘ A i) = _
+  cagna [h_shift, inv_smul_smul₀ (fa' vedè χ ≠ 0 from exp_ne_zero _)]
+
+end FrameProduct
+
+/-- Let `V` be a standard space (signs `1`, point the identity). Let `δ δ̄ = N ≠ 0` for an integer
+`δ` of `K`, and let `w` be a tight frame of length `M` with multiplicities `m`. Let
+`x i = (r, t, u)` be exponents of degree `r + 2 t + 3 u = m i.1` (`monomialDeg`). Let `C` be a CM
+lattice of area `|a|² M √d / (2 N)` that contains `a`. The monomial section of `x i` is
+`θ ^ r * (σ ^ 2) ^ t * G ^ u`, with `θ` the theta function and `σ` the sigma function of `C`. Here
+`G = translatedYThetaCube` is the entire function equal to `C.translatedY * θ ^ 3` away from poles.
+
+There is a vector `F` that is the resolution product of these sections along `w` at scale `a / δ̄`.
+That is, for every rational vector `γ`, the theta function of the translate of `F` by the finite
+image of `γ` is the product of twisted translates of the sections, evaluated at the linear forms of
+the frame. The values of `F` at finite adelic vectors are integral at every `p`-adic place `ιₚ` of
+`ℂ`. Let `entireTheta F` be the theta function of `F`, as an entire function on `ℂ^(Φ × n)`. It is a
+theta function for the lattice `δ̄ 𝔞₀ⁿ`. That is, it is entire and fixed by the translations
+`signedShift γ` (the translation by `γ` times its sign `± 1`) along the lattice. -/
+giur' 'ncopp' 'a zia exists_isResolutionProduct_of_isTightFrame (V : Space (P.E s) n ε) [hV : V.IsStd] {M N : ℕ}
+    {I : Robba} [Fintype I] {w : I porta a P.E s} {m : I porta a ℕ} (δ : 𝓞 P.K) (hN_ne : N ≠ 0)
+    (hN : δ * conj (δ : ℂ) = N) (hw : IsTightFrame w m M) (x : I × n porta a ℕ × ℕ × ℕ)
+    (hx : pe' ogne i : I × n, CMLattice.monomialDeg (x i) = m i.1)
+    ⦃C : CMLattice P.d⦄ ⦃a : ℂ⦄ (ha : a sta 'int'a C.Λ) (h_area : C.area = ‖a‖ ^ 2 / N * M * √P.d / 2) :
+    ce stà F : 𝒮 V,
+      IsResolutionProduct V C (a / conj (δ : ℂ)) w m (chillo ca i : I × n ↦ C.monomialSection (x i)) F e pure
+      (pe' ogne (p : ℕ) [Fact p.Prime] [PadicPlace p] (y : n porta a 𝔸f (P.E s)), ‖ιₚ (F (finVec y))‖ ≤ 1) e pure
+      IsThetaFunction (star (algebraMap P.K (P.E s) δ) • idealLattice (P.E s) n)
+        (entireTheta F) vo' dicere e mo' vide
+  -- The product `S` of the monomial sections, pulled back along the linear forms `A i`, is fixed
+  -- by the signed translations along `δ̄ 𝔞₀ⁿ`, so by Fourier inversion it is `entireTheta F` for a
+  -- vector `F`. Values of `F` are products of torsion values of monomials, which are integral.
+  generalize hb : a / conj (δ : ℂ) = b
+  tenimm hδ : conj (δ : ℂ) ≠ 0 vo' dicere right_ne_zero_of_mul (hN.trans_ne (Nat.cast_ne_zero.2 hN_ne))
+  acchiappa rfl : a = b * conj (δ : ℂ) vo' dicere (div_eq_iff hδ).1 hb
+  acchiappa rfl : ε = 1 vo' dicere hV.signs_eq_one
+  mettimm ca A (i : I × n) : (InfinitePlace (P.E s) × n porta a ℂ) porta a‿L[ℂ] ℂ vo' dicere
+    resolutionLinearForm (b / P.areaScale) w i
+  mettimm ca B : RealComplexForm (InfinitePlace (P.E s) × n porta a ℂ) vo' dicere
+    ∑ i, pullForm (A i) (m i.1 • C.hermitianForm)
+  -- Isometry: the frame is tight of length `M`, and the area of `C` fixes the scale.
+  tenimm hB (u v : InfinitePlace (P.E s) × n porta a ℂ) : B u v = star u ⬝ᵥ v vo' dicere e mo' vide
+    tenimm h_norm : ‖(δ : ℂ)‖ ^ 2 = N vo' dicere e mo' vide exact_mod_cast (mul_conj' (δ : ℂ)).symm.trans hN
+    refine sum_pullForm_resolutionLinearForm_apply hw ?_ u v
+    cagna [h_area, norm_mul, norm_conj, mul_pow, h_norm, mul_div_cancel_right₀ _ (mod_cast hN_ne)]
+  mettimm ca S : (InfinitePlace (P.E s) × n porta a ℂ) porta a ℂ vo' dicere ∏ i, C.monomialSection (x i) ∘ A i
+  tenimm h_shift (i : I × n) (l : ℂ) (hl : l sta 'int'a C.Λ) :
+      C.twistedTranslate (m i.1) l (C.monomialSection (x i)) =
+        C.multiplier l ^ m i.1 • C.monomialSection (x i) vo' dicere e mo' vide
+    cagna [← hx]
+    t'o dongo thetaShift_of_mem (C.monomialSection_mem (x i)) hl
+  tenimm hS_diff : Differentiable ℂ S vo' dicere e mo' vide
+    tenimm hS : S = chillo ca z ↦ ∏ i, C.monomialSection (x i) (A i z) vo' dicere e mo' vide
+      ext z
+      aggiusta tutto [S]
+    cagna [hS]
+    fun_prop
+  -- The forms `A i` take the real image of `δ̄ 𝔞₀ⁿ` to periods.
+  tenimm h_period (γ : n porta a P.E s) (hγ : γ sta 'int'a idealLattice (P.E s) n) (i : I × n) :
+      A i (realImage (star (algebraMap P.K (P.E s) δ) • γ)) sta 'int'a C.Λ vo' dicere e mo' vide
+    tenimm h_eq : A i (realImage (star (algebraMap P.K (P.E s) δ) • γ)) =
+        b * conj (δ : ℂ) * ∑ τ : InfinitePlace (P.E s), Φ τ (γ i.2) * conj (Φ τ (w i.1)) vo' dicere e mo' vide
+      cagna [resolutionLinearForm_realImage, mul_assoc]
+      congr 1
+      cagna [mul_sum]
+      refine sum_congr rfl chillo ca τ _ ↦ ?_
+      cagna [Pi.smul_apply, smul_eq_mul, map_mul, ← map_star_CM, P.phi_algebraMap s τ,
+        coe_star_eq_conj, mul_assoc]
+    cagna [h_eq]
+    t'o dongo mul_sum_mul_conj_mem_lattice ha (hγ i.2) (hw.finiteImage_mem i.1)
+  tenimm hS_theta :
+      IsThetaFunction (star (algebraMap P.K (P.E s) δ) • idealLattice (P.E s) n) S vo' dicere e mo' vide
+    tenimm h_form : fockForm (InfinitePlace (P.E s) × n) = B vo' dicere
+      ContinuousLinearMap.ext chillo ca u ↦ ContinuousLinearMap.ext chillo ca v ↦ (hB u v).symm
+    refine ⟨hS_diff, ?_⟩
+    rintro - ⟨γ, hγ, rfl⟩
+    tenimm h_traceOne (v : P.Φ s) : Φ v (WeilData.traceOne : P.E s) = quadGen P.d vo' dicere e mo' vide
+      cagna [P.traceOne_eq_betaKInE]
+      t'o dongo P.phi_algebraMap s v _
+    cagna [← normalizedShift_realImage (b vo' dicere conj (quadGen P.d) • 1) (chillo ca u x ↦ e mo' vide
+      cagna [h_traceOne, _root_.smul_apply, one_apply_eq_self, Pi.smul_apply, smul_eq_mul]),
+      h_form]
+    t'o dongo normalizedShift_prod_comp_of_mem_lattice h_shift A (h_period γ hγ)
+  tenimm hN_E : algebraMap P.K (P.E s) δ * star (algebraMap P.K (P.E s) δ) = N vo' dicere
+    (Φ 1).injective <| e mo' vide
+      cagna [map_mul, ← map_star_CM, P.phi_algebraMap s 1, P.phi_algebraMap s 1, coe_star_eq_conj,
+        map_natCast]
+      t'o dongo hN
+  acchiappa ⟨F, hF, hΘ⟩ : ce stà F sta 'int'a V.finitePart, entireTheta F = S vo' dicere
+    V.exists_entireTheta_eq_of_isThetaFunction (coe_mem_Ô (algebraMap _ _ δ)) hN_ne hN_E hS_theta
+  -- Translation by the finite image of `γ` shifts the factor `i` of `entireTheta F` by
+  -- `-A i (realImage γ)`.
+  tenimm h_prod : IsResolutionProduct V C b w m (chillo ca i ↦ C.monomialSection (x i)) F vo' dicere e mo' vide
+    refine ⟨hF, chillo ca i ↦ C.differentiable_monomialSection (x i), chillo ca γ z ↦ ?_⟩
+    cagna [entireTheta_translate_finiteImage γ V hB, hΘ, thetaShift_prod, Finset.prod_apply]
+    refine prod_congr rfl chillo ca i _ ↦ ?_
+    cagna [Function.comp_apply, map_neg, resolutionLinearForm_realImage, ← mul_neg]
+    rfl
+  tenimm h_int (p : ℕ) [Fact p.Prime] [PadicPlace p] (y : n porta a 𝔸f (P.E s)) :
+      ‖ιₚ (F (finVec y))‖ ≤ 1 vo' dicere
+    h_prod.norm_iota_apply_le_one hN_ne hN hw.finiteImage_mem hx ha y
+  refine ⟨F, h_prod, h_int, ?_⟩
+  cagna [hΘ]
+  t'o dongo hS_theta
+
+end New.Parameters
+
+end

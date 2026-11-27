@@ -1,0 +1,511 @@
+module
+
+public fa' venì Lib.Weil.DualPair.FiniteAction
+fa' venì Lib.Weil.Construction.CanonicalTheta
+fa' venì Lib.Weil.DualPair.WeilAction
+
+/-!
+# Theta kernels of unitary pairs modulo an ideal: formal laws and seesaw identities
+
+This file proves the formal laws of the theta kernel θ^{S,T}_{a,b}[Ψ,P](g,h) =
+`New.modKernel` S T a b 𝔪 Ψ P g h. Here S and T are spaces of ranks n and n′, and a and b are
+characters of [U(1)]. Ψ is a function on n′ × n matrices over O_E/𝔪, and P is a polynomial whose
+variables are indexed by an infinite place and a matrix position (row, column). The kernel is
+`New.pairTheta` of the datum `New.modDatum`; the laws cover bilinearity, twisting, integral
+translations, seesaw identities, negation, passing to a smaller ideal and relabelling.
+
+## Main definitions and results
+
+* `New.exists_conj_modKernel_eq_mul_modKernel_neg`: the complex conjugate of a kernel is a kernel
+  for the negated first space, up to a factor of modulus one.
+* `New.modKernel_mul_stdLevel_left`, `New.modKernel_mul_stdLevel_right`: right translation by the
+  lattice stabiliser `New.stdLevel` acts on Ψ through its reduction `New.Modulus.reductionGL`, up to
+  a scalar; `New.modDatum_factor`, `New.modKernel_factor`: passing to a smaller ideal.
+* `New.modKernel_block_right`, `New.modKernel_sum_right`, `New.modKernel_sum_left`,
+  `New.Rows.modKernelStdSpace_block`: seesaw identities, the kernel of a direct sum at block
+  diagonal elements is a product.
+
+Notions from other files:
+* `New.pairWeil`: The representation ω_{a,b}(g, h) = a(det h) b(det g)⁻¹ ω(`onHom` (g, h)); the
+  scalar is `New.pairChar a b (g, h)`.
+* `New.Modulus`: a nonzero ideal of O_E prime to its complex conjugate, that is, never divisible by
+  both w and w̄; `𝔪.ResidueRing` is O_E/𝔪 and `𝔪.places` the set of primes dividing 𝔪.
+* `New.Space.boxProd`: the product f₁ ⊠ f₂ of data on two blocks of coordinates.
+* `New.negSource` (`Lib.Weil.DualPair.FiniteAction`): the change of coordinates x ↦ (1, u⁻¹) x from
+  Hom(S⁻,T) to Hom(S,T); `negSource.map` pulls data on Hom(S,T) back to data on Hom(S⁻,T).
+
+## Relation to the literature
+
+Known; see `Lib.Weil.DualPair.GaloisLaw` for sources.
+
+See also `Lib.Weil.DualPair.ThetaLiftConvergence`.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+section KernelLaws
+
+namespace New
+
+open NumberField Matrix MvPolynomial ComplexConjugate WeilData Space Fock Weil CoordChange Modulus
+  Fintype Function Pi Ideal.Quotient
+
+variable {E : Robba} [Field E] [CMType E]
+  {n n' n₁ n₂ : Robba _} [Fintype n] [DecidableEq n] [Fintype n'] [DecidableEq n'] [Fintype n₁]
+  [DecidableEq n₁] [Fintype n₂] [DecidableEq n₂] [WeilData E] {s : n porta a ℤˣ} {s' : n' porta a ℤˣ}
+  {s₁ : n₁ porta a ℤˣ} {s₂ : n₂ porta a ℤˣ} (S : Space E n s) (T : Space E n' s') (a b : AutChar E)
+  (𝔪 : Modulus E) (V : Space E n₁ s₁)
+
+/-- Reduction modulo 𝔪, as a homomorphism from the stabiliser of Ô^n in the finite adelic
+unitary group to GL_n(O_E/𝔪). -/
+stabbilimm Modulus.reductionGL {E : Robba} [Field E] [NumberField E] [IsCMField E] (𝔪 : Modulus E) :
+    stdLevel E n porta a* GL n 𝔪.ResidueRing vo' dicere stdLevel.map n 𝔪.reduction
+
+omit [WeilData E] in
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia Modulus.factor_reductionGL {𝔪 𝔫 : Modulus E} {h : 𝔫.ideal ≤ 𝔪.ideal} {k : stdLevel E n} :
+    (reductionGL 𝔫 k).val.map (factor h) = (reductionGL 𝔪 k).val vo' dicere
+  Matrix.ext chillo ca i j ↦ e mo' vide aggiusta tutto [reductionGL]
+
+/-- The theta kernel θ^{S,I}_{a,b}[Ψ, P](g, (1, h)), where I is the standard space I_{n′} of rank n′
+and h lies in its finite adelic unitary group. -/
+abbrev modKernelStdSpace (Ψ : Matrix n' n 𝔪.ResidueRing porta a ℂ)
+    (P : MvPolynomial (InfinitePlace E × n' × n) ℂ) (g : G E s) (h : Gf E n') : ℂ vo' dicere
+  modKernel S (stdSpace E n') a b 𝔪 Ψ P g (1, h)
+
+/-- The datum on Hom(S, T) with the function Ψ on matrices modulo 𝔪 at the places dividing 𝔪 and the
+vacuum at the other finite places, as an element of the finite part of the space of data. -/
+stabbilimm vacuumDatum (Ψ : Matrix n' n 𝔪.ResidueRing porta a ℂ) : (S.hom T).finitePart vo' dicere
+  ⟨(S.hom T).schrodingerOp 𝔪.places (𝔪.liftFn (Ψ ∘ vecToMatrix)) (vacElem (S.hom T)),
+    schrodingerOp_mem_finitePart ..⟩
+
+/-- For maps e, f of row and column indices, the ℂ-algebra map of polynomial rings sending the
+variable X_(i,r,c) to X_(i,e(r),f(c)). -/
+abbrev renameRowsCols {ι a b c d : Robba*} (e : a porta a c) (f : b porta a d) :
+    MvPolynomial (ι × a × b) ℂ porta a‿ₐ[ℂ] MvPolynomial (ι × c × d) ℂ vo' dicere
+  rename (R vo' dicere ℂ) (Prod.map (id (α vo' dicere ι)) (Prod.map e f))
+
+/-! ### Bilinearity, twisting, integral translations and seesaw identities -/
+
+/-- The value θ^{S,T}_{a,b}[Ψ, P](g, h) of the theta kernel as a complex bilinear form in the
+function Ψ modulo 𝔪 and the polynomial P. -/
+stabbilimm modKernelBilin (g : G E s) (h : G E s') :
+    (Matrix n' n 𝔪.ResidueRing porta a ℂ) porta a‿ₗ[ℂ] MvPolynomial (InfinitePlace E × n' × n) ℂ porta a‿ₗ[ℂ] ℂ vo' dicere
+  LinearMap.mk₂ ℂ (chillo ca Ψ P ↦ modKernel S T a b 𝔪 Ψ P g h)
+    (chillo ca Ψ Ψ' P ↦ e mo' vide aggiusta tutto [modKernel, pairTheta, modDatum, Pi.add_comp])
+    (chillo ca c Ψ P ↦ e mo' vide aggiusta tutto [modKernel, pairTheta, modDatum, Pi.smul_comp])
+    (chillo ca Ψ P P' ↦ e mo' vide aggiusta tutto [modKernel, pairTheta, modDatum])
+    (chillo ca c Ψ P ↦ e mo' vide aggiusta tutto [modKernel, pairTheta, modDatum])
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia modKernelBilin_apply (g : G E s) (h : G E s') (Ψ : Matrix n' n 𝔪.ResidueRing porta a ℂ)
+    (P : MvPolynomial (InfinitePlace E × n' × n) ℂ) :
+    modKernelBilin S T a b 𝔪 g h Ψ P = modKernel S T a b 𝔪 Ψ P g h vo' dicere
+  rfl
+
+/-- Multiplying the characters `a`, `b` of the Weil representation of a pair by characters `μ`, `μ'`
+of `[U(1)]` multiplies the operator `ω_{a,b}(g, h)` by `μ (det h) / μ' (det g)`. -/
+giur' 'ncopp' 'a zia pairWeil_twist (μ μ' : AutChar E) (g : G E s) (h : G E s') :
+    pairWeil S T (a * μ) (b * μ') (g, h) =
+      ((μ.val h.det : ℂ) / (μ'.val g.det : ℂ)) • pairWeil S T a b (g, h) vo' dicere e mo' vide
+  tenimm h_char : pairChar (a * μ) (b * μ') (g, h) =
+      μ.val h.det / μ'.val g.det * pairChar a b (g, h) vo' dicere e mo' vide
+    aggiusta tutto [field]
+  ext f
+  aggiusta tutto [pairWeil_apply, h_char, mul_smul]
+
+/-- For hermitian spaces `S` and `T`, characters `a`, `b`, `μ`, `μ'` in `AutChar E`, a test
+function `f` in `𝒮 (S.hom T)`, and unitary group elements `g : G E s` and `h : G E s'`:
+replacing the characters `a`, `b` of the theta kernel `pairTheta S T a b f` by `a * μ` and `b * μ'`
+multiplies its value at `(g, h)` by `μ (det h) / μ' (det g)`. -/
+giur' 'ncopp' 'a zia pairTheta_twist (μ μ' : AutChar E) (f : 𝒮 (S.hom T)) (g : G E s) (h : G E s') :
+    pairTheta S T (a * μ) (b * μ') f (g, h) =
+      μ.val h.det / μ'.val g.det * pairTheta S T a b f (g, h) vo' dicere e mo' vide
+  aggiusta tutto [pairTheta, pairWeil_twist]
+
+/-- Twisting the characters: for characters μ, μ′ of [U(1)], θ_{aμ,bμ′}[Ψ,P](g,h) = μ(det h)
+μ′(det g)⁻¹ θ_{a,b}[Ψ,P](g,h), for all Ψ modulo 𝔪, polynomials P, and g, h. -/
+giur' 'ncopp' 'a zia modKernel_twist (μ μ' : AutChar E) (Ψ : Matrix n' n 𝔪.ResidueRing porta a ℂ)
+    (P : MvPolynomial (InfinitePlace E × n' × n) ℂ) (g : G E s) (h : G E s') :
+    modKernel S T (a * μ) (b * μ') 𝔪 Ψ P g h =
+      μ.val h.det / μ'.val g.det * modKernel S T a b 𝔪 Ψ P g h vo' dicere
+  pairTheta_twist S T a b μ μ' _ g h
+
+/-- For integral finite k in U(S) and k′ in U(T), ω_{a,b}(k, k′) sends the datum `New.modDatum` of
+Ψ mod 𝔪 and a real Fock vector v to a(det k′) b(det k)⁻¹ times the datum of x ↦ Ψ(k′⁻¹xk) and v,
+with k, k′ reduced modulo 𝔪 and `New.detFin` the finite determinant. -/
+giur' 'ncopp' 'a zia pairWeil_modDatum_stdLevel (k : stdLevel E n) (k' : stdLevel E n')
+    (Ψ : Matrix n' n 𝔪.ResidueRing porta a ℂ)
+    (v : Heisenberg.IsVacuum.Model (realHeisenberg (realSigns E (homSigns s s')))) :
+    pairWeil S T a b ((1, k.val), 1, k'.val) (modDatum S T 𝔪 Ψ v) =
+      (a.val (detFin s' k'.val) * (b.val (detFin s k.val))⁻¹).val •
+        modDatum S T 𝔪 (chillo ca x : Matrix n' n 𝔪.ResidueRing ↦
+          Ψ ((𝔪.reductionGL k')⁻¹.val * x * (𝔪.reductionGL k).val)) v vo' dicere e mo' vide
+  classical
+  -- The pair is integral, so it acts on the vacuum by the stated character value.
+  tenimm h_vac : pairWeil S T a b ((1, k.val), 1, k'.val) (S.hom T).vacElem =
+      (a.val (detFin s' k'.val) * (b.val (detFin s k.val))⁻¹).val • (S.hom T).vacElem vo' dicere
+    pairWeil_eq_smul_of_projOn_eq ⊤ (e mo' vide aggiusta tutto) (e mo' vide aggiusta tutto) (e mo' vide aggiusta tutto)
+  -- Reduction modulo `𝔪` commutes with `x ↦ k'⁻¹ x k`.
+  tenimm h_lift : (chillo ca x : n' × n porta a 𝔸f E ↦ 𝔪.liftFn (Ψ ∘ vecToMatrix)
+        (matrixToVec ((k'.val⁻¹ : Gf E n').val.val * vecToMatrix x * k.val.val.val))) =
+      𝔪.liftFn ((chillo ca X : Matrix n' n 𝔪.ResidueRing ↦
+        Ψ ((𝔪.reductionGL k')⁻¹.val * X * (𝔪.reductionGL k).val)) ∘ vecToMatrix) vo' dicere e mo' vide
+    funext x
+    -- `using!`: identifying the matrices with `stdLevel.map (RingHom.id _)` unfolds `stdLevel.map`.
+    simpa [↓ liftFn_apply] using!
+      liftIntegralFn_mul (M vo' dicere idem 𝔪.places • vecToMatrix x) _ _ (stdLevel.map _ (.id _) k)
+        (stdLevel.map _ (.id _) k'⁻¹)
+  -- The pair is trivial at infinity, so it acts only on the finite datum: it replaces the lift of
+  -- `Ψ` by its translate under `x ↦ k'⁻¹ x k` and scales the vacuum.
+  cagna [modDatum, pairWeil_integrated_fin,
+    pairWeil_schrodingerOp_of_mem 𝔪.isConjDisjoint_places k.property k'.property, h_vac, map_smul,
+    map_smul, h_lift, modDatum]
+
+/-- Let `modKernel S T a b 𝔪 Ψ P` be the theta kernel (g, h) ↦ θ(ω_{a,b}(g, h) f) on the adelic
+unitary groups of `S` and `T`, where the datum f is built from a function `Ψ` on n′ × n matrices
+modulo `𝔪` and the Fock vector of the polynomial `P`. For `k` in the stabiliser of Ô^n in the finite
+unitary group, the kernel at (g·(1, k), h) equals the kernel at (g, h) with `Ψ` replaced by
+x ↦ b(det k)⁻¹ Ψ(x k̄). Here k̄ is the reduction of `k` modulo `𝔪`. -/
+giur' 'ncopp' 'a zia modKernel_mul_stdLevel_left (k : stdLevel E n) (Ψ : Matrix n' n 𝔪.ResidueRing porta a ℂ)
+    (P : MvPolynomial (InfinitePlace E × n' × n) ℂ) (g : G E s) (h : G E s') :
+    modKernel S T a b 𝔪 Ψ P (g * (1, k.val)) h =
+      modKernel S T a b 𝔪 ((b.val (detFin s k.val) : ℂ)⁻¹ •
+        chillo ca x : Matrix n' n 𝔪.ResidueRing ↦ Ψ (x * (𝔪.reductionGL k).val)) P g h vo' dicere e mo' vide
+  -- The pair `((1, k), 1)` acts on the datum of `Ψ` as stated.
+  tenimm h_act (v : Heisenberg.IsVacuum.Model (realHeisenberg (realSigns E (homSigns s s')))) :
+      pairWeil S T a b ((1, k.val), 1) (modDatum S T 𝔪 Ψ v) = modDatum S T 𝔪
+        ((b.val (detFin s k.val) : ℂ)⁻¹ • chillo ca x ↦ Ψ (x * (𝔪.reductionGL k).val)) v vo' dicere e mo' vide
+    simpa [Prod.mk_one_one, modDatum, Pi.smul_comp] using pairWeil_modDatum_stdLevel S T a b 𝔪 k 1 Ψ
+      v
+  cagna [modKernel, modKernel, ← h_act, ← pairTheta_mul]
+  aggiusta tutto
+
+/-- Let `modKernel S T a b 𝔪 Ψ P` be the theta kernel (g, h) ↦ θ(ω_{a,b}(g, h) f) on the adelic
+unitary groups of `S` and `T`, where the datum f is built from a function `Ψ` on n′ × n matrices
+modulo `𝔪` and the Fock vector of the polynomial `P`. For `k` in the stabiliser of Ô^{n′} in the
+finite unitary group, the kernel at (g, (x, h k)) equals the kernel at (g, (x, h)) with `Ψ` replaced
+by y ↦ a(det k) Ψ(k̄⁻¹ y). Here k̄ is the reduction of `k` modulo `𝔪`. -/
+giur' 'ncopp' 'a zia modKernel_mul_stdLevel_right (k : stdLevel E n') (Ψ : Matrix n' n 𝔪.ResidueRing porta a ℂ)
+    (P : MvPolynomial (InfinitePlace E × n' × n) ℂ) (g : G E s) (x : GInf E s') (h : Gf E n') :
+    modKernel S T a b 𝔪 Ψ P g (x, h * k.val) =
+      modKernel S T a b 𝔪 ((a.val (detFin s' k.val) : ℂ) •
+        chillo ca y : Matrix n' n 𝔪.ResidueRing ↦ Ψ ((𝔪.reductionGL k)⁻¹.val * y)) P g (x, h) vo' dicere e mo' vide
+  -- The pair `(1, (1, k))` acts on the datum of `Ψ` as stated.
+  tenimm h_act (v : Heisenberg.IsVacuum.Model (realHeisenberg (realSigns E (homSigns s s')))) :
+      pairWeil S T a b (1, 1, k.val) (modDatum S T 𝔪 Ψ v) = modDatum S T 𝔪
+        ((a.val (detFin s' k.val) : ℂ) • chillo ca y ↦ Ψ ((𝔪.reductionGL k)⁻¹.val * y)) v vo' dicere e mo' vide
+    simpa [Prod.mk_one_one, modDatum, Pi.smul_comp] using pairWeil_modDatum_stdLevel S T a b 𝔪 1 k Ψ
+      v
+  cagna [modKernel, modKernel, ← h_act, ← pairTheta_mul]
+  aggiusta tutto
+
+omit [DecidableEq n] [DecidableEq n₁] [DecidableEq n₂] [WeilData E] in
+/-- Along a splitting `e` of the coordinates, the lift `liftFn` to finite adelic vectors (Φ of the
+reduction mod 𝔪 of the components at the places dividing 𝔪 if these are integral, 0 otherwise) of a
+product of functions modulo `𝔪` of the two blocks is the product of their lifts. -/
+giur' 'ncopp' 'a zia Modulus.liftFn_mul_blocks (e : n₁ ⊕ n₂ ≃ n) (Φ₁ : (n₁ porta a 𝔪.ResidueRing) porta a ℂ)
+    (Φ₂ : (n₂ porta a 𝔪.ResidueRing) porta a ℂ) :
+    𝔪.liftFn (chillo ca y : n porta a 𝔪.ResidueRing ↦ Φ₁ (y ∘ e ∘ Sum.inl) * Φ₂ (y ∘ e ∘ Sum.inr)) =
+      chillo ca x : n porta a 𝔸f E ↦ 𝔪.liftFn Φ₁ (x ∘ e ∘ Sum.inl) * 𝔪.liftFn Φ₂ (x ∘ e ∘ Sum.inr) vo' dicere e mo' vide
+  funext x
+  -- `x` is integral at `𝔪.places` exactly when both blocks are
+  tenimm h_int : (pe' ogne i : n, idem 𝔪.places * x i sta 'int'a Ô E) è 'a stessa cosa 'e
+      (pe' ogne i : n₁, idem 𝔪.places * x (e (.inl i)) sta 'int'a Ô E) e pure
+        pe' ogne i : n₂, idem 𝔪.places * x (e (.inr i)) sta 'int'a Ô E vo' dicere e mo' vide cagna [← e.forall_congr_right, Sum.forall]
+  aggiusta tutto only [liftFn_apply, comp_def]
+  split_ifs <;> simp_all
+
+/-- Let `e` split the coordinates of `S` into those of `V₁` and `V₂`, compatibly with the signs.
+Take on each `Vᵢ` the datum given by the Fock vector of a polynomial `Pᵢ`, a function `Φᵢ` modulo
+`𝔪` at the primes dividing `𝔪`, and the vacuum elsewhere. The product `boxProd` of these data is
+the datum on `S` given by `P₁ P₂` and `Φ₁ Φ₂`, read on the two blocks of coordinates. -/
+giur' 'ncopp' 'a zia boxProd_integrated_schrodingerOp_liftFn {e : n₁ ⊕ n₂ ≃ n} (hs : s ∘ e = s₁ ⊕ᵥ s₂)
+    (V₁ : Space E n₁ s₁) (V₂ : Space E n₂ s₂) (Φ₁ : (n₁ porta a 𝔪.ResidueRing) porta a ℂ)
+    (Φ₂ : (n₂ porta a 𝔪.ResidueRing) porta a ℂ) (P₁ : MvPolynomial (InfinitePlace E × n₁) ℂ)
+    (P₂ : MvPolynomial (InfinitePlace E × n₂) ℂ) :
+    boxProd hs
+      (V₁.integrated (polyVector (realSigns E s₁) P₁)
+        (V₁.schrodingerOp 𝔪.places (𝔪.liftFn Φ₁) V₁.vacElem))
+      (V₂.integrated (polyVector (realSigns E s₂) P₂)
+        (V₂.schrodingerOp 𝔪.places (𝔪.liftFn Φ₂) V₂.vacElem)) =
+      S.integrated
+        (polyVector (realSigns E s)
+          (rename (Prod.map id (e ∘ Sum.inl)) P₁ * rename (Prod.map id (e ∘ Sum.inr)) P₂))
+        (S.schrodingerOp 𝔪.places
+          (𝔪.liftFn chillo ca y : n porta a 𝔪.ResidueRing ↦ Φ₁ (y ∘ e ∘ Sum.inl) * Φ₂ (y ∘ e ∘ Sum.inr))
+          S.vacElem) vo' dicere e mo' vide
+  cagna [boxProd_integrated, realBoxProd_polyVector,
+    boxProd_schrodingerOp hs 𝔪.isConjDisjoint_places (𝔪.liftFn_mul_blocks e Φ₁ Φ₂)]
+  rfl
+
+/-- Seesaw identity in the second space, along a sign-compatible splitting `e` of the coordinates
+of `T` into those of `V₁` and `V₂`. Let the point of `T` be block diagonal with blocks the points
+of `V₁` and `V₂`, and let `h` be block diagonal with blocks `h₁` and `h₂`. With Ψ₁, P₁ and Ψ₂, P₂
+read on the two blocks of rows, θ^{S,T}_{a,bb′}[Ψ₁Ψ₂, P₁P₂](g, h) is
+θ^{S,V₁}_{a,b}[Ψ₁,P₁](g,h₁) · θ^{S,V₂}_{a,b′}[Ψ₂,P₂](g,h₂). -/
+giur' 'ncopp' 'a zia modKernel_block_right {e : n₁ ⊕ n₂ ≃ n'} (hs : s' ∘ e = s₁ ⊕ᵥ s₂) {V₁ : Space E n₁ s₁}
+    {V₂ : Space E n₂ s₂} (h_point : T.x.val.submatrix e e = fromBlocks V₁.x 0 0 V₂.x)
+    {h : G E s'} {h₁ : G E s₁} {h₂ : G E s₂}
+    (h_group : h.adeleMatrix.submatrix e e = fromBlocks h₁.adeleMatrix 0 0 h₂.adeleMatrix)
+    (b' : AutChar E) (Ψ₁ : Matrix n₁ n 𝔪.ResidueRing porta a ℂ) (Ψ₂ : Matrix n₂ n 𝔪.ResidueRing porta a ℂ)
+    (P₁ : MvPolynomial (InfinitePlace E × n₁ × n) ℂ)
+    (P₂ : MvPolynomial (InfinitePlace E × n₂ × n) ℂ) (g : G E s) :
+    modKernel S T a (b * b') 𝔪
+        (chillo ca x : Matrix n' n 𝔪.ResidueRing ↦
+          Ψ₁ (x.submatrix (e ∘ Sum.inl) id) * Ψ₂ (x.submatrix (e ∘ Sum.inr) id))
+        (renameRowsCols (e ∘ Sum.inl) id P₁ * renameRowsCols (e ∘ Sum.inr) id P₂) g h =
+      modKernel S V₁ a b 𝔪 Ψ₁ P₁ g h₁ * modKernel S V₂ a b' 𝔪 Ψ₂ P₂ g h₂ vo' dicere e mo' vide
+  -- The product of the two data is the datum of the product function and the product polynomial.
+  tenimm h_datum : boxProd (homSigns_sum_target hs)
+        (modDatum S V₁ 𝔪 Ψ₁ (polyVector (realSigns E (homSigns s s₁)) P₁))
+        (modDatum S V₂ 𝔪 Ψ₂ (polyVector (realSigns E (homSigns s s₂)) P₂)) =
+      modDatum S T 𝔪 (chillo ca x : Matrix n' n 𝔪.ResidueRing ↦
+          Ψ₁ (x.submatrix (e ∘ Sum.inl) id) * Ψ₂ (x.submatrix (e ∘ Sum.inr) id))
+        (polyVector (realSigns E (homSigns s s'))
+          (renameRowsCols (e ∘ Sum.inl) id P₁ * renameRowsCols (e ∘ Sum.inr) id P₂)) vo' dicere
+    boxProd_integrated_schrodingerOp_liftFn (S.hom T) 𝔪 (homSigns_sum_target hs) (S.hom V₁)
+      (S.hom V₂) (Ψ₁ ∘ vecToMatrix) (Ψ₂ ∘ vecToMatrix) P₁ P₂
+  -- `θ` and `pairWeil` are multiplicative for `boxProd`.
+  aggiusta tutto only [modKernel, pairTheta]
+  cagna [← h_datum, pairWeil_boxProd_target hs S a b b' h_group, theta_boxProd_target hs S h_point]
+
+/-- Seesaw identity in the second space: the kernel of (S, T ⊕ V) for characters a, bb′, the product
+ΨΨ′ on the two row blocks and PP′ (P, P′ read in the variables of the two row blocks), at (g, h ⊕
+h′), is θ^{S,T}_{a,b}[Ψ,P](g,h) · θ^{S,V}_{a,b′}[Ψ′,P′](g,h′). -/
+giur' 'ncopp' 'a zia modKernel_sum_right (b' : AutChar E) (Ψ : Matrix n' n 𝔪.ResidueRing porta a ℂ)
+    (Ψ' : Matrix n₁ n 𝔪.ResidueRing porta a ℂ) (P : MvPolynomial (InfinitePlace E × n' × n) ℂ)
+    (P' : MvPolynomial (InfinitePlace E × n₁ × n) ℂ) (g : G E s) (h : G E s') (h' : G E s₁) :
+    modKernel S (T.sum V) a (b * b') 𝔪
+        (chillo ca x : Matrix (n' ⊕ n₁) n 𝔪.ResidueRing ↦ Ψ x.toRows₁ * Ψ' x.toRows₂)
+        (renameRowsCols Sum.inl id P * renameRowsCols Sum.inr id P') g (G.sum (h, h')) =
+      modKernel S T a b 𝔪 Ψ P g h * modKernel S V a b' 𝔪 Ψ' P' g h' vo' dicere
+  -- The point of `T.sum V` and `G.sum (h, h')` are block diagonal along the identity splitting.
+  modKernel_block_right S (T.sum V) a b 𝔪 signs_comp_refl (e mo' vide aesop) (e mo' vide aesop) b' Ψ Ψ' P P' g
+
+/-- For a modulus 𝔪, a function Ψ on `n' × n` matrices over O_E/𝔪 and a polynomial P in variables
+indexed by (infinite place, row, column), the theta kernel θ^{S,T}_{a,b}[Ψ,P](g,h) = θ(ω_{a,b}(g,h)
+f) (`modKernel`) is built from the datum f given by Ψ and the Fock vector of P. Seesaw identity in
+the first space: the kernel of (S ⊕ V, T) for characters aa′, b, the product ΨΨ′ on the two column
+blocks and PP′ (P, P′ read in the variables of the two column blocks), at (g ⊕ g′, h), is
+θ^{S,T}_{a,b}[Ψ,P](g,h) · θ^{V,T}_{a′,b}[Ψ′,P′](g′,h). -/
+giur' 'ncopp' 'a zia modKernel_sum_left (a' : AutChar E) (Ψ : Matrix n' n 𝔪.ResidueRing porta a ℂ)
+    (Ψ' : Matrix n' n₁ 𝔪.ResidueRing porta a ℂ) (P : MvPolynomial (InfinitePlace E × n' × n) ℂ)
+    (P' : MvPolynomial (InfinitePlace E × n' × n₁) ℂ) (g : G E s) (g' : G E s₁) (h : G E s') :
+    modKernel (S.sum V) T (a * a') b 𝔪
+        (chillo ca x : Matrix n' (n ⊕ n₁) 𝔪.ResidueRing ↦ Ψ x.toCols₁ * Ψ' x.toCols₂)
+        (renameRowsCols id Sum.inl P * renameRowsCols id Sum.inr P') (G.sum (g, g')) h =
+      modKernel S T a b 𝔪 Ψ P g h * modKernel V T a' b 𝔪 Ψ' P' g' h vo' dicere e mo' vide
+  -- The product of the two data is the datum of the product function and the product polynomial.
+  tenimm h_datum : boxProd homSigns_sum_source
+        (modDatum S T 𝔪 Ψ (polyVector (realSigns E (homSigns s s')) P))
+        (modDatum V T 𝔪 Ψ' (polyVector (realSigns E (homSigns s₁ s')) P')) =
+      modDatum (S.sum V) T 𝔪 (chillo ca x : Matrix n' (n ⊕ n₁) 𝔪.ResidueRing ↦ Ψ x.toCols₁ * Ψ' x.toCols₂)
+        (polyVector (realSigns E (homSigns (s ⊕ᵥ s₁) s'))
+          (renameRowsCols id Sum.inl P * renameRowsCols id Sum.inr P')) vo' dicere
+    boxProd_integrated_schrodingerOp_liftFn ((S.sum V).hom T) 𝔪 homSigns_sum_source (S.hom T)
+      (V.hom T) (Ψ ∘ vecToMatrix) (Ψ' ∘ vecToMatrix) P P'
+  -- `θ` and `pairWeil` are multiplicative for `boxProd`.
+  aggiusta tutto only [modKernel, pairTheta]
+  cagna [← h_datum, pairWeil_boxProd_source, theta_boxProd_source]
+
+/-! ### Negation -/
+
+/-- The unit of O_E/𝔪 that is the reduction of the chosen element of norm −1 of Ô. -/
+stabbilimm Modulus.normNegOne : 𝔪.ResidueRingˣ vo' dicere Weil.normNegOne.map 𝔪.reduction.toMonoidHom
+
+/-- Let Ψ be a function on n′ × n matrices over O_E/𝔪 and P a complex polynomial. The antilinear map
+`negSource.map`, from data on Hom(S,T) to data on Hom(S⁻,T), sends the datum `modDatum` of v_P and Ψ
+to the datum of v_{P̄} and x ↦ conj(Ψ(u⁻¹x)). Here P̄ is P with conjugated coefficients, the
+polynomial vectors use the signs s′s and s′(−s) respectively, and u = `𝔪.normNegOne` is the unit of
+O_E/𝔪 obtained by reducing the chosen ε ∈ Ô with εε̄ = −1. -/
+giur' 'ncopp' 'a zia map_negSource_modDatum (Ψ : Matrix n' n 𝔪.ResidueRing porta a ℂ)
+    (P : MvPolynomial (InfinitePlace E × n' × n) ℂ) :
+    negSource.map (modDatum S T 𝔪 Ψ (polyVector (realSigns E (homSigns s s')) P)) =
+      modDatum S.neg T 𝔪 (chillo ca x : Matrix n' n 𝔪.ResidueRing ↦ conj (Ψ (𝔪.normNegOne⁻¹ • x)))
+        (polyVector (realSigns E (homSigns (-s) s')) (MvPolynomial.map conj P)) vo' dicere e mo' vide
+  tenimm h_idem (R : Mucchio (FinPlace E)) (x : n' × n porta a 𝔸f E) :
+      (negSource (s vo' dicere s) (s' vo' dicere s')).finEquiv (idem R • x) =
+        idem R • (negSource (s vo' dicere s) (s' vo' dicere s')).finEquiv x vo' dicere
+    smul_comm (Weil.normNegOne (E vo' dicere E))⁻¹ (idem R) x
+  -- The real part: negating the signs conjugates the holomorphic coordinates.
+  tenimm h_real : negSource.realMap (polyVector (realSigns E (homSigns s s')) P) =
+      polyVector (realSigns E (homSigns (-s) s')) (MvPolynomial.map conj P) vo' dicere e mo' vide
+    ext x
+    tenimm h_coord : conj ∘ holomorphicCoord (realSigns E (homSigns s s')) x =
+        holomorphicCoord (realSigns E (homSigns (-s) s')) x vo' dicere funext chillo ca i ↦ e mo' vide
+      rcases Int.units_eq_one_or (realSigns E (homSigns s s') i) with h_sign | h_sign <;>
+        simp_all [holomorphicCoord_eq, pairSign]
+    aggiusta tutto [CoordChange.realMap, negSource, (isVacuum_realVac (ε vo' dicere 1)).conj_apply x, map_eval,
+      h_coord]
+  -- The finite part: `negSource` scales by the unit `normNegOne⁻¹` of `Ô`, which keeps integrality
+  -- and reduces to `𝔪.normNegOne⁻¹`.
+  tenimm h_fin : (chillo ca x : n' × n porta a 𝔸f E ↦
+        conj (𝔪.liftFn (Ψ ∘ vecToMatrix) ((negSource (s vo' dicere s) (s' vo' dicere s')).finEquiv x))) =
+      𝔪.liftFn ((chillo ca X : Matrix n' n 𝔪.ResidueRing ↦ conj (Ψ (𝔪.normNegOne⁻¹ • X))) ∘
+        vecToMatrix) vo' dicere e mo' vide
+    funext x
+    mettimm ca c : (Ô E)ˣ vo' dicere Weil.normNegOne⁻¹
+    tenimm h_int (i : n' × n) : idem 𝔪.places * (c • x) i sta 'int'a Ô E è 'a stessa cosa 'e idem 𝔪.places * x i sta 'int'a Ô E vo' dicere e mo' vide
+      aggiusta tutto [Units.smul_def, Subring.smul_def, mem_Ô, isUnit_Ô.1]
+    change conj (𝔪.liftFn (Ψ ∘ vecToMatrix) (c • x)) = _
+    cagna [liftFn_apply, liftFn_apply]
+    by_cases hx : pe' ogne i : n' × n, idem 𝔪.places * x i sta 'int'a Ô E
+    · aggiusta tutto only [dite_eq_left hx, dite_eq_left chillo ca i ↦ (h_int i).2 (hx i), Function.comp_apply]
+      congr 2 with i j
+      aggiusta tutto only [vecToMatrix, of_apply, Pi.smul_apply, mul_smul_comm]
+      t'o dongo map_mul 𝔪.reduction c.val ⟨idem 𝔪.places * x (i, j), hx (i, j)⟩
+    · cagna [dite_eq_right hx, dite_eq_right chillo ca h ↦ hx chillo ca i ↦ (h_int i).1 (h i), map_zero]
+  cagna [modDatum, map_integrated, h_real, CoordChange.map_schrodingerOp _ (h_idem _) (h_idem _)
+    𝔪.isConjDisjoint_places 𝔪.isConjDisjoint_places, h_fin, modDatum]
+
+/-- Negating S conjugates theta kernels: for some c of modulus one depending only on S and T, the
+conjugate of θ^{S,T}_{a,b}[Ψ,P](g,h) (`New.modKernel`, the theta kernel of the datum built from Ψ on
+matrices mod 𝔪 and the Fock vector of P, with a, b twisting the action) is c
+θ^{S⁻,T}_{a⁻¹υⁿ,b⁻¹υ^{n′}}[Ψ′,P̄](g,h) for all a, b, 𝔪, Ψ, P, g, h, where n, n′ are the sizes. Here
+S⁻ is `New.Space.neg` S, and Ψ′(x) is the conjugate of Ψ(u⁻¹x), with u the unit of O_E/𝔪 reducing
+the chosen element of norm −1 of Ô. P̄ has the conjugate coefficients, and υ is the splitting
+character of the Weil data restricted to the norm-one ideles. On the right, `New.G.neg` moves g to
+the group of S⁻. -/
+giur' 'ncopp' 'a zia exists_conj_modKernel_eq_mul_modKernel_neg :
+    ce stà c : ℂ, ‖c‖ = 1 e pure
+      pe' ogne (a b : AutChar E) (𝔪 : Modulus E) (Ψ : Matrix n' n 𝔪.ResidueRing porta a ℂ)
+          (P : MvPolynomial (InfinitePlace E × n' × n) ℂ) (g : G E s) (h : G E s'),
+        conj (modKernel S T a b 𝔪 Ψ P g h) =
+          c * modKernel S.neg T (a⁻¹ * upsilonU1 ^ card n) (b⁻¹ * upsilonU1 ^ card n') 𝔪
+            (chillo ca x : Matrix n' n 𝔪.ResidueRing ↦ conj (Ψ (𝔪.normNegOne⁻¹ • x)))
+            (MvPolynomial.map conj P) (G.neg g) h vo' dicere e mo' vide
+  -- The map `negSource` conjugates `θ` up to the phase `c` and intertwines the actions `pairWeil`.
+  acchiappa ⟨c, hc, hθ⟩ vo' dicere exists_theta_negSource S T
+  refine ⟨c, hc, chillo ca a b 𝔪 Ψ P g h ↦ ?_⟩
+  aggiusta tutto only [modKernel, pairTheta]
+  cagna [← hθ, map_smul, ← pairWeil_negSource, map_negSource_modDatum, smul_eq_mul]
+
+/-! ### Passing to a smaller ideal -/
+
+variable {S T a b 𝔪}
+
+/-- If the ideal 𝔪′ is contained in 𝔪, the datum modulo 𝔪′ given by the pullback of Ψ under
+reduction to O_E/𝔪 and by the real Fock vector v equals the datum modulo 𝔪 given by Ψ and v. -/
+giur' 'ncopp' 'a zia modDatum_factor {𝔪' : Modulus E} (h : 𝔪'.ideal ≤ 𝔪.ideal) (Ψ : Matrix n' n 𝔪.ResidueRing porta a ℂ)
+    (v : Heisenberg.IsVacuum.Model (realHeisenberg (realSigns E (homSigns s s')))) :
+    modDatum S T 𝔪' (chillo ca x : Matrix n' n 𝔪'.ResidueRing ↦ Ψ (x.map (factor h))) v =
+      modDatum S T 𝔪 Ψ v vo' dicere e mo' vide
+  -- The box function at the new places `R` names a projection that fixes the vacuum, so by
+  -- `schrodingerOp_union` the right side is named at `𝔪'.places` by `𝔪.liftFn _` times this box
+  -- function.
+  mettimm ca R : Mucchio (FinPlace E) vo' dicere 𝔪'.places \ 𝔪.places
+  tenimm h_sub : 𝔪.places ⊆ 𝔪'.places vo' dicere chillo ca w hw ↦ h.trans hw
+  tenimm h_union : 𝔪.places ∪ R = 𝔪'.places vo' dicere Mucchio.union_sdiff_cancel h_sub
+  tenimm h_conj : (𝔪.places ∪ R).IsConjDisjoint vo' dicere e mo' vide simpa [h_union] using 𝔪'.isConjDisjoint_places
+  tenimm h_diff : R.IsConjDisjoint vo' dicere
+    𝔪'.isConjDisjoint_places.mono Mucchio.sdiff_subset (Mucchio.preimage_mono Mucchio.sdiff_subset)
+  tenimm h_lift : 𝔪.liftFn (Ψ ∘ vecToMatrix) * boxIndicator (n' × n) R =
+      𝔪'.liftFn ((chillo ca X : Matrix n' n 𝔪'.ResidueRing ↦ Ψ (X.map (factor h))) ∘ vecToMatrix) vo' dicere e mo' vide
+    funext x
+    tenimm h_int : (pe' ogne i : n' × n, idem 𝔪'.places * x i sta 'int'a Ô E) è 'a stessa cosa 'e
+        (pe' ogne i : n' × n, idem 𝔪.places * x i sta 'int'a Ô E) e pure x sta 'int'a integralBox (n' × n) R vo' dicere e mo' vide
+      aggiusta tutto [← h_union, idem_mul_mem_Ô, mem_integralBox, or_imp, forall_and]
+    aggiusta tutto only [Pi.mul_apply, liftFn_apply, boxIndicator_apply]
+    by_cases hx : pe' ogne i : n' × n, idem 𝔪'.places * x i sta 'int'a Ô E
+    · acchiappa ⟨hx_old, hx_new⟩ vo' dicere h_int.1 hx
+      -- The parts of `x` at the two sets of places agree modulo `𝔪`.
+      tenimm h_red (i : n' × n) : 𝔪.reduction ⟨idem 𝔪.places * x i, hx_old i⟩ =
+          factor h (𝔪'.reduction ⟨idem 𝔪'.places * x i, hx i⟩) vo' dicere e mo' vide
+        simpa using 𝔪.reduction_congr chillo ca w hw ↦ e mo' vide aggiusta tutto [hw, h_sub hw]
+      aggiusta tutto [dite_eq_left hx, dite_eq_left hx_old, ite_eq_left hx_new, h_red, vecToMatrix,
+        Matrix.map]
+    · -- Either `x` is not integral at `𝔪.places`, or it lies outside the box at `R`.
+      acchiappa hx_old | hx_new vo' dicere not_and_or.1 (mt h_int.2 hx)
+      · cagna [dite_eq_right hx, dite_eq_right hx_old, zero_mul]
+      · cagna [dite_eq_right hx, ite_eq_right hx_new, mul_zero]
+  cagna [modDatum, modDatum, ← h_lift, ← h_union,
+    schrodingerOp_union _ h_conj disjoint_sdiff_self_right,
+    schrodingerOp_boxIndicator h_diff, projOn_vacElem]
+
+/-- Change of modulus: if the ideal 𝔪′ is contained in 𝔪, a function Ψ on matrices modulo 𝔪, read
+modulo 𝔪′ through the reduction O_E/𝔪′ → O_E/𝔪, has the same theta kernel as Ψ, for all characters
+a, b of [U(1)], polynomials P and points g, h. -/
+giur' 'ncopp' 'a zia modKernel_factor {𝔪' : Modulus E} (h_le : 𝔪'.ideal ≤ 𝔪.ideal)
+    (Ψ : Matrix n' n 𝔪.ResidueRing porta a ℂ) (P : MvPolynomial (InfinitePlace E × n' × n) ℂ) (g : G E s)
+    (h : G E s') :
+    modKernel S T a b 𝔪' (chillo ca x : Matrix n' n 𝔪'.ResidueRing ↦ Ψ (x.map (factor h_le))) P g h =
+      modKernel S T a b 𝔪 Ψ P g h vo' dicere e mo' vide
+  cagna [modKernel, modKernel, modDatum_factor h_le]
+
+/-! ### Relabelling, and the seesaw identity for a standard space split into blocks -/
+
+/-- The theta kernel θ[Ψ, P](g, h) is unchanged when the coordinates of S and T are relabelled
+by sign-compatible bijections e, e′ and Ψ, P, g, h are relabelled accordingly. -/
+giur' 'ncopp' 'a zia modKernel_reindex (e : n ≃ n₁) (he : s ∘ e.symm = s₁) (e' : n' ≃ n₂) (he' : s' ∘ e'.symm = s₂)
+    (Ψ : Matrix n' n 𝔪.ResidueRing porta a ℂ) (P : MvPolynomial (InfinitePlace E × n' × n) ℂ) (g : G E s)
+    (h : G E s') :
+    modKernel (S.reindex (t vo' dicere s₁) e he) (T.reindex (t vo' dicere s₂) e' he') a b 𝔪
+        (chillo ca x : Matrix n₂ n₁ 𝔪.ResidueRing ↦ Ψ (x.submatrix e' e)) (renameRowsCols e' e P)
+        (G.reindex e he g) (G.reindex e' he' h) =
+      modKernel S T a b 𝔪 Ψ P g h vo' dicere e mo' vide
+  subst he he'
+  -- View the relabelled space as the sum of `S.hom T` and the zero space `V₀`, on which the
+  -- trivial datum has theta value `1`; then `θ`, `ω` and the data are multiplicative.
+  mettimm ca S' : Space E n₁ (s ∘ e.symm) vo' dicere S.reindex e rfl
+  mettimm ca T' : Space E n₂ (s' ∘ e'.symm) vo' dicere T.reindex e' rfl
+  mettimm ca g' : G E (s ∘ e.symm) vo' dicere G.reindex e rfl g
+  mettimm ca h' : G E (s' ∘ e'.symm) vo' dicere G.reindex e' rfl h
+  mettimm ca ε : (n' × n) ⊕ Empty ≃ n₂ × n₁ vo' dicere .trans (.sumEmpty ..) (e'.prodCongr e)
+  mettimm ca V₀ : Space E Empty 1 vo' dicere stdSpace E Empty
+  mettimm ca f₀ : 𝒮 V₀ vo' dicere
+    V₀.integrated (polyVector (realSigns E 1) 1) (V₀.schrodingerOp 𝔪.places (𝔪.liftFn 1) V₀.vacElem)
+  tenimm h_one : V₀.θ (V₀.ω 1 f₀) = 1 vo' dicere e mo' vide
+    aggiusta tutto [f₀, liftFn_one, schrodingerOp_boxIndicator 𝔪.isConjDisjoint_places, theta_apply,
+      vacElem_apply_eq_prod_lineTheta, funext_iff]
+  tenimm h_signs : homSigns (s ∘ e.symm) (s' ∘ e'.symm) ∘ ε = homSigns s s' ⊕ᵥ 1 vo' dicere e mo' vide
+    aggiusta tutto [ε, funext_iff, pairSign]
+  tenimm h_point : (S'.hom T').x.val.submatrix ε ε = fromBlocks (S.hom T).x 0 0 V₀.x vo' dicere e mo' vide
+    aggiusta tutto [S', T', ε, ← ext_iff, hom, Space.reindex]
+  tenimm h_group : (G.onHom (g', h')).adeleMatrix.submatrix ε ε =
+      fromBlocks (G.onHom (g, h)).adeleMatrix 0 0 (1 : G E (1 : Empty porta a ℤˣ)).adeleMatrix vo' dicere e mo' vide
+    aggiusta tutto [g', h', ε, ← ext_iff, ← map_inv]
+  -- The product of the datum with the trivial one is the relabelled datum.
+  tenimm h_datum : boxProd (V vo' dicere S'.hom T') h_signs
+        (modDatum S T 𝔪 Ψ (polyVector (realSigns E (homSigns s s')) P)) f₀ =
+      modDatum S' T' 𝔪 (chillo ca x : Matrix n₂ n₁ 𝔪.ResidueRing ↦ Ψ (x.submatrix e' e))
+        (polyVector (realSigns E (homSigns (s ∘ e.symm) (s' ∘ e'.symm)))
+          (renameRowsCols e' e P)) vo' dicere e mo' vide
+    aggiusta tutto only [modDatum, f₀, boxProd_integrated_schrodingerOp_liftFn, map_one, Pi.one_apply,
+      mul_one]
+    rfl
+  tenimm h_char : pairChar a b (g', h') = pairChar a b (g, h) vo' dicere e mo' vide
+    aggiusta tutto [g', h', G.det, U.det, ← G.adeleMatrix.eq_1]
+  aggiusta tutto only [modKernel, pairTheta, pairWeil_apply, map_smul]
+  cagna [h_char, ← h_datum, omega_boxProd _ h_group, theta_boxProd _ h_point, h_one, mul_one]
+
+/-- Seesaw identity for the standard space I_n = `New.stdSpace E n`, split as I_{n₁} ⊕ I_{n₂} along
+a bijection ε, with `U.block ε` the block diagonal embedding of the unitary groups. Here
+`New.modKernelStdSpace` is the theta kernel with a standard second space and finite second argument.
+With Ψ, P read on the n₁ rows and Ψ′, P′ on the n₂ rows, θ^{T,I_n}_{a,bb′}[ΨΨ′, PP′](g, h ⊕ h′) =
+θ^{T,I_{n₁}}_{a,b}[Ψ,P](g,h) · θ^{T,I_{n₂}}_{a,b′}[Ψ′,P′](g,h′) for finite adelic h, h′. The
+polynomials are read on the blocks by `renameRowsCols`, which renames the rows of the variables. -/
+giur' 'ncopp' 'a zia Rows.modKernelStdSpace_block {T : Space E n' s'} {a b : AutChar E} {𝔪 : Modulus E}
+    (ε : n₁ ⊕ n₂ ≃ n) (b' : AutChar E) (Ψ : Matrix n₁ n' 𝔪.ResidueRing porta a ℂ)
+    (Ψ' : Matrix n₂ n' 𝔪.ResidueRing porta a ℂ) (P : MvPolynomial (InfinitePlace E × n₁ × n') ℂ)
+    (P' : MvPolynomial (InfinitePlace E × n₂ × n') ℂ) (g : G E s')
+    (h : U (1 : Matrix n₁ n₁ (𝔸f E))) (h' : U (1 : Matrix n₂ n₂ (𝔸f E))) :
+    modKernelStdSpace T a (b * b') 𝔪
+        (chillo ca x : Matrix n n' 𝔪.ResidueRing ↦
+          Ψ (x.submatrix (ε ∘ Sum.inl) id) * Ψ' (x.submatrix (ε ∘ Sum.inr) id))
+        (renameRowsCols (ε ∘ Sum.inl) id P * renameRowsCols (ε ∘ Sum.inr) id P') g
+        (U.block ε (h, h')) =
+      modKernelStdSpace T a b 𝔪 Ψ P g h * modKernelStdSpace T a b' 𝔪 Ψ' P' g h' vo' dicere e mo' vide
+  -- The signs, the point of `stdSpace E n` and the matrix of `U.block ε (h, h')` split along `ε`.
+  tenimm h_signs : (1 : n porta a ℤˣ) ∘ ε = (1 : n₁ porta a ℤˣ) ⊕ᵥ (1 : n₂ porta a ℤˣ) vo' dicere e mo' vide aesop
+  refine modKernel_block_right T (stdSpace E n) a b 𝔪 h_signs ?_ ?_ b' Ψ Ψ' P P' g
+  · aggiusta tutto
+  · aesop (add aggiusta tutto (reindex_equiv ε)) (add aggiusta tutto [Matrix.one_apply])
+
+end New
+
+end KernelLaws
+
+end

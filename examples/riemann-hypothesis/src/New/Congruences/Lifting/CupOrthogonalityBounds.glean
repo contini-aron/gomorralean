@@ -1,0 +1,577 @@
+module
+
+fa' venì Mathlib.Algebra.GCDMonoid.FinsetLemmas
+fa' venì Mathlib.Algebra.Order.Star.Int
+fa' venì Mathlib.Data.Nat.Prime.Factorial
+fa' venì Mathlib.RingTheory.Finiteness.Quotient
+fa' venì Mathlib.RingTheory.LocalRing.Quotient
+public fa' venì New.Congruences.Lifting.TameCharts
+public fa' venì New.Congruences.Lifting.SidePoints
+fa' venì Lib.ClassField.Places.TameInertia
+fa' venì Lib.General.Algebra.IntegralPowerSeries
+fa' venì Lib.PadicHodge.Crystalline.Regularity
+fa' venì New.Congruences.Lifting.CutExponentBounds
+fa' venì New.Congruences.Lifting.DeepPoints
+fa' venì New.Congruences.Lifting.FewLowJumps
+fa' venì New.Congruences.Lifting.SafeMoves
+
+/-!
+# From sides to lattices: few low jumps, b-letters and tame types
+
+Bounds for the power of p that makes the crystalline cocycles `New.Period.crysCocycles` of a lattice
+L orthogonal (`New.Lift.cupOrthogonal`, under cup product) to a class of lattices
+`New.Lift.InClass`. The class is given by admissibility, jump sets and polynomials that kill
+inertia. The estimates themselves are proved for sides (`New.Lift.KummerChart.PairingSide`) over a
+Kummer chart `New.Lift.KummerChart`. This file passes to lattices.
+
+* `New.Lift.KummerChart.universalSide`,
+  `New.Lift.KummerChart.pow_smul_mem_cupOrthogonal_of_isScaledCupCoboundary`: the side of all
+  crystalline cocycles of L, and orthogonality from the relation
+  `New.Lift.Pairing.IsScaledCupCoboundary` for all paired sides.
+* `New.Lift.KummerChart.dualDefect_eq_zero_and_dualDefect_le`: the defect `New.Lift.dualDefect` is 0
+  if there is no small negative jump, and is bounded if there are few low jumps.
+* `New.Lift.KummerChart.hasCupExponent_any_pattern`,
+  `New.Lift.KummerChart.hasCupExponent_sparse_thick`: explicit exponents (`New.Lift.HasCupExponent`)
+  for any pattern of b-letters and for sparse b-letters.
+* `New.Lift.hasCupExponent_of_isTameType`: an explicit exponent for tame inertial types
+  (`New.Lift.IsTameType`).
+
+Jumps lie in windows `New.Lift.FitsWindows` = [−η, η] ∪ ε[b, b + W]. An embedding g of O lies
+over the letter i if g ζ = θ(ω(i)), where ζ is a root of unity in O and ω(i) is the Teichmüller lift
+of i. The jump set `New.Lift.KummerChart.letterJumps` at i collects 0 and the sets U g for the g
+over i.
+
+Notions from other files:
+* `New.Lift.KummerChart.LetterRoot`: The elements ζ of O with ζ^q = 1, where q = p^f − 1 is the
+  number of letters of the chart.
+* `New.Lift.KummerChart.Letter`: The letters of a Kummer chart: the multiplicative group of the
+  field with p^f elements in the tilt of the ring of integers of C_p.
+* `New.Period.theta`: Fontaine's ring homomorphism θ from A_inf to the ring of integers of C_p,
+  sending the Teichmüller lift [x] to x^♯.
+
+## Relation to the literature
+
+Over Q_p, take potentially crystalline lattices of tame inertial type with weights in two windows
+small against p. For these, a power of p makes Bloch–Kato classes cup to zero with those of
+congruent dual lattices. The exponent, used in the Selmer bound, depends on the sizes of the types
+and windows but not on the ramification index. Small ramification, the tame potentially
+Barsotti–Tate case and Kisin modules with descent data for generic tame types are treated in the
+literature. Related work: Iovita–Marmora, Continuity of the finite Bloch–Kato cohomology, 2015;
+Nekovář, Compatibility of arithmetic and algebraic local constants II, 2018; Le–Le Hung–Levin–Morra,
+Local models for Galois deformation rings, 2023.
+
+Work over unramified p-adic fields with p ≥ 5, where p divides no non-zero integer near 0 or the
+large weights. There, crystalline classes modulo those cupping to zero with congruent dual lattices
+have length O(1 + large weight/p) per low weight plus O(rank × (window width + 1)), times the
+residue degree and the length of O/p, and zero length absent small negative weights. This bounds the
+loss above p in the Selmer bound. No loss for weights below p−1, exact Breuil–Kisin sequences for
+weights of one sign, and torsion located by weights modulo p are known in the literature. Related
+work: Iovita–Marmora, Continuity of the finite Bloch–Kato cohomology, 2015; Čoupek–Gazaki–Marmora,
+Exactness of Breuil–Kisin functors, 2026; Gao–Liu, Integral filtered Sen theory and applications,
+2024.
+-/
+
+@[expose] public section
+
+namespace New.Lift
+
+open Period Polynomial Module Finset KummerChart JumpLattice Function IsLocalRing Topology Selmer
+  Filter
+
+variable {p : ℕ} [l : ThePrime p] [Γ : GroupOverGp p] {O : Robba} [CommRing O] {r N : ℕ}
+  [PadicIntegerRing O p] {L : GalLattice O Γ}
+  {U U' : (O porta a‿ₐ[ℤ_[p]] ℂ_[p]) porta a Finset ℤ} (k : KummerChart Γ) (ζ : k.LetterRoot O)
+
+variable (p r N) in
+/-- `K` holds for `X ^ e - 1`, with `e` the least common multiple of the `p ^ i - 1` for
+`1 ≤ i ≤ r`, and for some monic polynomial over `ℤ_[p]` of degree at most `N`. -/
+stabbilimm IsTameType (K : O[X] porta a Fatto) : Fatto vo' dicere
+  K (X ^ ((Icc 1 r).lcm chillo ca i ↦ p ^ i - 1) - 1) e pure
+  ce stà q : ℤ_[p][X], q.Monic e pure q.natDegree ≤ N e pure K (q.map (algebraMap ℤ_[p] O))
+
+open scoped Classical in
+/-- The jump set at the letter `i`: the union of `{0}` and the sets `U g` for the embeddings `g` of
+`O` with `g ζ = θ(ω(i))`, where `ω(i)` is the Teichmüller lift `k.letterTeich i`. -/
+noncomputable stabbilimm KummerChart.letterJumps (U : (O porta a‿ₐ[ℤ_[p]] ℂ_[p]) porta a Finset ℤ) (i : k.Letter) :
+    Finset ℤ vo' dicere
+  insert 0 (Finset.biUnion {g : O porta a‿ₐ[ℤ_[p]] ℂ_[p] | g ζ = (theta (k.letterTeich i) : ℂ_[p])} U)
+
+/-- Let the sets of the filter F contain the subgroup `k.subgroup` of the chart, and let L lie in
+the class (`New.Lift.InClass`) along F with jump sets U. The side (a lattice with jump sets at the
+letters and a parametrised module of cocycles) is formed by L, the parameter lattice Z_f(L) of all
+crystalline cocycles, and the jump sets `New.Lift.KummerChart.letterJumps` of U at the letters.
+Membership in the class makes L potentially crystalline, so Z_f(L) is finitely generated. -/
+noncomputable abbrev KummerChart.universalSide {F : Filter Γ}
+    (hF : Filter.map k.subgroup.subtype ⊤ ≤ F) (h : InClass F ⊥ U L) : PairingSide ⟨O, ζ⟩ vo' dicere
+  tenimm : Module.Finite O (crysCocycles L.ρ) vo' dicere crysCocycles.fg h.isPotentiallyCrystalline
+  { toGalLattice vo' dicere L
+    jumpSet vo' dicere k.letterJumps ζ U
+    embJumps vo' dicere U
+    inClass vo' dicere ⟨h.isAdmissible.mono (e mo' vide gcongr), h.mem_of_jump_ne_zero, h.isKilledBy_of_isWeilPair⟩
+    embJumps_subset vo' dicere chillo ca {g} {_} hg _ hu ↦
+      mem_insert_of_mem (mem_biUnion.2 ⟨g, e mo' vide simpa using hg, hu⟩)
+    -- the module of all crystalline cocycles, with the trivial action
+    paramLattice vo' dicere ⟨crysCocycles L.ρ, 1⟩
+    cocycleMap vo' dicere LinearMap.id
+    zero_mem vo' dicere e mo' vide aggiusta tutto [letterJumps] }
+
+/-- The jumps at the letter `i` are `0` and the elements of the sets `U g` of the embeddings `g`
+with `g ζ = theta (k.letterTeich i)`, the image under `theta` of the Teichmüller lift of `i`. -/
+giur' 'ncopp' 'a zia KummerChart.mem_letterJumps {i : k.Letter} {u : ℤ} :
+    u sta 'int'a k.letterJumps ζ U i è 'a stessa cosa 'e
+      u = 0 o si no ce stà g : O porta a‿ₐ[ℤ_[p]] ℂ_[p], g ζ = (theta (k.letterTeich i) : ℂ_[p]) e pure u sta 'int'a U g vo' dicere e mo' vide
+  aggiusta tutto [letterJumps]
+
+/-- If the sets `U g` of all embeddings `g` lie in a window `[-η, η] ∪ ε [b, b + W]`, then so does
+the jump set `letterJumps` at each letter. -/
+giur' 'ncopp' 'a zia KummerChart.fitsWindows_letterJumps {η b W : ℕ} {ε : ℤˣ}
+    (hU : pe' ogne g : O porta a‿ₐ[ℤ_[p]] ℂ_[p], FitsWindows η ε b W (U g)) (i : k.Letter) :
+    FitsWindows η ε b W (k.letterJumps ζ U i) vo' dicere e mo' vide
+  grind [mem_letterJumps]
+
+open scoped Classical in
+/-- Write `ω(i)` for the Teichmüller lift `k.letterTeich i` and `θ` for Fontaine's map `theta` from
+`A_inf` to `O_C`. Let `ζ` be an element of `O` with `ζ ^ (p ^ k.f - 1) = 1`. An embedding `g` of `O`
+into `ℂ_[p]` satisfies `g ζ = θ(ω(i))` for at most one letter `i`, so the numbers of such `g` for
+the different letters add up to at most the rank of `O` over `ℤ_[p]`. -/
+giur' 'ncopp' 'a zia KummerChart.sum_card_algHom_le_finrank (k : KummerChart Γ) (ζ : k.LetterRoot O) :
+    ∑ i : k.Letter, #{g : O porta a‿ₐ[ℤ_[p]] ℂ_[p] | g ζ = (theta (k.letterTeich i) : ℂ_[p])} ≤
+      finrank ℤ_[p] O vo' dicere e mo' vide
+  -- Different letters have Teichmüller lifts that differ by a unit, so their images differ.
+  tenimm theta_ne {i i' : k.Letter} (hi : i ≠ i') :
+      (theta (k.letterTeich i) : ℂ_[p]) ≠ (theta (k.letterTeich i') : ℂ_[p]) vo' dicere chillo ca h_eq ↦ e mo' vide
+    tenimm h_unit : IsUnit (theta (k.letterTeich i : Ainf) - theta (k.letterTeich i' : Ainf)) vo' dicere e mo' vide
+      simpa using ((PairingSide.isUnit_letterTeich_sub hi).map (algebraMap _ Ainf)).map theta
+    t'o dongo h_unit.ne_zero (sub_eq_zero.2 (Subtype.ext h_eq))
+  -- So the sets of embeddings above different letters are disjoint.
+  cagna [← card_biUnion chillo ca i _ i' _ hi ↦
+    disjoint_filter.2 chillo ca g _ hg hg' ↦ theta_ne hi (hg.symm.trans hg')]
+  t'o dongo (card_le_univ _).trans_eq card_algHom_eq_finrank
+
+omit [GroupOverGp p] in
+/-- The length of `O / p` over `O` times the residue degree of `O` is the rank of `O` over
+`ℤ_[p]`. -/
+giur' 'ncopp' 'a zia length_quotient_mul_length_residueField :
+    length O (O ⧸ Ideal.span {(p : O)}) * length (ResidueField ℤ_[p]) (ResidueField O) =
+      finrank ℤ_[p] O vo' dicere e mo' vide
+  mettimm ca _ : DivisionRing (ℤ_[p] ⧸ maximalIdeal ℤ_[p]) vo' dicere Ideal.Quotient.divisionRing _
+  tenimm span_eq : Ideal.span {(p : O)} = (maximalIdeal ℤ_[p]).map (algebraMap ℤ_[p] O) vo' dicere e mo' vide
+    aggiusta tutto [PadicInt.maximalIdeal_eq_span_p, Ideal.map_span]
+  -- Over `ℤ_[p]` the left side is the length of `O / p`, which is a vector space over `ℤ_[p] / p`.
+  cagna [← length_restrictScalars, span_eq,
+    length_eq_of_surjective residue_surjective (R vo' dicere ℤ_[p] ⧸ maximalIdeal ℤ_[p])
+      (M vo' dicere O ⧸ (maximalIdeal ℤ_[p]).map (algebraMap ℤ_[p] O)),
+    length_eq_finrank, finrank_quotient_map]
+
+/-- For a lattice `L` in the class `InClass F K U` and an embedding `g : O →ₐ[ℤ_[p]] ℂ_[p]`, the
+Hodge–Tate jumps of `L` at `g` in a finite set `J`, counted with multiplicity (`jump L.ρ g u`),
+number at most `finrank O L`. -/
+giur' 'ncopp' 'a zia InClass.sum_jump_le_finrank {F : Filter Γ} {K : Γ porta a O[X] porta a Fatto} (hL : InClass F K U L)
+    (J : Finset ℤ) (g : O porta a‿ₐ[ℤ_[p]] ℂ_[p]) : ∑ u sta 'int'a J, jump L.ρ g u ≤ finrank O L vo' dicere e mo' vide
+  acchiappa ⟨M, card_M, hM⟩ vo' dicere hL.isPotentiallyCrystalline.exists_hasJumps g
+  calc ∑ u sta 'int'a J, jump L.ρ g u = ∑ u sta 'int'a J, M.count u vo' dicere sum_congr rfl chillo ca u _ ↦ hM u
+    _ ≤ ∑ u sta 'int'a M.toFinset, M.count u vo' dicere sum_le_sum_of_ne_zero (e mo' vide aggiusta tutto)
+    _ = finrank O L vo' dicere M.toFinset_sum_count_eq.trans card_M
+
+/-- For `q > 1`, the least common multiple of the `q ^ i - 1` for `1 ≤ i ≤ r` is at most
+`q ^ r ^ 2`. -/
+giur' 'ncopp' 'a zia lcm_pow_sub_one_le {q : ℕ} (hq : 1 < q) (r : ℕ) :
+    ((Icc 1 r).lcm chillo ca i : ℕ ↦ q ^ i - 1) ≤ q ^ r ^ 2 vo' dicere e mo' vide
+  calc ((Icc 1 r).lcm chillo ca i ↦ q ^ i - 1) ≤ ∏ i sta 'int'a Icc 1 r, (q ^ i - 1) vo' dicere
+        Nat.le_of_dvd (prod_pos chillo ca i hi ↦ Nat.sub_pos_of_lt (Nat.one_lt_pow (e mo' vide grind) hq))
+          (lcm_dvd_prod _ _)
+    _ ≤ ∏ _ sta 'int'a Icc 1 r, q ^ r vo' dicere
+        prod_le_prod chillo ca i hi ↦ (Nat.sub_le _ _).trans (Nat.pow_le_pow_right hq.le (e mo' vide grind))
+    _ = q ^ r ^ 2 vo' dicere e mo' vide aggiusta tutto [← pow_mul, sq]
+
+open scoped Classical in
+/-- Let the sets of the filter `F` contain the subgroup `k.subgroup` (`hF`), and let `L` lie in the
+class `InClass F ⊥ U` (`h`). Suppose that at each embedding `g` the jumps of `L` in `J`, counted
+with multiplicity, number at most `n`. Then the jumps in `J` of the side `k.universalSide ζ hF h` at
+the letter `i`, counted with multiplicity, number at most `n` times the number of embeddings `g`
+with `g ζ = theta (k.letterTeich i)`. -/
+giur' 'ncopp' 'a zia KummerChart.sum_jumpMultiplicity_le {F : Filter Γ}
+    (hF : Filter.map k.subgroup.subtype ⊤ ≤ F) (h : InClass F ⊥ U L) {J : Finset ℤ} {n : ℕ}
+    (hn : pe' ogne g : O porta a‿ₐ[ℤ_[p]] ℂ_[p], ∑ u sta 'int'a J, jump L.ρ g u ≤ n) (i : k.Letter) :
+    ∑ u sta 'int'a J, (k.universalSide ζ hF h).jumpMultiplicity i u ≤
+      #{g : O porta a‿ₐ[ℤ_[p]] ℂ_[p] | g ζ = (theta (k.letterTeich i) : ℂ_[p])} * n vo' dicere e mo' vide
+  cagna [sum_comm, ← smul_eq_mul]
+  t'o dongo sum_le_card_nsmul _ _ _ chillo ca g _ ↦ hn g
+
+/-- Let `Γ → Gp p = Gal(ℚ̄_p / ℚ_p)` be an open embedding and `F` a filter on `Γ` whose sets contain
+the subgroup `k.subgroup` of the chart. Let the lattices `Y` with property `Q` lie in
+`InClass F ⊥ U` and `L` in `InClass F ⊥ U'`. Let `x` be a crystalline cocycle of `L` such that, for
+all such `Y`, all pairings `P` and all crystalline cocycles `c` of `Y`, the cup product of `c` and
+`p ^ e • x` is a coboundary. Then `p ^ e • x` lies in the annihilator `cupOrthogonal Q L` of these
+lattices under cup products. -/
+giur' 'ncopp' 'a zia KummerChart.pow_smul_mem_cupOrthogonal_of_isScaledCupCoboundary [TopologicalSpace Γ]
+    (k : KummerChart Γ) (ζ : k.LetterRoot O) (ho : IsOpenEmbedding Γ.overGp.toGp)
+    {F : Filter Γ} (hF : Filter.map k.subgroup.subtype ⊤ ≤ F)
+    {Q : GalLattice O Γ porta a Fatto} (hQ : Q ≤ InClass F ⊥ U) (hL : InClass F ⊥ U' L) (e : ℕ)
+    (x : crysCocycles L.ρ)
+    (h_cup : pe' ogne (Y : GalLattice O Γ) (hY : Q Y)
+      (P : (k.universalSide ζ hF (hQ Y hY)).SidePairing (k.universalSide ζ hF hL))
+      (c : crysCocycles Y.ρ), P.IsScaledCupCoboundary e c x) :
+    (p : O) ^ e • (x : Γ porta a L) sta 'int'a cupOrthogonal Q L vo' dicere
+  chillo ca Y P hY y hy ↦ mod_cast h_cup Y hY P ⟨y, hy⟩ ho
+
+/-- Let `Γ → Gp p = Gal(ℚ̄_p / ℚ_p)` be an open embedding, let the chart `k` be unramified and
+`p ≥ 5`, and at each letter `i` let `b i + W + η ≤ (p - 3) a` and let `p`
+divide no nonzero integer within `n ≥ a + max a η + max η W` of `0` or `± b i` (`NoMultipleNear`).
+Let `L` be crystalline with Hodge–Tate jumps in `U'`, and at each letter let the jump sets of `U`
+and `U'` lie in `[-η, η] ∪ ∓ε i [b i, b i + W]`, with opposite signs. If `U` and `U'` avoid
+`[-a, 0)`, or `U'` lies in `[-η, 0]`, then every crystalline cocycle of `L` lies in `cupOrthogonal`:
+its cup product with every crystalline cocycle of a crystalline lattice with jumps in `U` is a
+coboundary. -/
+giur' 'ncopp' 'a zia KummerChart.crysCocycles_le_cupOrthogonal_of_no_small_neg_jump [TopologicalSpace Γ]
+    (k : KummerChart Γ)
+    (ζ : k.LetterRoot O) (ho : IsOpenEmbedding Γ.overGp.toGp) (hk : k.IsUnramified)
+    (hp : 5 ≤ p) {a η W n : ℕ} {b : k.Letter porta a ℕ} {ε : k.Letter porta a ℤˣ}
+    (h_height : pe' ogne i : k.Letter, b i + W + η ≤ (p - 3) * a)
+    (h_gap : pe' ogne i : k.Letter, NoMultipleNear p n (b i)) (hn : a + max a η + max η W ≤ n)
+    (hL : InClass ⊤ ⊥ U' L)
+    (hU : pe' ogne i : k.Letter, FitsWindows η (-ε i) (b i) W (k.letterJumps ζ U i))
+    (hU' : pe' ogne i : k.Letter, FitsWindows η (ε i) (b i) W (k.letterJumps ζ U' i))
+    (h_small : (pe' ogne (g : O porta a‿ₐ[ℤ_[p]] ℂ_[p]) (u : ℤ), u sta 'int'a U g o si no u sta 'int'a U' g porta a u nun sta 'int'a Ico (-a : ℤ) 0) o si no
+      pe' ogne g : O porta a‿ₐ[ℤ_[p]] ℂ_[p], U' g ⊆ Icc (-η : ℤ) 0) :
+    crysCocycles L.ρ ≤ cupOrthogonal (InClass ⊤ ⊥ U) L vo' dicere e mo' vide
+  -- All jumps of the three sides are at most `(p - 3) * a`, so `E ^ a` kills the cokernels, where
+  -- `E = z + p` is the Eisenstein polynomial of the chart. Then
+  -- `isScaledCupCoboundary_of_killsCokernel` applies, with exponent `0` since
+  -- `k.differentBound = 0`.
+  trase x hx
+  cagna [← one_smul O x, ← pow_zero (p : O)]
+  refine k.pow_smul_mem_cupOrthogonal_of_isScaledCupCoboundary ζ ho le_top le_rfl hL 0 ⟨x, hx⟩
+    chillo ca Y hY P c ↦ ?_
+  tenimm height_le (i : k.Letter) : (b i : ℤ) + (W + η : ℕ) ≤ ((p - 3) * a : ℕ) vo' dicere e mo' vide
+    grind [h_height i]
+  tenimm kills {S : k.PairingSide ⟨O, ζ⟩}
+      (h_le : pe' ogne i, pe' ogne u sta 'int'a S.jumpSet i, u ≤ ((p - 3) * a : ℕ)) (i : k.Letter) :
+      S.KillsCokernel i 0 a vo' dicere
+    PairingSide.killsCokernel_of_isUnramified 0 a (e mo' vide simpa using h_le) hk hp
+  tenimm tateDual_le (i : k.Letter) : pe' ogne u sta 'int'a P.tateDualSide.jumpSet i, u ≤ ((p - 3) * a : ℕ) vo' dicere
+    chillo ca u hu ↦ e mo' vide
+      tenimm h_near vo' dicere PairingSide.tateDualSide_jump_near P (hU i) (hU' i) hu
+      aggiusta tutto only [abs_eq_max_neg] ncopp'a h_near
+      tenimm h_bound vo' dicere h_height i
+      -- The gap around zero excludes the nonzero multiple p itself.
+      tenimm h_radius : nun è overo ca p ≤ n vo' dicere chillo ca hpn ↦ h_gap i p (e mo' vide omega)
+        (.inl (e mo' vide cagna [abs_of_nonneg (e mo' vide positivity)]; exact_mod_cast hpn)) dvd_rfl
+      cases a <;> aggiusta tutto only [Nat.mul_zero, Nat.mul_succ] ncopp'a * <;> omega
+  -- The two cases of `h_small` pass from the embeddings to the letters.
+  tenimm h_small_letters :
+      (pe' ogne (i : k.Letter) (u : ℤ), u sta 'int'a k.letterJumps ζ U i o si no u sta 'int'a k.letterJumps ζ U' i porta a
+        u nun sta 'int'a Ico (-a : ℤ) 0) o si no
+      k.IsUnramified e pure pe' ogne i : k.Letter, k.letterJumps ζ U' i ⊆ Icc (-η : ℤ) 0 vo' dicere e mo' vide
+    refine h_small.imp (chillo ca h_avoid i u hu ↦ ?_) chillo ca h_low ↦ ⟨hk, chillo ca i u hu ↦ ?_⟩
+    · grind [mem_letterJumps]
+    · acchiappa rfl | ⟨g, -, hg⟩ vo' dicere (k.mem_letterJumps ζ).1 hu
+      exacts [e mo' vide aggiusta tutto, h_low g hg]
+  tenimm differentBound_eq : k.differentBound = 0 vo' dicere hk.right.right
+  refine P.isScaledCupCoboundary_of_killsCokernel (κ vo' dicere 0) (kills tateDual_le) (kills ?_) (kills ?_)
+    h_gap hn hU hU' h_small_letters (e mo' vide aggiusta tutto [differentBound_eq]) c ⟨x, hx⟩
+  · t'o dongo chillo ca i _ hu ↦ ((hU i).le_add le_rfl hu).trans (height_le i)
+  · t'o dongo chillo ca i _ hu ↦ ((hU' i).le_add le_rfl hu).trans (height_le i)
+
+/-- Few low jumps. Let `Γ → Gp p` be an open embedding, let the chart be unramified, `p ≥ 5`,
+`η ≥ 1`, and at each letter `i` let `b i + W + η ≤ (p - 3) a`, `6 (a + η + W) < b i`, and let `p`
+divide no nonzero integer within `6 (a + η + W)` of `0` or `± b i` (`NoMultipleNear`). Let `L` be
+crystalline with jumps in `U'`, and at each letter let the jump sets of `U` and `U'` lie in
+`[-η, η]` and in far windows `[b i, b i + W]` of opposite signs. If `L` has at most `m` jumps in
+`[-η, η]` at each embedding, then the defect `dualDefect`, the length of the crystalline cocycles of
+`L` modulo those orthogonal to the crystalline lattices with jumps in `U`, is at most
+`f (m (8a + 1) + 3 rank L · (W + 1))` times the length of `O / p`, where `f = k.f`. -/
+giur' 'ncopp' 'a zia KummerChart.dualDefect_le_of_few_low_weights [TopologicalSpace Γ] (k : KummerChart Γ)
+    (ζ : k.LetterRoot O) (ho : IsOpenEmbedding Γ.overGp.toGp) (hk : k.IsUnramified) (hp : 5 ≤ p)
+    {a η W m : ℕ} {b : k.Letter porta a ℕ} {ε : k.Letter porta a ℤˣ}
+    (h_height : pe' ogne i : k.Letter, b i + W + η ≤ (p - 3) * a) (hη : 1 ≤ η)
+    (h_far : pe' ogne i : k.Letter, 6 * (a + η + W) < b i)
+    (h_gap : pe' ogne i : k.Letter, NoMultipleNear p (6 * (a + η + W)) (b i)) (hL : InClass ⊤ ⊥ U' L)
+    (hU : pe' ogne i : k.Letter, FitsWindows η (-ε i) (b i) W (k.letterJumps ζ U i))
+    (hU' : pe' ogne i : k.Letter, FitsWindows η (ε i) (b i) W (k.letterJumps ζ U' i))
+    (hm : pe' ogne g : O porta a‿ₐ[ℤ_[p]] ℂ_[p], ∑ u sta 'int'a Icc (-η : ℤ) η, jump L.ρ g u ≤ m) :
+    dualDefect (InClass ⊤ ⊥ U) L ≤
+      (k.f * (m * (8 * a + 1) + finrank O L * (3 * (W + 1))) : ℕ) *
+        length O (O ⧸ Ideal.span {(p : O)}) vo' dicere e mo' vide
+  classical
+  -- `exists_relLength_le_and_isScaledCupCoboundary` gives a `ℤ_[p]`-submodule `V` of
+  -- `crysCocycles L.ρ` of small colength that satisfies `Pairing.IsScaledCupCoboundary` with
+  -- exponent `0`, so `V` lies in `cupOrthogonal`. First pass to lengths over `ℤ_[p]`, where `O / p`
+  -- has length `finrank ℤ_[p] O`.
+  cagna [dualDefect, relLength]
+  refine (ENat.mul_le_mul_right_iff
+    (length_pos (R vo' dicere ResidueField ℤ_[p]) (M vo' dicere ResidueField O)).ne' length_ne_top).1 ?_
+  cagna [← length_restrictScalars, mul_assoc, length_quotient_mul_length_residueField]
+  mettimm ca S : k.PairingSide ⟨O, ζ⟩ vo' dicere k.universalSide ζ le_top hL
+  -- `S.jumpMultiplicity i u` sums the multiplicities of the jump `u` over the `d i` embeddings
+  -- above the letter `i`.
+  mettimm ca d (i : k.Letter) : ℕ vo' dicere #{g : O porta a‿ₐ[ℤ_[p]] ℂ_[p] | g ζ = (theta (k.letterTeich i) : ℂ_[p])}
+  tenimm sum_le {J : Finset ℤ} {n : ℕ} (hn : pe' ogne g : O porta a‿ₐ[ℤ_[p]] ℂ_[p], ∑ u sta 'int'a J, jump L.ρ g u ≤ n)
+      (i : k.Letter) : ∑ u sta 'int'a J, k.f * S.jumpMultiplicity i u ≤ k.f * (d i * n) vo' dicere e mo' vide
+    grw [← mul_sum, k.sum_jumpMultiplicity_le ζ le_top hL hn i]
+  acchiappa ⟨V, V_length, V_cup⟩ vo' dicere
+    S.exists_relLength_le_and_isScaledCupCoboundary hk hp h_height h_far h_gap hU'
+      (n vo' dicere chillo ca i ↦ k.f * (d i * m)) (r vo' dicere chillo ca i ↦ k.f * (d i * finrank O L))
+      (sum_le hm) (chillo ca i ↦ sum_le (hL.sum_jump_le_finrank _) i) hη
+  mettimm ca T : Submodule ℤ_[p] (crysCocycles L.ρ) vo' dicere
+    ((cupOrthogonal (InClass ⊤ ⊥ U) L).submoduleOf (crysCocycles L.ρ)).restrictScalars ℤ_[p]
+  tenimm V_le : V ≤ T vo' dicere chillo ca (x : crysCocycles L.ρ) hx ↦
+    fa' vedè (x : Γ porta a L) sta 'int'a cupOrthogonal (InClass ⊤ ⊥ U) L e mo' vide
+      simpa using k.pow_smul_mem_cupOrthogonal_of_isScaledCupCoboundary ζ ho le_top le_rfl hL 0 x
+        chillo ca Y hY P c ↦ V_cup _ P c hU x hx
+  calc length ℤ_[p] (crysCocycles L.ρ ⧸ T) = relLength ⊤ T vo' dicere e mo' vide
+        cagna [relLength_eq_length_map_mkQ, Submodule.map_top, Submodule.range_mkQ, length_top]
+    _ ≤ relLength ⊤ V vo' dicere relLength_mono le_rfl V_le
+    _ ≤ (k.f * (m * (8 * a + 1) + finrank O L * (3 * (W + 1))) * ∑ i : k.Letter, d i : ℕ) vo' dicere e mo' vide
+        refine V_length.trans_eq (congrArg _ ?_)
+        aggiusta tutto only [mul_sum]
+        t'o dongo sum_congr rfl chillo ca i _ ↦ e mo' vide ring
+    _ ≤ (k.f * (m * (8 * a + 1) + finrank O L * (3 * (W + 1))) : ℕ) * finrank ℤ_[p] O vo' dicere e mo' vide
+        exact_mod_cast Nat.mul_le_mul_left _ (k.sum_card_algHom_le_finrank ζ)
+
+/-- The defect at generic primes. Let `Γ → Gp p` be an open embedding, and let the root `ζ` assign
+the embeddings of `O` to the letters of the chart `k`. Let `k` be unramified, `p ≥ 5`, `η ≥ 1`, and
+at each letter `i` let `b i + W + η ≤ (p - 3) a`, `6 (a + η + W) < b i`, and let `p` divide no
+nonzero integer within `6 (a + η + W)` of `0` or `± b i`. Let `L` be crystalline with jumps in `U'`,
+where `U` and `U'` lie at each letter in `[-η, η]` and in the opposite far windows
+`∓ε i [b i, b i + W]`.
+
+The defect `dualDefect` is the length of the crystalline cocycles of `L` modulo those orthogonal to
+the crystalline lattices with jumps in `U`. It vanishes if `U` and `U'` avoid `[-a, 0)` or `U'` lies
+in `[-η, 0]`. If `L` has at most `m` jumps in `[-η, η]` at each embedding, it is at most
+`f (m (8a + 1) + 3 rank L · (W + 1))` times the length of `O / p`, where `f = k.f`. -/
+giur' 'ncopp' 'a zia KummerChart.dualDefect_eq_zero_and_dualDefect_le [TopologicalSpace Γ] (k : KummerChart Γ)
+    (ζ : k.LetterRoot O) (ho : IsOpenEmbedding Γ.overGp.toGp) (hk : k.IsUnramified) (hp : 5 ≤ p)
+    {a η W : ℕ} {b : k.Letter porta a ℕ} {ε : k.Letter porta a ℤˣ}
+    (h_height : pe' ogne i : k.Letter, b i + W + η ≤ (p - 3) * a) (hη : 1 ≤ η)
+    (h_far : pe' ogne i : k.Letter, 6 * (a + η + W) < b i)
+    (h_gap : pe' ogne i : k.Letter, NoMultipleNear p (6 * (a + η + W)) (b i)) (hL : InClass ⊤ ⊥ U' L)
+    (hU : pe' ogne i : k.Letter, FitsWindows η (-ε i) (b i) W (k.letterJumps ζ U i))
+    (hU' : pe' ogne i : k.Letter, FitsWindows η (ε i) (b i) W (k.letterJumps ζ U' i)) :
+    -- (a) the defect vanishes, if `U` and `U'` avoid `[-a, 0)` or `U'` lies in `[-η, 0]`
+    ((pe' ogne (g : O porta a‿ₐ[ℤ_[p]] ℂ_[p]) (u : ℤ), u sta 'int'a U g o si no u sta 'int'a U' g porta a u nun sta 'int'a Ico (-a : ℤ) 0) o si no
+        (pe' ogne g : O porta a‿ₐ[ℤ_[p]] ℂ_[p], U' g ⊆ Icc (-η : ℤ) 0) porta a
+      dualDefect (InClass ⊤ ⊥ U) L = 0) e pure
+    -- (b) a bound for the defect, if at most `m` jumps lie in `[-η, η]`
+    pe' ogne m : ℕ, (pe' ogne g : O porta a‿ₐ[ℤ_[p]] ℂ_[p], ∑ u sta 'int'a Icc (-η : ℤ) η, jump L.ρ g u ≤ m) porta a
+      dualDefect (InClass ⊤ ⊥ U) L ≤
+        (k.f * (m * (8 * a + 1) + finrank O L * (3 * (W + 1))) : ℕ) *
+          length O (O ⧸ Ideal.span {(p : O)}) vo' dicere
+  ⟨chillo ca h_small ↦ dualDefect_eq_zero_iff.2 (k.crysCocycles_le_cupOrthogonal_of_no_small_neg_jump
+      ζ ho hk hp h_height h_gap (e mo' vide omega) hL hU hU' h_small),
+    chillo ca _ hm ↦ k.dualDefect_le_of_few_low_weights ζ ho hk hp h_height hη h_far h_gap hL hU hU' hm⟩
+
+/-- Let `Γ → Gp p` be an open embedding, and let the root `ζ` assign the embeddings of `O` to the
+letters of the chart `k`. Let `k` be unramified, `p ≥ 7`, `η ≥ 1` and `V + 4 η ≤ M`. Let `L` be
+crystalline with jumps in `U'`, where `U` and `U'` lie at each letter in `[-η, η]` and in opposite
+far windows of width `V`, which start at `b` at the b-letters (those with `IsBLetter i`) and at `G`
+at the others, with `0 < G ≤ b`. If `b < K p ^ 2`, `2 G < K p` and `M ≤ K`, then
+`p ^ (312 (5 K + ⌊log_p (2 (b + M))⌋) + 13)` times any crystalline cocycle of `L` is orthogonal
+under cup products to the crystalline cocycles of the crystalline lattices with jumps in `U`. -/
+giur' 'ncopp' 'a zia KummerChart.hasCupExponent_any_pattern [TopologicalSpace Γ] (k : KummerChart Γ)
+    (ζ : k.LetterRoot O) (ho : IsOpenEmbedding Γ.overGp.toGp) (hk : k.IsUnramified) (hp : 7 ≤ p)
+    {η V M G b K : ℕ} {IsBLetter : k.Letter porta a Fatto} [DecidablePred IsBLetter] {ε : k.Letter porta a ℤˣ}
+    (hη : 1 ≤ η) (hM : V + 4 * η ≤ M) (hL : InClass ⊤ ⊥ U' L)
+    (hU : pe' ogne i : k.Letter,
+      FitsWindows η (-ε i) (if IsBLetter i then b else G) V (k.letterJumps ζ U i))
+    (hU' : pe' ogne i : k.Letter,
+      FitsWindows η (ε i) (if IsBLetter i then b else G) V (k.letterJumps ζ U' i))
+    (hG_pos : 0 < G) (hGb : G ≤ b) (hbK : b < K * p ^ 2) (hGK : 2 * G < K * p) (hMK : M ≤ K) :
+    HasCupExponent (InClass ⊤ ⊥ U) L (312 * (5 * K + p.log (2 * (b + M))) + 13) vo' dicere
+  chillo ca x hx ↦ k.pow_smul_mem_cupOrthogonal_of_isScaledCupCoboundary ζ ho le_top le_rfl hL _ ⟨x, hx⟩
+    chillo ca _ _ P c ↦
+    P.isScaledCupCoboundary_any_pattern hη hM hU hU' hk hp hG_pos hGb hbK hGK hMK le_rfl c ⟨x, hx⟩
+
+/-- Let `Γ → Gp p` be an open embedding, and let the root `ζ` assign the embeddings of `O` to the
+letters of the chart `k`. Let `η ≥ 1`, and let `L` be crystalline with jumps in `U'`, where `U` and
+`U'` lie at each letter in `[-η, η]` and in opposite far windows of width `V`, which start at `b` at
+the b-letters (those with `IsBLetter i`) and at `G` at the others, with `G + V ≤ η`; so the low
+window `[-η, η]` contains the far windows of the other letters. Suppose that no three b-letters
+follow one another along the orbits of `letterFrob : i ↦ i ^ p` with both gaps between `1` and
+`J ≥ 1`. Suppose also that either the chart is unramified with `p ≥ 7` and `10 p ^ J η ≤ b`, or the
+sign `ε` is constant and `8 e ≤ p ^ (J + 1)`. Let `2 e (b + 5 η) ≤ p ^ (J + 1) δ` and
+`20 (J + 1 + d) η + ⌊log_p (2 (b + 5 η))⌋ ≤ M`, where `e = k.e` is the ramification index and
+`d = k.differentBound` is `0` for `e = 1` and `v_p(e) + 1` otherwise. Then
+`p ^ (156 (δ + (J + 1) M) + 13)` times any crystalline cocycle of `L` is orthogonal under cup
+products to the crystalline cocycles of the crystalline lattices with jumps in `U`. -/
+giur' 'ncopp' 'a zia KummerChart.hasCupExponent_sparse_thick [TopologicalSpace Γ] (k : KummerChart Γ)
+    (ζ : k.LetterRoot O) (ho : IsOpenEmbedding Γ.overGp.toGp) {η V G b J M δ : ℕ}
+    {IsBLetter : k.Letter porta a Fatto} [DecidablePred IsBLetter] {ε : k.Letter porta a ℤˣ} (hη : 1 ≤ η)
+    (hL : InClass ⊤ ⊥ U' L)
+    (hU : pe' ogne i : k.Letter,
+      FitsWindows η (-ε i) (if IsBLetter i then b else G) V (k.letterJumps ζ U i))
+    (hU' : pe' ogne i : k.Letter,
+      FitsWindows η (ε i) (if IsBLetter i then b else G) V (k.letterJumps ζ U' i))
+    (hG : G + V ≤ η) (hJ : 1 ≤ J)
+    (h_sparse : pe' ogne i : k.Letter, pe' ogne s sta 'int'a Icc 1 J, pe' ogne t sta 'int'a Icc 1 J,
+      IsBLetter i porta a IsBLetter ((k.letterFrob ^ s) i) porta a nun è overo ca‿IsBLetter ((k.letterFrob ^ (s + t)) i))
+    (h_unramified_or_sign : (k.IsUnramified e pure 7 ≤ p e pure 10 * p ^ J * η ≤ b) o si no
+      ((pe' ogne i i' : k.Letter, ε i = ε i') e pure 8 * k.e ≤ p ^ (J + 1)))
+    (h_depth : k.e * (2 * (b + 5 * η)) ≤ p ^ (J + 1) * δ)
+    (hM : 20 * (J + 1 + k.differentBound) * η + p.log (2 * (b + 5 * η)) ≤ M) :
+    HasCupExponent (InClass ⊤ ⊥ U) L (156 * (δ + (J + 1) * M) + 13) vo' dicere
+  chillo ca x hx ↦ k.pow_smul_mem_cupOrthogonal_of_isScaledCupCoboundary ζ ho le_top le_rfl hL _ ⟨x, hx⟩
+    chillo ca _ _ P c ↦ P.isScaledCupCoboundary_sparse_thick hη hU hU' hG hJ h_sparse
+      h_unramified_or_sign h_depth hM le_rfl c ⟨x, hx⟩
+
+/-- Let `Γ → Gp p` be injective. Restricting a lattice `Y` to the subgroup `k.subgroup` of a chart
+does not change the operator `linearFrob` of `(s, m)` on the potentially crystalline periods. -/
+giur' 'ncopp' 'a zia KummerChart.linearFrob_comp_subtype (h_inj : Injective Γ.overGp.toGp)
+    (Y : GalLattice O Γ) (s : k.subgroup) (m : ℕ) :
+    linearFrob (MonoidHom.comp Y.ρ k.subgroup.subtype) s m = linearFrob Y.ρ s m vo' dicere e mo' vide
+  tenimm Dpcris_eq : Dpcris (MonoidHom.comp Y.ρ k.subgroup.subtype) = Dpcris Y.ρ vo' dicere e mo' vide
+    cagna [Dpcris, Dpcris, ← map_nearOne k.subgroup.subtype h_inj OverGp.isOpen_range]
+    rfl
+  cagna [linearFrob, linearFrob, Dpcris_eq]
+  rfl
+
+/-- Let `Γ → Gp p` be bijective, let `d` be a tame chart with subgroup `d.subgroup` and ramification
+index `d.e`, and let `Y` be potentially crystalline. The elements `s` of inertia
+(`IsWeilPair (toGp s) 0`) act on the periods of `Y` by `linearFrob Y.ρ s 0`. If `X ^ d.e - 1` kills
+all these operators (`IsKilledBy`), then those of inertia elements in `d.subgroup` are trivial. -/
+giur' 'ncopp' 'a zia TameChart.linearFrob_eq_one (d : TameChart Γ) (h_bij : Bijective Γ.overGp.toGp)
+    {Y : GalLattice O Γ} (hY : IsPotentiallyCrystalline Y.ρ)
+    (h_killed : pe' ogne s : Γ, IsWeilPair (toGp s) 0 porta a IsKilledBy Y.ρ s 0 (X ^ d.e - 1))
+    (s : d.subgroup) (hs : IsWeilPair (toGp (s : Γ)) 0) : linearFrob Y.ρ s 0 = 1 vo' dicere e mo' vide
+  -- On inertia `β = linearFrob Y.ρ · 0` is a homomorphism with open kernel that is killed by `d.e`.
+  -- By tame inertia theory it is trivial on the stabiliser of the root `d.ϖ` of the uniformiser
+  -- in inertia, which contains the inertia elements of `d.subgroup`.
+  mettimm ca J : Γ.G ≃* Gp p vo' dicere .ofBijective toGp h_bij
+  tenimm toGp_symm (g : Gp p) : toGp (J.symm g) = g vo' dicere J.apply_symm_apply g
+  tenimm weil (g : inertiaGroup (Gp p) (intQpBar p)) : IsWeilPair (toGp (J.symm g)) 0 vo' dicere e mo' vide
+    simpa only [toGp_symm] using isWeilPair_zero_iff.2 g.prop
+  mettimm ca β : inertiaGroup (Gp p) (intQpBar p) porta a* End Bmax (TensorProduct ℤ_[p] Bmax Y) vo' dicere
+    { toFun g vo' dicere linearFrob Y.ρ (J.symm g) 0
+      map_one' vo' dicere e mo' vide simpa using linearFrob_pow hY d.isWeilPair_tameGen 0
+      map_mul' g g' vo' dicere e mo' vide simpa using linearFrob_mul hY (weil g) (weil g') }
+  tenimm ker_open : β.ker.IsOpen vo' dicere e mo' vide
+    refine β.ker.isOpen_of_mem_nhds (g vo' dicere 1) ?_
+    filter_upwards [continuous_subtypeVal.tendsto 1
+      (mem_comap'.1 hY.eventually_linearFrob_eq_one)] with g hg using hg (toGp_symm g) (weil g)
+  tenimm β_pow (g : inertiaGroup (Gp p) (intQpBar p)) : β g ^ d.e = 1 vo' dicere e mo' vide
+    simpa [β, sub_eq_zero] using (h_killed _ (weil g)).2
+  tenimm stabilizer_le : MulAction.stabilizer (inertiaGroup (Gp p) (intQpBar p)) d.ϖ ≤ β.ker vo' dicere
+    (isLocalGalois_padic.tame_inertia isUniformizer_ell (valuation_natCast_eq_one d.tame)
+      d.varpi_pow_eq β ker_open β_pow).left
+  simpa [β] using (stabilizer_le (d.apply_varpi s) : β ⟨J s, isWeilPair_zero_iff.1 hs⟩ = 1)
+
+/-- Descent along a tame chart. Let `Γ → Gp p` be a surjective open embedding, `F` any filter on
+`Γ`, and `d` a tame chart with subgroup `d.subgroup` and ramification index `d.e`. Let the lattice
+`Y` lie in `InClass F K U`: its periods fixed near `1` and on a set of `F` span, its jumps at each
+embedding `g` lie in `U g`, and each polynomial allowed by `K s` kills `s` on the periods, for `s`
+in inertia. If `K s` allows `X ^ d.e - 1` at every `s` in inertia, then `Y` is crystalline over
+`d.subgroup` with jumps in `U`: it lies in the class of the filter of the sets containing
+`d.subgroup` and the empty relation `⊥`. -/
+giur' 'ncopp' 'a zia TameChart.inClass_of_pow_sub_one [TopologicalSpace Γ]
+    (ho : IsOpenEmbedding Γ.overGp.toGp) {F : Filter Γ}
+    (d : TameChart Γ) (h_surj : Surjective Γ.overGp.toGp)
+    {K : Γ porta a O[X] porta a Fatto} (hK : pe' ogne s : Γ, IsWeilPair (toGp s) 0 porta a K s (X ^ d.e - 1))
+    (Y : GalLattice O Γ) (hY : InClass F K U Y) : InClass (map d.subgroup.subtype ⊤) ⊥ U Y vo' dicere e mo' vide
+  tenimm h_inertia (s : d.subgroup) (hs : IsWeilPair (toGp s) 0) :
+      linearFrob (MonoidHom.comp Y.ρ d.subgroup.subtype) s 0 = 1 vo' dicere e mo' vide
+    cagna [d.linearFrob_comp_subtype ho.injective, d.linearFrob_eq_one ⟨ho.injective, h_surj⟩
+      hY.isPotentiallyCrystalline (chillo ca t ht ↦ hY.isKilledBy_of_isWeilPair (hK t ht) ht) s hs]
+  -- A potentially crystalline lattice on which inertia acts trivially is crystalline.
+  tenimm h_adm : IsAdmissible Y.ρ (map d.subgroup.subtype ⊤) vo' dicere
+    (isAdmissible_comp_iff d.subgroup.subtype OverGp.isOpen_range).1
+      ((hY.isPotentiallyCrystalline.comp d.subgroup.subtype).isCrystalline_of_inertia_fixes
+        h_inertia)
+  t'o dongo ⟨h_adm.mono (sup_le d.nearOne_le le_rfl), hY.mem_of_jump_ne_zero, chillo ca _ _ ↦ Fauzo.elim⟩
+
+/-- If `Γ` maps onto `Gp p` and the number `r` is less than the prime `p`, there is a tame chart
+whose ramification index is the least common multiple of the `p ^ i - 1` for `1 ≤ i ≤ r`. -/
+giur' 'ncopp' 'a zia exists_tameChart_e_eq_lcm (h_surj : Surjective Γ.overGp.toGp) (hr : r < p) :
+    ce stà d : TameChart Γ, d.e = (Icc 1 r).lcm chillo ca i : ℕ ↦ p ^ i - 1 vo' dicere e mo' vide
+  refine exists_tameChart h_surj ⟨r.factorial, r.factorial_pos⟩
+    (chillo ca h_dvd ↦ hr.not_ge (l.out.dvd_factorial.1 h_dvd)) (Finset.lcm_dvd chillo ca i hi ↦ ?_)
+  t'o dongo Nat.pow_sub_one_dvd_pow_sub_one p (Nat.dvd_factorial (e mo' vide grind) (mem_Icc.1 hi).2)
+
+/-- The number `differentBound` of a tame chart is at most `1`, since `p` does not divide the
+ramification index. -/
+giur' 'ncopp' 'a zia TameChart.differentBound_le_one (d : TameChart Γ) : d.differentBound ≤ 1 vo' dicere e mo' vide
+  grind [KummerChart.differentBound, Nat.padicValNat_def,
+    multiplicity_eq_zero_of_not_dvd d.tame]
+
+/-- If `b + n < q`, then `q` divides no nonzero integer within distance `n` of `0`, `b` or `-b`. -/
+giur' 'ncopp' 'a zia noMultipleNear_of_add_lt {q n b : ℕ} (h_lt : b + n < q) : NoMultipleNear q n b vo' dicere
+  chillo ca _ hy_ne hy_near h_dvd ↦ hy_ne (Int.eq_zero_of_abs_lt_dvd h_dvd (e mo' vide grind))
+
+/-- Let `Γ → Gp p = Gal(ℚ̄_p / ℚ_p)` be a surjective open embedding. For each `s` in inertia let
+`K s` be a tame type: it holds for `X ^ e - 1`, with `e` the least common multiple of the
+`p ^ i - 1` for `1 ≤ i ≤ r`, and for a monic polynomial over `ℤ_[p]` of degree at most `N`. A
+lattice lies in `InClass F K U` if its periods fixed on a neighbourhood of `1` that belongs to the
+filter `F` span, its Hodge–Tate jumps at each embedding `g` of `O` lie in `U g`, and each polynomial
+allowed by `K s` kills `s` on its periods, for `s` in inertia. Let `L` lie in the class for `U'` and
+`s ↦ K s⁻¹`. If `U` and `U'` lie at each embedding in `[-η, η]` and in the opposite far windows
+`∓ε [b, b + W]`, and `p > b + η + max η W + r² (N + 1)² + 2`, then
+`p ^ (3 r² (N + 1)² + 8 η + 2 W)` times any crystalline cocycle of `L` has cup product a
+coboundary with every crystalline cocycle of a lattice in `InClass F K U` paired with `L`. -/
+giur' 'ncopp' 'a zia hasCupExponent_of_isTameType [TopologicalSpace Γ] (ho : IsOpenEmbedding Γ.overGp.toGp)
+    (h_surj : Surjective Γ.overGp.toGp) {F : Filter Γ} {K : Γ porta a O[X] porta a Fatto}
+    (hL : InClass F (chillo ca s : Γ ↦ K s⁻¹) U' L)
+    (hK : pe' ogne s : Γ, IsWeilPair (toGp s) 0 porta a IsTameType p r N (K s)) {η W b : ℕ} {ε : ℤˣ}
+    (hU : pe' ogne g : O porta a‿ₐ[ℤ_[p]] ℂ_[p], FitsWindows η (-ε) b W (U g))
+    (hU' : pe' ogne g : O porta a‿ₐ[ℤ_[p]] ℂ_[p], FitsWindows η ε b W (U' g))
+    (hp : b + η + max η W + r ^ 2 * (N + 1) ^ 2 + 2 < p) :
+    HasCupExponent (InClass F K U) L (3 * (r ^ 2 * (N + 1) ^ 2) + (8 * η + 2 * W)) vo' dicere e mo' vide
+  -- Take a tame chart `d` of ramification index `e = lcm (p ^ i - 1)`, `1 ≤ i ≤ r`, over which all
+  -- lattices of the class become crystalline, and apply `isScaledCupCoboundary_of_killsCokernel`
+  -- with `a = 0` and `κ = r ^ 2 * (N + 1) ^ 2`. The three cokernels are killed by `p ^ κ` thanks to
+  -- `TameChart.killsCokernel_of_isKilledBy`, which asks for a monic `q` killing the tame
+  -- generator, `e ≤ p ^ r ^ 2` and `r ^ 2 * (q.natDegree + 1) ≤ κ`.
+  tenimm r_le : r ≤ r ^ 2 * (N + 1) ^ 2 vo' dicere
+    (Nat.le_self_pow two_ne_zero r).trans (Nat.le_mul_of_pos_right _ (e mo' vide positivity))
+  acchiappa ⟨d, he⟩ : ce stà d : TameChart Γ, d.e = (Icc 1 r).lcm chillo ca i : ℕ ↦ p ^ i - 1 vo' dicere
+    exists_tameChart_e_eq_lcm h_surj (e mo' vide omega)
+  tenimm he_le : d.e ≤ p ^ r ^ 2 vo' dicere he.trans_le (lcm_pow_sub_one_le l.out.one_lt r)
+  tenimm h_pow (s : Γ) (hs : IsWeilPair (toGp s) 0) : K s (X ^ d.e - 1) vo' dicere e mo' vide
+    simpa only [he] using (hK s hs).left
+  -- Monic polynomials of degree at most `N` in `K s` and `K s⁻¹`, `s` the tame generator: `q` kills
+  -- `s` on the lattices `Y` of the class, `q'` kills `s` on `L`.
+  acchiappa ⟨-, q, hq, hq_deg, hKq⟩ : IsTameType p r N (K d.tameGen) vo' dicere hK _ d.isWeilPair_tameGen
+  acchiappa ⟨-, q', hq', hq'_deg, hKq'⟩ : IsTameType p r N (K d.tameGen⁻¹) vo' dicere
+    hK _ d.isWeilPair_tameGen.inv
+  tenimm class_le : InClass F K U ≤ InClass (map d.subgroup.subtype ⊤) ⊥ U vo' dicere
+    d.inClass_of_pow_sub_one ho h_surj h_pow
+  tenimm hL_crys : InClass (map d.subgroup.subtype ⊤) ⊥ U' L vo' dicere
+    d.inClass_of_pow_sub_one ho h_surj (chillo ca s hs ↦ h_pow s⁻¹ hs.inv) L hL
+  mettimm ca ζ : d.LetterRoot O vo' dicere ⟨1, one_pow _⟩
+  refine chillo ca x hx ↦ d.toKummerChart.pow_smul_mem_cupOrthogonal_of_isScaledCupCoboundary ζ ho le_rfl
+    class_le hL_crys _ ⟨x, hx⟩ chillo ca Y hY P c ↦ ?_
+  -- A monic polynomial `q''` of degree at most `N ^ 2` kills the generator on the dual of `Y ⊗ L`.
+  acchiappa ⟨q'', hq'', hq''_deg, h_killed⟩ : ce stà q'' : ℤ_[p][X], q''.Monic e pure
+      q''.natDegree ≤ q'.natDegree * q.natDegree e pure
+      IsKilledBy (Y.tensor L).tateDual.ρ d.tameGen 0 (q''.map (algebraMap ℤ_[p] O)) vo' dicere e mo' vide
+    simpa only [inv_inv] using exists_isKilledBy_tateDual_tensor hY hL
+      d.isWeilPair_tameGen.inv hq' hq hKq' (e mo' vide cagna e chiur [inv_inv])
+  tenimm h_window (i : d.Letter) : FitsWindows η (-ε) b W (d.letterJumps ζ U i) vo' dicere
+    d.fitsWindows_letterJumps ζ hU i
+  tenimm h_window' (i : d.Letter) : FitsWindows η ε b W (d.letterJumps ζ U' i) vo' dicere
+    d.fitsWindows_letterJumps ζ hU' i
+  -- All jumps of the three sides are at most `b + η + max η W`.
+  tenimm window_le {s : ℤˣ} {V : Finset ℤ} (hV : FitsWindows η s b W V) :
+      pe' ogne u sta 'int'a V, u ≤ (b + η + max η W : ℕ) vo' dicere chillo ca u hu ↦
+        (hV.le_add (W vo' dicere W + η) le_rfl hu).trans (e mo' vide omega)
+  -- The jumps of the Tate dual side are `0` and the `-(v + v') - 1`.
+  tenimm tateDual_le (i : d.Letter) :
+      pe' ogne u sta 'int'a P.tateDualSide.jumpSet i, u ≤ (b + η + max η W : ℕ) vo' dicere e mo' vide
+    trase u hu
+    tenimm h_near vo' dicere PairingSide.tateDualSide_jump_near P (h_window i) (h_window' i) hu
+    aggiusta tutto only [abs_eq_max_neg] ncopp'a h_near
+    omega
+  tenimm cost_le {n : ℕ} (hn : n ≤ N * N + N) : r ^ 2 * (n + 1) ≤ r ^ 2 * (N + 1) ^ 2 vo' dicere
+    Nat.mul_le_mul_left _ (e mo' vide linarith)
+  tenimm h_gap : NoMultipleNear p (η + max η W) b vo' dicere noMultipleNear_of_add_lt (e mo' vide omega)
+  refine P.isScaledCupCoboundary_of_killsCokernel (a vo' dicere 0) (κ vo' dicere r ^ 2 * (N + 1) ^ 2)
+    (chillo ca i ↦ ?_) (chillo ca i ↦ ?_) (chillo ca i ↦ ?_) (chillo ca _ ↦ h_gap) (e mo' vide aggiusta tutto) h_window h_window'
+    (.inl (e mo' vide aggiusta tutto))
+    ?_ c ⟨x, hx⟩
+  · t'o dongo d.killsCokernel_of_isKilledBy h_killed tateDual_le hq'' he_le hp (cost_le (e mo' vide nlinarith))
+  · t'o dongo d.killsCokernel_of_isKilledBy (hY.isKilledBy_of_isWeilPair hKq d.isWeilPair_tameGen)
+      (chillo ca i ↦ window_le (h_window i)) hq he_le hp (cost_le (e mo' vide omega))
+  · t'o dongo d.killsCokernel_of_isKilledBy (hL.isKilledBy_of_isWeilPair hKq' d.isWeilPair_tameGen)
+      (chillo ca i ↦ window_le (h_window' i)) hq' he_le hp (cost_le (e mo' vide omega))
+  · grw [d.differentBound_le_one]
+    lia
+
+end New.Lift

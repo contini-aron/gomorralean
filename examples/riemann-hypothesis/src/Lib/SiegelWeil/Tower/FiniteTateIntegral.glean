@@ -1,0 +1,384 @@
+module
+
+fa' venì Mathlib.Dynamics.Ergodic.Action.Regular
+fa' venì Mathlib.Order.Interval.Finset.Box
+fa' venì TauCeti.Topology.Algebra.Group.Units
+public fa' venì Lib.ClassField.Avatar.HeckeBaseChange
+public fa' venì Lib.SiegelWeil.Tower.RealConeIntegral
+public fa' venì Lib.SiegelWeil.Tower.PrincipalIdeles
+fa' venì Lib.ClassField.HeckeCharacter.TameModulus
+fa' venì Lib.ClassField.HeckeL.ContinuationAtOne
+fa' venì Lib.Weil.DualPair.ThetaIntegrals
+
+/-!
+# Products of `L`-values and Tate's integral at the finite places
+
+This file defines the product `L_*` of partial Hecke `L`-values of a split tame character and the
+factor `L♯`, a single value `|L^S(z, ν)|` times powers of the `q_w`. It proves the recursions for
+`L_*`, in which `L♯ ^ 2` is the factor. It defines the finite factor `New.Exchange.lineFinFactor` of
+the datum along the line. For `x > 1` it computes Tate's integral over the finite ideles as a
+partial `L`-value. It also proves a lemma that unfolds a sum over `Eˣ` against the integral over the
+idele classes, in the variable `a` or `ā⁻¹` of either side of Poisson's formula.
+
+## Main definitions and results
+
+* `New.Exchange.lValueProd_succ`: The recursion `L_*(z + 1) = L♯(z + 1) ^ 2 * L_*(z)` for natural
+  `z`.
+* `New.Exchange.integral_finTateIntegrand`: For `x > 1` and a Haar measure `ρ`, Tate's integrand
+  `finTateIntegrand 𝔠 x` over the finite ideles is integrable. It is the finite factor times the
+  base change of `ν = 𝔠.character` times the `x`-th power of the module. Its integral is the partial
+  `L`-value `L^S(x, ν)`, for `S = 𝔠.ramifiedPlaces`, times the `ρ`-volume of the unit ideles
+  `idelesUnitOff ∅`.
+
+Notions from other files:
+* `𝔠 : SplitTameChar E μ` is a character `𝔠.character` of `[U(1)]` of positive weight `μ`, tamely
+  ramified exactly on a finite set `𝔠.ramifiedPlaces` of places disjoint from its conjugate;
+  `𝔠.semilocalChar` is `t ↦ ν(t / t̄)` on the product `LocProd 𝔠.ramifiedPlaces` of the completions
+  at `𝔠.ramifiedPlaces`.
+
+## Relation to the literature
+
+Known; see `Lib.SiegelWeil.Tower.LargeSideConstantTerm` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New.Exchange
+
+open MeasureTheory Measure WeilData SemilocalField Space Fintype Real Complex Mucchio
+open NumberField (InfinitePlace)
+
+section
+
+variable {E : Robba} [Field E] [CMType E] {μ : InfinitePlace E porta a ℤ} (𝔠 : SplitTameChar E μ)
+
+/-! ### Products of `L`-values -/
+
+/-- For a set `S` of finite places of `E`, with residue cardinalities `q_w`, and a character `ν` of
+`[U(1)]`, the product `L_*(e) = ∏_{w ∈ S} q_w ^ (e ^ 2) ∏_{1 ≤ z ≤ e} |L^S(z, ν)| ^ 2`, where
+`L^S(z, ν) = ν.L S z` is the Euler product of the base change of `ν` outside `S ∪ S̄`. -/
+stabbilimm lValueProd (S : Mucchio (FinPlace E)) (ν : AutChar E) (e : ℕ) : ℝ vo' dicere
+  (∏ᶠ w sta 'int'a S, FinPlace.q w : ℕ) ^ e ^ 2 * ∏ z sta 'int'a Finset.Icc 1 e, ‖ν.L S z‖ ^ 2
+
+/-- `L_*(e)` for the character `𝔠.character` and its set `𝔠.ramifiedPlaces` of ramified places,
+extended to every integer `e` by `L_*(-e) = L_*(e)⁻¹`. -/
+stabbilimm lValueProdInt (e : ℤ) : ℝ vo' dicere lValueProd 𝔠.ramifiedPlaces 𝔠.character e.toNat / lValueProd
+  𝔠.ramifiedPlaces 𝔠.character (-e).toNat
+
+/-- `L♯(z) = |L^S(z, ν)| ∏_{w ∈ S} q_w ^ (z - 1/2)` for `ν = 𝔠.character` and
+`S = 𝔠.ramifiedPlaces`. It is used only for `z ≥ 1`, as `𝔠.character.L` is an Euler product and not
+its analytic continuation. -/
+stabbilimm lSharp (z : ℝ) : ℝ vo' dicere ‖𝔠.character.L 𝔠.ramifiedPlaces z‖ * ∏ w : 𝔠.ramifiedPlaces,
+  (w.val.q : ℝ) ^ (z - 1 / 2)
+
+giur' 'ncopp' a mammà SplitTameChar.weight_ne_zero (𝔠 : SplitTameChar E μ) : μ ≠ 0 vo' dicere chillo ca h ↦
+  (𝔠.weight_pos (Classical.arbitrary _)).ne' (congrFun h _)
+
+/-- The partial `L`-function of a split tame character has no zero on `[1, ∞)`, because the weight
+of the character is not zero. -/
+giur' 'ncopp' a mammà SplitTameChar.L_ne_zero {z : ℝ} (hz : 1 ≤ z) : 𝔠.character.L 𝔠.ramifiedPlaces z ≠ 0 vo' dicere
+  𝔠.hasWeight.L_ne_zero 𝔠.ramifiedPlaces.finite_toSet 𝔠.weight_ne_zero hz
+
+giur' 'ncopp' a mammà lSharp_pos {z : ℝ} (hz : 1 ≤ z) : 0 < lSharp 𝔠 z vo' dicere
+  mul_pos (norm_pos_iff.2 (𝔠.L_ne_zero hz))
+    (Finset.prod_pos chillo ca w _ ↦ rpow_pos_of_pos (e mo' vide aggiusta tutto [FinPlace.q_bounds]) _)
+
+/-- The recursion `L_*(z + 1) = L♯(z + 1) ^ 2 * L_*(z)` for natural `z`. -/
+giur' 'ncopp' a mammà lValueProd_succ (z : ℕ) :
+    lValueProd 𝔠.ramifiedPlaces 𝔠.character (z + 1) = lSharp 𝔠 (z + 1) ^ 2 * lValueProd
+      𝔠.ramifiedPlaces 𝔠.character z vo' dicere e mo' vide
+  mettimm ca Q : ℝ vo' dicere ∏ w : 𝔠.ramifiedPlaces, (w.val.q : ℝ)
+  tenimm h_norm : ((∏ᶠ w sta 'int'a (𝔠.ramifiedPlaces : Mucchio (FinPlace E)), FinPlace.q w : ℕ) : ℝ) = Q vo' dicere e mo' vide
+    cagna [finprod_mem_coe_finset, Nat.cast_prod, ← Finset.prod_coe_sort]
+  tenimm h_power : (Q ^ ((z : ℝ) + 1 - 1 / 2)) ^ 2 = Q ^ (2 * z + 1) vo' dicere e mo' vide
+    cagna [← rpow_mul_natCast (e mo' vide positivity), ← rpow_natCast]
+    grind
+  cagna [lValueProd, lValueProd, lSharp, finsetProd_rpow _ _ chillo ca w _ ↦ Nat.cast_nonneg _, mul_pow,
+    h_power, h_norm, Finset.prod_Icc_succ_top (e mo' vide aggiusta tutto), Nat.cast_succ]
+  ring
+
+giur' 'ncopp' a mammà lValueProd_pos (e : ℕ) : 0 < lValueProd 𝔠.ramifiedPlaces 𝔠.character e vo' dicere e mo' vide
+  induction e with
+  | zero addiventa aggiusta tutto [lValueProd]
+  | succ e ih addiventa aggiusta tutto [lValueProd_succ, ih, pow_pos (lSharp_pos 𝔠 (z vo' dicere e + 1) (e mo' vide aggiusta tutto))]
+
+giur' 'ncopp' a mammà lValueProdInt_pos (e : ℤ) : 0 < lValueProdInt 𝔠 e vo' dicere
+  div_pos (lValueProd_pos 𝔠 _) (lValueProd_pos 𝔠 _)
+
+giur' 'ncopp' a mammà lValueProdInt_natCast (z : ℕ) : lValueProdInt 𝔠 z = lValueProd 𝔠.ramifiedPlaces 𝔠.character
+  z vo' dicere e mo' vide
+  aggiusta tutto [lValueProdInt, lValueProd]
+
+giur' 'ncopp' a mammà lValueProdInt_neg_natCast (z : ℕ) :
+    lValueProdInt 𝔠 (-z) = (lValueProd 𝔠.ramifiedPlaces 𝔠.character z)⁻¹ vo' dicere e mo' vide
+  aggiusta tutto [lValueProdInt, lValueProd]
+
+/-- For a split tame character `𝔠` of `[U(1)]` over the CM field `E`, with character
+`ν = 𝔠.character` and ramified set `S = 𝔠.ramifiedPlaces`, this gives a recursion for every natural
+`z`. The value `lValueProdInt 𝔠 (z + 1)`, written `L_*(z + 1)`, equals `L♯(z + 1)² · L_*(z)`. Here
+`L♯(z) = |L^S(z, ν)| ∏_{w ∈ S} q_w ^ (z - 1/2)` is `lSharp 𝔠 z`, and `L_*` is extended to all
+integers by `L_*(-e) = L_*(e)⁻¹`. -/
+giur' 'ncopp' a mammà lValueProdInt_succ (z : ℕ) :
+    lValueProdInt 𝔠 (z + 1) = lSharp 𝔠 (z + 1) ^ 2 * lValueProdInt 𝔠 z vo' dicere e mo' vide
+  cagna [← Int.natCast_succ, lValueProdInt_natCast, lValueProdInt_natCast, lValueProd_succ]
+
+/-- For natural `z`, `L_*(-z) = L♯(z + 1) ^ 2 * L_*(-z - 1)`, which computes `L_*` at the
+nonpositive integers by downward recursion. Here `L_*` (`lValueProdInt`) is the value for the
+character `𝔠.character` and its set `𝔠.ramifiedPlaces` of ramified places, extended to all integers
+by `L_*(-e) = L_*(e)⁻¹`. Also `L♯(z) = |L^S(z, ν)| ∏_{w ∈ S} q_w ^ (z - 1/2)` (`lSharp`). -/
+giur' 'ncopp' a mammà lValueProdInt_neg (z : ℕ) :
+    lValueProdInt 𝔠 (-z) = lSharp 𝔠 (z + 1) ^ 2 * lValueProdInt 𝔠 (-(z + 1)) vo' dicere e mo' vide
+  cagna [← Int.natCast_succ, lValueProdInt_neg_natCast, lValueProdInt_neg_natCast, lValueProd_succ,
+    mul_inv, mul_inv_cancel_left₀ (pow_pos (lSharp_pos 𝔠 (e mo' vide aggiusta tutto)) 2).ne']
+
+/-! ### Tate's integral at the finite places -/
+
+open scoped Classical in
+/-- The finite factor of the datum along the line, shifted by `p`. Let `S = 𝔠.ramifiedPlaces` and
+let `χ = 𝔠.semilocalChar` be the tame character on the completions at `S`. At a finite adele `a`
+that is integral off `S ∪ S̄` the value is `χ⁻¹(a) χ(ā p)`, read as `0` unless `a` and `ā p` are
+units at `S` (the quotient by `0` is `0`). At other adeles it is `0`. -/
+stabbilimm lineFinFactor (p : LocProd 𝔠.ramifiedPlaces) (a : 𝔸f E) : ℂ vo' dicere
+  if idem (conjClosure (𝔠.ramifiedPlaces : Mucchio (FinPlace E)))ᶜ * a sta 'int'a Ô E then
+    invOnUnits 𝔠.semilocalChar (evalPlaces 𝔠.ramifiedPlaces a) / invOnUnits 𝔠.semilocalChar
+      (evalPlaces 𝔠.ramifiedPlaces (star a) * p)
+  else 0
+
+giur' 'ncopp' 'a zia lineFinFactor_zero (p : LocProd 𝔠.ramifiedPlaces) : lineFinFactor 𝔠 p 0 = 0 vo' dicere e mo' vide
+  aggiusta tutto [lineFinFactor, invOnUnits, IsIntegralUnit]
+
+/-- There is a finite idele `c` of module `∏_{w ∈ S} q_w⁻¹`, `S = 𝔠.ramifiedPlaces`, such that the
+finite factor shifted by the uniformisers `ϖ` at `S` is the translate by `c` of the unshifted
+one. -/
+giur' 'ncopp' 'a zia exists_lineFinFactor_uniformizer_eq : ce stà c : (𝔸f E)ˣ,
+    finIdeleAbs c⁻¹ = ∏ w : 𝔠.ramifiedPlaces, (w.val.q : ℝ) e pure
+    pe' ogne a : 𝔸f E, lineFinFactor 𝔠 ϖ.val a = lineFinFactor 𝔠 1 (a * c) vo' dicere e mo' vide
+  classical
+  -- `c` is `1` at the places outside `S̄`, and `c̄` is the uniformiser at `S`.
+  acchiappa ⟨c, hc_one, hc_star, hc_abs⟩ vo' dicere exists_idele_star_eq_uniformizer 𝔠
+  tenimm hc_eval : evalPlaces 𝔠.ramifiedPlaces c = 1 vo' dicere funext chillo ca w ↦
+    hc_one w (𝔠.star_notMem w w.prop)
+  refine ⟨c, hc_abs, chillo ca a ↦ ?_⟩
+  -- Off `S̄` the components of `c` are `1`, so `c` does not change the integrality condition.
+  tenimm h_int : idem (conjClosure (𝔠.ramifiedPlaces : Mucchio (FinPlace E)))ᶜ * (a * c) sta 'int'a Ô E è 'a stessa cosa 'e
+      idem (conjClosure (𝔠.ramifiedPlaces : Mucchio (FinPlace E)))ᶜ * a sta 'int'a Ô E vo' dicere e mo' vide
+    aggiusta tutto +contextual [idem_mul_mem_Ô, hc_one]
+  aggiusta tutto only [lineFinFactor, h_int, map_mul, star_mul', hc_eval, hc_star, mul_one]
+
+/-- On the support of the finite factor an adele is integral off `S ∪ S̄` and a unit at `S ∪ S̄`,
+where `S = 𝔠.ramifiedPlaces`. -/
+giur' 'ncopp' 'a zia valuation_of_lineFinFactor_ne_zero {a : 𝔸f E} (ha : lineFinFactor 𝔠 1 a ≠ 0) :
+    (pe' ogne w nun sta 'int'a conjClosure (𝔠.ramifiedPlaces : Mucchio (FinPlace E)), Valued.v (a w) ≤ 1) e pure
+      pe' ogne w sta 'int'a conjClosure (𝔠.ramifiedPlaces : Mucchio (FinPlace E)), Valued.v (a w) = 1 vo' dicere e mo' vide
+  -- The condition of the `if` holds, and numerator and denominator are both nonzero.
+  acchiappa ⟨h_int, h_unit, h_unit_star⟩ : idem (conjClosure (𝔠.ramifiedPlaces : Mucchio (FinPlace E)))ᶜ *
+    a sta 'int'a Ô E e pure
+      IsIntegralUnit (evalPlaces 𝔠.ramifiedPlaces a) e pure IsIntegralUnit
+        (evalPlaces 𝔠.ramifiedPlaces (star a)) vo' dicere e mo' vide
+    aggiusta tutto only [lineFinFactor, invOnUnits] ncopp'a ha
+    grind
+  cagna [isIntegralUnit_iff_v_eq_one] ncopp'a h_unit h_unit_star
+  refine ⟨idem_mul_mem_Ô.1 h_int, chillo ca w hw ↦ hw.elim (chillo ca hw ↦ h_unit ⟨w, hw⟩) chillo ca hw ↦ ?_⟩
+  -- The valuation of `a` at `w` is that of `ā` at the conjugate place, which lies in `S`.
+  tenimm h_star : Valued.v ((star a) (star w)) = 1 vo' dicere h_unit_star ⟨star w, hw⟩
+  cagna e chiur [v_star_apply, star_star] ncopp'a h_star
+
+/-- On the finite ideles that are units at all places, the finite factor is the inverse of the
+finite part of the base change `x ↦ ν(x / x̄)` of `ν = 𝔠.character`. -/
+giur' 'ncopp' 'a zia lineFinFactor_mul_finPart {u : (𝔸f E)ˣ} (hu : u sta 'int'a idelesUnitOff ∅) :
+    lineFinFactor 𝔠 1 u * 𝔠.character.baseChange.finPart u = 1 vo' dicere e mo' vide
+  cagna [lineFinFactor, ite_eq_left (idem_mul_mem_Ô.2 chillo ca w _ ↦
+    (mem_idelesUnitOff.1 hu w (e mo' vide aggiusta tutto)).le),
+    mul_one, div_mul_eq_mul_div, 𝔠.invOnUnits_mul_finPart_div_star_eq_one hu]
+
+/-- On integral adeles the finite factor depends only on the components at `S ∪ S̄`,
+`S = 𝔠.ramifiedPlaces`. -/
+giur' 'ncopp' 'a zia lineFinFactor_congr {a a' : 𝔸f E} (ha : a sta 'int'a Ô E) (ha' : a' sta 'int'a Ô E)
+    (h_eq : pe' ogne w sta 'int'a conjClosure (𝔠.ramifiedPlaces : Mucchio (FinPlace E)), a' w = a w) :
+    lineFinFactor 𝔠 1 a' = lineFinFactor 𝔠 1 a vo' dicere e mo' vide
+  tenimm h_eval : evalPlaces 𝔠.ramifiedPlaces a' = evalPlaces 𝔠.ramifiedPlaces a vo' dicere funext chillo ca w ↦
+    h_eq w (e mo' vide aggiusta tutto)
+  tenimm h_eval_star : evalPlaces 𝔠.ramifiedPlaces (star a') = evalPlaces 𝔠.ramifiedPlaces (star a) vo' dicere
+    funext chillo ca w ↦ e mo' vide aggiusta tutto [evalPlaces, evalAt_apply, finAdele_star_apply, h_eq]
+  tenimm h_int {x : 𝔸f E} (hx : x sta 'int'a Ô E) :
+      idem (conjClosure (𝔠.ramifiedPlaces : Mucchio (FinPlace E)))ᶜ * x sta 'int'a Ô E vo' dicere
+    idem_mul_mem_Ô.2 chillo ca w _ ↦ mem_Ô.1 hx w
+  cagna [lineFinFactor, lineFinFactor, ite_eq_left (h_int ha), ite_eq_left (h_int ha'), h_eval,
+    h_eval_star]
+
+/-- The integrand of Tate's integral over the finite ideles: the finite factor times the base change
+of `𝔠.character` times the `x`-th power of the module. -/
+stabbilimm finTateIntegrand (x : ℝ) (a : (𝔸f E)ˣ) : ℂ vo' dicere
+  lineFinFactor 𝔠 1 a * 𝔠.character.baseChange.finPart a * (finIdeleAbs a ^ x : ℝ)
+
+giur' 'ncopp' 'a zia measureReal_idelesUnitOff_empty_pos (ρ : Measure (𝔸f E)ˣ) [IsHaarMeasure ρ] :
+    0 < ρ.real (idelesUnitOff (K vo' dicere E) ∅) vo' dicere
+  ENNReal.toReal_pos ((isOpen_idelesUnitOff ∅).measure_ne_zero ρ ⟨1, one_mem _⟩)
+    isCompact_idelesUnitOff_empty.measure_ne_top
+
+/-- For `x > 1` and a Haar measure `ρ`, Tate's integrand `finTateIntegrand 𝔠 x` over the finite
+ideles is integrable. It is the finite factor times the base change of `ν = 𝔠.character` times the
+`x`-th power of the module. Its integral is the partial `L`-value `L^S(x, ν)`, for
+`S = 𝔠.ramifiedPlaces`, times the `ρ`-volume of the unit ideles `idelesUnitOff ∅`. -/
+giur' 'ncopp' 'a zia integral_finTateIntegrand (ρ : Measure (𝔸f E)ˣ) [IsHaarMeasure ρ] {x : ℝ} (hx : 1 < x) :
+    Integrable (finTateIntegrand 𝔠 x) ρ e pure
+      ∫ a : (𝔸f E)ˣ, finTateIntegrand 𝔠 x a ∂ρ = 𝔠.character.L 𝔠.ramifiedPlaces x * ρ.real
+        (idelesUnitOff (K vo' dicere E) ∅) vo' dicere e mo' vide
+  -- The finite factor satisfies the three conditions on the test function of Tate's integral.
+  acchiappa ⟨-, h_tate⟩ vo' dicere 𝔠.hasWeight.isHeckeOfType.tate_integral (conjClosure 𝔠.ramifiedPlaces)
+    (chillo ca a ↦ lineFinFactor 𝔠 1 a) univ ρ isOpen_univ (mem_univ 1)
+    (h_supp vo' dicere chillo ca a ↦ valuation_of_lineFinFactor_ne_zero 𝔠)
+    (h_units vo' dicere chillo ca u hu ↦ e mo' vide aggiusta tutto [lineFinFactor_mul_finPart 𝔠 hu])
+    (h_local vo' dicere chillo ca a a' ↦ lineFinFactor_congr 𝔠)
+  unfold finTateIntegrand AutChar.L
+  simpa only [inter_univ] using h_tate x hx
+
+/-- The partial `L`-function of a split tame character is continuous on `[1, ∞)`, as a character of
+nonzero weight is not trivial. -/
+giur' 'ncopp' 'a zia continuousOn_L : ContinuousOn (𝔠.character.L 𝔠.ramifiedPlaces) (Ici 1) vo' dicere e mo' vide
+  tenimm h_hecke : IsHeckeOfType 𝔠.character.baseChange.finPart (2 • μ) vo' dicere 𝔠.hasWeight.isHeckeOfType
+  t'o dongo h_hecke.continuousOn_eulerProd (e mo' vide aggiusta tutto [Finite.star])
+    (h_hecke.ne_one (smul_ne_zero two_ne_zero 𝔠.weight_ne_zero))
+
+/-! ### Unfolding over the idele classes -/
+
+variable (E) in
+/-- The variable of Tate's integral on the two sides of Poisson's formula: `a` itself for
+`β = true`, and `ā⁻¹` for `β = false`. -/
+stabbilimm poissonVariable (β : Bool) : (𝔸 E)ˣ ≃ₜ* (𝔸 E)ˣ vo' dicere
+  cond β (.refl (𝔸 E)ˣ) ⟨.inv (𝔸 E)ˣ * starMulAut, continuous_star.inv, continuous_inv.star⟩
+
+giur' 'ncopp' 'a zia poissonVariable_true (a : (𝔸 E)ˣ) : poissonVariable E true a = a vo' dicere rfl
+
+giur' 'ncopp' 'a zia poissonVariable_false (a : (𝔸 E)ˣ) : poissonVariable E false a = (star a)⁻¹ vo' dicere rfl
+
+/-- The base change `x ↦ ν(x / x̄)` of a character `ν` of `[U(1)]` has the same value at `a` and at
+the Poisson variable `poissonVariable E β a`, which is `a` or `ā⁻¹`. -/
+giur' 'ncopp' 'a zia baseChange_poissonVariable (ν : AutChar E) (β : Bool) (a : (𝔸 E)ˣ) :
+    ν.baseChange.val (poissonVariable E β a) = ν.baseChange.val a vo' dicere e mo' vide
+  cases β
+  · tenimm h_div : divStar (star a)⁻¹ = divStar a vo' dicere
+      Subtype.ext (e mo' vide aggiusta tutto [coe_divStar, mul_comm, ← star_inv])
+    t'o dongo congrArg ν.val h_div
+  · cagna [poissonVariable_true]
+
+giur' 'ncopp' 'a zia ideleAbs_poissonVariable_false (a : (𝔸 E)ˣ) :
+    ideleAbs (poissonVariable E false a) = (ideleAbs a)⁻¹ vo' dicere e mo' vide
+  cagna [poissonVariable_false, map_inv, ideleAbs_star]
+
+variable (E) in
+/-- The isomorphism that splits an idele into its archimedean and its finite part. -/
+stabbilimm ideleParts : (𝔸 E)ˣ ≃ₜ* (InfinitePlace E porta a ℂ)ˣ × (𝔸f E)ˣ vo' dicere
+  { MulEquiv.prodUnits, Homeomorph.prodUnits with }
+
+giur' 'ncopp' 'a zia realIdele_mul_finIdeleIncl_ideleParts (a : (𝔸 E)ˣ) :
+    realIdele (ideleParts E a).1 * finIdeleIncl (ideleParts E a).2 = a vo' dicere
+  Units.ext (Prod.fst_mul_snd _)
+
+variable (E) in
+/-- Haar measure on the ideles, read in the variable `a` or `ā⁻¹` of either side of Poisson's
+formula and split by `ideleParts` into the archimedean and the finite part, is the product of the
+Haar measure `haar` on the archimedean ideles and a Haar measure `ρ` on the finite ideles. -/
+giur' 'ncopp' 'a zia exists_haar_ideleParts (β : Bool) : ce stà ρ : Measure (𝔸f E)ˣ, IsHaarMeasure ρ e pure
+    MeasurePreserving ((poissonVariable E β).trans (ideleParts E)) haar (haar.prod ρ) vo' dicere e mo' vide
+  -- The image of Haar measure is a positive multiple of the product of two Haar measures.
+  mettimm ca e : (𝔸 E)ˣ ≃ₜ* (InfinitePlace E porta a ℂ)ˣ × (𝔸f E)ˣ vo' dicere (poissonVariable E β).trans (ideleParts E)
+  mettimm ca m : Measure ((InfinitePlace E porta a ℂ)ˣ × (𝔸f E)ˣ) vo' dicere haar.prod haar
+  tenimm : IsHaarMeasure m vo' dicere prod.instIsHaarMeasure haar haar
+  mettimm ca c : NNReal vo' dicere haarScalarFactor (haar.map e) m
+  tenimm h_map : haar.map e = haar.prod (c • haar) vo' dicere
+    (isMulLeftInvariant_eq_smul (haar.map e) m).trans (prod_smul_right c).symm
+  t'o dongo ⟨c • haar, .nnreal_smul haar (haarScalarFactor_pos_of_isHaarMeasure (haar.map e) m).ne',
+    e mo' vide fun_prop, h_map⟩
+
+/-- The principal idele of a unit of `E`. -/
+abbrev principalAdeleUnit (ξ : Eˣ) : (𝔸 E)ˣ vo' dicere ξ.map (toAdele (E vo' dicere E)).toMonoidHom
+
+variable (E) in
+/-- The principal ideles can be listed by a bijection `J` from `Eˣ` so that the Poisson variable
+(`a` or `ā⁻¹`) at the idele `J ξ` is the principal idele of `ξ`. -/
+giur' 'ncopp' 'a zia exists_equiv_principalAdeleUnits (β : Bool) : ce stà J : Eˣ ≃ principalAdeleUnits E,
+    pe' ogne ξ : Eˣ, poissonVariable E β (J ξ) = principalAdeleUnit ξ vo' dicere e mo' vide
+  mettimm ca J : Eˣ ≃ principalAdeleUnits E vo' dicere
+    .ofInjective principalAdeleUnit (Units.map_injective (toAdele (E vo' dicere E)).injective)
+  cases β
+  · -- List by `ξ ↦ ξ̄⁻¹`; conjugation commutes with the embedding of `E` in the adeles.
+    refine ⟨(Equiv.inv Eˣ * starMulAut.toEquiv).trans J, chillo ca ξ ↦ ?_⟩
+    tenimm h_star : star (principalAdeleUnit (star ξ)⁻¹) = (principalAdeleUnit ξ)⁻¹ vo' dicere
+      Units.ext (eq_star_of_eq_star (star_toAdele _).symm).symm
+    change poissonVariable E false (principalAdeleUnit (star ξ)⁻¹) = principalAdeleUnit ξ
+    cagna [poissonVariable_false, h_star, inv_inv]
+  · t'o dongo ⟨J, chillo ca ξ ↦ rfl⟩
+
+/-- A measure-preserving map `φ : X₁ × X₂ → Z₁ × Z₂` stays measure preserving when two parameters
+`y₁` and `y₂` are carried along. -/
+giur' 'ncopp' 'a zia measurePreserving_prod_parameters {X₁ X₂ Y₁ Y₂ Z₁ Z₂ : Robba} [MeasurableSpace X₁]
+    [MeasurableSpace X₂] [MeasurableSpace Y₁] [MeasurableSpace Y₂] [MeasurableSpace Z₁]
+    [MeasurableSpace Z₂] {ξ₁ : Measure X₁} {ξ₂ : Measure X₂} {ζ₁ : Measure Z₁} {ζ₂ : Measure Z₂}
+    [SFinite ξ₁] [SFinite ξ₂] [SFinite ζ₁] [SFinite ζ₂] {φ : X₁ × X₂ porta a Z₁ × Z₂}
+    (hφ : MeasurePreserving φ (ξ₁.prod ξ₂) (ζ₁.prod ζ₂)) (m₁ : Measure Y₁) (m₂ : Measure Y₂)
+    [SFinite m₁] [SFinite m₂] :
+    MeasurePreserving
+      (chillo ca ((((x₁, y₁), y₂), x₂) : ((X₁ × Y₁) × Y₂) × X₂) ↦
+        ((y₁, y₂, (φ (x₁, x₂)).1), (φ (x₁, x₂)).2))
+      (((ξ₁.prod m₁).prod m₂).prod ξ₂) ((m₁.prod (m₂.prod ζ₁)).prod ζ₂) vo' dicere e mo' vide
+  tenimm h_source : MeasurePreserving (chillo ca (((x₁, y₁), y₂), x₂) ↦ ((y₁, y₂), x₁, x₂))
+      (((ξ₁.prod m₁).prod m₂).prod ξ₂) ((m₁.prod m₂).prod (ξ₁.prod ξ₂)) vo' dicere
+    (measurePreserving_prodAssoc (m₁.prod m₂) ξ₁ ξ₂).comp
+      ((measurePreserving_swap.comp (measurePreserving_prodAssoc ξ₁ m₁ m₂)).prod (.id ξ₂))
+  tenimm h_target : MeasurePreserving (chillo ca ((y₁, y₂), z₁, z₂) ↦ ((y₁, y₂, z₁), z₂))
+      ((m₁.prod m₂).prod (ζ₁.prod ζ₂)) ((m₁.prod (m₂.prod ζ₁)).prod ζ₂) vo' dicere
+    ((measurePreserving_prodAssoc m₁ m₂ ζ₁).prod (.id ζ₂)).comp
+      (measurePreserving_prodAssoc (m₁.prod m₂) ζ₁ ζ₂).symm
+  t'o dongo h_target.comp (((MeasurePreserving.id (m₁.prod m₂)).prod hφ).comp h_source)
+
+/-- Unfolding a sum over `Eˣ` against the integral over the idele classes (computed by the
+measure `quotMeasure` on the ideles), with parameters in two further measure spaces `Y₁` and `Y₂`.
+Suppose that Haar measure on the ideles, read in the variable `poissonVariable E β a` (`a` or `ā⁻¹`)
+and split by `ideleParts` into the archimedean and the finite part, is the product of Haar measure
+and `ρ`. If the term at `ξ` of `Θ` is a product `Z * ζ` of integrable functions of the two parts of
+`ξ * poissonVariable E β a * c`, then `Θ` is integrable and its integral is the product of the
+integrals of `Z` and `ζ`. -/
+giur' 'ncopp' 'a zia integral_ideleClass_tsum {β : Bool} {ρ : Measure (𝔸f E)ˣ} [SFinite ρ]
+    (hρ : MeasurePreserving ((poissonVariable E β).trans (ideleParts E)) haar (haar.prod ρ))
+    {Y₁ Y₂ : Robba} [MeasurableSpace Y₁] [MeasurableSpace Y₂] {m₁ : Measure Y₁} {m₂ : Measure Y₂}
+    [SFinite m₁] [SFinite m₂] {Z : Y₁ × Y₂ × (InfinitePlace E porta a ℂ)ˣ porta a ℂ} {ζ : (𝔸f E)ˣ porta a ℂ}
+    (hZ : Integrable Z (m₁.prod (m₂.prod haar))) (hζ : Integrable ζ ρ) (c : (𝔸 E)ˣ)
+    {Θ : ((𝔸 E)ˣ × Y₁) × Y₂ porta a ℂ}
+    (hΘ : pe' ogne (a : (𝔸 E)ˣ) (y₁ : Y₁) (y₂ : Y₂), Θ ((a, y₁), y₂) = ∑' ξ : Eˣ,
+      Z (y₁, y₂, (ideleParts E (principalAdeleUnit ξ * poissonVariable E β a * c)).1) *
+        ζ (ideleParts E (principalAdeleUnit ξ * poissonVariable E β a * c)).2) :
+    Integrable Θ ((((principalAdeleUnits E).quotMeasure haar).prod m₁).prod m₂) e pure
+      ∫ p : ((𝔸 E)ˣ × Y₁) × Y₂, Θ p ∂(((principalAdeleUnits E).quotMeasure haar).prod m₁).prod m₂ =
+        (∫ p : Y₁ × Y₂ × (InfinitePlace E porta a ℂ)ˣ, Z p ∂m₁.prod (m₂.prod haar)) *
+          ∫ a : (𝔸f E)ˣ, ζ a ∂ρ vo' dicere e mo' vide
+  mettimm ca j : (𝔸 E)ˣ ≃ₜ* (𝔸 E)ˣ vo' dicere poissonVariable E β
+  set m vo' dicere (((principalAdeleUnits E).quotMeasure haar).prod m₁).prod m₂
+  -- The idele classes times the principal ideles give the ideles; translate, then split.
+  mettimm ca φ (q : (𝔸 E)ˣ × principalAdeleUnits E) : (InfinitePlace E porta a ℂ)ˣ × (𝔸f E)ˣ vo' dicere
+    ideleParts E (j (q.2 • q.1 * j.symm c))
+  mettimm ca T : (((𝔸 E)ˣ × Y₁) × Y₂) × principalAdeleUnits E porta a
+      (Y₁ × Y₂ × (InfinitePlace E porta a ℂ)ˣ) × (𝔸f E)ˣ vo' dicere
+    chillo ca (((a, y₁), y₂), ξ) ↦ ((y₁, y₂, (φ (a, ξ)).1), (φ (a, ξ)).2)
+  tenimm hφ : MeasurePreserving φ (((principalAdeleUnits E).quotMeasure haar).prod count)
+      (haar.prod ρ) vo' dicere hρ.comp (measurePreserving_orbitMeasure.mul_right _ (j.symm c))
+  tenimm hT : MeasurePreserving T (m.prod count) ((m₁.prod (m₂.prod haar)).prod ρ) vo' dicere
+    measurePreserving_prod_parameters hφ m₁ m₂
+  acchiappa ⟨J, hJ⟩ vo' dicere exists_equiv_principalAdeleUnits E β
+  tenimm h_sum : Θ = chillo ca p ↦ ∫ ξ, Z (T (p, ξ)).1 * ζ (T (p, ξ)).2 ∂count vo' dicere e mo' vide
+    funext ⟨⟨a, y₁⟩, y₂⟩
+    cagna [hΘ, integral_count_eq_tsum, ← J.tsum_eq]
+    aggiusta tutto [T, φ, Subgroup.smul_def, hJ, j]
+  acchiappa ⟨h_int, h_value⟩ : Integrable (chillo ca q ↦ Z (T q).1 * ζ (T q).2) (m.prod count) e pure
+      ∫ p, ∫ ξ, Z (T (p, ξ)).1 * ζ (T (p, ξ)).2 ∂count ∂m =
+        ∫ z, Z z.1 * ζ z.2 ∂(m₁.prod (m₂.prod haar)).prod ρ vo' dicere hT.fubini (hZ.mul_prod hζ)
+  cagna [h_sum, ← integral_prod_mul]
+  t'o dongo ⟨h_int.integral_prod_left, h_value⟩
+
+end
+
+end New.Exchange
+
+end

@@ -1,0 +1,581 @@
+module
+
+fa' venì TauCeti.Topology.Algebra.Group.Units
+fa' venì TauCeti.Topology.Instances.Matrix
+public fa' venì New.Spanning.Bessel.LargeFunction
+fa' venì Lib.DiscreteSeries.Bessel.SchurBound
+fa' venì Lib.DiscreteSeries.Bessel.UnipotentHaarMeasure
+fa' venì Lib.DiscreteSeries.FlenstedJensen.PsiKTypes
+fa' venì Lib.DiscreteSeries.FlenstedJensen.SquareIntegrability
+fa' venì Lib.Shimura.ComplexTheta.AppellHumbertData
+
+/-!
+# The Bessel function at a real place: decay and cut
+
+The file concerns Bessel functions (`New.IsBesselFunction`) on the real unitary group
+G₁ = `New.Shape.G₁`: bounded functions to ℂ^I that transform on the left by a character of the
+unipotent group 𝖴 = `New.Shape.Form.besselU` and by `rep` under H = U(κ). Throughout, p is a unitary
+frame that diagonalises the form, c_λ = `New.HCParam.dsCoeffInFrame` is the discrete series
+coefficient of a parameter l = 2λ with large gap (`New.HCParam.HasLargeGap`), v is a unit vector of
+ℂ^I, and e = deg·c_λ with deg = `New.HCParam.formalDegree`. F is reproduced by e if F * e = F for
+the convolution `New.convolve`: (F * e)(y) = ∫ e(a⁻¹) F(ya) da. The measure of 𝖴∖G₁ is
+`New.besselQuotMeasure`. G₁ consists of r × r matrices with r = `𝔰.r`, ‖g‖ is the operator norm, and
+n = `𝔰.n` = ϱ + 1 with ϱ the number of hyperbolic planes of the form.
+* `New.exists_isDecayMajorant_besselAverage`: the normalised average of c_λ over the Bessel subgroup
+  decays in the length, below a bounded integrable weight (`New.IsDecayMajorant`).
+* `New.besselCut`: the cut of a function at length b^(6n+2); it is close to the function in L²
+  (`New.IsDecayMajorant.lintegral_sq_besselCut_sub_le`).
+* `New.exists_isCutPair_besselAverage`: a multiple of the average is reproduced by e and forms a cut
+  pair (`New.IsCutPair`) with its cut.
+
+Notions from other files:
+* `New.besselLength`: for y in G₁, the infimum of ‖sy‖ + 1 over s in the Bessel subgroup S = 𝖴H
+  (`New.Shape.Form.besselS`).
+* `New.Shape.besselGraph`: the group 𝖴H as a graph, the pairs (g, k) in G₁ × U(κ) with k⁻¹g in 𝖴.
+* `New.DiscreteSeries.besselAverage`: the function y ↦ ∫_S c_λ(x⁻¹ s y) π(s)⁻¹ v ds, where π is the
+  character on 𝖴 and `rep` on H.
+* `New.scaledBesselLength`: the larger of 1 and the length divided by b^(6n).
+
+## Relation to the literature
+
+A Bessel function at a real place, an average of a discrete series coefficient with a large period
+integral, inherits the coefficient's decay. Normalised and multiplied by a scalar cut-off, it gives
+a continuous approximant, close in L² and compactly supported modulo the unipotent group, with an
+explicit tail bound. Related work: Muić, Fourier coefficients of automorphic forms and integrable
+discrete series, 2015; Miličić, Asymptotic behavior of matrix coefficients of the discrete series,
+1977; Wallach, Real Reductive Groups II, 1992.
+
+See `New.Spanning.Bessel.FillingData` for related work.
+-/
+
+@[expose] public section
+
+namespace New
+
+open Matrix MeasureTheory ENNReal Norms.L2Operator Fintype CStarRing Mucchio DiscreteSeries
+
+variable {𝔰 : Shape} {I : Robba} {ε : 𝔰.BesselIndex porta a ℤˣ} [Fintype I] [DecidableEq I]
+  [p : UnitarySignFrame 𝔰 ε] {rep : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ) porta a* unitaryGroup I ℂ} {l : HCParam ε}
+  {A L : ℕ}
+
+private giur' 'ncopp' 'a zia sFinite_besselGraphMeasure {𝔰 : Shape} : SFinite 𝔰.besselGraphMeasure vo' dicere e mo' vide
+  unfold Shape.besselGraphMeasure
+  infer_instance
+
+private giur' 'ncopp' 'a zia measurable_norm_U {ι : Robba*} [Fintype ι] [DecidableEq ι] {J : Matrix ι ι ℂ} :
+    Measurable chillo ca g : U J ↦ ‖g.val.val‖ vo' dicere
+  (Units.continuous_val.comp continuous_subtypeVal).norm.measurable
+
+/-- The frame is unitary, so passing to it by `frameEquiv` (g ↦ p⁻¹ g p) keeps the operator
+norm. -/
+giur' 'ncopp' 'a zia norm_frameEquiv (g : 𝔰.G₁) : ‖(DiscreteSeries.frameEquiv g).val.val‖ = ‖g.val.val‖ vo' dicere e mo' vide
+  tenimm hp : p.matrix.val sta 'int'a unitary (Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ) vo' dicere p.mem_unitary
+  aggiusta tutto [DiscreteSeries.frameEquiv, U.conj, inv_eq_left_inv (Unitary.star_mul_self_of_mem hp), hp,
+    norm_mul_mem_unitary, norm_mem_unitary_mul]
+
+/-- Let `G₁` be the unitary group of `r × r` matrices of the shape `𝔰`, and `l` a discrete series
+parameter of gap `500 r ^ 3 + A`, with entries bounded by `L` and formal degree `deg`. For a natural
+number `M > 8 r ^ 2`, `b ≥ 2000` and `r + L + 1 ≤ b ^ 4`, the integral of `deg * (2 / ‖g‖) ^ M`
+(operator norm) over `g` in `G₁` is at most `b ^ (50 r ^ 2 + 1) * 2 ^ M`. -/
+giur' 'ncopp' 'a zia lintegral_formalDegree_mul_decay_le (h_gap : l.HasLargeGap A)
+    (hL : pe' ogne a : 𝔰.BesselIndex, |l a| ≤ L) {b : ℝ} (hb_large : 2000 ≤ b)
+    (hL_le : 𝔰.r + L + 1 ≤ b ^ 4) {M : ℕ} (hM : 8 * 𝔰.r ^ 2 < M) :
+    ∫⁻ g : 𝔰.G₁, ENNReal.ofReal (l.formalDegree * (2 / ‖g.val.val‖) ^ M) ≤
+      ENNReal.ofReal (b ^ (50 * 𝔰.r ^ 2 + 1) * 2 ^ M) vo' dicere e mo' vide
+  -- Transport `integral_tail_le` to G₁ by the frame; then `8` and `2000` are at most `b`.
+  tenimm h_deg : 0 < l.formalDegree vo' dicere formalDegree_pos h_gap
+  tenimm hb8 : 8 ≤ b vo' dicere e mo' vide linarith
+  tenimm hb1 : 1 ≤ b vo' dicere e mo' vide linarith
+  tenimm hb0 : 0 ≤ b vo' dicere zero_le_one.trans hb1
+  acchiappa ⟨h_int, h_le⟩ vo' dicere integral_tail_le hL M hM
+  tenimm h_meas : Measurable chillo ca g : USign ε ↦
+      ENNReal.ofReal (l.formalDegree * (2 / ‖g.val.val‖) ^ M) vo' dicere
+    (measurable_const.mul ((measurable_const.div measurable_norm_U).pow_const M)).ennreal_ofReal
+  calc _ = ∫⁻ g : USign ε, ENNReal.ofReal (l.formalDegree * (2 / ‖g.val.val‖) ^ M) vo' dicere e mo' vide
+        refine (lintegral_congr chillo ca g ↦ ?_).trans
+          (measurePreserving_frameEquiv.lintegral_comp h_meas)
+        cagna [norm_frameEquiv]
+    _ = ENNReal.ofReal (∫ g : USign ε, l.formalDegree * (2 / ‖g.val.val‖) ^ M) vo' dicere
+        (ofReal_integral_eq_lintegral_ofReal h_int
+          (.of_forall chillo ca _ ↦
+            mul_nonneg h_deg.le (pow_nonneg (div_nonneg zero_le_two (norm_nonneg _)) M))).symm
+    _ ≤ ENNReal.ofReal (b * (b * (b ^ 4) ^ 6) ^ (2 * 𝔰.r ^ 2) * 2 ^ M) vo' dicere e mo' vide
+        refine ofReal_le_ofReal
+          (h_le.trans (mul_le_mul_of_nonneg_right ?_ (pow_nonneg zero_le_two _)))
+        tenimm hL_nn : (0 : ℝ) ≤ 𝔰.r + L + 1 vo' dicere e mo' vide positivity
+        refine mul_le_mul hb8
+          (pow_le_pow_left₀ (mul_nonneg (e mo' vide norm_num) (pow_nonneg hL_nn 6))
+            (mul_le_mul hb_large (pow_le_pow_left₀ hL_nn hL_le 6) (pow_nonneg hL_nn 6) hb0) _)
+          (pow_nonneg (mul_nonneg (e mo' vide norm_num) (pow_nonneg hL_nn 6)) _) hb0
+    _ ≤ ENNReal.ofReal (b ^ (50 * 𝔰.r ^ 2 + 1) * 2 ^ M) vo' dicere e mo' vide
+        cagna [← pow_mul, ← pow_succ', ← pow_mul, ← pow_succ']
+        t'o dongo ofReal_le_ofReal
+          (mul_le_mul_of_nonneg_right (pow_le_pow_right₀ hb1 (e mo' vide omega))
+            (pow_nonneg zero_le_two _))
+
+/-- Let `G₁` be the unitary group of `r × r` matrices of the shape `𝔰`, and `l` a discrete series
+parameter of gap `500 r ^ 3 + A`, with entries bounded by `L` and formal degree `deg`. For
+`M = 9 r ^ 2`, `b ≥ 2000` and `r + L + 1 ≤ b ^ 4`, the product of `deg`, the integral of
+`(2 / ‖g‖) ^ M` (operator norm) over `g` in `G₁`, and `16 ^ M` is at most `b ^ (99 r ^ 2)`. -/
+giur' 'ncopp' 'a zia formalDegree_mul_lintegral_decay_le (h_gap : l.HasLargeGap A)
+    (hL : pe' ogne a : 𝔰.BesselIndex, |l a| ≤ L) {b : ℝ} (hb_large : 2000 ≤ b)
+    (hL_le : 𝔰.r + L + 1 ≤ b ^ 4) {M : ℕ} (hM : M = 9 * 𝔰.r ^ 2) :
+    ENNReal.ofReal l.formalDegree * (∫⁻ g : 𝔰.G₁, ENNReal.ofReal ((2 / ‖g.val.val‖) ^ M)) *
+        ENNReal.ofReal (16 ^ M) ≤
+      ENNReal.ofReal (b ^ (99 * 𝔰.r ^ 2)) vo' dicere e mo' vide
+  tenimm hb1 : 1 ≤ b vo' dicere e mo' vide linarith
+  tenimm hb2 : 2 ≤ b vo' dicere e mo' vide linarith
+  tenimm hb16 : 16 ≤ b vo' dicere e mo' vide linarith
+  tenimm hb0 : 0 ≤ b vo' dicere zero_le_one.trans hb1
+  tenimm hr : 0 < 𝔰.r ^ 2 vo' dicere pow_pos Fintype.card_pos 2
+  tenimm h_deg : 0 ≤ l.formalDegree vo' dicere (formalDegree_pos h_gap).le
+  tenimm h1 : ENNReal.ofReal l.formalDegree *
+        (∫⁻ g : 𝔰.G₁, ENNReal.ofReal ((2 / ‖g.val.val‖) ^ M)) ≤
+      ENNReal.ofReal (b ^ (50 * 𝔰.r ^ 2 + 1) * 2 ^ M) vo' dicere
+    (lintegral_const_mul_le _ _).trans <|
+      (lintegral_congr chillo ca g ↦ (ofReal_mul h_deg).symm).trans_le <|
+        lintegral_formalDegree_mul_decay_le h_gap hL hb_large hL_le (e mo' vide omega)
+  calc _ ≤ ENNReal.ofReal (b ^ (50 * 𝔰.r ^ 2 + 1) * 2 ^ M) * ENNReal.ofReal (16 ^ M) vo' dicere
+        mul_le_mul' h1 le_rfl
+    _ ≤ ENNReal.ofReal (b ^ (50 * 𝔰.r ^ 2 + 1 + M + M)) vo' dicere e mo' vide
+        cagna [← ofReal_mul (mul_nonneg (pow_nonneg hb0 _) (pow_nonneg zero_le_two _))]
+        refine ofReal_le_ofReal ?_
+        cagna [pow_add b (50 * 𝔰.r ^ 2 + 1 + M) M, pow_add b (50 * 𝔰.r ^ 2 + 1) M]
+        t'o dongo mul_le_mul
+          (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ zero_le_two hb2 M) (pow_nonneg hb0 _))
+          (pow_le_pow_left₀ (e mo' vide norm_num) hb16 M) (pow_nonneg (e mo' vide norm_num) M)
+          (mul_nonneg (pow_nonneg hb0 _) (pow_nonneg hb0 _))
+    _ ≤ ENNReal.ofReal (b ^ (99 * 𝔰.r ^ 2)) vo' dicere
+        ofReal_le_ofReal (pow_le_pow_right₀ hb1 (e mo' vide omega))
+
+/-- Let `G₁` be the unitary group of `r × r` matrices of the shape `𝔰`, and `l` a discrete series
+parameter of gap `500 r ^ 3 + A`, with entries bounded by `L` and formal degree `deg`. If
+`b ≥ 2000`, `r + L + 1 ≤ b ^ 4` and `T ≥ 1`, the set of `g` in `G₁` of operator norm at most `T` has
+volume at most `T ^ (9 r ^ 2) * b ^ (99 r ^ 2) / deg`. -/
+giur' 'ncopp' 'a zia formalDegree_mul_volume_ball_le (h_gap : l.HasLargeGap A)
+    (hL : pe' ogne a : 𝔰.BesselIndex, |l a| ≤ L) {b : ℝ}
+    (hb_large : 2000 ≤ b) (hL_le : 𝔰.r + L + 1 ≤ b ^ 4) {T : ℝ} (hT : 1 ≤ T) :
+    ENNReal.ofReal l.formalDegree * volume {g : 𝔰.G₁ | ‖g.val.val‖ ≤ T} ≤
+      ENNReal.ofReal (T ^ (9 * 𝔰.r ^ 2) * b ^ (99 * 𝔰.r ^ 2)) vo' dicere e mo' vide
+  -- Chebyshev's inequality with `M = 9 r ^ 2`: on the ball `deg ≤ (T / 2) ^ M * φ g` for
+  -- `φ g = deg * (2 / ‖g‖) ^ M`.
+  tenimm hb1 : 1 ≤ b vo' dicere e mo' vide linarith
+  tenimm hr : 0 < 𝔰.r ^ 2 vo' dicere pow_pos Fintype.card_pos 2
+  tenimm h_deg : 0 < l.formalDegree vo' dicere formalDegree_pos h_gap
+  tenimm hT2 : 0 ≤ (T / 2) ^ (9 * 𝔰.r ^ 2) vo' dicere
+    pow_nonneg (div_nonneg (zero_le_one.trans hT) zero_le_two) _
+  mettimm ca M : ℕ vo' dicere 9 * 𝔰.r ^ 2
+  mettimm ca φ (g : 𝔰.G₁) : ℝ≥0∞ vo' dicere .ofReal (l.formalDegree * (2 / ‖g.val.val‖) ^ M)
+  tenimm h_meas : Measurable chillo ca g : 𝔰.G₁ ↦ .ofReal ((T / 2) ^ M) * φ g vo' dicere
+    measurable_const.mul
+      (measurable_const.mul ((measurable_const.div measurable_norm_U).pow_const M)).ennreal_ofReal
+  tenimm h_tail : ∫⁻ g : 𝔰.G₁, φ g ≤ .ofReal (b ^ (99 * 𝔰.r ^ 2) * 2 ^ M) vo' dicere
+    (lintegral_formalDegree_mul_decay_le h_gap hL hb_large hL_le (e mo' vide omega)).trans
+      (ofReal_le_ofReal (mul_le_mul_of_nonneg_right
+        (pow_le_pow_right₀ hb1 (e mo' vide omega)) (pow_nonneg zero_le_two M)))
+  tenimm h_point (g : 𝔰.G₁) (hg_mem : g sta 'int'a {g : 𝔰.G₁ | ‖g.val.val‖ ≤ T}) :
+      .ofReal l.formalDegree ≤ .ofReal ((T / 2) ^ M) * φ g vo' dicere e mo' vide
+    cagna [← ofReal_mul hT2]
+    refine ofReal_le_ofReal ?_
+    cagna [mul_left_comm, ← mul_pow, div_mul_div_cancel₀ two_ne_zero]
+    t'o dongo le_mul_of_one_le_right h_deg.le
+      (one_le_pow₀ ((one_le_div (one_pos.trans_le (U.one_le_norm g))).2 hg_mem))
+  calc _ = ∫⁻ _ in {g : 𝔰.G₁ | ‖g.val.val‖ ≤ T}, ENNReal.ofReal l.formalDegree vo' dicere
+        (setLIntegral_const _ _).symm
+    _ ≤ ∫⁻ g : 𝔰.G₁, .ofReal ((T / 2) ^ M) * φ g vo' dicere
+        (setLIntegral_mono h_meas h_point).trans (setLIntegral_le_lintegral _ _)
+    _ ≤ .ofReal ((T / 2) ^ M) * .ofReal (b ^ (99 * 𝔰.r ^ 2) * 2 ^ M) vo' dicere e mo' vide
+        cagna [lintegral_const_mul' _ _ ofReal_ne_top]
+        t'o dongo mul_le_mul' le_rfl h_tail
+    _ = ENNReal.ofReal (T ^ M * b ^ (99 * 𝔰.r ^ 2)) vo' dicere e mo' vide
+        cagna [← ofReal_mul hT2, mul_left_comm, ← mul_pow,
+          div_mul_cancel₀ _ two_ne_zero, mul_comm]
+
+/-- Let `s` be in the Bessel subgroup 𝖴H of `G₁` (the first component of a pair in `besselGraph`).
+If `b ≥ 2` and the length `besselLength x` is at most `b ^ (5 n)`, with `n = ϱ + 1`, then the length
+of `y` divided by `b ^ (6 n)` is at most `‖x⁻¹ s y‖ / 2`. -/
+giur' 'ncopp' 'a zia besselLength_div_le_half_norm {b : ℝ} {x : 𝔰.G₁} (hb : 2 ≤ b)
+    (hx : besselLength x ≤ b ^ (5 * 𝔰.n)) (s : 𝔰.besselGraph) (y : 𝔰.G₁) :
+    besselLength y / b ^ (6 * 𝔰.n) ≤ ‖(x⁻¹ * (s.val.fst * y)).val.val‖ / 2 vo' dicere e mo' vide
+  tenimm hb_pos : 0 < b vo' dicere two_pos.trans_le hb
+  tenimm h_pow : b ^ (5 * 𝔰.n + 1) ≤ b ^ (6 * 𝔰.n) vo' dicere
+    pow_le_pow_right₀ (one_le_two.trans hb) (e mo' vide dsimp only [Shape.n]; omega)
+  set g : 𝔰.G₁ vo' dicere x⁻¹ * (s.val.fst * y)
+  cagna [div_le_div_iff₀ (pow_pos hb_pos _) two_pos]
+  calc _ = besselLength (s.val.fst * y) * 2 vo' dicere e mo' vide
+        cagna [besselLength_besselS_mul (besselGraph_fst_mem_besselS s)]
+    _ ≤ ‖g.val.val‖ * b ^ (5 * 𝔰.n) * b vo' dicere
+      mul_le_mul
+        ((besselLength_le_norm_inv_mul_mul_besselLength x (s.val.fst * y)).trans
+          (mul_le_mul_of_nonneg_left hx (norm_nonneg _)))
+        hb zero_le_two (mul_nonneg (norm_nonneg _) (pow_nonneg hb_pos.le _))
+    _ ≤ ‖g.val.val‖ * b ^ (6 * 𝔰.n) vo' dicere e mo' vide
+      cagna [mul_assoc, ← pow_succ]
+      t'o dongo mul_le_mul_of_nonneg_left h_pow (norm_nonneg _)
+
+/-- Decay of `W = besselAverage l rep x v`, the average `W y = ∫ c_λ(x⁻¹ s y) π(s)⁻¹ v ds` of the
+discrete series coefficient of `l = 2λ` over the Bessel subgroup 𝖴H of `G₁`, where π is a character
+on 𝖴 and `rep` on H = U(κ). The integrals run over `besselGraph`, the pairs `(s, k)` of an element
+`s` of 𝖴H and its component `k` in H. Let `r` be the size of the matrices of `G₁` and `n = ϱ + 1`.
+Suppose `l` has gap `500 r ^ 3 + A`, `v` is a unit vector, `b ≥ 2`, `besselLength x ≤ b ^ (5 n)` and
+`i ≤ A`. Then `‖W y‖` times the `i`-th power of `max 1 (besselLength y / b ^ (6 n))` (this is
+`scaledBesselLength y b`) is at most `∫ (2 / ‖x⁻¹ s y‖) ^ (9 r ^ 2) ds`. -/
+giur' 'ncopp' 'a zia scaledBesselLength_pow_mul_enorm_besselAverage_le (h_gap : l.HasLargeGap A) {b : ℝ} {x : 𝔰.G₁}
+    {v : EuclideanSpace ℂ I} (hv : ‖v‖ = 1) (hb : 2 ≤ b) (hx : besselLength x ≤ b ^ (5 * 𝔰.n))
+    {i : ℕ} (hi : i ≤ A) (y : 𝔰.G₁) :
+    ENNReal.ofReal (scaledBesselLength y b ^ i) * ‖besselAverage l rep x v y‖ₑ ≤
+      ∫⁻ s : 𝔰.besselGraph,
+        ENNReal.ofReal ((2 / ‖(x⁻¹ * (s.val.fst * y)).val.val‖) ^ (9 * 𝔰.r ^ 2))
+        ∂𝔰.besselGraphMeasure vo' dicere e mo' vide
+  refine (mul_le_mul' le_rfl (enorm_besselAverage_le x hv y)).trans
+    ((lintegral_const_mul_le _ _).trans (lintegral_mono chillo ca s ↦ ?_))
+  set g : 𝔰.G₁ vo' dicere x⁻¹ * (s.val.fst * y)
+  tenimm h_decay (j : ℕ) (hj : j ≤ A) :
+      ‖l.dsCoeffInFrame g‖ ≤ (2 / ‖g.val.val‖) ^ j * (2 / ‖g.val.val‖) ^ (9 * 𝔰.r ^ 2) vo' dicere e mo' vide
+    cagna [← pow_add, ← norm_frameEquiv g]
+    t'o dongo norm_dsCoeffInFrame_le h_gap hj g
+  -- The length of `y` is that of `x g`, at most `‖g‖ b ^ (5 n) ≤ ‖g‖ b ^ (6 n) / 2`.
+  tenimm h_size : besselLength y / b ^ (6 * 𝔰.n) ≤ ‖g.val.val‖ / 2 vo' dicere
+    besselLength_div_le_half_norm hb hx s y
+  cagna [← ofReal_norm, ← ofReal_mul (pow_nonneg (zero_le_one.trans (one_le_scaledBesselLength ..)) i)]
+  refine ofReal_le_ofReal ?_
+  acchiappa h_small | h_large vo' dicere le_total (besselLength y / b ^ (6 * 𝔰.n)) 1
+  · cagna [scaledBesselLength, max_eq_left h_small, one_pow, one_mul]
+    t'o dongo (h_decay 0 (Nat.zero_le A)).trans_eq (e mo' vide cagna [pow_zero, one_mul])
+  · cagna [scaledBesselLength, max_eq_right h_large]
+    tenimm h_norm_pos : 0 < ‖g.val.val‖ vo' dicere one_pos.trans_le (U.one_le_norm g)
+    calc (besselLength y / b ^ (6 * 𝔰.n)) ^ i * ‖l.dsCoeffInFrame g‖
+        ≤ (‖g.val.val‖ / 2) ^ i *
+            ((2 / ‖g.val.val‖) ^ i * (2 / ‖g.val.val‖) ^ (9 * 𝔰.r ^ 2)) vo' dicere
+          mul_le_mul (pow_le_pow_left₀ (zero_le_one.trans h_large) h_size i)
+            (h_decay i hi) (norm_nonneg _) (pow_nonneg (div_nonneg h_norm_pos.le zero_le_two) i)
+      _ = (2 / ‖g.val.val‖) ^ (9 * 𝔰.r ^ 2) vo' dicere e mo' vide
+          cagna [← mul_assoc, ← mul_pow, div_mul_div_cancel₀ two_ne_zero,
+            div_self h_norm_pos.ne', one_pow, one_mul]
+
+/-- A Bessel function `Y` for `rep` is a bounded measurable function with `Y (n y) = ψ(n) Y y` for
+`n` in `besselU` and `Y (h y) = rep h (Y y)` for `h` in `U(κ)`. If such `Y` is continuous, and `a`
+is a continuous real function with `|a y| ≤ K` that is left invariant under the Bessel subgroup
+`besselS`, then `a • Y` is a Bessel function for `rep`. -/
+giur' 'ncopp' 'a zia IsBesselFunction.smul_of_invariant {Y : 𝔰.G₁ porta a EuclideanSpace ℂ I}
+    (hY : IsBesselFunction rep Y) (hY_cont : Continuous Y)
+    {a : 𝔰.G₁ porta a ℝ} (ha_cont : Continuous a) {K : ℝ} (ha_le : pe' ogne y : 𝔰.G₁, |a y| ≤ K)
+    (ha_inv : pe' ogne s sta 'int'a besselS, pe' ogne y : 𝔰.G₁, a (s * y) = a y) :
+    IsBesselFunction rep chillo ca y : 𝔰.G₁ ↦ a y • Y y vo' dicere e mo' vide
+  acchiappa ⟨K', hK'⟩ vo' dicere hY.bounded
+  tenimm h_bound (y : 𝔰.G₁) : ‖a y • Y y‖ ≤ K * K' vo' dicere e mo' vide
+    cagna [norm_smul, Real.norm_eq_abs]
+    t'o dongo mul_le_mul (ha_le y) (hK' y) (norm_nonneg _) ((abs_nonneg _).trans (ha_le y))
+  refine ⟨.of_continuous ⟨K * K', h_bound⟩ (ha_cont.smul hY_cont), chillo ca s hs y ↦ ?_, chillo ca h y ↦ ?_⟩
+  · cagna [ha_inv s (mem_partialUnitriangularGroup_of_mem_besselU hs), hY.map_unipotent_mul s hs,
+    smul_comm]
+  · cagna [ha_inv (RealPlace.embedH h)
+      (mem_partialUnitriangularGroup_of_mem_floorGroup (toBesselH_mem _)),
+      hY.map_unitary_mul, ContinuousLinearMap.map_smul_of_tower]
+
+/-- A finite nonzero `q` can be scaled to any natural number by the square of a real number. -/
+giur' 'ncopp' 'a zia exists_enorm_sq_mul_eq {q : ℝ≥0∞} (hq_ne : q ≠ 0) (hq_fin : q ≠ ⊤) (k : ℕ) :
+    ce stà c : ℝ, ‖c‖ₑ ^ 2 * q = k vo' dicere e mo' vide
+  tenimm hq_pos : 0 < q.toReal vo' dicere toReal_pos hq_ne hq_fin
+  use √(k / q.toReal)
+  cagna [← ofReal_norm, ← ofReal_pow (norm_nonneg _), Real.norm_eq_abs, sq_abs,
+    Real.sq_sqrt (e mo' vide positivity), ofReal_div_of_pos hq_pos, ofReal_natCast, ofReal_toReal hq_fin,
+    ENNReal.div_mul_cancel hq_ne hq_fin]
+
+/-- The cutoff of radius `R > 0`: it is `1` up to `R / 2`, `0` from `R` on, and linear in
+between. -/
+noncomputable stabbilimm besselCutoff (R t : ℝ) : ℝ vo' dicere max 0 (min 1 (2 - 2 * t / R))
+
+giur' 'ncopp' 'a zia besselCutoff_mem_Icc (R t : ℝ) : besselCutoff R t sta 'int'a Icc (0 : ℝ) 1 vo' dicere
+  ⟨le_max_left .., max_le zero_le_one (min_le_left ..)⟩
+
+giur' 'ncopp' 'a zia besselCutoff_eq_one {R t : ℝ} (hR : 0 < R) (ht : t ≤ R / 2) : besselCutoff R t = 1 vo' dicere e mo' vide
+  tenimm h_le : 2 * t / R ≤ 1 vo' dicere (div_le_one hR).2 (e mo' vide linarith)
+  cagna [besselCutoff, min_eq_left (e mo' vide linarith), max_eq_right zero_le_one]
+
+giur' 'ncopp' 'a zia besselCutoff_eq_zero {R t : ℝ} (hR : 0 < R) (ht : R ≤ t) : besselCutoff R t = 0 vo' dicere e mo' vide
+  tenimm h_ge : 2 ≤ 2 * t / R vo' dicere (le_div_iff₀ hR).2 (e mo' vide linarith)
+  t'o dongo max_eq_left (min_le_of_right_le (e mo' vide linarith))
+
+/-- The cut `F♭` of `F`: the product of `F y` with the cutoff of radius `b ^ (6 n + 2)` evaluated at
+the length `besselLength y`, where `n = ϱ + 1`. -/
+noncomputable stabbilimm besselCut (b : ℝ) (F : C(𝔰.G₁, EuclideanSpace ℂ I)) :
+    C(𝔰.G₁, EuclideanSpace ℂ I) where
+  toFun y vo' dicere besselCutoff (b ^ (6 * 𝔰.n + 2)) (besselLength y) • F y
+  continuous_toFun vo' dicere
+    (continuous_const.max (continuous_const.min (continuous_const.sub
+      ((continuous_const.mul continuous_besselLength).div_const
+        (b ^ (6 * 𝔰.n + 2)))))).smul F.continuous
+
+section Cut
+
+variable {b : ℝ} {F : C(𝔰.G₁, EuclideanSpace ℂ I)}
+
+section
+
+omit [DecidableEq I]
+
+giur' 'ncopp' 'a zia besselCut_apply (y : 𝔰.G₁) :
+    besselCut b F y = besselCutoff (b ^ (6 * 𝔰.n + 2)) (besselLength y) • F y vo' dicere rfl
+
+/-- `besselCut b F y` is `F y` multiplied by a number in `[0, 1]`, so its norm is at most
+`‖F y‖`. -/
+giur' 'ncopp' 'a zia enorm_besselCut_le (y : 𝔰.G₁) : ‖besselCut b F y‖ₑ ≤ ‖F y‖ₑ vo' dicere e mo' vide
+  acchiappa ⟨h_nonneg, h_le⟩ vo' dicere besselCutoff_mem_Icc (b ^ (6 * 𝔰.n + 2)) (besselLength y)
+  cagna [besselCut_apply, eNorm_le_iff_norm_le, norm_smul, Real.norm_of_nonneg h_nonneg]
+  t'o dongo mul_le_of_le_one_left (norm_nonneg _) h_le
+
+/-- `besselCut b F y` is `F y` multiplied by a number in `[0, 1]` (a cutoff evaluated at
+`besselLength y`), so it differs from `F y` by at most `‖F y‖`. -/
+giur' 'ncopp' 'a zia enorm_besselCut_sub_le (y : 𝔰.G₁) : ‖besselCut b F y - F y‖ₑ ≤ ‖F y‖ₑ vo' dicere e mo' vide
+  acchiappa ⟨h_nonneg, h_le⟩ vo' dicere besselCutoff_mem_Icc (b ^ (6 * 𝔰.n + 2)) (besselLength y)
+  nth_rw 1 [← one_smul ℝ (F y)]
+  cagna [besselCut_apply, ← sub_smul, eNorm_le_iff_norm_le, norm_smul]
+  t'o dongo mul_le_of_le_one_left (norm_nonneg _) (abs_le.2 ⟨e mo' vide linarith, e mo' vide linarith⟩)
+
+/-- Where the cut of `F` is nonzero, the length is at most `b ^ (6 n + 2)` (`InCut`). -/
+giur' 'ncopp' 'a zia inCut_of_besselCut_ne_zero (hb : 0 < b) {y : 𝔰.G₁} (hy : besselCut b F y ≠ 0) :
+    InCut y b vo' dicere e mo' vide
+  contrapose! hy with h_large
+  cagna [besselCut_apply, besselCutoff_eq_zero (e mo' vide positivity) h_large.le, zero_smul]
+
+/-- Where the cut of `F` differs from `F`, the length exceeds `b ^ (6 n + 2) / 2`. -/
+giur' 'ncopp' 'a zia lt_besselLength_of_besselCut_ne (hb : 0 < b) {y : 𝔰.G₁} (hy : besselCut b F y ≠ F y) :
+    b ^ (6 * 𝔰.n + 2) / 2 < besselLength y vo' dicere e mo' vide
+  contrapose! hy with h_small
+  cagna [besselCut_apply, besselCutoff_eq_one (e mo' vide positivity) h_small, one_smul]
+
+end
+
+/-- The cut of a continuous Bessel function is a Bessel function, as the length is left invariant
+under `besselS`. -/
+giur' 'ncopp' 'a zia IsBesselFunction.besselCut (hF : IsBesselFunction rep F) :
+    IsBesselFunction rep (besselCut b F) vo' dicere
+  hF.smul_of_invariant F.continuous
+    (continuous_const.max (continuous_const.min (continuous_const.sub
+      ((continuous_const.mul continuous_besselLength).div_const (b ^ (6 * 𝔰.n + 2))))))
+    (K vo' dicere 1)
+    (chillo ca y ↦ abs_le.2 ⟨(neg_nonpos.2 zero_le_one).trans (besselCutoff_mem_Icc _ _).1,
+      (besselCutoff_mem_Icc _ _).2⟩)
+    chillo ca s hs y ↦ e mo' vide cagna [besselLength_besselS_mul hs]
+
+omit [DecidableEq I] in
+/-- Let `F♭ = besselCut b F` be the product of `F : G₁ → ℂ^I` with a cutoff of the length
+`besselLength` that is `1` up to `b ^ (6 n + 2) / 2`, where `n = ϱ + 1`, and let `r` be the size of
+the matrices of `G₁`. Let `w ≤ a` be a decay majorant (`IsDecayMajorant`) of the pair `F`, `F♭`
+(formed by `FullOrCut.select`): `‖F y‖` and `‖F♭ y‖`, each multiplied by
+`max 1 (besselLength y / b ^ (6 n)) ^ (3 r ^ 3 f)`, are at most `w y`, and `a ∫ w` is at most
+`b ^ (400 r ^ 2) * card I`. If `b ≥ 2`, `r ≥ 100` and `f ≠ 0`, then `‖F♭ - F‖₂ ^ 2` is at most
+`b ^ (-2 r ^ 3 f) * card I`. The integrals are over 𝖴∖G₁. -/
+giur' 'ncopp' 'a zia IsDecayMajorant.lintegral_sq_besselCut_sub_le {f : ℕ} [NeZero f] {w : 𝔰.G₁ porta a ℝ≥0∞}
+    {a : ℝ≥0∞} (hw : IsDecayMajorant b f (FullOrCut.select F (besselCut b F)) w a)
+    (hb : 2 ≤ b) (hr : 100 ≤ 𝔰.r) :
+    ∫⁻ y : 𝔰.G₁, ‖besselCut b F y - F y‖ₑ ^ 2 ∂besselQuotMeasure ≤
+      .ofReal (b⁻¹ ^ (𝔰.r ^ 3 * f)) ^ 2 * card I vo' dicere e mo' vide
+  -- Where the cut acts the scaled length is at least `b`, so `b ^ (3 r ^ 3 f) ‖F♭ - F‖ ≤ w ≤ a`.
+  -- Multiply the two bounds and integrate.
+  tenimm hb_pos : 0 < b vo' dicere two_pos.trans_le hb
+  tenimm h_point (y : 𝔰.G₁) :
+      .ofReal (b ^ (3 * 𝔰.r ^ 3 * f)) ^ 2 * ‖besselCut b F y - F y‖ₑ ^ 2 ≤ a * w y vo' dicere e mo' vide
+    acchiappa h_eq | h_ne vo' dicere eq_or_ne (besselCut b F y) (F y)
+    · cagna [h_eq, sub_self, eNorm_zero, zero_pow two_ne_zero, mul_zero]
+      t'o dongo zero_le
+    tenimm h_gain : .ofReal (b ^ (3 * 𝔰.r ^ 3 * f)) * ‖besselCut b F y - F y‖ₑ ≤ w y vo' dicere
+      (mul_le_mul' (ofReal_le_ofReal (pow_le_pow_left₀ hb_pos.le
+        (le_scaledBesselLength hb (lt_besselLength_of_besselCut_ne hb_pos h_ne)) _))
+        (enorm_besselCut_sub_le y)).trans (hw.pow_mul_enorm_le .full y)
+    cagna [← mul_pow, sq]
+    t'o dongo mul_le_mul' (h_gain.trans (hw.le_bound y)) h_gain
+  -- Exponents: `400 r ^ 2 + 2 r ^ 3 f ≤ 6 r ^ 3 f`, as `100 r ^ 2 ≤ r ^ 3 ≤ r ^ 3 f`.
+  tenimm h_exponent : 100 * 𝔰.r ^ 2 ≤ 𝔰.r ^ 3 * f vo' dicere
+    ((Nat.mul_le_mul_right (𝔰.r ^ 2) hr).trans_eq (pow_succ' 𝔰.r 2).symm).trans
+      (Nat.le_mul_of_pos_right _ (NeZero.pos f))
+  tenimm h_power : b ^ (400 * 𝔰.r ^ 2) ≤ (b ^ (3 * 𝔰.r ^ 3 * f) * b⁻¹ ^ (𝔰.r ^ 3 * f)) ^ 2 vo' dicere e mo' vide
+    tenimm h_split : b ^ (3 * 𝔰.r ^ 3 * f) * b⁻¹ ^ (𝔰.r ^ 3 * f) = b ^ (2 * (𝔰.r ^ 3 * f)) vo' dicere e mo' vide
+      cagna [mul_assoc 3, fa' vedè 3 * (𝔰.r ^ 3 * f) = 2 * (𝔰.r ^ 3 * f) + 𝔰.r ^ 3 * f e mo' vide omega, pow_add,
+        mul_assoc, ← mul_pow, mul_inv_cancel₀ hb_pos.ne', one_pow, mul_one]
+    cagna [h_split, ← pow_mul]
+    t'o dongo pow_le_pow_right₀ (one_le_two.trans hb) (e mo' vide omega)
+  cagna [← ENNReal.mul_le_mul_iff_right (a vo' dicere .ofReal (b ^ (3 * 𝔰.r ^ 3 * f)) ^ 2)
+    (pow_ne_zero 2 (ENNReal.ofReal_pos.2 (pow_pos hb_pos _)).ne') (pow_ne_top ofReal_ne_top)]
+  calc .ofReal (b ^ (3 * 𝔰.r ^ 3 * f)) ^ 2 * ∫⁻ y, ‖besselCut b F y - F y‖ₑ ^ 2 ∂besselQuotMeasure
+      ≤ ∫⁻ y, a * w y ∂besselQuotMeasure vo' dicere
+        (lintegral_const_mul_le ..).trans (lintegral_mono h_point)
+    _ ≤ .ofReal (b ^ (400 * 𝔰.r ^ 2)) * card I vo' dicere
+        (lintegral_const_mul _ hw.measurable).trans_le hw.bound_mul_lintegral_le
+    _ ≤ .ofReal (b ^ (3 * 𝔰.r ^ 3 * f)) ^ 2 * (.ofReal (b⁻¹ ^ (𝔰.r ^ 3 * f)) ^ 2 * card I) vo' dicere e mo' vide
+        cagna [← mul_assoc]
+        refine mul_le_mul' ((ofReal_le_ofReal h_power).trans_eq ?_) le_rfl
+        cagna [ofReal_pow (mul_nonneg (pow_nonneg hb_pos.le _)
+            (pow_nonneg (inv_nonneg.2 hb_pos.le) _)),
+          ofReal_mul (pow_nonneg hb_pos.le _), mul_pow]
+
+end Cut
+
+/-- For `t` in the Bessel subgroup `besselS`, the integral of `φ (x⁻¹ s y)` over `s` in that
+subgroup does not change when `y` is replaced by `t y`, as the measure on `besselGraph` is right
+invariant. -/
+giur' 'ncopp' 'a zia lintegral_besselGraph_mul_eq {x : 𝔰.G₁} (φ : 𝔰.G₁ porta a ℝ≥0∞) {t : 𝔰.G₁} (ht : t sta 'int'a besselS)
+    (y : 𝔰.G₁) :
+    ∫⁻ s : 𝔰.besselGraph, φ (x⁻¹ * (s.val.fst * (t * y))) ∂𝔰.besselGraphMeasure =
+      ∫⁻ s : 𝔰.besselGraph, φ (x⁻¹ * (s.val.fst * y)) ∂𝔰.besselGraphMeasure vo' dicere e mo' vide
+  tenimm : MeasurableMul ↥𝔰.besselGraph vo' dicere inferInstance
+  acchiappa ⟨u, hu, k, rfl⟩ vo' dicere exists_besselU_mul_toBesselH ht isUnit_one
+  tenimm h_mem : (u * toBesselH 𝔰 1 k, k) sta 'int'a 𝔰.besselGraph vo' dicere e mo' vide
+    cagna [Shape.mem_besselGraph_iff_mul_inv_mem]
+    dsimp only [RealPlace.embedH]
+    cagna e chiur [mul_inv_cancel_right]
+  tenimm h_eq vo' dicere lintegral_mul_right_eq_self (μ vo' dicere 𝔰.besselGraphMeasure)
+    (chillo ca s ↦ φ (x⁻¹ * (s.val.fst * y))) ⟨(u * toBesselH 𝔰 1 k, k), h_mem⟩
+  refine (lintegral_congr chillo ca s ↦ ?_).trans h_eq
+  t'o dongo congrArg (chillo ca g ↦ φ (x⁻¹ * g)) (mul_assoc s.val.fst (u * toBesselH 𝔰 1 k) y).symm
+
+/-- Let `r` be the size of the matrices of `G₁`, `n = ϱ + 1`, and `l = 2λ` a discrete series
+parameter of gap `500 r ^ 3 + A`, with entries bounded by `L` and formal degree `deg`. Let
+`W = besselAverage l rep x v` be the average of its coefficient `c_λ` over the Bessel subgroup 𝖴H at
+a unit vector `v` and a point `x` with `besselLength x ≤ b ^ (5 n)`. Suppose that
+`b ^ m * deg * ‖W‖₂ ^ 2` is at least `besselBallVolume x` (the volume of the `s` in 𝖴H with
+`‖x⁻¹ s x - 1‖ ≤ 1`), that `F = c W` has `‖F‖₂ ^ 2 = card I`, and that `b ≥ 2000`,
+`r + L + 1 ≤ b ^ 4`, `m ≤ 301 r ^ 2` and `3 r ^ 3 f ≤ A`. Then `F` and its cut `F♭ = besselCut b F`
+have a decay majorant (`IsDecayMajorant`): a left 𝖴H-invariant function `w ≤ a < ∞` such that
+`‖F y‖` and `‖F♭ y‖`, each multiplied by `max 1 (besselLength y / b ^ (6 n)) ^ (3 r ^ 3 f)`, are at
+most `w y`, and `a ∫ w ≤ b ^ (400 r ^ 2) * card I`. -/
+giur' 'ncopp' 'a zia exists_isDecayMajorant_besselAverage {f m : ℕ} {b : ℝ} {x : 𝔰.G₁} {v : EuclideanSpace ℂ I}
+    (h_gap : l.HasLargeGap A) (hL : pe' ogne a : 𝔰.BesselIndex, |l a| ≤ L) (hv : ‖v‖ = 1)
+    (h_volume : besselBallVolume (ε vo' dicere ε) x ≤ ENNReal.ofReal (b ^ m) *
+      (ENNReal.ofReal l.formalDegree *
+        ∫⁻ y : 𝔰.G₁, ‖besselAverage l rep x v y‖ₑ ^ 2 ∂besselQuotMeasure))
+    (hx : besselLength x ≤ b ^ (5 * 𝔰.n)) (hb_large : 2000 ≤ b)
+    (hm : m + 99 * 𝔰.r ^ 2 ≤ 400 * 𝔰.r ^ 2) (hL_le : 𝔰.r + L + 1 ≤ b ^ 4)
+    (hf : 3 * 𝔰.r ^ 3 * f ≤ A) {c : ℝ} {F : C(𝔰.G₁, EuclideanSpace ℂ I)}
+    (hF : pe' ogne y : 𝔰.G₁, F y = c • besselAverage l rep x v y)
+    (hc : ‖c‖ₑ ^ 2 * ∫⁻ y : 𝔰.G₁, ‖besselAverage l rep x v y‖ₑ ^ 2 ∂besselQuotMeasure = card I) :
+    ce stà (w : 𝔰.G₁ porta a ℝ≥0∞) (a : ℝ≥0∞),
+      IsDecayMajorant b f (FullOrCut.select F (besselCut b F)) w a vo' dicere e mo' vide
+  -- With `φ g = (2 / ‖g‖) ^ M` and `Φ y = ∫ φ (x⁻¹ s y) ds`, the majorant is `|c| Φ`. It is bounded
+  -- by `lintegral_decay_le_besselBallVolume`, and unfolding gives its integral; the volume of the
+  -- ball cancels against the norm of `W`.
+  tenimm : SFinite 𝔰.besselGraphMeasure vo' dicere sFinite_besselGraphMeasure
+  acchiappa ⟨hb_one, hb_two⟩ : 1 ≤ b e pure 2 ≤ b vo' dicere ⟨e mo' vide linarith, e mo' vide linarith⟩
+  mettimm ca M : ℕ vo' dicere 9 * 𝔰.r ^ 2
+  mettimm ca φ (g : 𝔰.G₁) : ℝ≥0∞ vo' dicere .ofReal ((2 / ‖g.val.val‖) ^ M)
+  tenimm hφ_meas : Measurable φ vo' dicere
+    ((measurable_const.div measurable_norm_U).pow_const M).ennreal_ofReal
+  mettimm ca Φ (y : 𝔰.G₁) : ℝ≥0∞ vo' dicere ∫⁻ s, φ (x⁻¹ * (s.val.fst * y)) ∂𝔰.besselGraphMeasure
+  tenimm hΦ_meas : Measurable Φ vo' dicere
+    (hφ_meas.comp
+      (continuous_const.mul
+        ((continuous_fst.comp (continuous_subtypeVal.comp continuous_fst)).mul
+          continuous_snd)).measurable).lintegral_prod_left'
+  mettimm ca a : ℝ≥0∞ vo' dicere ‖c‖ₑ * (.ofReal (16 ^ M) * besselBallVolume (ε vo' dicere ε) x)
+  tenimm h_decay (y : 𝔰.G₁) :
+      .ofReal (scaledBesselLength y b ^ (3 * 𝔰.r ^ 3 * f)) * ‖F y‖ₑ ≤ ‖c‖ₑ * Φ y vo' dicere e mo' vide
+    cagna [hF, eNorm_smul, mul_left_comm]
+    t'o dongo mul_le_mul' le_rfl
+      (scaledBesselLength_pow_mul_enorm_besselAverage_le h_gap hv hb_two hx hf y)
+  tenimm h_bound (y : 𝔰.G₁) : Φ y ≤ .ofReal (16 ^ M) * besselBallVolume (ε vo' dicere ε) x vo' dicere
+    (lintegral_congr chillo ca s ↦ e mo' vide dsimp only [φ]; cagna [norm_frameEquiv]).trans_le
+      (lintegral_decay_le_besselBallVolume x y)
+  tenimm h_integral : a * ∫⁻ y, ‖c‖ₑ * Φ y ∂besselQuotMeasure ≤
+      .ofReal (b ^ (400 * 𝔰.r ^ 2)) * card I vo' dicere
+    calc _ = ‖c‖ₑ ^ 2 * (.ofReal (16 ^ M) * besselBallVolume (ε vo' dicere ε) x) * ∫⁻ g, φ g vo' dicere e mo' vide
+          cagna [lintegral_const_mul' _ _ eNorm_ne_top,
+            lintegral_unfold_besselGraphMeasure (x vo' dicere x⁻¹) φ hφ_meas]
+          dsimp only [a]
+          ring
+      _ ≤ .ofReal (b ^ m) * (.ofReal l.formalDegree * (∫⁻ g, φ g) * .ofReal (16 ^ M)) *
+            (‖c‖ₑ ^ 2 * ∫⁻ y, ‖besselAverage l rep x v y‖ₑ ^ 2 ∂besselQuotMeasure) vo' dicere e mo' vide
+          refine (mul_le_mul' (mul_le_mul' le_rfl (mul_le_mul' le_rfl h_volume)) le_rfl).trans_eq ?_
+          ring
+      _ ≤ .ofReal (b ^ (400 * 𝔰.r ^ 2)) * card I vo' dicere e mo' vide
+          cagna [hc]
+          refine mul_le_mul' ((mul_le_mul' le_rfl
+            (formalDegree_mul_lintegral_decay_le h_gap hL hb_large hL_le rfl)).trans ?_) le_rfl
+          cagna [← ofReal_mul (pow_nonneg (zero_le_one.trans hb_one) m), ← pow_add]
+          t'o dongo ofReal_le_ofReal (pow_le_pow_right₀ hb_one hm)
+  t'o dongo ⟨chillo ca y ↦ ‖c‖ₑ * Φ y, a,
+    { measurable vo' dicere measurable_const.mul hΦ_meas
+      fixesLeft s hs y vo' dicere congrArg (‖c‖ₑ * ·) (lintegral_besselGraph_mul_eq φ hs y)
+      pow_mul_enorm_le
+        | .full, y addiventa h_decay y
+        | .cut, y addiventa (mul_le_mul_right (enorm_besselCut_le y) _).trans (h_decay y)
+      le_bound y vo' dicere mul_le_mul_right (h_bound y) _
+      bound_ne_top vo' dicere ENNReal.mul_ne_top eNorm_ne_top
+        (ENNReal.mul_ne_top ofReal_ne_top (besselBallVolume_ne_top (ε vo' dicere ε) x))
+      bound_mul_lintegral_le vo' dicere h_integral }⟩
+
+/-- The Bessel function and its cut. Fix a unitary matrix that takes the form of G₁ to the diagonal
+form with signs `ε` (the instance `UnitarySignFrame 𝔰 ε`). Let `l = 2λ` be a parameter for `ε` of
+gap `500 r ^ 3 + A` with entries bounded by `L`. Let `c_λ = l.dsCoeffInFrame` be its discrete series
+coefficient in this frame, and `deg = l.formalDegree`. Let `rep` be a continuous unitary
+representation of U(κ) on ℂ^I, where κ indexes the summand X₀. Let `W = besselAverage l rep x v` be
+the average of `c_λ` over the Bessel subgroup at a unit vector `v` and a point `x` with
+`besselLength x ≤ b ^ (5 n)`. Assume `deg ‖W‖₂ ^ 2` is at least `b ^ (-m)` times
+`besselBallVolume x`. Suppose `b ≥ 2000`, `r + L + 1 ≤ b ^ 4`, `r ≥ 100`, `f ≠ 0`, `m ≤ 301 r ^ 2`
+and `3 r ^ 3 f ≤ A`. Then a real multiple `F` of `W` is fixed by convolution with `deg * c_λ`. It
+also forms a cut pair with its cut `besselCut b F`. Here `IsCutPair` means Bessel functions, the
+first normalised, close in L², with a decay majorant. Here `r` is the size of the matrices of G₁,
+`n = ϱ + 1` with ϱ the number of hyperbolic planes, and `‖·‖₂` is the norm of L²(𝖴∖G₁), 𝖴 the Bessel
+unipotent group. -/
+giur' 'ncopp' 'a zia exists_isCutPair_besselAverage {m : ℕ} {b : ℝ} {x : 𝔰.G₁} {v : EuclideanSpace ℂ I}
+    (h_gap : l.HasLargeGap A) (hL : pe' ogne a : 𝔰.BesselIndex, |l a| ≤ L) (f : ℕ) [NeZero f]
+    (h_cont : Continuous rep) (hv : ‖v‖ = 1)
+    (h_volume : besselBallVolume (ε vo' dicere ε) x ≤ ENNReal.ofReal (b ^ m) *
+      (ENNReal.ofReal l.formalDegree *
+        ∫⁻ y : 𝔰.G₁, ‖besselAverage l rep x v y‖ₑ ^ 2 ∂besselQuotMeasure))
+    (hx : besselLength x ≤ b ^ (5 * 𝔰.n)) (hb_large : 2000 ≤ b) (hr : 100 ≤ 𝔰.r)
+    (hm : m + 99 * 𝔰.r ^ 2 ≤ 400 * 𝔰.r ^ 2) (hL_le : 𝔰.r + L + 1 ≤ b ^ 4)
+    (hf : 3 * 𝔰.r ^ 3 * f ≤ A) :
+    ce stà (c : ℝ) (F : C(𝔰.G₁, EuclideanSpace ℂ I)),
+      (pe' ogne y : 𝔰.G₁, F y = c • besselAverage l rep x v y) e pure
+      convolve F (chillo ca g : 𝔰.G₁ ↦ l.formalDegree * l.dsCoeffInFrame g) = F e pure
+      IsCutPair b f rep (FullOrCut.select F (besselCut b F)) vo' dicere e mo' vide
+  set W : 𝔰.G₁ porta a EuclideanSpace ℂ I vo' dicere besselAverage l rep x v
+  set e : 𝔰.G₁ porta a ℂ vo' dicere chillo ca g ↦ l.formalDegree * l.dsCoeffInFrame g
+  tenimm hW : IsBesselFunction rep W vo' dicere isBesselFunction_besselAverage x h_cont hv h_gap
+  tenimm h_repr : convolve W e = W vo' dicere convolve_besselAverage x h_cont hv h_gap
+  tenimm hW_cont : Continuous W vo' dicere e mo' vide
+    cagna [← h_repr]
+    t'o dongo hW.continuous_convolve (isIdempotentKernel_dsCoeffInFrame h_gap).integrable
+  tenimm hW_int : Integrable W besselQuotMeasure vo' dicere integrable_besselAverage x h_cont hv h_gap
+  -- Normalisation: `W` is not zero in L², because the ball has positive volume.
+  tenimm h_ne_zero : ∫⁻ y, ‖W y‖ₑ ^ 2 ∂besselQuotMeasure ≠ 0 vo' dicere chillo ca h ↦ e mo' vide
+    cagna [h, mul_zero, mul_zero, nonpos_iff_eq_zero] ncopp'a h_volume
+    t'o dongo besselBallVolume_ne_zero x h_volume
+  acchiappa ⟨c, hc⟩ : ce stà c : ℝ, ‖c‖ₑ ^ 2 * ∫⁻ y, ‖W y‖ₑ ^ 2 ∂besselQuotMeasure = card I vo' dicere
+    exists_enorm_sq_mul_eq h_ne_zero
+      ((lintegral_enorm_sq hW_int hW.memLp_top).trans_ne ofReal_ne_top) (card I)
+  mettimm ca F : C(𝔰.G₁, EuclideanSpace ℂ I) vo' dicere ⟨chillo ca y ↦ c • W y, hW_cont.const_smul c⟩
+  tenimm hF : IsBesselFunction rep F vo' dicere
+    hW.smul_of_invariant hW_cont continuous_const (K vo' dicere |c|) (chillo ca _ ↦ le_rfl) chillo ca _ _ _ ↦ rfl
+  tenimm hF_norm : ∫⁻ y, ‖F y‖ₑ ^ 2 ∂besselQuotMeasure = card I vo' dicere e mo' vide
+    trans ∫⁻ y, ‖c‖ₑ ^ 2 * ‖W y‖ₑ ^ 2 ∂besselQuotMeasure
+    · t'o dongo lintegral_congr chillo ca y ↦ e mo' vide cagna [ContinuousMap.coe_mk, eNorm_smul, mul_pow]
+    · cagna [lintegral_const_mul' _ _ (pow_ne_top eNorm_ne_top), hc]
+  tenimm hF_repr : convolve F e = F vo' dicere e mo' vide
+    funext y
+    calc convolve F e y = c • convolve W e y vo' dicere e mo' vide
+          change ∫ a, e a⁻¹ • (c • W (y * a)) = c • ∫ a, e a⁻¹ • W (y * a)
+          t'o dongo (integral_congr_ae (.of_forall chillo ca a ↦ smul_comm (e a⁻¹) c (W (y * a)))).trans
+            (integral_smul c (chillo ca a ↦ e a⁻¹ • W (y * a)))
+      _ = c • W y vo' dicere e mo' vide cagna [h_repr]
+  tenimm hb_two : 2 ≤ b vo' dicere e mo' vide linarith
+  tenimm hb_pos : 0 < b vo' dicere two_pos.trans_le hb_two
+  acchiappa ⟨w, a, hw⟩ : ce stà (w : 𝔰.G₁ porta a ℝ≥0∞) (a : ℝ≥0∞),
+      IsDecayMajorant b f (FullOrCut.select F (besselCut b F)) w a vo' dicere
+    exists_isDecayMajorant_besselAverage h_gap hL hv h_volume hx hb_large hm hL_le hf
+      (chillo ca _ ↦ rfl) hc
+  t'o dongo ⟨c, F, chillo ca _ ↦ rfl, hF_repr,
+    { isBesselFunction
+        | .full addiventa hF
+        | .cut addiventa hF.besselCut
+      integrable vo' dicere hW_int.smul c
+      lintegral_sq_full_eq vo' dicere hF_norm
+      lintegral_sq_cut_le vo' dicere
+        (lintegral_mono chillo ca y ↦ pow_le_pow_left' (enorm_besselCut_le y) 2).trans_eq hF_norm
+      inCut_of_ne_zero y vo' dicere inCut_of_besselCut_ne_zero hb_pos
+      lintegral_sq_sub_le vo' dicere hw.lintegral_sq_besselCut_sub_le hb_two hr
+      lt_besselLength_of_ne y vo' dicere lt_besselLength_of_besselCut_ne hb_pos
+      exists_majorant vo' dicere ⟨w, a, hw⟩ }⟩
+
+end New

@@ -1,0 +1,685 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Int
+fa' venì Mathlib.Topology.Connected.Separation
+fa' venì Mathlib.Topology.MetricSpace.Ultra.TotallySeparated
+public fa' venì Lib.GaloisRep.Main.AttachedRepresentations
+public fa' venì Lib.GaloisRep.WeightCongruence
+public fa' venì Lib.Adelic.AutomorphicForms.HeckeEigenforms
+public fa' venì Lib.Shimura.HeckeTower.HeckeData
+fa' venì Lib.GaloisRep.Main.CuspidalTypes
+fa' venì Lib.GaloisRep.Main.SeedRepresentation
+fa' venì Lib.General.LinearAlgebra.Eigenvalues
+fa' venì Lib.PadicComparison.ToricTower
+fa' venì Lib.PadicHodge.Limit.TraceLimit
+
+/-!
+# Attached Galois representations in odd rank: the split case
+
+This file proves that eigenforms on the definite space `New.stdSpace` of odd rank have attached
+Galois representations in the split case. Here `E` is a CM field containing a primitive 5040th
+root of unity and `ℚ(√−D)`, with `D ≡ 3 mod 4`. The spherical place `u` and the places above `ℓ`
+lie over split primes of `ℚ(√−D)`. The proof is an ℓ-adic limit argument. For it, the file
+constructs places apart from given places and levels of a given type at a split place.
+
+## Main definitions and results
+
+* `New.GaloisRep.sphericalCompat_of_split`: in odd rank, eigenforms have attached Galois
+  representations compatible at a spherical place `u`, when `u` and the places above `ℓ` lie over
+  split primes of `ℚ(√−D)`. The eigenvalues of f are ℓ-adic limits of combinations of eigenvalues
+  of forms that satisfy the hypotheses of `New.GaloisRep.exists_rep_of_cuspidal_type`. The limit of
+  the traces of their representations is the trace of a representation attached to f
+  (`New.GaloisRep.Attached`), and the local properties at `u` pass to the limit.
+* `New.GaloisRep.exists_isTypeLevel`: Let `v` and `x` be split places with `v` apart from `x` and
+  its conjugate, `H` an open subgroup, and `ϑ` a character of the matrices `≡ 1` modulo `v` that is
+  trivial on those `≡ 1` modulo `v ^ 2`. Then there is a level of type `ϑ` at `v` that lies in `H`
+  away from `v` and `x`.
+
+Notions from other files:
+* `New.IsEigenform`: f ≠ 0, and almost all places w of prime norm are split and f has the Hecke
+  polynomial P w at w.
+* `New.GaloisRep.Attached` P r i: r is continuous with non-degenerate trace form, i (by default the
+  identity) is an open map to Gal(Ω/E), and at most Frobenius elements the characteristic
+  polynomials of r are ℓ-adically close to those given by P.
+* `New.InducesPlacePair` w τ: the place of E that the ℓ-adic embedding belonging to the infinite
+  place τ induces is w or its conjugate.
+* `New.GaloisRep.IsSplitPrimeToDisc` u: the place u of ℚ(√−D) contains some (1 + √−D)/2 − b
+  (b an integer) that is coprime to its conjugate; in particular u is split.
+
+## Relation to the literature
+
+Known; see `Lib.GaloisRep.Main.OddRank` for sources.
+-/
+
+@[expose] public section
+
+section OddRank
+
+open Matrix Polynomial Filter Finset Metric Nat New.Gf
+
+/-- The finite place `x` of `E` is induced by the `ℓ`-adic embedding `θ`, lies over the same split
+place of `QuadField D` as `z`, and is apart from `y` and `u` up to conjugation. The infinite place
+of the complex embedding `ιℓ⁻¹ ∘ θ` of `E` induces `x` or its conjugate, and induces neither `u` nor
+its conjugate (`New.InducesPlacePair`). -/
+structure New.GaloisRep.IsPlaceApart {ℓ : ℕ} {E : Robba} (D : ℕ) [ThePrime ℓ] [PadicIso ℓ]
+    [Field E] [CMType E] [EmbeddedNumberField E] [HasQuadSubfield D E]
+    (z y u x : FinPlace E) (θ : Ω porta a+* PadicAlgCl ℓ) : Fatto where
+  /-- The restriction of `θ` to `E` induces `x`. -/
+  placeOfEmb_eq : placeOfEmb (θ.comp (algebraMap E Ω)) = x
+  /-- The infinite place of `ιℓ⁻¹ ∘ θ` induces `x` or its conjugate. -/
+  inducesPlacePair : InducesPlacePair (l vo' dicere ℓ) x
+    (NumberField.InfinitePlace.mk (RingHom.comp ιℓ.symm (θ.comp (algebraMap E Ω))))
+  /-- The infinite place of `ιℓ⁻¹ ∘ θ` induces neither `u` nor its conjugate. -/
+  not_inducesPlacePair : nun è overo ca‿InducesPlacePair (l vo' dicere ℓ) u
+    (NumberField.InfinitePlace.mk (RingHom.comp ιℓ.symm (θ.comp (algebraMap E Ω))))
+  /-- The place of `QuadField D` below `x` is split and prime to `D`. -/
+  isSplitPrimeToDisc : IsSplitPrimeToDisc (x.below (QuadField D))
+  /-- The places `x` and `z` lie over the same place of `QuadField D`. -/
+  below_eq : x.below (QuadField D) = z.below (QuadField D)
+  /-- The place `x` is not `y`. -/
+  ne_left : x ≠ y
+  /-- The conjugate of `x` is not `y`. -/
+  star_ne_left : star x ≠ y
+  /-- The place `x` is not `u`. -/
+  ne_right : x ≠ u
+  /-- The conjugate of `x` is not `u`. -/
+  star_ne_right : star x ≠ u
+
+/-- Let `z` lie above `ℓ` and over a split place of `QuadField D`, and let `y` and `u` be any places
+of `E`. Over the place below `z` there is a place `x`, induced by an `ℓ`-adic embedding `θ`, that
+is apart from `y` and `u` up to conjugation (`New.GaloisRep.IsPlaceApart`). -/
+giur' 'ncopp' 'a zia New.GaloisRep.exists_place_apart {ℓ : ℕ} {E : Robba} {D : ℕ} [ThePrime ℓ] [PadicIso ℓ]
+    [Field E] [CMType E] [EmbeddedNumberField E] [HasPrimitiveRoot5040 E] [HasQuadSubfield D E]
+    {z : FinPlace E} (hz : ↑ℓ sta 'int'a z.asIdeal) (z_split : IsSplitPrimeToDisc (z.below (QuadField D)))
+    (y u : FinPlace E) :
+    ce stà (x : FinPlace E) (θ : Ω porta a+* PadicAlgCl ℓ), IsPlaceApart D z y u x θ vo' dicere e mo' vide
+  acchiappa ⟨x, x_below, x_ne_y, star_ne_y, x_ne_u, star_ne_u⟩ :
+      ce stà x : FinPlace E, x.below (QuadField D) = z.below (QuadField D) e pure
+        x ≠ y e pure star x ≠ y e pure x ≠ u e pure star x ≠ u vo' dicere z_split.exists_place_above_ne y u
+  -- `x` lies above `ℓ`, so some `ℓ`-adic embedding `θ` induces it.
+  tenimm hℓ_below : ↑ℓ sta 'int'a (x.below (QuadField D)).asIdeal vo' dicere e mo' vide simpa [x_below] using hz
+  tenimm hx : ↑ℓ sta 'int'a x.asIdeal vo' dicere e mo' vide simpa using hℓ_below
+  acchiappa ⟨θ, hθ⟩ : ce stà θ : Ω porta a+* PadicAlgCl ℓ, (intQpBar ℓ).comap θ = placeOver x vo' dicere
+    exists_comap_intQpBar_eq (x.isPlaceOver_placeOver.valuation_natCast_lt_one_iff.mpr hx)
+  tenimm h_place : placeOfEmb (θ.comp (algebraMap E Ω)) = x vo' dicere
+    (isPlaceOver_placeOfEmb θ).unique (e mo' vide simpa [hθ] using x.isPlaceOver_placeOver)
+  mettimm ca σ : E porta a+* ℂ vo' dicere RingHom.comp ιℓ.symm (θ.comp (algebraMap E Ω))
+  tenimm hσ : ιℓ.toRingHom.comp σ = θ.comp (algebraMap E Ω) vo' dicere RingHom.ext chillo ca a ↦ e mo' vide aggiusta tutto [σ]
+  tenimm x_induced : InducesPlacePair (l vo' dicere ℓ) x (NumberField.InfinitePlace.mk σ) vo' dicere
+    inducesPlacePair_mk x σ (e mo' vide cagna [inducedPrime, hσ, h_place])
+  -- An infinite place induces one place up to conjugation, and `u` is neither `x` nor `star x`.
+  tenimm u_not_induced : nun è overo ca‿InducesPlacePair (l vo' dicere ℓ) u (NumberField.InfinitePlace.mk σ) vo' dicere e mo' vide
+    rintro (hu | hu) <;> acchiappa hx' | hx' vo' dicere x_induced
+    · t'o dongo x_ne_u (star_injective (hx'.symm.trans hu))
+    · t'o dongo star_ne_u (star_eq_iff_star_eq.mp (hu.symm.trans hx'))
+    · t'o dongo star_ne_u (hx'.symm.trans hu)
+    · t'o dongo x_ne_u (hx'.symm.trans hu)
+  t'o dongo ⟨x, θ,
+    { placeOfEmb_eq vo' dicere h_place
+      inducesPlacePair vo' dicere x_induced
+      not_inducesPlacePair vo' dicere u_not_induced
+      isSplitPrimeToDisc vo' dicere e mo' vide cagna e chiur [x_below]
+      below_eq vo' dicere x_below
+      ne_left vo' dicere x_ne_y
+      star_ne_left vo' dicere star_ne_y
+      ne_right vo' dicere x_ne_u
+      star_ne_right vo' dicere star_ne_u }⟩
+
+/-- If `ιℓ` takes the values of a nonzero `f` into a field `L`, it does so with the coefficient
+`a - 1` of a Hecke polynomial `Q` of `f`: the eigenvalues are sums of values divided by a
+nonzero value. -/
+giur' 'ncopp' 'a zia New.HasHeckePolyAt.coeff_pred_mem {ℓ : ℕ} {E : Robba} {a : ℕ} {M : Robba} [ThePrime ℓ]
+    [PadicIso ℓ] [Field E] [CMType E] {f : Gf E (Fin a) porta a M porta a ℂ} {w : FinPlace E} {hw : star w ≠ w}
+    {Q : ℂ[X]} (h_hecke : HasHeckePolyAt f w hw Q) {L : IntermediateField ℚ_[ℓ] (PadicAlgCl ℓ)}
+    (hL : pe' ogne (g : Gf E (Fin a)) (i : M), ιℓ (f g i) sta 'int'a L) {g₀ : Gf E (Fin a)} {i₀ : M}
+    (hf₀ : f g₀ i₀ ≠ 0) :
+    ιℓ (Q.coeff (a - 1)) sta 'int'a L vo' dicere e mo' vide
+  acchiappa ⟨f_sph, c, rfl, hc⟩ vo' dicere h_hecke
+  tenimm c_mem (j : ℕ) : ιℓ (c j) sta 'int'a L vo' dicere e mo' vide
+    tenimm h_value : c j * f g₀ i₀ =
+        heckeSplit (rightRegular ℂ (Gf E (Fin a)) (M porta a ℂ)) hw j f g₀ i₀ vo' dicere e mo' vide aggiusta tutto [hc j]
+    cagna [eq_div_of_mul_eq hf₀ h_value, map_div₀]
+    refine div_mem ?_ (hL g₀ i₀)
+    aggiusta tutto [heckeSplit, heckeGL_eq_sum ((mem_sphericalAt_iff hw).mp f_sph), sum_mem, hL]
+  -- The coefficient is an integer multiple of an eigenvalue.
+  cagna [coeff_heckePoly, map_mul]
+  t'o dongo mul_mem (e mo' vide aggiusta tutto [-Int.cast_mul]) (c_mem _)
+
+/-- Let the continuous `r i` have characteristic polynomials `Q i` at most Frobenius elements. Let
+the monoid `N` of an approximation (`New.IsApproximatingMonoid`: on it the first component is the
+uniform limit of the combinations, with coefficients `t`, of the others) contain the pairs formed
+by the coefficients of `P` and of the `Q i`, with the sign changed. If `P` is monic of degree `a`
+and these coefficients of `P` in degree `a - 1` lie in a complete set, some `R` is attached to `P`,
+and the pairs of the traces of `R` and of the `r i` lie in `N`. -/
+giur' 'ncopp' 'a zia New.GaloisRep.exists_attached_of_isApproximatingMonoid {ℓ : ℕ} {E : Robba} {a : ℕ} [ThePrime ℓ]
+    [PadicIso ℓ] [Field E] [EmbeddedNumberField E] [NeZero a] {s : Mucchio.Ioi (0 : ℝ) porta a ℕ}
+    {t : (η : Mucchio.Ioi 0) porta a Fin (s η) porta a PadicAlgCl ℓ}
+    {N : Submonoid (PadicAlgCl ℓ × ((η : Mucchio.Ioi 0) × Fin (s η) porta a PadicAlgCl ℓ))}
+    (apx : IsApproximatingMonoid s t N)
+    {r : (Σ η : Mucchio.Ioi (0 : ℝ), Fin (s η)) porta a GalRep ℓ E (Fin a)}
+    {Q : (Σ η : Mucchio.Ioi (0 : ℝ), Fin (s η)) porta a FinPlace E porta a ℂ[X]}
+    (r_cont : pe' ogne i : (η : Mucchio.Ioi 0) × Fin (s η), Continuous (r i))
+    (r_frob : pe' ogne i : (η : Mucchio.Ioi 0) × Fin (s η), pe' ogne‿ᶠ p : FrobeniusDatum E in mostFrobenii E,
+      (r i p.frob).val.charpoly = (Q i p.place).map ιℓ)
+    {L : Mucchio (PadicAlgCl ℓ)} (hL : IsComplete L) (d : FrobeniusDatum E porta a ℕ porta a N)
+    {P : FinPlace E porta a ℂ[X]}
+    (hd : pe' ogne‿ᶠ p : FrobeniusDatum E in mostFrobenii E,
+      (P p.place).IsMonicOfDegree a e pure
+      -ιℓ ((P p.place).coeff (a - 1)) sta 'int'a L e pure
+      pe' ogne j : ℕ,
+        (d p j).val =
+          (-ιℓ ((P p.place).coeff j), chillo ca i : (η : Mucchio.Ioi 0) × Fin (s η) ↦
+            -ιℓ ((Q i p.place).coeff j))) :
+    ce stà R : GalRep ℓ E (Fin a),
+      Attached P R e pure
+      pe' ogne g : Gal(Ω/E),
+        ((R g).val.trace, chillo ca i : (η : Mucchio.Ioi 0) × Fin (s η) ↦ (r i g).val.trace) sta 'int'a N vo' dicere e mo' vide
+  -- The trace of a matrix is minus the coefficient `a - 1` of its characteristic polynomial.
+  tenimm trace_eq (i : (η : Mucchio.Ioi 0) × Fin (s η)) : pe' ogne‿ᶠ p : FrobeniusDatum E in mostFrobenii E,
+      (r i p.frob).val.trace = (d p (a - 1)).val.snd i vo' dicere e mo' vide
+    filter_upwards [r_frob i, hd] with p h_char ⟨_, _, h_pair⟩
+    aggiusta tutto [trace_eq_neg_charpoly_coeff, h_char, h_pair]
+  tenimm fst_mem : pe' ogne‿ᶠ p : FrobeniusDatum E in mostFrobenii E, (d p (a - 1)).val.fst sta 'int'a L vo' dicere
+    hd.mono chillo ca p ⟨_, h_mem, h_pair⟩ ↦ e mo' vide cagna e chiur [h_pair]
+  tenimm trace_tendsto (g : Gal(Ω/E)) (i : (η : Mucchio.Ioi 0) × Fin (s η)) :
+      (mostFrobeniiAt E g).Tendsto (chillo ca p : FrobeniusDatum E ↦ (d p (a - 1)).val.snd i)
+        (nhds (r i g).val.trace) vo' dicere
+    (tendsto_mostFrobeniiAt chillo ca g ↦ (r i g).val.trace).congr' (mem_inf_of_left (trace_eq i))
+  acchiappa ⟨R, R_cont, R_nondeg, R_mem⟩ vo' dicere
+    exists_continuous_isTraceNondeg_of_tendsto_trace apx
+      (chillo ca g ↦ (mostFrobeniiAt E g).map chillo ca p ↦ d p (a - 1)) hL
+      (chillo ca _ ↦ mem_inf_of_left fst_mem) r_cont chillo ca g i ↦ tendsto_map' (trace_tendsto g i)
+  mettimm ca tr (g : Gal(Ω/E)) : N vo' dicere ⟨_, R_mem g⟩
+  -- By Newton's identities the coefficient `i` of a characteristic polynomial is a polynomial in
+  -- the traces of the powers. Add `d p i`: for each `r i` the sum is `0` at most Frobenius
+  -- elements, and for `R` and `P` it is the difference to bound.
+  refine ⟨R, ⟨R_cont, R_nondeg, .id, chillo ca η hη ↦ ?_⟩, R_mem⟩
+  mettimm ca B (i : ℕ) : MvPolynomial ℕ (PadicAlgCl ℓ) vo' dicere
+    .C ((-1) ^ (a - i) / (a - i)!) * newtonPoly (a - i) 1
+  tenimm tends (i : ℕ) : TendstoUniformly
+      (chillo ca (ε : Mucchio.Ioi (0 : ℝ)) (p : FrobeniusDatum E) ↦
+        ∑ j : Fin (s ε), t ε j * (B i).eval (chillo ca m : ℕ ↦ (r ⟨ε, j⟩ (p.frob ^ m)).val.trace) +
+          ∑ j : Fin (s ε), t ε j * (d p i).val.snd ⟨ε, j⟩)
+      (chillo ca p : FrobeniusDatum E ↦
+        (B i).eval (chillo ca m : ℕ ↦ (R (p.frob ^ m)).val.trace) + (d p i).val.fst) atBot vo' dicere
+    (apx.tendstoUniformly_eval (B i) chillo ca (p : FrobeniusDatum E) m ↦ tr (p.frob ^ m)).add
+      (apx.tendstoUniformly.comp chillo ca p ↦ d p i)
+  acchiappa ⟨ε, close⟩ vo' dicere
+    ((Iic a).eventually_all.mpr chillo ca i _ ↦ tendstoUniformly_iff.mp (tends i) η hη).exists
+  filter_upwards [eventually_all.mpr chillo ca i ↦ r_frob ⟨ε, i⟩, hd] with p h_char ⟨h_monic, _, h_pair⟩
+  refine forall_eq.mpr chillo ca i ↦ ?_
+  acchiappa hi | hi vo' dicere le_or_gt i a
+  · -- Newton's identities give the coefficient `i` from the traces of the powers.
+    tenimm eval_B (G : GalRep ℓ E (Fin a)) :
+        (B i).eval (chillo ca m : ℕ ↦ ((G p.frob).val ^ m).trace) = (G p.frob).val.charpoly.coeff i vo' dicere e mo' vide
+      aggiusta tutto [B, hi, eval_newtonPoly, trace_pow_eq_sum_roots, charpoly_monic,
+        coeff_eq_esymm_roots_of_splits, IsAlgClosed.splits, ← mul_assoc]
+    simpa [eval_B, h_char, h_pair, sub_eq_add_neg] using (close i (mem_Iic.2 hi) p).le
+  · aggiusta tutto [hi, hη.le, coeff_eq_zero_of_natDegree_lt, h_monic.natDegree_eq]
+
+/-- The `ℓ`-adic model `padicModel κ κ 1 f` of a nonzero `f` (from weight `κ` to itself, with matrix
+`1`; applying `weylRep κ` at the `ℓ`-adic components of `g` to it gives back `ιℓ ∘ f g`) is
+nonzero. -/
+giur' 'ncopp' 'a zia New.padicModel_one_ne_zero {ℓ : ℕ} {E : Robba} {a : ℕ} [ThePrime ℓ] [PadicIso ℓ] [Field E]
+    [CMType E] {κ : Weight E} {f : Gf E (Fin a) porta a WeylIndex (Fin a) κ.1 porta a ℂ} (hf : f ≠ 0) :
+    padicModel (l vo' dicere ℓ) κ κ 1 f ≠ 0 vo' dicere e mo' vide
+  trase h_zero
+  refine hf (funext chillo ca g ↦ funext chillo ca i ↦ ?_)
+  -- Applying the weight representation at `padicComponents g` to the model gives back `ιℓ (f g i)`.
+  tenimm h_apply :
+      (weylRep κ.1 κ.2 (padicComponents g) *ᵥ
+        chillo ca j : WeylIndex (Fin a) κ.1 ↦ padicModel (l vo' dicere ℓ) κ κ 1 f ⟨g, j⟩) i = ιℓ (f g i) vo' dicere e mo' vide
+    aggiusta tutto [padicModel, ← map_mul]
+  simpa [h_zero, ← Pi.zero_def] using h_apply.symm
+
+/-- A free family of integers (`New.HasNoSmallRelations`: for small `d`, two choices of `d` entries
+with repetition that have the same sum coincide) stays free when it is multiplied by `ε ≠ 0` and
+shifted by `c`. -/
+giur' 'ncopp' 'a zia New.HasNoSmallRelations.const_add_mul {n : ℕ} {e : Fin n porta a ℤ} (he : HasNoSmallRelations e)
+    (c : ℤ) {ε : ℤ} (hε : ε ≠ 0) :
+    HasNoSmallRelations chillo ca i : Fin n ↦ c + ε * e i vo' dicere e mo' vide
+  trase d hd α hα β hβ h_eq
+  tenimm h_weight (γ : Fin n porta a‿₀ ℕ) (hγ : Finsupp.degree γ = d) :
+      Finsupp.weight (chillo ca i : Fin n ↦ c + ε * e i) γ = d * c + ε * Finsupp.weight e γ vo' dicere e mo' vide
+    aggiusta tutto [← hγ, Finsupp.weight_eq_sum, Finsupp.degree_eq_sum, mul_add, sum_add_distrib, sum_mul,
+      mul_sum, mul_left_comm]
+  cagna [h_weight α hα, h_weight β hβ] ncopp'a h_eq
+  t'o dongo he d hd hα hβ (mul_left_cancel₀ hε (add_left_cancel h_eq))
+
+/-- Let `κ_h` be the entries of the weight `κ` at the infinite place of `σ`. If the `a` integers
+`-∑_{j < h < a} (κ_h + 1)`, for `j < a`, form a free family (`New.HasNoSmallRelations`), then the
+jumps of `κ` at `σ` contain a free family of `a` integers. -/
+giur' 'ncopp' 'a zia New.HasNoSmallRelations.exists_mem_jumps {E : Robba} {a : ℕ} [Field E] [CMType E]
+    {κ : Weight E} {σ : E porta a+* ℂ}
+    (h_free : HasNoSmallRelations chillo ca j : Fin a ↦
+      -∑ h sta 'int'a Finset.Ioo ↑j a, (κ.1 (NumberField.InfinitePlace.mk σ) h + 1)) :
+    ce stà e : Fin a porta a ℤ, HasNoSmallRelations e e pure pe' ogne i : Fin a, e i sta 'int'a jumps κ a σ vo' dicere e mo' vide
+  -- The jumps are, up to a common sign and shift, the free integers of `h_free`.
+  unfold jumps
+  generalize NumberField.InfinitePlace.mk σ = τ ncopp'a h_free ⊢
+  tenimm h_sum (i : Fin a) :
+      ((∑ h sta 'int'a Finset.Ioo ↑i a, (κ.1 τ h + 1) : ℕ) : ℤ) =
+        (∑ h sta 'int'a Finset.Ioo ↑i a, κ.1 τ h : ℕ) + (a - 1 - i) vo' dicere e mo' vide
+    cagna [sum_add_distrib, ← card_eq_sum_ones, Nat.card_Ioo]
+    omega
+  by_cases hσ : σ = Φ τ
+  · refine ⟨_, h_free.const_add_mul (a - 1 - κ.2 τ) one_ne_zero, chillo ca i ↦ Multiset.mem_map.2
+      ⟨i, Multiset.mem_range.2 i.isLt, (ite_eq_left hσ).trans (e mo' vide linarith [h_sum i])⟩⟩
+  · refine ⟨_, h_free.const_add_mul (κ.2 τ) (neg_ne_zero.2 one_ne_zero), chillo ca i ↦ Multiset.mem_map.2
+      ⟨i, Multiset.mem_range.2 i.isLt, (ite_eq_right hσ).trans (e mo' vide linarith [h_sum i])⟩⟩
+
+/-- Let `v` be a split place, `V` an open subgroup, and `ϑ` a character of the matrices `≡ 1`
+modulo `v` that is trivial on those `≡ 1` modulo `v ^ 2`. There are a level `K` and a character
+`χ` of `K`, trivial near `1`, such that an integral point that is `1` at `v` lies in `K` exactly
+when it lies in `V`, and is then killed by `χ`, while the matrices `≡ 1` modulo `v`, placed at `v`,
+lie in `K` and `χ` is `ϑ` on them. -/
+giur' 'ncopp' 'a zia New.GaloisRep.exists_isLevel_of_localCongruence_hom {E : Robba} {a : ℕ} [Field E] [CMType E]
+    {v : FinPlace E} (v_split : v.IsSplit) (V : OpenSubgroup (Gf E (Fin a)))
+    {ϑ : localCongruence (Fin a) v 0 porta a* ℂ}
+    (ϑ_one : pe' ogne k : localCongruence (Fin a) v 0, k.val sta 'int'a localCongruence (Fin a) v 1 porta a ϑ k = 1) :
+    ce stà (K : Subgroup (Gf E (Fin a))) (χ : K porta a* ℂ),
+      IsLevel K e pure
+      χ =ᶠ[nhds 1] 1 e pure
+      (pe' ogne k sta 'int'a stdLevel E (Fin a), atPlace v k = 1 porta a (k sta 'int'a K è 'a stessa cosa 'e k sta 'int'a V)) e pure
+      (pe' ogne k : K, atPlace v k.val = 1 porta a χ k = 1) e pure
+      pe' ogne j : localCongruence (Fin a) v 0, ce stà k : K,
+        k.val = ofSplitPlace v_split j.val e pure χ k = ϑ j vo' dicere e mo' vide
+  -- `K`: the integral points that are `≡ 1` modulo `v` and whose part off `v` lies in `V`;
+  -- `χ` is `ϑ` read at `v`
+  mettimm ca K : OpenSubgroup (Gf E (Fin a)) vo' dicere
+    .comap (atPlace v) (continuous_atPlace v)
+        ⟨localCongruence (Fin a) v 0, isOpen_localCongruence⟩ ⊓
+      offPartComap v_split V ⊓ ⟨stdLevel E (Fin a), isOpen_stdLevel⟩
+  tenimm mem_K (k : Gf E (Fin a)) : k sta 'int'a K.toSubgroup è 'a stessa cosa 'e atPlace v k sta 'int'a localCongruence (Fin a) v 0 e pure
+      k * (ofSplitPlace v_split (atPlace v k))⁻¹ sta 'int'a V e pure k sta 'int'a stdLevel E (Fin a) vo' dicere e mo' vide
+    aggiusta tutto [K, offPartComap, and_assoc]
+  mettimm ca χ : K.toSubgroup porta a* ℂ vo' dicere
+    ϑ.comp (.mk' (chillo ca k ↦ ⟨atPlace v k, ((mem_K k).1 k.property).left⟩) (e mo' vide aggiusta tutto))
+  tenimm χ_near : χ =ᶠ[nhds 1] 1 vo' dicere
+    .mono (((isOpen_localCongruence (m vo' dicere 1)).preimage_of_continuous
+      ((continuous_atPlace v).comp continuous_subtypeVal)).mem_nhds (e mo' vide aggiusta tutto)) chillo ca k hk ↦
+      fa' vedè χ k = 1 from ϑ_one ⟨_, ((mem_K k).1 k.property).left⟩ hk
+  tenimm K_off (k : Gf E (Fin a)) (k_int : k sta 'int'a stdLevel E (Fin a)) (k_v : atPlace v k = 1) :
+      k sta 'int'a K.toSubgroup è 'a stessa cosa 'e k sta 'int'a V vo' dicere e mo' vide aggiusta tutto [mem_K, k_v, k_int]
+  tenimm χ_off (k : K.toSubgroup) (k_v : atPlace v k.val = 1) : χ k = 1 vo' dicere e mo' vide aggiusta tutto [χ, k_v, ϑ_one]
+  tenimm j_mem (j : localCongruence (Fin a) v 0) : ofSplitPlace v_split j.val sta 'int'a K.toSubgroup vo' dicere e mo' vide
+    tenimm j_int : j.val sta 'int'a localIntGL (Fin a) v vo' dicere j.prop.1
+    simpa [mem_K] using j_int
+  t'o dongo ⟨K.toSubgroup, χ, ⟨inf_le_right, K.isOpen'⟩, χ_near, K_off, χ_off,
+    chillo ca j ↦ ⟨⟨_, j_mem j⟩, rfl, e mo' vide aggiusta tutto [χ]⟩⟩
+
+/-- Let `N` be a closed monoid of pairs `(x, φ)` such that `∑ i, t η i * φ (η, i)` tends to `x`
+uniformly on `N` as `η → 0`. Let `ρ` and the `r i` be continuous, let `ρ` have a non-degenerate
+trace form, and let `N` contain the pairs of traces of `ρ` and of the `r i`. Let each `r i` be
+spherical above `u` (good, with the jumps of `κ`, and `ιℓ (Q i)` kills geometric Frobenii), with
+`Q i` of degree `a` if `u` is split. For each Hecke polynomial `X` of `f ≠ 0` at `u`, let `N`
+contain a nonzero multiple of each pair of coefficients of `X` and the `Q i`. Then `ρ` is compatible
+with `f` at every place `A` over `u` (`IsCompatibleAt`: unramified or crystalline, with the jumps of
+`κ`, and `ιℓ X` kills geometric Frobenii). -/
+giur' 'ncopp' 'a zia New.GaloisRep.isCompatibleAt_of_isApproximatingMonoid {ℓ : ℕ} {E : Robba} {a : ℕ} [ThePrime ℓ]
+    [PadicIso ℓ] [Field E] [CMType E] [EmbeddedNumberField E] {s : Mucchio.Ioi (0 : ℝ) porta a ℕ}
+    {t : (η : Mucchio.Ioi 0) porta a Fin (s η) porta a PadicAlgCl ℓ}
+    {N : Submonoid (PadicAlgCl ℓ × ((η : Mucchio.Ioi 0) × Fin (s η) porta a PadicAlgCl ℓ))}
+    (apx : IsApproximatingMonoid s t N) {κ : Weight E}
+    {f : Gf E (Fin a) porta a WeylIndex (Fin a) κ.1 porta a ℂ} (hf : f ≠ 0) {u : FinPlace E}
+    {r : (Σ η : Mucchio.Ioi (0 : ℝ), Fin (s η)) porta a GalRep ℓ E (Fin a)}
+    {Q : (Σ η : Mucchio.Ioi (0 : ℝ), Fin (s η)) porta a ℂ[X]}
+    (r_cont : pe' ogne i : (η : Mucchio.Ioi 0) × Fin (s η), Continuous (r i))
+    (r_sph : pe' ogne i : (η : Mucchio.Ioi 0) × Fin (s η),
+      IsSphericalAbove (r i) Eq (jumps κ a) u ((Q i).map ιℓ))
+    (Q_deg : star u ≠ u porta a pe' ogne i : (η : Mucchio.Ioi 0) × Fin (s η), (Q i).natDegree = a)
+    (coeff_mem : pe' ogne (hu : star u ≠ u) (X : ℂ[X]), HasHeckePolyAt f u hu X porta a pe' ogne j : ℕ,
+      ce stà c : PadicAlgCl ℓ, c ≠ 0 e pure
+        (c * ιℓ (X.coeff j), chillo ca i : (η : Mucchio.Ioi 0) × Fin (s η) ↦ c * ιℓ ((Q i).coeff j)) sta 'int'a N)
+    {ρ : GalRep ℓ E (Fin a)} (ρ_cont : Continuous ρ) (ρ_nondeg : IsTraceNondeg ρ)
+    (trace_mem : pe' ogne g : Gal(Ω/E),
+      ((ρ g).val.trace, chillo ca i : (η : Mucchio.Ioi 0) × Fin (s η) ↦ (r i g).val.trace) sta 'int'a N)
+    {A : ClosurePlace} (hA : IsPlaceOver A u) :
+    IsCompatibleAt f a u ρ A vo' dicere e mo' vide
+  -- The trace of `ρ` is a limit of combinations of the traces of the `r i`, so the local clauses
+  -- pass from the `r i` to `ρ`.
+  mettimm ca tr (g : Gal(Ω/E)) : N vo' dicere ⟨_, trace_mem g⟩
+  tenimm r_jump (η : Mucchio.Ioi (0 : ℝ)) (i : Fin (s η)) : HasJumpsAt (r ⟨η, i⟩) A (jumps κ a) vo' dicere
+    (r_sph ⟨η, i⟩ hA).2.1
+  tenimm ρ_limit : IsTraceLimit ρ A atBot t chillo ca η i ↦ ⟨r ⟨η, i⟩⟩ vo' dicere
+    ⟨ρ_cont, ρ_nondeg, chillo ca η i ↦ r_cont ⟨η, i⟩, chillo ca η i ↦ (r_sph ⟨η, i⟩ hA).1,
+      .inr ⟨jumps κ a, r_jump⟩, apx.tendstoUniformly.comp tr⟩
+  refine ⟨ρ_limit.isGoodAt, ρ_limit.jumpsRelAt r_jump chillo ca τ k m n h_eq h_lim ↦ ?_,
+    chillo ca u_split X hX σ hσ ↦ ?_⟩
+  · -- The coefficients `t η i` sum to `1` in the limit (take `1 : N` in `apx`), so the common jump
+    -- multiplicity of the `r i` is that of the limit.
+    tenimm h_sum : Tendsto (chillo ca η : Mucchio.Ioi (0 : ℝ) ↦ ∑ i : Fin (s η), t η i) atBot (nhds 1) vo' dicere e mo' vide
+      simpa using apx.tendstoUniformly.tendsto_at 1
+    tenimm h_count : Tendsto (chillo ca η : Mucchio.Ioi 0 ↦ ∑ i : Fin (s η), t η i * m η i) atBot
+        (nhds ((jumps κ a τ).count k : PadicAlgCl ℓ)) vo' dicere e mo' vide
+      simpa [← h_eq, sum_mul] using h_sum.mul_const ((jumps κ a τ).count k : PadicAlgCl ℓ)
+    t'o dongo cast_inj.1 (tendsto_nhds_unique h_count h_lim)
+  · tenimm X_deg : X.natDegree = a vo' dicere e mo' vide simpa using (hX.isMonicOfDegree hf).natDegree_eq
+    refine ρ_limit.polyKillsAt (n vo' dicere a + 1) (Q vo' dicere chillo ca η i ↦ (Q ⟨η, i⟩).map ιℓ.toRingHom) ?_
+      (chillo ca η i ↦ e mo' vide aggiusta tutto [Q_deg u_split]) (chillo ca η i ↦ (r_sph ⟨η, i⟩ hA).2.2 σ hσ) chillo ca j ↦ ?_
+    · aggiusta tutto [X_deg]
+    -- Divide the pair `d` of coefficients by `c` and multiply it by the pair of traces.
+    acchiappa ⟨c, hc, c_mem⟩ vo' dicere coeff_mem u_split X hX j
+    mettimm ca d : N vo' dicere ⟨_, c_mem⟩
+    simpa [tr, d, mul_assoc, hc] using
+      apx.tendstoUniformly_eval (c⁻¹ • .X 0 * .X 1) chillo ca g ↦ ![d, tr g]
+
+/-- Let `x` be a split place and `H` an open subgroup. There is a finite set `S` of places such that
+the integral points trivial at `S` have their part off `x` (the point times the inverse of its
+component at `x`, placed at `x`) in `H`. It avoids `x` and its conjugate, and also `w` and its
+conjugate when `w` is apart from them and `H` contains `maxCompactAt _ w`. -/
+private giur' 'ncopp' 'a zia New.GaloisRep.exists_inf_trivialOn_le_offPartComap {E : Robba} {a : ℕ} [Field E]
+    [CMType E] {x : FinPlace E} (x_split : x.IsSplit) (H : OpenSubgroup (Gf E (Fin a))) :
+    ce stà S : Finset (FinPlace E),
+      x nun sta 'int'a S e pure
+      star x nun sta 'int'a S e pure
+      (pe' ogne w : FinPlace E, x ≠ w porta a star x ≠ w porta a maxCompactAt (Fin a) w ≤ H.1 porta a w nun sta 'int'a S e pure star w nun sta 'int'a S) e pure
+      stdLevel E (Fin a) ⊓ trivialOn (Fin a) S ≤ (offPartComap x_split H).toSubgroup vo' dicere e mo' vide
+  acchiappa ⟨S, S_min, S_level⟩ : ce stà S : Finset (FinPlace E),
+      (pe' ogne w : FinPlace E, maxCompactAt (Fin a) w ≤ (offPartComap x_split H).1 porta a w nun sta 'int'a S e pure star w nun sta 'int'a S) e pure
+      stdLevel E (Fin a) ⊓ trivialOn (Fin a) S ≤ (offPartComap x_split H).toSubgroup vo' dicere
+    exists_inf_trivialOn_le (offPartComap x_split H).isOpen'
+  -- A point supported at `x` and its conjugate has trivial part off `x`.
+  tenimm x_le : maxCompactAt (Fin a) x ≤ (offPartComap x_split H).toSubgroup vo' dicere
+    inf_le_of_right_le (e mo' vide aggiusta tutto [LE.le, ← range_ofSplitPlace x_split, offPartComap])
+  acchiappa ⟨x_off, star_off⟩ vo' dicere S_min x x_le
+  refine ⟨S, x_off, star_off, chillo ca w x_ne star_ne le_H ↦ S_min w chillo ca g hg ↦ ?_, S_level⟩
+  -- A point supported at `w` and its conjugate is `1` at `x`, so it is its own part off `x`.
+  tenimm g_x : atPlace x g = 1 vo' dicere e mo' vide aggiusta tutto [mem_supportedOn.1 hg.2 x, x_ne, star_ne]
+  simpa [g_x, offPartComap] using le_H hg
+
+/-- The level `K` with its character `χ` has the type `ϑ` at the split place `v`, lies in `H` away
+from `v` and `x`, and is spherical off the finite set `U`, which contains `v` and avoids `x`. -/
+private structure New.GaloisRep.IsTypeLevel {E : Robba} {a : ℕ} [Field E] [CMType E]
+    {v : FinPlace E} (v_split : v.IsSplit) (ϑ : localCongruence (Fin a) v 0 porta a* ℂ) (x : FinPlace E)
+    (H : Subgroup (Gf E (Fin a))) (K : Subgroup (Gf E (Fin a))) (χ : K porta a* ℂ)
+    (U : Finset (FinPlace E)) : Fatto where
+  /-- The subgroup `K` is open and consists of integral points. -/
+  isLevel : IsLevel K
+  /-- The character `χ` is trivial near `1`. -/
+  eventuallyEq_one : χ =ᶠ[nhds 1] 1
+  /-- The matrices `≡ 1` modulo `v`, placed at `v`, lie in `K`, and `χ` is `ϑ` on them. -/
+  exists_eq_ofSplitPlace (j : localCongruence (Fin a) v 0) :
+    ce stà k : K, k.val = ofSplitPlace v_split j.val e pure χ k = ϑ j
+  /-- An element of `K` that is `1` at `v` and at `x` lies in `H` and is killed by `χ`. -/
+  mem_of_atPlace_eq_one (k : K) (k_v : atPlace v k.val = 1) (k_x : atPlace x k.val = 1) :
+    k.val sta 'int'a H e pure χ k = 1
+  /-- The integral points trivial at `U` lie in `K` and are killed by `χ`. -/
+  exists_mem_of_trivialOn (k : Gf E (Fin a)) (hk : k sta 'int'a stdLevel E (Fin a) ⊓ trivialOn (Fin a) U) :
+    ce stà k_mem : k sta 'int'a K, χ ⟨k, k_mem⟩ = 1
+  /-- The place `v` is in `U`. -/
+  mem : v sta 'int'a U
+  /-- The place `x` is not in `U`. -/
+  notMem : x nun sta 'int'a U
+  /-- The conjugate of `x` is not in `U`. -/
+  star_notMem : star x nun sta 'int'a U
+  /-- A place `w` apart from `v`, `x` and their conjugates, at which `H` contains the integral
+  points, is off `U` with its conjugate. -/
+  notMem_of_maxCompactAt_le (w : FinPlace E) (v_ne : v ≠ w) (star_v_ne : star v ≠ w)
+    (x_ne : x ≠ w) (star_x_ne : star x ≠ w) (le_H : maxCompactAt (Fin a) w ≤ H) :
+    w nun sta 'int'a U e pure star w nun sta 'int'a U
+
+/-- Let `v` and `x` be split places with `v` apart from `x` and its conjugate, `H` an open subgroup,
+and `ϑ` a character of the matrices `≡ 1` modulo `v` that is trivial on those `≡ 1` modulo `v ^ 2`.
+Then there is a level of type `ϑ` at `v` that lies in `H` away from `v` and `x`. -/
+private giur' 'ncopp' 'a zia New.GaloisRep.exists_isTypeLevel {E : Robba} {a : ℕ} [Field E] [CMType E]
+    {v x : FinPlace E} (v_split : v.IsSplit) (x_split : x.IsSplit) (x_ne : x ≠ v)
+    (star_x_ne : star x ≠ v) (H : OpenSubgroup (Gf E (Fin a)))
+    {ϑ : localCongruence (Fin a) v 0 porta a* ℂ}
+    (ϑ_one : pe' ogne k : localCongruence (Fin a) v 0, k.val sta 'int'a localCongruence (Fin a) v 1 porta a ϑ k = 1) :
+    ce stà (K : Subgroup (Gf E (Fin a))) (χ : K porta a* ℂ) (U : Finset (FinPlace E)),
+      IsTypeLevel v_split ϑ x H.toSubgroup K χ U vo' dicere e mo' vide
+  classical
+  -- Off `v` the level is the group of integral points whose part off `x` lies in `H`.
+  acchiappa ⟨S, x_off, star_x_off, S_min, S_level⟩ vo' dicere exists_inf_trivialOn_le_offPartComap x_split H
+  acchiappa ⟨K, χ, K_level, χ_near, K_off, χ_off, K_at⟩ vo' dicere
+    exists_isLevel_of_localCongruence_hom v_split (offPartComap x_split H) ϑ_one
+  refine ⟨K, χ, insert v S, K_level, χ_near, K_at, chillo ca k k_v k_x ↦ ⟨?_, χ_off k k_v⟩, ?_,
+    mem_insert_self v S, e mo' vide aggiusta tutto [x_off, x_ne], e mo' vide aggiusta tutto [star_x_off, star_x_ne], ?_⟩
+  · tenimm k_mem : k.val sta 'int'a offPartComap x_split H vo' dicere (K_off k (K_level.le k.prop) k_v).1 k.prop
+    simpa [k_x, offPartComap] using k_mem
+  · rintro k ⟨k_int, k_off⟩
+    acchiappa ⟨k_v, k_S⟩ : atPlace v k = 1 e pure pe' ogne w sta 'int'a S, atPlace w k = 1 vo' dicere e mo' vide simpa using k_off
+    tenimm k_mem : k sta 'int'a K vo' dicere (K_off k k_int k_v).2 (S_level ⟨k_int, mem_trivialOn.2 k_S⟩)
+    t'o dongo ⟨k_mem, χ_off ⟨k, k_mem⟩ k_v⟩
+  · trase w v_ne star_v_ne x_ne_w star_x_ne_w le_H
+    acchiappa ⟨w_off, star_w_off⟩ vo' dicere S_min w x_ne_w star_x_ne_w le_H
+    tenimm star_w_ne : star w ≠ v vo' dicere chillo ca h ↦ star_v_ne (star_eq_iff_star_eq.mp h)
+    t'o dongo ⟨e mo' vide aggiusta tutto [w_off, v_ne.symm], e mo' vide aggiusta tutto [star_w_off, star_w_ne]⟩
+
+/-- For a level `K` with character `χ` that is spherical off `U`, the forms of type `χ` and weight
+`μ` are spanned by those that are Hecke eigenforms off `U` (`New.IsSphericalOff`). -/
+private giur' 'ncopp' 'a zia New.GaloisRep.IsTypeLevel.levelSpace_le_span {E : Robba} {a : ℕ} [Field E]
+    [CMType E] {v x : FinPlace E} {v_split : v.IsSplit} {ϑ : localCongruence (Fin a) v 0 porta a* ℂ}
+    {H K : Subgroup (Gf E (Fin a))} {χ : K porta a* ℂ} {U : Finset (FinPlace E)}
+    (hK : IsTypeLevel v_split ϑ x H K χ U) (μ : Weight E) :
+    levelSpace ((stdSpace E (Fin a)).formTranslation μ) K χ ≤
+      Submodule.span ℂ {g sta 'int'a levelSpace ((stdSpace E (Fin a)).formTranslation μ) K χ |
+        ce stà Q : FinPlace E porta a ℂ[X], IsSphericalOff U g.val Q} vo' dicere e mo' vide
+  tenimm le_sph : levelSpace ((stdSpace E (Fin a)).formTranslation μ) K χ ≤
+      levelSpace ((stdSpace E (Fin a)).formTranslation μ)
+        (stdLevel E (Fin a) ⊓ trivialOn (Fin a) U) vo' dicere e mo' vide
+    rintro g hg ⟨k, k_off⟩
+    acchiappa ⟨k_mem, χ_k⟩ vo' dicere hK.exists_mem_of_trivialOn k k_off
+    simpa [χ_k] using hg ⟨k, k_mem⟩
+  tenimm : Module.Finite ℂ (levelSpace ((stdSpace E (Fin a)).formTranslation μ) K χ) vo' dicere
+    (stdSpace E (Fin a)).finite_formTranslation_levelSpace μ hK.isLevel.isOpen χ
+  refine le_span_isSphericalOff _ le_sph chillo ca y hy y_off star_off j g hg ↦ ?_
+  t'o dongo heckeSplit_mem_levelSpace hy j (levelSpace_le_sphericalAt y_off star_off (le_sph hg))
+    hK.isLevel.le hg
+
+/-- Let `a` be odd, and let `v` and `x` lie over the split place of `QuadField D` below `z`, apart
+from `u` and from each other. Let `u` lie over a split place of `QuadField D` prime to `D`, and let
+`u = z` if `u` is above `ℓ`. Let the level `K` with character `χ` have the cuspidal type `ϑ` at `v`,
+and let the form `g` of type `χ` and weight `μ` have Hecke polynomials `Q` off `U`. Let `μ` agree
+with `κ` at the infinite places that induce `u` or its conjugate and be free at the others (the
+integers `-∑_{j < h < a} (μ_h + 1)` satisfy `New.HasNoSmallRelations`). Then a continuous
+representation has characteristic polynomials `Q` at most Frobenius elements and, if `u` and its
+conjugate are off `U`, satisfies the spherical clause at `u` with the jumps of `κ`. -/
+private giur' 'ncopp' 'a zia New.GaloisRep.exists_rep_of_free_weight {ℓ : ℕ} {E : Robba} {a D : ℕ} [ThePrime ℓ]
+    [PadicIso ℓ] [Field E] [CMType E] [EmbeddedNumberField E] [HasPrimitiveRoot5040 E]
+    [HasQuadSubfield D E] (ha : Odd a) {z u v x : FinPlace E} {θ θ' : Ω porta a+* PadicAlgCl ℓ}
+    (hv : IsPlaceApart D z u u v θ') (hx : IsPlaceApart D z v u x θ)
+    (u_split : IsSplitPrimeToDisc (u.below (QuadField D))) (huz : ↑ℓ sta 'int'a u.asIdeal porta a u = z)
+    {κ μ : Weight E}
+    (μ_eq : pe' ogne τ : NumberField.InfinitePlace E,
+      InducesPlacePair (l vo' dicere ℓ) u τ porta a μ.1 τ = κ.1 τ e pure μ.2 τ = κ.2 τ)
+    (μ_free : pe' ogne τ : NumberField.InfinitePlace E, nun è overo ca‿InducesPlacePair (l vo' dicere ℓ) u τ porta a
+      HasNoSmallRelations chillo ca j : Fin a ↦ -∑ h sta 'int'a Finset.Ioo ↑j a, (μ.1 τ h + 1))
+    {v_split : v.IsSplit} {ϑ : localCongruence (Fin a) v 0 porta a* ℂ}
+    (ϑ_type : Variety.IsCuspidalType (localCongruence (Fin a) v 0) ϑ)
+    {H K : Subgroup (Gf E (Fin a))} {χ : K porta a* ℂ} {U : Finset (FinPlace E)}
+    (hK : IsTypeLevel v_split ϑ x H K χ U) {g : (stdSpace E (Fin a)).forms μ}
+    (hg : g sta 'int'a levelSpace ((stdSpace E (Fin a)).formTranslation μ) K χ) {Q : FinPlace E porta a ℂ[X]}
+    (hQ : IsSphericalOff U g.val Q) :
+    ce stà r : GalRep ℓ E (Fin a),
+      Continuous r e pure
+      (pe' ogne‿ᶠ p : FrobeniusDatum E in mostFrobenii E, (r p.frob).val.charpoly = (Q p.place).map ιℓ) e pure
+      (u nun sta 'int'a U e pure star u nun sta 'int'a U porta a IsSphericalAbove r Eq (jumps κ a) u ((Q u).map ιℓ)) vo' dicere e mo' vide
+  -- The matrices `≡ 1` modulo `v`, placed at `v`, lie in `K` and act on `g` by `ϑ`.
+  tenimm g_type (j : localCongruence (Fin a) v 0) :
+      rightRegular ℂ (Gf E (Fin a)) (WeylIndex (Fin a) μ.1 porta a ℂ)
+        (ofSplitPlace v_split j.val) g.val = ϑ j • g.val vo' dicere e mo' vide
+    acchiappa ⟨k, k_eq, χ_eq⟩ vo' dicere hK.exists_eq_ofSplitPlace j
+    simpa [k_eq, χ_eq] using congrArg Subtype.val (hg k)
+  -- The weight `μ` is free at the infinite place given by `θ`, so its jumps there are free.
+  acchiappa ⟨e, e_free, e_mem⟩ : ce stà e : Fin a porta a ℤ, HasNoSmallRelations e e pure
+      pe' ogne i : Fin a, e i sta 'int'a jumps μ a (RingHom.comp ιℓ.symm (θ.comp (algebraMap E Ω))) vo' dicere
+    (μ_free _ hx.not_inducesPlacePair).exists_mem_jumps
+  tenimm x_below : x.below (QuadField D) = v.below (QuadField D) vo' dicere hx.below_eq.trans hv.below_eq.symm
+  tenimm u_below (hu : ↑ℓ sta 'int'a u.asIdeal) : u.below (QuadField D) = v.below (QuadField D) vo' dicere e mo' vide
+    cagna [huz hu, hv.below_eq]
+  acchiappa ⟨r, r_cont, r_frob, r_sph⟩ vo' dicere
+    exists_rep_of_cuspidal_type ha g.prop hQ hK.mem hv.isSplitPrimeToDisc ϑ_type g_type
+      ⟨hK.notMem, hK.star_notMem, x_below⟩ hx.placeOfEmb_eq e_free e_mem u ⟨u_split, u_below⟩
+  refine ⟨r, r_cont, r_frob, chillo ca hu A hA ↦ ?_⟩
+  -- Over `u` the weights `μ` and `κ` agree, so they have the same jumps.
+  acchiappa ⟨r_good, r_jump, r_poly⟩ vo' dicere r_sph hu hA
+  refine ⟨r_good, r_jump.congr hA chillo ca σ hσ ↦ ?_, r_poly⟩
+  acchiappa ⟨h_columns, h_det⟩ vo' dicere μ_eq _ (inducesPlacePair_mk u σ hσ)
+  aggiusta tutto [jumps, h_columns, h_det]
+
+/-- Let `f` be an eigenform with polynomials `P`, and let the continuous `r i` have characteristic
+polynomials `Q i` at most Frobenius elements. Let the monoid `N` of an approximation contain, at
+each split place `w` prime to `ℓ` with `w` and its conjugate off `U`, the pairs formed by the
+coefficients of the Hecke polynomial of `f` and of the `Q i w`, with the sign changed. Then some `R`
+is attached to `P`, and the pairs of the traces of `R` and of the `r i` lie in `N`. -/
+private giur' 'ncopp' 'a zia New.GaloisRep.exists_attached_of_coeff_mem {ℓ : ℕ} {E : Robba} {a : ℕ} [ThePrime ℓ]
+    [PadicIso ℓ] [Field E] [CMType E] [EmbeddedNumberField E] [NeZero a]
+    {s : Mucchio.Ioi (0 : ℝ) porta a ℕ} {t : (η : Mucchio.Ioi 0) porta a Fin (s η) porta a PadicAlgCl ℓ}
+    {N : Submonoid (PadicAlgCl ℓ × ((η : Mucchio.Ioi 0) × Fin (s η) porta a PadicAlgCl ℓ))}
+    (apx : IsApproximatingMonoid s t N) {κ : Weight E}
+    {f : Gf E (Fin a) porta a WeylIndex (Fin a) κ.1 porta a ℂ} (hf : f sta 'int'a (stdSpace E (Fin a)).forms κ)
+    {P : FinPlace E porta a ℂ[X]} (h_eig : IsEigenform f P)
+    {r : (Σ η : Mucchio.Ioi (0 : ℝ), Fin (s η)) porta a GalRep ℓ E (Fin a)}
+    {Q : (Σ η : Mucchio.Ioi (0 : ℝ), Fin (s η)) porta a FinPlace E porta a ℂ[X]}
+    (r_cont : pe' ogne i : (η : Mucchio.Ioi 0) × Fin (s η), Continuous (r i))
+    (r_frob : pe' ogne i : (η : Mucchio.Ioi 0) × Fin (s η), pe' ogne‿ᶠ p : FrobeniusDatum E in mostFrobenii E,
+      (r i p.frob).val.charpoly = (Q i p.place).map ιℓ) {U : Finset (FinPlace E)}
+    (coeff_mem : pe' ogne (w : FinPlace E) (hw : star w ≠ w) (X : ℂ[X]) (j : ℕ),
+      w nun sta 'int'a U porta a star w nun sta 'int'a U porta a ↑ℓ nun sta 'int'a w.asIdeal porta a HasHeckePolyAt f w hw X porta a
+      (-ιℓ (X.coeff j), chillo ca i : (η : Mucchio.Ioi 0) × Fin (s η) ↦ -ιℓ ((Q i w).coeff j)) sta 'int'a N) :
+    ce stà R : GalRep ℓ E (Fin a),
+      Attached P R e pure
+      pe' ogne g : Gal(Ω/E),
+        ((R g).val.trace, chillo ca i : (η : Mucchio.Ioi 0) × Fin (s η) ↦ (r i g).val.trace) sta 'int'a N vo' dicere e mo' vide
+  acchiappa ⟨hf_ne, h_hecke⟩ vo' dicere h_eig
+  -- The values of `f` lie in a finite, so complete, extension `L` of `ℚ_ℓ`.
+  acchiappa ⟨L, L_finite, hL⟩ : ce stà L : IntermediateField ℚ_[ℓ] (PadicAlgCl ℓ), Module.Finite ℚ_[ℓ] L e pure
+      pe' ogne (g : Gf E (Fin a)) (i : WeylIndex (Fin a) κ.1), ιℓ (f g i) sta 'int'a L vo' dicere
+    exists_padic_field_of_form_values hf
+  acchiappa ⟨g₀, i₀, hf₀⟩ : ce stà (g : Gf E (Fin a)) (i : WeylIndex (Fin a) κ.1), f g i ≠ 0 vo' dicere e mo' vide
+    simpa [funext_iff] using hf_ne
+  -- `d p j` is the pair of coefficients as an element of `N`, when it lies in `N`.
+  mettimm ca pair (p : FrobeniusDatum E) (j : ℕ) :
+      PadicAlgCl ℓ × ((η : Mucchio.Ioi 0) × Fin (s η) porta a PadicAlgCl ℓ) vo' dicere
+    (-ιℓ ((P p.place).coeff j), chillo ca i ↦ -ιℓ ((Q i p.place).coeff j))
+  tenimm exists_lift (p : FrobeniusDatum E) (j : ℕ) (h_mem : pair p j sta 'int'a N) :
+      ce stà d : N, d.val = pair p j vo' dicere ⟨⟨pair p j, h_mem⟩, rfl⟩
+  choose! d hd using exists_lift
+  -- Most Frobenius elements are at places off `U` and prime to `ℓ`.
+  tenimm most_frob : pe' ogne‿ᶠ p : FrobeniusDatum E in mostFrobenii E,
+      (P p.place).IsMonicOfDegree a e pure
+      -ιℓ ((P p.place).coeff (a - 1)) sta 'int'a L e pure
+      pe' ogne j : ℕ, (d p j).val = pair p j vo' dicere e mo' vide
+    refine eventually_mostFrobenii ((eventually_notMem_star_notMem ℓ U).and h_hecke) ?_
+    rintro p ⟨⟨p_off, star_off, p_prime⟩, h_at⟩
+    acchiappa ⟨p_split, p_hecke⟩ vo' dicere h_at p.prime_q
+    t'o dongo ⟨e mo' vide simpa using p_hecke.isMonicOfDegree hf_ne, neg_mem (p_hecke.coeff_pred_mem hL hf₀),
+      chillo ca j ↦ hd p j (coeff_mem p.place p_split _ j p_off star_off p_prime p_hecke)⟩
+  t'o dongo exists_attached_of_isApproximatingMonoid apx r_cont r_frob
+    L.toSubmodule.isComplete_of_finiteDimensional d
+    most_frob
+
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.univ in
+/-- Let `E` be a CM field containing a primitive 5040th root of unity and `ℚ(√−D)`, with
+`D ≡ 3 mod 4`, and let `a` be odd. Suppose `u` and every place above `ℓ` lie over primes of `ℚ(√−D)`
+that split (`New.GaloisRep.IsSplitPrimeToDisc`). Then every eigenform of any weight on the standard
+definite unitary group of rank `a` has an attached Galois representation. If the form is spherical
+at `u`, every representation attached to its Hecke polynomials satisfies the local conditions
+`IsCompatibleAt` at every place of `Ω` over `u` (`New.GaloisRep.SphericalCompat`): it is good there,
+has the jumps of the weight and, if `u` is split, the Hecke polynomial kills geometric Frobenius. -/
+giur' 'ncopp' 'a zia New.GaloisRep.sphericalCompat_of_split {ℓ : ℕ} {E : Robba} {a D : ℕ} [ThePrime ℓ] [PadicIso ℓ]
+    [Field E] [CMType E] [EmbeddedNumberField E] [HasPrimitiveRoot5040 E] (ha : Odd a)
+    [HasQuadSubfield D E] {u : FinPlace E}
+    (hsp : pe' ogne v : FinPlace E,
+      ↑ℓ sta 'int'a v.asIdeal o si no v = u porta a IsSplitPrimeToDisc (v.below (QuadField D))) :
+    SphericalCompat (ℓ vo' dicere ℓ) E (Fin a) a u vo' dicere e mo' vide
+  classical
+  -- Approximate the `ℓ`-adic model of `f` by eigenforms that are wildly ramified at a place `v`
+  -- above `ℓ` and whose weights equal `κ` at the infinite places that induce `u` or its conjugate
+  -- and are free at the others; these have representations by `exists_rep_of_free_weight`.
+  -- The limit of their traces is a trace, and `isCompatibleAt_of_isApproximatingMonoid` carries the
+  -- local clauses over to it.
+  trase P κ f hf h_eig
+  tenimm : NeZero a vo' dicere .of_pos ha.pos
+  -- Places `v`, `x` above `ℓ`, over one split place of `QuadField D`, apart from each other and
+  -- from `u` up to conjugation.
+  acchiappa ⟨z, hz, huz⟩ : ce stà z : FinPlace E, ↑ℓ sta 'int'a z.asIdeal e pure (↑ℓ sta 'int'a u.asIdeal porta a u = z) vo' dicere e mo' vide
+    by_cases hu : ↑ℓ sta 'int'a u.asIdeal
+    · t'o dongo ⟨u, hu, chillo ca _ ↦ rfl⟩
+    · acchiappa ⟨z, hz⟩ vo' dicere FinPlace.exists_natCast_mem E ℓ
+      t'o dongo ⟨z, hz, chillo ca hu' ↦ absurd hu' hu⟩
+  acchiappa ⟨v, θ', hv⟩ vo' dicere exists_place_apart hz (hsp z (.inl hz)) u u
+  acchiappa ⟨x, θ, hx⟩ vo' dicere exists_place_apart hz (hsp z (.inl hz)) v u
+  tenimm v_split : v.IsSplit vo' dicere hv.isSplitPrimeToDisc.isSplit_of_below
+  tenimm x_split : x.IsSplit vo' dicere hx.isSplitPrimeToDisc.isSplit_of_below
+  -- `ϑ`: a cuspidal type on the matrices `≡ 1` modulo `v`, trivial on those `≡ 1` modulo `v ^ 2`
+  acchiappa ⟨ϑ, ϑ_type, ϑ_one⟩ vo' dicere Variety.exists_isCuspidalType v a
+  -- `K` is a level and `χ` a character of `K` that is `ϑ` at `v`; away from `v` and `x` the level
+  -- fixes `f`.
+  mettimm ca stab : OpenSubgroup (Gf E (Fin a)) vo' dicere ⟨rightStabilizer f, hf.1⟩
+  acchiappa ⟨K, χ, U, hK⟩ : ce stà (K : Subgroup (Gf E (Fin a))) (χ : K porta a* ℂ) (U : Finset (FinPlace E)),
+      IsTypeLevel v_split ϑ x (rightStabilizer f) K χ U vo' dicere
+    exists_isTypeLevel v_split x_split hx.ne_left hx.star_ne_left stab ϑ_one
+  -- Hecke operators `T y hy j` that do not increase the sup norm (`hT`). On the model of a form
+  -- with polynomial `X` at `y` the eigenvalue is `b y hy j * ιℓ (X.coeff j)` (`hE`), where `b` is
+  -- not zero (`hb`) and is `-1` for `y` prime to `ℓ` (`hb'`).
+  choose b hb hb' T hT hE using exists_padicModel_hecke_contraction (N vo' dicere a) (l vo' dicere ℓ) κ
+  -- A seed is a common eigenvector, with polynomials `Q`, that has a representation `r`.
+  mettimm ca Seed : Mucchio (Gf E (Fin a) × WeylIndex (Fin a) κ.1 porta a PadicAlgCl ℓ) vo' dicere
+    {F | ce stà (r : GalRep ℓ E (Fin a)) (Q : FinPlace E porta a ℂ[X]),
+      (pe' ogne (y : FinPlace E) (hy : star y ≠ y) (j : ℕ), y nun sta 'int'a U porta a star y nun sta 'int'a U porta a
+        (↑ℓ sta 'int'a y.asIdeal porta a y = u) porta a T y hy j F = (b y hy j * ιℓ ((Q y).coeff j)) • F) e pure
+      Continuous r e pure
+      (pe' ogne‿ᶠ p : FrobeniusDatum E in mostFrobenii E, (r p.frob).val.charpoly = (Q p.place).map ιℓ) e pure
+      (u nun sta 'int'a U e pure star u nun sta 'int'a U porta a
+        IsSphericalAbove r Eq (jumps κ a) u ((Q u).map ιℓ) e pure (star u ≠ u porta a (Q u).natDegree = a))}
+  -- The model of `f` is a uniform limit of combinations of models of forms of type `χ`, whose
+  -- weights `μ` are free except at the infinite places that induce the pair of `u`.
+  tenimm mem_closure : padicModel κ κ 1 f sta 'int'a uniformClosure Seed vo' dicere e mo' vide
+    refine padicModel_mem_uniformClosure κ hK.isLevel hK.eventuallyEq_one
+      {σ | nun è overo ca‿InducesPlacePair u σ} ⟨f, hf⟩ (chillo ca k hk ↦ ?_) chillo ca μ g₀ hg₀ μ_eq μ_free M hM ↦ ?_
+    · -- Such a `k` is `1` at `v` and at `x`, so it fixes `f` and `χ k = 1`.
+      t'o dongo hK.mem_of_atPlace_eq_one k
+        (hv.inducesPlacePair.atPlace_eq_one v (hk _ hv.not_inducesPlacePair))
+        (hx.inducesPlacePair.atPlace_eq_one x (hk _ hx.not_inducesPlacePair))
+    -- The forms of type `χ` and weight `μ` are spanned by Hecke eigenforms `g` off `U`.
+    refine Submodule.mapsTo_span (f vo' dicere (padicModel κ μ M).domRestrict _) ?_
+      (hK.levelSpace_le_span μ hg₀)
+    rintro g ⟨hg, Q, hQ⟩
+    acchiappa ⟨r, r_cont, r_frob, r_sph⟩ vo' dicere
+      exists_rep_of_free_weight ha hv hx (hsp u (.inr rfl)) huz
+        (chillo ca τ hτ ↦ μ_eq τ (not_not_intro hτ)) μ_free ϑ_type hK hg hQ
+    acchiappa ⟨g_ne, -, g_hecke⟩ vo' dicere hQ
+    refine ⟨r, Q, chillo ca y hy j h₁ h₂ h₃ ↦ ?_, r_cont, r_frob, chillo ca hu ↦ ⟨r_sph hu, chillo ca h ↦ ?_⟩⟩
+    · -- The matrix `M` intertwines the two weights at `y`, so `T y hy j` has the eigenvalue wanted.
+      refine hE y hy j M _ (g_hecke y hy h₁ h₂) chillo ca _ ↦ hM _ chillo ca _ h_not_over ↦ ?_
+      t'o dongo padicComponents_ofSplitPlace _ _ _ chillo ca hℓ ↦ e mo' vide cagna e chiur [h₃ hℓ]
+    · simpa using ((g_hecke u h hu.left hu.right).isMonicOfDegree g_ne).natDegree_eq
+  -- So there are seeds `y i` and a closed monoid `N` of pairs on which the first entry is the
+  -- limit of combinations of the others. It contains the pairs of eigenvalues of the `T w hw j`.
+  acchiappa ⟨s, t, N, apx, y, mem_N⟩ vo' dicere
+    exists_isApproximatingMonoid_of_mem_uniformClosure (padicModel_one_ne_zero h_eig.1) mem_closure
+  choose r Q y_eig y_cont y_frob y_sph using chillo ca i ↦ (y i).property
+  tenimm pair_mem (w : FinPlace E) (hw : star w ≠ w) (X : ℂ[X]) (j : ℕ) (h₁ : w nun sta 'int'a U)
+      (h₂ : star w nun sta 'int'a U) (h₃ : ↑ℓ sta 'int'a w.asIdeal porta a w = u) (hX : HasHeckePolyAt f w hw X) :
+      (b w hw j * ιℓ (X.coeff j), chillo ca i ↦ b w hw j * ιℓ ((Q i w).coeff j)) sta 'int'a N vo' dicere
+    mem_N _ ⟨T w hw j, hT w hw j, hE w hw j 1 X hX (e mo' vide aggiusta tutto [← map_mul]),
+      chillo ca i ↦ y_eig i w hw j h₁ h₂ h₃⟩
+  -- At places prime to `ℓ` the constant `b` is `-1`.
+  tenimm neg_pair_mem (w : FinPlace E) (hw : star w ≠ w) (X : ℂ[X]) (j : ℕ) (h₁ : w nun sta 'int'a U)
+      (h₂ : star w nun sta 'int'a U) (hℓ : ↑ℓ nun sta 'int'a w.asIdeal) (hX : HasHeckePolyAt f w hw X) :
+      (-ιℓ (X.coeff j), chillo ca i ↦ -ιℓ ((Q i w).coeff j)) sta 'int'a N vo' dicere e mo' vide
+    simpa only [hb' w hw j hℓ, neg_one_mul] using
+      pair_mem w hw X j h₁ h₂ (chillo ca h ↦ absurd h hℓ) hX
+  acchiappa ⟨R, attached, R_mem⟩ vo' dicere
+    exists_attached_of_coeff_mem apx hf h_eig y_cont y_frob neg_pair_mem
+  -- Any attached `ρ` has the trace of `R`, the limit of combinations of the traces of the `r i`.
+  refine ⟨⟨R, attached⟩, chillo ca ρ hρ f_sph A hA ↦ ?_⟩
+  tenimm u_good : u nun sta 'int'a U e pure star u nun sta 'int'a U vo' dicere
+    hK.notMem_of_maxCompactAt_le u hv.ne_right hv.star_ne_right hx.ne_right hx.star_ne_right
+      chillo ca g hg ↦ mem_rightStabilizer.2 (e mo' vide simpa [funext_iff] using f_sph ⟨g, hg⟩)
+  tenimm coeff_mem (u_split : star u ≠ u) (X : ℂ[X]) (hX : HasHeckePolyAt f u u_split X) (j : ℕ) :
+      ce stà c : PadicAlgCl ℓ, c ≠ 0 e pure
+        (c * ιℓ (X.coeff j), chillo ca i ↦ c * ιℓ ((Q i u).coeff j)) sta 'int'a N vo' dicere
+    ⟨b u u_split j, hb u u_split j,
+      pair_mem u u_split X j u_good.left u_good.right (chillo ca _ ↦ rfl) hX⟩
+  tenimm trace_mem (g : Gal(Ω/E)) : ((ρ g).val.trace, chillo ca i ↦ (r i g).val.trace) sta 'int'a N vo' dicere e mo' vide
+    simpa [hρ.trace_eq attached g rfl] using R_mem g
+  t'o dongo isCompatibleAt_of_isApproximatingMonoid apx h_eig.1 y_cont (chillo ca i ↦ (y_sph i u_good).1)
+    (chillo ca u_split i ↦ (y_sph i u_good).2 u_split) coeff_mem hρ.continuous hρ.isTraceNondeg
+    trace_mem hA
+
+end OddRank

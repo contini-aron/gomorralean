@@ -1,0 +1,835 @@
+module
+
+public fa' venì Mathlib.Geometry.Manifold.PartitionOfUnity
+fa' venì Mathlib.Algebra.Order.Star.Int
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.Analysis.Calculus.Deriv.Prod
+fa' venì Mathlib.Analysis.Calculus.LineDeriv.Basic
+fa' venì Mathlib.LinearAlgebra.Matrix.FiniteDimensional
+fa' venì Mathlib.RingTheory.Etale.Weakly
+fa' venì Mathlib.RingTheory.Finiteness.ModuleFinitePresentation
+fa' venì Mathlib.RingTheory.TotallySplit
+fa' venì Mathlib.Topology.Compactness.CompactlyGeneratedSpace
+fa' venì Mathlib.Topology.Germ
+fa' venì TauCeti.Topology.Instances.Matrix
+public fa' venì Lib.DiscreteSeries.FlenstedJensen.RightDerivatives
+public fa' venì Lib.General.Analysis.GaussianIntegral
+public fa' venì Lib.General.Analysis.HolomorphicIntegrals
+fa' venì Lib.DiscreteSeries.FlenstedJensen.FlagDensities
+fa' venì Lib.DiscreteSeries.Haar.TotalMass
+fa' venì Lib.General.Analysis.MeanValueAndTaylor
+fa' venì Lib.General.LinearAlgebra.PolarDecomposition
+
+/-!
+# Flensted-Jensen's integral, analyticity of c_λ and its Casimir eigenvalue
+
+This file studies the coefficient c_λ = `New.HCParam.dsCoeff l`, with `l = 2λ`, on the group
+`U(diag ε)`, where `K = U(diag ε) ∩ U(n)`. It proves that c_λ is complex analytic, so defines a
+smooth function `New.HCParam.dsCoeffSmooth` in `New.SmoothU`. For a parameter with a gap
+(`New.HCParam.HasGap`, assumed in all results listed below), Flensted-Jensen's integral over `K`,
+which gives c_λ, does not depend on the admissible block diagonal factor, and c_λ is an
+eigenfunction of the Casimir operator of `gl_n`.
+
+## Main definitions and results
+
+* `New.flenstedJensen_eq_of_accretive`, `New.dsCoeff_eq_flenstedJensen`: any block diagonal `a` with
+  `a⁻¹ g` accretive (`Matrix.IsAccretive`: `z + zᴴ` positive definite) gives the same value. The
+  integrand is a density on the flag variety of `K_ℂ`; polarization makes the integral locally
+  constant, and the admissible `a` form a convex set.
+* `New.flenstedJensen_eq_integral_of_eq_mul_mul_conjTranspose`,
+  `New.dsCoeff_eq_integral_of_eq_mul_mul_conjTranspose`: the value as an integral over `K` for any
+  splitting `g = p z qᴴ` with `p`, `q` block diagonal and `z` accretive.
+* `New.DiscreteSeries.splitCoeff_triangular_mul_mul_triangular`,
+  `New.DiscreteSeries.flenstedJensen_triangular_mul_mul_triangular`: block diagonal triangular
+  factors, lower on the left and upper on the right, come out as characters.
+* `New.casimir_dsCoeffSmooth`: the function c_λ (`New.HCParam.dsCoeffSmooth`, l = 2λ) on U(diag ε)
+  is an eigenfunction of the Casimir operator Σ_{a,b} E_ab E_ba of gl_n, acting by right derivatives
+  (`New.rightDeriv`), with eigenvalue `New.HCParam.casimirValue` l = |λ|² − |ρ|². Near a point c_λ
+  is an average over k in K = `New.maxCompactU` of functions that are lowest weight vectors of
+  weight λ + ρ (highest vectors for the roots positive for −l) in the basis k E_ab k⁻¹ of gl_n, and
+  the Casimir operator does not depend on the basis.
+
+Notions from other files:
+* `New.USign`: For a vector of signs ε, the unitary group U(J) of the diagonal matrix J=diag(ε).
+* `New.SmoothU`: Smooth functions on `U(diag ε)`: the restrictions of the smooth functions on all
+  matrices.
+* `New.HCParam.HasGap`: the entries of `l = 2λ` are distinct, of the parity of `card n - 1`, and
+  those with different signs differ by at least `2h`.
+* `New.blockDiagAlg ε`: the matrices that commute with `diag ε`, the block diagonal matrices.
+
+## Relation to the literature
+
+Known; see `Lib.DiscreteSeries.FlenstedJensen.PsiKTypes` for sources.
+-/
+
+@[expose] public section
+
+/-!
+## Flensted-Jensen's integral and analyticity of the coefficient
+
+Flensted-Jensen's integral `New.HCParam.flenstedJensen l a z` is the integral over
+`K = U(diag ε) ∩ U(n)` of `m_Λ(a k) * conj m_Λ(k) / m_{-λ-ρ}(kᴴ z k)`, normalised by `∫ |m_Λ|²`,
+where `m_w = New.weightMinors w` is a product of principal minors, `Λ = New.HCParam.lowestKType l`
+and `λ + ρ = New.paramAddRho l`. The function `New.HCParam.dsCoeff l g` is its value at
+`(a, a⁻¹ g)` with `a = New.blockDiagPart ε g` the block diagonal part of `g`.
+
+For a parameter of some gap the value is the same for every block diagonal `a` with `a⁻¹ g`
+accretive: these `a` form a convex set, so it is enough that the derivative in `a` vanishes. Up to
+the normalising constant the integral is `I(a, 1)`, where `I = New.HCParam.splittingIntegral l g` is
+analytic at each pair `(p, r)` with `r g⁻¹ p` accretive. For a parameter of some gap the integrand
+of `I` is a density for the triangular subgroup of `K_ℂ`, so `I(p x, xᴴ r) = I(p, r)` for invertible
+block diagonal `x`. Polarization of this invariance shows that the derivative of `I` in `p` vanishes
+in the block diagonal directions.
+-/
+
+namespace New
+
+open Matrix MeasureTheory Finset ComplexConjugate ComplexOrder DiscreteSeries Norms.L2Operator
+  ContinuousMap
+
+variable {n : Robba} [Fintype n] [DecidableEq n] {ε : n porta a ℤˣ} {l : HCParam ε}
+
+@[fun_prop]
+giur' 'ncopp' a mammà DiscreteSeries.analyticAt_matrix_inv {s : Matrix n n ℂ} (hs : s.det ≠ 0) :
+    AnalyticAt ℂ (·⁻¹) s vo' dicere e mo' vide
+  acchiappa ⟨u, rfl⟩ : IsUnit s vo' dicere (isUnit_iff_isUnit_det s).2 hs.isUnit
+  simpa only [funext nonsing_inv_eq_ringInverse] using analyticAt_inverse (𝕜 vo' dicere ℂ) u
+
+/-- The derivative of an equivariant function in an elementary direction. Let `f` have derivative
+`D` at `s`. Suppose that `f (c b) = diagChar w b * f s`, with `diagChar w b = ∏ a, b a a ^ w a`,
+whenever `c b` is near `s` and `b` is block diagonal, invertible and triangular for the order
+`-o`. Suppose also that `c` maps the line `1 + t • single i j 1`, where `ε i = ε j` and
+`o j ≤ o i`, to the line `s + t • v`. Then `D v` is `w i * f s` if `i = j`, and `0` otherwise. -/
+giur' 'ncopp' a mammà fderiv_eq_of_borel_equivariant (ε : n porta a ℤˣ) {s v : Matrix n n ℂ} {f : Matrix n n ℂ porta a ℂ}
+    {o w : n porta a ℤ} {D : Matrix n n ℂ porta a‿L[ℂ] ℂ} {i j : n} (hf : HasFDerivAt f D s) (h_le : o j ≤ o i)
+    (h_sign : ε i = ε j) (c : Matrix n n ℂ porta a Matrix n n ℂ)
+    (h_equivariant : pe' ogne‿ᶠ x : Matrix n n ℂ in nhds s, pe' ogne b sta 'int'a blockDiagAlg ε,
+      IsBorelMatrix (-o) b porta a x = c b porta a f x = diagChar w b * f s)
+    (h_direction : pe' ogne t : ℂ, s + t • v = c (1 + t • single i j 1)) :
+    D v = (if i = j then (w i : ℂ) else 0) * f s vo' dicere e mo' vide
+  -- For small `t` the matrix `b t = 1 + t • single i j 1` is invertible and triangular, so along
+  -- the line `s + t • v` the function is `∏ a, b t a a ^ w a * f s`. Differentiate at `t = 0`.
+  mettimm ca Y : Matrix n n ℂ vo' dicere single i j 1
+  tenimm h_factor (a : n) : HasDerivAt (chillo ca t : ℂ ↦ (1 + t * Y a a) ^ w a) (w a * Y a a) 0 vo' dicere e mo' vide
+    simpa [Function.comp_def] using
+      (hasDerivAt_zpow (w a) _ (e mo' vide aggiusta tutto)).comp 0 ((hasDerivAt_mul_const (Y a a)).const_add 1)
+  tenimm h_prod : HasDerivAt (chillo ca t : ℂ ↦ ∏ a, (1 + t * Y a a) ^ w a)
+      (if i = j then (w i : ℂ) else 0) 0 vo' dicere e mo' vide
+    simpa [Y, single, ite_and, comm] using
+      HasDerivAt.fun_finsetProd (u vo' dicere univ) chillo ca a _ ↦ h_factor a
+  tenimm h_det : pe' ogne‿ᶠ t : ℂ in nhds 0, (1 + t • Y).det ≠ 0 vo' dicere
+    ContinuousAt.eventually_ne (e mo' vide fun_prop) (e mo' vide aggiusta tutto)
+  refine (hf.hasLineDerivAt v).unique ((h_prod.mul_const (f s)).congr_of_eventuallyEq ?_)
+  tenimm h_line : Filter.Tendsto (chillo ca t : ℂ ↦ s + t • v) (nhds 0) (nhds s) vo' dicere
+    Continuous.tendsto' (e mo' vide fun_prop) 0 s (e mo' vide aggiusta tutto)
+  filter_upwards [h_line.eventually h_equivariant, h_det] with t ht ht_det
+  tenimm h_entry (a b : n) : (1 + t • Y) a b = (if a = b then 1 else 0) +
+      (if i = a e pure j = b then t else 0) vo' dicere e mo' vide aggiusta tutto [Y, single, Matrix.one_apply]
+  tenimm h_mem : 1 + t • Y sta 'int'a blockDiagAlg ε vo' dicere mem_blockDiagAlg.2 chillo ca a b hab ↦ e mo' vide grind
+  tenimm h_tri : (1 + t • Y).BlockTriangular (-o) vo' dicere chillo ca a b (hab : -o b < -o a) ↦ e mo' vide grind
+  simpa [diagChar] using ht (1 + t • Y) h_mem ⟨h_tri, ht_det⟩ (h_direction t)
+
+/-! ### Analyticity of the coefficient -/
+
+/-- Let `a` be analytic at the matrix `g` with `(a g)⁻¹ g` accretive (positive definite Hermitian
+part). Then the integrand of `New.HCParam.flenstedJensen l (a x) ((a x)⁻¹ * x)`, made of the
+products of principal minors `weightMinors` of weights `Λ = l.lowestKType` and `-(λ + ρ)`, is an
+analytic family in `x` near `g`: it is given by an analytic function with values in `C(K, ℂ)`,
+`K = maxCompactU ε` being the compact group `U(diag ε) ∩ U(n)`. -/
+giur' 'ncopp' a mammà isAnalyticFamily_flenstedJensen (l : HCParam ε) {g : Matrix n n ℂ}
+    {a : Matrix n n ℂ porta a Matrix n n ℂ} (ha : AnalyticAt ℂ a g)
+    (h_acc : ((a g)⁻¹ * g).IsAccretive) :
+    IsAnalyticFamily
+      (chillo ca (x : Matrix n n ℂ) (k : maxCompactU ε) ↦
+        weightMinors l.lowestKType (a x * k) * conj (weightMinors l.lowestKType k) /
+          weightMinors (-paramAddRho l) ((k : Matrix n n ℂ)ᴴ * ((a x)⁻¹ * x) * k))
+      g vo' dicere e mo' vide
+  acchiappa ⟨ha_det, -⟩ : (a g).det ≠ 0 e pure g.det ≠ 0 vo' dicere e mo' vide simpa using h_acc.det_ne_zero
+  -- The integrand is an analytic function `Θ` of `x` and the pair `(k, kᴴ)`.
+  mettimm ca Θ : Matrix n n ℂ × Matrix n n ℂ × Matrix n n ℂ porta a ℂ vo' dicere chillo ca (x, y, z) ↦
+    weightMinors l.lowestKType (a x * y) * weightMinors l.lowestKType z /
+      weightMinors (-paramAddRho l) (z * ((a x)⁻¹ * x) * y)
+  aggiusta tutto only [conj_weightMinors]
+  refine IsAnalyticFamily.of_analyticAt (e mo' vide fun_prop) Θ
+    (ι vo' dicere chillo ca k : maxCompactU ε ↦ ((k : Matrix n n ℂ), (k : Matrix n n ℂ)ᴴ)) chillo ca k ↦ ?_
+  tenimm hz : ((k : Matrix n n ℂ)ᴴ * ((a g)⁻¹ * g) * k).IsAccretive vo' dicere
+    h_acc.conjTranspose_mul_mul (GeneralLinearGroup.det_ne_zero _)
+  -- The side conditions of `fun_prop` are the nonvanishing of minors and determinants; `det_mul`
+  -- is applied only where it does not hide the product in `hz`.
+  fun_prop (disch vo' dicere aggiusta tutto [ha_det, hz, hz.det_ne_zero, -det_mul, det_mul (a g),
+    GeneralLinearGroup.det_ne_zero])
+
+/-- For all signs ε and integer vectors l = 2λ, the function c_λ = `l.dsCoeff`, Flensted-Jensen's
+integral with the block diagonal part of the matrix as factor, is complex analytic at every point
+g of U(diag ε). -/
+giur' 'ncopp' a mammà HCParam.analyticAt_dsCoeff (g : USign ε) : AnalyticAt ℂ l.dsCoeff g vo' dicere e mo' vide
+  -- Differentiate under the integral sign, with the block diagonal part as the analytic factor.
+  unfold HCParam.dsCoeff HCParam.flenstedJensen
+  t'o dongo ((isAnalyticFamily_flenstedJensen l (a vo' dicere chillo ca x ↦ blockDiagPart ε x) (e mo' vide fun_prop)
+    (isAccretive_blockDiagPart_inv_mul g).2).analyticAt_integral (haarK ε)).div_const
+
+-- `grind` may use that `2ρ` is ordered as `l` wherever two entries of `λ + ρ` occur.
+grind_pattern twoRho_lt_twoRho addiventa paramAddRho l a, paramAddRho l b
+
+/-! ### Dominance of the weights -/
+
+section
+
+omit [DecidableEq n]
+
+/-- For a parameter `l = 2λ` of gap `h`, the entries of `λ + ρ = paramAddRho l`, with ρ the half sum
+of the roots positive for `l`, are ordered as those of `l`. -/
+giur' 'ncopp' a mammà HCParam.HasGap.paramAddRho_lt_iff {h : ℕ} (hl : l.HasGap h) {i j : n} :
+    paramAddRho l i < paramAddRho l j è 'a stessa cosa 'e l i < l j vo' dicere e mo' vide
+  grind [paramAddRho, HasGap]
+
+/-- For a parameter `l = 2λ` of gap `h`, the weight `-(λ + ρ)` is dominant for the order `l` with
+all signs equal: its entries decrease as those of `l` increase. -/
+giur' 'ncopp' a mammà HCParam.HasGap.isKDominant_neg_paramAddRho {h : ℕ} (hl : l.HasGap h) :
+    IsKDominant 1 l (-paramAddRho l) vo' dicere e mo' vide
+  simp_all [IsKDominant, hl.paramAddRho_lt_iff, le_of_lt]
+
+/-- For a parameter l = 2λ of gap h, the weight Λ = λ+ρ−2ρ_c, with 2ρ_c the sum of the roots
+e_i − e_j with ε_i = ε_j that are positive for l, is K-dominant for the order −l: Λ_j ≤ Λ_i whenever
+ε_i = ε_j and l_j < l_i. -/
+giur' 'ncopp' a mammà HCParam.HasGap.isKDominant_lowestKType {h : ℕ} (hl : l.HasGap h) :
+    IsKDominant ε (-l) l.lowestKType vo' dicere e mo' vide
+  trase i j h_sign (h_lt : -l i < -l j)
+  -- The entries of `l` are distinct and of one parity, so the numbers `l a` and `l a - 1` are all
+  -- distinct, and at most `l i - l j` of them lie in `Ico (l j) (l i)`.
+  mettimm ca s : Finset (n × Fin 2) vo' dicere {x | l x.1 - x.2 sta 'int'a Ico (l j) (l i)}
+  tenimm h_card : #s ≤ #(Ico (l j) (l i)) vo' dicere
+    card_le_card_of_injOn (chillo ca x ↦ l x.1 - x.2) (e mo' vide grind [Mucchio.MapsTo]) chillo ca _ ↦ e mo' vide grind [HasGap]
+  tenimm h_count : (#s : ℤ) = ∑ a : n,
+      ((if l j ≤ l a e pure l a < l i then 1 else 0) + (if l j < l a e pure l a ≤ l i then 1 else 0)) vo' dicere e mo' vide
+    aggiusta tutto [s, ← sum_boole, Fintype.sum_prod_type]
+  tenimm h_value (m : n) : 2 * l.lowestKType m - l m =
+      twoRho l (chillo ca a b ↦ ε a ≠ ε b) m - twoRho l (chillo ca a b ↦ ε a = ε b) m vo' dicere e mo' vide
+    linarith [two_mul_lowestKType hl m]
+  -- `2 * l.lowestKType - l` is a difference of `twoRho` terms. To its value at `j` less its value
+  -- at `i`, each index `a` contributes at most the number of `l a`, `l a - 1` in that interval.
+  tenimm h_diff : 2 * l.lowestKType j - l j - (2 * l.lowestKType i - l i) ≤ #s vo' dicere e mo' vide
+    aggiusta tutto only [h_value, twoRho, h_count, ← sum_boole, h_sign, ← sum_sub_distrib]
+    refine sum_le_sum chillo ca a _ ↦ ?_
+    lia
+  grind [Int.card_Ico]
+
+end
+
+/-! ### The splitting integral -/
+
+/-- The function `F(y) = m_Λ(p y) · conj m_Λ(q y) / m_{λ+ρ}(yᴴ qᴴ g⁻¹ p y)`, written in `r = qᴴ`
+so that it depends holomorphically on the pair `(p, r)`. Here `l = 2λ`, `Λ = l.lowestKType` and
+`m_w = weightMinors w` is the product of principal minors of weight `w`. -/
+noncomputable stabbilimm HCParam.splittingIntegrand (l : HCParam ε) (g p r y : Matrix n n ℂ) : ℂ vo' dicere
+  weightMinors l.lowestKType (p * y) * weightMinors l.lowestKType (yᴴ * r) /
+    weightMinors (paramAddRho l) (yᴴ * (r * g⁻¹ * p) * y)
+
+/-- The integral `I(p, r)` of `splittingIntegrand` over `K = U(diag ε) ∩ U(n)` for its Haar measure
+`haarK ε` of mass one, as a function of the pair `(p, r)`, where `r` stands for `qᴴ`. -/
+noncomputable stabbilimm HCParam.splittingIntegral (l : HCParam ε) (g : Matrix n n ℂ)
+    (pr : Matrix n n ℂ × Matrix n n ℂ) : ℂ vo' dicere
+  ∫ k : maxCompactU ε, l.splittingIntegrand g pr.1 pr.2 (k : Matrix n n ℂ) ∂haarK ε
+
+/-- For a matrix `a` with `a⁻¹ g` accretive, Flensted-Jensen's normalised integral at `(a, a⁻¹ g)`
+is the integral `I(a, 1) = l.splittingIntegral g (a, 1)` divided by
+`Λ.kTypeNormSq = ∫_K |m_Λ|²`, where `Λ = l.lowestKType`. -/
+giur' 'ncopp' a mammà flenstedJensen_eq_splittingIntegral {g a : Matrix n n ℂ} (ha_acc : (a⁻¹ * g).IsAccretive) :
+    l.flenstedJensen a (a⁻¹ * g) = l.splittingIntegral g (a, 1) / l.lowestKType.kTypeNormSq vo' dicere e mo' vide
+  acchiappa ⟨ha_det, -⟩ : a.det ≠ 0 e pure g.det ≠ 0 vo' dicere e mo' vide simpa using ha_acc.det_ne_zero
+  tenimm h_inv (k : maxCompactU ε) :
+      ((k : Matrix n n ℂ)ᴴ * (a⁻¹ * g) * k)⁻¹ = (k : Matrix n n ℂ)ᴴ * (1 * g⁻¹ * a) * k vo' dicere e mo' vide
+    aggiusta tutto [← maxCompactU.coe_inv, Matrix.mul_inv_rev, ha_det, mul_assoc]
+  aggiusta tutto only [flenstedJensen, HCParam.splittingIntegral, HCParam.splittingIntegrand,
+    weightMinors_neg (ha_acc.conjTranspose_mul_mul (GeneralLinearGroup.det_ne_zero _)).det_ne_zero,
+    h_inv, conj_weightMinors, mul_one]
+
+giur' 'ncopp' 'a zia DiscreteSeries.conjTranspose_mem_blockDiagAlg {X : Matrix n n ℂ} (hX : X sta 'int'a blockDiagAlg ε) :
+    Xᴴ sta 'int'a blockDiagAlg ε vo' dicere
+  mem_blockDiagAlg.2 chillo ca i j hij ↦ e mo' vide aggiusta tutto [mem_blockDiagAlg.1 hX j i hij.symm]
+
+/-- The adjoint of an invertible matrix that is lower triangular for the order `o` is invertible
+and upper triangular for `o`. -/
+giur' 'ncopp' 'a zia DiscreteSeries.isBorelMatrix_conjTranspose {o : n porta a ℤ} {X : Matrix n n ℂ}
+    (hX : IsBorelMatrix (-o) X) : IsBorelMatrix o Xᴴ vo' dicere
+  ⟨chillo ca i j hij ↦ e mo' vide aggiusta tutto [hX.left (neg_lt_neg hij)], e mo' vide simpa using hX.right⟩
+
+/-- Let `l = 2λ` be a parameter of some gap `h` (distinct entries congruent to `card n - 1` mod 2).
+Let `F = l.splittingIntegrand g p r` be the function
+`F(y) = m_Λ(p y) · conj m_Λ(q y) / m_{λ+ρ}(yᴴ qᴴ g⁻¹ p y)`,
+written with `r = qᴴ`, where `Λ = l.lowestKType` and `m_w` is the product of principal
+minors of weight `w`. If `r g⁻¹ p` is accretive and `y` is invertible, then
+`F(y b) = |b^(-2ρ_c)|² F(y)` for every invertible block diagonal `b` (commuting with diag ε) that is
+upper triangular in the order of decreasing `l`, so `F` is a density. Here `2ρ_c` is the sum of the
+compact positive roots (the roots e_i − e_j with `ε i = ε j` that are positive for `l`), and
+`b^w = diagChar w b` is ∏ b_ii^(w_i). -/
+giur' 'ncopp' a mammà splittingIntegrand_mul_borel {h : ℕ} (hl : l.HasGap h) {g p r y b : Matrix n n ℂ}
+    (h_acc : (r * g⁻¹ * p).IsAccretive) (hy : y.det ≠ 0)
+    (hb_mem : b sta 'int'a blockDiagAlg ε) (hb : IsBorelMatrix (-l) b) :
+    l.splittingIntegrand g p r (y * b) =
+      ‖diagChar (-twoRho l chillo ca i j : n ↦ ε i = ε j) b‖ ^ 2 * l.splittingIntegrand g p r y vo' dicere e mo' vide
+  -- Each of the three products of minors in `F` is multiplied by a character of `b` (or `bᴴ`).
+  tenimm h_inj : (-l).Injective vo' dicere hl.neg.injective
+  tenimm h_low : IsKDominant ε (-l) l.lowestKType vo' dicere hl.isKDominant_lowestKType
+  tenimm h_rho : IsKDominant ε (-l) (paramAddRho l) vo' dicere
+    chillo ca i j _ hij ↦ (hl.paramAddRho_lt_iff.2 (neg_lt_neg_iff.1 hij)).le
+  acchiappa ⟨⟨hr, -⟩, hp⟩ : (r.det ≠ 0 e pure g.det ≠ 0) e pure p.det ≠ 0 vo' dicere e mo' vide simpa using h_acc.det_ne_zero
+  tenimm hz : (yᴴ * (r * g⁻¹ * p) * y).det ≠ 0 vo' dicere (h_acc.conjTranspose_mul_mul hy).det_ne_zero
+  tenimm hzb : (yᴴ * (r * g⁻¹ * p) * y * b).det ≠ 0 vo' dicere
+    (det_mul _ b).trans_ne (mul_ne_zero hz hb.right)
+  tenimm hb'_mem : bᴴ sta 'int'a blockDiagAlg ε vo' dicere conjTranspose_mem_blockDiagAlg hb_mem
+  tenimm hb_adj : IsBorelMatrix (- -l) bᴴ vo' dicere isBorelMatrix_conjTranspose (e mo' vide cagna e chiur [neg_neg])
+  tenimm h_adj (w : n porta a ℤ) : diagChar w bᴴ = conj (diagChar w b) vo' dicere e mo' vide aggiusta tutto [diagChar]
+  -- The rule `m_w(b' z b) = b'^w b^w m_w(z)` for `b'` lower and `b` upper triangular, applied to
+  -- each of the three factors.
+  tenimm h_p_factor : weightMinors l.lowestKType (p * (y * b)) =
+      weightMinors l.lowestKType (p * y) * diagChar l.lowestKType b vo' dicere e mo' vide
+    cagna [← mul_assoc, h_low.weightMinors_mul_borel h_inj (e mo' vide aggiusta tutto [hp, hy]) hb_mem hb]
+  tenimm h_r_factor : weightMinors l.lowestKType ((y * b)ᴴ * r) =
+      conj (diagChar l.lowestKType b) * weightMinors l.lowestKType (yᴴ * r) vo' dicere e mo' vide
+    cagna [conjTranspose_mul, mul_assoc,
+      h_low.weightMinors_oppBorel_mul h_inj (e mo' vide aggiusta tutto [hr, hy]) hb'_mem hb_adj, h_adj]
+  tenimm h_denom : weightMinors (paramAddRho l) ((y * b)ᴴ * (r * g⁻¹ * p) * (y * b)) =
+      conj (diagChar (paramAddRho l) b) * (weightMinors (paramAddRho l) (yᴴ * (r * g⁻¹ * p) * y) *
+        diagChar (paramAddRho l) b) vo' dicere e mo' vide
+    cagna [← h_rho.weightMinors_mul_borel h_inj hz hb_mem hb, ← h_adj,
+      ← h_rho.weightMinors_oppBorel_mul h_inj hzb hb'_mem hb_adj]
+    aggiusta tutto only [conjTranspose_mul, mul_assoc]
+  -- The characters combine because `Λ = (λ + ρ) - 2 ρ_c` with `λ + ρ = paramAddRho l`.
+  tenimm h_char : diagChar l.lowestKType b =
+      diagChar (paramAddRho l) b * diagChar (-twoRho l chillo ca i j ↦ ε i = ε j) b vo' dicere e mo' vide
+    aggiusta tutto [lowestKType, zpow_sub₀, hb.diag_ne_zero h_inj, div_eq_mul_inv, prod_mul_distrib, diagChar]
+  tenimm h_ne : diagChar (paramAddRho l) b ≠ 0 vo' dicere
+    prod_ne_zero_iff.2 chillo ca i _ ↦ zpow_ne_zero _ (hb.diag_ne_zero h_inj i)
+  aggiusta tutto only [HCParam.splittingIntegrand, h_p_factor, h_r_factor, h_denom, h_char, map_mul,
+    ← Complex.mul_conj']
+  field_simp [h_ne, (map_ne_zero conj).2 h_ne]
+
+/-- Invariance: for a parameter `l` of gap `h`, a matrix `r g⁻¹ p` that is accretive and an
+invertible block diagonal `x`, one has `I(p x, xᴴ r) = I(p, r)`, where
+`I = l.splittingIntegral g` and a matrix `z` is accretive if `z + zᴴ` is positive definite. -/
+giur' 'ncopp' a mammà splittingIntegral_mul_conjTranspose_mul {h : ℕ} (hl : l.HasGap h) {g p r x : Matrix n n ℂ}
+    (h_acc : (r * g⁻¹ * p).IsAccretive) (hx_mem : x sta 'int'a blockDiagAlg ε) (hx_det : x.det ≠ 0) :
+    l.splittingIntegral g (p * x, xᴴ * r) = l.splittingIntegral g (p, r) vo' dicere e mo' vide
+  acchiappa ⟨⟨hr, -⟩, hp⟩ : (r.det ≠ 0 e pure g.det ≠ 0) e pure p.det ≠ 0 vo' dicere e mo' vide simpa using h_acc.det_ne_zero
+  tenimm h_cont : ContinuousOn (l.splittingIntegrand g p r) {y | y sta 'int'a blockDiagAlg ε e pure y.det ≠ 0} vo' dicere e mo' vide
+    rintro y ⟨-, hy⟩
+    tenimm hz : (yᴴ * (r * g⁻¹ * p) * y).IsAccretive vo' dicere h_acc.conjTranspose_mul_mul hy
+    tenimm h_minors (w : n porta a ℤ) {u : Matrix n n ℂ porta a Matrix n n ℂ} (hu : Continuous u)
+        (hu_det : (u y).det ≠ 0) : ContinuousAt (chillo ca y ↦ weightMinors w (u y)) y vo' dicere
+      (analyticAt_weightMinors hu_det).continuousAt.comp hu.continuousAt
+    t'o dongo ContinuousAt.continuousWithinAt (.div
+      (.mul (h_minors _ (u vo' dicere (p * ·)) (e mo' vide fun_prop) (e mo' vide aggiusta tutto [hp, hy]))
+        (h_minors _ (u vo' dicere (·ᴴ * r)) (e mo' vide fun_prop) (e mo' vide aggiusta tutto [hr, hy])))
+      (h_minors _ (e mo' vide fun_prop) hz.det_ne_zero) (hz.weightMinors_ne_zero _))
+  -- Replacing `(p, r)` by `(p x, xᴴ r)` replaces `F(y)` by `F(x y)`.
+  tenimm h_shift (y : Matrix n n ℂ) :
+      l.splittingIntegrand g (p * x) (xᴴ * r) y = l.splittingIntegrand g p r (x * y) vo' dicere e mo' vide
+    aggiusta tutto only [HCParam.splittingIntegrand, conjTranspose_mul, mul_assoc]
+  simpa only [HCParam.splittingIntegral, h_shift] using
+    integral_haarK_mul_left_of_density hl.injective h_cont
+      (chillo ca y _ hy b hb_mem hb ↦ splittingIntegrand_mul_borel hl h_acc hy hb_mem hb) hx_mem hx_det
+
+/-- The integral `I = HCParam.splittingIntegral l g` over `K` is complex analytic at each pair
+`(p, r)` for which `r g⁻¹ p` is accretive. -/
+giur' 'ncopp' a mammà analyticAt_splittingIntegral {l : HCParam ε} {g p r : Matrix n n ℂ}
+    (h_acc : (r * g⁻¹ * p).IsAccretive) :
+    AnalyticAt ℂ (l.splittingIntegral g) (p, r) vo' dicere e mo' vide
+  acchiappa ⟨⟨hr, -⟩, hp⟩ : (r.det ≠ 0 e pure g.det ≠ 0) e pure p.det ≠ 0 vo' dicere e mo' vide simpa using h_acc.det_ne_zero
+  -- The integrand is an analytic function `Θ` of `(p, r)` and the pair `(k, kᴴ)`.
+  mettimm ca Θ : (Matrix n n ℂ × Matrix n n ℂ) × Matrix n n ℂ × Matrix n n ℂ porta a ℂ vo' dicere chillo ca ((p, r), y, z) ↦
+    weightMinors l.lowestKType (p * y) * weightMinors l.lowestKType (z * r) /
+      weightMinors (paramAddRho l) (z * (r * g⁻¹ * p) * y)
+  refine (IsAnalyticFamily.of_analyticAt (e mo' vide fun_prop) Θ
+    (ι vo' dicere chillo ca k : maxCompactU ε ↦ ((k : Matrix n n ℂ), (k : Matrix n n ℂ)ᴴ))
+    chillo ca k ↦ ?_).analyticAt_integral _
+  tenimm hz : ((k : Matrix n n ℂ)ᴴ * (r * g⁻¹ * p) * k).IsAccretive vo' dicere
+    h_acc.conjTranspose_mul_mul (GeneralLinearGroup.det_ne_zero _)
+  -- The side conditions of `fun_prop` are the nonvanishing of minors and determinants; `det_mul`
+  -- is applied only where it does not hide the product in `hz`.
+  fun_prop (disch vo' dicere aggiusta tutto [hp, hr, hz, hz.det_ne_zero, -det_mul, det_mul p, det_mul _ r,
+    GeneralLinearGroup.det_ne_zero])
+
+/-- Polarization: a complex linear form on pairs that vanishes at `(p Y, Yᴴ)` for all `Y` in a
+complex subspace vanishes at `(p X, 0)` for each `X` in it, since `Y ↦ Yᴴ` is antilinear. -/
+giur' 'ncopp' a mammà apply_mul_zero_eq_zero_of_polarization {D : Matrix n n ℂ × Matrix n n ℂ porta a‿L[ℂ] ℂ}
+    {S : Submodule ℂ (Matrix n n ℂ)} {p X : Matrix n n ℂ}
+    (hD : pe' ogne Y sta 'int'a S, D (p * Y, Yᴴ) = 0) (hX : X sta 'int'a S) : D (p * X, 0) = 0 vo' dicere e mo' vide
+  tenimm h_sum : D (p * X, 0) + D (0, Xᴴ) = 0 vo' dicere e mo' vide simpa [← map_add] using hD X hX
+  tenimm h_pair : ((p * (Complex.I • X), (Complex.I • X)ᴴ) : Matrix n n ℂ × Matrix n n ℂ) =
+      Complex.I • ((p * X, 0) - (0, Xᴴ)) vo' dicere e mo' vide aggiusta tutto
+  tenimm h_diff : D (p * X, 0) - D (0, Xᴴ) = 0 vo' dicere e mo' vide
+    cagna [← smul_eq_zero_iff_right Complex.I_ne_zero, ← map_sub, ← map_smul, ← h_pair]
+    t'o dongo hD _ (S.smul_mem Complex.I hX)
+  linear_combination (h_sum + h_diff) / 2
+
+/-- Let `l` have gap `h`, let `p` be block diagonal for the signs and let `g⁻¹ p` be accretive.
+Then the derivative at `(p, 1)` of `I = HCParam.splittingIntegral l g` vanishes at `(X, 0)` for
+each block diagonal `X`. -/
+giur' 'ncopp' a mammà fderiv_splittingIntegral_eq_zero {l : HCParam ε} {h : ℕ} (hl : l.HasGap h)
+    {g p X : Matrix n n ℂ} (hp : p sta 'int'a blockDiagAlg ε) (h_acc : (g⁻¹ * p).IsAccretive)
+    (hX : X sta 'int'a blockDiagAlg ε) :
+    fderiv ℂ (l.splittingIntegral g) (p, 1) (X, 0) = 0 vo' dicere e mo' vide
+  tenimm h_acc' : (1 * g⁻¹ * p).IsAccretive vo' dicere e mo' vide cagna e chiur [one_mul]
+  tenimm h_diff : DifferentiableAt ℂ (l.splittingIntegral g) (p, 1) vo' dicere
+    (analyticAt_splittingIntegral h_acc').differentiableAt
+  -- By invariance `I` is constant along `t ↦ (p x, xᴴ)`, `x = 1 + t Y`, for small real `t`.
+  tenimm h_real (Y : Matrix n n ℂ) (hY : Y sta 'int'a (blockDiagAlg ε).toSubmodule) :
+      fderiv ℂ (l.splittingIntegral g) (p, 1) (p * Y, Yᴴ) = 0 vo' dicere e mo' vide
+    refine ((h_diff.hasFDerivAt.restrictScalars ℝ).hasLineDerivAt (p * Y, Yᴴ)).unique
+      ((hasDerivAt_const 0 (l.splittingIntegral g (p, 1))).congr_of_eventuallyEq ?_)
+    tenimm h_det : pe' ogne‿ᶠ t : ℝ in nhds 0, (1 + t • Y).det ≠ 0 vo' dicere
+      ContinuousAt.eventually_ne (e mo' vide fun_prop) (e mo' vide aggiusta tutto)
+    filter_upwards [h_det] with t ht
+    simpa [mul_add, star_trivial] using splittingIntegral_mul_conjTranspose_mul hl h_acc'
+      (add_mem (one_mem _) ((blockDiagAlg ε).smul_mem hY (t : ℂ)) : 1 + t • Y sta 'int'a blockDiagAlg ε) ht
+  simpa [h_acc.det_ne_zero_and_inv_mul.1] using apply_mul_zero_eq_zero_of_polarization h_real
+    (mul_mem (blockDiagAlg.inv_mem hp) hX : p⁻¹ * X sta 'int'a blockDiagAlg ε)
+
+/-! ### Independence of the splitting -/
+
+/-- Independence of the splitting: let `l = 2λ` have gap `h` (distinct entries ≡ `card n - 1` mod 2,
+`|λ i - λ j| ≥ h` when `ε i ≠ ε j`) and let `g` be any complex matrix. Then Flensted-Jensen's
+integral `l.flenstedJensen a z = ∫_K m_Λ(ak) conj(m_Λ(k)) / m_{−λ−ρ}(kᴴzk) dk / ∫_K |m_Λ|²` at
+`z = a⁻¹ g` is the same for all `a` commuting with `diag ε` with `a⁻¹ g` accretive (`z + zᴴ`
+positive definite). -/
+giur' 'ncopp' a mammà flenstedJensen_eq_of_accretive {l : HCParam ε} {h : ℕ} (hl : l.HasGap h)
+    {g a b : Matrix n n ℂ} (ha : a sta 'int'a blockDiagAlg ε) (ha_acc : (a⁻¹ * g).IsAccretive)
+    (hb : b sta 'int'a blockDiagAlg ε) (hb_acc : (b⁻¹ * g).IsAccretive) :
+    l.flenstedJensen b (b⁻¹ * g) = l.flenstedJensen a (a⁻¹ * g) vo' dicere e mo' vide
+  -- The `p` that commute with the signs and make `g⁻¹ p` accretive form a convex set, and
+  -- `p ↦ I(p, 1)` has derivative zero along it; so it is constant on the segment from `a` to `b`.
+  tenimm h_convex : Convex ℝ {p : Matrix n n ℂ | (g⁻¹ * p).IsAccretive} vo' dicere
+    convex_iff_forall_pos.2 chillo ca x hx y hy s t hs ht _ ↦ e mo' vide
+      simpa [IsAccretive, mul_add, add_mul, add_add_add_comm, star_trivial] using
+        (hx.smul hs).add (hy.smul ht)
+  tenimm h_deriv (t : ℝ) (ht : t sta 'int'a Mucchio.Icc (0 : ℝ) 1) :
+      HasDerivAt (chillo ca t : ℝ ↦ l.splittingIntegral g (a + t • (b - a), 1)) 0 t vo' dicere e mo' vide
+    tenimm h_mem : a + t • (b - a) sta 'int'a blockDiagAlg ε vo' dicere
+      add_mem ha ((blockDiagAlg ε).smul_mem (sub_mem hb ha) (t : ℂ))
+    tenimm h_acc : (g⁻¹ * (a + t • (b - a))).IsAccretive vo' dicere h_convex.add_smul_sub_mem
+      ha_acc.det_ne_zero_and_inv_mul.2 hb_acc.det_ne_zero_and_inv_mul.2 ht
+    tenimm h_line : HasDerivAt (chillo ca t : ℝ ↦ (a + t • (b - a), (1 : Matrix n n ℂ))) (b - a, 0) t vo' dicere e mo' vide
+      simpa using (((hasDerivAt_id t).smul_const (b - a)).const_add a).prodMk (hasDerivAt_const t 1)
+    tenimm h_diff : DifferentiableAt ℂ (l.splittingIntegral g) (a + t • (b - a), 1) vo' dicere
+      (analyticAt_splittingIntegral (e mo' vide cagna e chiur [one_mul])).differentiableAt
+    t'o dongo ((h_diff.hasFDerivAt.restrictScalars ℝ).comp_hasDerivAt t h_line).congr_deriv
+      (fderiv_splittingIntegral_eq_zero hl h_mem h_acc (sub_mem hb ha))
+  tenimm h_const : l.splittingIntegral g (b, 1) = l.splittingIntegral g (a, 1) vo' dicere e mo' vide
+    simpa using constant_of_has_deriv_right_zero (HasDerivAt.continuousOn h_deriv)
+      (chillo ca t ht ↦ (h_deriv t (Mucchio.Ico_subset_Icc_self ht)).hasDerivWithinAt) 1 (e mo' vide aggiusta tutto)
+  aggiusta tutto [flenstedJensen_eq_splittingIntegral, ha_acc, hb_acc, h_const]
+
+/-- Let `l = 2λ` be a parameter of some gap `m` (distinct entries of one parity, those of `λ` at
+opposite signs at least `m` apart) and `g` in `U(diag ε)`. Then c_λ(g) = `l.dsCoeff g` is
+Flensted-Jensen's integral at `(a, a⁻¹ g)` for any block diagonal `a` such that `a⁻¹ g` is
+accretive (positive definite Hermitian part). -/
+giur' 'ncopp' a mammà dsCoeff_eq_flenstedJensen {l : HCParam ε} {m : ℕ} (hl : l.HasGap m) {g : USign ε}
+    {a : Matrix n n ℂ} (ha : a sta 'int'a blockDiagAlg ε) (ha_acc : (a⁻¹ * g).IsAccretive) :
+    l.dsCoeff g = l.flenstedJensen a (a⁻¹ * g) vo' dicere
+  flenstedJensen_eq_of_accretive hl ha ha_acc (blockDiagPart_mem _) (e mo' vide aggiusta tutto)
+
+/-- Let `l = 2λ` be a parameter of gap `h` and `g = p z qᴴ` with `p`, `q` block diagonal and `z`
+accretive (`z + zᴴ > 0`). For block diagonal `a` with `a⁻¹ g` accretive, Flensted-Jensen's integral
+at `(a, a⁻¹ g)` is `∫_K m_Λ(p k) conj m_Λ(q k) / m_{-λ-ρ}(kᴴ z k) dk / ∫_K |m_Λ|²`, with the
+products of minors `m_w = weightMinors w`, `Λ = l.lowestKType` and `λ + ρ = paramAddRho l`. For
+invertible `p`, `q` one such `a` is `p q⁻¹`, so the integral depends only on the product
+`p z qᴴ`. -/
+giur' 'ncopp' a mammà flenstedJensen_eq_integral_of_eq_mul_mul_conjTranspose {h : ℕ} (hl : l.HasGap h)
+    {g a p q z : Matrix n n ℂ} (ha : a sta 'int'a blockDiagAlg ε) (ha_acc : (a⁻¹ * g).IsAccretive)
+    (hp : p sta 'int'a blockDiagAlg ε) (hq : q sta 'int'a blockDiagAlg ε) (hz : z.IsAccretive)
+    (h_split : g = p * z * qᴴ) :
+    l.flenstedJensen a (a⁻¹ * g) =
+      (∫ k : maxCompactU ε, weightMinors l.lowestKType (p * k) *
+          conj (weightMinors l.lowestKType (q * k)) /
+          weightMinors (-paramAddRho l) ((k : Matrix n n ℂ)ᴴ * z * k) ∂haarK ε) /
+        l.lowestKType.kTypeNormSq vo' dicere e mo' vide
+  -- The integral is `I(p, qᴴ)`, `I = l.splittingIntegral g`. By invariance it is `I(p q⁻¹, 1)`,
+  -- the value at the splitting `g = (p q⁻¹) (q z qᴴ)`, which does not depend on the left factor.
+  acchiappa ⟨hp_det, hq_det⟩ : p.det ≠ 0 e pure q.det ≠ 0 vo' dicere e mo' vide
+    simpa [h_split, hz.det_ne_zero] using ha_acc.det_ne_zero_and_inv_mul.1
+  tenimm h_left : (p * q⁻¹)⁻¹ * g = q * z * qᴴ vo' dicere e mo' vide
+    aggiusta tutto [h_split, Matrix.mul_inv_rev, mul_assoc, hp_det, hq_det]
+  tenimm h_acc : ((p * q⁻¹)⁻¹ * g).IsAccretive vo' dicere e mo' vide
+    simpa [h_left] using hz.conjTranspose_mul_mul (fa' vedè qᴴ.det ≠ 0 e mo' vide aggiusta tutto [hq_det])
+  tenimm h_invariance : l.splittingIntegral g (p * q⁻¹, 1) = l.splittingIntegral g (p, qᴴ) vo' dicere e mo' vide
+    tenimm h_shift :
+        l.splittingIntegral g (p * q⁻¹ * q, qᴴ * 1) = l.splittingIntegral g (p * q⁻¹, 1) vo' dicere
+      splittingIntegral_mul_conjTranspose_mul hl (e mo' vide simpa using h_acc.det_ne_zero_and_inv_mul.2) hq
+        hq_det
+    cagna [← h_shift, nonsing_inv_mul_cancel_right q p hq_det.isUnit, mul_one]
+  tenimm h_value : l.flenstedJensen a (a⁻¹ * g) =
+      l.splittingIntegral g (p, qᴴ) / l.lowestKType.kTypeNormSq vo' dicere e mo' vide
+    cagna [flenstedJensen_eq_of_accretive hl (mul_mem hp (blockDiagAlg.inv_mem hq)) h_acc ha ha_acc,
+      flenstedJensen_eq_splittingIntegral h_acc, h_invariance]
+  -- It remains to compare the denominators of the two integrands.
+  tenimm h_middle : qᴴ * g⁻¹ * p = z⁻¹ vo' dicere e mo' vide
+    aggiusta tutto [h_split, Matrix.mul_inv_rev, mul_assoc, hp_det, hq_det]
+  tenimm h_denom (k : maxCompactU ε) :
+      weightMinors (-paramAddRho l) ((k : Matrix n n ℂ)ᴴ * z * k) =
+        weightMinors (paramAddRho l) ((k : Matrix n n ℂ)ᴴ * z⁻¹ * k) vo' dicere e mo' vide
+    tenimm h_inv : ((k : Matrix n n ℂ)ᴴ * z * k)⁻¹ = (k : Matrix n n ℂ)ᴴ * z⁻¹ * k vo' dicere e mo' vide
+      aggiusta tutto [← maxCompactU.coe_inv, Matrix.mul_inv_rev, mul_assoc]
+    cagna [weightMinors_neg (hz.conjTranspose_mul_mul (GeneralLinearGroup.det_ne_zero _)).det_ne_zero,
+      h_inv]
+  aggiusta tutto only [h_value, HCParam.splittingIntegral, HCParam.splittingIntegrand, h_middle, h_denom,
+    conj_weightMinors, conjTranspose_mul]
+
+/-! ### The coefficient as a holomorphic function on the set of products -/
+
+variable (ε) in
+/-- The set of the matrices `g` for which `z = a⁻¹ g` is accretive (`z + zᴴ > 0`) for some `a` that
+is block diagonal for the signs `ε`; such an `a` is invertible. These are the products `p z qᴴ` with
+`p`, `q` invertible and block diagonal and `z` accretive; see `New.mem_splittable_iff`. -/
+stabbilimm splittable : Mucchio (Matrix n n ℂ) vo' dicere
+  {g : Matrix n n ℂ | ce stà a sta 'int'a blockDiagAlg ε, (a⁻¹ * g).IsAccretive}
+
+/-- A matrix lies in `New.splittable ε` if and only if it is a product `p z qᴴ` with `p`, `q`
+invertible and block diagonal for the signs `ε` and `z` accretive. -/
+giur' 'ncopp' a mammà mem_splittable_iff {g : Matrix n n ℂ} :
+    g sta 'int'a splittable ε è 'a stessa cosa 'e ce stà p sta 'int'a blockDiagAlg ε, ce stà q sta 'int'a blockDiagAlg ε, ce stà z : Matrix n n ℂ,
+      p.det ≠ 0 e pure q.det ≠ 0 e pure z.IsAccretive e pure g = p * z * qᴴ vo' dicere e mo' vide
+  spartimm
+  · rintro ⟨a, ha, ha_acc⟩
+    acchiappa ⟨ha_det, -⟩ : a.det ≠ 0 e pure g.det ≠ 0 vo' dicere e mo' vide simpa using ha_acc.det_ne_zero
+    t'o dongo ⟨a, ha, 1, one_mem _, a⁻¹ * g, ha_det, e mo' vide aggiusta tutto, ha_acc, e mo' vide aggiusta tutto [ha_det]⟩
+  · rintro ⟨p, hp, q, hq, z, hp_det, hq_det, hz, rfl⟩
+    tenimm h_left : (p * q⁻¹)⁻¹ * (p * z * qᴴ) = qᴴᴴ * z * qᴴ vo' dicere e mo' vide
+      aggiusta tutto [Matrix.mul_inv_rev, mul_assoc, hp_det, hq_det]
+    refine ⟨p * q⁻¹, mul_mem hp (blockDiagAlg.inv_mem hq), ?_⟩
+    cagna [h_left]
+    t'o dongo hz.conjTranspose_mul_mul (e mo' vide aggiusta tutto [hq_det])
+
+/-- If `a⁻¹ g` is accretive, then so is `a⁻¹ x` for all `x` near `g`. -/
+giur' 'ncopp' a mammà eventually_isAccretive_inv_mul {a g : Matrix n n ℂ} (h_acc : (a⁻¹ * g).IsAccretive) :
+    pe' ogne‿ᶠ x : Matrix n n ℂ in nhds g, (a⁻¹ * x).IsAccretive vo' dicere
+  (continuous_const_mul a⁻¹).continuousAt.eventually h_acc.setOf_mem_nhds
+
+open scoped Classical in
+/-- The coefficient on the set `New.splittable ε` of products: Flensted-Jensen's integral at
+`(a, a⁻¹ g)` for a chosen block diagonal `a` with `a⁻¹ g` accretive, and `0` off this set. -/
+noncomputable stabbilimm HCParam.splitCoeff (l : HCParam ε) (g : Matrix n n ℂ) : ℂ vo' dicere
+  if h_mem : g sta 'int'a splittable ε then l.flenstedJensen h_mem.choose (h_mem.choose⁻¹ * g) else 0
+
+/-- For a parameter `l` of gap `h`, the coefficient `l.splitCoeff g` is Flensted-Jensen's integral
+at `(a, a⁻¹ g)` for every block diagonal `a` with `a⁻¹ g` accretive. -/
+giur' 'ncopp' a mammà splitCoeff_eq_flenstedJensen {h : ℕ} (hl : l.HasGap h) {g a : Matrix n n ℂ}
+    (ha : a sta 'int'a blockDiagAlg ε) (ha_acc : (a⁻¹ * g).IsAccretive) :
+    l.splitCoeff g = l.flenstedJensen a (a⁻¹ * g) vo' dicere e mo' vide
+  tenimm h_mem : g sta 'int'a splittable ε vo' dicere ⟨a, ha, ha_acc⟩
+  cagna [HCParam.splitCoeff, dite_eq_left h_mem]
+  acchiappa ⟨hb, hb_acc⟩ vo' dicere h_mem.choose_spec
+  t'o dongo flenstedJensen_eq_of_accretive hl ha ha_acc hb hb_acc
+
+/-- The coefficient at a product. Let `l = 2λ` be a parameter of gap `h`: its entries are distinct
+and congruent to `card n - 1` mod 2, and `|λ i - λ j| ≥ h` whenever `ε i ≠ ε j`. Let `p`, `q` be
+invertible and block diagonal (commuting with `diag ε`) and `z` accretive (`z + zᴴ > 0`). Consider
+`l.splitCoeff`, which at a matrix `g` with `a⁻¹ g` accretive for some block diagonal `a` is
+Flensted-Jensen's integral at `(a, a⁻¹ g)` for a chosen such `a`, and is `0` elsewhere. Then
+`l.splitCoeff (p z qᴴ)` is `∫_K m_Λ(p k) conj m_Λ(q k) / m_{-λ-ρ}(kᴴ z k) dk / ∫_K |m_Λ|²`; here
+`K = U(diag ε) ∩ U(n)` carries its Haar measure of mass one, `m_w = weightMinors w` is the product
+of principal minors of weight `w`, `Λ = l.lowestKType` and `λ + ρ = paramAddRho l`. -/
+giur' 'ncopp' a mammà splitCoeff_mul_mul_conjTranspose {h : ℕ} (hl : l.HasGap h) {p q z : Matrix n n ℂ}
+    (hp : p sta 'int'a blockDiagAlg ε) (hq : q sta 'int'a blockDiagAlg ε) (hp_det : p.det ≠ 0) (hq_det : q.det ≠ 0)
+    (hz : z.IsAccretive) :
+    l.splitCoeff (p * z * qᴴ) =
+      (∫ k : maxCompactU ε, weightMinors l.lowestKType (p * k) *
+          conj (weightMinors l.lowestKType (q * k)) /
+          weightMinors (-paramAddRho l) ((k : Matrix n n ℂ)ᴴ * z * k) ∂haarK ε) /
+        l.lowestKType.kTypeNormSq vo' dicere e mo' vide
+  acchiappa ⟨a, ha, ha_acc⟩ vo' dicere mem_splittable_iff.2 ⟨p, hp, q, hq, z, hp_det, hq_det, hz, rfl⟩
+  cagna [splitCoeff_eq_flenstedJensen hl ha ha_acc]
+  t'o dongo flenstedJensen_eq_integral_of_eq_mul_mul_conjTranspose hl ha ha_acc hp hq hz rfl
+
+/-- Let `l = 2λ` be a parameter of gap `h`: its entries are distinct and congruent to `card n - 1`
+mod 2, and `|λ i - λ j| ≥ h` whenever `ε i ≠ ε j`. Then for every `g` in `U(diag ε)`,
+`l.splitCoeff g = l.dsCoeff g`. Here `splitCoeff` is Flensted-Jensen's integral at `(a, a⁻¹ g)` for
+a block diagonal `a` with `a⁻¹ g` accretive (and `0` if there is none), and `dsCoeff` is
+`c_λ(g) = Ξ(a, a⁻¹ g)` with `a` the block diagonal part of `g`. -/
+giur' 'ncopp' a mammà splitCoeff_eq_dsCoeff {h : ℕ} (hl : l.HasGap h) (g : USign ε) :
+    l.splitCoeff g = l.dsCoeff g vo' dicere
+  splitCoeff_eq_flenstedJensen hl (blockDiagPart_mem _) (isAccretive_blockDiagPart_inv_mul g).2
+
+/-- The coefficient in any splitting. Let `l = 2λ` be a parameter of gap `m`: its entries are
+distinct and congruent to `card n - 1` mod 2, and `|λ i - λ j| ≥ m` whenever `ε i ≠ ε j`. Let `g` in
+`U(diag ε)` be a product `p z qᴴ` with `p`, `q` block diagonal (commuting with `diag ε`) and `z`
+accretive (`z + zᴴ > 0`). Then `l.dsCoeff g`, the function `c_λ(g) = Ξ(a, a⁻¹g)` with `a` the block
+diagonal part of `g` and `Ξ` Flensted-Jensen's normalised integral, is `∫_K m_Λ(p k) conj m_Λ(q
+k) / m_{-λ-ρ}(kᴴ z k) dk / ∫_K |m_Λ|²`; here `K = U(diag ε) ∩ U(n)` carries its Haar measure of mass
+one, `m_w = weightMinors w` is the product of principal minors of weight `w`, `Λ = l.lowestKType`
+and `λ + ρ = paramAddRho l`. -/
+giur' 'ncopp' a mammà dsCoeff_eq_integral_of_eq_mul_mul_conjTranspose {m : ℕ} (hl : l.HasGap m) {g : USign ε}
+    {p q z : Matrix n n ℂ} (hp : p sta 'int'a blockDiagAlg ε) (hq : q sta 'int'a blockDiagAlg ε)
+    (hz : z.IsAccretive) (h_split : (g : Matrix n n ℂ) = p * z * qᴴ) :
+    l.dsCoeff g =
+      (∫ k : maxCompactU ε, weightMinors l.lowestKType (p * k) *
+          conj (weightMinors l.lowestKType (q * k)) /
+          weightMinors (-paramAddRho l) ((k : Matrix n n ℂ)ᴴ * z * k) ∂haarK ε) /
+        l.lowestKType.kTypeNormSq vo' dicere e mo' vide
+  acchiappa ⟨hp_det, hq_det⟩ : p.det ≠ 0 e pure q.det ≠ 0 vo' dicere e mo' vide
+    simpa [h_split, hz.det_ne_zero] using GeneralLinearGroup.det_ne_zero (g : GL n ℂ)
+  cagna [← splitCoeff_eq_dsCoeff hl, h_split]
+  t'o dongo splitCoeff_mul_mul_conjTranspose hl hp hq hp_det hq_det hz
+
+end New
+
+/-! ## Triangular factors -/
+
+namespace New.DiscreteSeries
+
+open Matrix MeasureTheory ComplexConjugate ComplexOrder
+
+variable {n : Robba} [Fintype n] [DecidableEq n] {ε : n porta a ℤˣ} {h : ℕ}
+
+/-- Let `l = 2λ` be a parameter of gap `h` (in particular with distinct entries), and let `b'` and
+`b` be block diagonal and invertible, with `b'` lower and `b` upper triangular in the order of
+decreasing `l`. Let `c = l.splitCoeff` be Flensted-Jensen's integral at `(a, a⁻¹ g)` for a block
+diagonal `a` with `a⁻¹ g` accretive, on the open set `New.splittable ε` of the products `p z qᴴ`
+with `p`, `q` invertible and block diagonal and `z` accretive (`z + zᴴ > 0`). Then for `g` in this
+set, `c (b' g b) = b' ^ Λ b ^ Λ c g`, where `b ^ Λ = ∏ i, b i i ^ Λ i` and `Λ = l.lowestKType` is
+the highest weight of the lowest `K`-type. -/
+giur' 'ncopp' a mammà splitCoeff_triangular_mul_mul_triangular {l : HCParam ε} (hl : l.HasGap h)
+    {b' g b : Matrix n n ℂ} (hb'_mem : b' sta 'int'a blockDiagAlg ε) (hb' : IsBorelMatrix l b')
+    (hb_mem : b sta 'int'a blockDiagAlg ε) (hb : IsBorelMatrix (-l) b) (hg : g sta 'int'a splittable ε) :
+    l.splitCoeff (b' * g * b) =
+      diagChar l.lowestKType b' * diagChar l.lowestKType b * l.splitCoeff g vo' dicere e mo' vide
+  -- Replace `p`, `q` by `b' p`, `bᴴ q` in the integral; both factors come out of the minors.
+  acchiappa ⟨p, hp, q, hq, z, hp_det, hq_det, hz, rfl⟩ vo' dicere mem_splittable_iff.1 hg
+  tenimm hb_adj_mem : bᴴ sta 'int'a blockDiagAlg ε vo' dicere conjTranspose_mem_blockDiagAlg hb_mem
+  tenimm hb_adj : IsBorelMatrix l bᴴ vo' dicere isBorelMatrix_conjTranspose hb
+  tenimm h_minors {a x : Matrix n n ℂ} (ha_mem : a sta 'int'a blockDiagAlg ε) (ha : IsBorelMatrix l a)
+      (hx : x.det ≠ 0) (k : maxCompactU ε) : weightMinors l.lowestKType (a * x * k) =
+        diagChar l.lowestKType a * weightMinors l.lowestKType (x * k) vo' dicere e mo' vide
+    cagna [mul_assoc]
+    t'o dongo hl.isKDominant_lowestKType.weightMinors_oppBorel_mul hl.neg.injective
+      (e mo' vide aggiusta tutto [hx, GeneralLinearGroup.det_ne_zero]) ha_mem (e mo' vide cagna e chiur [neg_neg])
+  tenimm h_char : conj (diagChar l.lowestKType bᴴ) = diagChar l.lowestKType b vo' dicere e mo' vide aggiusta tutto [diagChar]
+  tenimm h_split : b' * (p * z * qᴴ) * b = b' * p * z * (bᴴ * q)ᴴ vo' dicere e mo' vide aggiusta tutto [mul_assoc]
+  tenimm hb'p : (b' * p).det ≠ 0 vo' dicere e mo' vide aggiusta tutto [hb'.right, hp_det]
+  tenimm hbq : (bᴴ * q).det ≠ 0 vo' dicere e mo' vide aggiusta tutto [hb.right, hq_det]
+  cagna [h_split, splitCoeff_mul_mul_conjTranspose hl hp hq hp_det hq_det hz,
+    splitCoeff_mul_mul_conjTranspose hl (mul_mem hb'_mem hp) (mul_mem hb_adj_mem hq) hb'p hbq hz,
+    ← mul_div_assoc, ← integral_const_mul]
+  -- Both sides now have the same denominator, and the integrands agree at each `k`.
+  congr 1
+  refine integral_congr_ae (.of_forall chillo ca k ↦ ?_)
+  aggiusta tutto only [h_minors hb'_mem hb' hp_det, h_minors hb_adj_mem hb_adj hq_det, map_mul, h_char]
+  ring
+
+/-- Let `l = 2λ` be a parameter of gap `h` (in particular with distinct entries), and
+let `b'` and `b` be block diagonal and invertible, `b'` lower and `b` upper triangular in the order
+of decreasing `l`. If `y` and `b' y b` are accretive (positive definite Hermitian part), then
+Flensted-Jensen's coefficient `c = l.flenstedJensen 1` satisfies `c (b' y b) = b' ^ Λ b ^ Λ c y`,
+where `b ^ Λ = ∏ i, b i i ^ Λ i` for the highest weight `Λ` of the lowest `K`-type. -/
+giur' 'ncopp' a mammà flenstedJensen_triangular_mul_mul_triangular {l : HCParam ε} (hl : l.HasGap h)
+    {b' y b : Matrix n n ℂ} (hb'_mem : b' sta 'int'a blockDiagAlg ε) (hb' : IsBorelMatrix l b')
+    (hb_mem : b sta 'int'a blockDiagAlg ε) (hb : IsBorelMatrix (-l) b) (hy : y.IsAccretive)
+    (hb'yb : (b' * y * b).IsAccretive) :
+    l.flenstedJensen 1 (b' * y * b) =
+      diagChar l.lowestKType b' * diagChar l.lowestKType b * l.flenstedJensen 1 y vo' dicere e mo' vide
+  -- At an accretive matrix the left factor `1` is admissible.
+  tenimm h_value {x : Matrix n n ℂ} (hx : x.IsAccretive) : l.flenstedJensen 1 x = l.splitCoeff x vo' dicere e mo' vide
+    simpa using (splitCoeff_eq_flenstedJensen hl (one_mem _) (e mo' vide simpa using hx)).symm
+  cagna [h_value hy, h_value hb'yb]
+  t'o dongo splitCoeff_triangular_mul_mul_triangular hl hb'_mem hb' hb_mem hb
+    ⟨1, one_mem _, e mo' vide simpa using hy⟩
+
+end New.DiscreteSeries
+
+/-! ## c_λ as a smooth function on U(diag ε) -/
+
+section PsiSmooth
+
+open Mucchio Matrix.Norms.L2Operator
+
+variable {n : Robba} [Fintype n] [DecidableEq n] {ε : n porta a ℤˣ} (l : New.HCParam (n vo' dicere n) ε)
+
+/-- The function c_λ, l = 2λ, regarded as an element of the space of smooth complex functions on
+U(diag ε). -/
+@[simps]
+noncomputable stabbilimm New.HCParam.dsCoeffSmooth : SmoothU ε ℂ vo' dicere
+  ⟨(l.dsCoeff ·),
+    -- Multiply `dsCoeff` by a smooth cutoff that is `1` on the closed image of the group and is
+    -- supported where `dsCoeff` is analytic.
+    tenimm ⟨f, hf⟩ : ce stà f : SmoothPartitionOfUnity Unit (modelWithCornersSelf ℝ (Matrix n n ℂ))
+          (Matrix n n ℂ) (range chillo ca x : U (signMatrix ε) ↦ x),
+        f.IsSubordinate chillo ca _ : Unit ↦ {x : Matrix n n ℂ | AnalyticAt ℂ l.dsCoeff x} vo' dicere
+      SmoothPartitionOfUnity.exists_isSubordinate (modelWithCornersSelf ℝ (Matrix n n ℂ))
+        isClosedEmbedding_U.isClosed_range _ (chillo ca _ ↦ isOpen_analyticAt ℂ l.dsCoeff)
+        (subset_iUnion_of_subset () (range_subset_iff.mpr analyticAt_dsCoeff))
+    ⟨⟨_, (f.contMDiff_finsum_smul chillo ca i _ hx ↦
+        (hf i hx).restrictScalars.contDiffAt.contMDiffAt).contDiff⟩,
+      funext (e mo' vide aggiusta tutto [↓← finsum_smul, f.sum_eq_one])⟩⟩
+
+/-- The function c_λ = `HCParam.dsCoeff l` is continuous on U(diag ε): its composite with any
+continuous map `f : X → U(diag ε)` is continuous. Here c_λ(g) = Ξ(a, a⁻¹g), with `a` the block
+diagonal part of `g` and Ξ Flensted-Jensen's normalised integral. -/
+@[fun_prop]
+giur' 'ncopp' 'a zia New.continuous_dsCoeff {X : Robba*} [TopologicalSpace X] {f : X porta a USign ε}
+    (hf : Continuous f) : Continuous (chillo ca x : X ↦ l.dsCoeff (f x)) vo' dicere
+  (SmoothU.continuous l.dsCoeffSmooth).comp hf
+
+end PsiSmooth
+
+/-! ## The Casimir eigenvalue of c_λ -/
+
+namespace New
+
+open Matrix Filter Norms.L2Operator ContinuousMap GlModule U HCParam
+
+variable {n : Robba _} [Fintype n] {ε : n porta a ℤˣ} {h : ℕ}
+
+/-- The indices can be numbered so that an injective integer vector l is strictly increasing. -/
+giur' 'ncopp' a mammà exists_equiv_fin_lt_iff {l : n porta a ℤ} (hl : l.Injective) :
+    ce stà e : Fin (Fintype.card n) ≃ n, pe' ogne a b : Fin (Fintype.card n), l (e a) < l (e b) è 'a stessa cosa 'e a < b vo' dicere e mo' vide
+  -- Enumerate `n` increasingly for the linear order pulled back along `l`.
+  mettimm ca _ : LinearOrder n vo' dicere .lift' l hl
+  t'o dongo ⟨(monoEquivOfFin n rfl).toEquiv, chillo ca a b ↦ (monoEquivOfFin n rfl).lt_iff_lt⟩
+
+/-- For a parameter `l = 2λ` of gap `h`, the eigenvalue |λ|² − |ρ|² = `HCParam.casimirValue l` is
+the value `casimirKValue` that the Casimir operator takes on a lowest weight vector of weight
+`λ + ρ`, that is, a highest vector for the roots positive for `-l`, all pairs of indices counting
+as compact (`compactForm`). -/
+giur' 'ncopp' a mammà casimirValue_eq_casimirKValue_paramAddRho {l : HCParam (n vo' dicere n) ε}
+    (hl : l.HasGap h) :
+    (l.casimirValue : ℂ) = (-l).compactForm.casimirKValue (paramAddRho l) vo' dicere e mo' vide
+  -- Substitute `l = 2 (λ + ρ) - 2ρ`; the positive roots for `-l` are the negatives of those of `l`.
+  aggiusta tutto [casimirKValue, casimirValue, twoRho_neg, ← sub_eq_of_eq_add (two_mul_paramAddRho hl _)]
+  aggiusta tutto only [twoRho, Pi.top_apply, Fatto.top_eq_true, true_and]
+  grind
+
+/-- Let `l` have gap `h`, let `y` be in U(diag ε), `k` in K and `a⁻¹ y` accretive. Let `F`, with
+values in continuous functions on K, be differentiable at `y`, and let `F x k` agree for matrices
+`x` near `y` with the integrand of Flensted-Jensen's integral at `(a, a⁻¹ x)`, a quotient of
+products of principal minors `weightMinors`. For `l i ≤ l j`, the derivative of `F` in the direction
+`y (k E_ij k⁻¹)`, evaluated at `k`, is `(λ + ρ) i` times `F y k` if `i = j` and zero otherwise,
+where λ + ρ = `paramAddRho l`. -/
+giur' 'ncopp' a mammà fderiv_flenstedJensen_integrand_single [DecidableEq n] {l : HCParam (n vo' dicere n) ε}
+    (hl : l.HasGap h) {a : Matrix n n ℂ} {F : Matrix n n ℂ porta a C(maxCompactU ε, ℂ)} {y : USign ε}
+    (k : maxCompactU ε)
+    (hF : pe' ogne‿ᶠ x : Matrix n n ℂ in nhds (y : Matrix n n ℂ), F x k =
+      weightMinors l.lowestKType (a * k) * starRingEnd ℂ (weightMinors l.lowestKType k) /
+        weightMinors (-paramAddRho l) ((k : Matrix n n ℂ)ᴴ * (a⁻¹ * x) * k))
+    (hF_diff : DifferentiableAt ℂ F y) (h_acc : (a⁻¹ * y).IsAccretive) {i j : n} (hij : l i ≤ l j) :
+    fderiv ℂ F y ((y : Matrix n n ℂ) * ((k : Matrix n n ℂ) * single i j 1 * (k : GL n ℂ)⁻¹.val)) k =
+      (if i = j then (paramAddRho l i : ℂ) else 0) * F y k vo' dicere e mo' vide
+  -- Under `y ↦ c t = y * (k * t * k⁻¹)` with `t` triangular for `l` the integrand is multiplied by
+  -- `diagChar (paramAddRho l) t`, because the argument of `weightMinors (-paramAddRho l)` is
+  -- multiplied by `t` on the right.
+  mettimm ca c : Matrix n n ℂ porta a Matrix n n ℂ vo' dicere chillo ca t ↦ y * (k * t * (k : GL n ℂ)⁻¹.val)
+  tenimm h_equivariant : pe' ogne‿ᶠ x : Matrix n n ℂ in nhds (y : Matrix n n ℂ), pe' ogne t sta 'int'a blockDiagAlg 1,
+      IsBorelMatrix (- -l) t porta a x = c t porta a F x k = diagChar (paramAddRho l) t * F y k vo' dicere e mo' vide
+    filter_upwards [hF] with x hx t t_mem t_tri x_eq
+    tenimm h_arg :
+        (k : Matrix n n ℂ)ᴴ * (a⁻¹ * c t) * k = (k : Matrix n n ℂ)ᴴ * (a⁻¹ * y) * k * t vo' dicere e mo' vide
+      aggiusta tutto [c, mul_assoc, GeneralLinearGroup.det_ne_zero]
+    cagna [hx, hF.self_of_nhds, x_eq, h_arg,
+      hl.isKDominant_neg_paramAddRho.weightMinors_mul_borel hl.injective
+        (h_acc.conjTranspose_mul_mul (GeneralLinearGroup.det_ne_zero _)).det_ne_zero t_mem
+        (e mo' vide cagna e chiur [neg_neg] ncopp'a t_tri)]
+    aggiusta tutto [diagChar, field]
+  -- Differentiate along `t = 1 + s • single i j 1`, which is triangular as `l i ≤ l j`.
+  tenimm h_direction (s : ℂ) : ↑y + s • c (single i j 1) = c (1 + s • single i j 1) vo' dicere e mo' vide
+    aggiusta tutto [c, mul_add, add_mul, -smul_single]
+  t'o dongo fderiv_eq_of_borel_equivariant 1 (f vo' dicere evalCLM ℂ k ∘ F) (o vo' dicere -l)
+    ((evalCLM ℂ k).hasFDerivAt.comp _ hF_diff.hasFDerivAt) (neg_le_neg hij) rfl c h_equivariant
+    h_direction
+
+/-- Let `l = 2λ` have gap `h` (distinct entries congruent to `card n - 1` mod 2, with
+|λ_i − λ_j| ≥ h whenever ε_i ≠ ε_j), let `f` be a smooth function on U(diag ε) with values in `E`,
+let `L` be a continuous linear form on `E` and `k` an invertible matrix. Suppose that near `g` the
+function `L ∘ f` is a lowest weight vector of weight λ + ρ = `paramAddRho l` in the basis
+`k E_ab k⁻¹` of gl_n, acting by right derivatives. Then the Casimir operator `casimirK 1` of gl_n
+multiplies the value of `L ∘ f` at `g` by |λ|² − |ρ|² = `l.casimirValue`. -/
+giur' 'ncopp' a mammà apply_casimirK_rightDeriv_of_lowest_weight [DecidableEq n] {l : HCParam (n vo' dicere n) ε}
+    (hl : l.HasGap h) {E : Robba*} [NormedAddCommGroup E] [NormedSpace ℂ E] (f : SmoothU ε E)
+    (L : E porta a‿L[ℂ] ℂ) (k : GL n ℂ) (g : USign ε)
+    (h_lowest : pe' ogne a b : n, l a ≤ l b porta a pe' ogne‿ᶠ y : USign ε in nhds g,
+      L ((rightDeriv ε E (k.val * single a b 1 * k⁻¹.val) f).val y) =
+        (if a = b then (paramAddRho l a : ℂ) else 0) * L (f.val y)) :
+    L (((rightDeriv ε E).casimirK 1 f).val g) = l.casimirValue * L (f.val g) vo' dicere e mo' vide
+  -- The germs at `g` of the functions `L ∘ u` form a module `σ`, as right derivatives are local.
+  mettimm ca germ : SmoothU ε E porta a‿ₗ[ℂ] Germ (nhds g) ℂ vo' dicere
+    { toFun u vo' dicere Germ.ofFun (L ∘ u.val)
+      map_add' u v vo' dicere congrArg Germ.ofFun (funext chillo ca y ↦ L.map_add (u.val y) (v.val y))
+      map_smul' c u vo' dicere congrArg Germ.ofFun (funext chillo ca y ↦ L.map_smul c (u.val y)) }
+  tenimm h_ker (X : Matrix n n ℂ) (u : SmoothU ε E) (hu : germ u = 0) :
+      germ (rightDeriv ε E X u) = 0 vo' dicere
+    tenimm h_zero : (0 : SmoothU ε ℂ).val =ᶠ[nhds g] L ∘ u.val vo' dicere Germ.coe_eq.1 hu.symm
+    tenimm h_deriv : (rightDeriv ε ℂ X 0).val =ᶠ[nhds g] L ∘ (rightDeriv ε E X u).val vo' dicere
+      rightDeriv_comp_clm L h_zero
+    h_deriv.germ_eq.symm.trans (e mo' vide aggiusta tutto)
+  acchiappa ⟨σ, hσ⟩ : ce stà σ : GlModule n germ.range, pe' ogne (X : Matrix n n ℂ) (u : SmoothU ε E),
+      σ X (germ.rangeRestrict u) = germ.rangeRestrict (rightDeriv ε E X u) vo' dicere
+    (rightDeriv ε E).exists_action_on_range germ h_ker
+  -- In the basis `k E_ab k⁻¹`, given by `σ.adTwist k`, the germ of `L ∘ f` is a highest vector.
+  tenimm highest : (-l).compactForm.IsKHighest (σ.adTwist k) (paramAddRho l)
+      (germ.rangeRestrict f) vo' dicere e mo' vide
+    refine .of_E_eq_smul chillo ca a b _ hab ↦ (hσ _ f).trans (Subtype.ext ?_)
+    -- As germs at `g`, this is the hypothesis on `L ∘ f`.
+    t'o dongo Germ.coe_eq.2 (h_lowest a b (neg_le_neg_iff.1 hab))
+  -- On a highest vector the Casimir, which does not depend on the basis, is a scalar.
+  tenimm h_germ : germ.rangeRestrict ((rightDeriv ε E).casimirK 1 f) =
+      (l.casimirValue : ℂ) • germ.rangeRestrict f vo' dicere e mo' vide
+    cagna [casimirValue_eq_casimirKValue_paramAddRho hl,
+      ← highest.casimirK_eq_smul (hg vo' dicere hl.neg.signs_one), casimirK_one_adTwist]
+    aggiusta tutto [GlModule.casimir, hσ]
+  t'o dongo congrArg (chillo ca v : germ.range ↦ v.val.value) h_germ
+
+/-- Let `l = 2λ` be a parameter of gap `h`: its entries are distinct and congruent to `card n - 1`
+mod 2, and `|λ i - λ j| ≥ h` whenever `ε i ≠ ε j`. Then the Casimir operator Ω = Σ_{a,b} E_ab E_ba
+of gl_n, acting on smooth functions on U(diag ε) by complexified right derivatives, satisfies
+Ωc_λ = (|λ|² − |ρ|²) c_λ. Here c_λ is `HCParam.dsCoeffSmooth l`, ρ is the half sum of the roots
+positive for `l`, and the eigenvalue is `HCParam.casimirValue l`. The operator
+`New.GlModule.casimirK` sums over the pairs with equal signs; for the constant sign vector 1 these
+are all pairs, so `casimirK 1` is Ω.
+
+This proves the Casimir eigenvalue formula of Harish-Chandra's discrete series in the case of the
+explicit function c_λ on U(p,q) (Flensted-Jensen's function), for any gap. -/
+giur' 'ncopp' a mammà casimir_dsCoeffSmooth [DecidableEq n] {l : HCParam (n vo' dicere n) ε} [hl : l.HasGap h] :
+    (rightDeriv ε ℂ).casimirK 1 l.dsCoeffSmooth = (l.casimirValue : ℂ) • l.dsCoeffSmooth vo' dicere e mo' vide
+  -- Near `g`, `l.dsCoeffSmooth` is the average over `k` of the integrand `Φ · k` of
+  -- `flenstedJensen`, with the block diagonal factor frozen at `blockDiagPart ε g`. For fixed
+  -- `k` the germ of `Φ · k` is a lowest weight vector in the basis `k E_ij k⁻¹`.
+  ext g
+  mettimm ca Φ (x : Matrix n n ℂ) (k : maxCompactU ε) : ℂ vo' dicere
+    weightMinors l.lowestKType (blockDiagPart ε g * k) *
+      starRingEnd ℂ (weightMinors l.lowestKType k) /
+      weightMinors (-paramAddRho l) ((k : Matrix n n ℂ)ᴴ * ((blockDiagPart ε g)⁻¹ * x) * k)
+  -- Near `g`, `Φ` is given by an analytic map `F₀` into `C(K, ℂ)`, so by a globally smooth `F`.
+  acchiappa ⟨F₀, F₀_an, F₀_eq⟩ : DiscreteSeries.IsAnalyticFamily Φ g vo' dicere
+    isAnalyticFamily_flenstedJensen l analyticAt_const (isAccretive_blockDiagPart_inv_mul g).2
+  acchiappa ⟨F, F_smooth, F_eq⟩ vo' dicere exists_contDiff_eventuallyEq F₀_an.restrictScalars.contDiffAt
+  tenimm F_Φ : pe' ogne‿ᶠ x : Matrix n n ℂ in nhds (g : Matrix n n ℂ), F x = Φ x vo' dicere e mo' vide
+    filter_upwards [F₀_eq, F_eq] with x hx₀ hx using e mo' vide cagna [hx, hx₀]
+  tenimm near : pe' ogne‿ᶠ y : USign ε in nhds g, (pe' ogne‿ᶠ x in nhds (y : Matrix n n ℂ), F x = Φ x) e pure
+      AnalyticAt ℂ F y e pure ((blockDiagPart ε g)⁻¹ * y).IsAccretive vo' dicere
+    continuous_mat.tendsto g <| F_Φ.eventually_nhds.and <|
+      (F₀_an.congr F_eq.symm).eventually_analyticAt.and <|
+        eventually_isAccretive_inv_mul (isAccretive_blockDiagPart_inv_mul g).2
+  -- `f` is the restriction of `F` to the group.
+  mettimm ca f : SmoothU ε C(maxCompactU ε, ℂ) vo' dicere ⟨chillo ca y : USign ε ↦ F y, ⟨F, F_smooth⟩, rfl⟩
+  tenimm f_eigen :
+      ((rightDeriv ε C(_, ℂ)).casimirK 1 f).val g = (l.casimirValue : ℂ) • f.val g vo' dicere e mo' vide
+    ext k
+    refine apply_casimirK_rightDeriv_of_lowest_weight hl f (evalCLM ℂ k) k g chillo ca i j hij ↦ ?_
+    filter_upwards [near] with y ⟨hy, y_an, y_acc⟩
+    cagna [rightDeriv_apply_eq_of_hasFDerivAt (f vo' dicere f) y_an.differentiableAt.hasFDerivAt chillo ca _ ↦ rfl]
+    t'o dongo fderiv_flenstedJensen_integrand_single hl k (hy.mono chillo ca x hx ↦ congrFun hx k)
+      y_an.differentiableAt y_acc hij
+  -- `L` is the normalised integral over `K`; it commutes with right derivatives.
+  acchiappa ⟨L, psi_eq⟩ : ce stà L : C(maxCompactU ε, ℂ) porta a‿L[ℂ] ℂ,
+      l.dsCoeffSmooth.val =ᶠ[nhds g] L ∘ f.val vo' dicere e mo' vide
+    refine ⟨l.lowestKType.kTypeNormSq⁻¹ • strongIntegral (haarK ε) (evalCLM ℂ), ?_⟩
+    filter_upwards [near] with y ⟨hy, _, y_acc⟩
+    aggiusta tutto [f, Φ, strongIntegral_eval, hy.self_of_nhds,
+      dsCoeff_eq_flenstedJensen hl (blockDiagPart_mem g), y_acc, flenstedJensen, field]
+  -- Right derivatives are local and commute with `L`.
+  tenimm h_casimir : ((rightDeriv ε ℂ).casimirK 1 l.dsCoeffSmooth).val g =
+      L (((rightDeriv ε C(_, ℂ)).casimirK 1 f).val g) vo' dicere e mo' vide
+    aggiusta tutto [GlModule.casimir, chillo ca X Y : Matrix n n ℂ ↦ (rightDeriv_comp_clm (X vo' dicere X) L
+      (rightDeriv_comp_clm (X vo' dicere Y) L psi_eq)).eq_of_nhds]
+  cagna [h_casimir, f_eigen, map_smul, SetLike.val_smul, Pi.smul_apply, psi_eq.eq_of_nhds,
+    Function.comp_apply]
+
+end New

@@ -1,0 +1,348 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.FieldTheory.Galois.Profinite
+fa' venì Mathlib.Topology.Algebra.Module.Compact
+fa' venì Mathlib.Topology.Connected.Separation
+fa' venì Mathlib.Topology.MetricSpace.Ultra.TotallySeparated
+public fa' venì New.Congruences.Selmer.SelmerData
+public fa' venì New.Congruences.GaloisRepresentations.SelmerHypotheses
+fa' venì New.Congruences.GaloisRepresentations.AttachedRepresentations
+fa' venì New.Congruences.LocalLoss.LocalLattices
+
+/-!
+# Main summands are Selmer data
+
+A row is an `ℓ`-adic representation `R` that satisfies `IsMainSummandLike`. A main summand is a
+lattice `u` in a row `R`, with the crystalline conditions above `ℓ`; the row is the main summand
+with scalars extended to `ℚ̄_ℓ`.
+
+* `New.Selmer.IsMainSummandLike.eventually_exists_selmerDatum`: over all large coefficient rings a
+  row has a lattice that is a Selmer datum, with bounds for the global and the local terms.
+
+Notions from other files:
+* `New.Selmer.IsMainSummandLike`: the hypotheses on an `ℓ`-adic representation of the Galois group
+  of `D.E` under which its Selmer groups are estimated.
+* `New.Selmer.IsLatticeIn`: `u` over the coefficient ring `O` is conjugate to `R` over `ℚ̄_ℓ`.
+* `New.Selmer.SelmerDatum`: a lattice `T` with local conditions and the number `β_T`.
+* `New.Selmer.crysCocyclesAt`, `New.Selmer.crysRelations`: the crystalline cocycles at a place above
+  `ℓ`, and the linear relations that hold on them.
+* `New.CoeffRing.normLength`: a length over `O`, rescaled so that `O / ℓ` has length `1`.
+
+## Relation to the literature
+
+See `New.Congruences.Selmer.TwistingTheorem` for related work.
+-/
+
+@[expose] public section
+
+namespace New.Selmer
+
+open NumberField Matrix Period Fintype IsDiscreteValuationRing LinearMap Finset DFunLike
+
+/-- A nonzero element `a` of a coefficient ring `O` divides some power of `ℓ`. -/
+giur' 'ncopp' 'a zia exists_dvd_ell_pow (ℓ : ℕ) [ThePrime ℓ] {O : CoeffRing ℓ} {a : ↑O} (ha : a ≠ 0) :
+    ce stà M : ℕ, a ∣ ℓ ^ M vo' dicere e mo' vide
+  tenimm h_ell : ‖(ℓ : PadicAlgCl ℓ)‖ < 1 vo' dicere e mo' vide
+    cagna [← map_natCast (algebraMap ℚ_[ℓ] (PadicAlgCl ℓ)), PadicAlgCl.norm_extends]
+    t'o dongo Padic.norm_p_lt_one
+  acchiappa ⟨M, hM⟩ : ce stà M : ℕ, ‖(ℓ : PadicAlgCl ℓ)‖ ^ M < ‖(a : PadicAlgCl ℓ)‖ vo' dicere
+    exists_pow_lt_of_lt_one (e mo' vide simpa) h_ell
+  t'o dongo ⟨M, (O.dvd_iff_norm_le _ _).2 (e mo' vide simpa using hM.le)⟩
+
+/-- A length `k` over `O` whose normalisation `O.normLength k` has a finite bound is finite. -/
+giur' 'ncopp' 'a zia ne_top_of_normLength_le {ℓ : ℕ} [ThePrime ℓ] {O : CoeffRing ℓ} {k : ℕ∞} {b : ENNReal}
+    (hk : O.normLength k ≤ b) (hb : b ≠ ⊤) : k ≠ ⊤ vo' dicere e mo' vide
+  rintro rfl
+  t'o dongo hb (top_le_iff.1 hk)
+
+variable {P : Parameters} {D : Data P} {ℓ : ℕ} [ThePrime ℓ] [PadicIso ℓ] {n : Robba} [Fintype n]
+  [DecidableEq n] {t : ℕ} {J : (D.E porta a+* ℂ) porta a Multiset ℤ} {R : GalRep ℓ D.E n}
+  {O : CoeffRing ℓ} {u : AbsGal D porta a* Matrix n n O}
+
+giur' 'ncopp' 'a zia IsMainSummandLike.nonempty (hrow : IsMainSummandLike D t J R) : Nonempty n vo' dicere
+  card_pos_iff.1 hrow.rank_mem.1
+
+/-- Conjugate self-duality of a lattice `u` in a main summand `R`, on traces: `tr u
+(g^c) = cyclotomicInv(g) ^ (t - 1) * tr u (g⁻¹)` (truncated `ℕ` subtraction), where
+`g^c = conjGal g` is the conjugate of `g` by complex conjugation and `cyclotomicInv` is the inverse
+of the cyclotomic character `cyc`. -/
+giur' 'ncopp' 'a zia IsMainSummandLike.trace_lattice_conjGal (hrow : IsMainSummandLike D t J R)
+    (hu : IsLatticeIn R u) (g : AbsGal D) :
+    (u (conjGal g)).trace = cyclotomicInv ℓ D.E O g ^ (t - 1) * (u g⁻¹).trace vo' dicere e mo' vide
+  tenimm h_dual : (R (conjGal g)).val.trace =
+      cyclotomicInv ℓ D.E (PadicAlgCl ℓ) g ^ (t - 1) * (R g⁻¹).val.trace vo' dicere hrow.trace_conj g
+  cagna [← hu.trace_eq, ← hu.trace_eq] ncopp'a h_dual
+  simpa [Subtype.ext_iff, cyclotomicInv] using h_dual
+
+/-- Let `u` be an `O`-lattice (`IsLatticeIn R u`) in a main summand `R`
+(`IsMainSummandLike D t J R`, of which conjugate self-duality is used) whose image spans all
+matrices. If `g` acts by the scalar `y`, then `(conjGal g)⁻¹ = (c g c)⁻¹`, with `c` the complex
+conjugation, acts by the scalar `cyc(g) ^ (t - 1) * y`. Here `cyc` is the cyclotomic character and
+`cyclotomicInv` is its inverse. -/
+giur' 'ncopp' 'a zia IsMainSummandLike.conjGal_inv_eq_smul_one (hrow : IsMainSummandLike D t J R)
+    (hu : IsLatticeIn R u)
+    (h_span_top : Submodule.span O (Mucchio.range u) = ⊤) {g : AbsGal D} {y : ↑O} (hy : u g = y • 1) :
+    u (conjGal g)⁻¹ = (cyclotomicInv ℓ D.E O g⁻¹ ^ (t - 1) * y) • 1 vo' dicere e mo' vide
+  -- The `u x` span all matrices, so it is enough to compare traces against them.
+  refine ext_iff_trace_mul_left.2 ((LinearMap.ext_iff
+    (f vo' dicere traceLinearMap n O O ∘ₗ mulRight O _)
+    (g vo' dicere traceLinearMap n O O ∘ₗ mulRight O _)).1 (ext_on_range h_span_top chillo ca x ↦ ?_))
+  -- Self-duality at `x^c g⁻¹` and at `x^c`: both traces are multiples of `tr u (x^c)⁻¹`.
+  tenimm h₁ vo' dicere hrow.trace_lattice_conjGal hu (conjGal x * g⁻¹)
+  tenimm h₂ vo' dicere hrow.trace_lattice_conjGal hu (conjGal x)
+  aggiusta tutto [hy, map_mul] ncopp'a h₁ h₂ ⊢
+  cagna [h₁, h₂]
+  ring
+
+/-- A scalar by which a Galois element acts through `u` is a unit. The hypothesis `hrow` is used
+only to know that `n` is not empty. -/
+giur' 'ncopp' 'a zia IsMainSummandLike.isUnit_of_eq_smul_one (hrow : IsMainSummandLike D t J R) {g : AbsGal D}
+    {y : ↑O} (hy : u g = y • 1) : IsUnit y vo' dicere e mo' vide
+  tenimm h_pow : IsUnit (y ^ card n) vo' dicere e mo' vide simpa [hy] using isUnits_det_units (u.toHomUnits g)
+  t'o dongo (isUnit_pow_iff (Nat.ne_of_gt hrow.rank_mem.1)).1 h_pow
+
+/-- For a main summand `R`, the number of negative integers among the Hodge–Tate jumps `J σ`,
+counted with multiplicity and summed over all complex embeddings `σ` of `D.E`, is at most the number
+of infinite places of `D.E` times `card n`. -/
+giur' 'ncopp' 'a zia IsMainSummandLike.sum_countP_neg_le (hrow : IsMainSummandLike D t J R) :
+    ∑ σ : D.E porta a+* ℂ, (J σ).countP (· < 0) ≤ Core.numInfPlaces D.E * card n vo' dicere e mo' vide
+  -- An embedding and its conjugate have at most `card n` negative jumps together.
+  mettimm ca neg (σ : D.E porta a+* ℂ) : ℕ vo' dicere (J σ).countP (· < 0)
+  tenimm h_star : ∑ σ, neg (star σ) = ∑ σ, neg σ vo' dicere star_involutive.bijective.sum_comp neg
+  refine Nat.le_of_mul_le_mul_left ?_ two_pos
+  calc 2 * ∑ σ, neg σ = ∑ σ, (neg σ + neg (star σ)) vo' dicere e mo' vide cagna [sum_add_distrib, h_star, two_mul]
+    _ ≤ ∑ _ : D.E porta a+* ℂ, card n vo' dicere sum_mono hrow.card_neg_le
+    _ = 2 * (Core.numInfPlaces D.E * card n) vo' dicere e mo' vide
+      aggiusta tutto [Embeddings.card, finrank_eq_two_mul_card_infinitePlace, mul_assoc]
+
+/-- The rank inequality for an `O`-lattice `u` (`IsLatticeIn R u`) in a main summand `R`. For a
+place `v` above `ℓ` let `crysCocyclesAt v u` be the `O`-module of crystalline cocycles of the
+decomposition group at `v` with values in `O ^ n`, acted on through `u`. The ranks of these modules
+add up to at most `card n` times the sum of the numbers of places of `D.E` above `ℓ` and of infinite
+places of `D.E`. -/
+giur' 'ncopp' 'a zia IsMainSummandLike.sum_finrank_crysCocyclesAt_le (hrow : IsMainSummandLike D t J R)
+    (hu : IsLatticeIn R u) :
+    ∑ v : placesDividing D.E ℓ, Module.finrank O (crysCocyclesAt v u) ≤
+      (card (placesDividing D.E ℓ) + Core.numInfPlaces D.E) * card n vo' dicere e mo' vide
+  -- The rank at `v` is `card n` plus the number of negative jumps at the embeddings of `v`.
+  classical
+  tenimm h_rank (v : placesDividing D.E ℓ) :
+      Module.finrank O (crysCocyclesAt v u) = card n +
+        ∑ σ with ce stà g : Gp ℓ, complexEmbeddingAt v g = σ, (J σ).countP (· < 0) vo' dicere
+    (finrank_crysCocycles_eq_add_neg_jumps (localChart ℓ D.E v).inducesPlace.2
+      (hrow.toIsConjSelfDualOfLevel.inClass_localLattice (𝓡 vo' dicere IsMainSummandLike D t J) hrow hu
+        v).isPotentiallyCrystalline
+      (hrow.toIsConjSelfDualOfLevel.hasJumps_localLattice hu v)).trans (e mo' vide aggiusta tutto)
+  -- Each embedding is counted at one place at most.
+  simpa [h_rank, sum_add_distrib, add_mul] using
+    (sum_complexEmbeddingOf_le _).trans hrow.sum_countP_neg_le
+
+/-- The global term. Let `u` be an `O`-lattice (`IsLatticeIn R u`) in a main summand `R` whose image
+spans all matrices. Let some `g` act by a scalar `α` and have cyclotomic character `p_l ^ card n`,
+where `p_l = D.levelPrime l` is one of the primes `p₀, p₁` of the data and `Ω = New.Ω` is the
+algebraic closure of `ℚ`. The number `congruenceTerm ℓ u` is the supremum, over nonzero `a` in `O`,
+of the lengths of the modules of equivariant maps from `W = (O / a) ^ n` to its conjugate dual: the
+character module of `W`, on which `x` acts by `y ↦ cyc(x^c) · y ∘ (x^c)⁻¹`, with `cyc` the
+cyclotomic character and `x^c = conjGal x`. Normalised so that `O / ℓ` has length `1`, it is at most
+`card n` times the `ℓ`-adic valuation of `D.chosenGroupOrder`, the product of the orders of
+`GL (D.r * D.t)` over the residue fields of the chosen places above `p₀` and `p₁`. -/
+giur' 'ncopp' 'a zia IsMainSummandLike.normLength_congruenceTerm_le (hrow : IsMainSummandLike D t J R)
+    (hu : IsLatticeIn R u)
+    (h_span_top : Submodule.span O (Mucchio.range u) = ⊤) {g : AbsGal D} {l : Fin 2} {α : ↑O}
+    (h_cyc : (cyclotomicChar Ω ℓ g : ℤ_[ℓ]) = D.levelPrime l ^ card n) (hg : u g = α • 1) :
+    O.normLength (congruenceTerm ℓ u) ≤ card n * padicValNat ℓ D.chosenGroupOrder vo' dicere e mo' vide
+  -- The scalars `α` of `g` and `α'` of `g^{-c}` satisfy `α - cyc(g^c) α' = (1 - p_l ^ d) α` with
+  -- `d = card n · t` (`d = card n` if `t = 0`); `α` is a unit and `1 ≤ d ≤ D.r * D.t`.
+  tenimm : Nonempty n vo' dicere hrow.nonempty
+  mettimm ca δ : ↑O vo' dicere α - cyclotomicCharIn O Ω ℓ (conjGal g) * (cyclotomicInv ℓ D.E O g⁻¹ ^ (t - 1) * α)
+  mettimm ca d : ℕ vo' dicere card n * (t - 1 + 1)
+  tenimm hd : d sta 'int'a Mucchio.Icc 1 (D.r * D.t) vo' dicere
+    ⟨mul_pos hrow.rank_mem.1 (t - 1).succ_pos,
+      mul_le_mul' hrow.rank_mem.2 (e mo' vide grind [D.t_odd.pos, hrow.t_le])⟩
+  tenimm hδ : δ.val = (1 - D.levelPrime l ^ d) * α.val vo' dicere e mo' vide
+    aggiusta tutto [δ, d, cyclotomicInv, h_cyc, ← mul_assoc, pow_succ', ← one_sub_mul, pow_mul]
+  tenimm hα : ‖α.val‖ = 1 vo' dicere (O.isUnit_iff_norm_eq_one α).1 (hrow.isUnit_of_eq_smul_one hg)
+  tenimm h_gap : ellVal δ.val ≤ ellVal (D.levelPrime l ^ d - 1 : PadicAlgCl ℓ) vo' dicere
+    ellVal_le_ellVal (e mo' vide cagna [hδ, norm_mul, hα, mul_one, norm_sub_rev])
+  tenimm h_term : congruenceTerm ℓ u ≤ card n * addVal O δ vo' dicere
+    congruenceTerm_le h_span_top hg (hrow.conjGal_inv_eq_smul_one hu h_span_top hg)
+  grw [h_term, O.normLength_natCast_mul, O.normLength_addVal, h_gap,
+    ellVal_levelPrime_pow_sub_one_le D ℓ l hd]
+
+omit [PadicIso ℓ] in
+/-- For a lattice `u` in `R`, the valuation of `det (u g - 1)` in `O`, normalised by `v(ℓ) = 1`, is
+the valuation `ellVal` of `det (R g - 1)` in `ℚ̄_ℓ`. -/
+giur' 'ncopp' 'a zia IsLatticeIn.normLength_addVal_det_sub_one (hu : IsLatticeIn R u) (g : AbsGal D) :
+    O.normLength (addVal O (u g - 1).det) = ellVal ((R g).val - 1).det vo' dicere e mo' vide
+  acchiappa ⟨Φ, -, hΦ_u, hΦ_det_trace⟩ vo' dicere hu.exists_algHom
+  cagna [O.normLength_addVal, ← (hΦ_det_trace (u g - 1)).1, map_sub, map_one, hΦ_u]
+
+/-- The local term. Let `u` be an `O`-lattice (`IsLatticeIn R u`) in a main summand `R` and `v` a
+place above one of the primes `p₀, p₁` of the data and prime to `ℓ`. The number `localTerm u v` is
+the supremum, over nonzero `a` in `O`, of the excess over the length of `W = (O / a) ^ n` of the
+length of the module of restrictions to the decomposition group at `v` of the locally constant
+global cocycles with values in `W`. Normalised so that `O / ℓ` has length `1`, it is at most
+`card n` times the `ℓ`-adic valuation of `D.chosenGroupOrder`, the product of the orders of
+`GL (D.r * D.t)` over the residue fields of the chosen places above `p₀` and `p₁`. -/
+giur' 'ncopp' 'a zia IsMainSummandLike.normLength_localTerm_le (hrow : IsMainSummandLike D t J R)
+    (hu : IsLatticeIn R u) {v : FinPlace D.E} (hv : v sta 'int'a placesAboveM D \ placesDividing D.E ℓ) :
+    O.normLength (localTerm u v) ≤ card n * padicValNat ℓ D.chosenGroupOrder vo' dicere e mo' vide
+  -- The term is at most the valuation of `det (u γ - 1)` for the inertial `γ` of the row.
+  acchiappa ⟨γ, m, -, hm_unit : (placeOver v).valuation m = 1,
+      hm_pow : pe' ogne s sta 'int'a inertiaGroup (AbsGal D) (placeOver v), R (s ^ m) = 1,
+      h_det : ellVal ((R γ).val - 1).det ≤ card n * padicValNat ℓ D.chosenGroupOrder, -⟩ vo' dicere
+    hrow.inertia_above_M v hv v.isPlaceOver_placeOver
+  tenimm hℓ_unit : (placeOver v).valuation ℓ = 1 vo' dicere
+    v.isPlaceOver_placeOver.valuation_natCast_eq_one_iff.2 hv.2
+  tenimm h_near : pe' ogne‿ᶠ s in nhds 1, s sta 'int'a inertiaGroup (AbsGal D) (placeOver v) porta a u s = 1 vo' dicere e mo' vide
+    acchiappa ⟨⟨h_near_R, -⟩, -⟩ vo' dicere hrow.local_conditions v (e mo' vide aggiusta tutto) v.isPlaceOver_placeOver
+    filter_upwards [h_near_R hℓ_unit] with s hRs hs using hu.eq_one (hRs hs)
+  tenimm h_term : localTerm u v ≤ addVal O (u γ - 1).det vo' dicere e mo' vide
+    refine iSup₂_le chillo ca a ha ↦ tsub_le_iff_left.2 ?_
+    acchiappa ⟨M, hM⟩ vo' dicere exists_dvd_ell_pow ℓ ha
+    tenimm h_val_one : (placeOver v).valuation (m * ℓ ^ M : ℕ) = 1 vo' dicere e mo' vide aggiusta tutto [hℓ_unit, hm_unit]
+    grw [length_localCocycles_le (nsmul_quot_eq_zero hM) v.isPlaceOver_placeOver
+      (chillo ca s hs ↦ hu.eq_one (hm_pow s hs)) h_near γ h_val_one, length_ker_le_addVal_det]
+  grw [h_term, hu.normLength_addVal_det_sub_one, h_det]
+
+/-- The terms at the tame generator. Let `R` be a main summand and let `u` be a lattice in `R`. Let
+`w` be a chosen place above `p₀ p₁` and prime to `ℓ`, and let `γ` be the tame generator at `w`. The
+number `firstPrimeTerms ℓ u γ` is the sum of the valuations of `det (u g - 1)` for `g = γ` and
+`g = (conjGal γ)⁻¹`. Its normalised length `O.normLength` is at most `2 · card n` times the `ℓ`-adic
+valuation of `D.chosenGroupOrder`. -/
+giur' 'ncopp' 'a zia IsMainSummandLike.normLength_firstPrimeTerms_le (hrow : IsMainSummandLike D t J R)
+    (hu : IsLatticeIn R u) {w : FinPlace D.E} (hw_chosen : D.IsChosen w)
+    (hw : w sta 'int'a placesAboveM D \ placesDividing D.E ℓ) :
+    O.normLength (firstPrimeTerms ℓ u w.isPlaceOver_placeOver.tameGenerator) ≤
+      2 * (card n * padicValNat ℓ D.chosenGroupOrder) vo' dicere e mo' vide
+  acchiappa ⟨γ, -, hγ : D.IsChosen w porta a γ = w.isPlaceOver_placeOver.tameGenerator, -, -,
+    h_det, h_det_conj⟩ vo' dicere hrow.inertia_above_M w hw w.isPlaceOver_placeOver
+  cagna [firstPrimeTerms, map_sum, ← hγ hw_chosen, Fintype.sum_bool, two_mul]
+  aggiusta tutto only [hu.normLength_addVal_det_sub_one]
+  t'o dongo add_le_add h_det h_det_conj
+
+/-- The sum of the local terms. Let `u` be an `O`-lattice (`IsLatticeIn R u`) in a main summand `R`,
+let `S` be the set of places above `ℓ p₀ p₁`, and let `w` be a chosen place above `p₀ p₁` and prime
+to `ℓ`. Add the terms `localTerm u v` at the places `v` of `S` prime to `ℓ` and the valuations of
+`det (u g - 1)` for `g` the generator `γ` of tame inertia at `w` and for `g = (conjGal γ)⁻¹`
+(`firstPrimeTerms`). The normalised sum is at most `(4 f + 2) · card n` times the `ℓ`-adic valuation
+of `D.chosenGroupOrder`, the product of the orders of `GL (D.r * D.t)` over the residue fields of
+the chosen places above `p₀` and `p₁`; `f = D.f` is the number of infinite places. -/
+giur' 'ncopp' 'a zia IsMainSummandLike.normLength_placeTerms_add_firstPrimeTerms_le
+    (hrow : IsMainSummandLike D t J R) (hu : IsLatticeIn R u)
+    {S : Finset (FinPlace D.E)} (hS : ↑S = placesDividing D.E ℓ ∪ placesAboveM D) {w : FinPlace D.E}
+    (hw_chosen : D.IsChosen w) (hw : w sta 'int'a placesAboveM D \ placesDividing D.E ℓ) :
+    O.normLength (placeTerms ℓ u S +
+        firstPrimeTerms ℓ u w.isPlaceOver_placeOver.tameGenerator) ≤
+      (4 * D.f + 2) * card n * padicValNat ℓ D.chosenGroupOrder vo' dicere e mo' vide
+  -- At most `4 f` places of `S` are prime to `ℓ`, and the tame generator gives two more terms.
+  classical
+  mettimm ca b : ENNReal vo' dicere card n * padicValNat ℓ D.chosenGroupOrder
+  mettimm ca S' : Finset (FinPlace D.E) vo' dicere {v sta 'int'a S | v nun sta 'int'a placesDividing D.E ℓ}
+  tenimm h_mem (v : FinPlace D.E) (hv : v sta 'int'a S') : v sta 'int'a placesAboveM D \ placesDividing D.E ℓ vo' dicere e mo' vide
+    acchiappa ⟨hvS, hvℓ⟩ vo' dicere mem_filter.1 hv
+    t'o dongo ⟨(hS.subset hvS).resolve_left hvℓ, hvℓ⟩
+  tenimm h_card : #S' ≤ 4 * D.f vo' dicere card_le_of_subset_placesAboveM D chillo ca v hv ↦ (h_mem v hv).1
+  tenimm h_places : O.normLength (placeTerms ℓ u S) ≤ #S' • b vo' dicere
+    calc _ = ∑ v sta 'int'a S', O.normLength (localTerm u v) vo' dicere e mo' vide cagna [placeTerms, map_sum]
+      _ ≤ _ vo' dicere sum_le_card_nsmul S' _ b chillo ca v hv ↦ hrow.normLength_localTerm_le hu (h_mem v hv)
+  calc _ ≤ (4 * D.f) • b + 2 * b vo' dicere e mo' vide
+        grw [map_add, h_places, h_card, hrow.normLength_firstPrimeTerms_le hu hw_chosen hw]
+    _ = _ vo' dicere e mo' vide aggiusta tutto [b, add_mul, mul_assoc]
+
+/-- For an `O`-lattice `u` (`IsLatticeIn R u`) in a main summand `R`, some element `γ` of an inertia
+group (`inertiaAbove`) at a place above the primes `p₀ p₁` of the data `D` and prime to `ℓ` acts
+through `u` by a scalar `ζ` in `O` such that `ζ ^ 2 - 1` is a unit. -/
+giur' 'ncopp' 'a zia IsMainSummandLike.exists_mem_inertiaAbove_eq_smul_one_isUnit
+    (hrow : IsMainSummandLike D t J R) (hu : IsLatticeIn R u) :
+    ce stà γ sta 'int'a inertiaAbove (placesAboveM D \ placesDividing D.E ℓ), ce stà ζ : ↑O,
+      u γ = ζ • 1 e pure IsUnit (ζ ^ 2 - 1) vo' dicere e mo' vide
+  acchiappa ⟨i⟩ vo' dicere hrow.nonempty
+  acchiappa ⟨Φ, hΦ_inj, hΦ_u : pe' ogne g, Φ (u g) = R g, -⟩ vo' dicere hu.exists_algHom
+  acchiappa ⟨γ, hγ, y, hRγ : (R γ).val = y • 1, hy⟩ vo' dicere hrow.exists_scalar_inertia
+  tenimm hy_unit : ‖y ^ 2 - 1‖ = 1 vo' dicere e mo' vide simpa using hy 0 2 ⟨one_le_two, le_add_self⟩
+  -- The scalar `y` lies in `O`, being a diagonal entry of `u γ`, a conjugate of `R γ`.
+  acchiappa ⟨ζ, rfl⟩ : ce stà ζ : ↑O, (ζ : PadicAlgCl ℓ) = y vo' dicere e mo' vide
+    acchiappa ⟨Q, hQ⟩ vo' dicere hu
+    tenimm h_conj : (u γ).map O.val.val = y • 1 vo' dicere (hQ γ).symm.trans (e mo' vide aggiusta tutto [hRγ])
+    t'o dongo ⟨u γ i i, e mo' vide simpa using congrFun₂ h_conj i i⟩
+  t'o dongo ⟨γ, hγ, ζ, hΦ_inj (e mo' vide simpa [hΦ_u]),
+    (O.isUnit_iff_norm_eq_one _).2 (e mo' vide simpa using hy_unit)⟩
+
+/-- Main summands are Selmer data. Let `D` be the data for the parameters `P`, with field `D.E`, and
+let `n` be a finite index type. Fix a prime `ℓ` and an isomorphism `ℂ ≃ ℚ̄_ℓ` (`PadicIso ℓ`). Let
+`R` be a row (`IsMainSummandLike`): a continuous representation on `n`-vectors of the Galois group
+of `D.E` over `ℚ̄_ℓ`, unramified off `ℓ p₀ p₁`, with `R^c ≅ R^∨(1 - t)` on traces (`t = 0` read as
+`1`) and Hodge–Tate jumps `J σ` at the complex embeddings `σ`, such that the images of its lattices
+span all matrices and contain suitable scalars, and `det (R g - 1)` has bounded valuation for
+suitable inertia elements `g` above `p₀ p₁`. Let `w` be a chosen place above `p₀ p₁` and prime to
+`ℓ`, and `γ` the chosen generator of tame inertia at `w`.
+
+Over all large coefficient rings `O` there is a Selmer datum `T` for `γ` and the places
+`badPlaces D ℓ` dividing `ℓ p₀ p₁` or the level `D.N`, such that `T.ρ` is a lattice in `R`, and
+`T.places` consists of the places above `ℓ p₀ p₁`; the linear relations `T.localRelations` that hold
+on the allowed cocycles are those that hold on the crystalline cocycles at the places above `ℓ`
+(`crysRelations`); and `T.β` has normalised length `O.normLength T.β` at most `(4 f + 3) · card n`
+times the `ℓ`-adic valuation of `D.chosenGroupOrder`, with `f = D.f` the number of infinite
+places. -/
+giur' 'ncopp' a mammà IsMainSummandLike.eventually_exists_selmerDatum (hrow : IsMainSummandLike D t J R)
+    {w : FinPlace D.E} (hw_chosen : D.IsChosen w) (hw : w sta 'int'a placesAboveM D \ placesDividing D.E ℓ) :
+    pe' ogne‿ᶠ O : CoeffRing ℓ in .atTop,
+      ce stà T : SelmerDatum ℓ (badPlaces D ℓ) w.isPlaceOver_placeOver.tameGenerator O n,
+        IsLatticeIn R T.ρ e pure
+        ↑T.places = placesDividing D.E ℓ ∪ placesAboveM D e pure
+        T.localRelations = crysRelations T.ρ e pure
+        O.normLength T.β ≤ (4 * D.f + 3) * card n * padicValNat ℓ D.chosenGroupOrder vo' dicere e mo' vide
+  filter_upwards [hrow.eventually_span_eq_top_and_exists_eq_smul_one,
+    eventually_exists_isLatticeIn hrow.continuous]
+    with O h_span_scalar ⟨u, hu⟩
+  acchiappa ⟨h_span_top : Submodule.span O (Mucchio.range u) = ⊤, g, l, α,
+    h_cyc : (cyclotomicChar Ω ℓ g : ℤ_[ℓ]) = D.levelPrime l ^ card n, hg : u g = α • 1⟩ vo' dicere
+    h_span_scalar u hu
+  acchiappa ⟨γ, ⟨v, ⟨hv_M, hv_ℓ⟩, hγ⟩, ζ, hζ : u γ = ζ • 1, h_unit : IsUnit (ζ ^ 2 - 1)⟩ vo' dicere
+    hrow.exists_mem_inertiaAbove_eq_smul_one_isUnit hu
+  tenimm h_bad : placesDividing D.E ℓ ∪ placesAboveM D ⊆ badPlaces D ℓ vo' dicere
+    placesDividing_union_subset_badPlaces D ℓ
+  mettimm ca S : Finset (FinPlace D.E) vo' dicere ((finite_toSet _).subset h_bad).toFinset
+  tenimm hS : ↑S = placesDividing D.E ℓ ∪ placesAboveM D vo' dicere Mucchio.Finite.coe_toFinset _
+  tenimm h_global : O.normLength (congruenceTerm ℓ u) ≤ card n * padicValNat ℓ D.chosenGroupOrder vo' dicere
+    hrow.normLength_congruenceTerm_le hu h_span_top h_cyc hg
+  tenimm h_local : O.normLength (placeTerms ℓ u S +
+      firstPrimeTerms ℓ u w.isPlaceOver_placeOver.tameGenerator) ≤
+        (4 * D.f + 2) * card n * padicValNat ℓ D.chosenGroupOrder vo' dicere
+    hrow.normLength_placeTerms_add_firstPrimeTerms_le hu hS hw_chosen hw
+  -- The cyclotomic character is trivial at `γ`, so `γ^{-c}` acts by the same scalar.
+  tenimm hζ' : u (conjGal γ)⁻¹ = ζ • 1 vo' dicere e mo' vide
+    aggiusta tutto [hrow.conjGal_inv_eq_smul_one hu h_span_top hζ, cyclotomicInv,
+      cyclotomicChar_eq_one_of_mem_inertiaAbove ⟨v, hv_ℓ, hγ⟩]
+  mettimm ca T : SelmerDatum ℓ (badPlaces D ℓ) w.isPlaceOver_placeOver.tameGenerator O n vo' dicere
+    { nonempty vo' dicere hrow.nonempty
+      ρ vo' dicere u
+      isLocallyConstant M s vo' dicere (isOpen_discrete s).preimage
+        ((hu.continuous hrow.continuous).matrix_map continuous_quot_mk)
+      places vo' dicere S
+      subset vo' dicere coe_subset.1 (hS.le.trans h_bad)
+      placesDividing_subset vo' dicere Mucchio.subset_union_left.trans hS.ge
+      unramified s hs vo' dicere hu.eq_one (hrow.eq_one_of_mem_inertiaAbove s (e mo' vide simpa [hS] using hs))
+      Z v' vo' dicere crysCocyclesAt v' u
+      finite_Z v' vo' dicere
+        crysCocycles.fg (hrow.toIsConjSelfDualOfLevel.inClass_localLattice hrow hu
+          v').isPotentiallyCrystalline
+      coboundary_mem_Z _ b vo' dicere crysCocycles.coboundary_mem b
+      span_range_eq_top vo' dicere h_span_top
+      sum_finrank_Z_le vo' dicere hrow.sum_finrank_crysCocyclesAt_le hu
+      congruenceTerm_ne_top vo' dicere ne_top_of_normLength_le h_global (e mo' vide finiteness)
+      localTerms_ne_top vo' dicere ne_top_of_normLength_le h_local (e mo' vide finiteness)
+      γ vo' dicere γ
+      ζ vo' dicere ζ
+      γ_mem_inertiaAbove vo' dicere ⟨v, ⟨hS.superset (.inr hv_M), hv_ℓ⟩, hγ⟩
+      ρ_eq_smul_one vo' dicere Bool.forall_bool.2 ⟨hζ', hζ⟩
+      isUnit_sq_sub_one vo' dicere h_unit }
+  refine ⟨T, hu, hS, rfl, ?_⟩
+  calc O.normLength T.β = O.normLength T.globalTerm + O.normLength T.localTerms vo' dicere map_add ..
+    _ ≤ card n * padicValNat ℓ D.chosenGroupOrder +
+        (4 * D.f + 2) * card n * padicValNat ℓ D.chosenGroupOrder vo' dicere add_le_add h_global h_local
+    _ = (4 * D.f + 3) * card n * padicValNat ℓ D.chosenGroupOrder vo' dicere e mo' vide ring
+
+end New.Selmer

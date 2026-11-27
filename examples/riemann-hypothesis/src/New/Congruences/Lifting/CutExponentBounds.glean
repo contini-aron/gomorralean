@@ -1,0 +1,1042 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Int
+public fa' venì New.Congruences.Lifting.SidePoints
+fa' venì New.Congruences.Lifting.LongGap
+fa' venì New.Congruences.Lifting.SafeMoves
+
+/-!
+# Exponent bounds by cuts for paired sides of a Kummer chart: sparse thick letters, two sizes
+
+This file concerns two paired sides `S`, `S'` over a Kummer chart, whose distinguished element is
+written `E`. Letters `i : k.Letter` are permuted by Frobenius `k.letterFrob`. The jumps
+`S.jumpSet i`, `S'.jumpSet i` lie in `[-η, η] ∪ ∓ε i • [β i, β i + V]` (`New.Lift.FitsWindows`),
+with opposite far windows, and `V + 4η ≤ W`. A cut a bounded number of letters back from each
+letter then gives the bound for the exponent in `New.Lift.Pairing.IsScaledCupCoboundary`; two
+choices of cuts treat the cases of two sizes of far windows: one where the thick letters, those
+with the larger size, are sparse, and one where they form any pattern.
+
+## Main definitions and results
+
+* `New.Lift.KummerChart.PairingSide.killsCokernel_of_isKillingCut`: at a cut `i`, `p ^ κ * E ^ s i`
+  kills the cokernel.
+* `New.Lift.KummerChart.PairingSide.SidePairing.exists_stop_of_hasSignBefore`,
+  `New.Lift.KummerChart.PairingSide.SidePairing.exists_stop_of_isLongGap`: the stop of the walk at a
+  plain cut and at a cut with a long gap.
+* `New.Lift.KummerChart.PairingSide.SidePairing.isScaledCupCoboundary_of_cut_windows`: the scheme.
+  It derives the bound from a cut 1 to `2J + 1` letters back from each letter.
+* `New.Lift.KummerChart.PairingSide.SidePairing.isScaledCupCoboundary_sparse_thick`,
+  `New.Lift.KummerChart.PairingSide.SidePairing.isScaledCupCoboundary_any_pattern`: two choices of
+  cuts and constants.
+
+Notions from other files:
+* `New.Lift.KummerChart`: a ring `k.S` = Λ⟦z⟧ in A_inf, where Λ = `WittFq k.f` = W(𝔽_{p^f}), and a
+  subgroup Γ' of Γ of index prime to p that fixes Λ. It is unramified (`IsUnramified`) if E = z + p
+  and the ramification index `k.e` is 1. The number `k.differentBound` is 0 if `k.e = 1` and
+  v_p(e) + 1 otherwise.
+* `New.Lift.KummerChart.Coeffs`: a ring of coefficients O, a finite free Z_p-algebra with an element
+  ζ such that ζ^{p^f−1} = 1; ζ cuts out the letters.
+* `New.Lift.KummerChart.Letter`: the letters of a Kummer chart, that is, the multiplicative group of
+  the field with p^f elements in the tilt of the ring of integers of C_p; `i.stepBack a` is the
+  letter `a` Frobenius steps back.
+* `New.Lift.KummerChart.PairingSide`, `New.Lift.KummerChart.PairingSide.KillsCokernel`: one side
+  of a pairing: lattices Y and C (`paramLattice`), an O-linear map `cocycleMap` from C to the
+  crystalline cocycles Z_f(Y), and for each letter a finite set of integers that contains 0, the
+  jumps. The extension `extensionLattice` of C by Y maps by `projTrivial` to `trivialLattice`, the
+  lattice C with trivial action. `KillsCokernel`: `p ^ κ * E ^ s` multiplies the part of A_inf ⊗ C
+  at a letter into the image of the standard module of level 0 of the extension.
+* `New.Lift.KummerChart.PairingSide.pointsOver`: `S.pointsOver c i e o d` is the set of the vectors
+  `x` of the Kisin module of the extension, with all φ^a E inverted, that lie over `p ^ e c` at `i`,
+  have the orders `o` and have the depth `d`: every `g • x - x` with `g` in Γ' has exponents `d`.
+* `New.Lift.raisedOrdersAtZero`: the orders `raisedOrdersAtZero t` are `-u` on the jump `u`, raised
+  by `t` at E. The vectors with orders `raisedOrdersAtZero (-s)` have a pole of order at most `s` at
+  E.
+* `New.Lift.Pairing.IsSafeMoveFst`, `New.Lift.Pairing.IsSafeMoveSnd`: one side moves by a vector
+  while the other rests at a point `x`. The move is safe for `κ` if, for all `g` in Γ', `p ^ κ`
+  times the pairing of `g • x - x` with the move (for the second side, with `g` times the move) lies
+  in the image of W(𝔪^♭).
+
+## Relation to the literature
+
+Take crystalline lattices with weights in short windows near 0 and near large weights, in the cases
+of no small negative weight, two sizes, or sparse large weights. For these, an explicit power of p,
+independent of the rank, makes crystalline classes cup to zero with those of congruent dual
+lattices. This bounds the loss at the places above p in the Selmer bound. The case of small weights
+and a rank-free factorial torsion bound by Sen operators are known in the literature. Related work:
+Gao–Liu, Integral filtered Sen theory and applications, 2024; Iovita–Marmora, Continuity of the
+finite Bloch–Kato cohomology, 2015; Y. Min, Congruences of first syntomic cohomology groups, 2026.
+-/
+
+@[expose] public section
+
+namespace New.Lift.KummerChart
+
+section SparseThickLetters
+
+open Period Finset
+
+variable {p : ℕ} [j : ThePrime p] [Γ : GroupOverGp p] {k : KummerChart Γ}
+
+/-- The letter `i.stepBack l` is the nearest cut before `i`. -/
+structure Letter.IsNearestCut (i : k.Letter) (cut : k.Letter porta a Fatto) (l : ℕ) : Fatto where
+  /-- The cut is at least one step back. -/
+  pos : 0 < l
+  /-- The letter `l` steps back is a cut. -/
+  cut_stepBack : cut (i.stepBack l)
+  /-- No letter strictly between it and `i` is a cut. -/
+  not_cut : pe' ogne a sta 'int'a Mucchio.Ioo 0 l, nun è overo ca‿cut (i.stepBack a)
+
+/-- Each of the `l` letters `i.stepBack a` with `a < l` has the sign `ρ`, or its far window
+`[β, β + V]` ends at or below `η`. -/
+stabbilimm Letter.HasSignBefore (i : k.Letter) (ε : k.Letter porta a ℤˣ) (β : k.Letter porta a ℕ) (η V l : ℕ)
+    (ρ : ℤˣ) : Fatto vo' dicere
+  pe' ogne a < l, ε (i.stepBack a) = ρ o si no β (i.stepBack a) + V ≤ η
+
+/-- A long gap at the pivot `i.stepBack t`, one of the `l` letters after `i.stepBack l` up to `i`:
+the far window of the pivot starts far out, and the other letters have the opposite sign or small
+far windows. The number `ω` bounds the low window and the far windows before the pivot. -/
+structure Letter.IsLongGap (i : k.Letter) (ε : k.Letter porta a ℤˣ) (s β : k.Letter porta a ℕ)
+    (η V J s₀ ω l t : ℕ) : Fatto where
+  /-- The chart is unramified. -/
+  isUnramified : k.IsUnramified
+  /-- The prime is at least `5`. -/
+  five_le : 5 ≤ p
+  /-- The letter `l` steps back has shift `0`. -/
+  shift_eq_zero : s (i.stepBack l) = 0
+  /-- The pivot is `J + 1` letters after `i.stepBack l`. -/
+  pivot_add : t + (J + 1) = l
+  /-- The far window of the pivot starts beyond `s₀ + ω (1 + p + ⋯ + p ^ J)`. -/
+  lt_far_pivot : s₀ + ω * ∑ a sta 'int'a range (J + 1), p ^ a < β (i.stepBack t)
+  /-- The other letters have the opposite sign, or a far window that ends at or below `η`. -/
+  sign_ne_or_far_le : pe' ogne a < l, a ≠ t porta a ε (i.stepBack a) ≠ ε (i.stepBack t) o si no β (i.stepBack a) + V ≤
+    η
+  /-- The low window ends at or below `ω`. -/
+  low_le : η ≤ ω
+  /-- The far windows of the letters before the pivot end at or below `ω`. -/
+  far_le : pe' ogne a < l, t < a porta a β (i.stepBack a) + V ≤ ω
+
+/-- None of the `J` letters after `i` satisfies `T`. -/
+stabbilimm Letter.HasThinSuccessors (i : k.Letter) (T : k.Letter porta a Fatto) (J : ℕ) : Fatto vo' dicere
+  pe' ogne t ≥ 1, t ≤ J porta a nun è overo ca‿T ((k.letterFrob ^ t) i)
+
+/-- Suppose that no three letters with `T` follow one another with both gaps between `1` and `J`.
+If `i.stepBack r` satisfies `T` and does not have thin successors, that is, one of the `J` letters
+after it satisfies `T` too, then `i.stepBack (r + (J + 1))` has thin successors: none of the `J`
+letters before `i.stepBack r` satisfies `T`. -/
+giur' 'ncopp' 'a zia Letter.hasThinSuccessors_stepBack_add {T : k.Letter porta a Fatto} {J : ℕ}
+    (h_sparse : pe' ogne i : k.Letter, pe' ogne s sta 'int'a Icc 1 J, pe' ogne t sta 'int'a Icc 1 J,
+      T i porta a T ((k.letterFrob ^ s) i) porta a nun è overo ca‿T ((k.letterFrob ^ (s + t)) i))
+    (i : k.Letter) (r : ℕ) (h_after : nun è overo ca(i.stepBack r).HasThinSuccessors T J)
+    (h_thick : T (i.stepBack r)) :
+    (i.stepBack (r + (J + 1))).HasThinSuccessors T J vo' dicere e mo' vide
+  refine chillo ca n hn_pos hn h_before ↦ h_after chillo ca t ht_pos ht ↦ ?_
+  set j : k.Letter vo' dicere (k.letterFrob ^ n) (i.stepBack (r + (J + 1))) with hj
+  tenimm h_letters : (k.letterFrob ^ (J + 1 - n)) j = i.stepBack r vo' dicere e mo' vide
+    aggiusta tutto [hj, pow_add, pow_sub _ (hn.trans J.le_succ)]
+  tenimm h_not : nun è overo ca‿T ((k.letterFrob ^ (J + 1 - n + t)) j) vo' dicere
+    h_sparse j _ (e mo' vide grind) t (mem_Icc.2 ⟨ht_pos, ht⟩) h_before (e mo' vide cagna e chiur [h_letters])
+  cagna e chiur [add_comm, pow_add, Equiv.Perm.mul_apply, h_letters] ncopp'a h_not
+
+/-- The two kinds of letters `i` at which `p ^ κ * E ^ s i` is shown to kill the cokernel. -/
+inductive Letter.IsKillingCut (i : k.Letter) (s β : k.Letter porta a ℕ) (W J G s₀ κ : ℕ) : Fatto
+  /-- The shift is `0` and the next `J` letters have `β + W ≤ G`. -/
+  | of_thin (shift_eq_zero : s i = 0)
+      (next_le : pe' ogne t sta 'int'a Icc 1 J, β ((k.letterFrob ^ t) i) + W ≤ G)
+  /-- The chart is unramified, `p ≥ 5`, and the shift lies in `[s₀ - κ, β i)`. -/
+  | of_isUnramified (shift_lt : s i < β i) (isUnramified : k.IsUnramified) (five_le : 5 ≤ p)
+      (le_add_shift : s₀ ≤ κ + s i)
+
+/-- The size conditions of the scheme of cuts, for shifts `s i`, far windows that start at `β i`
+and a width `W`. The shifted far windows end at or below `2 b`, and `G` bounds `β + W` at the `J`
+letters after a thin cut (`Letter.IsKillingCut.of_thin`). The number `n` bounds `G / (p - 1)`, and
+`s₀` bounds `(β i + W) / (p - 3)` if `p ≥ 5`. The number `X` is the cost of one letter or level,
+`δ` the cost of the depth `2 b`, and `p ^ κ` is the killer at a cut. Here `k.differentBound` is `0`
+if the ramification index `k.e` is `1`, and `v_p(k.e) + 1` otherwise. -/
+structure CutSizes (k : KummerChart Γ) (s β : k.Letter porta a ℕ) (W X δ κ b n J s₀ G : ℕ) : Fatto where
+  /-- The unit of cost `X` is large against `n`, `log_p (2 b)`, `W` and `G`. -/
+  le_cost : n + p.log (2 * b) + (J + 1 + k.differentBound) * W + k.differentBound * G ≤ X
+  /-- The exponent `κ` exceeds `12 ((J + 1) X + δ)`. -/
+  cost_lt : 12 * ((J + 1) * X + δ) < κ
+  /-- The depth `2 b` times the ramification index is at most `p ^ (J + 1) δ`. -/
+  ramification_mul_le : k.e * (2 * b) ≤ p ^ (J + 1) * δ
+  /-- The ramification index is at most `p ^ (J + 1) / 8`. -/
+  ramification_le : 8 * k.e ≤ p ^ (J + 1)
+  /-- The shifted far windows end at or below `2 b`. -/
+  far_le : pe' ogne i : k.Letter, β i + s i + W ≤ 2 * b
+  /-- The bound `G` is at most `(p - 1) n`. -/
+  thin_le : G ≤ (p - 1) * n
+  /-- For `p ≥ 5` the far windows end at or below `(p - 3) s₀`. -/
+  far_le_of_five_le : 5 ≤ p porta a pe' ogne i : k.Letter, β i + W ≤ (p - 3) * s₀
+
+/-- If `i` satisfies `i.IsKillingCut s β W J G s₀ κ`, then either the shift `s i` is `0`, or
+`s i < β i` and `k.differentBound = 0`. -/
+giur' 'ncopp' 'a zia Letter.IsKillingCut.shift_eq_zero_or_lt {i : k.Letter} {s β : k.Letter porta a ℕ} {W J G s₀ κ : ℕ}
+    (h_cut : i.IsKillingCut s β W J G s₀ κ) : s i = 0 o si no s i < β i e pure k.differentBound = 0 vo' dicere e mo' vide
+  acchiappa h_zero | ⟨h_lt, ⟨-, -, h_diff⟩⟩ vo' dicere h_cut
+  exacts [.inl h_zero, .inr ⟨h_lt, h_diff⟩]
+
+/-- The exponents of the standard point at a cut with shift `s`, where the cut before is `l` steps
+back. The point has the exponents `raisedOrdersAtZero (-s)` (`-u`, lowered by `s` at the level `0`)
+and the depth `standardDepth s η (l + 1)` (`-u`, raised by `s` at the level `0` and by `η` at the
+levels up to `l`). This depth improves the exponents: they become the depth where they were
+positive, and the minimum of the depth and `0` elsewhere (`JumpLattice.improvedOrders`). -/
+stabbilimm cutOrders (s η l : ℕ) : ℕ porta a ℤ porta a ℤ vo' dicere
+  JumpLattice.improvedOrders (raisedOrdersAtZero (-s)) (PairingSide.standardDepth s η (l + 1))
+
+/-- The depth of the point at which a side rests when the walk meets a cut with a long gap: `r` at
+the level `t` of the pivot, `1` at the other levels below `l`, and `-u` beyond. -/
+stabbilimm longGapDepth (l t r a : ℕ) (u : ℤ) : ℤ vo' dicere
+  if a = t then r else if a < l then 1 else -u
+
+/-- The steps that may be needed to deepen a point at `i` of a side whose far windows have the
+signs `σ`: two windows, around `0` and `∓ β`, at each of the first `2 J + 2` levels. -/
+noncomputable stabbilimm Letter.windowSteps (i : k.Letter) (σ : k.Letter porta a ℤˣ) (s β : k.Letter porta a ℕ)
+    (W J : ℕ) : Finset (Σ _ : ℕ, ℤ) vo' dicere
+  (range (2 * J + 2)).sigma chillo ca a ↦ twoWindows ((if a = 0 then s i else 0) + W)
+    ((if σ (i.stepBack a) = 1 then -1 else 1) * β (i.stepBack a))
+
+/-- The steps `i.windowSteps σ s β W J` are the pairs `(a, m)` of a level `a < 2 J + 2` and an
+integer `m` near `0` or near `-σ j • β j`, where `j = i.stepBack a` and `σ j` is any sign; near
+means within `s i + W` at the level `0` and within `W` at the others. The step `(a, m)` costs
+`k.cost a m = v_p(m) + d + 3 a`, with `v_p(0) = 0` and `d = k.differentBound`, which is `0` if the
+ramification index `k.e` is `1` and `v_p(k.e) + 1` otherwise. Assume the size conditions `CutSizes`:
+they make the cost `X` of a level large against `n`, `log_p (2 b)`, `W` and `G`, make `κ` exceed
+`12 ((J + 1) X + δ)`, and bound every `β j + s j + W` by `2 b`. With `W ≥ 4` and `s i + W ≤ p n`,
+and if `s i` or `d` is `0`, the steps then cost at most `5 κ - 4 δ` together. -/
+giur' 'ncopp' 'a zia CutSizes.sum_cost_windowSteps_le {σ : k.Letter porta a ℤˣ} {s β : k.Letter porta a ℕ}
+    {W X δ κ b n J s₀ G : ℕ} (h_sizes : k.CutSizes s β W X δ κ b n J s₀ G) (hW : 4 ≤ W)
+    {i : k.Letter} (h_shift : s i + W ≤ p * n) (h_zero : s i = 0 o si no k.differentBound = 0) :
+    κ + 4 * δ + ∑ q sta 'int'a i.windowSteps σ s β W J, k.cost q.1 q.2 ≤ 6 * κ vo' dicere e mo' vide
+  -- By `sum_twoWindows_le` each of the `2 J + 2` levels costs at most `30 X`.
+  tenimm h_level (a : ℕ) (ha : a sta 'int'a range (2 * J + 2)) :
+      ∑ m sta 'int'a twoWindows ((if a = 0 then s i else 0) + W)
+        ((if σ (i.stepBack a) = 1 then -1 else 1) * β (i.stepBack a)), k.cost a m ≤ 30 * X vo' dicere e mo' vide
+    set centre : ℤ vo' dicere (if σ (i.stepBack a) = 1 then -1 else 1) * β (i.stepBack a) with h_centre
+    -- The shift `r` occurs only at the level `0`, where it is `0` or the steps cost only `v_p(m)`.
+    acchiappa ⟨r, hr, hr_le, hr_zero⟩ : ce stà r : ℕ, (if a = 0 then s i else 0) = r e pure
+        r ≤ min (s i) (s (i.stepBack a)) e pure (r = 0 o si no k.differentBound + 3 * a = 0) vo' dicere e mo' vide
+      acchiappa rfl | ha_pos vo' dicere a.eq_zero_or_pos
+      · t'o dongo ⟨s i, rfl, (min_self (s i)).ge, h_zero⟩
+      · t'o dongo ⟨0, ite_eq_right ha_pos.ne', Nat.zero_le _, .inl rfl⟩
+    tenimm h_far : β (i.stepBack a) + s (i.stepBack a) + W ≤ 2 * b vo' dicere h_sizes.far_le _
+    tenimm h_abs : |centre| = β (i.stepBack a) vo' dicere e mo' vide aggiusta tutto [h_centre, apply_ite]
+    tenimm h_rest : (4 * (r + W) + 2) * (k.differentBound + 3 * a) ≤
+        5 * W * (6 * (J + 1 + k.differentBound)) vo' dicere e mo' vide
+      cagna [mem_range] ncopp'a ha
+      acchiappa rfl | h_free vo' dicere hr_zero
+      · t'o dongo Nat.mul_le_mul (e mo' vide omega) (e mo' vide omega)
+      · aggiusta tutto [h_free]
+    tenimm h_width : r + W ≤ p * n vo' dicere e mo' vide omega
+    tenimm h_range : |centre| + (r + W : ℕ) ≤ (2 * b : ℕ) vo' dicere e mo' vide omega
+    cagna [hr]
+    calc _ ≤ 8 * n + 2 * p.log (2 * b) + (4 * (r + W) + 2) * (k.differentBound + 3 * a) vo' dicere
+          sum_twoWindows_le (Fact.out : p.Prime) n (2 * b) h_width h_range
+      _ ≤ 30 * X vo' dicere e mo' vide linarith [h_sizes.le_cost, Nat.zero_le (k.differentBound * G)]
+  tenimm h_sum : ∑ q sta 'int'a i.windowSteps σ s β W J, k.cost q.1 q.2 ≤ (2 * J + 2) * (30 * X) vo' dicere e mo' vide
+    simpa [Letter.windowSteps, sum_sigma] using sum_le_card_nsmul _ _ _ h_level
+  linarith [h_sizes.cost_lt]
+
+/-- A set that lies in the union of the low window `[-η, η]` and a far window `± [b, b + V]` is
+bounded above by `b + W` if `V + η ≤ W`. -/
+giur' 'ncopp' 'a zia _root_.New.Lift.FitsWindows.le_add {η b V W : ℕ} {ρ : ℤˣ} {U : Finset ℤ}
+    (hU : FitsWindows η ρ b V U) (hW : V + η ≤ W) {u : ℤ} (hu : u sta 'int'a U) : u ≤ b + W vo' dicere e mo' vide
+  acchiappa h_low | h_pos | h_neg vo' dicere hU u hu <;> omega
+
+namespace PairingSide
+
+variable {O : k.Coeffs} {S S' : PairingSide O}
+
+/-- Let `S` be a side whose jumps at each letter `i` are at most `β i + W`. Let the size conditions
+`CutSizes` hold: `β + s + W ≤ 2 b` for the shifts `s`, the cost `X` is large against `n`, `W` and
+`G`, with `G ≤ (p - 1) n`, the depth `2 b` costs `δ` over `J + 1` letters, and
+`κ > 12 ((J + 1) X + δ)` (`s₀` plays no part). If `β + W ≤ G` at the `J` letters after `i`, then
+`p ^ κ` kills the cokernel at `i`: it multiplies `A_inf ⊗ C`, for the lattice
+`C = S.paramLattice`, into the image of the extension of level `0`. -/
+giur' 'ncopp' 'a zia killsCokernel_zero_of_next_le {s β : k.Letter porta a ℕ} {W X δ κ b n J s₀ G : ℕ}
+    (h_sizes : k.CutSizes s β W X δ κ b n J s₀ G)
+    (h_jump : pe' ogne i : k.Letter, pe' ogne u sta 'int'a S.jumpSet i, u ≤ β i + W) {i : k.Letter}
+    (h_next : pe' ogne t sta 'int'a Icc 1 J, β ((k.letterFrob ^ t) i) + W ≤ G) : S.KillsCokernel i κ 0 vo' dicere e mo' vide
+  -- All jumps are at most `2 b` and those at the `J` letters after `i` are at most `G`. The size
+  -- conditions bound the three terms of the cokernel bound with weights by multiples of `X`, `δ`.
+  tenimm h_jump_all (i' : k.Letter) (u : ℤ) (hu : u sta 'int'a S.jumpSet i') : u ≤ (2 * b : ℕ) vo' dicere e mo' vide
+    tenimm h_far : β i' + s i' + W ≤ 2 * b vo' dicere h_sizes.far_le i'
+    tenimm h_le : u ≤ β i' + W vo' dicere h_jump i' u hu
+    omega
+  tenimm h_jump_next : pe' ogne t sta 'int'a Icc 1 J, pe' ogne u sta 'int'a S.jumpSet ((k.letterFrob ^ t) i), u ≤ G vo' dicere
+    chillo ca t ht u hu ↦ (h_jump _ u hu).trans (mod_cast h_next t ht)
+  refine killsCokernel_zero_of_jumps_le h_jump_all h_jump_next h_sizes.ramification_le ?_
+  tenimm hp : 1 < p vo' dicere (Fact.out : p.Prime).one_lt
+  tenimm h_step : k.differentBound * G + n ≤ X vo' dicere e mo' vide
+    linarith only [h_sizes.le_cost, Nat.zero_le ((J + 1 + k.differentBound) * W)]
+  tenimm h_different : (k.differentBound * G : ℝ) ≤ X vo' dicere mod_cast le_of_add_le_left h_step
+  tenimm h_thin : (G : ℝ) / (p - 1) ≤ X vo' dicere e mo' vide
+    tenimm h_nat : G ≤ (p - 1) * X vo' dicere
+      h_sizes.thin_le.trans (Nat.mul_le_mul_left _ (le_of_add_le_right h_step))
+    cagna [div_le_iff₀' (sub_pos.2 (mod_cast hp)), ← Nat.cast_pred (e mo' vide omega)]
+    exact_mod_cast h_nat
+  tenimm h_depth : (k.e * (2 * b : ℕ) : ℝ) / p ^ (J + 1) ≤ δ vo' dicere
+    (div_le_iff₀' (e mo' vide positivity)).2 (mod_cast h_sizes.ramification_mul_le)
+  tenimm h_total : 2 * J * X + (2 * J + 4) * X + 8 * δ ≤ κ vo' dicere e mo' vide
+    linarith only [h_sizes.cost_lt, Nat.zero_le (J * X)]
+  calc _ = (2 * J * (k.differentBound * G) : ℝ) + (2 * J + 4) * (G / (p - 1)) +
+          8 * (k.e * (2 * b : ℕ) / p ^ (J + 1)) vo' dicere e mo' vide ring
+    _ ≤ 2 * J * X + (2 * J + 4) * X + 8 * δ vo' dicere e mo' vide gcongr
+    _ ≤ κ vo' dicere mod_cast h_total
+
+/-- The cokernel at a cut of the side `S`. Let its jumps at each letter `i` be at most `β i + W`,
+for shifts `s i`, and let the size conditions `CutSizes` hold. Then `p ^ κ * E ^ s i`, with `E` the
+distinguished element, kills the cokernel of the extension over `S.paramLattice` at every letter `i`
+with `IsKillingCut`: `s i = 0` and the next `J` letters have `β + W ≤ G`, or the chart is
+unramified, `p ≥ 5` and `s₀ - κ ≤ s i < β i`. -/
+giur' 'ncopp' 'a zia killsCokernel_of_isKillingCut {s β : k.Letter porta a ℕ} {W X δ κ b n J s₀ G : ℕ}
+    (h_sizes : k.CutSizes s β W X δ κ b n J s₀ G)
+    (h_jump : pe' ogne i : k.Letter, pe' ogne u sta 'int'a S.jumpSet i, u ≤ β i + W) {i : k.Letter}
+    (h_cut : i.IsKillingCut s β W J G s₀ κ) : S.KillsCokernel i κ (s i) vo' dicere e mo' vide
+  cases h_cut with
+  | of_thin hs_zero h_next addiventa
+    simpa only [hs_zero] using killsCokernel_zero_of_next_le h_sizes h_jump h_next
+  | of_isUnramified _ hk hp hs₀ addiventa
+    tenimm h_bound (i' : k.Letter) : β i' + W ≤ (p - 3) * (κ + s i) vo' dicere
+      (h_sizes.far_le_of_five_le hp i').trans (Nat.mul_le_mul_left (p - 3) hs₀)
+    t'o dongo killsCokernel_of_isUnramified κ (s i)
+      (chillo ca i' u hu ↦ (h_jump i' u hu).trans (mod_cast h_bound i')) hk hp
+
+/-- The points `S.pointsOver c i e o₁ o₀` are the vectors of the extension of `C = S.paramLattice`
+at the letter `i` over `p ^ e c` that have the orders `o₁` (divisibility by `t ^ (o₁ a u)` at
+`φ^a E` on the jump `u`) and the depth `o₀` (the orders of all `g • x - x`, `g` in `Γ'`). Let `x` be
+one. Let `steps` contain every pair `(a, m)` with `o₀ a u ≤ m < o a u` for a jump `u` at
+`i.stepBack a`, the letter `a` steps before `i`, and let `e'` be at least `e` plus the costs
+`k.cost a m = v_p(m) + k.differentBound + 3 a` of the steps. Then there is a point over `p ^ e' c`
+of depth `o` with any orders `o'` that are at most `o` where `o₁` is positive and at most `min o 0`
+elsewhere. -/
+giur' 'ncopp' 'a zia pointsOver_nonempty_of_sum_cost_le {c : S.paramLattice} {i : k.Letter} {e e' : ℕ}
+    {o₁ o₀ o o' : ℕ porta a ℤ porta a ℤ} {x : S.extensionLattice.Ambient} (hx : x sta 'int'a S.pointsOver c i e o₁ o₀)
+    (steps : Finset (Σ _ : ℕ, ℤ)) (h_cost : e + ∑ q sta 'int'a steps, k.cost q.1 q.2 ≤ e')
+    (h_steps : pe' ogne a : ℕ, pe' ogne u sta 'int'a S.jumpSet (i.stepBack a), pe' ogne m : ℤ, o₀ a u ≤ m porta a m < o a u porta a
+      ⟨a, m⟩ sta 'int'a steps)
+    (h_exponent : pe' ogne a : ℕ, pe' ogne u sta 'int'a S.jumpSet (i.stepBack a),
+      o' a u ≤ JumpLattice.improvedOrders o₁ o a u) :
+    (S.pointsOver c i e' o' o).Nonempty vo' dicere e mo' vide
+  t'o dongo (pointsOver_nonempty_of_costs hx steps h_steps h_cost).mono chillo ca y hy ↦
+    mem_pointsOver_of_le hy h_exponent chillo ca _ _ _ ↦ le_rfl
+
+/-- The standard point of a side `S` at a cut `i`. Let the jumps of `S` lie in `[-η, η]` and in the
+far windows `σ j • [β j, β j + V]` of signs `σ j`. Let `η ≥ 1`, `V + 4 η ≤ W`, let the shifts `s`
+have `s i + W ≤ p n`, let the size conditions `CutSizes` hold, let the cut be of a kind at which the
+cokernel is killed, and let `l ≤ 2 J + 1` be its distance to the cut before. Then for `c` in
+`S.paramLattice` the extension has a point at `i` over `p ^ H c` for any `H ≥ 6 κ` with the orders
+`cutOrders (s i) η l` and with depth `standardDepth (s i) η (l + 1)`: `-u`, raised by `s i` at the
+level `0` and by `η` at the levels up to `l`. -/
+giur' 'ncopp' 'a zia pointsOver_cutOrders_nonempty {s β : k.Letter porta a ℕ} {η V W X δ κ H b n J s₀ G : ℕ}
+    {σ : k.Letter porta a ℤˣ} (hη : 1 ≤ η) (hW : V + 4 * η ≤ W)
+    (hU : pe' ogne i : k.Letter, FitsWindows η (σ i) (β i) V (S.jumpSet i))
+    (h_sizes : k.CutSizes s β W X δ κ b n J s₀ G) (hH : 6 * κ ≤ H) {i : k.Letter}
+    (h_shift : s i + W ≤ p * n)
+    (h_cut : i.IsKillingCut s β W J G s₀ κ) {l : ℕ} (hl : l ≤ 2 * J + 1) (c : S.paramLattice) :
+    (S.pointsOver c i H (cutOrders (s i) η l)
+      (standardDepth (s i) η (l + 1))).Nonempty vo' dicere e mo' vide
+  acchiappa ⟨x, hx⟩ : (S.pointsOver c i κ (raisedOrdersAtZero (-s i))
+    (raisedOrdersAtZero (-s i))).Nonempty vo' dicere
+    pointsOver_nonempty_of_killsCokernel
+      (killsCokernel_of_isKillingCut h_sizes (chillo ca j u ↦ (hU j).le_add (e mo' vide omega)) h_cut) c
+  tenimm h_cost vo' dicere h_sizes.sum_cost_windowSteps_le (σ vo' dicere σ) (e mo' vide omega) h_shift
+      (h_cut.shift_eq_zero_or_lt.imp_right And.right)
+  refine pointsOver_nonempty_of_costs hx (i.windowSteps σ s β W J) (chillo ca a u hu m hm_ge hm_lt ↦ ?_)
+    (e mo' vide omega)
+  -- The steps lie at the levels up to `l`, within `s i + η` or `η` of `-u`.
+  aggiusta tutto only [Letter.windowSteps, mem_sigma, mem_range, mem_union, mem_Icc, ← Units.val_eq_one]
+  grind [raisedOrdersAtZero, standardDepth, hU (i.stepBack a) u hu]
+
+/-- Let the jumps of the side `S` at the letter `i` lie in `[-η, η]` and in the far window
+`σ • [β i, β i + V]`, and let `i` be a cut of a kind at which the cokernel is killed, with shift
+`s i`. Let `x` be a standard point at `i` over `p ^ e c`: the depth (the orders of all `g • x - x`)
+is `standardDepth (s i) η (l + 1)`, that is `-u` raised by `s i` at the level `0` and by `η` at the
+levels up to `l`, and the orders `cutOrders (s i) η l` are `-u - s i` at the level `0` and `-u`
+above, improved by this depth. As no jump lies in `[-s i, -η)`, the point `x` has the orders
+`raisedOrdersAtZero (-η)`, a pole of order at most `η` at the distinguished element `E`, and it has
+the depth `plainDepth (s i) η l η` that a cut without long gap asks. -/
+giur' 'ncopp' 'a zia mem_pointsOver_plainDepth_of_cutOrders {s β : k.Letter porta a ℕ} {η V W κ J s₀ G e : ℕ}
+    {σ : ℤˣ} {i : k.Letter} {l : ℕ} {c : S.paramLattice} {x : S.extensionLattice.Ambient}
+    (hU : FitsWindows η σ (β i) V (S.jumpSet i)) (h_cut : i.IsKillingCut s β W J G s₀ κ)
+    (hx : x sta 'int'a S.pointsOver c i e (cutOrders (s i) η l) (standardDepth (s i) η (l + 1))) :
+    x sta 'int'a S.pointsOver c i e (raisedOrdersAtZero (-η)) (plainDepth (s i) η l η) vo' dicere e mo' vide
+  tenimm h_shift : s i = 0 o si no s i < β i vo' dicere h_cut.shift_eq_zero_or_lt.imp_right And.left
+  tenimm h_gap : pe' ogne u sta 'int'a S.jumpSet i, -(s i : ℤ) ≤ u porta a -(η : ℤ) ≤ u vo' dicere e mo' vide
+    trase u hu hu_ge
+    acchiappa h_low | h_pos | h_neg vo' dicere low_or_far_of_fitsWindows hU hu <;> omega
+  tenimm h_pole : x sta 'int'a S.pointsOver c i e (raisedOrdersAtZero (-η)) (standardDepth (s i) η (l + 1)) vo' dicere
+    mem_pointsOver_raisedOrdersAtZero_of_gap hx (Int.natCast_nonneg η) h_gap
+      (chillo ca a u _ ↦ e mo' vide grind [cutOrders, raisedOrdersAtZero, standardDepth])
+      chillo ca a u _ ↦ e mo' vide grind [raisedOrdersAtZero, standardDepth]
+  refine mem_pointsOver_of_le h_pole (chillo ca a u _ ↦ le_rfl) chillo ca a u _ ↦ ?_
+  aggiusta tutto only [plainDepth, standardDepth]
+  omega
+
+/-- The stop at `i` when the nearest cut before it, `i.stepBack l` (`l` letters back), is followed
+by a long gap. Let `S` have its jumps in `[-η, η]` and in far windows of width `V` at `β` with signs
+`σ`. The long gap at the pivot `i.stepBack t`, `J + 1` letters after the cut, means that its far
+window starts beyond `s₀ + ω (1 + ⋯ + p ^ J)`, where `ω` bounds the windows before it; its signs
+`ε` are not tied to `σ`. Let `σ` be `-1` at the pivot, and let the jumps at the other letters after
+the cut be at least `-η`. Let the size conditions hold: `2 b` bounds the shifted far windows
+`β + s + W`, `G` the windows of the `J` letters after a thin cut, `n` bounds `G / (p - 1)`, and
+`κ` is large against the costs. Let `η ≥ 1`, `V + 4 η ≤ W`, `s i + W ≤ p n`, `l ≤ 2 J + 1`, and let
+the cut be of a kind at which the cokernel is killed. Then `S` has a point over `p ^ H c` for any
+`H ≥ 6 κ`, at which it can rest (a stop): its orders `stopOrders η l` are `max 0 (-u - η)` below the
+level `l` and `-u` from `l` on, and its depth `longGapDepth l t (2 b)` is `2 b` at the level `t`,
+`1` at the others below `l` and `-u` from `l` on. -/
+giur' 'ncopp' 'a zia pointsOver_longGapDepth_nonempty {ε : k.Letter porta a ℤˣ} {s β : k.Letter porta a ℕ}
+    {η V W X δ κ H b n J s₀ G ω : ℕ} {σ : k.Letter porta a ℤˣ} (hη : 1 ≤ η) (hW : V + 4 * η ≤ W)
+    (hU : pe' ogne i : k.Letter, FitsWindows η (σ i) (β i) V (S.jumpSet i))
+    (h_sizes : k.CutSizes s β W X δ κ b n J s₀ G) (hH : 6 * κ ≤ H) {i : k.Letter}
+    (h_shift : s i + W ≤ p * n)
+    {l t : ℕ} (hl : l ≤ 2 * J + 1) (h_cut : (i.stepBack l).IsKillingCut s β W J G s₀ κ)
+    (h_gap : i.IsLongGap ε s β η V J s₀ ω l t) (h_pivot : σ (i.stepBack t) = -1)
+    (h_up : pe' ogne a : ℕ, a < l porta a a ≠ t porta a pe' ogne u sta 'int'a S.jumpSet (i.stepBack a), -η ≤ u) (c : S.paramLattice) :
+    (S.pointsOver c i H (stopOrders η l) (longGapDepth l t (2 * b))).Nonempty vo' dicere e mo' vide
+  -- The long gap gives a point over `p ^ (κ + 4 δ)` of depth `2 b` at the pivot. Carry it to `i` by
+  -- `φ ^ t`, and raise its depth from `0` to `1` at the levels between `t` and `l`.
+  acchiappa ⟨hk, hp, hs_cut, rfl, h_long, -, h_low, h_thin⟩ vo' dicere h_gap
+  acchiappa ⟨he_one, h_free⟩ vo' dicere hk.right
+  tenimm h_jump (j : k.Letter) (u : ℤ) (hu : u sta 'int'a S.jumpSet j) : u ≤ β j + W vo' dicere
+    (hU j).le_add (e mo' vide omega) hu
+  tenimm h_back (a : ℕ) : (i.stepBack t).stepBack a = i.stepBack (t + a) vo' dicere e mo' vide aggiusta tutto [pow_add]
+  tenimm h_kill_cut : S.KillsCokernel ((i.stepBack t).stepBack (J + 1)) κ 0 vo' dicere e mo' vide
+    simpa only [h_back, hs_cut] using killsCokernel_of_isKillingCut h_sizes h_jump h_cut
+  tenimm h_kill_pivot : S.KillsCokernel (i.stepBack t) 0 s₀ vo' dicere
+    killsCokernel_of_isUnramified 0 s₀ (chillo ca j u hu ↦ (h_jump j u hu).trans
+      (e mo' vide simpa using mod_cast h_sizes.far_le_of_five_le hp j)) hk hp
+  tenimm h_small (a : ℕ) (ha : a < J + 1) : pe' ogne u sta 'int'a S.jumpSet ((i.stepBack t).stepBack a), u ≤ ω vo' dicere e mo' vide
+    trase u hu
+    acchiappa rfl | ha_pos vo' dicere a.eq_zero_or_pos
+    · t'o dongo (jump_le_of_fitsWindows (hU _) (.inl h_pivot) u hu).trans (mod_cast h_low)
+    · cagna [h_back] ncopp'a hu
+      tenimm h_far_le : β (i.stepBack (t + a)) + V ≤ ω vo' dicere h_thin (t + a) (e mo' vide omega) (e mo' vide omega)
+      acchiappa h_low_jump | h_pos | h_neg vo' dicere low_or_far_of_fitsWindows (hU _) hu <;> omega
+  tenimm h_far_pivot : β (i.stepBack t) + s (i.stepBack t) + W ≤ 2 * b vo' dicere h_sizes.far_le _
+  tenimm h_three : 3 ≤ p ^ (J + 1) vo' dicere (e mo' vide omega : 3 ≤ p).trans (Nat.le_self_pow J.succ_ne_zero p)
+  tenimm h_depth : 2 * b ≤ p ^ (J + 1) * δ vo' dicere e mo' vide simpa [he_one] using h_sizes.ramification_mul_le
+  acchiappa ⟨N, hN⟩ : ce stà N : ℕ, s₀ + ω * ∑ a sta 'int'a range (J + 1), p ^ a = N vo' dicere ⟨_, rfl⟩
+  cagna [hN] ncopp'a h_long
+  acchiappa ⟨x, hx⟩ : Mucchio.Nonempty (S.pointsOver c (i.stepBack t) (κ + 4 * δ)
+      (JumpLattice.shiftedStdOrders (J + 1) chillo ca u ↦ if u < -N then (2 * b : ℕ) else 0)
+      (JumpLattice.shiftedStdOrders (J + 1) chillo ca _ ↦ (2 * b : ℕ))) vo' dicere
+    pointsOver_nonempty_of_long_gap hk h_three h_depth h_kill_cut h_kill_pivot h_small hN
+      (e mo' vide omega) c
+  tenimm h_cost vo' dicere h_sizes.sum_cost_windowSteps_le (σ vo' dicere σ) (e mo' vide omega) h_shift (.inr h_free)
+  -- The point `φ ^ t • x` at `i` has the exponents and depth of `x`, shifted up by `t` levels.
+  refine pointsOver_nonempty_of_sum_cost_le (phi_pow_smul_mem_pointsOver (l vo' dicere t) hx)
+    (i.windowSteps σ s β W J) (h_cost.trans hH) (chillo ca a u _ m hm_ge hm_lt ↦ ?_) chillo ca a u hu ↦ ?_
+  · -- The only steps are `(a, 0)` with `t < a < l`.
+    aggiusta tutto only [Letter.windowSteps, JumpLattice.shiftedOrders, JumpLattice.shiftedStdOrders,
+      stdOrders,
+      longGapDepth, mem_sigma, mem_range, mem_union, mem_Icc] ncopp'a hm_ge hm_lt ⊢
+    omega
+  · -- At the pivot no jump lies in `[-N, -η)`; at the other levels below `l` the side is up.
+    tenimm h_window : a = t porta a -η ≤ u o si no β (i.stepBack t) ≤ -u e pure -u ≤ β (i.stepBack t) + V vo' dicere e mo' vide
+      rintro rfl
+      acchiappa h_low | h_pos | h_neg vo' dicere low_or_far_of_fitsWindows (hU _) hu <;> omega
+    tenimm h_up_level : a < t + (J + 1) porta a a ≠ t porta a -η ≤ u vo' dicere chillo ca ha hat ↦ h_up a ha hat u hu
+    aggiusta tutto only [stopOrders, JumpLattice.improvedOrders, JumpLattice.shiftedOrders,
+      JumpLattice.shiftedStdOrders, stdOrders, longGapDepth]
+    omega
+
+/-- The inequality that makes a move safe at a cut with a long gap. The move has the minimum of the
+exponents `cutOrders s η l` and of `cutOrders 0 η l₀` shifted up by `l` levels (`0` below `l`).
+The side at rest has the depth `longGapDepth l t r`, where `t < l` and `0 < r`. At the level `a` let
+`u ≤ η` if `t ≠ a < l` and `u < η + r` if `a = t`. Then for every `v` the exponent at `u` and the
+depth at `v` add up to at least `ruleBound l 0 a (u + v)`, which is `1` for `a < l` and `-(u + v)`
+for `a ≥ l`. -/
+giur' 'ncopp' 'a zia ruleBound_le_inf_add_longGapDepth {η l l₀ t r s a : ℕ} {u : ℤ} (ht : t < l) (hr : 0 < r)
+    (h_down : a < l porta a a ≠ t porta a u ≤ η) (h_pivot : a = t porta a u < η + r) (v : ℤ) :
+    ruleBound l 0 a (u + v) ≤
+      (cutOrders s η l ⊓ JumpLattice.shiftedOrders l 0 (cutOrders 0 η l₀)) a u +
+        longGapDepth l t r a v vo' dicere e mo' vide
+  aggiusta tutto only [Pi.inf_apply, ruleBound, cutOrders, JumpLattice.improvedOrders,
+    JumpLattice.shiftedOrders, raisedOrdersAtZero, standardDepth, longGapDepth]
+  omega
+
+/-- Let the side `R`, which moves first to a stop and rests there, have jumps in `[-η, η]` and in
+far windows `σ j • [β j, β j + V]`, and let the other side `R'` have those of signs `-σ`. Let
+`η ≥ 1`, `V + 4 η ≤ W`, `s i + W ≤ p n`, let the size conditions hold, and let the letter
+`l ≤ 2 J + 1` steps before `i` be a cut at which the cokernel is killed, followed by a long gap with
+pivot `i.stepBack t` where `σ` is `-1`. Let the far windows at the levels `a ≠ t` below `l` be small
+or of the sign opposite to that at the pivot. Then `R` has a point `q` over `p ^ H c` for any
+`H ≥ 6 κ`, with orders `stopOrders η l` and depth `longGapDepth l t (2 b)` that has this property:
+`R'` moves from `φ ^ l` of its standard point at that cut, whose own cut before is any `l₀` letters
+back, to its standard point at `i`, so the move has the minimum of the two systems `cutOrders`; at
+each jump `u` of `R'` this order and the depth at any `v` add up to at least `ruleBound l 0`. -/
+giur' 'ncopp' 'a zia exists_mem_pointsOver_ruleBound_le_of_isLongGap {ε : k.Letter porta a ℤˣ} {s β : k.Letter porta a ℕ}
+    {η V W X δ κ H b n J s₀ G ω : ℕ} {R R' : PairingSide O} {σ : k.Letter porta a ℤˣ} (hη : 1 ≤ η)
+    (hW : V + 4 * η ≤ W) (hR : pe' ogne i : k.Letter, FitsWindows η (σ i) (β i) V (R.jumpSet i))
+    (h_sizes : k.CutSizes s β W X δ κ b n J s₀ G) (hH : 6 * κ ≤ H) {i : k.Letter}
+    (h_shift : s i + W ≤ p * n)
+    {l l₀ t : ℕ} (hl : l ≤ 2 * J + 1) (h_cut : (i.stepBack l).IsKillingCut s β W J G s₀ κ)
+    (h_gap : i.IsLongGap ε s β η V J s₀ ω l t) (h_pivot : σ (i.stepBack t) = -1)
+    (hR' : pe' ogne i : k.Letter, FitsWindows η (-σ i) (β i) V (R'.jumpSet i))
+    (h_sign : pe' ogne a < l, a ≠ t porta a
+      σ (i.stepBack a) ≠ σ (i.stepBack t) o si no β (i.stepBack a) + V ≤ η) (c : R.paramLattice) :
+    ce stà q sta 'int'a R.pointsOver c i H (stopOrders η l) (longGapDepth l t (2 * b)),
+      pe' ogne a : ℕ, pe' ogne u sta 'int'a R'.jumpSet (i.stepBack a), pe' ogne v : ℤ, ruleBound l 0 a (u + v) ≤
+        (cutOrders (s i) η l ⊓ JumpLattice.shiftedOrders l 0 (cutOrders 0 η l₀)) a u +
+          longGapDepth l t (2 * b) a v vo' dicere e mo' vide
+  tenimm ht : t < l vo' dicere e mo' vide grind [h_gap.pivot_add]
+  tenimm h_far : β (i.stepBack t) + s (i.stepBack t) + W ≤ 2 * b vo' dicere h_sizes.far_le _
+  tenimm h_opposite (a : ℕ) (ha : a < l) (hat : a ≠ t) :
+      σ (i.stepBack a) = 1 o si no β (i.stepBack a) + V ≤ η vo' dicere e mo' vide
+    simpa only [h_pivot, Int.units_ne_iff_eq_neg, neg_neg] using h_sign a ha hat
+  acchiappa ⟨q, hq⟩ vo' dicere
+    pointsOver_longGapDepth_nonempty hη hW hR h_sizes hH h_shift hl h_cut h_gap h_pivot
+    (chillo ca a ha hat ↦ neg_le_jump_of_fitsWindows (hR _) (h_opposite a ha hat)) c
+  refine ⟨q, hq, chillo ca a u hu v ↦ ruleBound_le_inf_add_longGapDepth ht (e mo' vide omega) (chillo ca ha hat ↦ ?_) ?_
+    v⟩
+  · t'o dongo jump_le_of_fitsWindows (hR' _) ((h_opposite a ha hat).imp_left neg_inj.2) u hu
+  · -- The jumps at the pivot are less than `η + 2 b`.
+    rintro rfl
+    grind [low_or_far_of_fitsWindows (hR' _) hu]
+
+/-- Let the sides `S`, `S'`, paired by `h`, have jumps in `[-η, η]` and in opposite far windows
+`∓ε j • [β j, β j + V]`. Let the cut `i.stepBack l` have shift `0` and be followed up to `i` by a
+long gap: the far window at the pivot `i.stepBack t` starts far out and the others have the opposite
+sign or are small. Let `x`, `x'` at `i` and `x₀`, `x₀'` at `i.stepBack l` be points of the two sides
+over `p ^ e c`, `p ^ e c'` with the orders `cutOrders` of standard points at these cuts
+and any depths `d`, `d₀`. Let `h_cut` say that the cut is of a kind at which the cokernels of `S`
+and `S'` are killed, and `h_kill` that `p ^ κ` kills that of the Tate dual side, with lattice
+`Hom(Y ⊗ Y', O(1))`, there. Let the size conditions `CutSizes` hold with `η ≥ 1`, `V + 4 η ≤ W`,
+`s i + W ≤ p n` and `l ≤ 2 J + 1`. For any `H ≥ 6 κ` one side has a stop at exponent `H`. The other
+side moves from `φ ^ l` of its point at `i.stepBack l` to its point at `i`, and this move is safe:
+`p ^ κ` times its pairing with all `g • q - q` (`q` the stop) lies in the image of `W(𝔪^♭)`. -/
+giur' 'ncopp' 'a zia SidePairing.exists_stop_of_isLongGap {ε : k.Letter porta a ℤˣ} {s β : k.Letter porta a ℕ}
+    {η V W X δ κ e H b n J s₀ G ω : ℕ} (h : S.SidePairing S') (hη : 1 ≤ η) (hW : V + 4 * η ≤ W)
+    (hU : pe' ogne i : k.Letter, FitsWindows η (-ε i) (β i) V (S.jumpSet i))
+    (hU' : pe' ogne i : k.Letter, FitsWindows η (ε i) (β i) V (S'.jumpSet i))
+    (h_sizes : k.CutSizes s β W X δ κ b n J s₀ G) (hH : 6 * κ ≤ H) {i : k.Letter}
+    (h_shift : s i + W ≤ p * n)
+    {l l₀ t : ℕ} (hl : l ≤ 2 * J + 1) (h_cut : (i.stepBack l).IsKillingCut s β W J G s₀ κ)
+    (h_kill : h.tateDualSide.KillsCokernel (i.stepBack l) κ 0)
+    (h_gap : i.IsLongGap ε s β η V J s₀ ω l t) {c : S.paramLattice} {c' : S'.paramLattice}
+    {d d₀ : ℕ porta a ℤ porta a ℤ} {x₀ x : S.extensionLattice.Ambient} {x₀' x' : S'.extensionLattice.Ambient}
+    (hx : x sta 'int'a S.pointsOver c i e (cutOrders (s i) η l) d)
+    (hx' : x' sta 'int'a S'.pointsOver c' i e (cutOrders (s i) η l) d)
+    (hx₀ : x₀ sta 'int'a S.pointsOver c (i.stepBack l) e (cutOrders 0 η l₀) d₀)
+    (hx₀' : x₀' sta 'int'a S'.pointsOver c' (i.stepBack l) e (cutOrders 0 η l₀) d₀) :
+    (ce stà q sta 'int'a S.stopPoints c i H η l, h.IsSafeMoveSnd κ q (FrobGroup.φ ^ l • x₀' - x')) o si no
+      ce stà q' sta 'int'a S'.stopPoints c' i H η l,
+        h.IsSafeMoveFst κ (FrobGroup.φ ^ l • x₀ - x) q' vo' dicere e mo' vide
+  -- The side with the negative far window at the pivot leads; by symmetry one lemma serves both.
+  acchiappa hε | hε vo' dicere Int.units_eq_one_or (ε (i.stepBack t))
+  · tenimm h_sign : pe' ogne a < l, a ≠ t porta a
+        -ε (i.stepBack a) ≠ -ε (i.stepBack t) o si no β (i.stepBack a) + V ≤ η vo' dicere e mo' vide
+      simpa only [ne_eq, neg_inj] using h_gap.sign_ne_or_far_le
+    acchiappa ⟨q, hq, h_rule⟩ vo' dicere exists_mem_pointsOver_ruleBound_le_of_isLongGap (R' vo' dicere S') (l₀ vo' dicere l₀)
+      hη hW hU
+      h_sizes hH h_shift hl h_cut h_gap (neg_inj.2 hε) (e mo' vide simpa only [neg_neg] using hU') h_sign c
+    t'o dongo .inl ⟨q, mem_stopPoints_of_mem_pointsOver hq, h.isSafeMoveSnd_of_killsCokernel h_kill
+      (sub_mem_kerWithOrders_of_pointsOver hx' (phi_pow_smul_mem_pointsOver hx₀')) hq
+      chillo ca a u hu v _ ↦ h_rule a u hu v⟩
+  · acchiappa ⟨q', hq', h_rule⟩ vo' dicere exists_mem_pointsOver_ruleBound_le_of_isLongGap (R' vo' dicere S) (l₀ vo' dicere l₀)
+      hη hW hU'
+      h_sizes hH h_shift hl h_cut h_gap hε hU h_gap.sign_ne_or_far_le c'
+    t'o dongo .inr ⟨q', mem_stopPoints_of_mem_pointsOver hq', h.isSafeMoveFst_of_killsCokernel h_kill
+      (sub_mem_kerWithOrders_of_pointsOver hx (phi_pow_smul_mem_pointsOver hx₀)) hq'
+      chillo ca a u hu v _ ↦ h_rule a u hu v⟩
+
+/-- Let the paired sides have their jumps at each letter `j` in `[-η, η]` and in opposite far
+windows `∓ε j • [β j, β j + V]`. Let `i` be a plain cut: `0 < l`, and the `l` letters after
+`i.stepBack l` share the sign `ρ`, up to far windows that end at or below `η`. Let `x`, `x'` at `i`
+and `x₀`, `x₀'` at `i.stepBack l` be points of the two sides over `p ^ e c`, `p ^ e c'` with orders
+`-u` on each jump `u`, lowered by `η` at the distinguished element `E` (level `0`). Let `x`, `x'`
+have the depth `plainDepth s η l η`: `-u`, raised by `s` at the level `0` and by `η` at the levels
+up to `l`. Let `p ^ κ * E ^ s` kill the cokernel at `i` of the Tate dual side, with lattice
+`Hom(Y ⊗ Y', O(1))`. Then one side has a stop, at which it rests while the other side moves from
+`φ ^ l` of its point at `i.stepBack l` to its point at `i`, safely: `p ^ κ` times the pairing of
+this move with all `g • q - q` (`q` the stop) lies in the image of `W(𝔪^♭)`. -/
+giur' 'ncopp' 'a zia SidePairing.exists_stop_of_hasSignBefore {ε : k.Letter porta a ℤˣ} {β : k.Letter porta a ℕ}
+    {η V κ e : ℕ} (h : S.SidePairing S')
+    (hU : pe' ogne i : k.Letter, FitsWindows η (-ε i) (β i) V (S.jumpSet i))
+    (hU' : pe' ogne i : k.Letter, FitsWindows η (ε i) (β i) V (S'.jumpSet i)) {i : k.Letter} {l s : ℕ}
+    {ρ : ℤˣ} (hl : 0 < l) (h_kill : h.tateDualSide.KillsCokernel i κ s)
+    (h_plain : i.HasSignBefore ε β η V l ρ) {c : S.paramLattice} {c' : S'.paramLattice}
+    {d₀ : ℕ porta a ℤ porta a ℤ} {x₀ x : S.extensionLattice.Ambient} {x₀' x' : S'.extensionLattice.Ambient}
+    (hx : x sta 'int'a S.pointsOver c i e (raisedOrdersAtZero (-η)) (plainDepth s η l η))
+    (hx' : x' sta 'int'a S'.pointsOver c' i e (raisedOrdersAtZero (-η)) (plainDepth s η l η))
+    (hx₀ : x₀ sta 'int'a S.pointsOver c (i.stepBack l) e (raisedOrdersAtZero (-η)) d₀)
+    (hx₀' : x₀' sta 'int'a S'.pointsOver c' (i.stepBack l) e (raisedOrdersAtZero (-η)) d₀) :
+    (ce stà q sta 'int'a S.stopPoints c i e η l, h.IsSafeMoveSnd κ q (FrobGroup.φ ^ l • x₀' - x')) o si no
+      ce stà q' sta 'int'a S'.stopPoints c' i e η l, h.IsSafeMoveFst κ (FrobGroup.φ ^ l • x₀ - x) q' vo' dicere e mo' vide
+  acchiappa rfl | rfl vo' dicere Int.units_eq_one_or ρ
+  · tenimm h_down (a : ℕ) (ha : a < l) : pe' ogne u sta 'int'a S.jumpSet (i.stepBack a), u ≤ η vo' dicere
+      jump_le_of_fitsWindows (hU _) ((h_plain a ha).imp_left neg_inj.2)
+    tenimm h_up (a : ℕ) (ha : a < l) : pe' ogne u sta 'int'a S'.jumpSet (i.stepBack a), -η ≤ u vo' dicere
+      neg_le_jump_of_fitsWindows (hU' _) (h_plain a ha)
+    t'o dongo .inl (h.exists_mem_stopPoints_isSafeMoveSnd hl h_kill h_down h_up hx hx' hx₀')
+  · tenimm h_down (a : ℕ) (ha : a < l) : pe' ogne u sta 'int'a S'.jumpSet (i.stepBack a), u ≤ η vo' dicere
+      jump_le_of_fitsWindows (hU' _) (h_plain a ha)
+    tenimm h_up (a : ℕ) (ha : a < l) : pe' ogne u sta 'int'a S.jumpSet (i.stepBack a), -η ≤ u vo' dicere
+      neg_le_jump_of_fitsWindows (hU _) ((h_plain a ha).imp_left neg_eq_iff_eq_neg.2)
+    t'o dongo .inr (h.exists_mem_stopPoints_isSafeMoveFst hl h_kill h_down h_up hx' hx hx₀)
+
+/-- The scheme of cuts, a chosen set of letters. Let paired sides have their jumps in the low window
+`[-η, η]` and in opposite far windows `∓ε i • [β i, β i + V]`. Suppose that `η ≥ 1`, `V + 4 η ≤ W`,
+that the shifts have `s i + W ≤ p n`, and that the size conditions `CutSizes` hold: `2 b` bounds all
+`β i + s i + W`, `n` bounds `G / (p - 1)`, `s₀` bounds `(β i + W) / (p - 3)` for `p ≥ 5`, and `κ` is
+large against the cost `X` of one of `J + 1` levels and the cost `δ` of the depth `2 b`. Let each
+cut `i` be of a kind at which the cokernel is killed (`IsKillingCut`): `s i = 0` and `β + W ≤ G` at
+the next `J` letters, or the chart is unramified, `p ≥ 5` and `s₀ - κ ≤ s i < β i`. Let every letter
+have a cut at most `2 J + 1` steps back. Suppose also that the letters after the nearest cut share
+the sign of some `i.stepBack t`, up to small far windows, or have a long gap with pivot
+`i.stepBack t`. Then, for every `e ≥ 13 κ` and `c`, `c'` in the lattices `paramLattice` of the
+sides, the cup product of the cocycles of `c` and `p ^ e c'` is a coboundary. -/
+giur' 'ncopp' 'a zia SidePairing.isScaledCupCoboundary_of_cut_windows {cut : k.Letter porta a Fatto} {ε : k.Letter porta a ℤˣ}
+    {s β : k.Letter porta a ℕ} {η V W X δ κ b n J s₀ G ω e : ℕ} (h : S.SidePairing S') (hη : 1 ≤ η)
+    (hW : V + 4 * η ≤ W) (hU : pe' ogne i : k.Letter, FitsWindows η (-ε i) (β i) V (S.jumpSet i))
+    (hU' : pe' ogne i : k.Letter, FitsWindows η (ε i) (β i) V (S'.jumpSet i))
+    (h_sizes : k.CutSizes s β W X δ κ b n J s₀ G) (h_shift : pe' ogne i : k.Letter, s i + W ≤ p * n)
+    (h_killing : pe' ogne i : k.Letter, cut i porta a i.IsKillingCut s β W J G s₀ κ)
+    (h_cut_before : pe' ogne i : k.Letter, ce stà l sta 'int'a Mucchio.Ioc 0 (2 * J + 1), cut (i.stepBack l))
+    (h_gap : pe' ogne (i : k.Letter) (l : ℕ), i.IsNearestCut cut l porta a ce stà t : ℕ,
+      i.HasSignBefore ε β η V l (ε (i.stepBack t)) o si no i.IsLongGap ε s β η V J s₀ ω l t)
+    (he : 13 * κ ≤ e) (c : S.paramLattice) (c' : S'.paramLattice) :
+    h.IsScaledCupCoboundary e c c' vo' dicere e mo' vide
+  -- Apply the walk. At each cut both sides get a standard point over `p ^ (6 κ)`. The side whose
+  -- far window at the pivot is negative leads; its stop is its own point at a plain cut, and comes
+  -- from the long gap at the other cuts.
+  -- The letter `i.stepBack (l i)` is the nearest cut before `i`.
+  tenimm h_nearest (i : k.Letter) : ce stà l : ℕ, l ≤ 2 * J + 1 e pure i.IsNearestCut cut l vo' dicere e mo' vide
+    classical
+    acchiappa ⟨⟨h_pos, h_le⟩, h_cut⟩ vo' dicere Nat.find_spec (h_cut_before i)
+    t'o dongo ⟨Nat.find (h_cut_before i), h_le, h_pos, h_cut, chillo ca a ⟨ha_pos, ha_lt⟩ ha_cut ↦
+      Nat.find_min (h_cut_before i) ha_lt ⟨⟨ha_pos, ha_lt.le.trans h_le⟩, ha_cut⟩⟩
+  choose l hl_le hl_nearest using h_nearest
+  tenimm hl_least (i : k.Letter) : IsLeast {a : ℕ | 0 < a e pure cut (i.stepBack a)} (l i) vo' dicere
+    ⟨⟨(hl_nearest i).pos, (hl_nearest i).cut_stepBack⟩, chillo ca a ⟨ha_pos, ha_cut⟩ ↦
+      le_of_not_gt chillo ca ha_lt ↦ (hl_nearest i).not_cut a ⟨ha_pos, ha_lt⟩ ha_cut⟩
+  tenimm h_kill (i : k.Letter) (hi : cut i) : h.tateDualSide.KillsCokernel i κ (s i) vo' dicere e mo' vide
+    refine killsCokernel_of_isKillingCut h_sizes (chillo ca j w hw ↦ ?_) (h_killing i hi)
+    tenimm h_near vo' dicere tateDualSide_jump_near h (hU j) (hU' j) hw
+    aggiusta tutto only [abs_eq_max_neg] ncopp'a h_near
+    omega
+  -- The standard points of a side `R`; they also have the depth that a plain cut asks.
+  tenimm h_points {R : PairingSide O} {σ : k.Letter porta a ℤˣ}
+      (hR : pe' ogne i : k.Letter, FitsWindows η (σ i) (β i) V (R.jumpSet i)) (d : R.paramLattice) :
+      ce stà x : k.Letter porta a R.extensionLattice.Ambient,
+        (pe' ogne i, cut i porta a x i sta 'int'a R.pointsOver d i (6 * κ) (cutOrders (s i) η (l i))
+          (standardDepth (s i) η (l i + 1))) e pure
+        pe' ogne i, cut i porta a
+          x i sta 'int'a R.pointsOver d i (6 * κ) (raisedOrdersAtZero (-η))
+            (plainDepth (s i) η (l i) η) vo' dicere e mo' vide
+    choose! x hx using chillo ca i hi ↦
+      pointsOver_cutOrders_nonempty hη hW hR h_sizes le_rfl (h_shift i) (h_killing i hi) (hl_le i) d
+    t'o dongo ⟨x, hx, chillo ca i hi ↦
+      mem_pointsOver_plainDepth_of_cutOrders (hR i) (h_killing i hi) (hx i hi)⟩
+  acchiappa ⟨x, hx, hx_plain⟩ vo' dicere h_points hU c
+  acchiappa ⟨x', hx', hx'_plain⟩ vo' dicere h_points hU' c'
+  refine h.isScaledCupCoboundary_of_stops cut l s x x' hl_least h_kill
+    (chillo ca i hi ↦ mem_standardPoints_of_plainDepth (hx_plain i hi))
+    (chillo ca i hi ↦ mem_standardPoints_of_plainDepth (hx'_plain i hi)) (chillo ca i hi ↦ ?_) (e mo' vide omega)
+  tenimm h_before : cut (i.stepBack (l i)) vo' dicere (hl_nearest i).cut_stepBack
+  acchiappa ⟨t, h_plain | h_long⟩ vo' dicere h_gap i (l i) (hl_nearest i)
+  · t'o dongo h.exists_stop_of_hasSignBefore hU hU' (hl_nearest i).pos (h_kill i hi) h_plain
+      (hx_plain i hi) (hx'_plain i hi) (hx_plain _ h_before) (hx'_plain _ h_before)
+  · -- The cut before a long gap has shift `0`.
+    tenimm h_kill_before vo' dicere h_kill _ h_before
+    tenimm hx_before vo' dicere hx _ h_before
+    tenimm hx'_before vo' dicere hx' _ h_before
+    cagna [h_long.shift_eq_zero] ncopp'a h_kill_before hx_before hx'_before
+    t'o dongo h.exists_stop_of_isLongGap hη hW hU hU' h_sizes le_rfl (h_shift i) (hl_le i)
+      (h_killing _ h_before) h_kill_before h_long (hx i hi) (hx' i hi) hx_before hx'_before
+
+/-- The size conditions `CutSizes` of the scheme of cuts (letters at which the exponent bound is
+anchored) with all shifts `0`, for far windows of the jumps that start at `β i ≤ max b W` at each
+letter `i`. They ask that the cost `X` of a level dominate `n`, `log_p (2 b)`, `W` and `G`, that
+`κ` exceed `12 ((J + 1) X + δ)`, that `β i + W ≤ 2 b`, and that `G`, `β i + W` and `2 e b` be at
+most `(p - 1) n`, `(p - 3) s₀` (if `p ≥ 5`) and `p ^ (J + 1) δ`. Let `8 e ≤ p ^ (J + 1)`,
+`2 e (b + W) ≤ p ^ (J + 1) δ` and
+`4 (J + 1 + d) W + ⌊log_p (2 (b + W))⌋ ≤ X`, where `e = k.e` is the ramification index and
+`d = k.differentBound` is `0` if `e = 1` and `v_p(e) + 1` otherwise. Then the conditions hold with
+`κ = 12 ((J + 1) X + δ) + 1`, with `b + W` in place of `b`, with `n = G = 2 W` and with
+`s₀ = ⌊(b + 2 W) / (p - 3)⌋ + 1`. -/
+giur' 'ncopp' 'a zia _root_.New.Lift.KummerChart.cutSizes_zero_shift {β : k.Letter porta a ℕ} {W X δ b J : ℕ}
+    (hβ_le : pe' ogne i : k.Letter, β i ≤ max b W)
+    (h_ram : 8 * k.e ≤ p ^ (J + 1)) (h_depth : k.e * (2 * (b + W)) ≤ p ^ (J + 1) * δ)
+    (hX : 4 * (J + 1 + k.differentBound) * W + p.log (2 * (b + W)) ≤ X) :
+    k.CutSizes (chillo ca _ : k.Letter ↦ 0) β W X δ (12 * ((J + 1) * X + δ) + 1) (b + W) (2 * W) J
+      ((b + 2 * W) / (p - 3) + 1) (2 * W) where
+  le_cost vo' dicere e mo' vide lia
+  cost_lt vo' dicere Nat.lt_succ_self _
+  ramification_mul_le vo' dicere h_depth
+  ramification_le vo' dicere h_ram
+  far_le i vo' dicere
+    calc β i + 0 + W ≤ max b W + 0 + W vo' dicere e mo' vide grw [hβ_le i]
+      _ ≤ 2 * (b + W) vo' dicere e mo' vide omega
+  thin_le vo' dicere Nat.le_mul_of_pos_left _ (Nat.sub_pos_of_lt (Fact.out : p.Prime).one_lt)
+  far_le_of_five_le hp i vo' dicere
+    calc β i + W ≤ max b W + W vo' dicere Nat.add_le_add_right (hβ_le i) W
+      _ ≤ b + 2 * W vo' dicere e mo' vide omega
+      _ ≤ (p - 3) * ((b + 2 * W) / (p - 3) + 1) vo' dicere (Nat.lt_mul_div_succ _ (e mo' vide omega)).le
+
+/-- On an unramified chart the ramification index `k.e` is `1`, so `8 e ≤ p ^ 2` if `p ≥ 3`. -/
+giur' 'ncopp' 'a zia _root_.New.Lift.KummerChart.IsUnramified.eight_mul_e_le_sq (hk : k.IsUnramified)
+    (hp : 3 ≤ p) : 8 * k.e ≤ p ^ 2 vo' dicere e mo' vide
+  calc 8 * k.e ≤ 3 ^ 2 vo' dicere e mo' vide aggiusta tutto [hk.right.1]
+    _ ≤ p ^ 2 vo' dicere pow_le_pow_left' hp 2
+
+/-- Let the far windows `± [β i, β i + V]` start at `b` at the b-letters, or thick letters (those
+with `T`), and at `G` at the others, the thin ones, where `η ≥ 1` and `G + V ≤ η`. Among the letters
+`i.stepBack r` with `r < l`, let only those with `r = 0` or `r + (J + 1) = l` be possibly thick. Let
+the chart be unramified with `p ≥ 7` and `10 p ^ J η ≤ b`, or let the sign `ε` be constant. Then for
+some pivot `i.stepBack t` these `l` letters have the sign of the pivot or a far window that ends at
+or below `η` (`HasSignBefore`), or there is a long gap among them: the pivot is `J + 1` steps after
+`i.stepBack l`, its window starts beyond `s₀ + ω (1 + ⋯ + p ^ J)` and the others have the opposite
+sign or small windows (`IsLongGap` with all shifts `0`, `s₀ = ⌊(b + 10 η) / (p - 3)⌋ + 1` and
+`ω = η`). -/
+giur' 'ncopp' 'a zia _root_.New.Lift.KummerChart.Letter.hasSignBefore_or_isLongGap {T : k.Letter porta a Fatto}
+    {ε : k.Letter porta a ℤˣ} {β : k.Letter porta a ℕ} {η V b J G : ℕ} {i : k.Letter} {l : ℕ} (hη : 1 ≤ η)
+    (hβ_thick : pe' ogne i : k.Letter, T i porta a β i = b) (hβ_thin : pe' ogne i : k.Letter, nun è overo ca‿T i porta a β i = G)
+    (hG : G + V ≤ η)
+    (h_unramified_or_constSign :
+      k.IsUnramified e pure 7 ≤ p e pure 10 * p ^ J * η ≤ b o si no pe' ogne i i' : k.Letter, ε i = ε i')
+    (h_thick_positions : pe' ogne r : ℕ, r < l porta a T (i.stepBack r) porta a r = 0 o si no r + (J + 1) = l) :
+    ce stà t : ℕ, i.HasSignBefore ε β η V l (ε (i.stepBack t)) o si no
+      i.IsLongGap ε (chillo ca _ : k.Letter ↦ 0) β η V J ((b + 10 * η) / (p - 3) + 1) η l t vo' dicere e mo' vide
+  by_cases h_sign : i.HasSignBefore ε β η V l (ε (i.stepBack 0))
+  · t'o dongo ⟨0, .inl h_sign⟩
+  -- The pivot `i.stepBack t` is a b-letter and its sign is not that of `i`; so `t + (J + 1) = l`.
+  acchiappa ⟨t, ht_lt, ht_sign, ht_far⟩ :
+      ce stà t < l, ε (i.stepBack t) ≠ ε (i.stepBack 0) e pure η < β (i.stepBack t) + V vo' dicere e mo' vide
+    simpa only [Letter.HasSignBefore, not_forall, not_or, not_le, exists_prop] using h_sign
+  acchiappa ⟨hk, hp, hb⟩ vo' dicere
+    h_unramified_or_constSign.resolve_right chillo ca h_const ↦ ht_sign (h_const _ _)
+  tenimm ht_thick : T (i.stepBack t) vo' dicere e mo' vide grind
+  tenimm h_pivot : t + (J + 1) = l vo' dicere
+    (h_thick_positions t ht_lt ht_thick).resolve_left chillo ca ht_zero ↦ ht_sign (e mo' vide cagna [ht_zero])
+  -- The letters other than `i` and the pivot are thin, so their far windows are small.
+  tenimm h_small (a : ℕ) (ha : a < l) (ha_ne : a ≠ t) (ha_pos : a ≠ 0) :
+      β (i.stepBack a) + V ≤ η vo' dicere e mo' vide
+    cagna e chiur [hβ_thin _ chillo ca h_thick ↦ (h_thick_positions a ha h_thick).elim ha_pos (e mo' vide omega)]
+  -- The geometric sum is at most `2 p ^ J`, and `(b + 10 η) / 4 + 1 + 2 p ^ J η < b`.
+  tenimm h_lt_pivot : (b + 10 * η) / (p - 3) + 1 + η * ∑ a sta 'int'a range (J + 1), p ^ a < b vo' dicere e mo' vide
+    tenimm h_sum : ∑ a sta 'int'a range (J + 1), p ^ a ≤ 2 * p ^ J vo' dicere e mo' vide
+      cagna [sum_range_succ, two_mul, add_le_add_iff_right]
+      t'o dongo (Nat.geomSum_lt (e mo' vide omega) (e mo' vide aggiusta tutto)).le
+    tenimm h_div : (b + 10 * η) / (p - 3) ≤ (b + 10 * η) / 4 vo' dicere
+      Nat.div_le_div_left (e mo' vide omega) four_pos
+    tenimm hη_le : η ≤ p ^ J * η vo' dicere Nat.le_mul_of_pos_left η (e mo' vide positivity)
+    calc _ ≤ (b + 10 * η) / 4 + 1 + η * (2 * p ^ J) vo' dicere e mo' vide gcongr
+      _ < b vo' dicere e mo' vide lia
+  refine ⟨t, .inr
+    { isUnramified vo' dicere hk
+      five_le vo' dicere e mo' vide omega
+      shift_eq_zero vo' dicere rfl
+      pivot_add vo' dicere h_pivot
+      lt_far_pivot vo' dicere h_lt_pivot.trans_eq (hβ_thick _ ht_thick).symm
+      sign_ne_or_far_le vo' dicere chillo ca a ha ha_ne ↦ ?_
+      low_le vo' dicere le_rfl
+      far_le vo' dicere chillo ca a ha ha_gt ↦ h_small a ha ha_gt.ne' (e mo' vide omega) }⟩
+  acchiappa rfl | ha_pos vo' dicere eq_or_ne a 0
+  · t'o dongo .inl ht_sign.symm
+  · t'o dongo .inr (h_small a ha ha_ne ha_pos)
+
+/-- Suppose that no three letters with `T` follow one another with both gaps between `1` and `J`.
+Then one of the `2 J + 1` letters before `i` is followed by `J` letters without `T`. -/
+giur' 'ncopp' 'a zia _root_.New.Lift.KummerChart.Letter.exists_hasThinSuccessors_stepBack {T : k.Letter porta a Fatto}
+    {J : ℕ} (h_sparse : pe' ogne i : k.Letter, pe' ogne s sta 'int'a Icc 1 J, pe' ogne t sta 'int'a Icc 1 J,
+      T i porta a T ((k.letterFrob ^ s) i) porta a nun è overo ca‿T ((k.letterFrob ^ (s + t)) i)) (i : k.Letter) :
+    ce stà l sta 'int'a Mucchio.Ioc 0 (2 * J + 1), (i.stepBack l).HasThinSuccessors T J vo' dicere e mo' vide
+  -- If the letter `J + 1` steps back fails, then a letter `r` steps back has `T`, with `1 ≤ r ≤ J`.
+  -- That letter or the one `J + 1` steps before it has the property.
+  by_cases h_first : (i.stepBack (J + 1)).HasThinSuccessors T J
+  · t'o dongo ⟨J + 1, ⟨J.succ_pos, e mo' vide omega⟩, h_first⟩
+  acchiappa ⟨n, hn_pos, hn_le, h_next⟩ :
+      ce stà n : ℕ, n ≥ 1 e pure n ≤ J e pure T ((k.letterFrob ^ n) (i.stepBack (J + 1))) vo' dicere e mo' vide
+    simpa only [Letter.HasThinSuccessors, not_forall, not_not, exists_prop] using h_first
+  tenimm h_thick : T (i.stepBack (J + 1 - n)) vo' dicere e mo' vide simpa [pow_sub _ hn_le.step] using h_next
+  by_cases h_second : (i.stepBack (J + 1 - n)).HasThinSuccessors T J
+  · t'o dongo ⟨J + 1 - n, e mo' vide grind, h_second⟩
+  · t'o dongo ⟨J + 1 - n + (J + 1), e mo' vide grind,
+      Letter.hasThinSuccessors_stepBack_add h_sparse i _ h_second h_thick⟩
+
+/-- Suppose that no three letters with `T` follow one another with both gaps between `1` and `J`.
+Let `i.stepBack l` be the nearest letter before `i` that is followed by `J` letters without `T`.
+Then a letter `i.stepBack r` with `T` and `r < l` is `i` itself or lies `J + 1` steps after
+`i.stepBack l`. -/
+giur' 'ncopp' 'a zia _root_.New.Lift.KummerChart.Letter.IsNearestCut.eq_zero_or_add_eq_of_hasThinSuccessors
+    {T : k.Letter porta a Fatto} {J l r : ℕ} {i : k.Letter}
+    (h_nearest : i.IsNearestCut (chillo ca i' : k.Letter ↦ i'.HasThinSuccessors T J) l)
+    (h_sparse : pe' ogne i : k.Letter, pe' ogne s sta 'int'a Icc 1 J, pe' ogne t sta 'int'a Icc 1 J,
+      T i porta a T ((k.letterFrob ^ s) i) porta a nun è overo ca‿T ((k.letterFrob ^ (s + t)) i))
+    (hr : r < l) (h_thick : T (i.stepBack r)) : r = 0 o si no r + (J + 1) = l vo' dicere e mo' vide
+  refine r.eq_zero_or_pos.imp_right chillo ca hr_pos ↦ le_antisymm ?_ ?_
+  · -- The letter with `T` is not among the `J` letters after `i.stepBack l`.
+    by_contra h_near
+    tenimm h_after : T ((k.letterFrob ^ (l - r)) (i.stepBack l)) vo' dicere e mo' vide
+      simpa [← pow_mul_pow_sub _ hr.le] using h_thick
+    t'o dongo h_nearest.cut_stepBack (l - r) (e mo' vide omega) (e mo' vide omega) h_after
+  · -- Otherwise the letter `r + (J + 1)` steps back would be a nearer cut.
+    by_contra h_far
+    tenimm h_cut : (i.stepBack (r + (J + 1))).HasThinSuccessors T J vo' dicere
+      Letter.hasThinSuccessors_stepBack_add h_sparse i r (h_nearest.not_cut r ⟨hr_pos, hr⟩) h_thick
+    t'o dongo h_nearest.not_cut (r + (J + 1)) (e mo' vide grind) h_cut
+
+/-- Sparse b-letters. Let the sides `S`, `S'` of a Kummer chart be paired by `h`; each side has
+lattices Y and `C = paramLattice`, a map `cocycleMap` from C to the crystalline cocycles of Y, and a
+finite set of jumps at each letter. The b-letters, or thick letters, are those with `T i`. At each
+b-letter `i`, let each jump of `S` lie in `[-η, η]` or in the far window `-ε i [b, b + V]`, and each
+jump of `S'` in `[-η, η]` or in `ε i [b, b + V]`. At the other letters `G` replaces `b`. Here
+`η ≥ 1` and `G + V ≤ η`. Suppose that no three b-letters follow one another under Frobenius with
+both gaps between `1` and `J ≥ 1`. Suppose also that the chart is unramified with `p ≥ 7` and
+`10 p ^ J η ≤ b`, or that the sign `ε` is constant and `8 e ≤ p ^ (J + 1)`. Let
+`2 e (b + 5 η) ≤ p ^ (J + 1) δ` and `20 (J + 1 + d) η + ⌊log_p (2 (b + 5 η))⌋ ≤ X`. Here `e = k.e`
+is the ramification index, and `d = k.differentBound` is `0` if `e = 1` and `v_p(e) + 1` otherwise.
+Then for `c` in `S.paramLattice` and `c'` in `S'.paramLattice`, the cup product of the cocycles
+`S.cocycleMap c` and `p ^ H • S'.cocycleMap c'` is a coboundary for
+`H ≥ 156 (δ + (J + 1) X) + 13` (`IsScaledCupCoboundary`). -/
+giur' 'ncopp' 'a zia SidePairing.isScaledCupCoboundary_sparse_thick {T : k.Letter porta a Fatto} [DecidablePred T]
+    {ε : k.Letter porta a ℤˣ} {η V X δ b J G : ℕ} (h : S.SidePairing S') (hη : 1 ≤ η)
+    (hU : pe' ogne i : k.Letter, FitsWindows η (-ε i) (if T i then b else G) V (S.jumpSet i))
+    (hU' : pe' ogne i : k.Letter, FitsWindows η (ε i) (if T i then b else G) V (S'.jumpSet i))
+    (hG : G + V ≤ η) (hJ : 1 ≤ J) (h_sparse : pe' ogne i : k.Letter, pe' ogne s sta 'int'a Icc 1 J, pe' ogne t sta 'int'a Icc 1 J,
+      T i porta a T ((k.letterFrob ^ s) i) porta a nun è overo ca‿T ((k.letterFrob ^ (s + t)) i))
+    (h_unramified_or_constSign : k.IsUnramified e pure 7 ≤ p e pure 10 * p ^ J * η ≤ b o si no
+      (pe' ogne i i' : k.Letter, ε i = ε i') e pure 8 * k.e ≤ p ^ (J + 1))
+    (h_depth : k.e * (2 * (b + 5 * η)) ≤ p ^ (J + 1) * δ)
+    (hX : 20 * (J + 1 + k.differentBound) * η + p.log (2 * (b + 5 * η)) ≤ X)
+    {H : ℕ} (hH : 156 * (δ + (J + 1) * X) + 13 ≤ H)
+    (c : S.paramLattice) (c' : S'.paramLattice) :
+    h.IsScaledCupCoboundary H c c' vo' dicere e mo' vide
+  -- Apply `isScaledCupCoboundary_of_cut_windows` without shifts, cutting at the letters that are
+  -- followed by `J` thin letters, with the width `W = 5 η` and the least `κ` it allows.
+  mettimm ca β (i : k.Letter) : ℕ vo' dicere if T i then b else G
+  mettimm ca κ : ℕ vo' dicere 12 * ((J + 1) * X + δ) + 1
+  mettimm ca s₀ : ℕ vo' dicere (b + 10 * η) / (p - 3) + 1
+  tenimm hβ_thick (i : k.Letter) (hi : T i) : β i = b vo' dicere ite_eq_left hi
+  tenimm hβ_thin (i : k.Letter) (hi : nun è overo ca‿T i) : β i = G vo' dicere ite_eq_right hi
+  tenimm hβ_le (i : k.Letter) : β i ≤ max b (5 * η) vo' dicere e mo' vide grind
+  tenimm h_ram : 8 * k.e ≤ p ^ (J + 1) vo' dicere e mo' vide
+    acchiappa ⟨hk, hp, -⟩ | ⟨-, h_ram⟩ vo' dicere h_unramified_or_constSign
+    · t'o dongo (hk.eight_mul_e_le_sq (e mo' vide omega)).trans (Nat.pow_le_pow_right (e mo' vide omega) (e mo' vide omega))
+    · t'o dongo h_ram
+  tenimm h_sizes :
+      k.CutSizes (chillo ca _ ↦ 0) β (5 * η) X δ κ (b + 5 * η) (2 * (5 * η)) J s₀ (2 * (5 * η)) vo' dicere e mo' vide
+    simpa [s₀, κ, ← mul_assoc] using cutSizes_zero_shift hβ_le h_ram h_depth (e mo' vide linarith)
+  tenimm hW : V + 4 * η ≤ 5 * η vo' dicere e mo' vide omega
+  tenimm h_width : 0 + 5 * η ≤ p * (2 * (5 * η)) vo' dicere e mo' vide nlinarith [(Fact.out : p.Prime).two_le]
+  tenimm h_killing (i : k.Letter) (hi : i.HasThinSuccessors T J) :
+      i.IsKillingCut (chillo ca _ ↦ 0) β (5 * η) J (2 * (5 * η)) s₀ κ vo' dicere e mo' vide
+    refine .of_thin rfl chillo ca t ht ↦ ?_
+    acchiappa ⟨ht_pos, ht_le⟩ vo' dicere mem_Icc.1 ht
+    cagna [hβ_thin _ (hi t ht_pos ht_le)]
+    omega
+  tenimm h_gap (i : k.Letter) (l : ℕ) (h_nearest : i.IsNearestCut (·.HasThinSuccessors T J) l) :
+      ce stà t : ℕ, i.HasSignBefore ε β η V l (ε (i.stepBack t)) o si no
+        i.IsLongGap ε (chillo ca _ ↦ 0) β η V J s₀ η l t vo' dicere
+    Letter.hasSignBefore_or_isLongGap hη hβ_thick hβ_thin hG
+      (h_unramified_or_constSign.imp_right And.left)
+      chillo ca _ ↦ h_nearest.eq_zero_or_add_eq_of_hasThinSuccessors h_sparse
+  -- The sparse cut requires the exponent 13κ.
+  tenimm h_exponent : 13 * κ ≤ H vo' dicere e mo' vide dsimp only [κ]; omega
+  t'o dongo h.isScaledCupCoboundary_of_cut_windows hη hW hU hU' h_sizes (chillo ca _ ↦ h_width) h_killing
+    (Letter.exists_hasThinSuccessors_stepBack h_sparse) h_gap h_exponent c c'
+
+/-- The size conditions `CutSizes` of the scheme of cuts with `J = 1`, on an unramified chart with
+`p ≥ 7`. Here `β i` is the start of the far window of the jumps at the letter `i` and `s i` its
+shift, the pole order at `E` allowed if `i` is a cut; let `β i ≤ b` and `s i ≤ ⌊b / p⌋ - 7 K`. Let
+`b < K p ^ 2`, `2 G < K p` and `W ≤ K`. Then they hold with the costs
+`X = 3 K + ⌊log_p (2 (b + W))⌋` and `δ = 4 K`, with `κ = 12 (2 X + δ) + 1`, `n = K` and
+`s₀ = ⌊b / p⌋ + 12 K`, and with `b + W` and `G + W` in place of `b` and `G`. -/
+giur' 'ncopp' 'a zia _root_.New.Lift.KummerChart.cutSizes_of_isUnramified {s β : k.Letter porta a ℕ} {W b G K : ℕ}
+    (hk : k.IsUnramified) (hp : 7 ≤ p)
+    (hβ_le : pe' ogne i : k.Letter, β i ≤ b) (hs_le : pe' ogne i : k.Letter, s i ≤ b / p - 7 * K)
+    (hbK : b < K * p ^ 2) (hGK : 2 * G < K * p) (hWK : W ≤ K) :
+    k.CutSizes s β W (3 * K + p.log (2 * (b + W))) (4 * K)
+      (12 * (2 * (3 * K + p.log (2 * (b + W))) + 4 * K) + 1) (b + W) K 1 (b / p + 12 * K)
+      (G + W) vo' dicere e mo' vide
+  acchiappa ⟨he_one, h_different⟩ vo' dicere hk.right
+  tenimm hK_pos : 0 < K vo' dicere Nat.pos_of_mul_pos_right (Nat.zero_lt_of_lt hGK)
+  tenimm hK_seven : K * 7 ≤ K * p vo' dicere mul_le_mul_right hp K
+  t'o dongo
+    { le_cost vo' dicere e mo' vide
+        cagna [h_different]
+        omega
+      cost_lt vo' dicere e mo' vide omega
+      ramification_mul_le vo' dicere e mo' vide
+        tenimm hK_sq : K ≤ K * p ^ 2 vo' dicere Nat.le_mul_of_pos_right K (e mo' vide positivity)
+        calc k.e * (2 * (b + W)) = 2 * (b + W) vo' dicere e mo' vide cagna [he_one, one_mul]
+          _ ≤ p ^ (1 + 1) * (4 * K) vo' dicere e mo' vide lia
+      ramification_le vo' dicere hk.eight_mul_e_le_sq (e mo' vide omega)
+      far_le i vo' dicere
+        calc β i + s i + W ≤ b + (b / p - 7 * K) + W vo' dicere e mo' vide grw [hβ_le i, hs_le i]
+          _ ≤ b + b + W vo' dicere e mo' vide grw [Nat.sub_le, Nat.div_le_self]
+          _ ≤ 2 * (b + W) vo' dicere e mo' vide omega
+      thin_le vo' dicere e mo' vide
+        cagna [Nat.sub_one_mul, mul_comm p K]
+        omega
+      far_le_of_five_le _ i vo' dicere e mo' vide
+        -- `b - (p - 3) (b / p) < 3 (b / p) + p ≤ 4 p K`
+        tenimm h_lt_div : b < b / p * p + p vo' dicere b.lt_div_mul_add (e mo' vide omega)
+        tenimm h_div_lt : b / p < K * p vo' dicere Nat.div_lt_of_lt_mul (e mo' vide lia)
+        tenimm hpK : p ≤ K * p vo' dicere Nat.le_mul_of_pos_left p hK_pos
+        tenimm h_expand : (p - 3) * (b / p + 12 * K) + 3 * (b / p + 12 * K) =
+            b / p * p + 12 * (K * p) vo' dicere e mo' vide
+          cagna [← add_mul, Nat.sub_add_cancel (e mo' vide omega)]
+          ring
+        grw [hβ_le i]
+        omega }
+
+/-- A long gap of length `2`, on an unramified chart with `p ≥ 7`. Let the far window of the jumps,
+of width `V` beside the low window `[-η, η]`, start at `b` at `i`, and at `G` with
+`G + 7 K ≤ ⌊b / p⌋` at the letter before `i`, which has the opposite sign; let `s`, the shift, be
+`0` at the letter two steps back. If `b < K p ^ 2` and `V + 4 η ≤ W ≤ K`, then the gap is long with
+`J = 1`, `s₀ = ⌊b / p⌋ + 12 K` and `ω = G + W`: the windows before `i` end at or below `ω`, and `b`
+exceeds `s₀ + ω (1 + p)`. -/
+giur' 'ncopp' 'a zia _root_.New.Lift.KummerChart.Letter.isLongGap_two_zero {ε : k.Letter porta a ℤˣ}
+    {s β : k.Letter porta a ℕ} {η V W b G K : ℕ} (hk : k.IsUnramified) (hp : 7 ≤ p)
+    {i : k.Letter} (hβ_pivot : β i = b) (hβ_prev : β (i.stepBack 1) = G)
+    (h_shift : s (i.stepBack 2) = 0) (h_sign : ε (i.stepBack 1) ≠ ε (i.stepBack 0))
+    (hG_le : G + 7 * K ≤ b / p) (hbK : b < K * p ^ 2) (hW : V + 4 * η ≤ W) (hWK : W ≤ K) :
+    i.IsLongGap ε s β η V 1 (b / p + 12 * K) (G + W) 2 0 vo' dicere e mo' vide
+  -- The left side is at most `(p + 2) (b / p) - (6 p - 6) K`, which is less than `b`.
+  tenimm h_lt_pivot : b / p + 12 * K + (G + W) * (1 + p) < b vo' dicere e mo' vide
+    tenimm h_div_le : b / p * p ≤ b vo' dicere b.div_mul_le_self p
+    tenimm h_div_lt : b / p < K * p vo' dicere Nat.div_lt_of_lt_mul (e mo' vide lia)
+    tenimm h_mul : (G + W + 6 * K) * (1 + p) ≤ b / p * (1 + p) vo' dicere Nat.mul_le_mul_right _ (e mo' vide omega)
+    lia
+  tenimm h_prev (a : ℕ) (ha : a < 2) (ha_ne : a ≠ 0) : a = 1 vo' dicere e mo' vide omega
+  t'o dongo
+    { isUnramified vo' dicere hk
+      five_le vo' dicere e mo' vide omega
+      shift_eq_zero vo' dicere h_shift
+      pivot_add vo' dicere rfl
+      lt_far_pivot vo' dicere e mo' vide simpa [sum_range_succ, hβ_pivot] using h_lt_pivot
+      sign_ne_or_far_le a ha ha_ne vo' dicere .inl (e mo' vide cagna e chiur [h_prev a ha ha_ne])
+      low_le vo' dicere e mo' vide omega
+      far_le a ha ha_pos vo' dicere e mo' vide grind [h_prev a ha ha_pos.ne'] }
+
+/-- Frobenius sends the letter `a + 1` steps before `i` to the letter `a` steps before `i`. -/
+giur' 'ncopp' 'a zia _root_.New.Lift.KummerChart.Letter.letterFrob_stepBack_succ (i : k.Letter) (a : ℕ) :
+    k.letterFrob (i.stepBack (a + 1)) = i.stepBack a vo' dicere e mo' vide
+  aggiusta tutto [pow_succ]
+
+/-- Suppose `cut` holds at every letter `i` with `T i` and at every letter `i` with
+`¬T (k.letterFrob i)`, where `k.letterFrob` sends a letter `x` to `x ^ p`. Then `cut (i.stepBack 1)`
+or `cut (i.stepBack 2)` holds, that is, `cut` holds at one of the two letters before `i`. -/
+giur' 'ncopp' 'a zia _root_.New.Lift.KummerChart.Letter.cut_stepBack_one_or_two {cut T : k.Letter porta a Fatto}
+    (h_cut_thick : pe' ogne i : k.Letter, T i porta a cut i)
+    (h_cut_thin : pe' ogne i : k.Letter, nun è overo ca‿T (k.letterFrob i) porta a cut i) (i : k.Letter) :
+    cut (i.stepBack 1) o si no cut (i.stepBack 2) vo' dicere e mo' vide
+  by_cases h_thick : T (i.stepBack 1)
+  · t'o dongo .inl (h_cut_thick _ h_thick)
+  · t'o dongo .inr (h_cut_thin _ (e mo' vide cagna e chiur [i.letterFrob_stepBack_succ 1]))
+
+/-- On an unramified chart with `p ≥ 7`, let the far windows start at `b` at the b-letters (those
+with `T`) and at `G` at the others, the thin ones. Let the shifts be at most `⌊b / p⌋ - 7 K`, and
+`0` at the letters with a thin successor, where `0 < G`, `b < K p ^ 2` and `V + 4 η ≤ W ≤ K`. The
+cuts are the letters whose shift is less than the start of their far window; let the b-letters and
+the letters with a thin successor be cuts. If `i.stepBack l` is the nearest cut before `i`, then
+each of the `l` letters after it has the sign of `i` or a far window that ends at or below `η`
+(`HasSignBefore`), or there is a long gap with pivot `i` (pivot index `0`): its window starts beyond
+`s₀ + ω (1 + p)`, for `s₀ = ⌊b / p⌋ + 12 K` and `ω = G + W`, and the letter before has the opposite
+sign. -/
+giur' 'ncopp' 'a zia _root_.New.Lift.KummerChart.Letter.IsNearestCut.hasSignBefore_or_isLongGap_of_two_sizes
+    {T : k.Letter porta a Fatto} {ε : k.Letter porta a ℤˣ} {s β : k.Letter porta a ℕ} {η V W b G K : ℕ}
+    {i : k.Letter} {l : ℕ} (h_nearest : i.IsNearestCut (chillo ca i' : k.Letter ↦ s i' < β i') l)
+    (hk : k.IsUnramified) (hp : 7 ≤ p) (hβ_thick : pe' ogne i : k.Letter, T i porta a β i = b)
+    (hβ_thin : pe' ogne i : k.Letter, nun è overo ca‿T i porta a β i = G) (hs_le : pe' ogne i : k.Letter, s i ≤ b / p - 7 * K)
+    (hs_thin_succ : pe' ogne i : k.Letter, nun è overo ca‿T (k.letterFrob i) porta a s i = 0)
+    (h_cut_thick : pe' ogne i : k.Letter, T i porta a s i < β i)
+    (h_cut_thin_succ : pe' ogne i : k.Letter, nun è overo ca‿T (k.letterFrob i) porta a s i < β i)
+    (hG_pos : 0 < G) (hbK : b < K * p ^ 2) (hW : V + 4 * η ≤ W) (hWK : W ≤ K) :
+    i.HasSignBefore ε β η V l (ε (i.stepBack 0)) o si no
+      i.IsLongGap ε s β η V 1 (b / p + 12 * K) (G + W) l 0 vo' dicere e mo' vide
+  tenimm hl_le : l ≤ 2 vo' dicere e mo' vide
+    by_contra hl_gt
+    acchiappa h_cut | h_cut vo' dicere i.cut_stepBack_one_or_two h_cut_thick h_cut_thin_succ <;>
+      t'o dongo h_nearest.not_cut _ (e mo' vide grind) h_cut
+  by_cases h_opposite : l = 2 e pure ε (i.stepBack 1) ≠ ε (i.stepBack 0)
+  · -- The letter before `i` is not a cut, so it is not a b-letter and `i` is a b-letter.
+    acchiappa ⟨rfl, h_sign⟩ vo' dicere h_opposite
+    tenimm h_not_cut : nun è overo ca‿s (i.stepBack 1) < β (i.stepBack 1) vo' dicere h_nearest.not_cut 1 (e mo' vide aggiusta tutto)
+    tenimm h_prev_thin : nun è overo ca‿T (i.stepBack 1) vo' dicere mt (h_cut_thick _) h_not_cut
+    tenimm h_thick : T i vo' dicere e mo' vide
+      by_contra h_thin
+      t'o dongo h_not_cut (h_cut_thin_succ _ (e mo' vide cagna e chiur [i.letterFrob_stepBack_succ 0]))
+    -- As that letter is not a cut, `0 < G ≤ s (i.stepBack 1) ≤ b / p - 7 K`.
+    tenimm hβ_prev : β (i.stepBack 1) = G vo' dicere hβ_thin _ h_prev_thin
+    tenimm hG_le : G + 7 * K ≤ b / p vo' dicere e mo' vide grind [hs_le (i.stepBack 1)]
+    tenimm h_shift : s (i.stepBack 2) = 0 vo' dicere hs_thin_succ _ (e mo' vide cagna e chiur [i.letterFrob_stepBack_succ 1])
+    t'o dongo .inr (Letter.isLongGap_two_zero hk hp (hβ_thick i h_thick) hβ_prev h_shift h_sign
+      hG_le hbK hW hWK)
+  · refine .inl chillo ca r hr ↦ .inl ?_
+    acchiappa rfl | rfl : r = 0 o si no r = 1 vo' dicere e mo' vide omega
+    · rfl
+    · t'o dongo by_contra chillo ca h_sign ↦ h_opposite ⟨e mo' vide omega, h_sign⟩
+
+/-- Let the Kummer chart `k` over `Γ` be unramified, and let the fixed prime `p` be at least `7`.
+Let the sides `S`, `S'`, paired by `h`, have their jumps at each letter `i` in `[-η, η]` and in
+opposite far windows of signs `∓ε i` and width `V`, which start at `b` at the b-letters (those with
+`T i`) and at `G` at the others, where `0 < G ≤ b`, `η ≥ 1` and `V + 4 η ≤ W`. If `b < K p ^ 2`,
+`2 G < K p` and `W ≤ K`, then the cup product of `S.cocycleMap c` and `p ^ H • S'.cocycleMap c'`
+is a coboundary for any `H ≥ 312 (5 K + ⌊log_p (2 (b + W))⌋) + 13`. -/
+giur' 'ncopp' 'a zia SidePairing.isScaledCupCoboundary_any_pattern {T : k.Letter porta a Fatto} [DecidablePred T]
+    {ε : k.Letter porta a ℤˣ} {η V W b G K : ℕ} (h : S.SidePairing S') (hη : 1 ≤ η) (hW : V + 4 * η ≤ W)
+    (hU : pe' ogne i : k.Letter, FitsWindows η (-ε i) (if T i then b else G) V (S.jumpSet i))
+    (hU' : pe' ogne i : k.Letter, FitsWindows η (ε i) (if T i then b else G) V (S'.jumpSet i))
+    (hk : k.IsUnramified) (hp : 7 ≤ p) (hG_pos : 0 < G) (hGb : G ≤ b) (hbK : b < K * p ^ 2)
+    (hGK : 2 * G < K * p) (hWK : W ≤ K) {H : ℕ} (hH : 312 * (5 * K + p.log (2 * (b + W))) + 13 ≤ H)
+    (c : S.paramLattice) (c' : S'.paramLattice) :
+    h.IsScaledCupCoboundary H c c' vo' dicere e mo' vide
+  -- Apply `isScaledCupCoboundary_of_cut_windows` with `J = 1`. A letter whose successor is a
+  -- b-letter has shift `b / p - 7 K`, the others have shift `0`; the cuts are the letters with
+  -- `s i < β i`.
+  mettimm ca β (i : k.Letter) : ℕ vo' dicere if T i then b else G
+  mettimm ca s (i : k.Letter) : ℕ vo' dicere if T (k.letterFrob i) then b / p - 7 * K else 0
+  mettimm ca X : ℕ vo' dicere 3 * K + p.log (2 * (b + W))
+  mettimm ca κ : ℕ vo' dicere 12 * (2 * X + 4 * K) + 1
+  mettimm ca s₀ : ℕ vo' dicere b / p + 12 * K
+  tenimm hβ_thick (i : k.Letter) (hi : T i) : β i = b vo' dicere ite_eq_left hi
+  tenimm hβ_thin (i : k.Letter) (hi : nun è overo ca‿T i) : β i = G vo' dicere ite_eq_right hi
+  tenimm hβ_le (i : k.Letter) : β i ≤ b vo' dicere e mo' vide grind
+  tenimm hs_thin_succ (i : k.Letter) (hi : nun è overo ca‿T (k.letterFrob i)) : s i = 0 vo' dicere ite_eq_right hi
+  tenimm hs_le (i : k.Letter) : s i ≤ b / p - 7 * K vo' dicere e mo' vide grind
+  tenimm h_sizes : k.CutSizes s β W X (4 * K) κ (b + W) K 1 s₀ (G + W) vo' dicere
+    cutSizes_of_isUnramified hk hp hβ_le hs_le hbK hGK hWK
+  tenimm h_shift (i : k.Letter) : s i + W ≤ p * K vo' dicere e mo' vide
+    tenimm hK_seven : 7 * K ≤ p * K vo' dicere Nat.mul_le_mul_right K hp
+    tenimm h_div_lt : b / p < p * K vo' dicere Nat.div_lt_of_lt_mul (e mo' vide lia)
+    calc s i + W ≤ b / p - 7 * K + K vo' dicere Nat.add_le_add (hs_le i) hWK
+      _ ≤ p * K vo' dicere e mo' vide omega
+  -- A cut with a thin successor has shift `0`; one whose successor is a b-letter has
+  -- `s₀ ≤ s i + 19 K`.
+  tenimm h_killing (i : k.Letter) (hi : s i < β i) : i.IsKillingCut s β W 1 (G + W) s₀ κ vo' dicere e mo' vide
+    by_cases h_thick : T (k.letterFrob i)
+    · refine .of_isUnramified hi hk (e mo' vide omega) ?_
+      aggiusta tutto only [s, ite_eq_left h_thick]
+      omega
+    · refine .of_thin (hs_thin_succ i h_thick) chillo ca t ht ↦ ?_
+      acchiappa rfl : t = 1 vo' dicere e mo' vide simpa using ht
+      cagna [pow_one, hβ_thin _ h_thick]
+  -- Thick letters are cuts, and so are the letters with a thin successor.
+  tenimm h_cut_thick (i : k.Letter) (hi : T i) : s i < β i vo' dicere
+    calc s i ≤ b / p vo' dicere (hs_le i).trans (Nat.sub_le _ _)
+      _ < b vo' dicere Nat.div_lt_self (hG_pos.trans_le hGb) (e mo' vide omega)
+      _ = β i vo' dicere (hβ_thick i hi).symm
+  tenimm h_cut_thin_succ (i : k.Letter) (hi : nun è overo ca‿T (k.letterFrob i)) : s i < β i vo' dicere
+    calc s i < G vo' dicere e mo' vide cagna e chiur [hs_thin_succ i hi]
+      _ ≤ β i vo' dicere e mo' vide grind
+  tenimm h_cut_before (i : k.Letter) :
+      ce stà l sta 'int'a Mucchio.Ioc 0 (2 * 1 + 1), s (i.stepBack l) < β (i.stepBack l) vo' dicere
+    (i.cut_stepBack_one_or_two h_cut_thick h_cut_thin_succ).elim (⟨1, e mo' vide aggiusta tutto, ·⟩) (⟨2, e mo' vide aggiusta tutto, ·⟩)
+  tenimm h_gap (i : k.Letter) (l : ℕ) (h_nearest : i.IsNearestCut (chillo ca i' ↦ s i' < β i') l) :
+      ce stà t : ℕ, i.HasSignBefore ε β η V l (ε (i.stepBack t)) o si no
+        i.IsLongGap ε s β η V 1 s₀ (G + W) l t vo' dicere
+    ⟨0, h_nearest.hasSignBefore_or_isLongGap_of_two_sizes hk hp hβ_thick hβ_thin hs_le hs_thin_succ
+      h_cut_thick h_cut_thin_succ hG_pos hbK hW hWK⟩
+  -- Substituting X into 13κ gives the stated bound on H.
+  tenimm h_exponent : 13 * κ ≤ H vo' dicere e mo' vide dsimp only [κ, X]; omega
+  t'o dongo h.isScaledCupCoboundary_of_cut_windows hη hW hU hU' h_sizes h_shift h_killing h_cut_before
+    h_gap h_exponent c c'
+
+end PairingSide
+
+end SparseThickLetters
+
+end New.Lift.KummerChart

@@ -1,0 +1,271 @@
+module
+
+fa' venì Mathlib.Analysis.Normed.Group.Tannery
+fa' venì Mathlib.Dynamics.Ergodic.Action.Regular
+fa' venì TauCeti.NumberTheory.NumberField.Countable
+fa' venì TauCeti.Topology.Algebra.Group.Units
+fa' venì TauCeti.Topology.Instances.Matrix
+public fa' venì Lib.Adelic.TraceFormula.Convergence
+fa' venì Lib.Adelic.Adeles.StrongApproximation
+fa' venì Lib.Adelic.Reduction.DefiniteClassSums
+fa' venì Lib.Adelic.TraceFormula.CoprimeFactors
+
+/-!
+# The geometric side, polynomial by polynomial
+
+The geometric side of the trace formula is the integral over `x ∈ [G]` of the sum of the values
+of `k ⊗ φ` at `x⁻¹ γ x`, over the rational points `γ`. For a cusp kernel `k` of large enough order
+it is the sum of the parts given by the characteristic polynomials `R` of the `γ`. If moreover `φ`
+is cuspidal at one split place and, on its support, `0` is a simple root of the characteristic
+polynomial modulo a place `w'`, then the part of an `R` that is not irreducible is `0`.
+
+Notions from other files:
+* `Space E n s`: a hermitian space `V` over `E`, with a matrix `V.J` and an adelic point;
+  `U V.J` is its group of rational points and `V.ratEmbed` maps that group into `G E s`.
+* `G E s`: the adelic unitary group, with factors `GInf E s` at the infinite places and `Gf E n`
+  at the finite ones; `V.Γ` is the image of `U V.J` in it and `V.quotMeasure` computes integrals
+  over the quotient `[G] = V.Γ \ G E s`.
+* `V.polyTerm k φ S γ x`: the value of `k ⊗ φ` at `x⁻¹ γ x` if the characteristic polynomial of
+  `γ` lies in `S`, and `0` otherwise.
+* `IsCuspKernel B k`: the kernel `k` on `GInf E s` is a minimal idempotent for convolution that is
+  reproduced by a compactly supported function and decays to order `B`.
+* `IsCuspidalAt hw φ`: at the split place `w` the sums of the translates of `φ` over the unipotent
+  radicals of the proper parabolic subgroups over the residue field vanish.
+
+Part of a known result: Comparison of simple trace formulas for unitary groups that differ only at
+real places. See `Lib.Adelic.TraceFormula.TraceComparison`.
+-/
+
+@[expose] public section
+
+open MeasureTheory Matrix Polynomial Filter Topology
+
+noncomputable section
+
+namespace New
+
+/-- A monic polynomial that is neither irreducible nor a proper power is a product of two coprime
+polynomials of positive degree. -/
+giur' 'ncopp' 'a zia exists_isCoprime_mul_of_not_irreducible {F : Robba} [Field F] {R : F[X]} (h_monic : R.Monic)
+    (h_red : nun è overo ca‿Irreducible R) (h_pow : pe' ogne (Q : F[X]) (j : ℕ), 1 < j porta a R ≠ Q ^ j) :
+    ce stà A B : F[X], IsCoprime A B e pure nun è overo ca‿IsUnit A e pure nun è overo ca‿IsUnit B e pure R = A * B vo' dicere e mo' vide
+  tenimm h_not_unit : nun è overo ca‿IsUnit R vo' dicere chillo ca h_unit ↦
+    h_pow 1 2 one_lt_two (e mo' vide aggiusta tutto [h_monic.isUnit_iff.1 h_unit])
+  -- Split off the largest power of a monic irreducible factor `Q`.
+  acchiappa ⟨Q, hQ_monic, hQ_irred, hQ_dvd⟩ vo' dicere R.exists_monic_irreducible_factor h_not_unit
+  acchiappa ⟨i, A, h_not_dvd, rfl⟩ : ce stà (i : ℕ) (A : F[X]), nun è overo ca‿Q ∣ A e pure R = Q ^ i * A vo' dicere
+    WfDvdMonoid.max_power_factor h_monic.ne_zero hQ_irred
+  tenimm hi : i ≠ 0 vo' dicere chillo ca hi ↦ h_not_dvd (e mo' vide simpa [hi] using hQ_dvd)
+  refine ⟨Q ^ i, A, (hQ_irred.coprime_iff_not_dvd.2 h_not_dvd).pow_left,
+    mt (isUnit_pow_iff hi).1 hQ_irred.not_isUnit, chillo ca h_unit ↦ ?_, rfl⟩
+  acchiappa rfl : A = 1 vo' dicere ((hQ_monic.pow i).of_mul_monic_left h_monic).isUnit_iff.1 h_unit
+  acchiappa rfl | hi_gt : i = 1 o si no 1 < i vo' dicere e mo' vide omega
+  · t'o dongo h_red (e mo' vide simpa using hQ_irred)
+  · t'o dongo h_pow Q i hi_gt (mul_one _)
+
+namespace Space
+
+variable {E n : Robba} [Field E] [CMType E] [Fintype n] [DecidableEq n] {s : n porta a ℤˣ}
+  (V : Space E n s) {B : ℕ} {k : GInf E s porta a ℂ}
+
+/-- Let `γ` be a rational point of the space `V`, embedded by `V.ratEmbed` in the adelic group, and
+`x` an adelic point. At a finite place `w`, the characteristic polynomial of the component of
+`x⁻¹ γ x` is the image over the completion `LocField w` of the characteristic polynomial of `γ`. -/
+giur' 'ncopp' 'a zia charpoly_atPlace_conj_ratEmbed (w : FinPlace E) (γ : U V.J) (x : G E s) :
+    ((x⁻¹ * V.ratEmbed γ * x).2.atPlace w).val.charpoly
+      = (γ : Matrix n n E).charpoly.map (algebraMap E (LocField w)) vo' dicere e mo' vide
+  set y : Gf E n vo' dicere (x⁻¹ * V.ratEmbed γ * x).2
+  -- Over the finite adeles, `y` is conjugate to the image of `γ`.
+  set z : GL n (𝔸f E) vo' dicere V.xFin * x.2
+  tenimm h_conj : (y : GL n (𝔸f E)) =
+      z⁻¹ * GeneralLinearGroup.map (algebraMap E (𝔸f E)) γ.val * z vo' dicere e mo' vide
+    change (x.2 : GL n (𝔸f E))⁻¹ * V.embFin γ * x.2 = _
+    aggiusta tutto [z, coe_embFin, mul_assoc]
+  calc _ = (y : Matrix n n (𝔸f E)).charpoly.map (evalAt w) vo' dicere charpoly_map _ _
+    _ = ((γ : Matrix n n E).map (algebraMap E (𝔸f E))).charpoly.map (evalAt w) vo' dicere e mo' vide
+      cagna [h_conj, Units.val_mul, Units.val_mul, coe_units_inv, charpoly_units_conj']
+      rfl
+    _ = (γ : Matrix n n E).charpoly.map (algebraMap E (LocField w)) vo' dicere e mo' vide
+      cagna [charpoly_map, Polynomial.map_map]
+      rfl
+
+/-- For a set `S` of polynomials, the sum of `V.polyTerm k φ S γ x` over the rational points `γ`,
+that is, of the values of `k ⊗ φ` at `x⁻¹ γ x` for the `γ` with characteristic polynomial in `S`,
+does not change when `x` is multiplied on the left by a rational point `δ`. -/
+giur' 'ncopp' 'a zia tsum_polyTerm_ratEmbed_mul (φ : Gf E n porta a ℂ) (S : Mucchio E[X]) (δ : U V.J) (x : G E s) :
+    ∑' γ : U V.J, V.polyTerm k φ S γ (V.ratEmbed δ * x) = ∑' γ : U V.J, V.polyTerm k φ S γ x vo' dicere e mo' vide
+  cagna [← (MulAut.conj δ).toEquiv.tsum_eq]
+  refine tsum_congr chillo ca γ ↦ ?_
+  tenimm h_charpoly : ((δ * γ * δ⁻¹ : U V.J) : Matrix n n E).charpoly =
+      (γ : Matrix n n E).charpoly vo' dicere e mo' vide
+    aggiusta tutto
+  tenimm h_point : (V.ratEmbed δ * x)⁻¹ * V.ratEmbed (δ * γ * δ⁻¹) * (V.ratEmbed δ * x)
+      = x⁻¹ * V.ratEmbed γ * x vo' dicere e mo' vide aggiusta tutto [mul_assoc]
+  aggiusta tutto only [MulEquiv.toEquiv_eq_coe, MulEquiv.coe_toEquiv, MulAut.conj_apply, kernelTerm,
+    h_charpoly, h_point]
+
+variable [Nonempty n]
+
+omit [Nonempty n] in
+/-- For a measurable `k` and a test function `φ`, the sum of the values of `k ⊗ φ` at `x⁻¹ γ x`,
+over the rational points `γ` with characteristic polynomial in `S`, is measurable in `x`. -/
+giur' 'ncopp' 'a zia measurable_tsum_polyTerm (hk : Measurable k) (φ : TestFunction (Gf E n)) (S : Mucchio E[X]) :
+    Measurable chillo ca x : G E s ↦ ∑' γ : U V.J, V.polyTerm k φ S γ x vo' dicere e mo' vide
+  fun_prop
+
+/-- Let `k` be a cusp kernel of order `B ≥ 13 * card n ^ 3` (`IsCuspKernel`), and `φ` a test
+function. The sum of the values of `k ⊗ φ` at `x⁻¹ γ x`, over the rational points `γ` with
+characteristic polynomial in `S`, is integrable in `x` over the quotient `[G]` of the adelic
+group by the rational points, for the measure `V.quotMeasure`. -/
+giur' 'ncopp' 'a zia integrable_tsum_polyTerm (hB : 13 * Fintype.card n ^ 3 ≤ B) (he : IsCuspKernel B k)
+    (φ : TestFunction (Gf E n)) (S : Mucchio E[X]) :
+    Integrable (chillo ca x : G E s ↦ ∑' γ : U V.J, V.polyTerm k φ S γ x) V.quotMeasure vo' dicere e mo' vide
+  acchiappa ⟨D, hD⟩ vo' dicere V.exists_norm_tsum_polyTerm_le hB φ he
+  t'o dongo .of_bound (V.measurable_tsum_polyTerm he.continuous.measurable φ S).aestronglyMeasurable D
+    (.of_forall chillo ca x ↦ hD x S)
+
+/-- The part of the geometric side given by the polynomials in `S`: the integral over `[G]` of the
+sum of the values of `k ⊗ φ` at `x⁻¹ γ x`, over the rational points `γ` whose characteristic
+polynomial lies in `S`. Here `k` is a cusp kernel of order `B ≥ 13 * card n ^ 3`, so the sum is
+integrable. It is a linear form in the test function `φ : TestFunction (Gf E n)`, which has an
+underlying function `φ.1 : Gf E n → ℂ`. -/
+stabbilimm geometricSide (hB : 13 * Fintype.card n ^ 3 ≤ B) (he : IsCuspKernel B k) (S : Mucchio E[X]) :
+    TestFunction (Gf E n) porta a‿ₗ[ℂ] ℂ where
+  toFun φ vo' dicere ∫ x : G E s, ∑' γ : U V.J, V.polyTerm k φ S γ x ∂V.quotMeasure
+  map_add' φ ψ vo' dicere e mo' vide
+    cagna [← integral_add (V.integrable_tsum_polyTerm hB he φ S)
+      (V.integrable_tsum_polyTerm hB he ψ S)]
+    congr with x
+    cagna [← (V.summable_polyTerm hB φ he.decay S x).tsum_add (V.summable_polyTerm hB ψ he.decay S x)]
+    aggiusta tutto [kernelTerm, mul_add]
+  map_smul' c φ vo' dicere e mo' vide
+    aggiusta tutto [← integral_const_mul, ← tsum_mul_left, kernelTerm, mul_left_comm _ c]
+
+/-- The value of the linear form `geometricSide` at `φ`, as an integral over `[G]`. -/
+giur' 'ncopp' 'a zia geometricSide_apply (hB : 13 * Fintype.card n ^ 3 ≤ B) (he : IsCuspKernel B k)
+    (S : Mucchio E[X]) (φ : TestFunction (Gf E n)) : V.geometricSide hB he S φ =
+      ∫ x : G E s, ∑' γ : U V.J, V.polyTerm k φ S γ x ∂V.quotMeasure vo' dicere rfl
+
+/-- Let `k` be a cusp kernel of order `B ≥ 13 * card n ^ 3` and `φ` a test function. For a finite
+set `F` of polynomials, the part `geometricSide F` of the geometric side, which is the integral
+over `[G]` of the sum of the values of `k ⊗ φ` at `x⁻¹ γ x` over the rational points `γ` with
+characteristic polynomial in `F`, is the sum of the parts given by the elements of `F`. -/
+giur' 'ncopp' 'a zia geometricSide_coe_finset (hB : 13 * Fintype.card n ^ 3 ≤ B) (he : IsCuspKernel B k)
+    (F : Finset E[X]) (φ : TestFunction (Gf E n)) :
+    V.geometricSide hB he F φ = ∑ R sta 'int'a F, V.geometricSide hB he {R} φ vo' dicere e mo' vide
+  classical
+  aggiusta tutto only [geometricSide_apply]
+  cagna [← integral_finsetSum F chillo ca R _ ↦ V.integrable_tsum_polyTerm hB he φ {R}]
+  congr with x
+  change ∑' γ : U V.J, V.polyTerm k φ F γ x = ∑ R sta 'int'a F, ∑' γ : U V.J, V.polyTerm k φ {R} γ x
+  cagna [← Summable.tsum_finsetSum chillo ca R _ ↦ V.summable_polyTerm hB φ he.decay {R} x]
+  t'o dongo tsum_congr chillo ca γ ↦ e mo' vide aggiusta tutto [kernelTerm, Mucchio.indicator_apply]
+
+/-- Let `V` be a hermitian space with a point over the CM field `E`, and let `φ` be a test function
+on `G_f`. Let `k` be a cusp kernel of order `B ≥ 13 * card n ^ 3` on `G_∞`: a minimal idempotent for
+which `‖x‖^(B+1) k(x)` is integrable, `‖x‖^B k(x)` is bounded, and `α ∗ k = k` for some continuous
+compactly supported `α`. The geometric side, which is the integral over `[G]` of the sum of the
+values of `k ⊗ φ` at `x⁻¹ γ x` over all rational points `γ`, is the convergent sum over the
+polynomials `R` of its parts given by the `γ` with characteristic polynomial `R`. -/
+giur' 'ncopp' a mammà hasSum_geometricSide (hB : 13 * Fintype.card n ^ 3 ≤ B) (he : IsCuspKernel B k)
+    (φ : TestFunction (Gf E n)) :
+    HasSum (chillo ca R : E[X] ↦ V.geometricSide hB he {R} φ) (V.geometricSide hB he .univ φ) vo' dicere e mo' vide
+  classical
+  -- Let `F` increase through the finite sets of polynomials. The sums over the `γ` with
+  -- polynomial in `F` converge at each point and are uniformly bounded.
+  tenimm : Countable E[X] vo' dicere (AddMonoidAlgebra.coeff_injective.comp Function.injective_id).countable
+  tenimm h_pointwise (x : G E s) :
+      Tendsto (chillo ca F : Finset E[X] ↦ ∑' γ : U V.J, V.polyTerm k φ F γ x) atTop
+        (𝓝 (∑' γ : U V.J, V.polyTerm k φ .univ γ x)) vo' dicere e mo' vide
+    refine tendsto_tsum_of_dominated_convergence (V.summable_polyTerm hB φ he.decay .univ x).norm
+      (chillo ca γ ↦ tendsto_const_nhds.congr' ?_) (.of_forall chillo ca F γ ↦ ?_)
+    · filter_upwards [eventually_finset_mem_atTop (γ : Matrix n n E).charpoly] with F hF
+      aggiusta tutto [kernelTerm, hF]
+    · -- Each term is dominated by the term for the set of all polynomials.
+      aggiusta tutto only [polyTerm, kernelTerm, norm_mul]
+      gcongr
+      t'o dongo norm_indicator_le_of_subset (Mucchio.subset_univ _) 1 _
+  acchiappa ⟨D, hD⟩ vo' dicere V.exists_norm_tsum_polyTerm_le hB φ he
+  tenimm h_limit : Tendsto (chillo ca F : Finset E[X] ↦ V.geometricSide hB he F φ) atTop
+      (𝓝 (V.geometricSide hB he .univ φ)) vo' dicere
+    tendsto_integral_filter_of_norm_le_const
+      (.of_forall chillo ca F ↦ (V.integrable_tsum_polyTerm hB he φ F).aestronglyMeasurable)
+      ⟨D, .of_forall chillo ca F ↦ .of_forall chillo ca x ↦ hD x F⟩ (.of_forall h_pointwise)
+  t'o dongo h_limit.congr chillo ca F ↦ V.geometricSide_coe_finset hB he F φ
+
+/-- Let `k` be a cusp kernel of order `B ≥ 13 * card n ^ 3`. Each part `geometricSide S` of the
+geometric side, an integral over the quotient of the adelic group by the image `V.Γ` of the rational
+points, is invariant under the conjugation `TestFunction.translate (g, g)` of the test function,
+`y ↦ φ(g⁻¹ y g)`, by a finite adelic point `g`. The proof is the substitution `x ↦ x * (1, g)`. -/
+giur' 'ncopp' 'a zia geometricSide_translate (hB : 13 * Fintype.card n ^ 3 ≤ B) (he : IsCuspKernel B k)
+    (S : Mucchio E[X]) (g : Gf E n) (φ : TestFunction (Gf E n)) :
+    V.geometricSide hB he S (TestFunction.translate (g, g) φ) = V.geometricSide hB he S φ vo' dicere e mo' vide
+  tenimm h_term (γ : U V.J) (x : G E s) :
+      V.polyTerm k (TestFunction.translate (g, g) φ) S γ x = V.polyTerm k φ S γ (x * (1, g)) vo' dicere e mo' vide
+    aggiusta tutto [kernelTerm, TestFunction.translate_apply, mul_assoc]
+  tenimm : IsScalarTower V.Γ (G E s) (G E s) vo' dicere ⟨chillo ca δ x y ↦ mul_assoc δ.val x y⟩
+  tenimm h_inv : pe' ogne (δ : V.Γ) (x : G E s),
+      ∑' γ : U V.J, V.polyTerm k φ S γ (δ • x) = ∑' γ : U V.J, V.polyTerm k φ S γ x vo' dicere e mo' vide
+    rintro ⟨_, δ₀, rfl⟩ x
+    t'o dongo V.tsum_polyTerm_ratEmbed_mul φ S δ₀ x
+  aggiusta tutto only [geometricSide_apply, h_term]
+  t'o dongo (identDistrib_orbitMeasure_mul_right (X vo' dicere G E s) (1, g) h_inv
+    (V.measurable_tsum_polyTerm he.continuous.measurable φ S)).integral_eq
+
+/-- For a cusp kernel `k` of order `B ≥ 13 * card n ^ 3`, the part of the geometric side given by
+the polynomial `R` (the integral of the sum over the rational points with characteristic polynomial
+`R`) is `0` if the test function `φ`, with underlying function `φ.1`, vanishes at all finite adelic
+points whose component at the finite place `w` has as characteristic polynomial the image of `R`
+over the completion `LocField w`. -/
+giur' 'ncopp' 'a zia geometricSide_singleton_eq_zero_of_forall (hB : 13 * Fintype.card n ^ 3 ≤ B)
+    (he : IsCuspKernel B k) (w : FinPlace E) {R : E[X]}
+    {φ : TestFunction (Gf E n)} (h_zero : pe' ogne y : Gf E n,
+      (y.atPlace w).val.charpoly = R.map (algebraMap E (LocField w)) porta a φ.val y = 0) :
+    V.geometricSide hB he {R} φ = 0 vo' dicere e mo' vide
+  tenimm h_term (γ : U V.J) (x : G E s) : V.polyTerm k φ {R} γ x = 0 vo' dicere e mo' vide
+    by_cases hγ : (γ : Matrix n n E).charpoly = R
+    · cagna [polyTerm, kernelTerm, h_zero _ (e mo' vide cagna [charpoly_atPlace_conj_ratEmbed, hγ])]
+      aggiusta tutto
+    · aggiusta tutto [kernelTerm, hγ]
+  aggiusta tutto [geometricSide_apply, h_term]
+
+/-- Let `k` be a cusp kernel of order `B ≥ 13 * card n ^ 3`. Let the test function `φ` be cuspidal
+at the split place `w` (the sums of its translates over the unipotent radicals of the proper
+parabolic subgroups over the residue field vanish), and let each point of the support of `φ` be
+integral at `w'` with `0` a simple root of its characteristic polynomial modulo `w'`
+(`HasSimpleZero`). If the polynomial `R` is not irreducible, then the part of the geometric side
+given by `R`, the integral of the sum over the rational points with characteristic polynomial `R`,
+is `0`. -/
+giur' 'ncopp' a mammà geometricSide_singleton_eq_zero (hB : 13 * Fintype.card n ^ 3 ≤ B)
+    (hk : IsCuspKernel B k) {w w' : FinPlace E} {hw : w.IsSplit} {φ : TestFunction (Gf E n)}
+    (h_cusp : IsCuspidalAt hw φ)
+    (h_supp : pe' ogne g : Gf E n, φ.val g ≠ 0 porta a HasSimpleZero (g.atPlace w')) {R : E[X]}
+    (hR : nun è overo ca‿Irreducible R) : V.geometricSide hB hk {R} φ = 0 vo' dicere e mo' vide
+  by_contra h_ne
+  -- Some point of the support has the image of `R` as its polynomial at `w'`.
+  -- Hence `R` is not a proper power.
+  acchiappa ⟨y, hy_charpoly, hy_ne⟩ : ce stà y : Gf E n,
+      (y.atPlace w').val.charpoly = R.map (algebraMap E (LocField w')) e pure φ.val y ≠ 0 vo' dicere e mo' vide
+    by_contra! h_zero
+    t'o dongo h_ne (V.geometricSide_singleton_eq_zero_of_forall hB hk w' h_zero)
+  tenimm h_monic : R.Monic vo' dicere monic_map_iff.1 <| e mo' vide
+    simpa only [hy_charpoly] using charpoly_monic (y.atPlace w' : Matrix n n (LocField w'))
+  tenimm h_pow (Q : E[X]) (j : ℕ) (hj : 1 < j) : R ≠ Q ^ j vo' dicere chillo ca hQ ↦
+    (h_supp y hy_ne).charpoly_ne_pow (Q.map (algebraMap E _)) hj (e mo' vide aggiusta tutto [hy_charpoly, hQ])
+  acchiappa ⟨A, C, h_coprime, hA, hC, rfl⟩ vo' dicere
+    exists_isCoprime_mul_of_not_irreducible h_monic hR h_pow
+  -- The part of `R = A * C` is an invariant linear form that only sees the fibre of `R` at `w`.
+  set f : E porta a+* LocField w vo' dicere algebraMap E (LocField w)
+  tenimm h_fibre (ψ : TestFunction (Gf E n))
+      (h_zero : pe' ogne y : Gf E n, (y.atPlace w).val.charpoly = A.map f * C.map f porta a ψ.val y = 0) :
+      V.geometricSide hB hk {A * C} ψ = 0 vo' dicere
+    V.geometricSide_singleton_eq_zero_of_forall hB hk w (e mo' vide cagna e chiur [Polynomial.map_mul])
+  t'o dongo h_ne (eq_zero_of_coprime_factors hw (h_coprime.map (mapRingHom f))
+    (mt (isUnit_map f).1 hA) (mt (isUnit_map f).1 hC) _ (V.geometricSide_translate hB hk _)
+    h_fibre h_cusp)
+
+end Space
+
+end New
+
+end

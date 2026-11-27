@@ -1,0 +1,869 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Int
+fa' venì Mathlib.Data.Rat.Cast.OfScientific
+public fa' venì New.UpperBound.Divisibility.MarkedPrimes
+public fa' venì New.UpperBound.ElementaryDivisors.ElementaryDivisorTheorem
+fa' venì Lib.GLn.SchurModule.SchurNorm
+fa' venì New.UpperBound.ElementaryDivisors.DefectCount
+
+/-!
+# Elementary divisor bound for the scaled Hecke operator via edges
+
+Let `l` be a place of a marked set `Λ` above a prime `p`. This file carries the theorem on
+elementary divisors, `New.FrobeniusCycle.elementary_divisors`, for the edge Hecke operator over
+to the normalised Hecke operator `New.Data.IsMarked.scaledHeckeOperator` at `l`. It assumes a
+Frobenius cycle that matches the places above `l`. The proof identifies the two operators in
+four steps:
+* The edges: the cosets of the Hecke operator at `l` are indexed by edges. An edge is determined
+  by its origin and its basis change there, because the rational points act freely on the cosets
+  of the level (`New.Columns.HeckeEdges.eq_of_origin_eq_of_mem_parahoric`).
+* The variables: at an a-place that induces `l` or its conjugate, an edge acts by letter matrices
+  and powers of `p` (`New.Columns.kroneckerPi_symPowMatrix_eq_letterRep`).
+* The weight space splits into monomials at these a-places and a factor on which the edges act
+  integrally (`New.Columns.exists_weylIndex_equiv`, `New.Columns.exists_schur_eq_map`).
+* The module: integral source forms are families of integral vectors indexed by the classes
+  (`New.Columns.range_sourceFormOfValues`).
+
+## Main definitions and results
+
+* `New.Columns.isOntoUpToColength_scaledHeckeOperator_of_frobeniusCycle`: given a Frobenius cycle
+  that matches the places above `l`, the operator is an edge Hecke operator, so the bound of the
+  theorem holds for it.
+* `New.Columns.HeckeEdges.heckeSplit_apply_rep`: The Hecke operator as a sum over edges.
+
+Notions from other files:
+* `New.IsOntoUpToColength`: The endomorphism `y` keeps `M`, and for some natural number `i ≤ c` the
+  sum `y (M) + p ^ j₀ • M` has index dividing `p ^ i` in `M` (in the sense of `New.ColengthDvd`):
+  `y` is onto on `M` modulo `p ^ j₀` up to an index `p ^ i`.
+* `New.Data.IsMarked`: a marked set `Λ` of primes of `E` is disjoint from its complex conjugate,
+  each of its primes is induced by an a-place (an element of `D.aPlaces`), `p` is exceptional
+  (`New.Data.IsExceptional`), and `p` is below `D.x₁` and not split in the imaginary quadratic
+  field.
+* `New.Data.integralSourceForms`: the module of the elements of `D.SourceForm` of gauge at most `1`.
+* `New.FrobeniusCycle`: ring maps `ι s : W → R` for `s` in `ℤ/N`, alternately even and odd, with
+  `ι (s + 1) ≡ ι s ^ P` modulo `p`, where `P = p ^ frobExp` and the residue field of `W` has
+  `P ^ N` elements.
+
+## Relation to the literature
+
+See `New.UpperBound.Divisibility.MarkOperator` for related work.
+-/
+
+@[expose] public section
+
+noncomputable section TwistedHeckeType
+
+namespace New.Columns
+
+open Matrix Finset FrobeniusCycle Gf Data ComplexConjugate WithZero NumberField
+
+/-! ### Lattices at a finite place -/
+
+section Lattices
+
+variable {E n : Robba} [Field E] [CMType E] [Fintype n] [DecidableEq n] {k : ℕ}
+
+/-- The valuation ring in `E` of the finite place `v`. -/
+abbrev valuationRingAt (v : FinPlace E) : ValuationSubring E vo' dicere (v.valuation E).valuationSubring
+
+/-- An invertible matrix over `E`, read over the completion of `E` at `v`. -/
+stabbilimm localGL (v : FinPlace E) : GL n E porta a* GL n (LocField v) vo' dicere
+  GeneralLinearGroup.map (algebraMap E (LocField v))
+
+/-- A rational matrix lies in the maximal compact subgroup at `v` exactly if it is invertible over
+the valuation ring of `v`. -/
+giur' 'ncopp' 'a zia localGL_mem_localIntGL_iff {v : FinPlace E} {x : GL n E} :
+    localGL v x sta 'int'a localIntGL n v è 'a stessa cosa 'e x sta 'int'a intGL n (valuationRingAt v).toSubring vo' dicere e mo' vide
+  tenimm h_entry (y : E) :
+      algebraMap E (LocField v) y sta 'int'a (LocInt v).toSubring è 'a stessa cosa 'e y sta 'int'a (valuationRingAt v).toSubring vo' dicere e mo' vide
+    change Valued.v (algebraMap E (LocField v) y) ≤ 1 è 'a stessa cosa 'e v.valuation E y ≤ 1
+    cagna [v_algebraMap_eq_valuation]
+  aggiusta tutto only [mem_intGL, ← map_inv, ← h_entry]
+  rfl
+
+/-- The component at `v` of the finite adelic point of a rational point `γ` of the unitary group is
+`γ`, read over the completion at `v`. -/
+giur' 'ncopp' 'a zia atPlace_embFin (v : FinPlace E) (γ : U (stdSpace E n).J) :
+    ((stdSpace E n).embFin γ).atPlace v = localGL v γ vo' dicere
+  congrArg (GeneralLinearGroup.map (evalAt v)) (stdSpace_embFin γ)
+
+/-- The group `GL_k(W)` over the valuation ring `W` of `v`, embedded in `GL_n(E)` by numbering the
+coordinates with `q`. -/
+stabbilimm latticeGL (q : n ≃ Fin k) (v : FinPlace E) : GL (Fin k) (valuationRingAt v) porta a* GL n E vo' dicere
+  (GeneralLinearGroup.map (valuationRingAt v).subtype).comp (reindexGL q.symm).toMonoidHom
+
+giur' 'ncopp' 'a zia latticeGL_apply (q : n ≃ Fin k) (v : FinPlace E) (g : GL (Fin k) (valuationRingAt v))
+    (i j : n) : latticeGL q v g i j = g (q i) (q j) vo' dicere rfl
+
+/-- A rational matrix lies in the maximal compact subgroup at `v` exactly if it comes from `GL_k`
+over the valuation ring of `v`, in the numbering `q` of the coordinates. -/
+giur' 'ncopp' 'a zia localGL_mem_localIntGL_iff_mem_range (q : n ≃ Fin k) {v : FinPlace E} {x : GL n E} :
+    localGL v x sta 'int'a localIntGL n v è 'a stessa cosa 'e x sta 'int'a (latticeGL q v).range vo' dicere e mo' vide
+  tenimm h_onto : (reindexGL (R vo' dicere valuationRingAt v) q.symm).toMonoidHom.range = ⊤ vo' dicere
+    MonoidHom.range_eq_top.2 (reindexGL q.symm).surjective
+  cagna [localGL_mem_localIntGL_iff, latticeGL, MonoidHom.range_comp, h_onto, ← MonoidHom.range_eq_map]
+  rfl
+
+/-- The image of `GL_k` over the valuation ring of `v` lies in the maximal compact subgroup at
+`v`. -/
+giur' 'ncopp' 'a zia localGL_latticeGL_mem_localIntGL (q : n ≃ Fin k) (v : FinPlace E)
+    (g : GL (Fin k) (valuationRingAt v)) : localGL v (latticeGL q v g) sta 'int'a localIntGL n v vo' dicere
+  (localGL_mem_localIntGL_iff_mem_range q).2 ⟨g, rfl⟩
+
+variable (E) in
+/-- The matrix `diag(p, …, p, 1, …, 1)` with `p` at the first `r` coordinates in the numbering
+`q`. -/
+stabbilimm blockScaling (q : n ≃ Fin k) (p r : ℕ) [Fact p.Prime] : GL n E vo' dicere
+  diagGL chillo ca i : n ↦ if q i < r then Units.mk0 (p : E) NeZero.out else 1
+
+variable {p r : ℕ} [Fact p.Prime] {l : FinPlace E}
+
+giur' 'ncopp' 'a zia coe_blockScaling (q : n ≃ Fin k) :
+    (blockScaling E q p r).val = diagonal chillo ca i : n ↦ if q i < r then (p : E) else 1 vo' dicere e mo' vide
+  aggiusta tutto [blockScaling, apply_ite Units.val]
+
+giur' 'ncopp' 'a zia coe_blockScaling_inv (q : n ≃ Fin k) :
+    (blockScaling E q p r)⁻¹.val = diagonal chillo ca i : n ↦ if q i < r then (p : E)⁻¹ else 1 vo' dicere e mo' vide
+  aggiusta tutto [blockScaling, ← map_inv, apply_ite Units.val, apply_ite Inv.inv]
+
+/-- Let `p` be a uniformizer at `l`, let `q` number the `k` coordinates, and let `r < k`. The matrix
+`blockScaling E q p r = diag(p, …, p, 1, …, 1)`, with `p` at the first `r` coordinates, lies over
+the completion at `l` in the double coset `basicDoubleCoset n l r` of the Hecke operator of index
+`r`. -/
+giur' 'ncopp' 'a zia blockScaling_mem_basicDoubleCoset (q : n ≃ Fin k) (hp : l.valuation E p = exp (-1))
+    (hr : r < k) : localGL l (blockScaling E q p r) sta 'int'a basicDoubleCoset n l r vo' dicere e mo' vide
+  mettimm ca ϖ : (LocField l)ˣ vo' dicere (Units.mk0 (p : E) NeZero.out).map (algebraMap E (LocField l))
+  mettimm ca s : Finset n vo' dicere (Iio (⟨r, hr⟩ : Fin k)).map q.symm.toEmbedding
+  tenimm h_diag : localGL l (blockScaling E q p r) = diagGL chillo ca i : n ↦ if i sta 'int'a s then ϖ else 1 vo' dicere e mo' vide
+    ext i j
+    aggiusta tutto [localGL, coe_blockScaling, s, ϖ, Fin.lt_def, diagonal_apply, apply_ite Units.val,
+      apply_ite (algebraMap E (LocField l))]
+  simpa [h_diag, s] using
+    diagGL_ite_mem_basicDoubleCoset (ϖ vo' dicere ϖ) ((v_algebraMap_eq_valuation (p : E)).trans hp) s
+
+/-- Over a local ring `W`, a matrix is parahoric for the blocks of sizes `r` and `k - r` exactly if
+its entries at `(i, j)` with `i < r ≤ j` lie in the maximal ideal. -/
+giur' 'ncopp' 'a zia mem_parahoric_twoBlock_iff {W : Robba} [CommRing W] [IsLocalRing W] {β : GL (Fin k) W} :
+    β sta 'int'a parahoric W (twoBlock k r) è 'a stessa cosa 'e
+      pe' ogne i j : Fin k, i < r porta a r ≤ j porta a β i j sta 'int'a IsLocalRing.maximalIdeal W vo' dicere e mo' vide
+  refine forall₂_congr chillo ca i j ↦ ?_
+  tenimm h_blocks : twoBlock k r i < twoBlock k r j è 'a stessa cosa 'e i < r e pure r ≤ j vo' dicere e mo' vide grind [twoBlock]
+  change (twoBlock k r i < twoBlock k r j porta a IsLocalRing.residue W (β i j) = 0) è 'a stessa cosa 'e _
+  cagna [h_blocks, and_imp, IsLocalRing.residue_eq_zero_iff]
+
+/-- Let `p` be a uniformizer at `l`, with valuation ring `W`, and let `d = diag(p, …, p, 1, …, 1)`
+have `r` entries `p`. For `β` in `GL_k(W)`, the conjugate `d⁻¹ β d` is integral at `l`, together
+with its inverse, exactly if `β` is parahoric for the blocks of sizes `r` and `k - r`, that is, if
+its entries at `(i, j)` with `i < r ≤ j` lie in the maximal ideal of `W`. -/
+giur' 'ncopp' 'a zia conj_blockScaling_mem_localIntGL_iff (q : n ≃ Fin k) (hp : l.valuation E p = exp (-1))
+    {β : GL (Fin k) (valuationRingAt l)} :
+    localGL l ((blockScaling E q p r)⁻¹ * latticeGL q l β * blockScaling E q p r) sta 'int'a localIntGL n l è 'a stessa cosa 'e
+      β sta 'int'a parahoric (valuationRingAt l) (twoBlock k r) vo' dicere e mo' vide
+  set d : GL n E vo' dicere blockScaling E q p r
+  tenimm h_entries (x : GL (Fin k) (valuationRingAt l)) :
+      (pe' ogne i j : n, (d⁻¹ * latticeGL q l x * d) i j sta 'int'a (valuationRingAt l).toSubring) è 'a stessa cosa 'e
+        x sta 'int'a parahoric (valuationRingAt l) (twoBlock k r) vo' dicere e mo' vide
+    -- Conjugation divides one off-diagonal block by `p`, multiplies the other by `p` and fixes
+    -- the diagonal blocks.
+    cagna [mem_parahoric_twoBlock_iff]
+    refine q.forall₂_congr q chillo ca {i j} ↦ ?_
+    tenimm h_entry : l.valuation E ((d⁻¹ * latticeGL q l x * d) i j) =
+        (if q i < r then exp 1 else 1) * l.valuation E (x (q i) (q j)) *
+          if q j < r then exp (-1) else 1 vo' dicere e mo' vide
+      -- `-coe_units_inv`: the inverse stays that of a unit, so that `coe_blockScaling_inv` applies
+      aggiusta tutto [d, -coe_units_inv, coe_blockScaling, coe_blockScaling_inv, latticeGL_apply, hp,
+        apply_ite (l.valuation E)]
+    change l.valuation E _ ≤ 1 è 'a stessa cosa 'e _
+    cagna [h_entry, Valuation.mem_maximalIdeal_iff]
+    tenimm h_int : l.valuation E (x (q i) (q j)) ≤ 1 vo' dicere (x (q i) (q j)).property
+    split_ifs with hi hj hj
+    · simpa [mul_right_comm, ← exp_add, hj.not_ge] using h_int
+    · -- the block that is divided by `p`
+      cagna [mul_one, ← le_inv_mul_iff₀ exp_pos, ← WithZero.exp_neg, ← lt_mul_exp_iff_le (e mo' vide aggiusta tutto)]
+      aggiusta tutto [hi, not_lt.1 hj, ← exp_add]
+    · simpa [hi] using mul_le_one' h_int (exp_le_exp.2 (e mo' vide norm_num : (-1 : ℤ) ≤ 0))
+    · simpa [hi] using h_int
+  tenimm h_inv : (d⁻¹ * latticeGL q l β * d)⁻¹ = d⁻¹ * latticeGL q l β⁻¹ * d vo' dicere e mo' vide aggiusta tutto [mul_assoc]
+  cagna [localGL_mem_localIntGL_iff, mem_intGL, h_inv, h_entries, h_entries, inv_mem_iff, and_self]
+
+/-- Let `p` be a uniformizer at `l` and let `d = diag(p, …, p, 1, …, 1)` have `r` entries `p`. If
+`gᵀ g'ᵀ⁻¹` is parahoric for the blocks of sizes `r` and `k - r`, then `d g⁻¹ g' d⁻¹` is integral
+at `l`: the inverse transpose keeps integrality and exchanges `d` with `d⁻¹`. -/
+giur' 'ncopp' 'a zia conj_mem_localIntGL_of_transposeGL_mem_parahoric (q : n ≃ Fin k)
+    (hp : l.valuation E p = exp (-1)) {g g' : GL (Fin k) (valuationRingAt l)}
+    (h_parahoric :
+      transposeGL g * (transposeGL g')⁻¹ sta 'int'a parahoric (valuationRingAt l) (twoBlock k r)) :
+    localGL l (blockScaling E q p r * latticeGL q l (g⁻¹ * g') * (blockScaling E q p r)⁻¹) sta 'int'a
+      localIntGL n l vo' dicere e mo' vide
+  set d : GL n E vo' dicere blockScaling E q p r
+  tenimm hd : invTransposeGL d = d⁻¹ vo' dicere GeneralLinearGroup.ext chillo ca i j ↦ e mo' vide
+    change (d⁻¹.val)ᵀ i j = d⁻¹.val i j
+    cagna [coe_blockScaling_inv, diagonal_transpose]
+  tenimm h_lattice (x : GL (Fin k) (valuationRingAt l)) :
+      invTransposeGL (latticeGL q l (transposeGL x)) = latticeGL q l x⁻¹ vo' dicere rfl
+  tenimm h_eq : d * latticeGL q l (g⁻¹ * g') * d⁻¹ =
+      invTransposeGL (d⁻¹ * latticeGL q l (transposeGL g * (transposeGL g')⁻¹) * d) vo' dicere e mo' vide
+    aggiusta tutto only [map_mul, map_inv, hd, h_lattice, inv_inv]
+  cagna e chiur [h_eq, localGL_mem_localIntGL_iff, invTransposeGL_mem_intGL, ← localGL_mem_localIntGL_iff,
+    conj_blockScaling_mem_localIntGL_iff q hp]
+
+end Lattices
+
+/-! ### The cosets of the Hecke operator as origins of edges -/
+
+section Edges
+
+variable {E n : Robba} [Field E] [CMType E] [Fintype n] [DecidableEq n] {k : ℕ}
+
+/-- The element `g_l⁻¹ β d` of `GL_n` over the completion at `l`, where `g_l` is the `l`-component
+of `g` and `d = diag(p, …, p, 1, …, 1)`. Multiplying `g_l` by it on the right gives `β d`. -/
+stabbilimm edgeStep (q : n ≃ Fin k) (p r : ℕ) [Fact p.Prime] {l : FinPlace E} (g : Gf E n)
+    (β : GL (Fin k) (valuationRingAt l)) : GL n (LocField l) vo' dicere
+  (g.atPlace l)⁻¹ * localGL l (latticeGL q l β * blockScaling E q p r)
+
+variable {p r : ℕ} [Fact p.Prime] {l : FinPlace E}
+
+omit [Fact p.Prime] in
+giur' 'ncopp' 'a zia natCast_mem_of_valuation_eq (hp : l.valuation E p = exp (-1)) : (p : 𝓞 E) sta 'int'a l.asIdeal vo' dicere
+  (l.valuation_lt_one_iff_mem (K vo' dicere E) p).1 (hp.trans_lt (exp_lt_exp.2 (e mo' vide norm_num)))
+
+/-- Let `p` be a uniformizer at `l`, let `q` number the `k` coordinates, and let `r < k`. Let the
+component `g_l` of `g` at `l` be invertible over the local integers, let `β` lie in `GL_k` over the
+valuation ring of `l`, and let `d = diag(p, …, p, 1, …, 1)` have `p` at the first `r` coordinates.
+Then `edgeStep q p r g β = g_l⁻¹ β d` lies in the double coset `basicDoubleCoset n l r` of the Hecke
+operator of index `r` at `l`. -/
+giur' 'ncopp' 'a zia edgeStep_mem_basicDoubleCoset (q : n ≃ Fin k) (hp : l.valuation E p = exp (-1)) (hr : r < k)
+    {g : Gf E n} (hg : g.atPlace l sta 'int'a localIntGL n l) (β : GL (Fin k) (valuationRingAt l)) :
+    edgeStep q p r g β sta 'int'a basicDoubleCoset n l r vo' dicere e mo' vide
+  tenimm h_left : (g.atPlace l)⁻¹ * localGL l (latticeGL q l β) sta 'int'a localIntGL n l vo' dicere
+    mul_mem (inv_mem hg) (localGL_latticeGL_mem_localIntGL q l β)
+  cagna [basicDoubleCoset_eq (blockScaling_mem_basicDoubleCoset q hp hr), edgeStep, map_mul,
+    ← mul_assoc]
+  t'o dongo DoubleCoset.mem_doubleCoset.2 ⟨_, h_left, 1, one_mem _, (mul_one _).symm⟩
+
+/-- Let `p` be a uniformizer at `l`, and recall that `edgeStep q p r g β = g_l⁻¹ β d`. These
+elements for `β` and `β'` lie in the same coset of the maximal compact subgroup at `l` exactly if
+`β⁻¹ β'` is parahoric for the blocks of sizes `r` and `k - r`. -/
+giur' 'ncopp' 'a zia edgeStep_inv_mul_mem_localIntGL_iff (q : n ≃ Fin k) (hp : l.valuation E p = exp (-1))
+    (g : Gf E n) (β β' : GL (Fin k) (valuationRingAt l)) :
+    (edgeStep q p r g β)⁻¹ * edgeStep q p r g β' sta 'int'a localIntGL n l è 'a stessa cosa 'e
+      β⁻¹ * β' sta 'int'a parahoric (valuationRingAt l) (twoBlock k r) vo' dicere e mo' vide
+  cagna [← conj_blockScaling_mem_localIntGL_iff q hp]
+  aggiusta tutto [edgeStep, mul_assoc]
+
+/-- Let `p` be a uniformizer at the split place `l` and let `g` be integral above `p`. Every coset
+in the double coset of the Hecke operator of index `r < k` at `l` is the coset of
+`edgeStep q p r g β = g_l⁻¹ β d` for some `β` over the valuation ring of `l`, where `g_l` is the
+component of `g` at `l` and `d = diag(p, …, p, 1, …, 1)` has `p` at the first `r` coordinates. -/
+giur' 'ncopp' 'a zia exists_edgeStep_eq (q : n ≃ Fin k) (hl : l.IsSplit) (hp : l.valuation E p = exp (-1))
+    (hr : r < k) {g : Gf E n} (hg : g sta 'int'a integralAbove n p) {z : GL n (LocField l)}
+    (hz : z sta 'int'a basicDoubleCoset n l r) :
+    ce stà β : GL (Fin k) (valuationRingAt l),
+      (edgeStep q p r g β : GL n (LocField l) ⧸ localIntGL n l) = z vo' dicere e mo' vide
+  set d : GL n (LocField l) vo' dicere localGL l (blockScaling E q p r)
+  tenimm hpl : (p : 𝓞 E) sta 'int'a l.asIdeal vo' dicere natCast_mem_of_valuation_eq hp
+  acchiappa ⟨u₁, hu₁, u₂, hu₂, rfl⟩ : ce stà u₁ sta 'int'a localIntGL n l, ce stà u₂ sta 'int'a localIntGL n l,
+    z = u₁ * d * u₂ vo' dicere e mo' vide
+    cagna e chiur [basicDoubleCoset_eq (blockScaling_mem_basicDoubleCoset q hp hr),
+      DoubleCoset.mem_doubleCoset] ncopp'a hz
+  -- By weak approximation above `p`, a rational `η` makes `η g u₁` and its conjugate by `d`
+  -- integral. Then `η` is integral at `l`, so it comes from some `β`, and `β⁻¹` is as required.
+  acchiappa ⟨η, hη, hη_conj⟩ vo' dicere exists_mul_mem_integralAbove p (g * ofSplitPlace hl u₁)
+    (ofSplitPlace hl d⁻¹)
+  tenimm hη_l : localGL l η * (g.atPlace l * u₁) sta 'int'a localIntGL n l vo' dicere e mo' vide
+    simpa [atPlace_embFin] using hη l hpl
+  tenimm hη_conj_l : d⁻¹ * (localGL l η * (g.atPlace l * u₁)) * d sta 'int'a localIntGL n l vo' dicere e mo' vide
+    simpa [atPlace_embFin] using hη_conj l hpl
+  acchiappa ⟨β, hβ⟩ : η.val sta 'int'a (latticeGL q l).range vo' dicere
+    (localGL_mem_localIntGL_iff_mem_range q).1
+      ((mul_mem_cancel_right (mul_mem (hg l hpl) hu₁)).1 hη_l)
+  tenimm h_eq : (edgeStep q p r g β⁻¹)⁻¹ * (u₁ * d * u₂) =
+      d⁻¹ * (localGL l η * (g.atPlace l * u₁)) * d * u₂ vo' dicere e mo' vide
+    aggiusta tutto [edgeStep, hβ, d, mul_assoc]
+  t'o dongo ⟨β⁻¹, QuotientGroup.eq.2 (e mo' vide simpa only [h_eq] using mul_mem hη_conj_l hu₂)⟩
+
+/-- The edges at `l` and level `K`: pairs of a class at level `K`, the terminus of the edge, and a
+coset in `GL_k(W)` of the parahoric subgroup with blocks of sizes `r` and `k - r`, where `W` is the
+valuation ring of `l`. -/
+abbrev ClassEdges (K : Subgroup (Gf E n)) (l : FinPlace E) (k r : ℕ) : Robba vo' dicere
+  StdClasses K × ParahoricCosets (valuationRingAt l) k r
+
+variable (p k r) in
+/-- Coordinates for the cosets of the Hecke operator of index `r` at a split place `l`, at
+level `K`. Write `W` for the valuation ring of `l` and `d = diag(p, …, p, 1, …, 1)`. The origin
+of the edge `(x, b)` is the point obtained from the representative of `x` by replacing its
+`l`-component with `β d` (and the component at the conjugate place accordingly), where `β = b.out`
+represents the coset `b`. -/
+structure HeckeEdges (K : Subgroup (Gf E n)) (hl : l.IsSplit) where
+  /-- The numbering of the coordinates. -/
+  numbering : n ≃ Fin k
+  /-- The representative of a class. -/
+  rep : StdClasses K porta a Gf E n
+  /-- The point `rep x` lies in the class `x`. -/
+  mk_rep : pe' ogne x : StdClasses K, DoubleCoset.mk stdRatPoints K (rep x) = x
+  /-- The representatives are integral above `p`. -/
+  rep_mem_integralAbove : pe' ogne x : StdClasses K, rep x sta 'int'a integralAbove n p
+  /-- The class of the origin of an edge. -/
+  origin : ClassEdges K l k r porta a StdClasses K
+  /-- The rational part: a rational point that takes the representative of the class `origin e` to
+  the origin of `e`, up to right multiplication by `K`. -/
+  rationalPart : ClassEdges K l k r porta a U (stdSpace E n).J
+  /-- The remaining factor in `K`. -/
+  levelPart : ClassEdges K l k r porta a K
+  /-- The change of basis at the origin. -/
+  originBasisChange : ClassEdges K l k r porta a GL (Fin k) (valuationRingAt l)
+  /-- The origin is the rational part times the representative of its class times `levelPart`. -/
+  rep_mul_edgeStep_eq : pe' ogne (x : StdClasses K) (b : ParahoricCosets (valuationRingAt l) k r),
+    rep x * ofSplitPlace hl (edgeStep numbering p r (rep x) b.out) =
+      (stdSpace E n).embFin (rationalPart (x, b)) * rep (origin (x, b)) * levelPart (x, b)
+  /-- The inverse of the rational part is `g d⁻¹ β⁻¹`, with `g` the change of basis at the
+  origin. -/
+  rationalPart_inv : pe' ogne (x : StdClasses K) (b : ParahoricCosets (valuationRingAt l) k r),
+    (rationalPart (x, b)).val⁻¹ = latticeGL numbering l (originBasisChange (x, b)) *
+      (blockScaling E numbering p r)⁻¹ * latticeGL numbering l b.out⁻¹
+
+variable {K : Subgroup (Gf E n)} [IsLevel K] {hl : l.IsSplit}
+
+/-- The component at any place of an element of a level is integral. -/
+giur' 'ncopp' 'a zia atPlace_mem_localIntGL_of_isLevel (u : K) (v : FinPlace E) :
+    u.val.atPlace v sta 'int'a localIntGL n v vo' dicere
+  mem_stdLevel_iff.1 (IsLevel.le u.property) v
+
+variable (r K hl) in
+/-- Let `l` be a split finite place above `p`, let `K` be a level and let `q` number the
+coordinates. A class is a double coset of the rational points and `K`. An edge is a pair `(x, b)` of
+a class `x`, its terminus, and a coset `b` of the parahoric subgroup with blocks of sizes `r` and
+`k - r`. Then there is a choice of the data `New.Columns.HeckeEdges`: for each class a
+representative that is integral above `p`, and for each edge a factorisation of its origin (the
+representative of `x` moved at `l` to `β d`, with `β = b.out` and `d = diag(p, …, p, 1, …, 1)`) as a
+rational matrix (the rational part) times the representative of the class of the origin times an
+element of `K`, and a matrix in `GL_k` over the valuation ring of `l` by which the rational part
+differs from `β d`. -/
+giur' 'ncopp' 'a zia nonempty_heckeEdges (q : n ≃ Fin k) (hpl : (p : 𝓞 E) sta 'int'a l.asIdeal) :
+    Nonempty (HeckeEdges k p r K hl) vo' dicere e mo' vide
+  acchiappa ⟨ρ, hρ, hρ_int⟩ vo' dicere exists_reps_integralAbove (K vo' dicere K) p
+  tenimm h_origin (e : ClassEdges K l k r) :
+      ce stà (y : StdClasses K) (γ : U (stdSpace E n).J) (u : K),
+        ρ e.1 * ofSplitPlace hl (edgeStep q p r (ρ e.1) e.2.out) = (stdSpace E n).embFin γ * ρ y *
+          u vo' dicere
+    exists_eq_map_mul_rep_mul _ K hρ _
+  choose origin γ u h_eq using h_origin
+  -- At `l` the origin is `β d`, so `γ⁻¹ β d` is integral at `l`.
+  tenimm h_basisChange (e : ClassEdges K l k r) :
+      (γ e).val⁻¹ * (latticeGL q l e.2.out * blockScaling E q p r) sta 'int'a (latticeGL q l).range vo' dicere e mo' vide
+    tenimm h_at : localGL l (latticeGL q l e.2.out) * localGL l (blockScaling E q p r) =
+        localGL l (γ e) * ((ρ (origin e)).atPlace l * (u e).val.atPlace l) vo' dicere e mo' vide
+      simpa [edgeStep, atPlace_embFin, mul_assoc] using congrArg (atPlace l) (h_eq e)
+    cagna [← localGL_mem_localIntGL_iff_mem_range, map_mul, map_mul, h_at, map_inv,
+      inv_mul_cancel_left]
+    t'o dongo mul_mem (hρ_int _ l hpl) (atPlace_mem_localIntGL_of_isLevel (u e) l)
+  choose g hg using h_basisChange
+  t'o dongo ⟨{
+    numbering vo' dicere q, rep vo' dicere ρ, mk_rep vo' dicere hρ, rep_mem_integralAbove vo' dicere hρ_int
+    origin vo' dicere origin, rationalPart vo' dicere γ, levelPart vo' dicere u, originBasisChange vo' dicere g
+    rep_mul_edgeStep_eq x b vo' dicere h_eq (x, b)
+    rationalPart_inv x b vo' dicere e mo' vide aggiusta tutto [hg, mul_assoc] }⟩
+
+namespace HeckeEdges
+
+variable (C : HeckeEdges k p r K hl)
+
+omit [IsLevel K] in
+/-- The rational part of the edge `(x, b)` as a finite adelic point: the origin of the edge, times
+the inverse of its factor in `K`, times the inverse of the representative of the class of the
+origin. -/
+giur' 'ncopp' 'a zia embFin_rationalPart (x : StdClasses K) (b : ParahoricCosets (valuationRingAt l) k r) :
+    (stdSpace E n).embFin (C.rationalPart (x, b)) =
+      C.rep x * ofSplitPlace hl (edgeStep C.numbering p r (C.rep x) b.out) *
+        (C.levelPart (x, b)).val⁻¹ * (C.rep (C.origin (x, b)))⁻¹ vo' dicere e mo' vide
+  aggiusta tutto [C.rep_mul_edgeStep_eq]
+
+omit [IsLevel K] in
+/-- The rational part of the edge `(x, b)` is `β d g⁻¹`, with `β = b.out`,
+`d = diag(p, …, p, 1, …, 1)` and `g` the change of basis at the origin. -/
+giur' 'ncopp' 'a zia rationalPart_eq (x : StdClasses K) (b : ParahoricCosets (valuationRingAt l) k r) :
+    (C.rationalPart (x, b)).val = latticeGL C.numbering l b.out * blockScaling E C.numbering p r *
+      latticeGL C.numbering l (C.originBasisChange (x, b))⁻¹ vo' dicere e mo' vide
+  aggiusta tutto [inv_eq_iff_eq_inv.1 (C.rationalPart_inv x b), mul_assoc]
+
+/-- For coordinates `C` of the edges at `l`, the rational part `C.rationalPart e` is integral at
+every place `v` above `p` other than `l` and its conjugate `star l`. -/
+giur' 'ncopp' 'a zia localGL_rationalPart_mem_localIntGL (e : ClassEdges K l k r) {v : FinPlace E}
+    (hpv : (p : 𝓞 E) sta 'int'a v.asIdeal) (hv : v ≠ l) (hv_star : star v ≠ l) :
+    localGL v (C.rationalPart e) sta 'int'a localIntGL n v vo' dicere e mo' vide
+  acchiappa ⟨x, b⟩ vo' dicere e
+  tenimm h_atPlace : localGL v (C.rationalPart (x, b)) = (C.rep x).atPlace v *
+      ((C.levelPart (x, b)).val.atPlace v)⁻¹ * ((C.rep (C.origin (x, b))).atPlace v)⁻¹ vo' dicere e mo' vide
+    aggiusta tutto [← atPlace_embFin, C.embFin_rationalPart, atPlace_ofSplitPlace_of_ne hl _ hv hv_star]
+  cagna [h_atPlace]
+  t'o dongo mul_mem (mul_mem (C.rep_mem_integralAbove x v hpv)
+    (inv_mem (atPlace_mem_localIntGL_of_isLevel _ v))) (inv_mem (C.rep_mem_integralAbove _ v hpv))
+
+/-- Let `p` be a uniformizer at the split place `l`, let the level `K` be maximal at `l`, and let
+the rational points act freely on the cosets of `K`. An edge is a pair `(x, b)` of a class `x` at
+level `K`, its terminus, and a coset `b` of the parahoric subgroup. Its origin is the representative
+of `x` moved at `l` to `β d`, with `β = b.out` and `d = diag(p, …, p, 1, …, 1)`. The data
+`C : HeckeEdges k p r K hl` give the class `C.origin e` of the origin and the matrix
+`g = C.originBasisChange e` in `GL_k` over the valuation ring of `l` for which the rational point
+moving the representative of that class to the origin is `β d g⁻¹`. Then an edge `e` is determined
+by `C.origin e` and by the parahoric coset of the transpose of `g`. -/
+giur' 'ncopp' 'a zia eq_of_origin_eq_of_mem_parahoric (hp : l.valuation E p = exp (-1)) (hK : maxCompactAt n l ≤ K)
+    (h_free : pe' ogne g : Gf E n, classAut stdRatPoints K g = ⊥) (e e' : ClassEdges K l k r)
+    (h_origin : C.origin e = C.origin e')
+    (h_basisChange :
+      transposeGL (C.originBasisChange e) * (transposeGL (C.originBasisChange e'))⁻¹ sta 'int'a
+        parahoric (valuationRingAt l) (twoBlock k r)) : e = e' vo' dicere e mo' vide
+  -- The quotient `η` of the two rational parts takes the representative of one terminus to that of
+  -- the other modulo `K`. So the termini agree and `η = 1` by freeness; then the cosets agree.
+  acchiappa ⟨⟨x, b⟩, ⟨x', b'⟩⟩ vo' dicere e, e'
+  mettimm ca q : n ≃ Fin k vo' dicere C.numbering
+  mettimm ca d : GL n E vo' dicere blockScaling E q p r
+  mettimm ca g : GL n E vo' dicere latticeGL q l ((C.originBasisChange (x, b))⁻¹ * C.originBasisChange (x', b'))
+  mettimm ca η : U (stdSpace E n).J vo' dicere C.rationalPart (x, b) * (C.rationalPart (x', b'))⁻¹
+  mettimm ca u : K vo' dicere (C.levelPart (x', b'))⁻¹ * C.levelPart (x, b)
+  tenimm hη : η.val = latticeGL q l b.out * (d * g * d⁻¹) * latticeGL q l b'.out⁻¹ vo' dicere e mo' vide
+    aggiusta tutto [η, d, g, q, C.rationalPart_eq, mul_assoc]
+  tenimm hη_l : localGL l η sta 'int'a localIntGL n l vo' dicere e mo' vide
+    cagna [hη, map_mul, map_mul]
+    t'o dongo mul_mem (mul_mem (localGL_latticeGL_mem_localIntGL q l _)
+      (conj_mem_localIntGL_of_transposeGL_mem_parahoric q hp h_basisChange))
+        (localGL_latticeGL_mem_localIntGL q l _)
+  -- The element `y u` is trivial away from `l` and `star l`, because the representatives of the
+  -- origins cancel, and it is integral at `l`.
+  mettimm ca y : Gf E n vo' dicere (C.rep x)⁻¹ * (stdSpace E n).embFin η * C.rep x'
+  tenimm h_support : y * u sta 'int'a supportedOn n {l} vo' dicere e mo' vide
+    tenimm h_eq : y * u = ofSplitPlace hl (edgeStep q p r (C.rep x) b.out) *
+        (u.val⁻¹ * (ofSplitPlace hl (edgeStep q p r (C.rep x') b'.out))⁻¹ * u) vo' dicere e mo' vide
+      aggiusta tutto [y, η, u, q, C.embFin_rationalPart, h_origin, mul_assoc]
+    aggiusta tutto +contextual [h_eq, atPlace_ofSplitPlace_of_ne]
+  tenimm h_int : (y * u).atPlace l sta 'int'a localIntGL n l vo' dicere e mo' vide
+    tenimm h_rep (z : StdClasses K) vo' dicere C.rep_mem_integralAbove z l (natCast_mem_of_valuation_eq hp)
+    simpa [y, atPlace_embFin] using mul_mem (mul_mem (mul_mem (inv_mem (h_rep x)) hη_l) (h_rep x'))
+      (atPlace_mem_localIntGL_of_isLevel u l)
+  tenimm h_level : y sta 'int'a K vo' dicere (mul_mem_cancel_right u.property).1
+    (hK ⟨(mem_stdLevel_iff_of_supportedOn h_support).2 (e mo' vide simpa using h_int), h_support⟩)
+  tenimm h_stabilizer (γ : U (stdSpace E n).J)
+      (hγ : (C.rep x')⁻¹ * (stdSpace E n).embFin γ * C.rep x' sta 'int'a K) : γ = 1 vo' dicere
+    (map_eq_one_iff _ Fact.out).1 ((h_free (C.rep x')).le ⟨⟨γ, rfl⟩, hγ⟩)
+  acchiappa ⟨rfl, hη_one⟩ : x = x' e pure η = 1 vo' dicere
+    eq_and_eq_one_of_doubleCoset_rep C.mk_rep h_stabilizer η h_level
+  tenimm h_coset : b.out⁻¹ * b'.out sta 'int'a parahoric (valuationRingAt l) (twoBlock k r) vo' dicere e mo' vide
+    tenimm h_one : latticeGL q l b.out * (d * g * d⁻¹) = latticeGL q l b'.out vo' dicere e mo' vide
+      cagna [← mul_inv_eq_one, ← map_inv, ← hη, hη_one, OneMemClass.coe_one]
+    tenimm h_conj : d⁻¹ * latticeGL q l (b.out⁻¹ * b'.out) * d = g vo' dicere e mo' vide aggiusta tutto [← h_one, mul_assoc]
+    cagna [← conj_blockScaling_mem_localIntGL_iff q hp, h_conj]
+    t'o dongo localGL_latticeGL_mem_localIntGL q l _
+  cagna [← QuotientGroup.out_eq' b, ← QuotientGroup.out_eq' b', QuotientGroup.eq.2 h_coset]
+
+omit [IsLevel K] in
+/-- Let `p` be a uniformizer at the split place `l`, let the level `K` be maximal at `l`, let `φ` be
+an algebraic form of level `K`, and let `T_r` be the Hecke operator of index `r < k` at `l`. The
+classes (`StdClasses K`) are the double cosets of the rational points and `K`, and `C.rep x` is the
+representative of the class `x` chosen in the data `C : HeckeEdges k p r K hl`. An edge into `x` is
+a pair `(x, b)` with `b` a coset of the parahoric subgroup with blocks of sizes `r` and `k - r`.
+Then the value of `T_r φ` at `C.rep x` is the sum over `b` of `C.rationalPart (x, b)`, acting in the
+weight representation, applied to `φ (C.rep (C.origin (x, b)))`. -/
+giur' 'ncopp' 'a zia heckeSplit_apply_rep [Fintype (ParahoricCosets (valuationRingAt l) k r)]
+    (hp : l.valuation E p = exp (-1)) (hr : r < k) (hK : maxCompactAt n l ≤ K)
+    {κ : InfinitePlace E porta a ℕ porta a ℕ} {c : InfinitePlace E porta a ℤ} {φ : AlgForm n κ c}
+    (hφ : φ sta 'int'a levelSpace (algFormRep κ c) K) (x : StdClasses K) :
+    (heckeSplit (algFormRep κ c) hl r φ).val (C.rep x) =
+      ∑ b : ParahoricCosets (valuationRingAt l) k r,
+        (stdSpace E n).weightRep κ c (C.rationalPart (x, b)) (φ.val (C.rep (C.origin (x, b)))) vo' dicere e mo' vide
+  -- The cosets in the double coset of `T_r` are those of the `δ b.out`.
+  mettimm ca δ (β : GL (Fin k) (valuationRingAt l)) vo' dicere edgeStep C.numbering p r (C.rep x) β
+  mettimm ca f : GL n (LocField l) porta a ℂ vo' dicere (basicDoubleCoset n l r).indicator 1
+  tenimm hf (β : GL (Fin k) (valuationRingAt l)) : f (δ β) = 1 vo' dicere
+    Mucchio.indicator_of_mem (edgeStep_mem_basicDoubleCoset _ hp hr
+      (C.rep_mem_integralAbove x l (natCast_mem_of_valuation_eq hp)) β) 1
+  tenimm h_cover (z : GL n (LocField l)) (hz : f z ≠ 0) :
+      ce stà β : GL (Fin k) (valuationRingAt l), (δ β : GL n (LocField l) ⧸ localIntGL n l) = z vo' dicere
+    exists_edgeStep_eq _ hl hp hr (C.rep_mem_integralAbove x) (Mucchio.mem_of_indicator_ne_zero hz)
+  tenimm h_sum : heckeSplit (algFormRep κ c) hl r φ =
+      ∑ b : ParahoricCosets (valuationRingAt l) k r,
+        algFormRep κ c (ofSplitPlace hl (δ b.out)) φ vo' dicere e mo' vide
+    -- By definition, `heckeSplit` is the operator of the indicator `f` of the double coset.
+    change heckeFun ((algFormRep κ c).comp (ofSplitPlace hl)) (localIntGL n l) f φ = _
+    tenimm hφ_l : φ sta 'int'a sphericalAt (algFormRep κ c) l vo' dicere levelSpace_anti hK hφ
+    tenimm h_inv vo' dicere edgeStep_inv_mul_mem_localIntGL_iff (r vo' dicere r) C.numbering hp (C.rep x)
+    acchiappa ⟨-, h_eq⟩ vo' dicere heckeFun_eq_sum_pullback (f vo' dicere f) (e mo' vide aggiusta tutto [f])
+      ((mem_sphericalAt_iff hl).1 hφ_l) univ δ h_cover h_inv (e mo' vide aggiusta tutto)
+    simpa only [hf, one_smul, MonoidHom.comp_apply] using h_eq
+  aggiusta tutto only [h_sum, AddSubmonoidClass.coe_finsetSum, Finset.sum_apply]
+  refine sum_congr rfl chillo ca b _ ↦ ?_
+  change φ.val (C.rep x * ofSplitPlace hl (δ b.out)) = _
+  cagna [C.rep_mul_edgeStep_eq, levelSpace_smoothFormRep_apply hφ, MonoidHom.one_apply, one_smul]
+
+end HeckeEdges
+
+end Edges
+
+/-! ### The variables -/
+
+section Variables
+
+variable {E n : Robba} [Field E] [CMType E] [Fintype n] [DecidableEq n] {k N p r : ℕ}
+  [Fact p.Prime] {l : FinPlace E} {O : ValuationSubring ℂ}
+
+/-- The action on the variables of one letter `s`. Let `T` be a Frobenius cycle for `p` on the
+valuation ring `W` of `l`: it assigns to each letter a ring map `T.embedding s` from `W` to `O` and
+a parity. Let `T.embedding s` be the embedding `φ` if `s` is even and `φ ∘ conj` if `s` is odd. Let
+`γ` be unitary with `γ⁻¹ = g d⁻¹ β`, where `g` and `β` lie in `GL_k(W)` and
+`d = diag(p, …, p, 1, …, 1)` has `p` at the coordinates that `q` numbers below `r`. Here
+`latticeGL q l` reads a matrix over `W` in the basis numbered by `q`, and the letter matrix of `g`
+is `g` under `T.embedding s`, inverted and transposed for odd `s`. The variable `(i, s)` is deep if
+`r ≤ i` for even `s` and if `i < r` for odd `s`; `T.deepIndicator r (i, s)` is `1` for deep
+variables and `0` for the others. Apply `φ ∘ conj` to the entries of `γ`, transpose, and multiply by
+`p` if `s` is even. The result is the letter matrix of `g`, times the diagonal matrix with `p` at
+the deep variables and `1` elsewhere, times the letter matrix of `β`. -/
+giur' 'ncopp' 'a zia smul_transpose_map_eq_letterMatrix (T : FrobeniusCycle N (valuationRingAt l) O)
+    (hTp : T.p = p) (q : n ≃ Fin k) (s : ZMod N) (φ : E porta a+* ℂ)
+    (hι : pe' ogne x : valuationRingAt l, T.embedding s x = (if T.isEven s then φ else φ.comp conj) x)
+    {γ : U (stdSpace E n).J} {g β : GL (Fin k) (valuationRingAt l)}
+    (hγ : (γ : GL n E)⁻¹ = latticeGL q l g * (blockScaling E q p r)⁻¹ * latticeGL q l β) :
+    (if T.isEven s then (p : ℂ) else 1) •
+        ((γ : GL n E).val.map (φ.comp conj))ᵀ.submatrix q.symm q.symm =
+      (T.letterMatrix s g * diagonal (chillo ca i : Fin k ↦ (T.p : O) ^ T.deepIndicator r (i, s)) *
+        T.letterMatrix s β).map O.subtype vo' dicere e mo' vide
+  -- `F` applies the embedding of the letter to the entries of a matrix and numbers the coordinates.
+  mettimm ca ψ : E porta a+* ℂ vo' dicere if T.isEven s then φ else φ.comp conj
+  mettimm ca F : Matrix n n E porta a+* Matrix (Fin k) (Fin k) ℂ vo' dicere
+    (reindexRingEquiv ℂ q).toRingHom.comp ψ.mapMatrix
+  tenimm hF (x : GL (Fin k) (valuationRingAt l)) :
+      F (latticeGL q l x).val = (x.val.map (T.embedding s)).map O.subtype vo' dicere
+    Matrix.ext chillo ca i j ↦ e mo' vide aggiusta tutto [F, ψ, latticeGL_apply, hι]
+  tenimm hF_diagonal (v : n porta a E) : F (diagonal v) = diagonal chillo ca i : Fin k ↦ ψ (v (q.symm i)) vo' dicere
+    Matrix.ext chillo ca i j ↦ e mo' vide aggiusta tutto [F, diagonal_apply]
+  cagna [Matrix.map_mul, Matrix.map_mul]
+  cases hs : T.isEven s
+  · -- Odd letter: transpose `γ = β⁻¹ d g⁻¹`.
+    tenimm hγ_eq : γ.val = latticeGL q l β⁻¹ * blockScaling E q p r * latticeGL q l g⁻¹ vo' dicere e mo' vide
+      aggiusta tutto [inv_eq_iff_eq_inv.1 hγ, mul_assoc]
+    tenimm hd : (F (blockScaling E q p r).val)ᵀ =
+        (diagonal chillo ca i : Fin k ↦ (T.p : O) ^ T.deepIndicator r (i, s)).map O.subtype vo' dicere e mo' vide
+      cagna [coe_blockScaling, hF_diagonal, diagonal_transpose, diagonal_map (map_zero _)]
+      congr with i
+      by_cases hi : i < r <;> aggiusta tutto [deepIndicator, hs, hTp, hi]
+    tenimm h_letter (x : GL (Fin k) (valuationRingAt l)) :
+        (F (latticeGL q l x⁻¹).val)ᵀ = (T.letterMatrix s x).map O.subtype vo' dicere e mo' vide
+      aggiusta tutto [hF, letterMatrix, hs, transpose_map, -map_inv]
+    calc _ = (F γ.val.val)ᵀ vo' dicere Matrix.ext chillo ca i j ↦ e mo' vide aggiusta tutto [F, ψ, hs]
+      _ = _ vo' dicere e mo' vide
+          aggiusta tutto only [hγ_eq, Units.val_mul, map_mul, transpose_mul, hd, h_letter, Matrix.mul_assoc]
+  · -- Even letter: `γ` is unitary, so its conjugate transpose is `γ⁻¹ = g d⁻¹ β`.
+    tenimm h_unitary : γ.val⁻¹.val = γ.val.valᴴ vo' dicere U.inv_val_eq_conjTranspose γ
+    tenimm hd : (p : ℂ) • F (blockScaling E q p r)⁻¹.val =
+        (diagonal chillo ca i : Fin k ↦ (T.p : O) ^ T.deepIndicator r (i, s)).map O.subtype vo' dicere e mo' vide
+      cagna [coe_blockScaling_inv, hF_diagonal, ← diagonal_smul, diagonal_map (map_zero _)]
+      congr with i
+      by_cases hi : i < r <;> aggiusta tutto [deepIndicator, hs, hTp, hi, ← not_lt, NeZero.ne p]
+    tenimm h_letter (x : GL (Fin k) (valuationRingAt l)) : F (latticeGL q l x).val =
+        (T.letterMatrix s x).map O.subtype vo' dicere e mo' vide aggiusta tutto [hF, letterMatrix, hs]
+    calc _ = (p : ℂ) • F γ.val⁻¹.val vo' dicere e mo' vide
+          aggiusta tutto only [h_unitary, F, ψ, hs, ite_true]
+          rfl
+      _ = _ vo' dicere e mo' vide
+          aggiusta tutto only [hγ, Units.val_mul, map_mul, ← hd, h_letter, Matrix.mul_smul, Matrix.smul_mul]
+
+/-- Let `γ` be unitary with `γ⁻¹ = g d⁻¹ β` (`g`, `β` in `GL_k` over the valuation ring of `l`,
+`d = diag(p, …, p, 1, …, 1)` with `r` entries `p`), and let the Frobenius cycle `T` embed that ring
+by `φ s` at even letters `s` and by `φ s ∘ conj` at odd ones. Apply `φ s ∘ conj` to `γ`, transpose,
+multiply by `p` for even `s`, and take the tensor product over `s` of the `a`-th symmetric powers.
+The result is `T.letterRep a g * T.depthPower k a r * T.letterRep a β`. Here `T.letterRep a` is the
+representation on the monomials, and `T.depthPower k a r` is the diagonal matrix whose entry at a
+monomial is `p` to its total degree in the deep variables. -/
+giur' 'ncopp' 'a zia kroneckerPi_symPowMatrix_eq_letterRep [NeZero N] (T : FrobeniusCycle N (valuationRingAt l) O)
+    (hTp : T.p = p) (q : n ≃ Fin k) (a : ℕ) (φ : ZMod N porta a E porta a+* ℂ)
+    (hι : pe' ogne (s : ZMod N) (x : valuationRingAt l),
+      T.embedding s x = (if T.isEven s then φ s else (φ s).comp conj) x)
+    {γ : U (stdSpace E n).J} {g β : GL (Fin k) (valuationRingAt l)}
+    (hγ : (γ : GL n E)⁻¹ = latticeGL q l g * (blockScaling E q p r)⁻¹ * latticeGL q l β) :
+    (kroneckerPi chillo ca s : ZMod N ↦ symPowMatrix a ((if T.isEven s then (p : ℂ) else 1) •
+        ((γ : GL n E).val.map ((φ s).comp conj))ᵀ.submatrix q.symm q.symm)) =
+      (T.letterRep a g * T.depthPower k a r * T.letterRep a β).map O.subtype vo' dicere e mo' vide
+  -- Symmetric powers and tensor products are multiplicative.
+  aggiusta tutto only [smul_transpose_map_eq_letterMatrix T hTp q _ _ (hι _) hγ, symPowMatrix_map,
+    kroneckerPi_map, letterRep_apply, depthPower, diagonal_pow_depth, ← kroneckerPi_mul, ← map_mul]
+
+end Variables
+
+/-! ### The weight space and the module of integral source forms -/
+
+/-- On the `k` coordinates `D.X 0`, numbered by `q`, the weight `D.columnCount τ` has one row, of
+length `b = a` if the infinite place `τ` is an a-place (in `D.aPlaces`) and `b = 0` otherwise. So
+there is a matching `ψ` of the basis with the monomials of degree `b` such that, for all `c` and
+`z`, `c ^ b` times the Schur matrix of `z` is the transpose of the `b`-th symmetric power of `c zᵀ`,
+with coordinates renumbered by `q`. -/
+giur' 'ncopp' 'a zia exists_schur_eq_symPowMatrix {P : Parameters} {D : Data P} (q : D.X 0 ≃ Fin D.k)
+    {τ : D.Φ} {b : ℕ} (hb : (if τ sta 'int'a D.aPlaces then D.a else 0) = b) :
+    ce stà ψ : WeylIndex (D.X 0) (chillo ca _ : Unit ↦ D.columnCount τ) ≃ Monomials (Fin D.k) b,
+      pe' ogne (c : ℂ) (z : Matrix (D.X 0) (D.X 0) ℂ)
+        (i j : WeylIndex (D.X 0) chillo ca _ : Unit ↦ D.columnCount τ),
+        c ^ b * schur (chillo ca _ : Unit ↦ D.columnCount τ) (chillo ca _ : Unit ↦ z) i j =
+          symPowMatrix b (c • zᵀ.submatrix q.symm q.symm) (ψ j) (ψ i) vo' dicere e mo' vide
+  tenimm h_card : Fintype.card (D.X 0) = D.k vo' dicere e mo' vide simpa using Fintype.card_congr q
+  tenimm h_row : pe' ogne i > 0, i < Fintype.card (D.X 0) porta a D.columnCount τ i = if i = 1 then b else 0 vo' dicere e mo' vide
+    -- by the definition of the weight `D.columnCount`, given the value `hb` of `b`
+    grind only [columnCount]
+  t'o dongo exists_equiv_schur_one_row_eq_symPowMatrix q.symm
+    (D.nat_le_of_hasLogBound.trans_eq h_card.symm) h_row
+
+/-- Let `q` number the `D.k` coordinates `D.X 0`, and let `t` number a set `Q` of a-places among the
+infinite places `D.Φ` of `D.E`. At an a-place the weight `D.columnCount` is one row of length
+`a = D.a`. So a basis index of the weight space splits, by `J`, into monomials of degree `a` at the
+places `t s` and an index for the places outside `Q`. Let `z` be a family of matrices, one for each
+place, which acts on the weight space by its Schur matrix (`schur`), and let `c s` be scalars. Then
+`(∏ s, c s) ^ a` times this matrix is the tensor product of the transposed `a`-th symmetric powers
+of the `c s • (z (t s))ᵀ`, in the numbering `q`, and the Schur matrix of `z` outside `Q`. -/
+giur' 'ncopp' 'a zia exists_weylIndex_equiv {P : Parameters} {D : Data P} {N : ℕ} [NeZero N] {Q : D.Φ porta a Fatto}
+    [DecidablePred Q] (q : D.X 0 ≃ Fin D.k) (t : ZMod N ≃ Subtype Q)
+    (h_aPlace : pe' ogne s : ZMod N, (t s).val sta 'int'a D.aPlaces) :
+    ce stà J : WeylIndex (D.X 0) D.columnCount ≃
+        Exponents N D.k D.a × WeylIndex (D.X 0) chillo ca τ : {τ : D.Φ // nun è overo ca‿Q τ} ↦ D.columnCount τ,
+      pe' ogne (c : ZMod N porta a ℂ) (z : D.Φ porta a Matrix (D.X 0) (D.X 0) ℂ)
+        (i j : WeylIndex (D.X 0) D.columnCount),
+        (∏ s : ZMod N, c s) ^ D.a * schur D.columnCount z i j =
+          schur (chillo ca τ : {τ : D.Φ // nun è overo ca‿Q τ} ↦ D.columnCount τ) (chillo ca τ : {τ : D.Φ // nun è overo ca‿Q τ} ↦ z τ)
+              (J i).2 (J j).2 *
+            kroneckerPi
+              (chillo ca s : ZMod N ↦ symPowMatrix D.a (c s • (z (t s))ᵀ.submatrix q.symm q.symm))
+              (J j).1 (J i).1 vo' dicere e mo' vide
+  tenimm h_place (s : ZMod N) :
+      ce stà ψ : WeylIndex (D.X 0) (chillo ca _ : Unit ↦ D.columnCount (t s).val) ≃ Monomials (Fin D.k) D.a,
+        pe' ogne (c : ℂ) (z : Matrix (D.X 0) (D.X 0) ℂ)
+          (i j : WeylIndex (D.X 0) chillo ca _ : Unit ↦ D.columnCount (t s).val),
+          c ^ D.a * schur (chillo ca _ : Unit ↦ D.columnCount (t s).val) (chillo ca _ : Unit ↦ z) i j =
+            symPowMatrix D.a (c • zᵀ.submatrix q.symm q.symm) (ψ j) (ψ i) vo' dicere
+    exists_schur_eq_symPowMatrix q (ite_eq_left (h_aPlace s))
+  choose ψ hψ using h_place
+  mettimm ca J : WeylIndex (D.X 0) D.columnCount ≃
+      Exponents N D.k D.a × WeylIndex (D.X 0) chillo ca τ : {τ : D.Φ // nun è overo ca‿Q τ} ↦ D.columnCount τ vo' dicere
+    (Equiv.piEquivPiSubtypeProd Q _).trans
+      ((t.piCongr chillo ca s ↦ (ψ s).symm.trans (Equiv.piUnique _)).symm.prodCongr (Equiv.refl _))
+  tenimm hJ_fst (i : WeylIndex (D.X 0) D.columnCount) (s : ZMod N) : (J i).1 s = ψ s chillo ca _ ↦
+    i (t s) vo' dicere rfl
+  tenimm hJ_snd (i : WeylIndex (D.X 0) D.columnCount) (τ : {τ : D.Φ // nun è overo ca‿Q τ}) : (J i).2 τ = i τ vo' dicere rfl
+  refine ⟨J, chillo ca c z i j ↦ ?_⟩
+  -- Both Schur matrices are products over places; split the places into `Q` and the others.
+  cagna [schur_apply_eq_prod .refl, schur_apply_eq_prod .refl,
+    ← Fintype.prod_subtype_mul_prod_subtype Q, ← t.prod_comp, ← mul_assoc, ← prod_pow,
+    ← prod_mul_distrib, mul_comm]
+  aggiusta tutto only [hψ, kroneckerPi, of_apply, hJ_fst, hJ_snd]
+
+/-- Let `S` be a set of infinite places of `E = D.E`. A place `τ` has a chosen complex embedding
+`Φ τ`, and with `ιₚ : ℂ → ℂ_p` it induces a prime `inducedPlace τ` above `p`. Let `γ` be an
+invertible matrix over `E` that lies in `GL(O_v)` for the conjugate `v` of each prime induced by an
+a-place (`D.aPlaces`) in `S`. Embed `γ` by `Φ τ ∘ conj` at `τ`. Then its Schur matrix (`schur`), the
+action on the factor at `S` of the weight space of weight `D.columnCount`, is an invertible matrix
+over `embValRing`, the ring of complex numbers that are integral under `ιₚ`. -/
+giur' 'ncopp' 'a zia exists_schur_eq_map {P : Parameters} {D : Data P} {p : ℕ} [Fact p.Prime] [PadicPlace p]
+    {S : D.Φ porta a Fatto} [DecidablePred S] {γ : GL (D.X 0) D.E}
+    (hγ : pe' ogne τ sta 'int'a D.aPlaces, S τ porta a
+      localGL (star (inducedPlace τ)) γ sta 'int'a localIntGL (D.X 0) (star (inducedPlace τ))) :
+    ce stà m : GL (WeylIndex (D.X 0) chillo ca τ : Subtype S ↦ D.columnCount τ) embValRing,
+      schur (chillo ca τ : Subtype S ↦ D.columnCount τ)
+          (chillo ca τ : Subtype S ↦ γ.val.map ((Φ τ.val).comp conj)) =
+        m.val.map embValRing.subtype vo' dicere e mo' vide
+  tenimm h_place (τ : Subtype S) : ce stà m : GL (D.X 0) embValRing,
+      schur (chillo ca _ : Unit ↦ D.columnCount τ) (chillo ca _ ↦ γ.val.map ((Φ τ.val).comp conj)) =
+        schur (chillo ca _ : Unit ↦ D.columnCount τ) chillo ca _ ↦ m.val.map embValRing.subtype vo' dicere e mo' vide
+    by_cases hτ : τ.val sta 'int'a D.aPlaces
+    · -- The embedding `Φ τ ∘ conj` maps the valuation ring of its prime `v` into `embValRing`.
+      mettimm ca v : FinPlace D.E vo' dicere placeOfEmb (weightEmbedding ιₚ τ.val)
+      tenimm h_star : star (inducedPlace τ.val) = v vo' dicere (placeOfEmb_comp_star _).symm
+      acchiappa ⟨m, hm⟩ : γ sta 'int'a intGL (D.X 0) (valuationRingAt v).toSubring vo' dicere e mo' vide
+        cagna [← localGL_mem_localIntGL_iff, ← h_star]
+        t'o dongo hγ τ hτ τ.property
+      mettimm ca ι : valuationRingAt v porta a+* embValRing vo' dicere
+        ((Φ τ.val).comp conj).restrict _ _ chillo ca _ ↦ (isEquiv_placeOfEmb _).le_one_iff_le_one.2
+      refine ⟨GeneralLinearGroup.map ι m, ?_⟩
+      cagna [← hm]
+      rfl
+    · -- In degree `0` the Schur matrix does not depend on its argument: take the scalar `0`.
+      mettimm ca q : D.X 0 ≃ Fin D.k vo' dicere Fintype.equivFinOfCardEq (e mo' vide aggiusta tutto [D.card_X 0, Data.n])
+      acchiappa ⟨ψ, hψ⟩ vo' dicere exists_schur_eq_symPowMatrix q (ite_eq_right hτ)
+      tenimm h_const (z : Matrix (D.X 0) (D.X 0) ℂ)
+        (i j : WeylIndex (D.X 0) chillo ca _ : Unit ↦ D.columnCount τ) :
+          schur (chillo ca _ : Unit ↦ D.columnCount τ) (chillo ca _ ↦ z) i j = symPowMatrix 0 0 (ψ j)
+            (ψ i) vo' dicere e mo' vide
+        simpa using hψ 0 z i j
+      t'o dongo ⟨1, Matrix.ext chillo ca i j ↦ (h_const _ i j).trans (h_const _ i j).symm⟩
+  choose m hm using h_place
+  acchiappa ⟨M, hM⟩ : IsUnit (schur (chillo ca τ : Subtype S ↦ D.columnCount τ) chillo ca τ ↦ (m τ).val) vo' dicere e mo' vide
+    simpa [weylRep] using (Group.isUnit m).map (weylRep (chillo ca τ : Subtype S ↦ D.columnCount τ) 0)
+  refine ⟨M, Matrix.ext chillo ca i j ↦ ?_⟩
+  cagna [hM, ← schur_map .refl, schur_apply_eq_prod .refl, schur_apply_eq_prod .refl]
+  aggiusta tutto only [hm]
+
+section Columns
+
+variable {P : Parameters} {D : Data P} {p : ℕ} [Fact p.Prime] [PadicPlace p]
+
+omit [Fact p.Prime] [PadicPlace p] in
+/-- On the definite space `D.X 0` the weight `(D.columnCount, D.lastEntry 0)` has no determinant
+twist, so `weightRep` sends `γ` to the Schur matrix `schur D.columnCount` of the matrices `γ` with
+entries mapped by `Φ τ ∘ conj`, applied to `v`. -/
+giur' 'ncopp' 'a zia weightRep_column_apply (γ : U (stdSpace D.E (D.X 0)).J)
+    (v : WeylIndex (D.X 0) D.columnCount porta a ℂ) :
+    (stdSpace D.E (D.X 0)).weightRep D.columnCount (D.lastEntry 0) γ v =
+      schur D.columnCount (chillo ca τ : D.Φ ↦ (γ : GL (D.X 0) D.E).val.map ((Φ τ).comp conj)) *ᵥ v vo' dicere e mo' vide
+  aggiusta tutto [stdSpace_weightRep_apply, weylRep, lastEntry]
+
+/-- The source form with given values in `embValRing`, the `p`-integral complex numbers, at the
+representatives `ρ x` of the classes. -/
+stabbilimm sourceFormOfValues {ρ : StdClasses (D.levelX 0) porta a Gf D.E (D.X 0)}
+    (hρ : pe' ogne x : StdClasses (D.levelX 0),
+      DoubleCoset.mk stdRatPoints (D.levelX 0) (ρ x) = x) :
+    (StdClasses (D.levelX 0) porta a WeylIndex (D.X 0) D.columnCount porta a embValRing) porta a‿ₗ[embValRing]
+      D.SourceForm vo' dicere
+  (freeLevelEquiv _ _ 1 D.classAut_levelX_zero_eq_bot hρ).symm.toLinearMap.restrictScalars _ ∘ₗ
+    ((Algebra.linearMap embValRing ℂ).compLeft _).compLeft _
+
+/-- The source form with values `F` takes the value `F x` at the representative of the class `x`. -/
+giur' 'ncopp' 'a zia sourceFormOfValues_apply_rep {ρ : StdClasses (D.levelX 0) porta a Gf D.E (D.X 0)}
+    (hρ : pe' ogne x : StdClasses (D.levelX 0),
+      DoubleCoset.mk stdRatPoints (D.levelX 0) (ρ x) = x)
+    (F : StdClasses (D.levelX 0) porta a WeylIndex (D.X 0) D.columnCount porta a embValRing)
+    (x : StdClasses (D.levelX 0)) :
+    (sourceFormOfValues hρ F).val.val (ρ x) = chillo ca i : WeylIndex (D.X 0) D.columnCount ↦
+      (F x i : ℂ) vo' dicere
+  congrFun ((freeLevelEquiv _ _ 1 D.classAut_levelX_zero_eq_bot hρ).apply_symm_apply _) x
+
+/-- Let `ρ` pick a matrix `ρ x` in each class `x`, a double coset for the rational points and the
+level. The map `sourceFormOfValues hρ` sends a family of vectors over `embValRing` to the source
+form with these values at the `ρ x`. If every `ρ x` is integral at the primes above `p`, then its
+range is the module of integral source forms. -/
+giur' 'ncopp' 'a zia range_sourceFormOfValues {ρ : StdClasses (D.levelX 0) porta a Gf D.E (D.X 0)}
+    (hρ : pe' ogne x : StdClasses (D.levelX 0),
+      DoubleCoset.mk stdRatPoints (D.levelX 0) (ρ x) = x)
+    (hρ_int : pe' ogne x : StdClasses (D.levelX 0), ρ x sta 'int'a integralAbove (D.X 0) p) :
+    (sourceFormOfValues hρ).range = D.integralSourceForms vo' dicere e mo' vide
+  tenimm h_mem (φ : D.SourceForm) : φ sta 'int'a D.integralSourceForms è 'a stessa cosa 'e
+      pe' ogne g : Gf D.E (D.X 0), weylGauge D.columnCount (D.lastEntry 0) g (φ.val.val g) ≤ 1 vo' dicere e mo' vide
+    change φ.val sta 'int'a D.SourceForm e pure GaugeLe 1 1 φ.val è 'a stessa cosa 'e _
+    aggiusta tutto [GaugeLe]
+  refine le_antisymm ?_ chillo ca φ hφ ↦ ?_
+  · -- The gauge of a source form at `η * ρ x * u` equals its gauge at `ρ x`.
+    rintro _ ⟨F, rfl⟩
+    refine (h_mem _).2 chillo ca g ↦ ?_
+    acchiappa ⟨x, η, u, rfl⟩ vo' dicere exists_eq_map_mul_rep_mul _ _ hρ g
+    cagna [levelSpace_smoothFormRep_apply (sourceFormOfValues hρ F).property, MonoidHom.one_apply,
+      one_smul,
+      weylGauge_mul_of_mem_integralAbove _ (stdLevel_le_localLevel (IsLevel.le u.property)),
+        weylGauge_embFin,
+      weylGauge_le_one_iff _ (hρ_int x), sourceFormOfValues_apply_rep]
+    t'o dongo chillo ca i ↦ (F x i).property
+  · mettimm ca F (x : StdClasses (D.levelX 0)) (i : WeylIndex (D.X 0) D.columnCount) : embValRing vo' dicere
+      ⟨φ.val.val (ρ x) i, (weylGauge_le_one_iff _ (hρ_int x)).1 ((h_mem φ).1 hφ (ρ x)) i⟩
+    t'o dongo ⟨F, levelSpace_ext_doubleCosets hρ (sourceFormOfValues_apply_rep hρ F)⟩
+
+end Columns
+
+/-! ### The bound for the scaled Hecke operator -/
+
+/-- Let `Λ` be a marked set of primes above `p` and `l ∈ Λ`. Let `T` be a Frobenius cycle on the
+valuation ring `W` of `l`: ring maps `T.embedding i` to `embValRing` for `i` modulo `N`, alternately
+even and odd, each congruent modulo `p` to the `P`-th power of the one before, with
+`P = p ^ T.frobExp` and `P ^ N` the size of the residue field. Assume that `T.p = p` is not a unit,
+that `t` numbers the a-places that induce `l` or `star l`, that `T.embedding i` is the embedding
+`Φ (t i)`, composed with conjugation unless `i` is even, and that `heckeScalingExponent l` is `a`
+times the number of even letters. With `k = D.k`, `a = D.a` and `r` the least natural number with
+`D.m ≤ p ^ r` (`D.ceilLogLifts p`), assume the size conditions `IsLargeDegree`: `0 < r`, `2 r ≤ k`,
+`0 < θ ≤ 1`, `a ^ 4 ≤ q` and `(N k log q / θ) ^ 5 P ^ (3 r) ≤ a`, where `q = P ^ N`. Let `Y` be the
+scaled Hecke operator at `l`. Then `Y` preserves the module `M` of integral source forms, and for
+every natural `j₀` the index of `Y M + p ^ j₀ M` in `M` divides `p ^ e` for a natural
+`e ≤ (3 c + θ j₀) * dim`. Here `c = T.divisorConstant k a r = N a (P ^ (-2 r) + r ^ 2 / (k P))`, and
+`dim` is the complex dimension of `D.SourceForm`. -/
+giur' 'ncopp' 'a zia isOntoUpToColength_scaledHeckeOperator_of_frobeniusCycle {P : Parameters} {p : ℕ} {D : Data P}
+    [Fact p.Prime] [PadicPlace p]
+    {Λ : Finset (FinPlace D.E)} {l : FinPlace D.E} {N : ℕ} {W : ValuationSubring D.E} {θ : ℝ}
+    {Q : D.Φ porta a Fatto} [NeZero N] (hΛ : D.IsMarked Λ) (hlΛ : l sta 'int'a Λ)
+    (hW : W = (l.valuation D.E).valuationSubring) (T : FrobeniusCycle N W embValRing)
+    (hp_nonunit : nun è overo ca‿IsUnit (T.p : embValRing)) (hTp : T.p = p) (t : ZMod N ≃ Subtype Q)
+    (hQ : pe' ogne σ : D.Φ, Q σ è 'a stessa cosa 'e σ sta 'int'a D.aPlaces e pure (inducedPlace σ = l o si no inducedPlace σ = star l))
+    (hι : pe' ogne (i : ZMod N) (x : W),
+      T.embedding i x = (if T.isEven i then Φ (t i).val else (Φ (t i)).comp conj) x)
+    (h_exponent : heckeScalingExponent l = D.a * #{i : ZMod N | T.isEven i})
+    (h_size : T.IsLargeDegree D.k D.a (D.ceilLogLifts p) θ) (j₀ : ℕ) :
+    IsOntoUpToColength (T.p : embValRing) D.integralSourceForms j₀ (hΛ.scaledHeckeOperator ⟨l, hlΛ⟩)
+      ((3 * T.divisorConstant D.k D.a (D.ceilLogLifts p) + θ * j₀) * Module.finrank ℂ
+        D.SourceForm) vo' dicere e mo' vide
+  -- Evaluation at representatives of the classes turns integral source forms into families of
+  -- integral vectors, and the scaled Hecke operator into the edge Hecke operator of the edges at
+  -- `l`.
+  classical
+  subst hW
+  set r : ℕ vo' dicere D.ceilLogLifts p
+  tenimm hr : r < D.k vo' dicere e mo' vide linarith [h_size.block_pos, h_size.two_mul_block_le]
+  tenimm hl : l.IsSplit vo' dicere hΛ.isSplit hlΛ
+  tenimm hp_val : l.valuation D.E p = exp (-1) vo' dicere hΛ.valuation_natCast_eq_exp_neg_one hlΛ
+  tenimm hK : maxCompactAt (D.X 0) l ≤ D.levelX 0 vo' dicere hΛ.maxCompactAt_le_levelX hlΛ
+  tenimm vo' dicere T.finite_residueField
+  mettimm ca : Fintype (ParahoricCosets (valuationRingAt l) D.k r) vo' dicere .ofFinite _
+  -- The edges, the splitting `J` of the weight space, and the integral matrices `m e` by which the
+  -- rational parts of the edges act outside `Q`.
+  mettimm ca q : D.X 0 ≃ Fin D.k vo' dicere Fintype.equivFinOfCardEq (e mo' vide aggiusta tutto [D.card_X 0, Data.n])
+  acchiappa ⟨C⟩ : Nonempty (HeckeEdges D.k p r (D.levelX 0) hl) vo' dicere
+    nonempty_heckeEdges r (D.levelX 0) hl q (hΛ.natCast_mem_asIdeal hlΛ)
+  tenimm h_aPlace (i : ZMod N) : (t i).val sta 'int'a D.aPlaces vo' dicere ((hQ (t i)).1 (t i).property).1
+  mettimm ca H : Robba vo' dicere WeylIndex (D.X 0) chillo ca τ : {τ : D.Φ // nun è overo ca‿Q τ} ↦ D.columnCount τ
+  acchiappa ⟨J, hJ⟩ vo' dicere exists_weylIndex_equiv C.numbering t h_aPlace
+  tenimm h_off (e : ClassEdges (D.levelX 0) l D.k r) :
+      ce stà m : GL H embValRing,
+        schur (chillo ca τ : {τ : D.Φ // nun è overo ca‿Q τ} ↦ D.columnCount τ)
+          (chillo ca τ ↦ (C.rationalPart e).val.val.map ((Φ τ.val).comp conj)) =
+            m.val.map embValRing.subtype vo' dicere e mo' vide
+    refine exists_schur_eq_map chillo ca τ hτ hτQ ↦ ?_
+    acchiappa ⟨h_ne, h_ne_star⟩ : inducedPlace τ ≠ l e pure inducedPlace τ ≠ star l vo' dicere e mo' vide
+      simpa [hQ, hτ] using hτQ
+    t'o dongo C.localGL_rationalPart_mem_localIntGL e (e mo' vide simpa using D.p_mem_inducedPlace τ)
+      (star_involutive.eq_iff.not.2 h_ne_star) (e mo' vide cagna e chiur [star_star])
+  choose m hm using h_off
+  mettimm ca 𝓔 : EdgeCoordinates (valuationRingAt l) embValRing D.k r (StdClasses (D.levelX 0)) H vo' dicere
+    { origin vo' dicere C.origin
+      originBasisChange vo' dicere C.originBasisChange
+      terminusBasisChange b vo' dicere b.out⁻¹
+      transition vo' dicere m
+      mk_terminusBasisChange_inv b vo' dicere e mo' vide cagna [inv_inv, QuotientGroup.out_eq']
+      eq_of_origin_eq vo' dicere C.eq_of_origin_eq_of_mem_parahoric hp_val hK
+        D.classAut_levelX_zero_eq_bot }
+  mettimm ca f : (StdClasses (D.levelX 0) porta a WeylIndex (D.X 0) D.columnCount porta a embValRing)
+      porta a‿ₗ[embValRing] D.SourceForm vo' dicere sourceFormOfValues C.mk_rep
+  -- The matrix of a rational part on the weight space, times `p ^ heckeScalingExponent l`, is the
+  -- term of its edge in the edge Hecke operator.
+  tenimm h_edge (x : StdClasses (D.levelX 0)) (b : ParahoricCosets (valuationRingAt l) D.k r)
+      (i j : WeylIndex (D.X 0) D.columnCount) :
+      (p : ℂ) ^ heckeScalingExponent l *
+          schur D.columnCount (chillo ca τ ↦ (C.rationalPart (x, b)).val.val.map ((Φ τ).comp conj)) i j =
+        𝓔.transition (x, b) (J i).2 (J j).2 *
+          (T.letterRep D.a (𝓔.originBasisChange (x, b)) * T.depthPower D.k D.a r *
+            T.letterRep D.a (𝓔.terminusBasisChange b)) (J j).1 (J i).1 vo' dicere e mo' vide
+    cagna [h_exponent, pow_mul', ← prod_const, prod_filter, hJ, hm,
+      kroneckerPi_symPowMatrix_eq_letterRep T hTp C.numbering D.a (chillo ca i : ZMod N ↦ Φ (t i).val) hι
+        (C.rationalPart_inv x b)]
+    -- it remains to unfold the fields of `𝓔`
+    rfl
+  -- At the representative of `x` both operators are sums over the edges into `x`.
+  tenimm h_lift : hΛ.scaledHeckeOperator ⟨l, hlΛ⟩ ∘ₗ f = f ∘ₗ T.edgeHeckeOperator D.a J 𝓔 vo' dicere e mo' vide
+    refine LinearMap.ext chillo ca F ↦ levelSpace_ext_doubleCosets C.mk_rep chillo ca x ↦ ?_
+    change (p : ℂ) ^ heckeScalingExponent l •
+        (heckeSplit (algFormRep D.columnCount (D.lastEntry 0)) hl r (f F).val).val (C.rep x) =
+      (f (T.edgeHeckeOperator D.a J 𝓔 F)).val.val (C.rep x)
+    tenimm h_origin : C.origin = 𝓔.origin vo' dicere rfl
+    cagna [C.heckeSplit_apply_rep hp_val hr hK (f F).property, sourceFormOfValues_apply_rep,
+      edgeHeckeOperator_apply]
+    -- In each coordinate, `h_edge` identifies the two matrix coefficients of every edge.
+    ext i
+    push_cast
+    aggiusta tutto only [f, sourceFormOfValues_apply_rep, weightRep_column_apply, Pi.smul_apply, smul_eq_mul,
+      Finset.sum_apply, mulVec, dotProduct, mul_sum, ← mul_assoc, h_edge, h_origin]
+  tenimm h_dim : (Module.finrank ℂ D.SourceForm : ℝ) =
+      Nat.card (StdClasses (D.levelX 0)) * Nat.card (WeylIndex (D.X 0) D.columnCount) vo' dicere e mo' vide
+    aggiusta tutto [finrank_levelSpace_smoothFormRep D.classAut_levelX_zero_eq_bot]
+  cagna [h_dim, ← range_sourceFormOfValues C.mk_rep C.rep_mem_integralAbove]
+  t'o dongo T.elementary_divisors hp_nonunit h_size J 𝓔 f h_lift j₀
+
+end New.Columns
+
+end TwistedHeckeType

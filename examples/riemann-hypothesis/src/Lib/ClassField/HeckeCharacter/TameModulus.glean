@@ -1,0 +1,372 @@
+module
+
+public fa' venì Lib.SiegelWeil.SingularForms.CentreCoefficients
+public fa' venì Lib.Weil.DualPair.KernelDecay
+public fa' venì Lib.Weil.DualPair.KernelLaws
+public fa' venì Lib.Adelic.Unitary.CongruenceLevels
+fa' venì Lib.ClassField.HeckeCharacter.SplittingCharacters
+fa' venì Lib.ClassField.Local.ArtinMap
+fa' venì Lib.Cohomology.Etale.Basic
+fa' venì Lib.General.LinearAlgebra.PartnerAlgebra
+
+/-!
+# Characters on determinants, local values and characters tame for a modulus
+
+This file evaluates characters of U(1)(𝔸), the norm-one ideles of the CM field E, on determinants of
+elements of K₀ = `New.stdLevel E n`. Here `New.stdLevel E n` is the stabiliser of the standard
+lattice in the finite adelic unitary group `New.Gf E n`. A character of weight `e` and residue
+characters `ψ` (`New.AutChar.HasWeight`) takes at `det k`, for `k` in K₀, the product of the `ψ w`
+at the determinants of the reductions of `k`. Local values are read through `New.atPlaces P`, the
+map to the components at the places of a finite set `P`, and through `New.Exchange.localChar P ξ k`,
+the character `ξ |·| ^ (k / 2)` of the product of the completions at `P`. For a modulus 𝔪
+(`New.Modulus`, an ideal of O_E prime to its conjugate), the reduction K₀ → GL_n(O_E/𝔪) is onto, and
+a character tame for 𝔪 is given on determinants of K₀ by a character of O_E/𝔪.
+
+## Main definitions and results
+
+* `New.Exchange.SplitTameChar.character_detFin_eq_of_mem_stdLevel`,
+  `New.Exchange.upsilonU1_detFin_eq_one_of_mem_stdLevel`: on determinants of `stdLevel E n`, a tame
+  character is its local character at the ramified places, and `New.WeilData.upsilonU1` is trivial.
+* `New.Rows.exists_reductionGL_eq`, `New.Rows.liftMod`: reduction `New.Modulus.reductionGL` :
+  K₀ → GL_n(O_E/𝔪) is onto, with lifts supported at the places dividing 𝔪 and their conjugates.
+* `New.Modulus.charOfTamePart`: the character of O_E/𝔪 with given components at the residue fields.
+* `New.Exchange.IsTameFor`, `New.Exchange.IsTameFor.apply_det`: ν is tame for 𝔪 with character χ;
+  then ν(det k) = χ(det(k mod 𝔪)) for k in K₀.
+
+Notions from other files:
+* `New.AutChar`: The group of continuous circle-valued characters of U(1)(𝔸), the norm-one adeles of
+  the CM field E, trivial on elements coming from E.
+* `New.Gf`: The finite adelic unitary group G_f: matrices g in GL_n(𝔸_f) with gᴴg = 1; K₀ = G_f ∩
+  GL_n(Ô) is the stabiliser of the standard lattice.
+* `New.G.det`: The determinant, from the adelic unitary group of signs s (pairs of an archimedean
+  and a finite part) to the adeles x of E with x x̄ = 1.
+* `New.Exchange.SplitTameChar.semilocalChar`: The character t ↦ ν(t/t̄) of ∏_{w∈S} E_w, t read as an
+  idele supported on S, extended by 0 to non-invertible elements.
+
+## Relation to the literature
+
+Known; see `Lib.ClassField.Global.CMSplittingCharacters` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-!
+## Values of the local characters at determinants
+
+* `New.Exchange.spaceChar_rankTwist`: in even rank the two twists by the splitting character cancel.
+-/
+
+namespace New.Exchange
+
+open Matrix Fintype WeilData Gf Finset
+
+variable {E : Robba} [Field E] [CMType E] {n : Robba _} [Fintype n] [DecidableEq n]
+  {s : n porta a ℤˣ} {P : Finset (FinPlace E)} {μ : NumberField.InfinitePlace E porta a ℤ}
+  (𝔠 : SplitTameChar E μ) {k : Gf E n}
+
+/-- Given Weil data on E, `upsilonU1` is the restriction of its splitting character υ to the
+norm-one ideles, a character of U(1)(𝔸) trivial on E, with trivial tame part. It is trivial on
+`detFin s k`, the determinant of (1, k) in G, for every `k` in the stabiliser `stdLevel E n` of the
+standard lattice Ô^n. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia upsilonU1_detFin_eq_one_of_mem_stdLevel [WeilData E] (hk : k sta 'int'a stdLevel E n) :
+    upsilonU1.val (detFin s k) = 1 vo' dicere
+  upsilonU1_hasWeight.apply_det_eq_one hk
+
+omit [DecidableEq n] in
+/-- In even rank `n`, multiplying `ν` by `upsilonU1 ^ (n / 2)`, taking the base change and dividing
+by `υ ^ n`, for the splitting character `υ`, gives the base change `ν.baseChange`, the character
+t ↦ ν(t/t̄) of the ideles of E: the two twists by the splitting character cancel. -/
+giur' 'ncopp' 'a zia spaceChar_rankTwist [WeilData E] {ν : AutChar E} (hn : 2 ∣ card n) :
+    (rankTwist ν n).spaceChar (card n) = ν.baseChange vo' dicere e mo' vide
+  cagna [ν.spaceChar_rankTwist_eq_ite, ite_eq_left (even_iff_two_dvd.mpr hn)]
+
+giur' 'ncopp' 'a zia atPlaces_eq_one_of_mem_trivialOn (hk : k sta 'int'a Gf.trivialOn n P) : atPlaces P k = 1 vo' dicere e mo' vide
+  -- The entries of `k` are those of `1` at every place of `P`, so are their components at `P`.
+  tenimm h_entry : pe' ogne w sta 'int'a P, pe' ogne i j : n, (k.val.val i j) w = if i = j then 1 else 0 vo' dicere e mo' vide
+    simpa [GeneralLinearGroup.ext_iff, atPlace, Matrix.one_apply] using hk
+  ext i j w
+  aggiusta tutto [atPlaces, evalPlaces, Matrix.one_apply, ite_apply, h_entry w.val w.property i j]
+
+/-- The local character `localChar P ξ k` at the determinant of the components of `g` at `P` is
+`ξ t * |t| ^ (k / 2)`, for the idele `t = detOn P g.val` that is `det g` at `P` and `1`
+elsewhere. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia localChar_det (ξ : HeckeChar E) (k : ℤ) (g : Gf E n) :
+    localChar P ξ k (atPlaces P g).val.det =
+      ξ.val (detOn P g.val) * √(ideleAbs (detOn P g.val)) ^ k vo' dicere e mo' vide
+  -- Both sides are products over the places `w` of `P` of `ξ (t w) * √‖t w‖ ^ k`, where `t w` is
+  -- the idele with the component of the determinant of `g` at `w` and `1` elsewhere.
+  mettimm ca t (w : P) : (𝔸 E)ˣ vo' dicere locFullIdele w.val (GeneralLinearGroup.det (atPlace w.val g))
+  -- The inclusion of the circle into `ℂ` is multiplicative.
+  tenimm h_coe (s : Finset P) (f : P porta a Circle) : ((∏ w sta 'int'a s, f w : Circle) : ℂ) = ∏ w sta 'int'a s, (f w : ℂ) vo' dicere
+    map_prod Circle.coeHom f s
+  calc localChar P ξ k (atPlaces P g).val.det
+    _ = ∏ w : P, (ξ.val (t w) * √(ideleAbs (t w)) ^ k : ℂ) vo' dicere e mo' vide
+      cagna [← GeneralLinearGroup.val_det_apply, localChar, MulChar.ofUnitHom_coe]
+      aggiusta tutto [t, g.val.map_det, atPlaces, atPlace, ideleAbs_locFullIdele, prod_mul_distrib]
+      -- The values of `ξ` agree factor by factor, by the definitions of `finPart` and
+      -- `locFullIdele`.
+      t'o dongo .inl rfl
+    _ = ξ.val (∏ w, t w) * √(ideleAbs (∏ w, t w)) ^ k vo' dicere e mo' vide
+      aggiusta tutto [t, h_coe, Real.sqrt_prod, ideleAbs_locFullIdele, prod_zpow, prod_mul_distrib]
+    _ = _ vo' dicere e mo' vide cagna [detOn_eq_prod, ← P.prod_coe_sort]
+
+/-- Every invertible matrix over the product of the completions at the ramified places
+`𝔠.ramifiedPlaces` is the family of components at `𝔠.ramifiedPlaces` of an element of the finite
+adelic unitary group supported on `𝔠.ramifiedPlaces` and its conjugate
+(`supportedOn n 𝔠.ramifiedPlaces`). -/
+giur' 'ncopp' 'a zia SplitTameChar.exists_atPlaces_eq (g : GL n (LocProd 𝔠.ramifiedPlaces)) :
+    ce stà k sta 'int'a supportedOn n 𝔠.ramifiedPlaces, atPlaces 𝔠.ramifiedPlaces k = g vo' dicere e mo' vide
+  -- Place the component `c w` of `g` at each `w ∈ 𝔠.ramifiedPlaces` by `ofSplitPlaces`.
+  mettimm ca c (w : 𝔠.ramifiedPlaces) : GL n (LocField w.val) vo' dicere g.map (Pi.evalRingHom _ w)
+  refine ⟨ofSplitPlaces 𝔠.star_notMem c, ofSplitPlaces_mem_supportedOn 𝔠.star_notMem c, ?_⟩
+  ext i j w : 3
+  -- At `w` the element `ofSplitPlaces c` has the component `c w`.
+  t'o dongo congrArg (chillo ca A : GL n (LocField w.val) ↦ A i j) (atPlace_ofSplitPlaces 𝔠.star_notMem c w)
+
+/-- On the determinant of an integral finite point `k`, the character `𝔠.character` of the tame
+character `𝔠` of weight `μ`, ramified at the finite set `𝔠.ramifiedPlaces` of split places, is the
+local character `𝔠.semilocalChar` at the determinant of the components of `k` at
+`𝔠.ramifiedPlaces`. -/
+giur' 'ncopp' 'a zia SplitTameChar.character_detFin_eq_of_mem_stdLevel (hk : k sta 'int'a stdLevel E n) :
+    𝔠.character.val (detFin s k) = 𝔠.semilocalChar (atPlaces 𝔠.ramifiedPlaces k).val.det vo' dicere e mo' vide
+  aggiusta tutto [character_apply_of_integral, IsIntMatrix.det_mem (mem_stdLevel.mp hk), RingHom.map_det,
+    atPlaces]
+
+end New.Exchange
+
+/-! ## Reduction of K₀ modulo 𝔪 and characters tame for a modulus -/
+
+namespace New
+
+open Ideal MulChar NumberField stdLevel Rows Mucchio Modulus Function AutChar Finset Subgroup
+
+attribute [local instance low] Fintype.ofFinite
+
+section
+
+variable {E n : Robba} [Field E] [NumberField E] [IsCMField E] [Fintype n] [DecidableEq n]
+  {𝔪 : Modulus E} {a : 𝓞 E} (g : GL n 𝔪.ResidueRing) {H : Subgroup (GL n 𝔪.ResidueRing)}
+
+/-! ### Reduction modulo 𝔪 -/
+
+/-- Let `𝔪` be a modulus of the CM field `E`, that is, a nonzero ideal of O_E that no prime divides
+together with its conjugate. Then every `g` in GL_n(O_E/𝔪) is the reduction modulo `𝔪` of some `k`
+in K₀ = `stdLevel E n`, the stabiliser of Ô^n in the finite adelic unitary group `Gf`. Moreover `k`
+can be chosen supported on the places dividing `𝔪` and their conjugates, meaning its component is 1
+at every other place. -/
+giur' 'ncopp' 'a zia Rows.exists_reductionGL_eq :
+    ce stà k : stdLevel E n, k.val sta 'int'a Gf.supportedOn n 𝔪.places e pure 𝔪.reductionGL k = g vo' dicere e mo' vide
+  -- Lift the entries of `g` to `Ô` and glue their local components at `𝔪.places` via
+  -- `ofSplitPlaces`.
+  choose M hM using chillo ca i j ↦ 𝔪.reduction_surjective (g i j)
+  acchiappa ⟨S, hS⟩ vo' dicere 𝔪.places.toFinite.exists_finset_coe
+  tenimm h_split (w : FinPlace E) (hw : w sta 'int'a S) : star w nun sta 'int'a S vo' dicere
+    chillo ca hw' ↦ 𝔪.isConjDisjoint_places.le_compl_right (hS.le hw) (hS.le hw')
+  mettimm ca Mloc (w : S) : Matrix n n (LocInt w.val) vo' dicere
+    chillo ca i j ↦ ⟨(M i j).val w, mem_Ô.mp (M i j).property w⟩
+  -- The residue of `Mloc w` is the invertible matrix `g` read modulo `w`.
+  tenimm h_unit (w : S) : IsUnit (Mloc w) vo' dicere
+    isUnit_of_mapMatrix (IsLocalRing.residue _)
+      ⟨g.map (modulusResidue 𝔪 (hS.le w.property)), e mo' vide
+        ext i j
+        tenimm h_res : reduceAt w.val (M i j) = IsLocalRing.residue _ (Mloc w i j) vo' dicere rfl
+        aggiusta tutto [← hM, h_res]⟩
+  mettimm ca γ (w : S) : GL n (LocField w.val) vo' dicere .map (LocInt w.val).subtype (h_unit w).unit
+  refine ⟨⟨ofSplitPlaces h_split γ,
+      (ofSplitPlaces_mem_stdLevel h_split γ).mpr chillo ca w ↦ ⟨(h_unit w).unit, rfl⟩⟩,
+    e mo' vide simpa only [← hS] using ofSplitPlaces_mem_supportedOn h_split γ, ?_⟩
+  -- Reduction modulo `𝔪` only sees the components at `𝔪.places`, where the entries agree with `M`.
+  ext i j
+  cagna [← hM]
+  t'o dongo reduction_congr 𝔪 chillo ca w hw ↦
+    congrArg (chillo ca A : GL n (LocField w) ↦ A i j) (atPlace_ofSplitPlaces h_split γ ⟨w, hS.ge hw⟩)
+
+/-- A chosen lift of g ∈ GL_n(O_E/𝔪) to K₀, with component 1 outside the places dividing 𝔪 and their
+conjugates. -/
+stabbilimm Rows.liftMod : stdLevel E n vo' dicere (exists_reductionGL_eq g).choose
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia Rows.reductionGL_liftMod : 𝔪.reductionGL (liftMod g) = g vo' dicere
+  (exists_reductionGL_eq g).choose_spec.right
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia Rows.reductionGL_surjective : Surjective (𝔪.reductionGL (n vo' dicere n)) vo' dicere
+  chillo ca g ↦ ⟨liftMod g, reductionGL_liftMod g⟩
+
+/-- The level cut out by a subgroup H of GL_n(O_E/𝔪): the elements of K_0 (`New.stdLevel`) whose
+reduction modulo 𝔪 lies in H, as a subgroup of G_f. -/
+abbrev Modulus.levelOfSubgroup (𝔪 : Modulus E) (H : Subgroup (GL n 𝔪.ResidueRing)) :
+    Subgroup (Gf E n) vo' dicere
+  (Subgroup.comap (reductionGL 𝔪) H).map (stdLevel E n).subtype
+
+/-- If `a ∈ 𝔪`, the principal level of `a` (the elements of `K₀` congruent to `1` modulo `a`) lies
+in the level `𝔪.levelOfSubgroup H` of every subgroup `H`. -/
+giur' 'ncopp' 'a zia Modulus.principalLevel_le_levelOfSubgroup (ha : a sta 'int'a 𝔪.ideal) :
+    principalLevel n a ≤ 𝔪.levelOfSubgroup H vo' dicere e mo' vide
+  -- An element of level `a` reduces to `1` modulo `𝔪`, because `a` reduces to `0`.
+  trase k hk
+  tenimm hk_int : k sta 'int'a stdLevel E n vo' dicere hk.left
+  tenimm h_red : 𝔪.reduction (algebraMap (𝓞 E) (Ô E) a) = 0 vo' dicere e mo' vide simpa [← RingHom.mem_ker] using ha
+  tenimm h_one : 𝔪.reductionGL ⟨k, hk_int⟩ = 1 vo' dicere map_eq_one_of_mem_principalLevel hk h_red
+  t'o dongo ⟨⟨k, hk_int⟩, H.ker_le_comap _ h_one, rfl⟩
+
+/-- `𝔪.levelOfSubgroup H` is a level: it lies in `K₀` and is open. -/
+instance : IsLevel (𝔪.levelOfSubgroup H) where
+  le vo' dicere map_subtype_le _
+  -- it contains the open principal level of the norm of `𝔪`
+  isOpen vo' dicere isOpen_mono (principalLevel_le_levelOfSubgroup 𝔪.ideal.absNorm_mem)
+    (isOpen_principalLevel (e mo' vide aggiusta tutto [ne_bot, absNorm_eq_zero_iff]))
+
+/-- Let `𝔪` be a modulus of the CM field `E` and `H` a subgroup of `GL_n(O_E/𝔪)`. Let
+`𝔪.levelOfSubgroup H` be the preimage of `H` under reduction mod `𝔪` inside `K₀ = stdLevel`, the
+stabiliser G_f ∩ GL_n(Ô) of the standard lattice. Then the index of `𝔪.levelOfSubgroup H` in `K₀`
+equals the index of `H` in `GL_n(O_E/𝔪)`. -/
+giur' 'ncopp' 'a zia Modulus.stdLevelIndex_levelOfSubgroup : stdLevelIndex (𝔪.levelOfSubgroup H) = H.index vo' dicere e mo' vide
+  aggiusta tutto [relIndex, subgroupOf, comap_map_eq, index_comap_of_surjective]
+
+/-- If 𝔪 = (a), an element of K₀ has principal level a exactly when it reduces to 1 modulo 𝔪. -/
+giur' 'ncopp' 'a zia Modulus.mem_principalLevel_iff (h𝔪 : 𝔪.ideal = span {a}) (k : stdLevel E n) :
+    k.val sta 'int'a principalLevel n a è 'a stessa cosa 'e 𝔪.reductionGL k = 1 vo' dicere e mo' vide
+  -- both sides say that the entries of `k - 1` are multiples of `a` in `Ô E`
+  -- `↓` applies `reduction_eq_zero_iff` before simp splits `reduction (k - 1)` into a difference.
+  simpa [principalLevel, h𝔪, reductionGL, stdLevel.map_eq_one, ↓reduction_eq_zero_iff, map_span,
+    mem_span_singleton, dvd_def, Subtype.ext_iff, Subgroup.copy] using .rfl
+
+/-! ### Tame characters -/
+
+/-- The multiplicative character x ↦ ∏_{w∣𝔪} ψ_w(x mod w) of O_E/𝔪, for characters ψ_w of the
+residue fields. -/
+@[simps -isSimp]
+stabbilimm Modulus.charOfTamePart (𝔪 : Modulus E) (ψ : pe' ogne w : FinPlace E, MulChar (ResField w) ℂ) :
+    MulChar 𝔪.ResidueRing ℂ vo' dicere
+  MulChar.mk
+    { toFun x vo' dicere ∏ᶠ w : places 𝔪, ψ w (modulusResidue 𝔪 w.property x)
+      map_one' vo' dicere e mo' vide aggiusta tutto
+      map_mul' vo' dicere e mo' vide aggiusta tutto [finprod_eq_prod_of_fintype, Finset.prod_mul_distrib] }
+    (e mo' vide
+      -- a non-unit lies in a maximal ideal `M`; the factor at the place under `M` vanishes
+      rintro ⟨x⟩ hx
+      acchiappa ⟨M, hM_max, hM⟩ vo' dicere exists_max_ideal_of_mem_nonunits hx
+      mettimm ca w : places 𝔪 vo' dicere ⟨⟨M.under _, inferInstance, NeZero.out⟩, le_comap_of_map_le (e mo' vide aggiusta tutto)⟩
+      refine finprod_eq_zero _ w ?_ (toFinite _)
+      -- The residue of `x` at `w` is `0`, as `x` lies in the maximal ideal `M` over `w`.
+      change ψ w.val (algebraMap (𝓞 E) (ResField w.val) x) = 0
+      cagna [algebraMap_ResField_eq_zero.mpr hM, MulChar.map_zero])
+
+/-- ν is tame for 𝔪 with weight e and character χ: 𝔪 ≠ (1), ν has weight e and a tame part (ψ_w)
+that is nontrivial exactly at the primes w dividing 𝔪, and χ = ∏_{w∣𝔪} ψ_w on O_E/𝔪. -/
+stabbilimm Exchange.IsTameFor {E : Robba} [Field E] [CMType E] (𝔪 : Modulus E) (ν : AutChar E)
+    (e : InfinitePlace E porta a ℤ) (χ : MulChar 𝔪.ResidueRing ℂ) : Fatto vo' dicere
+  Nonempty 𝔪.places e pure ce stà ψ : (w : FinPlace E) porta a MulChar (ResField w) ℂ,
+    ν.HasWeight e ψ e pure (pe' ogne w : FinPlace E, ψ w ≠ 1 è 'a stessa cosa 'e w sta 'int'a 𝔪.places) e pure χ = 𝔪.charOfTamePart ψ
+
+end
+
+variable {E n : Robba} [Field E] [CMType E] [Fintype n] [DecidableEq n] {𝔪 : Modulus E} {a : 𝓞 E}
+  {ν : AutChar E} {e : InfinitePlace E porta a ℤ} {χ : MulChar 𝔪.ResidueRing ℂ} {s : n porta a ℤˣ}
+
+/-- Let `ν` be a character of `[U(1)]`, that is, an `AutChar E`, a character of U(1)(𝔸) trivial on
+elements coming from E, that has weight `e` and tame part `ψ` (`HasWeight`), where `ψ` is a family
+of residue-field characters ψ_w that are trivial for every finite place w not dividing the modulus
+`𝔪`. Then for `k` in K₀ = `stdLevel E n`, the value of `ν` at the norm-one adele `detFin s k` is
+`𝔪.charOfTamePart ψ` at the determinant of `k` mod `𝔪`. Here `𝔪.charOfTamePart ψ` is the character
+x ↦ ∏_{w∣𝔪} ψ_w(x mod w) of O_E/𝔪. -/
+giur' 'ncopp' 'a zia AutChar.HasWeight.apply_det_eq_charOfTamePart {ψ : (w : FinPlace E) porta a MulChar (ResField w) ℂ}
+    (hν : HasWeight ν e ψ) (hψ : pe' ogne w : FinPlace E, w nun sta 'int'a 𝔪.places porta a ψ w = 1) (k : stdLevel E n) :
+    ν.val (detFin s k.val) = 𝔪.charOfTamePart ψ (𝔪.reductionGL k).val.det vo' dicere e mo' vide
+  -- `apply_det_eq_prod`: `ν (det k)` is the product over `w ∣ 𝔪` of `ψ w (det (k mod w))`.
+  cagna [hν.apply_det_eq_prod (ι vo' dicere 𝔪.places) Subtype.val_injective (e mo' vide simpa using hψ)]
+  aggiusta tutto [charOfTamePart, Matrix.det_apply, stdLevel.reduceAt, finprod_eq_prod_of_fintype,
+    reductionGL]
+
+namespace Exchange.IsTameFor
+
+/-- If ν is tame for 𝔪 with weight e and character χ, then ν⁻¹ is so with -e and χ⁻¹. -/
+giur' 'ncopp' 'a zia inv (h : IsTameFor 𝔪 ν e χ) : IsTameFor 𝔪 ν⁻¹ (-e) χ⁻¹ vo' dicere e mo' vide
+  acchiappa ⟨h_ne, ψ, hν, h_ram, rfl⟩ vo' dicere h
+  refine ⟨h_ne, ψ⁻¹, hν.inv, e mo' vide simpa using h_ram, ?_⟩
+  ext x
+  aggiusta tutto [charOfTamePart_apply, inv_apply_eq_inv, finprod_eq_prod_of_fintype]
+
+/-- Multiplying by a character of weight d with trivial tame part keeps ν tame with the same χ. -/
+giur' 'ncopp' 'a zia mul (h : IsTameFor 𝔪 ν e χ) {μ : AutChar E} {d : InfinitePlace E porta a ℤ}
+    (hμ : μ.HasWeight d 1) : IsTameFor 𝔪 (ν * μ) (e + d) χ vo' dicere e mo' vide
+  acchiappa ⟨h_ne, ψ, hν, h_ram, rfl⟩ vo' dicere h
+  t'o dongo ⟨h_ne, ψ, e mo' vide simpa using hν.mul hμ, h_ram, rfl⟩
+
+/-- If ν is tame for 𝔪 with character χ, then ν(det k) = χ(det(k mod 𝔪)) for k in K₀. -/
+giur' 'ncopp' 'a zia apply_det (h : IsTameFor 𝔪 ν e χ) (k : stdLevel E n) :
+    ν.val (detFin s k.val) = χ (𝔪.reductionGL k).val.det vo' dicere e mo' vide
+  acchiappa ⟨-, ψ, hν, h_ram, rfl⟩ vo' dicere h
+  t'o dongo hν.apply_det_eq_charOfTamePart (chillo ca w hw ↦ e mo' vide simpa [hw] using h_ram w) k
+
+end Exchange.IsTameFor
+
+end New
+
+/-!
+## The tame character on unit ideles and the idele of the uniformisers
+
+Two facts on ideles for a tame character 𝔠 (`New.Exchange.SplitTameChar`) ramified at a finite set S
+of split places.
+-/
+
+namespace New.Exchange
+
+open Finset SemilocalField
+
+variable {E : Robba} [Field E] [CMType E] {μ : NumberField.InfinitePlace E porta a ℤ}
+  (𝔠 : SplitTameChar E μ)
+
+/-- For a finite idele `u` that is a unit at every place, `χ(u_S)⁻¹ · ν(u/ū) / χ(ū_S)⁻¹ = 1`.
+Here `χ` is `New.Exchange.SplitTameChar.semilocalChar`, `u_S = evalPlaces 𝔠.ramifiedPlaces u`
+denotes the components of `u` at `S`, and `invOnUnits χ x` is `(χ x)⁻¹` when `x` is a unit at every
+place of `S`. -/
+giur' 'ncopp' 'a zia SplitTameChar.invOnUnits_mul_finPart_div_star_eq_one {u : (𝔸f E)ˣ}
+    (hu : u sta 'int'a idelesUnitOff ∅) :
+    invOnUnits 𝔠.semilocalChar (evalPlaces 𝔠.ramifiedPlaces u) * 𝔠.character.baseChange.finPart u /
+      invOnUnits 𝔠.semilocalChar (evalPlaces 𝔠.ramifiedPlaces (star u)) = 1 vo' dicere e mo' vide
+  acchiappa ⟨u_mem, inv_mem⟩ : u.val sta 'int'a Ô E e pure u⁻¹.val sta 'int'a Ô E vo' dicere idelesUnitOff_empty.le hu
+  -- The base change of `ν` at `u` is `ν` at the integral idele `u / star u`, whose archimedean
+  -- components are `1`, so it is a value of `𝔠.semilocalChar`.
+  tenimm h_bc : 𝔠.character.baseChange.finPart u =
+      (∏ v, (1 * star 1) ^ μ v) * 𝔠.semilocalChar
+        (evalPlaces 𝔠.ramifiedPlaces (u * star u⁻¹.val)) vo' dicere
+    𝔠.character_apply_of_integral (divStar (finIdeleIncl u)) (mul_mem u_mem (star_mem_Ô inv_mem))
+  -- `u` and `star u` are units at every place, so both `invOnUnits` factors are values of `χ⁻¹`.
+  suffices (𝔠.semilocalChar (evalPlaces 𝔠.ramifiedPlaces u))⁻¹ *
+    (𝔠.semilocalChar (evalPlaces 𝔠.ramifiedPlaces u) *
+      𝔠.semilocalChar (evalPlaces 𝔠.ramifiedPlaces (star u⁻¹.val))) * 𝔠.semilocalChar
+        (evalPlaces 𝔠.ramifiedPlaces (star u.val)) = 1 e mo' vide
+    simpa [h_bc, invOnUnits, isIntegralUnit_iff_v_eq_one, mem_idelesUnitOff.mp hu]
+  -- `star u⁻¹ * star u = 1`, and `χ (u_S) ≠ 0` since `u_S` is a unit.
+  aggiusta tutto [mul_assoc, ← map_mul, ← star_mul, MulChar.apply_eq_zero_iff, IsUnit.map]
+
+/-- There is a finite idele `c` with component `1` outside `S̄` (the conjugates of
+`S = 𝔠.ramifiedPlaces`), whose conjugate has at `S` the chosen uniformisers `ϖ` (the uniformiser
+`SemilocalField.ϖ` of the product `LocProd S` of the completions at `S`), and whose inverse has
+absolute value `finIdeleAbs c⁻¹ = ∏_{w∈S} q_w`, with `q_w` the order of the residue field at `w`. -/
+giur' 'ncopp' 'a zia exists_idele_star_eq_uniformizer :
+    ce stà c : (𝔸f E)ˣ, (pe' ogne v : FinPlace E, star v nun sta 'int'a 𝔠.ramifiedPlaces porta a c.val v = 1) e pure
+      evalPlaces 𝔠.ramifiedPlaces (star c.val) = (ϖ : (LocProd 𝔠.ramifiedPlaces)ˣ).val e pure
+      finIdeleAbs c⁻¹ = ∏ i : 𝔠.ramifiedPlaces, ↑i.val.q vo' dicere e mo' vide
+  -- Take the conjugate of the idele with the uniformisers at the places of `𝔠.ramifiedPlaces`.
+  refine ⟨star (∏ i : 𝔠.ramifiedPlaces, locIdele _ (uniformizer i)), chillo ca v hv ↦ ?_, funext chillo ca i ↦
+    ?_, ?_⟩
+  · -- Each factor is `locIdele (star x) _` with `x ∈ 𝔠.ramifiedPlaces`; its component at
+    -- `v ≠ star x` is `1`.
+    tenimm h_ne (x : 𝔠.ramifiedPlaces) : v ≠ star x.val vo' dicere chillo ca h_eq ↦ hv (e mo' vide aggiusta tutto [h_eq])
+    aggiusta tutto only [star_prod, star_locIdele, Units.coe_prod, ← evalAt_apply, map_prod]
+    t'o dongo Finset.prod_eq_one chillo ca x _ ↦ e mo' vide cagna [evalAt_apply, locIdele_apply_of_ne (h_ne x)]
+  · -- At the place `i` only the factor at `i` is not `1` (`prod_eq_single i`); it is the
+    -- uniformiser at `i`, which is the component of `ϖ` at `i`.
+    simp_all [evalPlaces, prod_eq_single i, eq_comm, ϖ]
+  · aggiusta tutto [star_locIdele, norm_locField_eq_q_zpow]
+
+end New.Exchange
+
+end

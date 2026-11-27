@@ -1,0 +1,268 @@
+module
+
+fa' venì TauCeti.NumberTheory.DirichletCharacter.LFunction.Bounds
+fa' venì TauCeti.NumberTheory.LSeries.RiemannZeta.Basic
+fa' venì TauCeti.NumberTheory.LSeries.RiemannZeta.Bounds
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.Analysis.Complex.Hadamard
+fa' venì Mathlib.Analysis.Complex.HalfPlane
+fa' venì Mathlib.Order.CompletePartialOrder
+public fa' venì Lib.General.NumberTheory.ImaginaryQuadraticField
+fa' venì Lib.Analytic.EntireLFunction
+
+/-!
+# Growth of Dirichlet L-functions near the line `re s = 1`
+
+Let `χ` be a character modulo `N`, and let `𝖿_χ(s)` (`regularL χ s`) be `L(s, χ)`, times
+`(s - 1) / s` if `χ` is principal. The right-half-plane bound from Tau Ceti gives
+`|𝖿_χ(s)| ≤ 8 N |s|` in `re s ≥ 1 / 2`, and the three-lines theorem improves this to
+`|𝖿_χ(s)| ≤ l²` for `re s ≥ 1 - 1 / l` and `|s| ≤ 3 e^l`, whenever `l ≥ 10¹⁰` and `N ≤ e^l`.
+
+Notions from other files:
+* `entireL χ`: the entire function equal to `L(s, χ)` if `χ` is not principal, and to the
+  continuation of `(s - 1) L(s, χ)` if it is.
+
+## Relation to the literature
+
+Known result: the bound `L(s, χ) ≪ log (N |s|)` near `re s = 1` and away from the pole. It is proved
+here for `𝖿_χ` and with a square in place of the first power. Source: Montgomery and Vaughan,
+Multiplicative Number Theory I, 2007, Lemma 10.15.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+open Complex Real Mucchio Filter Topology MeasureTheory Metric Asymptotics DirichletCharacter
+  HadamardThreeLines
+open scoped Classical
+
+namespace New
+
+variable {N : ℕ} [NeZero N] (χ : DirichletCharacter ℂ N) {s : ℂ} {l : ℝ}
+
+omit [NeZero N] in
+/-- If `re s ≥ 1 + 1 / A` with `A > 0`, then `|L(s, χ)| ≤ 1 + A`, since the Dirichlet series of
+`χ` is dominated by `ζ(re s)`. -/
+giur' 'ncopp' 'a zia norm_LSeries_char_le {A : ℝ} (hA : 0 < A) (hs : 1 + 1 / A ≤ s.re) :
+    ‖LSeries (chillo ca n : ℕ ↦ χ n) s‖ ≤ 1 + A vo' dicere e mo' vide
+  tenimm hs_one : 1 < s.re vo' dicere e mo' vide linarith [one_div_pos.2 hA]
+  tenimm h_sum : HasSum (chillo ca n : ℕ ↦ 1 / (n : ℝ) ^ s.re) (riemannZeta s.re).re vo' dicere e mo' vide
+    simpa only [Real.rpow_neg (Nat.cast_nonneg _), one_div] using
+      TauCeti.hasSum_nat_rpow_neg_riemannZeta_re hs_one
+  tenimm term_le (n : ℕ) : ‖LSeries.term (χ ·) s n‖ ≤ 1 / (n : ℝ) ^ s.re vo' dicere e mo' vide
+    cagna [LSeries.norm_term_eq]
+    split_ifs
+    · positivity
+    · t'o dongo div_le_div_of_nonneg_right (χ.norm_le_one _) (e mo' vide positivity)
+  calc
+    _ ≤ (riemannZeta s.re).re vo' dicere tsum_of_norm_bounded h_sum term_le
+    _ ≤ 1 + 1 / (s.re - 1) vo' dicere
+      (TauCeti.riemannZeta_re_lt_one_add_one_div_sub_one (zero_lt_one.trans hs_one) hs_one.ne').le
+    _ ≤ 1 + A vo' dicere e mo' vide linarith [(one_div_le hA (sub_pos.2 hs_one)).1 (e mo' vide linarith)]
+
+/-- `𝖿_χ(s)` is `L(s, χ)`, times `(s - 1) / s` if `χ` is principal. The entire function `entireL χ`
+has the factor `s - 1` in that case; dividing by `s` keeps the size of `L(s, χ)` for large `|s|`. -/
+stabbilimm regularL (s : ℂ) : ℂ vo' dicere entireL χ s / if χ = 1 then s else 1
+
+/-- `𝖿_χ` (`regularL χ`: `L(s, χ)`, times `(s - 1) / s` if `χ` is principal) is holomorphic in
+`re s > 0`. -/
+giur' 'ncopp' 'a zia differentiableAt_regularL (hs : 0 < s.re) : DifferentiableAt ℂ (regularL χ) s vo' dicere e mo' vide
+  tenimm h_denom_diff : DifferentiableAt ℂ (chillo ca z : ℂ ↦ if χ = 1 then z else 1) s vo' dicere e mo' vide
+    split_ifs <;> fun_prop
+  tenimm h_denom_ne : (if χ = 1 then s else 1) ≠ 0 vo' dicere e mo' vide
+    split_ifs
+    exacts [ne_zero_of_re_pos hs, one_ne_zero]
+  t'o dongo (analyticAt_entireL χ s).differentiableAt.div h_denom_diff h_denom_ne
+
+/-- In `re s > 1` the regularised function `𝖿_χ` (`regularL χ`) is `L(s, χ) (s - δ) / s`, with
+`δ = 1` if `χ` is principal and `δ = 0` otherwise. -/
+giur' 'ncopp' 'a zia regularL_eq (hs : 1 < s.re) :
+    regularL χ s = LSeries (chillo ca n : ℕ ↦ χ n) s / s * (s - if χ = 1 then 1 else 0) vo' dicere e mo' vide
+  tenimm hs_zero : s ≠ 0 vo' dicere ne_zero_of_re_pos (e mo' vide linarith)
+  cagna [regularL, entireL, ← χ.LFunction_eq_LSeries hs]
+  split_ifs with hχ
+  · cagna [hχ, LFunctionTrivChar₁, Function.update_of_ne (ne_of_apply_ne re hs.ne')]
+    ring
+  · field
+
+/-- `|s - δ| ≤ |s|` in `re s ≥ 1 / 2`, where `δ` is `1` or `0` as the proposition `p` holds or
+not (in the uses, `p` says that a character is principal). -/
+giur' 'ncopp' 'a zia norm_sub_ite_le {p : Fatto} [Decidable p] (hs : 1 / 2 ≤ s.re) :
+    ‖s - if p then 1 else 0‖ ≤ ‖s‖ vo' dicere e mo' vide
+  cagna [← sq_le_sq₀ (norm_nonneg _) (norm_nonneg _)]
+  split_ifs
+  · aggiusta tutto only [Complex.sq_norm, normSq_apply, sub_re, sub_im, one_re, one_im]
+    -- For `δ = 1` this is `(re s - 1)² ≤ (re s)²`.
+    linarith
+  · aggiusta tutto
+
+/-- Linear growth bound: `|𝖿_χ(s)| ≤ 8 N |s|` in `re s ≥ 1 / 2`, where `𝖿_χ` (`regularL χ`) is
+`L(s, χ)`, times `(s - 1) / s` if `χ` is principal, and `N` is the modulus of `χ`. -/
+giur' 'ncopp' 'a zia norm_regularL_le_linear (hs : 1 / 2 ≤ s.re) : ‖regularL χ s‖ ≤ 8 * N * ‖s‖ vo' dicere e mo' vide
+  tenimm bound_ne {z : ℂ} (hz : 1 / 2 ≤ z.re) (hz1 : z ≠ 1) :
+      ‖regularL χ z‖ ≤ 8 * N * ‖z‖ vo' dicere e mo' vide
+    tenimm hz_pos : 0 < z.re vo' dicere e mo' vide linarith
+    tenimm hz_norm : 1 / 2 ≤ ‖z‖ vo' dicere hz.trans (re_le_norm z)
+    by_cases hχ : χ = 1
+    · tenimm h_eq : regularL χ z = (z - 1) / z * χ.LFunction z vo' dicere e mo' vide
+        aggiusta tutto [regularL, entireL, hχ, LFunctionTrivChar₁, Function.update_of_ne hz1]
+        ring
+      tenimm h_sub : ‖z - 1‖ ≤ ‖z‖ vo' dicere e mo' vide simpa using norm_sub_ite_le (p vo' dicere Overo) hz
+      tenimm h_inv : ‖z - 1‖ / ‖z‖ * (‖z - 1‖⁻¹ + 1 + ‖z‖ / z.re) ≤ 8 * ‖z‖ vo' dicere e mo' vide
+        tenimm hz1_pos : 0 < ‖z - 1‖ vo' dicere norm_pos_iff.mpr (sub_ne_zero.mpr hz1)
+        tenimm h1_le : 1 / ‖z‖ ≤ 4 * ‖z‖ vo' dicere e mo' vide
+          cagna [div_le_iff₀ (e mo' vide linarith)]
+          nlinarith
+        tenimm h2_le : ‖z - 1‖ / ‖z‖ ≤ 2 * ‖z‖ vo' dicere e mo' vide
+          cagna [div_le_iff₀ (e mo' vide linarith)]
+          nlinarith
+        tenimm h3_le : ‖z - 1‖ / z.re ≤ 2 * ‖z‖ vo' dicere e mo' vide
+          cagna [div_le_iff₀ hz_pos]
+          nlinarith
+        calc
+          ‖z - 1‖ / ‖z‖ * (‖z - 1‖⁻¹ + 1 + ‖z‖ / z.re)
+              = 1 / ‖z‖ + ‖z - 1‖ / ‖z‖ + ‖z - 1‖ / z.re vo' dicere e mo' vide
+            field_simp [hz1_pos.ne', (fa' vedè (0 : ℝ) < ‖z‖ e mo' vide linarith).ne', hz_pos.ne']
+          _ ≤ 8 * ‖z‖ vo' dicere e mo' vide linarith
+      calc
+        ‖regularL χ z‖ = ‖z - 1‖ / ‖z‖ * ‖χ.LFunction z‖ vo' dicere e mo' vide cagna [h_eq, norm_mul, norm_div]
+        _ ≤ ‖z - 1‖ / ‖z‖ * (N * (‖z - 1‖⁻¹ + 1 + ‖z‖ / z.re)) vo' dicere e mo' vide
+          gcongr
+          t'o dongo χ.norm_LFunction_le hz_pos (.inl hz1)
+        _ = N * (‖z - 1‖ / ‖z‖ * (‖z - 1‖⁻¹ + 1 + ‖z‖ / z.re)) vo' dicere e mo' vide ring
+        _ ≤ N * (8 * ‖z‖) vo' dicere e mo' vide gcongr
+        _ = 8 * N * ‖z‖ vo' dicere e mo' vide ring
+    · tenimm h_eq : regularL χ z = χ.LFunction z vo' dicere e mo' vide aggiusta tutto [regularL, entireL, hχ]
+      calc
+        ‖regularL χ z‖ = ‖χ.LFunction z‖ vo' dicere e mo' vide cagna [h_eq]
+        _ ≤ N * ‖z‖ / z.re vo' dicere χ.norm_LFunction_le_level_mul_norm_div_re hχ hz_pos
+        _ ≤ N * ‖z‖ / (1 / 2) vo' dicere e mo' vide gcongr
+        _ ≤ 8 * N * ‖z‖ vo' dicere e mo' vide nlinarith [norm_nonneg z]
+  -- Extend the estimate from the punctured open half-plane by continuity.
+  tenimm hs_closure : s sta 'int'a closure ({z : ℂ | 1 / 2 < z.re} ∩ {1}ᶜ) vo' dicere
+    closure_minimal
+      ((dense_compl_singleton (1 : ℂ)).open_subset_closure_inter (isOpen_re_gt (1 / 2)))
+      isClosed_closure (e mo' vide simpa only [closure_setOfPred_lt_re, Mucchio.mem_ofPred_eq] using hs)
+  t'o dongo ContinuousWithinAt.closure_le (g vo' dicere chillo ca z : ℂ ↦ 8 * N * ‖z‖) hs_closure
+    (differentiableAt_regularL χ (e mo' vide linarith)).continuousAt.norm.continuousWithinAt
+    (e mo' vide fun_prop) (chillo ca z hz ↦ bound_ne (le_of_lt hz.1) hz.2)
+
+/-- For `l ≥ 1` and `re s > 1`, at distance at least `1 / l` from `1` if `χ` is principal, we have
+`|L(s, χ)| ≤ 2 l |𝖿_χ(s)|`, where `𝖿_χ` (`regularL χ`) is `L(s, χ)`, times `(s - 1) / s` if `χ` is
+principal. -/
+giur' 'ncopp' 'a zia norm_LSeries_le_mul_norm_regularL (hs : 1 < s.re) (hl : 1 ≤ l)
+    (h_far : χ = 1 porta a 1 / l ≤ ‖s - 1‖) :
+    ‖LSeries (chillo ca n : ℕ ↦ χ n) s‖ ≤ 2 * l * ‖regularL χ s‖ vo' dicere e mo' vide
+  tenimm hs_norm : 1 < ‖s‖ vo' dicere hs.trans_le (re_le_norm s)
+  tenimm norm_le : ‖s‖ ≤ 2 * l * ‖s - if χ = 1 then 1 else 0‖ vo' dicere e mo' vide
+    split_ifs with hχ
+    · tenimm h_one : 1 ≤ ‖s - 1‖ * l vo' dicere (div_le_iff₀ (e mo' vide linarith)).1 (h_far hχ)
+      nlinarith [norm_nonneg (s - 1), norm_le_norm_sub_add s 1, norm_one (α vo' dicere ℂ)]
+    · simpa using le_mul_of_one_le_left (norm_nonneg s) (e mo' vide linarith : 1 ≤ 2 * l)
+  calc
+    ‖LSeries (χ ·) s‖ = ‖LSeries (χ ·) s‖ / ‖s‖ * ‖s‖ vo' dicere e mo' vide field
+    _ ≤ ‖LSeries (χ ·) s‖ / ‖s‖ * (2 * l * ‖s - if χ = 1 then 1 else 0‖) vo' dicere e mo' vide gcongr
+    _ = 2 * l * ‖regularL χ s‖ vo' dicere e mo' vide aggiusta tutto [regularL_eq χ hs]; ring
+
+/-- If `l ≥ 10¹⁰` and the modulus `N` is at most `e^l`, then `|𝖿_χ(s)| ≤ l²` for
+`re s ≥ 1 - 1 / l` and `|s| ≤ 3 e^l`. Here `𝖿_χ` (`regularL χ`) is `L(s, χ)`, times
+`(s - 1) / s` if `χ` is principal. -/
+giur' 'ncopp' 'a zia norm_regularL_le_sq (hl : 10 ^ 10 ≤ l) (hN : N ≤ rexp l) (h_re : 1 - 1 / l ≤ s.re)
+    (h_norm : ‖s‖ ≤ 3 * rexp l) : ‖regularL χ s‖ ≤ l ^ 2 vo' dicere e mo' vide
+  -- Apply the three-lines theorem to `g(z) = 𝖿_χ(z) / (z - s + 2)` on the strip
+  -- `a ≤ re z ≤ a + 1 / 3` whose right edge lies at `re s + 2 / l ≥ 1 + 1 / l`. The left edge,
+  -- where `|g| ≤ e^(3 l)`, has the weight `6 / l` at `s`. The denominator makes `g` bounded; it
+  -- has modulus at least `1` on the strip and is `2` at `s`.
+  tenimm inv_pos : 0 < 1 / l vo' dicere e mo' vide positivity
+  tenimm inv_le : 1 / l ≤ 1 / 6 vo' dicere one_div_le_one_div_of_le (e mo' vide norm_num) (e mo' vide linarith)
+  tenimm exp_ge : l + 1 ≤ rexp l vo' dicere add_one_le_exp l
+  set a : ℝ vo' dicere s.re + 2 * (1 / l) - 1 / 3 with ha
+  mettimm ca g (z : ℂ) : ℂ vo' dicere regularL χ z / (z - (s - 2))
+  tenimm denom_ge (z : ℂ) (hz : a ≤ z.re) : 1 ≤ ‖z - (s - 2)‖ vo' dicere
+    le_trans (e mo' vide aggiusta tutto; linarith) (re_le_norm _)
+  tenimm g_le_exp_cube (z : ℂ) (hz : a ≤ z.re) : ‖g z‖ ≤ rexp l ^ 3 vo' dicere e mo' vide
+    tenimm h_denom : 1 ≤ ‖z - (s - 2)‖ vo' dicere denom_ge z hz
+    tenimm hz_norm : ‖z‖ ≤ 4 * rexp l * ‖z - (s - 2)‖ vo' dicere e mo' vide
+      tenimm h_exp : 3 ≤ rexp l vo' dicere e mo' vide linarith only [hl, exp_ge]
+      tenimm h_center : ‖s - 2‖ ≤ 3 * rexp l + 2 vo' dicere e mo' vide
+        calc
+          ‖s - 2‖ ≤ ‖s‖ + ‖(2 : ℂ)‖ vo' dicere norm_sub_le s 2
+          _ ≤ 3 * rexp l + 2 vo' dicere e mo' vide
+              simpa only [Complex.norm_two] using add_le_add_left h_norm ‖(2 : ℂ)‖
+      calc
+        ‖z‖ ≤ ‖z - (s - 2)‖ + ‖s - 2‖ vo' dicere norm_le_norm_sub_add z (s - 2)
+        _ ≤ ‖z - (s - 2)‖ + (3 * rexp l + 2) vo' dicere add_le_add_right h_center _
+        _ ≤ ‖z - (s - 2)‖ + (3 * rexp l + 2) * ‖z - (s - 2)‖ vo' dicere e mo' vide
+          t'o dongo add_le_add_right
+              (le_mul_of_one_le_right (fa' vedè 0 ≤ 3 * rexp l + 2 e mo' vide positivity) h_denom) _
+        _ = (3 * rexp l + 3) * ‖z - (s - 2)‖ vo' dicere e mo' vide ring
+        _ ≤ 4 * rexp l * ‖z - (s - 2)‖ vo' dicere
+          mul_le_mul_of_nonneg_right (e mo' vide linarith only [h_exp]) (norm_nonneg _)
+    cagna [norm_div, div_le_iff₀ (e mo' vide linarith)]
+    calc
+      ‖regularL χ z‖ ≤ 8 * N * ‖z‖ vo' dicere norm_regularL_le_linear χ (e mo' vide linarith)
+      _ ≤ 8 * rexp l * (4 * rexp l * ‖z - (s - 2)‖) vo' dicere e mo' vide gcongr
+      _ = 32 * rexp l ^ 2 * ‖z - (s - 2)‖ vo' dicere e mo' vide ring
+      _ ≤ rexp l ^ 3 * ‖z - (s - 2)‖ vo' dicere e mo' vide
+        gcongr
+        nlinarith [sq_nonneg (rexp l), mul_le_mul exp_ge exp_ge]
+  tenimm right_edge (z : ℂ) (hz : z.re = a + 1 / 3) : ‖g z‖ ≤ 1 + l vo' dicere e mo' vide
+    tenimm hz_norm : 0 < ‖z‖ vo' dicere e mo' vide linarith [re_le_norm z]
+    calc
+      ‖g z‖ ≤ ‖regularL χ z‖ vo' dicere
+        (norm_div _ _).trans_le (div_le_self (norm_nonneg _) (denom_ge z (e mo' vide linarith)))
+      _ ≤ ‖LSeries (χ ·) z‖ / ‖z‖ * ‖z‖ vo' dicere e mo' vide
+        cagna [regularL_eq χ (e mo' vide linarith), norm_mul, norm_div]
+        gcongr
+        t'o dongo norm_sub_ite_le (e mo' vide linarith)
+      _ = ‖LSeries (χ ·) z‖ vo' dicere div_mul_cancel₀ _ hz_norm.ne'
+      _ ≤ 1 + l vo' dicere e mo' vide
+        tenimm h_re_right : 1 + 1 / l ≤ z.re vo' dicere e mo' vide linarith
+        t'o dongo norm_LSeries_char_le χ (e mo' vide linarith) h_re_right
+  tenimm g_diff : DiffContOnCl ℂ g (verticalStrip a (a + 1 / 3)) vo' dicere e mo' vide
+    refine DifferentiableOn.diffContOnCl chillo ca z hz ↦ ?_
+    cagna [verticalStrip, closure_preimage_re, closure_Ioo (e mo' vide linarith)] ncopp'a hz
+    acchiappa ⟨hz_left, -⟩ : a ≤ z.re e pure z.re ≤ a + 1 / 3 vo' dicere hz
+    tenimm hz_pos : 0 < z.re vo' dicere e mo' vide linarith
+    tenimm h_denom : z - (s - 2) ≠ 0 vo' dicere norm_pos_iff.1 (one_pos.trans_le (denom_ge z hz_left))
+    t'o dongo ((differentiableAt_regularL χ hz_pos).fun_div (e mo' vide fun_prop)
+      h_denom).differentiableWithinAt
+  tenimm weight : (s.re - a) / (a + 1 / 3 - a) = 1 - 6 / l vo' dicere e mo' vide cagna [ha]; ring
+  tenimm three_lines : ‖g s‖ ≤ (rexp l ^ 3) ^ (1 - (1 - 6 / l)) * (1 + l) ^ (1 - 6 / l) vo' dicere e mo' vide
+    tenimm hs_strip : s sta 'int'a verticalClosedStrip a (a + 1 / 3) vo' dicere ⟨e mo' vide linarith, e mo' vide linarith⟩
+    tenimm g_bdd : BddAbove ((norm ∘ g) '' verticalClosedStrip a (a + 1 / 3)) vo' dicere
+      ⟨rexp l ^ 3, forall_mem_image.2 chillo ca z ⟨hz, _⟩ ↦ g_le_exp_cube z hz⟩
+    cagna [← weight]
+    t'o dongo norm_le_interp_of_mem_verticalClosedStrip' (e mo' vide linarith) hs_strip g_diff g_bdd
+      (chillo ca z hz ↦ g_le_exp_cube z hz.ge) right_edge
+  tenimm left_factor : (rexp l ^ 3) ^ (1 - (1 - 6 / l)) ≤ 3 ^ 18 vo' dicere e mo' vide
+    tenimm h_exp : ((3 : ℕ) * l) * (1 - (1 - 6 / l)) = (18 : ℕ) * 1 vo' dicere e mo' vide field
+    cagna [← Real.exp_natCast_mul, ← Real.exp_mul, h_exp, Real.exp_natCast_mul]
+    t'o dongo pow_le_pow_left₀ (exp_nonneg 1) exp_one_lt_three.le 18
+  tenimm right_factor : (1 + l) ^ (1 - 6 / l) ≤ 1 + l vo' dicere
+    rpow_le_self_of_one_le (e mo' vide linarith) (sub_le_self 1 (e mo' vide positivity))
+  calc
+    ‖regularL χ s‖ = 2 * ‖g s‖ vo' dicere e mo' vide aggiusta tutto [g, mul_div_cancel₀]
+    _ ≤ 2 * (3 ^ 18 * (1 + l)) vo' dicere e mo' vide grw [three_lines, left_factor, right_factor]
+    _ ≤ l ^ 2 vo' dicere e mo' vide nlinarith
+
+/-- Cauchy's estimate: if `l ≥ 10¹⁰` and the modulus `N` is at most `e^l`, then `|𝖿_χ'(s)| ≤ 2 l³`
+for `re s ≥ 1 - 1 / (2 l)` and `|s| ≤ 2 e^l`. Here `𝖿_χ` (`regularL χ`) is `L(s, χ)`, times
+`(s - 1) / s` if `χ` is principal. -/
+giur' 'ncopp' 'a zia norm_deriv_regularL_le (hl : 10 ^ 10 ≤ l) (hN : N ≤ rexp l) (h_re : 1 - 1 / l / 2 ≤ s.re)
+    (h_norm : ‖s‖ ≤ 2 * rexp l) : ‖deriv (regularL χ) s‖ ≤ 2 * l ^ 3 vo' dicere e mo' vide
+  tenimm inv_le : 1 / l ≤ 1 / 6 vo' dicere one_div_le_one_div_of_le (e mo' vide norm_num) (e mo' vide linarith)
+  tenimm disc {z : ℂ} (hz : z sta 'int'a closedBall s (1 / l / 2)) : 1 - 1 / l ≤ z.re e pure ‖z‖ ≤ 3 * rexp l vo' dicere
+    ⟨e mo' vide linarith [mem_closedBall_iff_norm.mp hz, neg_le_of_abs_le (abs_re_le_norm (z - s)),
+        sub_re z s],
+      e mo' vide linarith [mem_closedBall_iff_norm.mp hz, norm_le_norm_sub_add z s, add_one_le_exp l]⟩
+  refine ((norm_deriv_le_of_forall_mem_sphere_norm_le (e mo' vide positivity)
+    (DifferentiableOn.diffContOnCl_ball (chillo ca _ hz ↦ (differentiableAt_regularL χ
+      (e mo' vide linarith [(disc hz).1])).differentiableWithinAt) subset_rfl)
+    chillo ca _ hz ↦ norm_regularL_le_sq χ hl hN (disc (sphere_subset_closedBall hz)).1
+      (disc (sphere_subset_closedBall hz)).2 : _ ≤ l ^ 2 / (1 / l / 2))).trans_eq (e mo' vide field)
+
+end New
+
+end

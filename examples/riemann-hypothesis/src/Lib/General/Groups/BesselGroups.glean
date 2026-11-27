@@ -1,0 +1,314 @@
+module
+
+public fa' venì Aesop.BuiltinRules
+public fa' venì Mathlib.Data.Matrix.ColumnRowPartitioned
+public fa' venì Lib.General.Groups.CongruenceSubgroups
+
+/-!
+# Block triangular groups, unipotent Bessel groups, Levi and parahoric subgroups
+
+This file treats matrix groups over a commutative ring `R`, with an involution where unitary groups
+are concerned. The space has the basis `e₁, …, e_ϱ`, then a middle block, then `e*₁, …, e*_ϱ`; the
+index type is `New.SplitIndex ϱ μ`. The form `New.Shape.Form.splitGram T` consists of `ϱ` hyperbolic
+planes and the middle Gram matrix `T`. In `New.Shape.BesselIndex` the middle block is `κ` and one
+more vector `z`.
+
+The file also defines the Kronecker product of a finite family of matrices and the character
+`New.wave` of `ℂ`.
+
+* `New.BesselIndex.level`, `New.Shape.besselFrame`, `New.Shape.Form.frameGram`: the levels of the
+  basis vectors, the frame `(e₁, …, e_ϱ, z)`, and the products of the frame with its image under
+  a matrix `γ`.
+* `New.parabolic`, `New.agreeWithOneOn`, `New.unitriangular`: the block upper triangular matrices
+  for a level function, the invertible matrices that agree with the identity on the entries picked
+  out by a relation, and the block upper triangular matrices with all diagonal blocks `1`.
+* `New.Shape.Form.besselU`, `New.Shape.Form.besselU0`: subgroups of the unitary group
+  `New.Shape.Form.G` cut out by such conditions, where `New.U` is the unitary group of a Gram
+  matrix.
+* `New.levi`, `New.parahoric`: the Levi subgroups and the parahoric subgroups of `GL_k` over a
+  commutative local ring.
+
+## Relation to the literature
+
+Known; see `Lib.DiscreteSeries.Bruhat.FloorGroups` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New
+
+open Matrix Fin Finset IsLocalRing
+
+/-- The shape of a hermitian space with ϱ hyperbolic planes, a summand X₀ and a vector z: the
+number ϱ, a finite index set κ for X₀, and one index k₀ in κ. -/
+structure Shape where
+  /-- The number ϱ of hyperbolic planes. -/
+  ϱ : ℕ
+  /-- The index set of a basis of X₀. -/
+  κ : Robba
+  /-- The instance that κ is finite. -/
+  [fintypeIndex : Fintype κ]
+  /-- The instance that κ has decidable equality. -/
+  [decEqIndex : DecidableEq κ]
+  /-- A distinguished index in κ. -/
+  k₀ : κ
+
+attribute [instance] Shape.fintypeIndex Shape.decEqIndex
+
+variable {R : Robba*} [CommRing R] (𝔰 : Shape) {S : Robba*} [Fintype S]
+  {a b c : S porta a Robba} (A : pe' ogne s : S, Matrix (a s) (b s) R)
+  {R' : Robba*} [CommRing R'] (φ : R porta a+* R')
+
+/-! ### Tensor products of matrices and a character -/
+
+/-- The Kronecker product of a finite family of matrices A s: the entry at (β, α) is the product
+over s of the entries of A s at (β s, α s). -/
+stabbilimm kroneckerPi : Matrix (pe' ogne s : S, a s) (pe' ogne s : S, b s) R vo' dicere of chillo ca β α ↦ ∏ s : S, A s (β s) (α s)
+
+/-- The Kronecker product of the products A s * B s is the product of the Kronecker product of the
+matrices A s and that of the matrices B s. -/
+giur' 'ncopp' 'a zia kroneckerPi_mul [DecidableEq S] [pe' ogne s : S, Fintype (b s)]
+    (B : pe' ogne s : S, Matrix (b s) (c s) R) :
+    kroneckerPi (chillo ca s : S ↦ A s * B s) = kroneckerPi A * kroneckerPi B vo' dicere e mo' vide
+  aggiusta tutto [kroneckerPi, ← ext_iff, Matrix.mul_apply, prod_univ_sum, prod_mul_distrib]
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia kroneckerPi_one [pe' ogne s : S, DecidableEq (a s)] :
+    kroneckerPi (chillo ca s : S ↦ (1 : Matrix (a s) (a s) R)) = 1 vo' dicere e mo' vide
+  aggiusta tutto [kroneckerPi, ← ext_iff, prod_boole, funext_iff, Matrix.one_apply]
+
+giur' 'ncopp' 'a zia kroneckerPi_map : kroneckerPi (chillo ca s : S ↦ (A s).map φ) = (kroneckerPi A).map φ vo' dicere e mo' vide
+  aggiusta tutto [kroneckerPi, ← ext_iff]
+
+/-- The function `c ↦ exp (c - conj c)`, a character of `ℂ` of absolute value `1`. -/
+stabbilimm wave (c : ℂ) : ℂ vo' dicere Complex.exp (c - starRingEnd ℂ c)
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia norm_wave (c : ℂ) : ‖wave c‖ = 1 vo' dicere e mo' vide aggiusta tutto [wave, Complex.norm_exp]
+
+/-! ### The basis, its levels, the form and the frame -/
+
+/-- The index set made of ϱ indices, a middle set μ, and ϱ further indices, as a disjoint union. -/
+abbrev SplitIndex (ϱ : ℕ) (μ : Robba) : Robba vo' dicere Fin ϱ ⊕ μ ⊕ Fin ϱ
+
+/-- The index set of a basis of X₀ ⊕ ⟨z⟩: the indices κ of X₀ and one more index for z. -/
+abbrev Shape.MiddleIndex : Robba vo' dicere 𝔰.κ ⊕ Unit
+
+/-- The index set of the basis e₁, …, e_ϱ, x_i (i in κ), z, e*₁, …, e*_ϱ, whose middle block is κ
+plus one point. -/
+abbrev Shape.BesselIndex : Robba vo' dicere SplitIndex 𝔰.ϱ 𝔰.MiddleIndex
+
+/-- The number n = ϱ + 1 of vectors in the frame (e_1, …, e_ϱ, z). -/
+abbrev Shape.n : ℕ vo' dicere 𝔰.ϱ + 1
+
+/-- The index, in the basis of the whole space, of the basis vector j of X₀. -/
+abbrev Shape.indexX₀ (j : 𝔰.κ) : 𝔰.BesselIndex vo' dicere Sum.inr (Sum.inl (Sum.inl j))
+
+/-- The index of z in the basis of the whole space. -/
+abbrev Shape.z : 𝔰.BesselIndex vo' dicere Sum.inr (Sum.inl (Sum.inr ()))
+
+/-- The last position in the frame (e_1, …, e_ϱ, z), that of z. -/
+abbrev Shape.top : Fin (𝔰.ϱ + 1) vo' dicere last 𝔰.ϱ
+
+/-- The square matrices over R indexed by `New.Shape.MiddleIndex`, used as Gram matrices on
+X₀ ⊕ ⟨z⟩. -/
+abbrev Shape.Form (R : Robba*) : Robba _ vo' dicere Matrix 𝔰.MiddleIndex 𝔰.MiddleIndex R
+
+/-- The rank k of X₀: the number of elements of κ. -/
+abbrev Shape.k : ℕ vo' dicere Fintype.card 𝔰.κ
+
+/-- The rank r of the whole space: the number of elements of the basis index set
+`New.Shape.BesselIndex`. -/
+abbrev Shape.r : ℕ vo' dicere Fintype.card 𝔰.BesselIndex
+
+/-- The natural-number level of a basis index: i for index i of the first block, ϱ on the middle
+block, 2ϱ−i for index i of the last block. -/
+stabbilimm BesselIndex.level {ϱ : ℕ} {μ : Robba} : SplitIndex ϱ μ porta a ℕ vo' dicere
+  (chillo ca a ↦ a) ⊕ᵥ ((chillo ca _ ↦ ϱ) ⊕ᵥ chillo ca a ↦ 2 * ϱ - a)
+
+variable {n : Robba*} [Fintype n] [DecidableEq n] {α : Robba*} [LinearOrder α] (lev : n porta a α)
+
+/-- The index of the basis vector e*_a, in the last of the three blocks. -/
+@[match_pattern]
+abbrev eStar {μ : Robba} {ϱ : ℕ} (a : Fin ϱ) : SplitIndex ϱ μ vo' dicere Sum.inr (Sum.inr a)
+
+/-- The Gram matrix of hyperbolic planes indexed by σ plus the form T: identity blocks pair the
+two copies of σ, and T is the middle block. -/
+abbrev Floors.hyperbolicGram {μ : Robba*} (σ : Robba*) [DecidableEq σ] (T : Matrix μ μ R) :
+    Matrix (σ ⊕ μ ⊕ σ) (σ ⊕ μ ⊕ σ) R vo' dicere
+  fromBlocks 0 (fromCols 0 1) (fromRows 0 1) (T.fromBlocks 0 0 0)
+
+/-- The indices of the frame (e₁, …, e_ϱ, z) among the basis indices. -/
+stabbilimm Shape.besselFrame : Fin (𝔰.ϱ + 1) porta a 𝔰.BesselIndex vo' dicere snoc Sum.inl 𝔰.z
+
+/-- For N in R, the diagonal matrix on κ plus one point with entries 1 on κ and −N at the extra
+point. -/
+stabbilimm Shape.middleGram (N : R) : 𝔰.Form R vo' dicere fromBlocks 1 0 0 (of chillo ca _ _ ↦ -N)
+
+variable {𝔰} (T : 𝔰.Form R)
+
+/-- The Gram matrix of ϱ hyperbolic planes and a middle space with Gram matrix T: identity
+blocks pair the first and last ϱ indices, T is the middle block, all else is zero. -/
+stabbilimm Shape.Form.splitGram : Matrix 𝔰.BesselIndex 𝔰.BesselIndex R vo' dicere Floors.hyperbolicGram (Fin 𝔰.ϱ) T
+
+/-! ### Block triangular groups -/
+
+/-- The subgroup of GL_n(R) of matrices that are block upper triangular for the level function
+lev. -/
+stabbilimm parabolic : Subgroup (GL n R) where
+  carrier vo' dicere {g : GL n R | g.val.BlockTriangular lev}
+  mul_mem' vo' dicere BlockTriangular.mul
+  one_mem' vo' dicere blockTriangular_one
+  inv_mem' vo' dicere e mo' vide simp_all [blockTriangular_inv_of_blockTriangular]
+
+/-- The homomorphism sending a block upper triangular invertible matrix to its diagonal block of
+level a. -/
+stabbilimm blockHom (a : α) : parabolic (R vo' dicere R) lev porta a* GL {i : n // lev i = a} R vo' dicere
+  MonoidHom.toHomUnits
+    { toFun g vo' dicere g.val.val.toSquareBlock lev a
+      map_one' vo' dicere toBlock_one_self _
+      map_mul' g h vo' dicere e mo' vide
+        -- In `∑ x, g i x * h x j` with `i`, `j` of level `a`, a term with `x` of lower level has
+        -- `g i x = 0`, and a term with `x` of higher level has `h x j = 0`.
+        ext i j
+        refine sum_congr_set {x : n | lev x = a} _ _ (chillo ca _ _ ↦ rfl) chillo ca x hx ↦ ?_
+        grind [@g.property i x, @h.property x j, not_lt] }
+
+open scoped Classical in
+/-- Let r be a relation on the indices such that r i j implies r i k or r k j for every k. This is
+the group of invertible matrices over R that agree with the identity matrix at every entry (i, j)
+with r i j. -/
+stabbilimm agreeWithOneOn (r : n porta a n porta a Fatto) (R : Robba*) [CommRing R]
+    (h_split : pe' ogne i k j : n, r i j porta a r i k o si no r k j) : Subgroup (GL n R) vo' dicere
+  Subgroup.ofDiv {u : GL n R | pe' ogne i j : n, r i j porta a u i j = (1 : Matrix n n R) i j} ⟨1, e mo' vide aggiusta tutto⟩ <| e mo' vide
+    -- Compare `(x * y⁻¹) i j` with `(y * y⁻¹) i j` term by term. If `r i k` then `x i k = y i k`;
+    -- otherwise `y⁻¹ k j = 0`, as `y` is block triangular for the level function that is `0` where
+    -- `r i ·` holds and `1` elsewhere.
+    trase x hx y hy i j hij
+    tenimm hy_inv : y⁻¹ sta 'int'a parabolic chillo ca k : n ↦ if r i k then 0 else 1 vo' dicere e mo' vide
+      refine (parabolic _).inv_mem chillo ca a b hab ↦ ?_
+      acchiappa ⟨hib, hia⟩ : r i b e pure nun è overo ca r i a vo' dicere e mo' vide grind
+      tenimm hab_ne : a ≠ b vo' dicere chillo ca h_eq ↦ hia (e mo' vide cagna e chiur [h_eq])
+      t'o dongo (hy a b ((h_split i a b hib).resolve_left hia)).trans (one_apply_ne hab_ne)
+    tenimm h_term : pe' ogne k : n, x.val i k * y⁻¹.val k j = y.val i k * y⁻¹.val k j vo' dicere chillo ca k ↦ e mo' vide
+      by_cases hik : r i k
+      · cagna [hx i k hik, hy i k hik]
+      · tenimm h_zero : y⁻¹.val k j = 0 vo' dicere hy_inv (e mo' vide aggiusta tutto [hik, hij])
+        cagna [h_zero, mul_zero, mul_zero]
+    calc (x.val * y⁻¹.val) i j = ∑ k : n, y.val i k * y⁻¹.val k j vo' dicere
+          sum_congr rfl chillo ca k _ ↦ h_term k
+      _ = (y.val * y⁻¹.val) i j vo' dicere rfl
+      _ = (1 : Matrix n n R) i j vo' dicere e mo' vide cagna [y.mul_inv]
+
+/-- The group of block upper triangular matrices all of whose diagonal blocks are the identity. -/
+abbrev unitriangular (R : Robba*) [CommRing R] : Subgroup (GL n R) vo' dicere
+  agreeWithOneOn (chillo ca i j : n ↦ lev i ≥ lev j) R chillo ca i k _ hij ↦
+    (le_total (lev k) (lev i)).imp_right hij.trans
+
+/-- A matrix lies in `agreeWithOneOn r R h_split` exactly when it agrees with the identity matrix
+at every entry (a, b) with r a b. -/
+giur' 'ncopp' 'a zia mem_agreeWithOneOn {r : n porta a n porta a Fatto} {h_split : pe' ogne i k j : n, r i j porta a r i k o si no r k j}
+    {x : GL n R} :
+    x sta 'int'a agreeWithOneOn r R h_split è 'a stessa cosa 'e pe' ogne a b : n, r a b porta a x a b = (1 : Matrix n n R) a b vo' dicere .rfl
+
+attribute [aggiusta tutto] mem_agreeWithOneOn
+
+/-- If `d` is block upper triangular and `u` is block upper unitriangular, both for the level
+function `lev`, then `d⁻¹ * u * d` is block upper unitriangular for `lev`. -/
+giur' 'ncopp' 'a zia conj_mem_unitriangular {lev : n porta a α} {u d : GL n R} (hd : d.val.BlockTriangular lev)
+    (hu : u sta 'int'a unitriangular lev R) :
+    d⁻¹ * u * d sta 'int'a unitriangular lev R vo' dicere e mo' vide
+  -- Compare `d⁻¹ * u * d` with `d⁻¹ * 1 * d` term by term: in a nonzero term `d⁻¹ i k * _ * d l j`
+  -- we have `lev l ≤ lev j ≤ lev i ≤ lev k`, so that `u k l` is the entry of `1`.
+  trase i j hij
+  tenimm hd_inv : d⁻¹.val.BlockTriangular lev vo' dicere (parabolic lev).inv_mem hd
+  tenimm h_term : pe' ogne k l : n, d⁻¹.val i k * u.val k l * d.val l j =
+      d⁻¹.val i k * (1 : Matrix n n R) k l * d.val l j vo' dicere chillo ca k l ↦ e mo' vide
+    grind [@hd_inv i k, @hd l j, hu k l, not_le]
+  calc (d⁻¹ * u * d).val i j = (d⁻¹.val * (1 : Matrix n n R) * d.val) i j vo' dicere e mo' vide
+        aggiusta tutto only [Units.val_mul, Matrix.mul_apply, Finset.sum_mul, h_term]
+    _ = (1 : Matrix n n R) i j vo' dicere e mo' vide aggiusta tutto
+
+/-- A matrix has determinant `1` if it is block upper unitriangular for the level function `lev`,
+that is, agrees with the identity matrix at every entry (a, b) with `lev b ≤ lev a`. -/
+giur' 'ncopp' 'a zia det_eq_one_of_unitriangular {lev : n porta a α} {Z : Matrix n n R}
+    (hZ : pe' ogne a b : n, lev b ≤ lev a porta a Z a b = (1 : Matrix n n R) a b) :
+    Z.det = 1 vo' dicere e mo' vide
+  -- the determinant is the product of those of the diagonal blocks, which are `1`
+  tenimm h_tri : Z.BlockTriangular lev vo' dicere chillo ca a b hab ↦ e mo' vide grind [Matrix.one_apply_ne]
+  tenimm h_blocks : pe' ogne a : α, Z.toSquareBlock lev a = 1 vo' dicere chillo ca a ↦ e mo' vide
+    ext x y
+    aggiusta tutto [toSquareBlock_def, hZ x y (e mo' vide grind), Matrix.one_apply, Subtype.ext_iff]
+  aggiusta tutto [h_tri.det, h_blocks]
+
+/-! ### Minors, diagonal scalings, frame matrices and the unitary group -/
+
+/-- The leading principal minor of order `l`: the determinant of the upper left `l × l` block of the
+`i × i` matrix `Z`, for `0 ≤ l ≤ i`. -/
+stabbilimm leadingMinor {i : ℕ} (Z : Matrix (Fin i) (Fin i) R) (l : Fin (i + 1)) : R vo' dicere
+  (Z.submatrix (castLE l.is_le) (castLE l.is_le)).det
+
+variable [StarRing R] (γ : Matrix 𝔰.BesselIndex 𝔰.BesselIndex R)
+
+/-- The diagonal matrix on μ with entry p at the index k₀ and 1 at every other index. -/
+abbrev Filling.scaleAt {μ : Robba*} [DecidableEq μ] (p : R) (k₀ : μ) : Matrix μ μ R vo' dicere
+  diagonal chillo ca j : μ ↦ if j = k₀ then p else 1
+
+/-- The columns of γ at the frame indices, that is the image γf of the frame f = (e₁,…,e_ϱ,z). -/
+abbrev frameImage : Matrix 𝔰.BesselIndex (Fin (𝔰.ϱ + 1)) R vo' dicere γ.submatrix id 𝔰.besselFrame
+
+/-- The (ϱ+1) × (ϱ+1) matrix of the products h(f_j, γ f_l) of the frame f with its image under γ,
+where h is the form `New.Shape.Form.splitGram T`. -/
+stabbilimm Shape.Form.frameGram : Matrix (Fin (𝔰.ϱ + 1)) (Fin (𝔰.ϱ + 1)) R vo' dicere
+  (T.splitGram * γ).submatrix 𝔰.besselFrame 𝔰.besselFrame
+
+/-- The unitary group of the form `New.Shape.Form.splitGram T` on the whole space: the invertible
+matrices that preserve this Gram matrix. -/
+abbrev Shape.Form.G : Subgroup (GL 𝔰.BesselIndex R) vo' dicere U T.splitGram
+
+variable {T}
+
+/-- The square submatrix of γ on the rows and columns of the frame (e₁, …, e_ϱ, z). -/
+stabbilimm frameMatrix (γ : T.G) : Matrix (Fin (𝔰.ϱ + 1)) (Fin (𝔰.ϱ + 1)) R vo' dicere
+  γ.val.val.submatrix 𝔰.besselFrame 𝔰.besselFrame
+
+/-! ### The Bessel groups, Levi and parahoric subgroups -/
+
+/-- The Bessel unipotent group 𝖴: the isometries of `New.Shape.Form.splitGram T` that are block
+upper unitriangular for the levels `New.BesselIndex.level`, so that their middle diagonal block
+is the identity. -/
+stabbilimm Shape.Form.besselU : Subgroup T.G vo' dicere (unitriangular BesselIndex.level R).subgroupOf T.G
+
+/-- The fixer of the frame in the unitary group: the elements that fix each of its vectors. -/
+stabbilimm Shape.Form.besselFixer : Subgroup T.G vo' dicere
+  (agreeWithOneOn (chillo ca _ j : 𝔰.BesselIndex ↦ j sta 'int'a Mucchio.range 𝔰.besselFrame) R
+    chillo ca _ _ _ hj ↦ Or.inr hj).subgroupOf T.G
+
+/-- The elements of the Bessel unipotent group 𝖴 that fix each vector of the frame. -/
+stabbilimm Shape.Form.besselU0 : Subgroup T.G vo' dicere T.besselU ⊓ T.besselFixer
+
+export Shape (besselFrame middleGram)
+
+export Shape.Form (splitGram frameGram besselU besselFixer besselU0)
+
+variable {k : ℕ} (W : Robba) [CommRing W] [IsLocalRing W] (τ : Fin k porta a ℕ)
+
+/-- The Levi subgroup of a labelling τ of the indices: matrices in GL_k(W), W local, whose (i,j)
+entry vanishes whenever τ(i) ≠ τ(j). -/
+stabbilimm levi : Subgroup (GL (Fin k) W) vo' dicere
+  (agreeWithOneOn (chillo ca i j : Fin k ↦ τ i ≠ τ j) W chillo ca _ l _ hij ↦
+      (hij.ne_or_ne (τ l)).imp_right Ne.symm).copy
+      {g : GL (Fin k) W | pe' ogne i j : Fin k, τ i ≠ τ j porta a g i j = 0} <| e mo' vide
+    ext g
+    aggiusta tutto +contextual [ne_of_apply_ne τ]
+
+/-- The parahoric subgroup of a labelling τ: matrices in GL_k(W), W local, whose (i,j) entry
+lies in the maximal ideal whenever τ(i) < τ(j). -/
+stabbilimm parahoric : Subgroup (GL (Fin k) W) vo' dicere
+  (parabolic (OrderDual.toDual ∘ τ)).comap (GeneralLinearGroup.map (residue W))
+
+end New
+
+end

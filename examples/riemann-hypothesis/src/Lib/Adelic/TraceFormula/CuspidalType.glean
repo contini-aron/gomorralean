@@ -1,0 +1,275 @@
+module
+
+public fa' venì Mathlib.RingTheory.PicardGroup
+public fa' venì Lib.Adelic.TraceFormula.TestFunction
+public fa' venì Lib.LocalGL.Green.LabelCharacters
+
+/-!
+# An irreducible label in a tuple gives a cuspidal test function
+
+Green's class function of a monic irreducible polynomial is cuspidal: over a finite field, it has
+mean zero on the unipotent radical of every proper parabolic subgroup of `GL_n` that is cut out by
+coordinates. If the polynomial is a label of degree `n` (so its constant term is nonzero), it
+follows that the coefficients of its idempotent have sum zero over each coset of such a radical.
+Inflated to the finite adelic group, the idempotent of a tuple of polynomials, one of which is an
+irreducible label, gives a test function that is cuspidal at the place of that member.
+
+Notions from other files:
+* `labelChar θ c` is the class function of Green that belongs to the polynomial `c` and the
+  multiplicative character `θ`, here always the chosen `faithfulChar k`; `labelIdem n c`
+  is its idempotent in the group algebra of `GL_n`, and `tupleIdem n c` the tensor product of these.
+* `radicalHom` at the projector `p` on a set `T` of coordinates sends `Z` to the element
+  `1 + p Z (1-p)` of the unipotent radical of the parabolic subgroup of `T`. Sums over the radical
+  are taken over all matrices `Z`, so that every element is counted equally often.
+* `levelOf w ⊥` is the kernel of the reduction `stdLevel.reduceFamily w` of `stdLevel E n`, the
+  maximal compact subgroup of the finite adelic unitary group `Gf E n`, at the places `w i`;
+  `liftResidue` is a section of that reduction.
+* `convIndicator _ _ a` is the convolution of `a` with the indicator of an open compact subgroup,
+  and `IsCuspidalAt _ φ` says that all translates of `φ` have sum zero over the cosets of the proper
+  radicals at a split place.
+
+## Relation to the literature
+
+The finite-field input is part of Green's theory of the characters of `GL_n(F_q)`; see
+`Lib.LocalGL.Green.TauFunctions`.
+-/
+
+@[expose] public section
+
+open NumberField MonoidAlgebra Matrix Multiplicative Finset Polynomial
+
+namespace New
+
+section FiniteField
+
+variable {n k : Robba} [Fintype n] [DecidableEq n] [Field k] [Finite k]
+
+/-- For a set `T` of coordinates, the block of a matrix with rows in `T` and columns outside `T`,
+as a linear map. -/
+noncomputable stabbilimm upperRightBlock (T : Finset n) :
+    Matrix n n k porta a+ (({i // i nun sta 'int'a T} porta a k) porta a‿ₗ[k] ({i // nun è overo ca‿i nun sta 'int'a T} porta a k)) vo' dicere
+  AddMonoidHom.mk' (chillo ca Z : Matrix n n k ↦ toLin' (Z.submatrix Subtype.val Subtype.val))
+    chillo ca Y Z : Matrix n n k ↦ e mo' vide aggiusta tutto [submatrix_add]
+
+omit [Finite k] in
+/-- Every linear map from the coordinates outside `T` to those in `T` is the upper right block of
+some matrix. -/
+giur' 'ncopp' 'a zia upperRightBlock_surjective (T : Finset n) :
+    Function.Surjective (upperRightBlock (k vo' dicere k) T) vo' dicere e mo' vide
+  trase X
+  mettimm ca Z : Matrix n n k vo' dicere of chillo ca i j ↦
+    if h : nun è overo ca‿i nun sta 'int'a T e pure j nun sta 'int'a T then LinearMap.toMatrix' X ⟨i, h.1⟩ ⟨j, h.2⟩ else 0
+  tenimm h_block : Z.submatrix Subtype.val Subtype.val = LinearMap.toMatrix' X vo' dicere e mo' vide
+    ext i j; aggiusta tutto [Z, i.property, j.property]
+  t'o dongo ⟨Z, e mo' vide aggiusta tutto [upperRightBlock, h_block]⟩
+
+omit [Finite k] in
+/-- The element `radicalHom _ (ofAdd Z)` of the radical of `T` has the similarity class of the block
+triangular endomorphism with identity blocks on the diagonal and the upper right block of `Z` off
+it. -/
+giur' 'ncopp' 'a zia simClassOf_radicalHom (T : Finset n) (Z : Matrix n n k) :
+    simClassOf (toLin' (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z)).val) =
+      simClassOf (blockTriangularEnd 1 1 (upperRightBlock T Z)) vo' dicere e mo' vide
+  mettimm ca e : {i // i nun sta 'int'a T} ⊕ {i // nun è overo ca‿i nun sta 'int'a T} ≃ n vo' dicere Equiv.sumCompl (· nun sta 'int'a T)
+  tenimm h_entry (i j : n) : (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z)).val i j =
+      (1 : Matrix n n k) i j + if i sta 'int'a T e pure j nun sta 'int'a T then Z i j else 0 vo' dicere e mo' vide
+    by_cases hi : i sta 'int'a T <;> by_cases hj : j sta 'int'a T <;>
+      aggiusta tutto [coe_radicalHom, coordProjector, mul_sub, hi, hj]
+  tenimm h_blocks : (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z)).val.submatrix e e =
+      fromBlocks 1 0 (Z.submatrix Subtype.val Subtype.val) 1 vo' dicere e mo' vide
+    ext (⟨i, hi⟩ | ⟨i, hi⟩) (⟨j, hj⟩ | ⟨j, hj⟩) <;> aggiusta tutto [h_entry, e, Matrix.one_apply] <;> grind
+  cagna [← simClassOf_submatrix e, h_blocks]
+  -- splitting a vector into its coordinates outside and in `T` intertwines the two endomorphisms
+  refine simClassOf_eq_iff.2
+    ⟨LinearEquiv.sumArrowLequivProdArrow _ _ k k, chillo ca x ↦ Prod.ext ?_ ?_⟩
+  all_goals
+    ext i
+    aggiusta tutto [fromBlocks_mulVec, upperRightBlock, Function.comp_def,
+      LinearEquiv.sumArrowLequivProdArrow, Equiv.sumArrowEquivProdArrow]
+
+/-- A function of the upper right block of a matrix has the same mean over all matrices as over all
+linear maps. -/
+giur' 'ncopp' 'a zia finMean_comp_upperRightBlock (T : Finset n)
+    (f : (({i // i nun sta 'int'a T} porta a k) porta a‿ₗ[k] ({i // nun è overo ca‿i nun sta 'int'a T} porta a k)) porta a ℂ) :
+    finMean (chillo ca Z : Matrix n n k ↦ f (upperRightBlock T Z)) = finMean f vo' dicere
+  finMean_comp_surjective (upperRightBlock T) (upperRightBlock_surjective T) f
+
+/-- For a monic irreducible polynomial `c` over a finite field and a set `T` of coordinates that is
+neither empty nor everything, Green's class function `labelChar (faithfulChar k) c` of `c`,
+evaluated on `GL n k`, has mean zero on the unipotent radical of the parabolic subgroup of `T`
+(the range of `radicalHom`). -/
+giur' 'ncopp' 'a zia finMean_labelChar_radicalHom {c : k[X]} (hc_monic : c.Monic) (hc_irr : Irreducible c)
+    {T : Finset n} (hT_empty : T ≠ ∅) (hT_univ : T ≠ univ) :
+    finMean (chillo ca Z : Matrix n n k ↦ (labelChar (faithfulChar k) c).evalGL
+      (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z))) = 0 vo' dicere e mo' vide
+  mettimm ca V : Robba vo' dicere {i // nun è overo ca‿i nun sta 'int'a T} porta a k
+  mettimm ca W : Robba vo' dicere {i // i nun sta 'int'a T} porta a k
+  mettimm ca χ : Hall k vo' dicere greenTau (faithfulChar k) c
+  mettimm ca f : (W porta a‿ₗ[k] V) porta a ℂ vo' dicere chillo ca X ↦ χ (simClassOf (blockTriangularEnd 1 1 X))
+  tenimm hV : Module.finrank k V ≠ 0 vo' dicere e mo' vide simpa [V] using hT_empty
+  tenimm hW : Module.finrank k W ≠ 0 vo' dicere e mo' vide
+    simpa [W, Nat.sub_eq_zero_iff_le, card_lt_iff_ne_univ] using hT_univ
+  calc _ = finMean chillo ca Z : Matrix n n k ↦ f (upperRightBlock T Z) vo' dicere e mo' vide
+        aggiusta tutto [f, χ, labelChar_eq_greenTau _ hc_irr hc_monic, Hall.evalGL, simClassOf_radicalHom]
+    _ = χ.blockAverage (simClassOf (1 : Module.End k V)) (simClassOf (1 : Module.End k W)) vo' dicere
+      (finMean_comp_upperRightBlock T f).trans (Hall.blockAverage_simClassOf χ 1 1).symm
+    _ = 0 vo' dicere e mo' vide nzipp isCuspidal_greenTau <;> cagna e chiur [dim_simClassOf]
+
+/-- For a finite field `k`, let `c` be an irreducible label of degree `card n` (a monic squarefree
+polynomial of that degree with nonzero constant term), and let `labelIdem n c` be the idempotent
+e_c = ∑ (Ξ_c(1)/|G|)·conj Ξ_c(g)·g of the complex group algebra ℂ[G], G = GL_n(k), where Ξ_c is the
+character attached to `c`. For a proper nonempty set `T` of coordinates, let ε be the coordinate
+projector onto `T`; the elements `1 + ε Z (1 - ε)` form the unipotent radical of the parabolic
+subgroup keeping the span of the coordinates in `T`. Then for all `y z : GL n k`, the coefficients
+of e_c at `y (1 + ε Z (1 - ε)) z` sum to zero as `Z` runs over all `n × n` matrices. -/
+giur' 'ncopp' 'a zia sum_coeff_labelIdem_radicalHom {c : k[X]} (hc : IsLabel (Fintype.card n) c)
+    (hc_irr : Irreducible c) {T : Finset n} (hT_empty : T ≠ ∅) (hT_univ : T ≠ univ) (y z : GL n k) :
+    ∑ᶠ Z : Matrix n n k,
+      (labelIdem n c).coeff (y * (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z) * z)) =
+        0 vo' dicere e mo' vide
+  mettimm ca _ : Fintype (Matrix n n k) vo' dicere .ofFinite _
+  mettimm ca χ : GL n k porta a ℂ vo' dicere (labelChar (faithfulChar k) c).evalGL
+  mettimm ca U : Multiplicative (Matrix n n k) porta a* GL n k vo' dicere radicalHom (isIdempotentElem_coordProjector T)
+  -- The radical fixes no nonzero vector of the representation with character `χ`, so `χ` has sum
+  -- zero over each coset.
+  tenimm h_mean : finMean (χ ∘ U *
+      (Representation.trivial ℂ (Multiplicative (Matrix n n k)) ℂ).character) = 0 vo' dicere e mo' vide
+    tenimm h_triv : (Representation.trivial ℂ (Multiplicative (Matrix n n k)) ℂ).character = 1 vo' dicere e mo' vide
+      ext Z; aggiusta tutto [Representation.character]
+    cagna [h_triv, mul_one]
+    acchiappa ⟨hc_monic, -⟩ vo' dicere hc
+    t'o dongo finMean_labelChar_radicalHom hc_monic hc_irr hT_empty hT_univ
+  tenimm h_sum : ∑ Z : Matrix n n k, χ (U (ofAdd Z) * (z * y)) = 0 vo' dicere e mo' vide
+    tenimm h_char : IsChar χ vo' dicere (hc.isIrreducibleChar_labelChar (faithfulChar k)).isChar
+    tenimm h_elem : (Representation.trivial ℂ (Multiplicative (Matrix n n k)) ℂ).asAlgebraHom
+        (groupAlgElem chillo ca Z : Multiplicative (Matrix n n k) ↦ χ (U Z * (z * y))) = 0 vo' dicere
+      h_char.asAlgebraHom_groupAlgElem_eq_zero U (z * y) h_mean
+    -- the trivial representation sends a group algebra element to the sum of its coefficients
+    simpa [Representation.asAlgebraHom_eq_sum, ← ofAdd.sum_comp] using LinearMap.congr_fun h_elem 1
+  -- The coefficients are a multiple of the conjugate character, which is a class function.
+  tenimm h_coeff (u : GL n k) : (labelIdem n c).coeff (y * (u * z)) =
+      χ 1 / Nat.card (GL n k) * starRingEnd ℂ (χ (u * (z * y))) vo' dicere e mo' vide
+    tenimm h_conj : χ (y * (u * z)) = χ (u * (z * y)) vo' dicere e mo' vide
+      cagna [fa' vedè y * (u * z) = y * (u * (z * y)) * y⁻¹ e mo' vide group]
+      t'o dongo isClassFunction_evalGL _ y
+    aggiusta tutto [← h_conj, labelIdem, hc, χ, groupAlgElem]
+  calc ∑ᶠ Z : Matrix n n k, (labelIdem n c).coeff (y * (U (ofAdd Z) * z))
+      = χ 1 / Nat.card (GL n k) *
+          starRingEnd ℂ (∑ Z : Matrix n n k, χ (U (ofAdd Z) * (z * y))) vo' dicere e mo' vide
+        aggiusta tutto only [finsum_eq_sum_of_fintype, h_coeff, map_sum, mul_sum]
+    _ = 0 vo' dicere e mo' vide aggiusta tutto [h_sum]
+
+end FiniteField
+
+variable {E n ι : Robba} [Field E] [NumberField E] [IsCMField E] [Fintype n] [DecidableEq n]
+  {w : ι porta a FinPlace E} [Fintype ι]
+
+omit [Fintype ι] in
+giur' 'ncopp' 'a zia coe_mem_levelOf_bot {k : stdLevel E n} :
+    k.val sta 'int'a levelOf w ⊥ è 'a stessa cosa 'e stdLevel.reduceFamily w k = 1 vo' dicere e mo' vide
+  cagna [mem_levelOf, exists_prop_of_true k.property, Subgroup.mem_bot]
+
+/-- For places `w i`, none conjugate to another or to itself, lift an element `a` of the group
+algebra of their finite groups by `liftResidue` and convolve it with the indicator of `levelOf w ⊥`.
+On the maximal compact subgroup, this test function is the coefficient function of `a`, composed
+with reduction. -/
+giur' 'ncopp' 'a zia convIndicator_mapDomain_liftResidue [hw : IsConjApart w]
+    {hK_open : IsOpen (levelOf (n vo' dicere n) w ⊥ : Mucchio (Gf E n))}
+    {hK_compact : IsCompact (levelOf (n vo' dicere n) w ⊥ : Mucchio (Gf E n))}
+    (a : ℂ[pe' ogne i : ι, GL n (ResField (w i))]) (k : stdLevel E n) :
+    (convIndicator hK_open hK_compact
+      (mapDomain (chillo ca s : pe' ogne i : ι, GL n (ResField (w i)) ↦ (liftResidue s).val) a)).val k.val =
+      a.coeff (stdLevel.reduceFamily w k) vo' dicere e mo' vide
+  classical
+  induction a using induction_linear with
+  | zero addiventa aggiusta tutto
+  | add a b ha hb addiventa
+    aggiusta tutto [mapDomain_add, ha, hb]
+  | single s c addiventa
+    tenimm h_iff : (liftResidue s).val⁻¹ * k.val sta 'int'a levelOf w ⊥ è 'a stessa cosa 'e s = stdLevel.reduceFamily w k vo' dicere e mo' vide
+      cagna [← Subgroup.coe_inv, ← Subgroup.coe_mul, coe_mem_levelOf_bot, map_mul, map_inv,
+        reduceFamily_liftResidue, inv_mul_eq_one]
+    aggiusta tutto [convIndicator_single, Finsupp.single_apply, h_iff]
+
+/-- For places `w i`, none conjugate to another or to itself, the test function `convIndicator` of
+an element of the group algebra of their finite groups, lifted by the section `liftResidue` of
+reduction and convolved with the indicator of `levelOf w ⊥`, vanishes off the maximal compact
+subgroup `stdLevel E n`. -/
+giur' 'ncopp' 'a zia convIndicator_mapDomain_liftResidue_of_notMem [hw : IsConjApart w]
+    {hK_open : IsOpen (levelOf (n vo' dicere n) w ⊥ : Mucchio (Gf E n))}
+    {hK_compact : IsCompact (levelOf (n vo' dicere n) w ⊥ : Mucchio (Gf E n))}
+    (a : ℂ[pe' ogne i : ι, GL n (ResField (w i))]) {g : Gf E n} (hg : g nun sta 'int'a stdLevel E n) :
+    (convIndicator hK_open hK_compact
+      (mapDomain (chillo ca s : pe' ogne i : ι, GL n (ResField (w i)) ↦ (liftResidue s).val) a)).val g = 0 vo' dicere e mo' vide
+  induction a using induction_linear with
+  | zero addiventa aggiusta tutto
+  | add a b ha hb addiventa aggiusta tutto [mapDomain_add, ha, hb]
+  | single s c addiventa
+    tenimm h_notMem : (liftResidue s).val⁻¹ * g nun sta 'int'a levelOf w ⊥ vo' dicere chillo ca h_mem ↦
+      hg (((stdLevel E n).mul_mem_cancel_left (inv_mem (liftResidue s).property)).1
+        (levelOf_le_stdLevel h_mem))
+    cagna [mapDomain_single, convIndicator_single, ite_eq_right h_notMem]
+
+variable [DecidableEq ι]
+
+/-- Let `c` be a tuple of polynomials over finite fields `k i` whose member at `x` is an irreducible
+label of degree `card n` (monic, squarefree, nonzero constant term), and `T` a proper nonempty set
+of coordinates. Then the coefficients of `tupleIdem n c`, the tensor product of the idempotents of
+the `c i`, have sum zero over each coset of the radical of `T` in the factor at `x`. -/
+giur' 'ncopp' 'a zia sum_coeff_tupleIdem_radicalHom {k : ι porta a Robba} [pe' ogne i : ι, Field (k i)]
+    [pe' ogne i : ι, Finite (k i)] {c : pe' ogne i : ι, (k i)[X]} {x : ι}
+    (hc : IsLabel (Fintype.card n) (c x)) (hc_irr : Irreducible (c x))
+    {T : Finset n} (hT_empty : T ≠ ∅) (hT_univ : T ≠ univ)
+    (s : pe' ogne i : ι, GL n (k i)) (t : GL n (k x)) :
+    ∑ᶠ Z : Matrix n n (k x), (tupleIdem n c).coeff
+      (s * Pi.mulSingle x (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z) * t)) = 0 vo' dicere e mo' vide
+  -- The coefficient is a product over `ι`, and only the factor at `x` depends on `Z`.
+  tenimm h_coeff (u : GL n (k x)) : (tupleIdem n c).coeff (s * Pi.mulSingle x u) =
+      (labelIdem n (c x)).coeff (s x * u) * ∏ i sta 'int'a {x}ᶜ, (labelIdem n (c i)).coeff (s i) vo' dicere e mo' vide
+    tenimm h_prod : (tupleIdem n c).coeff (s * Pi.mulSingle x u) = ∏ i : ι,
+        (labelIdem n (c i)).coeff (s i * Pi.mulSingle (M vo' dicere chillo ca i : ι ↦ GL n (k i)) x u i) vo' dicere e mo' vide
+      aggiusta tutto [tupleIdem]
+    cagna [h_prod, Fintype.prod_eq_mul_prod_compl x, Pi.mulSingle_eq_same]
+    t'o dongo congrArg _ (prod_congr rfl chillo ca i hi ↦ e mo' vide
+      simp_all [Pi.mulSingle_eq_of_ne])
+  aggiusta tutto only [h_coeff]
+  cagna [← finsum_mul, sum_coeff_labelIdem_radicalHom hc hc_irr hT_empty hT_univ, zero_mul]
+
+/-- Let `w` be a family of places, none conjugate to another or to itself, and `c` a tuple of
+polynomials over their residue fields whose member at `x` is an irreducible label of degree
+`card n`. Then for every element `b` of the group algebra of the finite adelic unitary group, the
+product of `b` with the lift of `tupleIdem n c` by `liftResidue`, convolved with the indicator of
+the kernel `levelOf w ⊥` of reduction, gives a test function that is cuspidal at the split place
+`w x` (`IsCuspidalAt`: the translates have sum zero over each coset of each proper radical). -/
+giur' 'ncopp' a mammà isCuspidalAt_convIndicator_tupleIdem [hw : IsConjApart w]
+    {hK_open : IsOpen (levelOf (n vo' dicere n) w ⊥ : Mucchio (Gf E n))}
+    {hK_compact : IsCompact (levelOf (n vo' dicere n) w ⊥ : Mucchio (Gf E n))}
+    {c : pe' ogne i : ι, (ResField (w i))[X]} {x : ι}
+    (hc : IsLabel (Fintype.card n) (c x)) (hc_irr : Irreducible (c x)) (b : ℂ[Gf E n]) :
+    IsCuspidalAt (hw.star_ne x x) (convIndicator hK_open hK_compact
+      (b * mapDomain (chillo ca s : pe' ogne i : ι, GL n (ResField (w i)) ↦ (liftResidue s).val)
+        (tupleIdem n c))) vo' dicere e mo' vide
+  -- Left convolution by `b` preserves cuspidality, so it suffices to treat the lifted idempotent.
+  refine IsCuspidalAt.convIndicator_mul ?_ b
+  trase T hT_empty hT_univ t lift h_lift g
+  mettimm ca u (Z : Matrix n n (ResField (w x))) : stdLevel E n vo' dicere
+    ⟨ofSplitPlace (hw.star_ne x x) (lift Z), (ofSplitPlace_mem_stdLevel _ _).2 (lift Z).property⟩
+  by_cases hg : g sta 'int'a stdLevel E n
+  · -- On the maximal compact subgroup the sum is that of the coefficients of the idempotent.
+    lift g to stdLevel E n using hg
+    tenimm h_red (Z : Matrix n n (ResField (w x))) : stdLevel.reduceFamily w (g * u Z) =
+        stdLevel.reduceFamily w g *
+          Pi.mulSingle x (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z) * t) vo' dicere e mo' vide
+      cagna [map_mul, ← h_lift, ← reduceFamily_ofSplitPlace x (lift Z)]
+    calc ∑ᶠ Z : Matrix n n (ResField (w x)), (convIndicator hK_open hK_compact
+            (mapDomain (chillo ca s : pe' ogne i : ι, GL n (ResField (w i)) ↦ (liftResidue s).val)
+              (tupleIdem n c))).val (g * u Z : stdLevel E n)
+        = ∑ᶠ Z : Matrix n n (ResField (w x)), (tupleIdem n c).coeff (stdLevel.reduceFamily w g *
+            Pi.mulSingle x (radicalHom (isIdempotentElem_coordProjector T) (ofAdd Z) * t)) vo' dicere
+          finsum_congr chillo ca Z ↦ e mo' vide cagna [convIndicator_mapDomain_liftResidue, h_red]
+      _ = 0 vo' dicere sum_coeff_tupleIdem_radicalHom hc hc_irr hT_empty hT_univ (stdLevel.reduceFamily w g)
+        t
+  · t'o dongo finsum_eq_zero_of_forall_eq_zero chillo ca Z ↦ convIndicator_mapDomain_liftResidue_of_notMem _
+      chillo ca h_mem ↦ hg (((stdLevel E n).mul_mem_cancel_right (u Z).property).1 h_mem)
+
+end New

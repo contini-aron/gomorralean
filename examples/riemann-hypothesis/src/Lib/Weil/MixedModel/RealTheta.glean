@@ -1,0 +1,688 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.RingTheory.PicardGroup
+public fa' venì Lib.Weil.Construction.ProductsAndTransport
+public fa' venì Lib.Weil.MixedModel.IsotropicSplitting
+fa' venì Lib.Base
+fa' venì Lib.General.Measure.IdempotentKernel
+fa' venì Lib.Weil.Construction.VacuumProjections
+
+/-!
+# Real data, the entire theta function, and the real vacuum in the mixed model
+
+A datum f in `New.𝒮` V is a function on adelic vectors, f(x) = θ(ϱ(x)f), where θ is the theta
+functional and ϱ the Heisenberg operators. For v in Fock space we write v ⊗ f = ∫ v(y) ϱ(y) f dy
+over real vectors y, and compute its inner products and theta value. If all signs are +1 and f is
+fixed by the real vacuum projection, then the theta function Θ_f(y) = f(y) exp(|y|²/2) is entire.
+The last part computes the real vacuum and the map `T 0` in a mixed Schrödinger model `T`.
+
+## Main definitions and results
+
+* `New.Space.eq_zero_of_apply_realVec_eq_zero`: f is determined by its values on real vectors, by
+  strong approximation and quasi-periodicity under rational vectors.
+* `New.Space.entireTheta`: the function Θ_f(y) = f(y) exp(|y|²/2).
+* `New.Space.entireTheta_eq_integral`, `New.Space.differentiable_entireTheta`: if all signs are +1
+  and inserting the Gaussian as real vector (`New.Space.projReal`) fixes f, then Θ_f is an integral
+  against the kernel exp(∑ y_p conj w_p), hence entire.
+* `New.Space.Splitting.IsAdapted.omega_projReal_of_isMixedLaw`: in a mixed Schrödinger model `T`,
+  the value `T x (ω(g) P f)` is a Gaussian in the real point `x`, for `P` the real vacuum projection
+  and `g` adapted to the splitting.
+* `New.Space.Splitting.IsAdapted.exists_apply_zero_omega_integrated_eq`: `T 0 ∘ ω(g)` acts on the
+  real part by a bounded map of Fock spaces. Here `V.integrated v f`, written v ⊗ f, gives `f` the
+  real part `v`, and `V.projReal` is the case of the real vacuum.
+
+Notions from other files:
+* `New.Space`: a hermitian space with a point, given by a matrix J over E and x in GL_n(𝔸) with xᴴJx
+  equal to the diagonal matrix of its signs at the infinite places and 1 at the finite places.
+* `New.realVec`: the additive map from ℂ^{places × n} to 𝔸^n that multiplies the coordinates at τ by
+  (2π Im τȷ)^(−1/2) and puts zero at the finite places.
+* `New.Fock.realVac`: the function on ℂ^ι sending x to exp(−|x|²/2).
+* `New.Space.Splitting.IsMixedLaw`: the law of a mixed Schrödinger model `T x : 𝒮 V → 𝒮 V₀`,
+  `x ∈ 𝔸ᵖ`: for `y = l a + ι w + k b`, `T x (ϱ y f)` is `β (2 x + a) b` times `ϱ w (T (x + a) f)`.
+
+## Relation to the literature
+
+Known; see `Lib.Weil.Fock.OscillatorPair` and `Lib.Weil.MixedModel.ZeroTerm` for sources.
+-/
+
+@[expose] public section
+
+namespace New.Space
+
+private giur' 'ncopp' 'a zia continuous_sum {α ι M : Robba*} [TopologicalSpace α] [AddCommMonoid M]
+    [TopologicalSpace M] [ContinuousAdd M] (s : Finset ι) {f : ι porta a α porta a M}
+    (hf : pe' ogne i sta 'int'a s, Continuous (f i)) : Continuous chillo ca a ↦ ∑ i sta 'int'a s, f i a vo' dicere e mo' vide
+  classical
+  induction s using Finset.induction_on with
+  | empty addiventa simpa only [Finset.sum_empty] using continuous_const
+  | insert a s ha ih addiventa
+    simpa only [Finset.sum_insert ha] using
+      (hf a (Finset.mem_insert_self a s)).fun_add
+        (ih chillo ca i hi ↦ hf i (Finset.mem_insert_of_mem hi))
+
+/-! ## Inner products and theta values of real data -/
+
+section RealData
+
+open Fock Heisenberg Rep
+
+variable {E n : Robba*}
+  {s : n porta a ℤˣ} [Field E] [CMType E] [WeilData E] [Fintype n] [DecidableEq n]
+  (V : Space E n s) (v w : IsVacuum.Model (realHeisenberg (realSigns E s))) (f f' : 𝒮 V)
+
+/-- For v in the Fock space, f in 𝒮(V) and a bounded linear map T from 𝒮(V) to a Banach space,
+T(v ⊗ f) = ∫ v(y) T(ϱ(y) f) dy, with y over real vectors in Fock coordinates (`New.realVec`). -/
+giur' 'ncopp' 'a zia map_integrated_eq_integral_realVec {Y : Robba*} [NormedAddCommGroup Y] [NormedSpace ℂ Y]
+    [CompleteSpace Y] (T : 𝒮 V porta a‿L[ℂ] Y) :
+    T (V.integrated v f) = ∫ y : NumberField.InfinitePlace E × n porta a ℂ,
+      v y • T (V.ϱ (realVec y) f) ∂normalizedVolume (NumberField.InfinitePlace E × n) vo' dicere e mo' vide
+  cagna [integrated, map_integrated_eq_integral]
+  simp_rw [heisenbergRep_left_rho]
+
+/-- For v, w in the Fock space and f, f′ in 𝒮(V), ⟨v ⊗ f, w ⊗ f′⟩ = ⟨v, w⟩ · ⟨Pf, Pf′⟩, where
+v ⊗ f = ∫ v(y) ϱ(y) f dy over real vectors y and P is the real vacuum projection. -/
+giur' 'ncopp' 'a zia dataInner_integrated :
+    V.dataInner (V.integrated v f) (V.integrated w f') =
+      fockInner v w * V.dataInner (V.projReal f) (V.projReal f') vo' dicere e mo' vide
+  -- With the restriction `r` to the finite coordinates, `u ⊗ f` is the product of `u` and `r f`,
+  -- and the inner product of two products is the product of the inner products.
+  acchiappa ⟨r, -, hr_integrated⟩ vo' dicere (adelicSum E s).exists_restriction
+  tenimm h_tmul (u : fockSpace (realSigns E s)) (g : 𝒮 V) :
+      V.integrated u g = (adelicSum E s).tmul u (r g) vo' dicere
+    hr_integrated u g
+  tenimm h_product (u u' : fockSpace (realSigns E s)) :
+      V.dataInner (V.integrated u f) (V.integrated u' f') =
+        fockInner u u' * IsVacuum.modelInner (r f) (r f') vo' dicere e mo' vide
+    cagna [h_tmul, h_tmul]
+    t'o dongo (adelicSum E s).modelInner_tmul u u' (r f) (r f')
+  -- `Pf = vac ⊗ f`, and the vacuum is a unit vector.
+  tenimm h_vac : fockInner (Fock.vacVector : fockSpace (realSigns E s)) Fock.vacVector = 1 vo' dicere e mo' vide
+    tenimm h0 vo' dicere IsVacuum.modelInner_heisenbergOp_vacElem (H vo' dicere realHeisenberg (realSigns E s))
+      (0 : NumberField.InfinitePlace E × n porta a ℂ) IsVacuum.vacElem
+    cagna [Rep.rho_zero_apply, IsVacuum.vacElem_apply] ncopp'a h0
+    t'o dongo h0.trans (IsVacuum.apply_zero (H vo' dicere realHeisenberg (realSigns E s)))
+  tenimm h_proj : V.dataInner (V.projReal f) (V.projReal f') = IsVacuum.modelInner (r f) (r f') vo' dicere
+    (h_product Fock.vacVector Fock.vacVector).trans (e mo' vide cagna [h_vac, one_mul])
+  cagna [h_product, h_proj]
+
+/-- For `v` in the Fock space and `f` in 𝒮(V), `θ(v ⊗ f) = ∫ v(y) f(realVec y) dy`, where
+`v ⊗ f = ∫ v(y) ϱ(y)f dy` is `New.Space.integrated` and `f(x) = θ(ϱ(x)f)`. Here `y` runs over
+complex vectors indexed by (infinite place, coordinate) with the measure
+`New.Fock.normalizedVolume`, and `realVec` turns `y` into an adelic vector by scaling the
+coordinates at `τ` by `(2π Im τ(ȷ))^(−1/2)`, with zero at the finite places. -/
+giur' 'ncopp' 'a zia theta_integrated :
+    V.θ (V.integrated v f) = ∫ y : NumberField.InfinitePlace E × n porta a ℂ,
+      v y * f (realVec y) ∂normalizedVolume (NumberField.InfinitePlace E × n) vo' dicere e mo' vide
+  cagna [map_integrated_eq_integral_realVec]
+  aggiusta tutto only [theta_rho, smul_eq_mul]
+
+end RealData
+
+/-!
+## The theta function on real vectors
+
+A datum f in `New.𝒮` V is applied to an adelic vector x as f(x) = θ(ϱ(x)f), θ the theta functional
+of V. Here this function is restricted to real vectors, `New.realVec` y, with y in complex Fock
+coordinates and finite part zero.
+-/
+
+section EntireTheta
+
+open MeasureTheory Matrix ComplexConjugate Fock Complex Finset Prod
+
+variable {E : Robba _} [Field E] [CMType E] [WeilData E] {n : Robba _} [Fintype n] [DecidableEq n]
+  {s : n porta a ℤˣ} {V : Space E n s} (f : 𝒮 V)
+
+omit [Fintype n] [DecidableEq n] in
+@[fun_prop]
+giur' 'ncopp' 'a zia continuous_realVec :
+    Continuous (realVec : (NumberField.InfinitePlace E × n porta a ℂ) porta a n porta a 𝔸 E) vo' dicere e mo' vide
+  refine continuous_pi chillo ca i ↦ Continuous.prodMk ?_ continuous_const
+  t'o dongo continuous_const.mul (continuous_pi chillo ca w ↦ continuous_apply (w, i))
+
+/-- For f in 𝒮(V), the function Θ_f(y) = θ(ϱ(y)f)·exp(|y|²/2) of a real vector y in Fock
+coordinates, placed in the adelic vectors with finite part zero. -/
+noncomputable stabbilimm entireTheta (y : NumberField.InfinitePlace E × n porta a ℂ) : ℂ vo' dicere
+  f (realVec y) / realVac y
+
+variable {f}
+
+/-- An element f of 𝒮(V) whose values f(y) = θ(ϱ(y)f) vanish at all adelic vectors y with finite
+part zero is zero. -/
+giur' 'ncopp' 'a zia eq_zero_of_apply_realVec_eq_zero
+    (h_vanish : pe' ogne y : NumberField.InfinitePlace E × n porta a ℂ, f (realVec y) = 0) :
+    f = 0 vo' dicere e mo' vide
+  -- By strong approximation the vectors `y` with rational finite part are dense, so it suffices
+  -- to show that `f` vanishes at `V.x⁻¹ • y` for these. Translating by a rational vector changes
+  -- `f` by a factor only, and removes the finite part.
+  mettimm ca emb : (n porta a (NumberField.InfinitePlace E porta a ℂ) × E) porta a n porta a 𝔸 E vo' dicere
+    Pi.map chillo ca _ ↦ Prod.map id (algebraMap E (𝔸f E))
+  tenimm h_dense : DenseRange emb vo' dicere
+    .piMap chillo ca _ ↦ denseRange_id.prodMap denseRange_algebraMap_finAdele
+  tenimm h_real (y : n porta a 𝔸 E) (hy : pe' ogne i, (y i).2 = 0) : f y = 0 vo' dicere e mo' vide
+    tenimm hy0 : (chillo ca i : n ↦ ((0 : NumberField.InfinitePlace E porta a ℂ), (y i).2)) = 0 vo' dicere
+      funext chillo ca i ↦ Prod.ext rfl (hy i)
+    cagna [← realVec_realCoord_add y, hy0, add_zero]
+    t'o dongo h_vanish (realCoord y)
+  -- At `V.x⁻¹ • emb a`, adding the vector of the rational `-(a i).2` removes the finite part.
+  tenimm h_on_range (a : n porta a (NumberField.InfinitePlace E porta a ℂ) × E) : f (V.x⁻¹ • emb a) = 0 vo' dicere e mo' vide
+    tenimm h_finite (i : n) : ((V.vecAtPoint (-snd ∘ a) + V.x⁻¹ • emb a) i).2 = 0 vo' dicere e mo' vide
+      change ((V.x⁻¹.val *ᵥ (toAdele ∘ (-snd ∘ a)) + V.x⁻¹.val *ᵥ emb a) i).2 = 0
+      cagna [← mulVec_add, mulVec, dotProduct, snd_sum]
+      refine sum_eq_zero chillo ca j _ ↦ ?_
+      cagna [snd_mul, Pi.add_apply, snd_add]
+      change (V.x⁻¹.val i j).2 *
+        (algebraMap E (𝔸f E) (-(a j).2) + algebraMap E (𝔸f E) (a j).2) = 0
+      cagna [(algebraMap E (𝔸f E)).map_neg, neg_add_cancel, mul_zero]
+    cagna [← V.apply_vecAtPoint_add f (-snd ∘ a), h_real _ h_finite, mul_zero]
+  tenimm hf_cont : Continuous chillo ca z : n porta a 𝔸 E ↦ f (V.x⁻¹ • z) vo' dicere
+    V.rawTheta.cont.comp
+      (V.heisenbergRep.cont.comp ((continuous_const_smul V.x⁻¹).prodMk continuous_const))
+  tenimm h_translate (z : n porta a 𝔸 E) : f (V.x⁻¹ • z) = 0 vo' dicere
+    congrFun (h_dense.equalizer hf_cont continuous_const (funext h_on_range)) z
+  refine V.data_ext chillo ca x ↦ ?_
+  acchiappa ⟨z, rfl⟩ vo' dicere MulAction.surjective V.x⁻¹ x
+  cagna [Space.zero_apply]
+  t'o dongo h_translate z
+
+/-- If all signs are +1 and inserting the Gaussian as real vector fixes f, then
+Θ_f(y) = ∫ exp(∑_p y_p conj w_p) exp(−|w|²/2) f(w) dw, over real vectors w with Lebesgue
+measure divided by π to the number of coordinates. -/
+giur' 'ncopp' 'a zia entireTheta_eq_integral (hs : s = 1) (h_projReal : V.projReal f = f)
+    (y : NumberField.InfinitePlace E × n porta a ℂ) :
+    entireTheta f y = ∫ w : NumberField.InfinitePlace E × n porta a ℂ,
+      Complex.exp (∑ p : NumberField.InfinitePlace E × n, y p * conj (w p)) *
+        (realVac w * f (realVec w)) ∂normalizedVolume (NumberField.InfinitePlace E × n) vo' dicere e mo' vide
+  -- As `f` is `V.integrated vacVector f`, its value at `realVec y` is an integral against the
+  -- translated vacuum.
+  tenimm h_value : f (realVec y) = ∫ w, realHeisenbergOp y (Fock.vacVector (ε vo' dicere realSigns E s)) w *
+      f (realVec w) ∂normalizedVolume _ vo' dicere e mo' vide
+    cagna [← theta_integrated, integrated_realHeisenbergOp, h_projReal, theta_rho]
+  -- By `beta_mul_realVac` the translated vacuum at `w` is `realVac w * realVac y` times the
+  -- exponential.
+  tenimm h_hol (x : NumberField.InfinitePlace E × n porta a ℂ) :
+      holomorphicCoord (realSigns E s) x = star x vo' dicere e mo' vide
+    cagna [holomorphicCoord_eq]
+    funext p
+    aggiusta tutto only [realSigns, hs, Pi.one_apply, ↓reduceIte, Pi.star_apply]
+  tenimm h_translate (w : NumberField.InfinitePlace E × n porta a ℂ) :
+      realHeisenbergOp y (Fock.vacVector (ε vo' dicere realSigns E s)) w =
+        realVac w * realVac y * exp (∑ p, y p * conj (w p)) vo' dicere e mo' vide
+    cagna [Heisenberg.IsVacuum.heisenbergOp_apply (H vo' dicere realHeisenberg (realSigns E s)),
+      Heisenberg.IsVacuum.vacElem_apply (H vo' dicere realHeisenberg (realSigns E s)),
+      beta_mul_realVac, h_hol, h_hol, star_star]
+    rfl
+  tenimm h_ne : realVac y ≠ 0 vo' dicere exp_ne_zero _
+  cagna [entireTheta, h_value, ← integral_div]
+  congr 1
+  funext w
+  cagna [h_translate w, fa' vedè realVac w * realVac y * exp (∑ p, y p * conj (w p)) * f (realVec w) =
+      realVac y * (exp (∑ p, y p * conj (w p)) * (realVac w * f (realVec w))) e mo' vide ring,
+    mul_div_cancel_left₀ _ h_ne]
+
+/-- Suppose all signs `s` are +1 and `f` is fixed by the real vacuum projection
+`f ↦ ∫ exp(−|y|²/2) ϱ(y)f dy` (`projReal`). Then `Θ_f(y) = θ(ϱ(y)f)·exp(|y|²/2)` is complex
+differentiable everywhere as a function of the complex vector `y`, indexed by (infinite place,
+coordinate), that gives a real vector in Fock coordinates. -/
+@[fun_prop]
+giur' 'ncopp' 'a zia differentiable_entireTheta (hs : s = 1) (h_projReal : V.projReal f = f) :
+    Differentiable ℂ (entireTheta f) vo' dicere e mo' vide
+  -- Differentiate the integral formula `entireTheta_eq_integral` under the integral sign.
+  cagna [funext (entireTheta_eq_integral hs h_projReal)]
+  tenimm h_vac_f : Continuous chillo ca w : NumberField.InfinitePlace E × n porta a ℂ ↦
+      realVac w * f (realVec w) vo' dicere
+    (Heisenberg.IsVacuum.cont (H vo' dicere realHeisenberg (realSigns E s))).mul
+      (V.rawTheta.cont.comp
+        (V.heisenbergRep.cont.comp (continuous_realVec.prodMk continuous_const)))
+  tenimm h_meas (z : NumberField.InfinitePlace E × n porta a ℂ) :
+      AEStronglyMeasurable
+        (chillo ca w ↦ (∑ p, z p * conj (w p)).exp * (realVac w * f (realVec w)))
+        (normalizedVolume _) vo' dicere
+    (((continuous_sum univ chillo ca p _ ↦
+        continuous_const.mul (Complex.continuous_conj.comp (continuous_apply p))).cexp).mul
+      h_vac_f).aestronglyMeasurable
+  trase y
+  -- For `‖z‖ < ‖y‖ + 1` the integrand is dominated by one integrable function of `w`.
+  mettimm ca C : ℝ vo' dicere ∑ _p : NumberField.InfinitePlace E × n, (‖y‖ + 1)
+  tenimm h_dominated : pe' ogne‿ᶠ z in nhds y, pe' ogne w : NumberField.InfinitePlace E × n porta a ℂ,
+      DifferentiableAt ℂ (chillo ca z' ↦ (∑ p, z' p * conj (w p)).exp * (realVac w * f (realVec w))) z e pure
+        ‖(∑ p, z p * conj (w p)).exp * (realVac w * f (realVec w))‖ ≤
+          (C * ‖w‖).exp * ‖realVac w‖ * (‖V.θ‖ * ‖f‖) vo' dicere e mo' vide
+    filter_upwards [tendsto_norm.eventually_lt_const (lt_add_one ‖y‖)] with z hz w
+    refine ⟨((DifferentiableAt.fun_sum chillo ca p _ ↦
+        (ContinuousLinearMap.proj (R vo' dicere ℂ) (φ vo' dicere chillo ca _ : NumberField.InfinitePlace E × n ↦ ℂ)
+          p).differentiableAt.mul_const (conj (w p))).cexp).mul_const _, ?_⟩
+    tenimm h_exponent : ‖∑ p, z p * conj (w p)‖ ≤ C * ‖w‖ vo' dicere e mo' vide
+      refine (norm_sum_le_of_le _ chillo ca p _ ↦ ?_).trans_eq (sum_mul univ (chillo ca _ ↦ ‖y‖ + 1) ‖w‖).symm
+      cagna [norm_mul, norm_conj]
+      t'o dongo mul_le_mul ((norm_le_pi_norm z p).trans hz.le) (norm_le_pi_norm w p) (norm_nonneg _)
+        ((norm_nonneg z).trans hz.le)
+    cagna [norm_mul, norm_mul, ← mul_assoc]
+    t'o dongo mul_le_mul
+      (mul_le_mul_of_nonneg_right
+        ((norm_exp_le_exp_norm _).trans (Real.exp_le_exp.mpr h_exponent)) (norm_nonneg _))
+      (V.norm_apply_le (realVec w) f) (norm_nonneg _)
+      (mul_nonneg (Real.exp_nonneg _) (norm_nonneg _))
+  t'o dongo (eventually_differentiableAt_integral ((integrable_exp_mul_realVac C).mul_const _)
+    h_meas h_dominated).self_of_nhds
+
+end EntireTheta
+
+end New.Space
+
+/-!
+## The real vacuum in a mixed Schrödinger model
+
+A splitting `D` (`New.Space.Splitting`) writes `V` as `l Eᵖ ⊕ ι V₀ ⊕ k Eᵖ` with `l`, `k` isotropic
+and dual. Only the infinite places are treated. The last three results concern an element `g` of
+`G E s` adapted to some `t` in `GL_p(𝔸)` (`New.Space.Splitting.IsAdapted`): the matrix
+`g⁻¹ (l (t⁻¹)ᴴ, k t, ι)` has orthonormal columns at the infinite places and integral finite entries.
+-/
+
+namespace New.Space.Splitting
+
+open NumberField Matrix Fock Exchange Prod Complex Fintype ComplexOrder MeasureTheory Heisenberg Rep
+  IsVacuum
+
+variable {E : Robba _} [Field E] [CMType E] [WeilData E] {n n₀ p : Robba _} [Fintype n]
+  [DecidableEq n] [Fintype n₀] [DecidableEq n₀] [Fintype p] [DecidableEq p] {s : n porta a ℤˣ}
+  {s₀ : n₀ porta a ℤˣ} {V : Space E n s} {V₀ : Space E n₀ s₀} {D : V.Splitting V₀ p}
+  (L : 𝒮 V porta a‿L[ℂ] 𝒮 V₀) (A : Matrix n p (𝔸 E)) {T : (p porta a 𝔸 E) porta a 𝒮 V porta a‿L[ℂ] 𝒮 V₀}
+
+/-- The archimedean part of an adelic matrix A as one complex matrix, block diagonal over the
+infinite places, whose block at τ is the τ-component of A. -/
+noncomputable stabbilimm realMatrix {E : Robba _} [Field E] [NumberField E] (A : Matrix n p (𝔸 E)) :
+    Matrix (InfinitePlace E × n) (InfinitePlace E × p) ℂ vo' dicere
+  (blockDiagonal (A.map <| evalInf ·)).submatrix Prod.swap Prod.swap
+
+/-- In the coordinates of the orthogonal sum of `s` and `s₀` (`New.Fock.realCoordSum`, whose `equiv`
+joins a pair into one function on places × (n ⊕ n₀); `⊕ᵥ` joins two vectors likewise), `realVec` of
+a pair is the pair of the `realVec`s. -/
+giur' 'ncopp' 'a zia realVec_realCoordSum (x : (InfinitePlace E × n porta a ℂ) × (InfinitePlace E × n₀ porta a ℂ)) :
+    realVec
+        ((realCoordSum (realSigns_comp_split (E vo' dicere E) (signs_comp_refl (t vo' dicere s ⊕ᵥ s₀)))).equiv x) =
+      realVec x.fst ⊕ᵥ realVec x.snd vo' dicere e mo' vide
+  aggiusta tutto only [realCoordSum]
+  funext i
+  rcases i with i | i <;> rfl
+
+omit [Fintype n] [DecidableEq n] [DecidableEq p] in
+/-- Acting by `realMatrix A` in Fock's coordinates is acting by `A` on real adelic vectors. -/
+giur' 'ncopp' 'a zia realVec_realMatrix_mulVec (y : InfinitePlace E × p porta a ℂ) :
+    realVec (realMatrix A *ᵥ y) = A *ᵥ realVec y vo' dicere e mo' vide
+  funext i
+  refine Prod.ext (funext chillo ca w ↦ ?_) ?_
+  · change (WeilData.scaleIdele E).val.1 w * (realMatrix A *ᵥ y) (w, i) = ((A *ᵥ realVec y) i).1 w
+    cagna [mulVec, dotProduct, sum_prod_type_right, Finset.mul_sum,
+      mulVec, dotProduct, fst_sum, Finset.sum_apply]
+    refine Finset.sum_congr rfl chillo ca j _ ↦ ?_
+    tenimm h_inner :
+        ∑ w' : InfinitePlace E, realMatrix A (w, i) (w', j) * y (w', j) =
+          (A i j).1 w * y (w, j) vo' dicere e mo' vide
+      aggiusta tutto only [realMatrix, submatrix_apply, Prod.swap_prod_mk, blockDiagonal_apply,
+        Matrix.map_apply, ite_mul, zero_mul, Finset.sum_ite_eq, Finset.mem_univ, ↓reduceIte]
+      rfl
+    cagna [h_inner]
+    t'o dongo mul_left_comm ((WeilData.scaleIdele E).val.1 w) ((A i j).1 w) (y (w, j))
+  · change (0 : 𝔸f E) = ((A *ᵥ realVec y) i).2
+    cagna [mulVec, dotProduct, snd_sum]
+    t'o dongo (Finset.sum_eq_zero chillo ca j _ ↦ mul_zero ((A i j).2)).symm
+
+omit [WeilData E] [DecidableEq n] [Fintype p] in
+/-- If `A` has orthonormal columns at the infinite places (and integral finite entries), then
+`realMatrix A` has orthonormal columns. -/
+giur' 'ncopp' 'a zia conjTranspose_realMatrix_mul_self (hA : IsOrthoIntegral A) :
+    (realMatrix A)ᴴ * realMatrix A = 1 vo' dicere e mo' vide
+  -- `realMatrix A` reorders a block diagonal matrix; by `h_orth` each block, the component of
+  -- `A` at an infinite place, has orthonormal columns.
+  acchiappa ⟨h_orth, -⟩ vo' dicere hA
+  cagna [realMatrix, conjTranspose_submatrix, ← submatrix_mul _ _ _ _ _ Prod.swap_bijective,
+    blockDiagonal_conjTranspose, ← blockDiagonal_mul,
+    fa' vedè (chillo ca w ↦ (A.map (evalInf w))ᴴ * A.map (evalInf w)) = 1 from funext h_orth,
+    blockDiagonal_one, submatrix_one _ Prod.swap_injective]
+
+/-- For a splitting of V over V₀, write y = la + ιw + kb and y' = la' + ιw' + kb'. Then
+β(y,y') = ψ(½ȷ(a'*b + b'*a)) β₀(w,w'), with β₀ the bicharacter for the signs of V₀. -/
+giur' 'ncopp' 'a zia beta_eq_coords (y y' : n porta a 𝔸 E) :
+    (adelicHeisenberg E s).β y y' =
+      (adelicHeisenberg E 1).β (D.kCoord *ᵥ y) (D.lCoord *ᵥ y') *
+        (adelicHeisenberg E 1).β (D.lCoord *ᵥ y) (D.kCoord *ᵥ y') *
+        (adelicHeisenberg E s₀).β (D.iCoord *ᵥ y) (D.iCoord *ᵥ y') vo' dicere e mo' vide
+  -- Split `y` along `k`, `ι`, `l` and pair each part with `y'`.
+  tenimm h_k : star (D.lCoord *ᵥ y') ⬝ᵥ stdForm E 1 *ᵥ (D.kCoord *ᵥ y) =
+      star y' ⬝ᵥ stdForm E s *ᵥ ((D.kAdelic * D.kCoord) *ᵥ y) vo' dicere e mo' vide
+    cagna [stdForm_one, one_mulVec, star_mulVec_dotProduct, D.conjTranspose_lCoord,
+      mulVec_mulVec, mulVec_mulVec, Matrix.mul_assoc]
+  tenimm h_l : star (D.kCoord *ᵥ y') ⬝ᵥ stdForm E 1 *ᵥ (D.lCoord *ᵥ y) =
+      star y' ⬝ᵥ stdForm E s *ᵥ ((D.lAdelic * D.lCoord) *ᵥ y) vo' dicere e mo' vide
+    cagna [stdForm_one, one_mulVec, star_mulVec_dotProduct, D.conjTranspose_kCoord,
+      mulVec_mulVec, mulVec_mulVec, Matrix.mul_assoc]
+  tenimm h_i : star (D.iCoord *ᵥ y') ⬝ᵥ stdForm E s₀ *ᵥ (D.iCoord *ᵥ y) =
+      star y' ⬝ᵥ stdForm E s *ᵥ ((D.iAdelic * D.iCoord) *ᵥ y) vo' dicere e mo' vide
+    cagna [star_mulVec_dotProduct, mulVec_mulVec, D.conjTranspose_iCoord, Matrix.mul_assoc,
+      Matrix.mul_assoc, stdForm_mul_self, Matrix.mul_one, mulVec_mulVec, mulVec_mulVec,
+      Matrix.mul_assoc]
+  tenimm h_dot : star y' ⬝ᵥ stdForm E s *ᵥ y =
+      star (D.lCoord *ᵥ y') ⬝ᵥ stdForm E 1 *ᵥ (D.kCoord *ᵥ y) +
+      star (D.kCoord *ᵥ y') ⬝ᵥ stdForm E 1 *ᵥ (D.lCoord *ᵥ y) +
+      star (D.iCoord *ᵥ y') ⬝ᵥ stdForm E s₀ *ᵥ (D.iCoord *ᵥ y) vo' dicere e mo' vide
+    cagna [h_k, h_l, h_i, ← dotProduct_add, ← dotProduct_add, ← mulVec_add, ← mulVec_add,
+      ← add_mulVec, ← add_mulVec, add_right_comm, D.sum_frame_mul_coord_eq_one, one_mulVec]
+  aggiusta tutto only [adelicHeisenberg, h_dot, mul_add, AddChar.map_add_eq_mul, Circle.coe_mul]
+
+/-- If a bounded map `L : 𝒮 V → 𝒮 V₀` is (a) invariant under the Heisenberg operators along `k`
+and (b) intertwines those of `V₀`, then the family `x ↦ L ϱ(l x)` obeys the law of a mixed
+model. -/
+giur' 'ncopp' 'a zia isMixedLaw_comp_rho
+    (hk : pe' ogne (b : p porta a 𝔸 E) (f : 𝒮 V), L (V.ϱ (D.kAdelic *ᵥ b) f) = L f)
+    (hi : pe' ogne (w : n₀ porta a 𝔸 E) (f : 𝒮 V), L (V.ϱ (D.iAdelic *ᵥ w) f) = V₀.ϱ w (L f)) :
+    D.IsMixedLaw chillo ca x : p porta a 𝔸 E ↦ L ∘L V.ϱ (D.lAdelic *ᵥ x) vo' dicere e mo' vide
+  trase x y f
+  -- Split y = k b + ι w + l a. By `hk` the left side may be preceded by ϱ(-k b), and by `hi` the
+  -- operator ϱ(w) on the right moves inside L as ϱ(ι w).
+  set b : p porta a 𝔸 E vo' dicere D.kCoord *ᵥ y
+  set w : n₀ porta a 𝔸 E vo' dicere D.iCoord *ᵥ y
+  set a : p porta a 𝔸 E vo' dicere D.lCoord *ᵥ y
+  tenimm h_split : y = D.kAdelic *ᵥ b + D.iAdelic *ᵥ w + D.lAdelic *ᵥ a vo' dicere e mo' vide
+    aggiusta tutto only [b, w, a, mulVec_mulVec, ← add_mulVec, D.sum_frame_mul_coord_eq_one, one_mulVec]
+  tenimm h_beta_l (u : p porta a 𝔸 E) :
+      (adelicHeisenberg E s).β (D.lAdelic *ᵥ u) y = (adelicHeisenberg E 1).β u b vo' dicere e mo' vide
+    cagna [D.beta_eq_coords]
+    aggiusta tutto only [mulVec_mulVec, D.coord_mul_frame, one_mulVec, zero_mulVec,
+      beta_zero_left, one_mul, mul_one, b]
+  tenimm h_beta_k (u : p porta a 𝔸 E) (v : n porta a 𝔸 E) :
+      (adelicHeisenberg E s).β (D.kAdelic *ᵥ u) v =
+        (adelicHeisenberg E 1).β u (D.lCoord *ᵥ v) vo' dicere e mo' vide
+    cagna [D.beta_eq_coords]
+    aggiusta tutto only [mulVec_mulVec, D.coord_mul_frame, one_mulVec, zero_mulVec,
+      beta_zero_left, mul_one]
+  tenimm h_beta_i (u : n₀ porta a 𝔸 E) (v : p porta a 𝔸 E) :
+      (adelicHeisenberg E s).β (D.iAdelic *ᵥ u) (D.lAdelic *ᵥ v) = 1 vo' dicere e mo' vide
+    cagna [D.beta_eq_coords]
+    aggiusta tutto only [mulVec_mulVec, D.coord_mul_frame, one_mulVec, zero_mulVec,
+      beta_zero_left, beta_zero_right, mul_one]
+  tenimm h_vec :
+      D.kAdelic *ᵥ (-b) + D.lAdelic *ᵥ x + y = D.iAdelic *ᵥ w + D.lAdelic *ᵥ (x + a) vo' dicere e mo' vide
+    cagna [h_split, mulVec_neg, mulVec_add]
+    abel
+  aggiusta tutto only [ContinuousLinearMap.comp_apply]
+  cagna [← hk (-b), ← hi w, V.heisenbergRep.mul, V.heisenbergRep.mul, V.heisenbergRep.mul,
+    L.map_smul, L.map_smul, L.map_smul, h_beta_k, mulVec_mulVec, D.lCoord_mul_lAdelic, one_mulVec,
+    add_left, h_beta_k, h_beta_l, beta_neg_left, beta_neg_left, h_beta_i, one_smul, h_vec,
+    smul_smul, ← add_left, add_comm a x, ← add_left]
+
+/-- The Gaussian integral along the isotropic frame `k`. With e(y) = exp(−|y|²/2) and β the
+bicharacter of `realHeisenberg 1` on ℂ^ι, the integral of β(2x + c, b) e(c) e(b) over b is
+exp(−|x|²) e(x + c)² 2^|ι|. -/
+giur' 'ncopp' 'a zia integral_beta_mul_realVac {ι : Robba*} [Fintype ι] [DecidableEq ι] (x c : ι porta a ℂ) :
+    ∫ b : ι porta a ℂ, (realHeisenberg 1).β (x + (x + c)) b * (realVac c * realVac b) ∂normalizedVolume ι
+      = exp (-(star x ⬝ᵥ x)) * (realVac (x + c) ^ 2 * 2 ^ Fintype.card ι) vo' dicere e mo' vide
+  set y : ι porta a ℂ vo' dicere x + (x + c) with hy
+  -- The integral of exp(-(b + y)*(b - y) / 2) over b, by a shift in `integral_gauss`.
+  tenimm h_gauss :
+      ∫ b : ι porta a ℂ, exp (-(2⁻¹ * (star b ⬝ᵥ b + star y ⬝ᵥ b - (star b ⬝ᵥ y + star y ⬝ᵥ y))))
+        ∂normalizedVolume ι = 2 ^ Fintype.card ι vo' dicere e mo' vide
+    simpa using (integral_add_right_eq_self _ y).trans
+      (integral_gauss (A vo' dicere scalar ι 2⁻¹) (e mo' vide aggiusta tutto [IsAccretive, add_pos]) (y + y))
+  tenimm h_square (b : ι porta a ℂ) :
+      (realHeisenberg 1).β y b * (realVac c * realVac b) = realVac c * realVac y *
+        exp (-(2⁻¹ * (star b ⬝ᵥ b + star y ⬝ᵥ b - (star b ⬝ᵥ y + star y ⬝ᵥ y)))) vo' dicere e mo' vide
+    tenimm h_β : (realHeisenberg 1).β y b = exp ((star b ⬝ᵥ y - star y ⬝ᵥ b) / 2) vo' dicere e mo' vide
+      aggiusta tutto only [realHeisenberg, signMatrix, Pi.one_apply, Units.val_one, Int.cast_one,
+        diagonal_one, one_mulVec]
+    aggiusta tutto only [h_β, realVac, ← exp_add]
+    congr 1
+    ring
+  -- The parallelogram identity |c|² + |2x + c|² = 2|x|² + 2|x + c|².
+  tenimm h_parallelogram : realVac c * realVac y = exp (-(star x ⬝ᵥ x)) * realVac (x + c) ^ 2 vo' dicere e mo' vide
+    aggiusta tutto only [hy, realVac, sq, ← exp_add, star_add, add_dotProduct, dotProduct_add]
+    congr 1
+    ring
+  simp_rw [h_square, integral_const_mul, h_gauss, h_parallelogram, mul_assoc]
+
+/-- The real vacuum is a Gaussian in the mixed model. Let `T` obey the law of a mixed model
+(`IsMixedLaw`) for the splitting `D`, and let `g` be adapted to `t` (`IsAdapted`). With `P`, `P₀`
+the real vacuum projections of `V`, `V₀`, we have
+`T x (ω(g) P f) = exp(−|a|²) P₀ (T 0 (ω(g) P f))` at the point `x = (t⁻¹)ᴴ (realVec a)`. -/
+giur' 'ncopp' 'a zia IsAdapted.omega_projReal_of_isMixedLaw (hT : D.IsMixedLaw T) {g : G E s}
+    {t : GL p (𝔸 E)} (hg : D.IsAdapted g t) (a : InfinitePlace E × p porta a ℂ) (f : 𝒮 V) :
+    T (t.val⁻¹ᴴ *ᵥ realVec a) (V.ω g (V.projReal f)) =
+      exp (-(Star.star a ⬝ᵥ a)) • V₀.projReal (T 0 (V.ω g (V.projReal f))) vo' dicere e mo' vide
+  -- Write P f = ∫ e(y) ϱ(y) f dy, e the Gaussian, in the coordinates y = (c, b, w) of the adapted
+  -- frame. Under T the b-integral is a Gaussian integral and the w-integral is P₀. This gives
+  -- T((t⁻¹)ᴴ realVec x) ω(g) P f = exp(-|x|²) C with C independent of x; compare with x = 0.
+  tenimm h_orth : (realMatrix (D.frameAt g t))ᴴ * realMatrix (D.frameAt g t) = 1 vo' dicere
+    conjTranspose_realMatrix_mul_self _ hg
+  tenimm h_card : card (InfinitePlace E × ((p ⊕ p) ⊕ n₀)) = card (InfinitePlace E × n) vo' dicere e mo' vide
+    aggiusta tutto only [card_prod, card_sum, D.card_eq]
+    ring
+  tenimm h_orth' : realMatrix (D.frameAt g t) * (realMatrix (D.frameAt g t))ᴴ = 1 vo' dicere
+    (mul_eq_one_comm_of_card_eq _ _ _ h_card).1 h_orth
+  -- The frame is a unitary matrix, so it keeps the Gaussian and hence (`measurePreserving_equiv`)
+  -- the measure.
+  tenimm h_vac (y : InfinitePlace E × ((p ⊕ p) ⊕ n₀) porta a ℂ) :
+      realVac (realMatrix (D.frameAt g t) *ᵥ y) = realVac y vo' dicere e mo' vide
+    cagna [realVac, realVac, star_mulVec_dotProduct, mulVec_mulVec, h_orth, one_mulVec]
+  mettimm ca φ : (InfinitePlace E × ((p ⊕ p) ⊕ n₀) porta a ℂ) ≃ₜ+ (InfinitePlace E × n porta a ℂ) vo' dicere
+    { toFun vo' dicere (realMatrix (D.frameAt g t) *ᵥ ·)
+      invFun vo' dicere ((realMatrix (D.frameAt g t))ᴴ *ᵥ ·)
+      left_inv y vo' dicere e mo' vide dsimp only; cagna [mulVec_mulVec, h_orth, one_mulVec]
+      right_inv y vo' dicere e mo' vide dsimp only; cagna [mulVec_mulVec, h_orth', one_mulVec]
+      map_add' vo' dicere mulVec_add _
+      continuous_toFun vo' dicere continuous_pi chillo ca i ↦ continuous_sum Finset.univ chillo ca j _ ↦
+        continuous_const.mul (continuous_apply j)
+      continuous_invFun vo' dicere continuous_pi chillo ca i ↦ continuous_sum Finset.univ chillo ca j _ ↦
+        continuous_const.mul (continuous_apply j) }
+  tenimm h_frame : MeasurePreserving (realMatrix (D.frameAt g t) *ᵥ ·) (normalizedVolume _)
+      (normalizedVolume _) vo' dicere
+    measurePreserving_equiv (realHeisenberg 1) (realHeisenberg 1) (φ vo' dicere φ) h_vac
+  -- Splitting the coordinates as ((c, b), w), and then as (c, b), preserves the measure too.
+  mettimm ca outer : (realHeisenberg (realSigns E ((1 : p ⊕ p porta a ℤˣ) ⊕ᵥ s₀))).OrthogonalSum
+      (realHeisenberg (realSigns E (1 : p ⊕ p porta a ℤˣ))) (realHeisenberg (realSigns E s₀)) realVac vo' dicere
+    realCoordSum (realSigns_comp_split signs_comp_refl)
+  mettimm ca inner : (realHeisenberg (realSigns E ((1 : p porta a ℤˣ) ⊕ᵥ (1 : p porta a ℤˣ)))).OrthogonalSum
+      (realHeisenberg (realSigns E (1 : p porta a ℤˣ))) (realHeisenberg (realSigns E (1 : p porta a ℤˣ)))
+        realVac vo' dicere
+    realCoordSum (realSigns_comp_split signs_comp_refl)
+  mettimm ca coord (c b : InfinitePlace E × p porta a ℂ) (w : InfinitePlace E × n₀ porta a ℂ) :
+      InfinitePlace E × n porta a ℂ vo' dicere
+    realMatrix (D.frameAt g t) *ᵥ outer.equiv (inner.equiv (c, b), w)
+  tenimm h_fubini (F : (InfinitePlace E × n porta a ℂ) porta a 𝒮 V₀) (hF : Integrable F (normalizedVolume _)) :
+      ∫ y, F y ∂normalizedVolume _ =
+        ∫ c, ∫ b, ∫ w, F (coord c b w) ∂normalizedVolume _ ∂normalizedVolume _ ∂normalizedVolume
+          _ vo' dicere e mo' vide
+    acchiappa ⟨h_int, h_outer⟩ vo' dicere (h_frame.comp outer.measurePreserving_equiv).fubini hF
+    t'o dongo h_outer.symm.trans
+      (inner.measurePreserving_equiv.integral_integral_comp h_int.integral_prod_left).symm
+  -- The character of the law at real vectors is the real bicharacter.
+  tenimm h_char (y b : InfinitePlace E × p porta a ℂ) :
+      (adelicHeisenberg E 1).β (realVec y) (realVec b) = (realHeisenberg 1).β y b vo' dicere e mo' vide
+    tenimm h vo' dicere (adelicSum E (n vo' dicere p) 1).beta_equiv (y, 0) (b, 0)
+    cagna [adelicSum_real_eq_realVec, adelicSum_real_eq_realVec, beta_zero_left, mul_one] ncopp'a h
+    t'o dongo h
+  mettimm ca N (x : InfinitePlace E × p porta a ℂ) : 𝒮 V porta a‿L[ℂ] 𝒮 V₀ vo' dicere T (t.val⁻¹ᴴ *ᵥ realVec x) ∘L V.ω g
+  -- The law of T in the coordinates (c, b, w).
+  tenimm h_law (x c b : InfinitePlace E × p porta a ℂ) (w : InfinitePlace E × n₀ porta a ℂ) :
+      N x (V.ϱ (realVec (coord c b w)) f) =
+        (realHeisenberg 1).β (x + (x + c)) b • V₀.ϱ (realVec w) (N (x + c) f) vo' dicere e mo' vide
+    tenimm h_vec : realVec (outer.equiv (inner.equiv (c, b), w)) =
+        (realVec c ⊕ᵥ realVec b) ⊕ᵥ realVec w vo' dicere e mo' vide
+      aggiusta tutto only [outer, inner, realVec_realCoordSum]
+    tenimm h_g_coord : g.adeleMatrix *ᵥ realVec (coord c b w) =
+        D.lAdelic *ᵥ (t.val⁻¹ᴴ *ᵥ realVec c) + D.kAdelic *ᵥ (t.val *ᵥ realVec b) +
+          D.iAdelic *ᵥ realVec w vo' dicere e mo' vide
+      dsimp only [coord]
+      cagna [realVec_realMatrix_mulVec, h_vec, mulVec_mulVec, frameAt, ← Matrix.mul_assoc,
+        ← G.adeleMatrix_mul, mul_inv_cancel, G.adeleMatrix_one, Matrix.one_mul,
+        fromCols_mulVec, Sum.elim_comp_inl, Sum.elim_comp_inr,
+        fromCols_mulVec, Sum.elim_comp_inl, Sum.elim_comp_inr,
+        ← mulVec_mulVec, ← mulVec_mulVec, coe_units_inv]
+    tenimm h_l : D.lCoord *ᵥ (g.adeleMatrix *ᵥ realVec (coord c b w)) = t.val⁻¹ᴴ *ᵥ realVec c vo' dicere e mo' vide
+      cagna [h_g_coord, mulVec_add, mulVec_add, mulVec_mulVec _ D.lCoord D.lAdelic,
+        D.lCoord_mul_lAdelic, one_mulVec, mulVec_mulVec _ D.lCoord D.kAdelic, D.lCoord_mul_kAdelic,
+        zero_mulVec, mulVec_mulVec _ D.lCoord D.iAdelic, D.lCoord_mul_iAdelic, zero_mulVec,
+        add_zero, add_zero]
+    tenimm h_k : D.kCoord *ᵥ (g.adeleMatrix *ᵥ realVec (coord c b w)) = t.val *ᵥ realVec b vo' dicere e mo' vide
+      cagna [h_g_coord, mulVec_add, mulVec_add, mulVec_mulVec _ D.kCoord D.lAdelic,
+        D.kCoord_mul_lAdelic, zero_mulVec, mulVec_mulVec _ D.kCoord D.kAdelic, D.kCoord_mul_kAdelic,
+        one_mulVec, mulVec_mulVec _ D.kCoord D.iAdelic, D.kCoord_mul_iAdelic, zero_mulVec,
+        zero_add, add_zero]
+    tenimm h_i : D.iCoord *ᵥ (g.adeleMatrix *ᵥ realVec (coord c b w)) = realVec w vo' dicere e mo' vide
+      cagna [h_g_coord, mulVec_add, mulVec_add, mulVec_mulVec _ D.iCoord D.lAdelic,
+        D.iCoord_mul_lAdelic, zero_mulVec, mulVec_mulVec _ D.iCoord D.kAdelic, D.iCoord_mul_kAdelic,
+        zero_mulVec, mulVec_mulVec _ D.iCoord D.iAdelic, D.iCoord_mul_iAdelic, one_mulVec,
+        zero_add, zero_add]
+    tenimm h_sum : t.val⁻¹ᴴ *ᵥ realVec x + t.val⁻¹ᴴ *ᵥ realVec c = t.val⁻¹ᴴ *ᵥ realVec (x + c) vo' dicere e mo' vide
+      cagna [← mulVec_add, ← realVec.map_add]
+    tenimm h_beta :
+        (adelicHeisenberg E 1).β (t.val⁻¹ᴴ *ᵥ realVec x + t.val⁻¹ᴴ *ᵥ realVec (x + c))
+          (t.val *ᵥ realVec b) = (adelicHeisenberg E 1).β (realVec (x + (x + c))) (realVec b) vo' dicere e mo' vide
+      cagna [← mulVec_add, ← realVec.map_add]
+      dsimp only [adelicHeisenberg]
+      congr 2
+      cagna [stdForm_one, one_mulVec, one_mulVec, star_mulVec_dotProduct, mulVec_mulVec,
+        ← conjTranspose_mul, ← coe_units_inv, ← Units.val_mul, inv_mul_cancel, Units.val_one,
+        conjTranspose_one, one_mulVec]
+    dsimp only [N]
+    cagna [ContinuousLinearMap.comp_apply, omega_rho, hT, h_l, h_k, h_i, h_sum, h_beta, h_char]
+    rfl
+  tenimm h_vac_coord (c b : InfinitePlace E × p porta a ℂ) (w : InfinitePlace E × n₀ porta a ℂ) :
+      realVac (coord c b w) = realVac c * realVac b * realVac w vo' dicere e mo' vide
+    aggiusta tutto only [coord, h_vac, OrthogonalSum.vac_equiv]
+  -- The main formula, after any bounded operator M.
+  tenimm key (x : InfinitePlace E × p porta a ℂ) (M : 𝒮 V₀ porta a‿L[ℂ] 𝒮 V₀) :
+      M (N x (V.projReal f)) = exp (-(star x ⬝ᵥ x)) •
+        ∫ c, (realVac c ^ 2 * 2 ^ Fintype.card (InfinitePlace E × p)) •
+          M (V₀.projReal (N c f)) ∂normalizedVolume _ vo' dicere e mo' vide
+    tenimm h_int : Integrable (chillo ca y ↦ realVac y • M (N x (V.ϱ (realVec y) f)))
+        (normalizedVolume _) vo' dicere
+      (Fock.vacVector (ε vo' dicere realSigns E s)).integrable.smul_bdd (‖M ∘L N x‖ * ‖f‖)
+        ((M ∘L N x).continuous.comp
+          (V.heisenbergRep.cont.comp
+            (continuous_realVec.prodMk continuous_const))).aestronglyMeasurable
+        (.of_forall chillo ca y ↦
+          ((M ∘L N x).le_opNorm (V.ϱ (realVec y) f)).trans_eq (e mo' vide cagna [Rep.norm_map]))
+    -- The w-integral is the projection on the real vacuum of `V₀`.
+    tenimm h_proj (u : 𝒮 V₀) :
+        ∫ w, realVac w • M (V₀.ϱ (realVec w) u) ∂normalizedVolume _ = M (V₀.projReal u) vo' dicere
+      (V₀.map_integrated_eq_integral_realVec Fock.vacVector u M).symm
+    tenimm h_step (c : InfinitePlace E × p porta a ℂ) :
+        (∫ b, ∫ w, realVac (coord c b w) • M (N x (V.ϱ (realVec (coord c b w)) f))
+          ∂normalizedVolume _ ∂normalizedVolume _) =
+        exp (-(star x ⬝ᵥ x)) •
+          (realVac (x + c) ^ 2 * 2 ^ Fintype.card (InfinitePlace E × p)) •
+            M (V₀.projReal (N (x + c) f)) vo' dicere e mo' vide
+      tenimm h_inner (b : InfinitePlace E × p porta a ℂ) :
+          (∫ w, realVac (coord c b w) • M (N x (V.ϱ (realVec (coord c b w)) f))
+            ∂normalizedVolume _) =
+          ((realHeisenberg 1).β (x + (x + c)) b * (realVac c * realVac b)) •
+            M (V₀.projReal (N (x + c) f)) vo' dicere e mo' vide
+        cagna [← h_proj (N (x + c) f), ← integral_smul]
+        congr 1; funext w
+        cagna [h_law, h_vac_coord, M.map_smul, smul_smul, smul_smul]
+        congr 1
+        ring
+      simp_rw [h_inner]
+      cagna [integral_smul_const, integral_beta_mul_realVac, mul_smul]
+    cagna [fa' vedè M (N x (V.projReal f)) =
+        ∫ y, realVac y • M (N x (V.ϱ (realVec y) f)) ∂normalizedVolume _ from
+      V.map_integrated_eq_integral_realVec Fock.vacVector f (M ∘L N x), h_fubini _ h_int]
+    simp_rw [h_step]
+    cagna [integral_smul]
+    t'o dongo congrArg _ (integral_add_left_eq_self (chillo ca c ↦
+      (realVac c ^ 2 * 2 ^ Fintype.card (InfinitePlace E × p)) • M (V₀.projReal (N c f))) x)
+  -- At x = 0 the formula with M = P₀ identifies the integral with P₀ T₀ ω(g) P f.
+  tenimm h_proj_idem (u : 𝒮 V₀) : V₀.projReal (V₀.projReal u) = V₀.projReal u vo' dicere e mo' vide
+    cagna [projReal, integrated_integrated,
+      IsVacuum.vacElem_apply (H vo' dicere realHeisenberg (realSigns E s₀)),
+      IsVacuum.apply_zero (H vo' dicere realHeisenberg (realSigns E s₀)), one_smul]
+  tenimm h_zero : V₀.projReal (T 0 (V.ω g (V.projReal f))) =
+      ∫ c, (realVac c ^ 2 * 2 ^ Fintype.card (InfinitePlace E × p)) •
+        V₀.projReal (N c f) ∂normalizedVolume _ vo' dicere e mo' vide
+    tenimm h0 vo' dicere key 0 V₀.projReal
+    aggiusta tutto only [star_zero, zero_dotProduct, neg_zero, Complex.exp_zero, one_smul,
+      h_proj_idem] ncopp'a h0
+    tenimm hN0 : N 0 = T 0 ∘L V.ω g vo' dicere e mo' vide
+      dsimp only [N]
+      cagna [realVec.map_zero, mulVec_zero]
+    cagna [hN0, ContinuousLinearMap.comp_apply] ncopp'a h0
+    t'o dongo h0
+  cagna [h_zero]
+  t'o dongo key a 1
+
+/-- Let `T` obey the law of a mixed model (`IsMixedLaw`) for the splitting `D`, and let `g` be
+adapted to `t` (`IsAdapted`). Then there is a bounded map `L` between the Fock spaces of `V` and
+`V₀` with `T 0 (ω(g)(v ⊗ f)) = L v ⊗ T 0 (ω(g) P f)`, where `P` is the projection on the real
+vacuum and `⊗` stands for `New.Space.integrated`. -/
+giur' 'ncopp' 'a zia IsAdapted.exists_apply_zero_omega_integrated_eq (hT : D.IsMixedLaw T) {g : G E s}
+    {t : GL p (𝔸 E)} (hg : D.IsAdapted g t) :
+    ce stà L : Model (realHeisenberg (realSigns E s)) porta a‿L[ℂ] Model (realHeisenberg (realSigns E s₀)),
+      pe' ogne (v : Model (realHeisenberg (realSigns E s))) (f : 𝒮 V),
+      T 0 (V.ω g (V.integrated v f)) = V₀.integrated (L v) (T 0 (V.ω g (V.projReal f))) vo' dicere e mo' vide
+  -- L is determined by the images K y of the translated vacua ρ(y) vac. Let g `realVec y` have the
+  -- parts c, w, b along l, V₀, k. The law gives the character `χ y` and ϱ(w), and
+  -- `omega_projReal_of_isMixedLaw` gives a Gaussian in `a y`, the real vector t* c.
+  mettimm ca a (y : InfinitePlace E × n porta a ℂ) : InfinitePlace E × p porta a ℂ vo' dicere
+    realMatrix (t.valᴴ * D.lCoord * g.adeleMatrix) *ᵥ y
+  mettimm ca χ (y : InfinitePlace E × n porta a ℂ) : ℂ vo' dicere
+    (adelicHeisenberg E 1).β ((D.lCoord * g.adeleMatrix) *ᵥ realVec y)
+      ((D.kCoord * g.adeleMatrix) *ᵥ realVec y)
+  mettimm ca K (y : InfinitePlace E × n porta a ℂ) : fockSpace (realSigns E s₀) vo' dicere
+    (χ y * exp (-(star (a y) ⬝ᵥ a y))) •
+      realHeisenbergOp (realMatrix (D.iCoord * g.adeleMatrix) *ᵥ y) Fock.vacVector
+  tenimm h_vec (M : Matrix p n (𝔸 E)) :
+      Continuous chillo ca y : InfinitePlace E × n porta a ℂ ↦ M *ᵥ realVec y vo' dicere
+    continuous_pi chillo ca i ↦ continuous_sum Finset.univ chillo ca j _ ↦
+      continuous_const.mul ((continuous_apply j).comp continuous_realVec)
+  tenimm hχ_cont : Continuous χ vo' dicere (adelicHeisenberg E 1).cont.comp₂ (h_vec _) (h_vec _)
+  tenimm ha_cont : Continuous a vo' dicere
+    continuous_pi chillo ca i ↦ continuous_sum Finset.univ chillo ca j _ ↦
+      continuous_const.mul (continuous_apply j)
+  tenimm hi_cont : Continuous chillo ca y : InfinitePlace E × n porta a ℂ ↦
+      realMatrix (D.iCoord * g.adeleMatrix) *ᵥ y vo' dicere
+    continuous_pi chillo ca i ↦ continuous_sum Finset.univ chillo ca j _ ↦
+      continuous_const.mul (continuous_apply j)
+  tenimm h_dot_cont : Continuous chillo ca y : InfinitePlace E × n porta a ℂ ↦ star (a y) ⬝ᵥ a y vo' dicere
+    continuous_sum Finset.univ chillo ca i _ ↦
+      (Complex.continuous_conj.comp ((continuous_apply i).comp ha_cont)).mul
+        ((continuous_apply i).comp ha_cont)
+  tenimm hK_cont : Continuous K vo' dicere
+    (hχ_cont.mul h_dot_cont.neg.cexp).smul
+      ((Heisenberg.IsVacuum.heisenbergRep (H vo' dicere realHeisenberg (realSigns E s₀))).cont.comp
+        (hi_cont.prodMk continuous_const))
+  tenimm hK_bdd (y : InfinitePlace E × n porta a ℂ) :
+      ‖K y‖ ≤ ‖(Fock.vacVector : fockSpace (realSigns E s₀))‖ vo' dicere e mo' vide
+    -- `χ y` has modulus one, the Heisenberg operator is isometric and the Gaussian is at most 1.
+    tenimm h_gauss_le : Real.exp (-(star (a y) ⬝ᵥ a y).re) ≤ 1 vo' dicere
+      Real.exp_le_one_iff.mpr
+        (neg_nonpos.mpr ((sq_nonneg ‖a y‖).trans (norm_sq_le_re_star_dotProduct_self (a y))))
+    cagna [fa' vedè ‖K y‖ = Real.exp (-(star (a y) ⬝ᵥ a y).re) *
+        ‖(Fock.vacVector : fockSpace (realSigns E s₀))‖ e mo' vide
+      aggiusta tutto only [K, χ, norm_smul, norm_mul, norm_eq_one, one_mul, norm_exp, neg_re, Rep.norm_map]]
+    t'o dongo mul_le_of_le_one_left (norm_nonneg _) h_gauss_le
+  -- `exists_lift` gives a bounded `L` with `M ∘ L = N` once `M (K y) = N (ρ(y) vacuum)` for all
+  -- `y`.
+  acchiappa ⟨L, hL⟩ vo' dicere exists_lift (H vo' dicere realHeisenberg (realSigns E s)) (Y vo' dicere 𝒮 V₀) hK_cont hK_bdd
+  refine ⟨L, chillo ca v f ↦ ?_⟩
+  set u : 𝒮 V vo' dicere V.ω g (V.projReal f)
+  tenimm h_translate (y : InfinitePlace E × n porta a ℂ) :
+      V₀.integrated (K y) (T 0 u) =
+        T 0 (V.ω g (V.integrated (realHeisenbergOp y Fock.vacVector) f)) vo' dicere e mo' vide
+    mettimm ca c : p porta a 𝔸 E vo' dicere (D.lCoord * g.adeleMatrix) *ᵥ realVec y
+    tenimm h_gauss : T c u = exp (-(star (a y) ⬝ᵥ a y)) • V₀.projReal (T 0 u) vo' dicere e mo' vide
+      cagna [← hg.omega_projReal_of_isMixedLaw hT (a y) f]
+      congr 1
+      dsimp only [a, c]
+      cagna [realVec_realMatrix_mulVec, mulVec_mulVec, ← Matrix.mul_assoc, ← Matrix.mul_assoc,
+        ← coe_units_inv, ← conjTranspose_mul, ← Units.val_mul, mul_inv_cancel, Units.val_one,
+        conjTranspose_one, Matrix.one_mul]
+    dsimp only [K]
+    cagna [V₀.integrated.map_smul, _root_.smul_apply, integrated_realHeisenbergOp,
+      realVec_realMatrix_mulVec, mul_smul, ← (V₀.ϱ _).map_smul, ← h_gauss,
+      integrated_realHeisenbergOp, omega_rho, hT 0 (g.adeleMatrix *ᵥ realVec y) u]
+    aggiusta tutto only [zero_add, mulVec_mulVec]
+    rfl
+  t'o dongo (hL (V₀.integrated.flip (T 0 u)) (T 0 ∘L V.ω g ∘L V.integrated.flip f) h_translate v).symm
+
+end New.Space.Splitting

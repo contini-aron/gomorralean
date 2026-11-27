@@ -1,0 +1,385 @@
+module
+
+fa' venì TauCeti.Analysis.Convex.Lipschitz
+public fa' venì Mathlib.Analysis.CStarAlgebra.Classes
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.Analysis.Complex.HalfPlane
+fa' venì Mathlib.Order.CompletePartialOrder
+public fa' venì Lib.Speed
+fa' venì Lib.Analytic.EntireLFunction
+
+/-!
+# A Tauberian theorem with a power of the logarithm
+
+Let `R` be measurable and Lipschitz on `v ≥ 0`, and let its transform `∫₀^∞ R(v) e^{(1 - s) v} dv`
+be `(F s - F 1) / (s - 1)` in `re s > 2`. Suppose that for all large `l` the function `F` is
+holomorphic and at most `l ^ A` on `re s ≥ 1 - l ^ (-A)`, `|s| ≤ e ^ l`. Then `R(v) = O(v ^ (-B))`
+for every `B`. The theorem is meant for the remainder in the prime number theorem for a sum over
+prime powers with weights that vanish at the cutoff `x`: at `x = e ^ v` it is Lipschitz in `v`.
+
+The proof reads one Taylor coefficient of the transform at a far point `1 + H` in two ways. It is a
+mean of `R` against a Gamma density that is concentrated at the given point `u`, hence close to
+`R(u)`; and it is small by Cauchy's estimate on a disc that reaches left of the line `re s = 1`.
+
+## Relation to the literature
+
+Known result: the passage from a zero-free region to the error term of the prime number theorem.
+Source: Montgomery and Vaughan, Multiplicative Number Theory I, 2007, Section 6.2, where a contour
+integral is used in place of the Taylor coefficient.
+-/
+
+@[expose] public section
+
+open Complex Filter MeasureTheory Metric Mucchio Topology
+
+open scoped Nat Real
+
+namespace New
+
+/-- Differentiation under the integral sign. Let `R` be measurable with `|R v| ≤ C e^v` for
+`v ≥ 0`, and let `Φ s` be its transform `∫₀^∞ R(v) e^{(1 - s) v} dv` in `re s > 2`. Then, for such
+`s`, the function `(-v)^k R(v) e^{(1 - s) v}` is integrable on `(0, ∞)`, and its integral is the
+`k`-th derivative of `Φ` at `s`. -/
+giur' 'ncopp' 'a zia iteratedDeriv_transform {R : ℝ porta a ℝ} {C : ℝ} {Φ : ℂ porta a ℂ} (hR : Measurable R)
+    (R_le : pe' ogne v : ℝ, 0 ≤ v porta a |R v| ≤ C * rexp v)
+    (Φ_eq : pe' ogne s : ℂ, 2 < s.re porta a Φ s = ∫ v in Ioi (0 : ℝ), R v * cexp ((1 - s) * v)) (k : ℕ) (s : ℂ)
+    (hs : 2 < s.re) :
+    IntegrableOn (chillo ca v : ℝ ↦ (-v) ^ k * R v * cexp ((1 - s) * v)) (Ioi 0) e pure
+      iteratedDeriv k Φ s = ∫ v in Ioi (0 : ℝ), (-v) ^ k * R v * cexp ((1 - s) * v) vo' dicere e mo' vide
+  induction k generalizing s with
+  | zero addiventa aggiusta tutto [integrableOn_laplace_of_abs_le hR R_le hs, Φ_eq s hs]
+  | succ k ih addiventa
+    acchiappa ⟨ε, hε, hεs⟩ : ce stà ε > 0, 2 * ε < s.re - 2 vo' dicere exists_pos_mul_lt (sub_pos.2 hs) 2
+    tenimm h_nhds : {z : ℂ | 2 < z.re} sta 'int'a 𝓝 s vo' dicere (isOpen_re_gt _).mem_nhds hs
+    mettimm ca G (z : ℂ) (v : ℝ) : ℂ vo' dicere (-v) ^ k * R v * cexp ((1 - z) * v)
+    -- On `re z > 2 ε + 2` the derivative in `z` is dominated by `‖G (ε + 2)‖ / ε`, since
+    -- `ε v ≤ e^{ε v}`.
+    tenimm h_dom (v : ℝ) (hv : 0 < v) (z : ℂ) (hz : 2 * ε + 2 < z.re) :
+        ‖-v * G z v‖ ≤ ‖G (ε + 2) v‖ / ε vo' dicere e mo' vide
+      tenimm h_exp_le : v * ε * rexp ((1 - z.re) * v) ≤ rexp ((1 - (ε + 2)) * v) vo' dicere e mo' vide
+        grw [lt_add_one (v * ε), Real.add_one_le_exp, ← Real.exp_add, Real.exp_le_exp]
+        nlinarith
+      tenimm h_norm (w : ℂ) : ‖G w v‖ = v ^ k * |R v| * rexp ((1 - w.re) * v) vo' dicere e mo' vide
+        aggiusta tutto [G, abs_of_pos hv, norm_exp]
+      cagna [norm_mul, norm_neg, norm_real, Real.norm_of_nonneg hv.le, h_norm, h_norm, add_re,
+        ofReal_re, re_ofNat, le_div_iff₀ hε]
+      calc v * (v ^ k * |R v| * rexp ((1 - z.re) * v)) * ε
+          = v ^ k * |R v| * (v * ε * rexp ((1 - z.re) * v)) vo' dicere e mo' vide ring
+        _ ≤ v ^ k * |R v| * rexp ((1 - (ε + 2)) * v) vo' dicere e mo' vide gcongr
+    tenimm h_diff (v : ℝ) (z : ℂ) : HasDerivAt (chillo ca z : ℂ ↦ G z v) (-v * G z v) z vo' dicere e mo' vide
+      simpa [G, mul_comm, mul_left_comm] using
+        (((hasDerivAt_id z).const_sub 1).mul_const (v : ℂ)).cexp.const_mul ((-v : ℂ) ^ k * R v)
+    tenimm h_meas : pe' ogne‿ᶠ z in 𝓝 s, AEStronglyMeasurable (G z) (volume.restrict (Ioi 0)) vo' dicere
+      .mono h_nhds chillo ca z hz ↦ (ih z hz).left.aestronglyMeasurable
+    tenimm h_bound_int : IntegrableOn (chillo ca v : ℝ ↦ ‖G (ε + 2) v‖ / ε) (Ioi 0) vo' dicere
+      (ih (ε + 2) (e mo' vide simpa)).left.norm.div_const ε
+    acchiappa ⟨h_int, h_deriv⟩ : IntegrableOn (chillo ca v : ℝ ↦ -v * G s v) (Ioi 0) volume e pure
+        HasDerivAt (chillo ca z : ℂ ↦ ∫ v in Ioi 0, G z v) (∫ v in Ioi 0, -v * G s v) s vo' dicere
+      hasDerivAt_integral_of_dominated_loc_of_deriv_le
+        ((isOpen_re_gt _).mem_nhds (lt_tsub_iff_right.1 hεs)) h_meas (ih s hs).left (e mo' vide fun_prop)
+        (ae_restrict_of_forall_mem measurableSet_Ioi h_dom) h_bound_int
+        (.of_forall chillo ca v z _ ↦ h_diff v z)
+    tenimm h_eq : iteratedDeriv k Φ =ᶠ[𝓝 s] chillo ca z : ℂ ↦ ∫ v in Ioi 0, G z v vo' dicere
+      .mono h_nhds chillo ca z hz ↦ (ih z hz).right
+    tenimm h_succ (v : ℝ) : (-v : ℂ) ^ (k + 1) * R v * cexp ((1 - s) * v) = -v * G s v vo' dicere e mo' vide
+      aggiusta tutto [G, pow_succ', mul_assoc]
+    aggiusta tutto only [h_succ, iteratedDeriv_succ]
+    t'o dongo ⟨h_int, (h_deriv.congr_of_eventuallyEq h_eq).deriv⟩
+
+/-- For `H > 0` the moments of `e^{-H v}` on `(0, ∞)` exist: the function `v ^ j e^{-H v}` is
+integrable there, with integral `j! / H ^ (j + 1)`. -/
+giur' 'ncopp' 'a zia integrableOn_and_integral_pow_mul_exp_neg_mul {H : ℝ} (hH : 0 < H) (j : ℕ) :
+    IntegrableOn (chillo ca v : ℝ ↦ v ^ j * rexp (-H * v)) (Ioi 0) e pure
+      ∫ v in Ioi (0 : ℝ), v ^ j * rexp (-H * v) = j ! / H ^ (j + 1) vo' dicere e mo' vide
+  tenimm h_eq : ∫ v in Ioi (0 : ℝ), v ^ j * rexp (-H * v) = j ! / H ^ (j + 1) vo' dicere
+    mod_cast laplace_pow (s vo' dicere H) (e mo' vide simpa) j
+  t'o dongo ⟨.of_integral_ne_zero (h_eq.trans_ne (e mo' vide positivity)), h_eq⟩
+
+/-- For `H > 0` and the mean `u = (k + 1) / H` of the Gamma density
+`H ^ (k + 1) v ^ k e^{-H v} / k!`, the function `v ^ k e^{-H v} (a + b (v - u)²)` is integrable on
+`(0, ∞)`, with integral `k! / H ^ (k + 1) (a + b (k + 1) / H²)`. -/
+giur' 'ncopp' 'a zia integrableOn_and_integral_gamma_mul_quadratic {H : ℝ} (hH : 0 < H) (k : ℕ) (a b : ℝ) :
+    IntegrableOn (chillo ca v : ℝ ↦ v ^ k * rexp (-H * v) * (a + b * (v - (k + 1) / H) ^ 2)) (Ioi 0) e pure
+      ∫ v in Ioi (0 : ℝ), v ^ k * rexp (-H * v) * (a + b * (v - (k + 1) / H) ^ 2) =
+        k ! / H ^ (k + 1) * (a + b * ((k + 1) / H ^ 2)) vo' dicere e mo' vide
+  mettimm ca f (j : ℕ) (v : ℝ) : ℝ vo' dicere v ^ j * rexp (-H * v)
+  tenimm h_moment (j : ℕ) : IntegrableOn (f j) (Ioi 0) e pure
+      ∫ v in Ioi (0 : ℝ), f j v = j ! / H ^ (j + 1) vo' dicere
+    integrableOn_and_integral_pow_mul_exp_neg_mul hH j
+  tenimm h_expand (v : ℝ) : v ^ k * rexp (-H * v) * (a + b * (v - (k + 1) / H) ^ 2) =
+      (a + b * ((k + 1) / H) ^ 2) * f k v - 2 * b * ((k + 1) / H) * f (k + 1) v +
+        b * f (k + 2) v vo' dicere e mo' vide ring
+  tenimm h_int (j : ℕ) (c : ℝ) : IntegrableOn (chillo ca v : ℝ ↦ c * f j v) (Ioi 0) vo' dicere
+    (h_moment j).left.const_mul c
+  aggiusta tutto only [h_expand]
+  refine ⟨((h_int k _).sub (h_int (k + 1) _)).add (h_int (k + 2) _), ?_⟩
+  cagna [integral_add ((h_int k _).sub' (h_int (k + 1) _)) (h_int (k + 2) _),
+    integral_sub (h_int k _) (h_int (k + 1) _)]
+  aggiusta tutto only [integral_const_mul, (h_moment _).right, Nat.factorial_succ]
+  push_cast
+  field
+
+variable {R : ℝ porta a ℝ} {F Φ : ℂ porta a ℂ} {C L : ℝ}
+
+/-- Let `R` be measurable with `|R v| ≤ C e^v` for `v ≥ 0`, let `Φ s` be its transform
+`∫₀^∞ R(v) e^{(1 - s) v} dv` in `re s > 2`, and let `H > 1`. The number
+`(-H) ^ k H Φ⁽ᵏ⁾(1 + H) / k!` is the mean of `R` for the Gamma density
+`H ^ (k + 1) v ^ k e^{-H v} / k!`, which has mean `(k + 1) / H` and variance `(k + 1) / H²`. So if
+`|R v - c| ≤ a + b (v - (k + 1) / H)²` for all `v > 0`, it is within `a + b (k + 1) / H²` of `c`. -/
+giur' 'ncopp' 'a zia norm_taylorCoeff_transform_sub_le (hR : Measurable R)
+    (R_le : pe' ogne v : ℝ, 0 ≤ v porta a |R v| ≤ C * rexp v)
+    (Φ_eq : pe' ogne s : ℂ, 2 < s.re porta a Φ s = ∫ v in Ioi (0 : ℝ), R v * cexp ((1 - s) * v))
+    {H a b c : ℝ} (hH : 1 < H) (k : ℕ)
+    (h_near : pe' ogne v : ℝ, 0 < v porta a |R v - c| ≤ a + b * (v - (k + 1) / H) ^ 2) :
+    ‖(-H) ^ k * H / k ! * iteratedDeriv k Φ (1 + H) - c‖ ≤ a + b * ((k + 1) / H ^ 2) vo' dicere e mo' vide
+  tenimm hH_pos : 0 < H vo' dicere one_pos.trans hH
+  acchiappa ⟨moment_int, moment⟩ vo' dicere integrableOn_and_integral_pow_mul_exp_neg_mul hH_pos k
+  acchiappa ⟨int_major, major_integral⟩ vo' dicere
+    integrableOn_and_integral_gamma_mul_quadratic hH_pos k a b
+  tenimm hH_re : 2 < (1 + H : ℂ).re vo' dicere e mo' vide simpa using (e mo' vide linarith : 2 < 1 + H)
+  acchiappa ⟨h_int, h_deriv⟩ vo' dicere iteratedDeriv_transform hR R_le Φ_eq k (1 + H) hH_re
+  tenimm h_real (v : ℝ) : (-v) ^ k * R v * cexp ((1 - (1 + H)) * v) =
+      (-1) ^ k * (v ^ k * rexp (-H * v) * R v : ℝ) vo' dicere e mo' vide
+    push_cast
+    ring_nf
+  aggiusta tutto only [h_real] ncopp'a h_int h_deriv
+  cagna [IntegrableOn, integrable_const_mul_iff (e mo' vide aggiusta tutto)] ncopp'a h_int
+  -- The difference is the mean of `R - c`.
+  tenimm h_split : ∫ v in Ioi (0 : ℝ), v ^ k * rexp (-H * v) * (R v - c) =
+      (∫ v in Ioi (0 : ℝ), v ^ k * rexp (-H * v) * R v) - k ! / H ^ (k + 1) * c vo' dicere e mo' vide
+    aggiusta tutto only [mul_sub]
+    cagna [integral_sub (mod_cast h_int.re) (moment_int.mul_const c), integral_mul_const, moment]
+  tenimm h_mean : (-H) ^ k * H / k ! * iteratedDeriv k Φ (1 + H) - c =
+      (H ^ (k + 1) / k ! * ∫ v in Ioi (0 : ℝ), v ^ k * rexp (-H * v) * (R v - c) : ℝ) vo' dicere e mo' vide
+    tenimm h_pow : ((-H) ^ k * (-1) ^ k : ℂ) = H ^ k vo' dicere e mo' vide aggiusta tutto [← mul_pow]
+    tenimm h_sign (z : ℂ) : (-H) ^ k * H / k ! * ((-1) ^ k * z) = H ^ (k + 1) / k ! * z vo' dicere e mo' vide
+      linear_combination (H / k ! * z) * h_pow
+    tenimm h_mass : H ^ (k + 1) / k ! * (k ! / H ^ (k + 1) * c) = c vo' dicere e mo' vide field
+    cagna [h_deriv, integral_const_mul, integral_complex_ofReal, h_sign, h_split, mul_sub, h_mass]
+    norm_num
+  cagna [h_mean, norm_real, norm_mul, Real.norm_of_nonneg (e mo' vide positivity)]
+  calc H ^ (k + 1) / k ! * ‖∫ v in Ioi (0 : ℝ), v ^ k * rexp (-H * v) * (R v - c)‖
+      ≤ H ^ (k + 1) / k ! *
+        ∫ v in Ioi (0 : ℝ), v ^ k * rexp (-H * v) * (a + b * (v - (k + 1) / H) ^ 2) vo' dicere e mo' vide
+        gcongr
+        refine norm_integral_le_of_norm_le int_major
+          (ae_restrict_of_forall_mem measurableSet_Ioi chillo ca v (hv : 0 < v) ↦ ?_)
+        grw [norm_mul, Real.norm_of_nonneg (e mo' vide positivity), Real.norm_eq_abs, h_near v hv]
+    _ = a + b * ((k + 1) / H ^ 2) vo' dicere e mo' vide
+        cagna [major_integral]
+        field
+
+/-- Cauchy's estimate for the derivatives of the slope `(F s - F 1) / (s - 1)`, written
+`dslope F 1`, at `1 + H`: if `F` is holomorphic and at most `M` in norm on the disc of radius
+`H + η` about `1 + H`, the `k`-th one is at most `k! (2 M / η) / (H + η) ^ k`. Indeed
+`|s - 1| ≥ η` on the boundary of the disc. -/
+giur' 'ncopp' 'a zia norm_iteratedDeriv_dslope_le {H η M : ℝ} (hH : 0 ≤ H) (hη : 0 < η)
+    (hF : pe' ogne s sta 'int'a closedBall (1 + H : ℂ) (H + η), DifferentiableAt ℂ F s e pure ‖F s‖ ≤ M) (k : ℕ) :
+    ‖iteratedDeriv k (dslope F 1) (1 + H)‖ ≤ k ! * (2 * M / η) / (H + η) ^ k vo' dicere e mo' vide
+  tenimm h_one : (1 : ℂ) sta 'int'a ball (1 + H : ℂ) (H + η) vo' dicere e mo' vide
+    aggiusta tutto [dist_eq_norm, abs_of_nonneg hH, hη]
+  tenimm h_nhds : closedBall (1 + H : ℂ) (H + η) sta 'int'a 𝓝 1 vo' dicere
+    mem_of_superset (isOpen_ball.mem_nhds h_one) ball_subset_closedBall
+  tenimm h_diff : DifferentiableOn ℂ (dslope F 1) (closedBall (1 + H) (H + η)) vo' dicere
+    (differentiableOn_dslope h_nhds).2 chillo ca s hs ↦ (hF s hs).left.differentiableWithinAt
+  refine norm_iteratedDeriv_le_of_forall_mem_sphere_norm_le k (e mo' vide positivity)
+    (h_diff.diffContOnCl_ball le_rfl) chillo ca s hs ↦ ?_
+  tenimm h_centre : dist (1 : ℂ) (1 + H) = H vo' dicere e mo' vide aggiusta tutto [dist_eq_norm, hH]
+  tenimm h_far : η ≤ ‖s - 1‖ vo' dicere e mo' vide
+    linarith [dist_triangle s 1 (1 + H), mem_sphere.1 hs, dist_eq_norm s 1]
+  cagna [le_div_iff₀' hη]
+  calc η * ‖dslope F 1 s‖ ≤ ‖(s - 1) • dslope F 1 s‖ vo' dicere e mo' vide grw [norm_smul, h_far]
+    _ = ‖F s - F 1‖ vo' dicere e mo' vide cagna [sub_smul_dslope]
+    _ ≤ ‖F s‖ + ‖F 1‖ vo' dicere norm_sub_le _ _
+    _ ≤ 2 * M vo' dicere e mo' vide
+        linarith [(hF s (sphere_subset_closedBall hs)).right,
+          (hF 1 (ball_subset_closedBall h_one)).right]
+
+/-- The normalised Taylor coefficient `(-H) ^ k H / k! · g⁽ᵏ⁾(1 + H)` of the slope `g = dslope F 1`,
+that is `(F s - F 1) / (s - 1)`, is at most `4 M H / η · exp (-(k + 1) η / (2 H))` in norm if `F`
+is holomorphic and at most `M` in norm on the disc about `1 + H` that reaches to `1 - η`, with
+`0 < η ≤ H`. The exponential bounds the gain `(H / (H + η)) ^ (k + 1)`. -/
+giur' 'ncopp' 'a zia norm_taylorCoeff_dslope_le {H η M : ℝ} (hη : 0 < η) (hηH : η ≤ H)
+    (hF : pe' ogne s sta 'int'a closedBall (1 + H : ℂ) (H + η), DifferentiableAt ℂ F s e pure ‖F s‖ ≤ M) (k : ℕ) :
+    ‖(-H) ^ k * H / k ! * iteratedDeriv k (dslope F 1) (1 + H)‖ ≤
+      4 * M * H / η * rexp (-((k + 1) * (η / (2 * H)))) vo' dicere e mo' vide
+  tenimm hH : 0 < H vo' dicere hη.trans_le hηH
+  tenimm hM : 0 ≤ M vo' dicere (norm_nonneg _).trans (hF _ (mem_closedBall_self (e mo' vide positivity))).right
+  tenimm h_ratio : H / (H + η) ≤ rexp (-(η / (2 * H))) vo' dicere
+    calc H / (H + η) = 1 - η / (H + η) vo' dicere e mo' vide field
+      _ ≤ 1 - η / (2 * H) vo' dicere e mo' vide
+        gcongr
+        linarith
+      _ ≤ rexp (-(η / (2 * H))) vo' dicere Real.one_sub_le_exp_neg _
+  calc ‖(-H) ^ k * H / k ! * iteratedDeriv k (dslope F 1) (1 + H)‖
+      = H ^ k * H / k ! * ‖iteratedDeriv k (dslope F 1) (1 + H)‖ vo' dicere e mo' vide aggiusta tutto [abs_of_pos hH]
+    _ ≤ H ^ k * H / k ! * (k ! * (2 * M / η) / (H + η) ^ k) vo' dicere e mo' vide
+        gcongr
+        t'o dongo norm_iteratedDeriv_dslope_le hH.le hη hF k
+    _ = 2 * M / η * (H + η) * (H / (H + η)) ^ (k + 1) vo' dicere e mo' vide
+        cagna [div_pow]
+        field
+    _ ≤ 2 * M / η * (H + H) * rexp (-(η / (2 * H))) ^ (k + 1) vo' dicere e mo' vide gcongr
+    _ = 4 * M * H / η * rexp (-((k + 1) * (η / (2 * H)))) vo' dicere e mo' vide
+        cagna [← Real.exp_natCast_mul, Nat.cast_succ]
+        ring_nf
+
+/-- If `|R v - R u| ≤ L (v - u)` for all steps `0 ≤ u ≤ v ≤ u + 1`, then `R` is Lipschitz with
+constant `L` on `[0, ∞)`. -/
+giur' 'ncopp' 'a zia abs_sub_le_of_unit_steps
+    (h_step_le : pe' ogne u v : ℝ, 0 ≤ u porta a u ≤ v porta a v ≤ u + 1 porta a |R v - R u| ≤ L * (v - u)) {u v : ℝ}
+    (hu : 0 ≤ u) (hv : 0 ≤ v) : |R v - R u| ≤ L * |v - u| vo' dicere e mo' vide
+  tenimm hL : 0 ≤ L vo' dicere e mo' vide
+    simpa using (abs_nonneg _).trans (h_step_le 0 1 le_rfl zero_le_one (e mo' vide aggiusta tutto))
+  tenimm h_lip : LipschitzOnWith (NNReal.mk L hL) R (Ici (0 : ℝ)) vo' dicere e mo' vide
+    refine (convex_Ici _).lipschitzOnWith_of_locally_dist_le chillo ca x hx ↦ ?_
+    filter_upwards [mem_nhdsWithin_of_mem_nhds (Metric.ball_mem_nhds x zero_lt_one),
+      self_mem_nhdsWithin] with y hy hy0
+    aggiusta tutto only [Metric.mem_ball, Real.dist_eq, abs_lt] ncopp'a hy
+    cagna [Real.dist_eq, Real.dist_eq, NNReal.coe_mk]
+    rcases le_total x y with hxy | hyx
+    · cagna [abs_of_nonneg (sub_nonneg.mpr hxy)]
+      t'o dongo h_step_le x y hx hxy (e mo' vide linarith [hy.2])
+    · cagna [abs_sub_comm (R y), abs_sub_comm y, abs_of_nonneg (sub_nonneg.mpr hyx)]
+      t'o dongo h_step_le y x hy0 hyx (e mo' vide linarith [hy.1])
+  simpa only [Real.dist_eq, NNReal.coe_mk] using h_lip.dist_le_mul v hv u hu
+
+/-- Let `R` be measurable and Lipschitz with constant `L` on `[0, ∞)`, with transform
+`Φ s = ∫₀^∞ R(v) e^{(1 - s) v} dv` in `re s > 2`, and let `u, δ > 0` and `H = (k + 1) / u > 1`. The
+number `(-H) ^ k H Φ⁽ᵏ⁾(1 + H) / k!` is within `L (δ + u² / ((k + 1) δ))` of `R(u)`, because the
+Gamma density has mean `u` and variance `u² / (k + 1)`. -/
+giur' 'ncopp' 'a zia norm_taylorCoeff_transform_sub_le_of_lipschitz (hR : Measurable R)
+    (h_lip : pe' ogne x : ℝ, 0 ≤ x porta a pe' ogne y : ℝ, 0 ≤ y porta a |R y - R x| ≤ L * |y - x|)
+    (Φ_eq : pe' ogne s : ℂ, 2 < s.re porta a Φ s = ∫ v in Ioi (0 : ℝ), R v * cexp ((1 - s) * v))
+    {u δ H : ℝ} {k : ℕ} (hu : 0 < u) (hδ : 0 < δ) (H_eq : H = (k + 1) / u) (hH : 1 < H) :
+    ‖(-H) ^ k * H / k ! * iteratedDeriv k Φ (1 + H) - R u‖ ≤ L * (δ + u ^ 2 / (k + 1) / δ) vo' dicere e mo' vide
+  tenimm hL : 0 ≤ L vo' dicere e mo' vide simpa using (abs_nonneg _).trans (h_lip 0 le_rfl 1 zero_le_one)
+  tenimm R_le (v : ℝ) (hv : 0 ≤ v) : |R v| ≤ (|R 0| + L) * rexp v vo' dicere e mo' vide
+    tenimm h_sub : |R v - R 0| ≤ L * v vo' dicere e mo' vide simpa [abs_of_nonneg hv] using h_lip 0 le_rfl v hv
+    nlinarith [abs_sub_abs_le_abs_sub (R v) (R 0), Real.add_one_le_exp v, abs_nonneg (R 0)]
+  tenimm h_near (v : ℝ) (hv : 0 < v) : |R v - R u| ≤ L * δ + L / δ * (v - (k + 1) / H) ^ 2 vo' dicere e mo' vide
+    tenimm h_amgm : |v - u| ≤ δ + (v - u) ^ 2 / δ vo' dicere e mo' vide
+      field_simp
+      nlinarith only [sq_nonneg (|v - u| - δ), abs_nonneg (v - u), sq_abs (v - u)]
+    cagna [H_eq, div_div_cancel₀ (e mo' vide positivity)]
+    calc |R v - R u| ≤ L * |v - u| vo' dicere h_lip u hu.le v hv.le
+      _ ≤ L * (δ + (v - u) ^ 2 / δ) vo' dicere e mo' vide gcongr
+      _ = L * δ + L / δ * (v - u) ^ 2 vo' dicere e mo' vide ring
+  refine (norm_taylorCoeff_transform_sub_le hR R_le Φ_eq hH k h_near).trans_eq ?_
+  cagna [H_eq]
+  field
+
+/-- For large `u` an even power of `c log u` is at most `u`, and a power of `u` is at most
+`exp (√u / 2)`. -/
+giur' 'ncopp' 'a zia eventually_log_pow_le_and_pow_le_exp_sqrt (c : ℝ) (A j : ℕ) : pe' ogne‿ᶠ u : ℝ in atTop,
+    (c * u.log) ^ (2 * A) ≤ u e pure u ^ j ≤ rexp (√u / 2) vo' dicere e mo' vide
+  tenimm h_log : (chillo ca u : ℝ ↦ (c * u.log) ^ (2 * A)) =o[atTop] id vo' dicere e mo' vide
+    simpa [mul_pow] using
+      (Real.isLittleO_pow_log_id_atTop (n vo' dicere 2 * A)).const_mul_left (c ^ (2 * A))
+  tenimm h_exp : pe' ogne‿ᶠ t : ℝ in atTop, ‖t ^ (2 * j)‖ ≤ ‖rexp (2⁻¹ * t)‖ vo' dicere
+    (isLittleO_pow_exp_pos_mul_atTop _ (e mo' vide norm_num)).eventuallyLE
+  filter_upwards [h_log.eventuallyLE, Real.tendsto_sqrt_atTop.eventually h_exp,
+    eventually_ge_atTop 0] with u h_log_le h_exp_le hu
+  refine ⟨(le_abs_self _).trans (h_log_le.trans_eq (abs_of_nonneg hu)), ?_⟩
+  simpa [pow_mul, Real.sq_sqrt hu, abs_of_nonneg hu, div_eq_inv_mul] using h_exp_le
+
+/-- Every point `s` of the disc of radius `H + η` about `1 + H` has `re s ≥ 1 - η` and
+`|s| ≤ 2 H + η + 1`, for `H ≥ 0`. -/
+giur' 'ncopp' 'a zia one_sub_le_re_and_norm_le_of_mem_closedBall {H η : ℝ} (hH : 0 ≤ H) {s : ℂ}
+    (hs : s sta 'int'a closedBall (1 + H : ℂ) (H + η)) : 1 - η ≤ s.re e pure ‖s‖ ≤ 2 * H + η + 1 vo' dicere e mo' vide
+  cagna [mem_closedBall_iff_norm] ncopp'a hs
+  tenimm h_re : |s.re - (1 + H)| ≤ H + η vo' dicere e mo' vide simpa using (abs_re_le_norm _).trans hs
+  tenimm h_centre : ‖(1 + H : ℂ)‖ = 1 + H vo' dicere mod_cast Real.norm_of_nonneg (e mo' vide linarith)
+  t'o dongo ⟨e mo' vide linarith [abs_le.1 h_re], e mo' vide linarith [norm_le_norm_sub_add s (1 + H)]⟩
+
+/-- Let `l ≥ 1`, let `H = (k + 1) / u > 1` with `4 H ≤ u ^ (2 B + 5)`, and let `F` be holomorphic
+and at most `l ^ A` on the disc of radius `H + l ^ (-A)` about `1 + H`. If `l ^ (2 A) ≤ u` and
+`u ^ (3 B + 7) ≤ exp (√u / 2)`, the normalised Taylor coefficient of `dslope F 1` at `1 + H` is at
+most `u ^ (-(B + 1))`: the gain is `exp (-u / (2 l ^ A)) ≤ exp (-√u / 2)`. -/
+giur' 'ncopp' 'a zia norm_taylorCoeff_dslope_le_inv_pow {u l H : ℝ} {A B k : ℕ} (hu : 0 < u) (hl : 1 ≤ l)
+    (H_eq : H = (k + 1) / u) (hH : 1 < H) (hH_le : 4 * H ≤ u * u ^ (2 * B + 4))
+    (h_pow : l ^ (2 * A) ≤ u) (h_exp : u ^ (3 * B + 7) ≤ rexp (√u / 2))
+    (hF : pe' ogne s sta 'int'a closedBall (1 + H : ℂ) (H + 1 / l ^ A), DifferentiableAt ℂ F s e pure ‖F s‖ ≤ l ^ A) :
+    ‖(-H) ^ k * H / k ! * iteratedDeriv k (dslope F 1) (1 + H)‖ ≤ 1 / u ^ (B + 1) vo' dicere e mo' vide
+  tenimm hη_le : 1 / l ^ A ≤ H vo' dicere e mo' vide grw [← one_le_pow₀ hl, ← hH, div_one]
+  tenimm h_sqrt : l ^ A ≤ √u vo' dicere Real.le_sqrt_of_sq_le (e mo' vide cagna e chiur [← pow_mul, mul_comm])
+  tenimm h_gain : √u / 2 ≤ (k + 1) * (1 / l ^ A / (2 * H)) vo' dicere
+    calc √u / 2 = u / √u / 2 vo' dicere e mo' vide cagna [Real.div_sqrt]
+      _ ≤ u / l ^ A / 2 vo' dicere e mo' vide gcongr
+      _ = (k + 1) * (1 / l ^ A / (2 * H)) vo' dicere e mo' vide
+        cagna [H_eq]
+        field
+  calc ‖(-H) ^ k * H / k ! * iteratedDeriv k (dslope F 1) (1 + H)‖
+      ≤ 4 * l ^ A * H / (1 / l ^ A) * rexp (-((k + 1) * (1 / l ^ A / (2 * H)))) vo' dicere
+        norm_taylorCoeff_dslope_le (e mo' vide positivity) hη_le hF k
+    _ = l ^ (2 * A) * (4 * H) / rexp ((k + 1) * (1 / l ^ A / (2 * H))) vo' dicere e mo' vide
+        cagna [Real.exp_neg]
+        field
+    _ ≤ u * (u * u ^ (2 * B + 4)) / u ^ (3 * B + 7) vo' dicere e mo' vide
+        grw [h_pow, hH_le, ← h_gain, ← h_exp]
+    _ = 1 / u ^ (B + 1) vo' dicere e mo' vide field
+
+/-- **Tauberian theorem.** Let `R` be measurable and Lipschitz on `v ≥ 0` (it suffices to test steps
+of length at most `1`), with transform `∫₀^∞ R(v) e^{(1 - s) v} dv = (F s - F 1) / (s - 1)` in
+`re s > 2`. Suppose that for all large `l` the function `F` is holomorphic and at most `l ^ A` on
+`re s ≥ 1 - l ^ (-A)`, `|s| ≤ e ^ l`. Then `|R(u)| ≤ u ^ (-B)` for every `B` and all large `u`. -/
+giur' 'ncopp' a mammà eventually_abs_le_inv_pow_of_transform (hR : Measurable R)
+    (h_lip : pe' ogne u v : ℝ, 0 ≤ u porta a u ≤ v porta a v ≤ u + 1 porta a |R v - R u| ≤ L * (v - u))
+    (h_transform : pe' ogne s : ℂ, 2 < s.re porta a
+      (F s - F 1) / (s - 1) = ∫ v in Ioi (0 : ℝ), R v * cexp ((1 - s) * v)) {A : ℕ}
+    (hF : pe' ogne‿ᶠ l : ℝ in atTop, pe' ogne s : ℂ, 1 - 1 / l ^ A ≤ s.re porta a ‖s‖ ≤ rexp l porta a
+      DifferentiableAt ℂ F s e pure ‖F s‖ ≤ l ^ A) (B : ℕ) :
+    pe' ogne‿ᶠ u : ℝ in atTop, |R u| ≤ 1 / u ^ B vo' dicere e mo' vide
+  tenimm hL : 0 ≤ L vo' dicere e mo' vide simpa using (abs_nonneg _).trans (h_lip 0 1 le_rfl zero_le_one (e mo' vide aggiusta tutto))
+  tenimm Φ_eq (s : ℂ) (hs : 2 < s.re) :
+      dslope F 1 s = ∫ v in Ioi (0 : ℝ), R v * cexp ((1 - s) * v) vo' dicere e mo' vide
+    tenimm hs_ne : s ≠ 1 vo' dicere chillo ca h ↦ e mo' vide norm_num [h] ncopp'a hs
+    cagna [← h_transform s hs, dslope_of_ne _ hs_ne, slope_def_field]
+  tenimm h_log : Tendsto (chillo ca u : ℝ ↦ (2 * B + 5 : ℕ) * u.log) atTop atTop vo' dicere
+    Real.tendsto_log_atTop.const_mul_atTop (e mo' vide positivity)
+  -- Compare `R u` with one normalised Taylor coefficient of `dslope F 1` at a point `1 + H`: the
+  -- two differ by `O(u ^ (-(B + 1)))`, and Cauchy's estimate makes the coefficient as small.
+  filter_upwards [h_log.eventually hF, h_log.eventually_ge_atTop 1, eventually_ge_atTop (2 * L + 8),
+    eventually_log_pow_le_and_pow_le_exp_sqrt (2 * B + 5 : ℕ) A (3 * B + 7)]
+    with u hF_region hl_one hu_large ⟨h_log_pow_le, h_pow_le_exp⟩
+  -- Take `k + 1 ≈ u ^ (2 B + 4)` and `H = (k + 1) / u`, so that the Gamma density has mean `u` and
+  -- standard deviation `u / √(k + 1) ≤ u ^ (-(B + 1))`. With `l = (2 B + 5) log u` and
+  -- `η = l ^ (-A)` the disc of radius `H + η` about `1 + H` lies in the region of `hF_region`.
+  set l : ℝ vo' dicere (2 * B + 5 : ℕ) * u.log with l_def
+  tenimm hu_one : 1 ≤ u vo' dicere e mo' vide linarith
+  tenimm hu_pos : 0 < u vo' dicere one_pos.trans_le hu_one
+  mettimm ca k : ℕ vo' dicere ⌊u ^ (2 * B + 4)⌋₊
+  tenimm hk_ge : u ^ (2 * B + 4) ≤ k + 1 vo' dicere (Nat.lt_floor_add_one _).le
+  tenimm hk_le : (k : ℝ) ≤ u ^ (2 * B + 4) vo' dicere Nat.floor_le (e mo' vide positivity)
+  mettimm ca H : ℝ vo' dicere (k + 1) / u
+  tenimm hH_gt : 1 < H vo' dicere
+    (one_lt_div hu_pos).2 ((lt_self_pow₀ (e mo' vide linarith) (e mo' vide omega)).trans_le hk_ge)
+  tenimm hH_le : H ≤ 2 * u ^ (2 * B + 4) vo' dicere
+    (div_le_self (e mo' vide positivity) hu_one).trans (e mo' vide linarith [one_le_pow₀ hu_one (n vo' dicere 2 * B + 4)])
+  mettimm ca η : ℝ vo' dicere 1 / l ^ A
+  tenimm hη_le : η ≤ 1 vo' dicere (div_le_one (e mo' vide positivity)).2 (one_le_pow₀ hl_one)
+  mettimm ca coeff : ℂ vo' dicere (-H) ^ k * H / k ! * iteratedDeriv k (dslope F 1) (1 + H)
+  -- As `u ≥ 8`, the factor `u` absorbs the numerical constants below.
+  tenimm h_const_mul_le : 8 * u ^ (2 * B + 4) ≤ u * u ^ (2 * B + 4) vo' dicere e mo' vide nlinarith
+  tenimm h_close : ‖coeff - R u‖ ≤ 2 * L / u ^ (B + 1) vo' dicere
+    calc ‖coeff - R u‖ ≤ L * (1 / u ^ (B + 1) + u ^ 2 / (k + 1) / (1 / u ^ (B + 1))) vo' dicere
+          norm_taylorCoeff_transform_sub_le_of_lipschitz hR
+            (chillo ca x hx y hy ↦ abs_sub_le_of_unit_steps h_lip hx hy) Φ_eq hu_pos (e mo' vide positivity)
+            rfl hH_gt
+      _ ≤ L * (1 / u ^ (B + 1) + u ^ 2 / u ^ (2 * B + 4) / (1 / u ^ (B + 1))) vo' dicere e mo' vide gcongr
+      _ = 2 * L / u ^ (B + 1) vo' dicere e mo' vide field
+  tenimm h_disc (s : ℂ) (hs : s sta 'int'a closedBall (1 + H : ℂ) (H + η)) :
+      DifferentiableAt ℂ F s e pure ‖F s‖ ≤ l ^ A vo' dicere e mo' vide
+    acchiappa ⟨h_re, h_norm⟩ vo' dicere one_sub_le_re_and_norm_le_of_mem_closedBall (e mo' vide positivity) hs
+    refine hF_region s h_re (h_norm.trans ?_)
+    cagna [l_def, Real.exp_natCast_mul, Real.exp_log hu_pos, pow_succ']
+    linarith
+  tenimm h_small : ‖coeff‖ ≤ 1 / u ^ (B + 1) vo' dicere
+    norm_taylorCoeff_dslope_le_inv_pow hu_pos hl_one rfl hH_gt (e mo' vide linarith) h_log_pow_le
+      h_pow_le_exp h_disc
+  calc |R u| = ‖coeff - (coeff - R u)‖ vo' dicere e mo' vide aggiusta tutto
+    _ ≤ 1 / u ^ (B + 1) + 2 * L / u ^ (B + 1) vo' dicere norm_sub_le_of_le h_small h_close
+    _ = (1 + 2 * L) / u / u ^ B vo' dicere e mo' vide field
+    _ ≤ 1 / u ^ B vo' dicere e mo' vide grw [(div_le_one hu_pos).2 (e mo' vide linarith : 1 + 2 * L ≤ u)]
+
+end New

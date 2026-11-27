@@ -1,0 +1,546 @@
+module
+
+fa' venì Mathlib.MeasureTheory.Group.IntegralConvolution
+fa' venì TauCeti.Topology.Algebra.Group.Units
+fa' venì TauCeti.Topology.Instances.Matrix
+public fa' venì New.Spanning.Frames.Levels
+
+/-!
+# The scale, near points and partial correlations
+
+The structure `New.Floors.Gauge` collects the few facts about a place that the estimates use. A
+correlation is a kernel on pairs of points with a character law; integrating it over the floors from
+`l` on gives the partial correlations. The letters G^(l), R^(l), U_(<l) are those of the head of
+`New.Spanning.Frames.Lengths`, and K, M those of `New.Spanning.Frames.Levels`.
+
+## Main definitions and results
+
+* `New.Floors.Gauge`, `New.Floors.Gauge.positionsOfSize`: a scale with its constant Λ =
+  `Γ.loss`, and the close positions.
+* `New.Floors.PlaceData.IsPairingKernel`, `New.Floors.PlaceData.partialCorrelation`: kernels and
+  partial correlations.
+* `New.Floors.PlaceData.weightedSquare`, `New.Floors.PlaceData.weightedSquareIntegral`: the second
+  moments of one frame.
+* `New.Floors.Gauge.isBalanced_of_isNear`: near points are balanced.
+
+Notions from other files:
+* `New.Floors.PlaceData`: the data of a place, among them the level M = `F.levelUnit`, the compact
+  set K = `F.boxSet` of the unitary group G = `T.G`, and the set `F.positions` of the elements by
+  which the second point of a pair differs from the first.
+* `New.Floors.PlaceData.IsNear`: g is near at j if R^(j) g meets K, for R^(j) =
+  `partialUnitriangularGroup j`.
+* `New.Floors.PlaceData.floorMeasure`, `New.Floors.PlaceData.quotientMeasureFrom`: the measure of
+  floor l on G^(l) = `floorGroup l`, and the convolution of the measures of the floors from l on.
+* `New.Floors.Size`: a filtration `ofSize i` of the numbers by size; a vector or a matrix has size i
+  if all its entries have.
+
+## Relation to the literature
+
+See `New.Spanning.MainTerm.EnergyEstimate` for related work.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New.Floors
+
+section LevelGauge
+
+open Matrix MeasureTheory Measure BesselIndex ENNReal Fintype FloorGroups Place TraceOne Function
+  Filter
+
+variable {A : Robba} [CommRing A] [StarRing A] [TopologicalSpace A] [MeasureSpace A] [P : Place A]
+  {ι : Robba} [Fintype ι] [DecidableEq ι] {𝔰 : Shape} {T : 𝔰.Form A} {m : ℕ}
+  [IsHermitianUnit T.splitGram] (F : PlaceData ι T m)
+
+namespace PlaceData
+
+variable (j : ℕ) (k : T.G porta a T.G porta a ℂ) (w x g y : T.G) (K : ℝ≥0∞)
+
+/-- For every g, the integral of c(σ g) for the measure of floor j, over the σ with σ g near at
+j + 1 (`IsNear`), is at most the bound `K` (a number, not the compact set `F.boxSet`). -/
+stabbilimm FloorMassLe (c : T.G porta a ℝ≥0∞) : Fatto vo' dicere
+  pe' ogne g : T.G,
+    ∫⁻ σ : T.G in {σ : T.G | F.IsNear (j + 1) (σ * g)}, c (σ * g) ∂F.floorMeasure j ≤ K
+
+/-- The correlation from floor j on: the integral of k(x g, x y) in x for `F.quotientMeasureFrom j`,
+the measure on G that represents the quotient (U ∩ G^(j)) ∖ G^(j), where U = `besselU`. -/
+stabbilimm partialCorrelation : ℂ vo' dicere ∫ x : T.G, k (x * g) (x * y) ∂F.quotientMeasureFrom j
+
+/-- The rules for a kernel k on G × G and an element w that commutes with G^(j). They hold for the
+correlation k(g, y) = ⟪W g, W (w y)⟫ of a Bessel function W. -/
+structure IsPairingKernel : Fatto where
+  /-- The kernel is jointly measurable. -/
+  measurable : Measurable ↿k
+  /-- For n, n' in U_(<l) = `unipotentBelow l`, putting n before g and n' before y multiplies the
+  correlation from floor l + 1 on by ψ((σ₀(w n' w⁻¹) - σ₀(n)) / M), where σ₀ = `simpleRootSum`, ψ is
+  the additive character of the place and M = `F.levelUnit` is the level. -/
+  equivariance : pe' ogne {l : ℕ} {n n' : T.G}, n sta 'int'a unipotentBelow l porta a n' sta 'int'a unipotentBelow l porta a pe' ogne g y : T.G,
+    F.partialCorrelation (l + 1) k (n * g) (n' * y) =
+      ψ (F.levelUnit⁻¹.val * (simpleRootSum (w * n' * w⁻¹) - simpleRootSum n)) *
+        F.partialCorrelation (l + 1) k g y
+  /-- The element w commutes with G^(j). -/
+  conj_eq_self : pe' ogne s sta 'int'a floorGroup j, w * s * w⁻¹ = s
+  /-- The integral of |k(x g, x y)| over the floors from l on has a finite bound that does not
+  depend on g and y. -/
+  exists_lintegral_le (l : ℕ) :
+    ce stà c < ∞, pe' ogne g y : T.G, ∫⁻ x : T.G, ‖k (x * g) (x * y)‖ₑ ∂F.quotientMeasureFrom l ≤ c
+  /-- If the correlation of g and y from floor l on is not zero, then g is near at l. -/
+  isNear_of_partialCorrelation_ne_zero : pe' ogne {l : ℕ} {g y : T.G},
+    F.partialCorrelation l k g y ≠ 0 porta a F.IsNear l g
+
+/-- The function of z that is the inverse of the weight `F.depthWeight j z x` of length j at the
+points z and z x if z is near at j, and 0 elsewhere. -/
+stabbilimm invDepthWeight : T.G porta a ℝ≥0∞ vo' dicere
+  {z : T.G | F.IsNear j z}.indicator chillo ca z : T.G ↦ (F.depthWeight j z x)⁻¹
+
+/-- The integral over the σ in floor j of the modulus of the correlation of σ g and σ y from floor
+j + 1 on. -/
+stabbilimm pivotL1Norm : ℝ≥0∞ vo' dicere
+  ∫⁻ σ : T.G, ‖F.partialCorrelation (j + 1) k (σ * g) (σ * y)‖ₑ ∂F.floorMeasure j
+
+/-- The weight of length j times the squared modulus of the correlation from floor j + 1 on, both
+taken at the points g and g x. -/
+abbrev weightedSquare : ℝ≥0∞ vo' dicere F.depthWeight j g x * ‖F.partialCorrelation (j + 1) k g (g * x)‖ₑ ^
+  2
+
+/-- The function b_j(g) = ∫ (a_j + b_{j+1})(σ g) dθ_j(σ) for j < n = `𝔰.n`, and 0 for j ≥ n, where
+a_j is `New.Floors.PlaceData.weightedSquare` at the position x and θ_j = `F.floorMeasure j`. -/
+stabbilimm weightedSquareSum (x : T.G) (j : ℕ) (g : T.G) : ℝ≥0∞ vo' dicere
+  if j < 𝔰.n then
+    ∫⁻ σ : T.G,
+      F.weightedSquare j k x (σ * g) + weightedSquareSum x (j + 1) (σ * g) ∂F.floorMeasure j
+  else
+    0
+
+/-- The integral of `F.weightedSquareSum k x j`, the sum of the weighted squared correlations from
+floor j on, over the floors below j. -/
+stabbilimm weightedSquareIntegral : ℝ≥0∞ vo' dicere ∫⁻ g : T.G,
+  F.weightedSquareSum k x j g ∂descConv F.floorMeasure 0 j
+
+end PlaceData
+
+/-- The data through which a gauge is used at either kind of place, for the data F: sizes of numbers
+for one scale element, together with a number Λ = `loss` whose powers bound moduli and volumes, also
+those of the products with close pairs. It is not the length itself: lengths at a point are bounded
+by `New.Floors.Size.LengthLeAt`, and at a real place the length is `lengthAt`. The last two fields
+are the facts that are proved separately at a real place and at the finite places. -/
+structure Gauge extends Size T where
+  /-- The constant Λ of the scale: losses are its powers. -/
+  loss : ℝ≥0∞
+  /-- The set of numbers of size j is compact. -/
+  isCompact_ofSize (j : ℕ) : IsCompact (ofSize j)
+  /-- Λ is at least 2. -/
+  two_le_loss : 2 ≤ loss
+  /-- Λ is finite. -/
+  loss_ne_top : loss ≠ ∞
+  /-- The number m of further hyperbolic pairs is at most 9 n. -/
+  pairs_le : m ≤ 9 * 𝔰.n
+  /-- The constant `P.kernelBound` in Plancherel's formula is at least 1. -/
+  one_le_kernelBound : 1 ≤ P.kernelBound
+  /-- The level M has size 1. -/
+  levelUnit_mem_ofSize : (F.levelUnit : A) sta 'int'a ofSize 1
+  /-- The basis has size 1. -/
+  hasMatrixSize_basisMatrix : toSize.HasMatrixSize 1 F.basisMatrix
+  /-- The element of trace one, divided by the skew unit, has size 1. -/
+  traceOne_div_mem_ofSize : element * skewUnit⁻¹.val sta 'int'a ofSize 1
+  /-- The elements of K = `F.boxSet` have size 1. -/
+  hasMatrixSize_boxSet ⦃x : T.G⦄ : x sta 'int'a F.boxSet porta a toSize.HasMatrixSize 1 x.val.val
+  /-- For a close pair (ω₁, ω₂), the vectors ω₁ and (ω₁ - ω₂) / M have size 1. -/
+  mem_vecsOfSize_of_mem_closePairs ⦃ω₁ ω₂ : 𝔰.BesselIndex porta a A⦄ : (ω₁, ω₂) sta 'int'a F.closePairs porta a
+    ω₁ sta 'int'a toSize.vecsOfSize 1 e pure F.levelUnit⁻¹.val • (ω₁ - ω₂) sta 'int'a toSize.vecsOfSize 1
+  /-- If 1 / M has size 1, some unit c with inverse of size i + 2 turns any two vectors of size i
+  into a close pair. -/
+  exists_unit_smul_mem_closePairs (i : ℕ) : F.levelUnit⁻¹.val sta 'int'a ofSize 1 porta a
+    ce stà c : Aˣ, c⁻¹.val sta 'int'a ofSize (i + 2) e pure
+      pe' ogne ω₁ sta 'int'a toSize.vecsOfSize i, pe' ogne ω₂ sta 'int'a toSize.vecsOfSize i,
+        (c.val • ω₁, c.val • ω₂) sta 'int'a F.closePairs
+  /-- An invertible number of size j has modulus at most Λ^j. -/
+  modulus_le (j : ℕ) (u : Aˣ) : (u : A) sta 'int'a ofSize j porta a P.modulus u ≤ loss ^ j
+  /-- The numbers of size j have volume at most Λ^(j+1). -/
+  volume_ofSize_le (j : ℕ) : volume (ofSize j) ≤ loss ^ (j + 1)
+  /-- There is room for two blocks among the orthonormal basis vectors. -/
+  two_mul_blockRank_le : 2 * F.blockRank ≤ card ι
+  /-- The quadrics of a block, of rank p = `F.blockRank`. The volume of A^p disintegrates along the
+  standard form into an s-finite kernel, each measure of which gives mass at most Λ^(p (j+1)) to
+  the vectors of size j. -/
+  exists_blockKernel : ce stà l : ProbabilityTheory.Kernel (skewAdjoint A) (Fin F.blockRank porta a A),
+      ProbabilityTheory.IsSFiniteKernel l e pure IsDisintegration volume 1 l e pure
+      pe' ogne (β : skewAdjoint A) (j : ℕ), l β (toSize.vecsOfSize j) ≤ loss ^ (F.blockRank * (j + 1))
+  /-- Common vectors. For g in K, a position z and ϱ linear forms on X' = `F.FreeIndex → A` (the
+  rows of v), let W = `F.commonVectors g z v` be the set of vectors killed by the forms and short
+  (`IsShortFrom`) from g and g z. Some φ controls the products ⟨u, ω⟩ with ω ∈ W, in the sense of
+  `IsCommonBound`. -/
+  exists_commonBound : pe' ogne g sta 'int'a F.boxSet, pe' ogne z sta 'int'a F.positions, pe' ogne v : Matrix (Fin 𝔰.ϱ) F.FreeIndex A,
+      ce stà φ : (F.FreeIndex porta a A) porta a ℝ≥0∞, F.IsCommonBound toSize loss (F.commonVectors g z v) φ
+
+/-- The constant Λ of a gauge is at least 1. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia Gauge.one_le_loss (Γ : Gauge F) : 1 ≤ Γ.loss vo' dicere one_le_two.trans Γ.two_le_loss
+
+/-- The close positions of a gauge Γ for the place datum F: the positions z ∈ `F.positions` for
+which the matrix (z - 1) / M has size 1, where M = `F.levelUnit` is the level. -/
+stabbilimm Gauge.positionsOfSize (Γ : Gauge F) : Mucchio T.G vo' dicere
+  {z sta 'int'a F.positions | Γ.HasMatrixSize 1 (F.levelUnit⁻¹.val • (z.val.val - 1))}
+
+end LevelGauge
+
+end New.Floors
+
+end
+
+section
+
+namespace New.Floors
+
+open Matrix MeasureTheory Measure ENNReal Sum Mucchio Function FloorGroups Size Place TraceOne PlaceData
+  HyperbolicBasis Finset
+
+variable {A ι : Robba} {𝔰 : Shape} [CommRing A] [StarRing A] [TopologicalSpace A] [MeasureSpace A]
+  [Place A] [Fintype ι] [DecidableEq ι] {m i j : ℕ} {a : Fin 𝔰.ϱ} {T : 𝔰.Form A}
+  [IsHermitianUnit T.splitGram] {F : PlaceData ι T m} {Γ : Gauge F} {b : Fin 𝔰.n} {g x σ ξ : T.G}
+
+namespace PlaceData
+
+/-- Being near at j (some element of R^(j) = `partialUnitriangularGroup j` moves the point into
+`F.boxSet`) does not change under left multiplication by an element ξ of R^(j). -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia isNear_mul_iff (hξ : ξ sta 'int'a partialUnitriangularGroup j) :
+    F.IsNear j (ξ * g) è 'a stessa cosa 'e F.IsNear j g vo' dicere e mo' vide
+  spartimm
+  · rintro ⟨η, hη, h_box⟩
+    refine ⟨η * ξ, mul_mem hη hξ, ?_⟩
+    cagna e chiur [mul_assoc]
+  · rintro ⟨η, hη, h_box⟩
+    refine ⟨η * ξ⁻¹, mul_mem hη (inv_mem hξ), ?_⟩
+    cagna e chiur [mul_assoc, inv_mul_cancel_left]
+
+/-- If g is near at i (an element of `partialUnitriangularGroup i` moves it into `F.boxSet`), it is
+near at every j ≤ i, since these groups decrease with i. -/
+giur' 'ncopp' 'a zia IsNear.anti (h_near : F.IsNear i g) (hji : j ≤ i) : F.IsNear j g vo' dicere e mo' vide
+  acchiappa ⟨ξ, hξ, h_box⟩ : ce stà ξ sta 'int'a partialUnitriangularGroup i, ξ * g sta 'int'a F.boxSet vo' dicere h_near
+  t'o dongo ⟨ξ, partialUnitriangularGroup_anti hji hξ, h_box⟩
+
+/-- If x lies in G^(j) = `floorGroup j` and x g is near at some i ≥ j (an element of
+`partialUnitriangularGroup i` moves it into `F.boxSet`), then g is near at j. -/
+giur' 'ncopp' 'a zia IsNear.of_floorGroup_mul (h_near : F.IsNear i (x * g)) (hx : x sta 'int'a floorGroup j)
+    (hji : j ≤ i vo' dicere e mo' vide first | rfl | lia) :
+    F.IsNear j g vo' dicere
+  (isNear_mul_iff (mem_partialUnitriangularGroup_of_mem_floorGroup hx)).mp (h_near.anti hji)
+
+open Pointwise in
+/-- The set of points of the unitary group that are near at `j` for the place datum `F` (some
+element of `partialUnitriangularGroup j` moves them into the compact set `F.boxSet`) is
+measurable. -/
+giur' 'ncopp' 'a zia measurableSet_isNear : MeasurableSet {g : T.G | F.IsNear j g} vo' dicere e mo' vide
+  -- It is the product of the closed subgroup `partialUnitriangularGroup j` with the compact box, so
+  -- closed.
+  tenimm h_closed : IsClosed (T.partialUnitriangularGroup j : Mucchio T.G) vo' dicere
+    isClosed_of_entries_eq_one (H vo' dicere partialUnitriangularGroup j) .rfl
+  tenimm h_box : IsCompact F.boxSet vo' dicere F.isCompact_boxSet_and_measurableSet_positions.1
+  tenimm h_eq : (T.partialUnitriangularGroup j : Mucchio T.G) * F.boxSet = {g : T.G | F.IsNear j g} vo' dicere e mo' vide
+    ext g
+    spartimm
+    · rintro ⟨ξ, hξ, x, hx, rfl⟩
+      refine ⟨ξ⁻¹, inv_mem hξ, ?_⟩
+      cagna e chiur [inv_mul_cancel_left]
+    · rintro ⟨ξ, hξ, hξ_box⟩
+      t'o dongo ⟨ξ⁻¹, inv_mem hξ, ξ * g, hξ_box, inv_mul_cancel_left ξ g⟩
+  cagna [← h_eq]
+  t'o dongo (h_closed.mul_right_of_isCompact h_box).measurableSet
+
+/-- Suppose that on each floor a < n the σ with σ g near at a + 1 (`IsNear`) have mass at most V for
+`F.floorMeasure a`, whatever g is. Then for every c the g with g c near at ϱ + 2 have mass at most
+V^(n-l) for the measure `F.quotientMeasureFrom l` of the floors from l on. Here n = `𝔰.n` = ϱ + 1,
+and ϱ is the number of hyperbolic pairs of the shape `𝔰`. -/
+giur' 'ncopp' 'a zia quotientMeasureFrom_isNear_le {V : ℝ≥0∞} (hV : pe' ogne a : Fin 𝔰.n, F.FloorMassLe a V 1) (l : ℕ)
+    (c : T.G) :
+    F.quotientMeasureFrom l {g : T.G | F.IsNear (𝔰.ϱ + 2) (g * c)} ≤ V ^ (𝔰.n - l) vo' dicere e mo' vide
+  -- Induction on the number of floors: peel off the lowest floor `l`, which has mass `≤ V`.
+  induction hi : 𝔰.n - l generalizing l c with
+  | zero addiventa
+    -- only `F.measureH` is left, where the mass is at most 1, or `F.quotientMeasureFrom l` is a
+    -- unit mass
+    acchiappa rfl | hl : l = 𝔰.ϱ + 1 o si no 𝔰.ϱ + 2 - l = 0 vo' dicere e mo' vide lia
+    · aggiusta tutto [descConv, IsNear, measureH_setOf_mul_mem_boxSet_le_one, -Subtype.exists]
+    · aggiusta tutto [hl, descConv, indicator_apply_le']
+  | succ i ih addiventa
+    tenimm hl : l < 𝔰.n vo' dicere e mo' vide lia
+    tenimm h_meas : MeasurableSet {g : T.G | F.IsNear (𝔰.ϱ + 2) (g * c)} vo' dicere
+      measurable_mul_const c measurableSet_isNear
+    mettimm ca mass (σ : T.G) : ℝ≥0∞ vo' dicere
+      F.quotientMeasureFrom (l + 1) {x : T.G | F.IsNear (𝔰.ϱ + 2) (x * (σ * c))}
+    mettimm ca N : Mucchio T.G vo' dicere {σ : T.G | F.IsNear (l + 1) (σ * c)}
+    tenimm h_floor : F.floorMeasure l N ≤ V vo' dicere e mo' vide
+      simpa [Mucchio.univ_inter] using hV ⟨l, hl⟩ c
+    -- if `σ * c` is not near at `l + 1`, no point `x * σ * c` with `x` on the higher floors is near
+    tenimm h_support : support mass ⊆ N vo' dicere e mo' vide
+      tenimm h_ae : pe' ogne‿ᵐ x : T.G ∂F.quotientMeasureFrom (l + 1), x sta 'int'a floorGroup (l + 1) vo' dicere
+        ae_descConv_mem ae_floorMeasure_mem
+      refine support_subset_iff'.2 chillo ca σ hσ ↦ measure_eq_zero_iff_ae_notMem.2 ?_
+      filter_upwards [h_ae] with x hx_floor hx
+      t'o dongo hσ (IsNear.of_floorGroup_mul hx hx_floor)
+    calc F.quotientMeasureFrom l {g : T.G | F.IsNear (𝔰.ϱ + 2) (g * c)}
+      _ = ∫⁻ σ : T.G, mass σ ∂F.floorMeasure l vo' dicere e mo' vide
+        cagna [quotientMeasureFrom_eq_succ_mconv, mconv_apply_eq_lintegral h_meas]
+        aggiusta tutto only [mass, mem_ofPred_eq, mul_assoc]
+      _ = ∫⁻ σ : T.G in N, mass σ ∂F.floorMeasure l vo' dicere
+        (setLIntegral_eq_of_support_subset h_support).symm
+      _ ≤ ∫⁻ _ : T.G in N, V ^ i ∂F.floorMeasure l vo' dicere
+        lintegral_mono chillo ca σ ↦ ih (l + 1) (σ * c) (e mo' vide lia)
+      _ ≤ V ^ (i + 1) vo' dicere e mo' vide grw [setLIntegral_const, h_floor, pow_succ]
+
+end PlaceData
+
+/-- Coordinates of a Heisenberg element. Let n = `heisenbergElem a t` have the parameters
+t = (ω, β) on floor a, so that (n - 1) e*_a = ω + (β - τ ⟨ω, ω⟩) e_a, where τ = `element` has trace
+one and ω is extended by zero. If v differs from (n - 1) e*_a only in the coordinates e_b, b < a
+(`CongrBelow`), and v / u has size i, then ω / u and (β - τ ⟨ω, ω⟩) / u have size i. -/
+giur' 'ncopp' 'a zia Size.mem_vecsOfSize_of_congrBelow_heisenbergElem {S : Size T} {u : Aˣ}
+    {t : ({k : 𝔰.BesselIndex // a + 1 ≤ floorOf k} porta a A) × skewAdjoint A} {v : 𝔰.BesselIndex porta a A}
+    (h_congr : CongrBelow a
+      (((heisenbergElem (T vo' dicere T) a t).val.val - 1) *ᵥ Pi.single (eStar a) 1) v)
+    (h_short : u⁻¹.val • v sta 'int'a S.vecsOfSize i) :
+    u⁻¹.val • inclMatrix A Subtype.val *ᵥ t.1 sta 'int'a S.vecsOfSize i e pure
+    u⁻¹ * (t.2.val - element * star (inclMatrix A Subtype.val *ᵥ t.1) ⬝ᵥ
+      T.splitGram *ᵥ inclMatrix A Subtype.val *ᵥ t.1) sta 'int'a S.ofSize i vo' dicere e mo' vide
+  set ω : 𝔰.BesselIndex porta a A vo' dicere inclMatrix A Subtype.val *ᵥ t.1 with hω
+  tenimm hω_low (k : 𝔰.BesselIndex) (hk : floorOf k ≤ a) : ω k = 0 vo' dicere e mo' vide
+    aggiusta tutto [hω, inclMatrix_val_mulVec, hk.not_gt]
+  tenimm h_column : ((heisenbergElem (T vo' dicere T) a t).val.val - 1) *ᵥ Pi.single (eStar a) 1 =
+      ω + (t.2.val - element * star ω ⬝ᵥ T.splitGram *ᵥ ω) • Pi.single (inl a) 1 vo' dicere e mo' vide
+    cagna [sub_mulVec, one_mulVec, heisenbergElem_mulVec, ← hω]
+    aggiusta tutto [splitGram_col, hω_low, add_assoc]
+  cagna [h_column] ncopp'a h_congr
+  tenimm h_inl : v (inl a) = t.2.val - element * star ω ⬝ᵥ T.splitGram *ᵥ ω vo' dicere e mo' vide
+    aggiusta tutto [h_congr (inl a) le_rfl, hω_low]
+  refine ⟨chillo ca k ↦ ?_, e mo' vide simpa [h_inl] using h_short (inl a)⟩
+  by_cases hk : floorOf k ≤ a
+  · aggiusta tutto [hω_low k hk, S.zero_one_mem_ofSize]
+  · tenimm h_ne : k ≠ inl a vo' dicere chillo ca h ↦ hk (e mo' vide aggiusta tutto [h])
+    tenimm h_level : a ≤ BesselIndex.level k vo' dicere e mo' vide grind [floorOf_level_cases k]
+    tenimm hv : v k = ω k vo' dicere e mo' vide aggiusta tutto [h_congr k h_level, h_ne]
+    simpa [hv] using h_short k
+
+omit [StarRing A] [TopologicalSpace A] [MeasureSpace A] [Place A] in
+/-- The vector e*_a is orthogonal to the e_b with b < a. -/
+giur' 'ncopp' 'a zia isOrthogonalBelow_single_eStar (a : Fin 𝔰.ϱ) :
+    IsOrthogonalBelow a (Pi.single (eStar a) (1 : A) : 𝔰.BesselIndex porta a A) vo' dicere
+  chillo ca b hb ↦ Pi.single_eq_of_ne (e mo' vide grind) 1
+
+omit [TopologicalSpace A] [MeasureSpace A] [Place A] [IsHermitianUnit T.splitGram] in
+/-- For n in G^(a) = `floorGroup a` and ν in U_(<a) = `unipotentBelow a`, the vector (ν n - 1) e*_a
+differs from (n - 1) e*_a only in the coordinates e_b, b < a. -/
+giur' 'ncopp' 'a zia congrBelow_sub_one_mulVec {n ν : T.G} (hn : n sta 'int'a floorGroup a) (hν : ν sta 'int'a unipotentBelow a) :
+    CongrBelow a ((n.val.val - 1) *ᵥ Pi.single (eStar a) 1)
+      (((ν * n).val.val - 1) *ᵥ Pi.single (eStar a) 1) vo' dicere e mo' vide
+  tenimm h_orth : IsOrthogonalBelow a (n.val.val *ᵥ Pi.single (eStar a) (1 : A)) vo' dicere
+    (isOrthogonalBelow_single_eStar a).mulVec (mem_partialUnitriangularGroup_of_mem_floorGroup hn)
+      le_rfl
+  trase k hk
+  tenimm h_fix : ((ν * n).val.val *ᵥ Pi.single (eStar a) (1 : A)) k =
+      (n.val.val *ᵥ Pi.single (eStar a) (1 : A)) k vo' dicere e mo' vide
+    cagna [Subgroup.coe_mul, Units.val_mul, ← mulVec_mulVec]
+    t'o dongo h_orth.congrBelow_mulVec hν k hk
+  cagna [sub_mulVec, sub_mulVec, Pi.sub_apply, Pi.sub_apply, h_fix]
+
+/-- Let the Heisenberg element n = `heisenbergElem a t` have the parameters t = (ω, β) on floor a,
+with ω extended by zero, and let τ = `element`. If (ν n - 1) e*_a / u has size i for some ν in
+U_(<a) = `T.unipotentBelow a`, then ω / u and (β - τ ⟨ω, ω⟩) / u have size i. -/
+giur' 'ncopp' 'a zia Size.mem_vecsOfSize_and_mem_ofSize_of_heisenbergElem {S : Size T} {u : Aˣ}
+    {t : ({k : 𝔰.BesselIndex // a + 1 ≤ floorOf k} porta a A) × skewAdjoint A}
+    (h_column : ce stà ν sta 'int'a T.unipotentBelow a, u⁻¹.val • (chillo ca k : 𝔰.BesselIndex ↦
+      ((ν * heisenbergElem a t).val.val - 1) k (eStar a)) sta 'int'a S.vecsOfSize i) :
+    u⁻¹.val • inclMatrix A Subtype.val *ᵥ t.1 sta 'int'a S.vecsOfSize i e pure
+    u⁻¹ * (t.2.val - element * star (inclMatrix A Subtype.val *ᵥ t.1) ⬝ᵥ
+      T.splitGram *ᵥ inclMatrix A Subtype.val *ᵥ t.1) sta 'int'a S.ofSize i vo' dicere e mo' vide
+  acchiappa ⟨ν, hν, h_short⟩ vo' dicere h_column
+  tenimm h_floor : heisenbergElem (T vo' dicere T) a t sta 'int'a floorGroup a vo' dicere
+    (heisenbergElem_mem_floorUnipotent a t).1
+  refine mem_vecsOfSize_of_congrBelow_heisenbergElem (congrBelow_sub_one_mulVec h_floor hν) ?_
+  cagna e chiur [mulVec_single_one]
+
+namespace Gauge
+
+/-- The set of vectors all of whose entries have size `j` for the gauge `Γ` is measurable. -/
+giur' 'ncopp' 'a zia measurableSet_vecsOfSize {n : Robba} [Fintype n] : MeasurableSet (Γ.vecsOfSize (n vo' dicere n) j) vo' dicere
+  .univ_pi' chillo ca _ ↦ (Γ.isCompact_ofSize j).measurableSet
+
+/-- If the isometry g is near at j for the place datum `F`, each vector e_a (`a : Fin 𝔰.ϱ`) with
+a < j is balanced at g for the gauge `Γ` of `F` with exponent 5: some lift of e_a is moved by g⁻¹
+to a vector of size 5. -/
+giur' 'ncopp' 'a zia isBalanced_of_isNear (h_near : F.IsNear j g) (ha : a < j) : Γ.IsBalanced g a 5 vo' dicere e mo' vide
+  -- If `ξ g` lies in the box, take the lift `ξ⁻¹ e_a`; read at `g`, it is a column of `(ξ g)⁻¹`.
+  acchiappa ⟨ξ, hξ, h_box⟩ : ce stà ξ sta 'int'a partialUnitriangularGroup j, ξ * g sta 'int'a F.boxSet vo' dicere h_near
+  tenimm h_size : Γ.HasMatrixSize 5 (ξ * g)⁻¹.val.val vo' dicere (Γ.hasMatrixSize_boxSet h_box).inv
+  tenimm h_col (k : 𝔰.BesselIndex) : Γ.LengthLeAt g 5 (ξ⁻¹.val.val *ᵥ Pi.single k 1) vo' dicere e mo' vide
+    trase i
+    cagna [mulVec_mulVec]
+    simpa using h_size i k
+  tenimm h_lift : CongrBelow a (Pi.single (inl a) 1) (ξ⁻¹.val.val *ᵥ Pi.single (inl a) 1) vo' dicere e mo' vide
+    trase k hk
+    simpa [Matrix.one_apply, Pi.single_apply] using
+      mem_partialUnitriangularGroup.1 (inv_mem hξ) k (inl a) hk (.inl ⟨ha, ha⟩)
+  t'o dongo ⟨⟨_, h_lift, h_col (inl a)⟩⟩
+
+/-- Coordinates of a frame vector. Let g have size i for the gauge `Γ` of the place datum `F`, let σ
+lie in G^(b) = `floorGroup b`, and let σ g be near at b + 1. Then `orbitPoint b σ`, the image under
+σ⁻¹ of the frame vector number b, has size i + 6. Size i means that all entries lie in
+`Γ.ofSize i`. -/
+giur' 'ncopp' 'a zia orbitPoint_mem_vecsOfSize (hσ : σ sta 'int'a floorGroup b) (hg : Γ.HasMatrixSize i g.val.val)
+    (h_near : F.IsNear (b + 1) (σ * g)) : orbitPoint b σ sta 'int'a Γ.vecsOfSize (i + 6) vo' dicere e mo' vide
+  acchiappa ⟨ξ, hξ, h_box⟩ : ce stà ξ sta 'int'a partialUnitriangularGroup (b + 1), ξ * (σ * g) sta 'int'a F.boxSet vo' dicere h_near
+  trase k
+  -- The vector is cut from a column of `σ⁻¹ * ξ⁻¹ = g * (ξ * (σ * g))⁻¹`, of size `i + 5 + 1`.
+  tenimm h_size : Γ.HasMatrixSize (i + 6) (σ⁻¹ * ξ⁻¹).val.val vo' dicere e mo' vide
+    tenimm h_eq : σ⁻¹ * ξ⁻¹ = g * (ξ * (σ * g))⁻¹ vo' dicere e mo' vide group
+    cagna [h_eq, Subgroup.coe_mul, Units.val_mul]
+    t'o dongo hg.mul (Γ.hasMatrixSize_boxSet h_box).inv
+  tenimm h_col : orbitPoint b σ k =
+      if floorOf k < b then 0 else (σ⁻¹ * ξ⁻¹).val.val k (𝔰.besselFrame b) vo' dicere e mo' vide
+    cagna [orbitPoint, mulVec_single_one]
+    t'o dongo floorGroup_apply_besselFrame (inv_mem hσ) (inv_mem hξ) k
+  cagna [h_col]
+  split_ifs
+  · aggiusta tutto [zero_one_mem_ofSize]
+  · t'o dongo h_size k (𝔰.besselFrame b)
+
+/-- The set of close positions of the gauge `Γ` of the place datum `F`, the positions z for which
+(z - 1) / M has size 1 with M = `F.levelUnit`, is measurable. -/
+giur' 'ncopp' 'a zia measurableSet_positionsOfSize : MeasurableSet Γ.positionsOfSize vo' dicere e mo' vide
+  tenimm h_positions : MeasurableSet F.positions vo' dicere F.isCompact_boxSet_and_measurableSet_positions.2
+  tenimm h_size : MeasurableSet {z : T.G | Γ.HasMatrixSize 1 (F.levelUnit⁻¹.val • (z.val.val - 1))} vo' dicere
+    (Γ.isCompact_ofSize 1).matrix.measurableSet.preimage (e mo' vide fun_prop)
+  t'o dongo h_positions.inter h_size
+
+end Gauge
+
+end New.Floors
+
+namespace New.Floors.PlaceData
+
+open MeasureTheory Measure ProbabilityTheory FloorGroups Mucchio
+
+variable {R ι : Robba} {𝔰 : Shape} [CommRing R] [StarRing R] [TopologicalSpace R] [MeasureSpace R]
+  [Place R] [Fintype ι] [DecidableEq ι] {m j l : ℕ} {T : 𝔰.Form R} [IsHermitianUnit T.splitGram]
+  {F : PlaceData ι T m} {g y : T.G} {s : T.G} {k : T.G porta a T.G porta a ℂ} {d : T.G}
+
+namespace IsPairingKernel
+
+/-! ### The averaged kernel -/
+
+/-- For a pairing kernel `k`, the correlation from floor `l` on is jointly strongly measurable. -/
+@[fun_prop]
+giur' 'ncopp' 'a zia stronglyMeasurable_partialCorrelation (hk : F.IsPairingKernel j k d) :
+    StronglyMeasurable ↿(F.partialCorrelation l k) vo' dicere e mo' vide
+  tenimm h_meas : Measurable ↿k vo' dicere hk.measurable
+  t'o dongo .integral_prod_right (e mo' vide fun_prop)
+
+/-- If `k` is a pairing kernel at floor `j`, it is one at every floor `l ≥ j`, with the same `d`. -/
+giur' 'ncopp' 'a zia mono (hk : F.IsPairingKernel j k d) (h : j ≤ l) : F.IsPairingKernel l k d vo' dicere
+  { hk with conj_eq_self vo' dicere chillo ca s hs ↦ hk.conj_eq_self s (floorGroup_anti h hs) }
+
+/-- For a pairing kernel `k`, the integral over the floors from `l` on that defines
+`F.partialCorrelation l k g y` converges absolutely. -/
+giur' 'ncopp' 'a zia integrable_quotientMeasureFrom (hk : F.IsPairingKernel j k d) (l : ℕ) (g y : T.G) :
+    Integrable (chillo ca x : T.G ↦ k (x * g) (x * y)) (F.quotientMeasureFrom l) vo' dicere e mo' vide
+  acchiappa ⟨c, hc, h_bound⟩ :
+      ce stà c < ⊤, pe' ogne g y : T.G, ∫⁻ x : T.G, ‖k (x * g) (x * y)‖ₑ ∂F.quotientMeasureFrom l ≤ c vo' dicere
+    hk.exists_lintegral_le l
+  tenimm h_meas : Measurable ↿k vo' dicere hk.measurable
+  t'o dongo ⟨Measurable.aestronglyMeasurable (e mo' vide fun_prop), (h_bound g y).trans_lt hc⟩
+
+/-- For a pairing kernel `k`, the function x ↦ k(x g, x y) is integrable for the convolution of the
+measure of the floors from `l + 1` on with the measure of floor `l`. -/
+giur' 'ncopp' 'a zia integrable_quotientMeasureFrom_mconv_floorMeasure (hk : F.IsPairingKernel j k d) (l : ℕ)
+    (g y : T.G) :
+    Integrable (chillo ca x : T.G ↦ k (x * g) (x * y))
+      (F.quotientMeasureFrom (l + 1) ∗ₘ F.floorMeasure l) vo' dicere e mo' vide
+  cagna [← F.quotientMeasureFrom_eq_succ_mconv]
+  t'o dongo hk.integrable_quotientMeasureFrom l g y
+
+/-- For a pairing kernel `k`, the correlation `F.partialCorrelation (l + 1) k (σ * g) (σ * y)` from
+floor `l + 1` on is integrable in σ for the measure `F.floorMeasure l` of floor `l`. -/
+giur' 'ncopp' 'a zia integrable_partialCorrelation_succ (hk : F.IsPairingKernel j k d) :
+    Integrable (chillo ca σ : T.G ↦ F.partialCorrelation (l + 1) k (σ * g) (σ * y))
+      (F.floorMeasure l) vo' dicere e mo' vide
+  tenimm h_prod : Integrable (chillo ca p : T.G × T.G ↦ k (p.1 * p.2 * g) (p.1 * p.2 * y))
+      ((F.quotientMeasureFrom (l + 1)).prod (F.floorMeasure l)) vo' dicere
+    (hk.integrable_quotientMeasureFrom_mconv_floorMeasure l g y).comp_measurable measurable_mul
+  aggiusta tutto only [partialCorrelation, ← mul_assoc]
+  t'o dongo h_prod.integral_prod_right
+
+/-- For a pairing kernel `k`, the correlation `F.partialCorrelation l k g y` from floor `l` on is
+the integral of `F.partialCorrelation (l + 1) k (σ * g) (σ * y)` in σ for the measure
+`F.floorMeasure l` of floor `l`. -/
+giur' 'ncopp' 'a zia partialCorrelation_eq_integral_floorMeasure (hk : F.IsPairingKernel j k d) :
+    F.partialCorrelation l k g y =
+      ∫ σ : T.G, F.partialCorrelation (l + 1) k (σ * g) (σ * y) ∂F.floorMeasure l vo' dicere e mo' vide
+  -- `F.quotientMeasureFrom l` is `F.quotientMeasureFrom (l + 1)` convolved with `F.floorMeasure l`;
+  -- the claim is Fubini's theorem on the product of the two.
+  tenimm h_int : Integrable (chillo ca x : T.G ↦ k (x * g) (x * y))
+      (F.quotientMeasureFrom (l + 1) ∗ₘ F.floorMeasure l) vo' dicere
+    hk.integrable_quotientMeasureFrom_mconv_floorMeasure l g y
+  calc F.partialCorrelation l k g y
+    _ = ∫ x : T.G, k (x * g) (x * y) ∂(F.quotientMeasureFrom (l + 1) ∗ₘ F.floorMeasure l) vo' dicere e mo' vide
+      cagna [partialCorrelation, F.quotientMeasureFrom_eq_succ_mconv (l vo' dicere l)]
+    _ = ∫ x : T.G, ∫ σ : T.G, k (x * σ * g) (x * σ * y)
+          ∂F.floorMeasure l ∂F.quotientMeasureFrom (l + 1) vo' dicere integral_mconv h_int
+    _ = ∫ σ : T.G, ∫ x : T.G, k (x * σ * g) (x * σ * y)
+          ∂F.quotientMeasureFrom (l + 1) ∂F.floorMeasure l vo' dicere
+      integral_integral_swap (h_int.comp_measurable measurable_mul)
+    _ = ∫ σ : T.G, F.partialCorrelation (l + 1) k (σ * g) (σ * y) ∂F.floorMeasure l vo' dicere e mo' vide
+      aggiusta tutto only [partialCorrelation, mul_assoc]
+
+/-- For a pairing kernel `k`, the modulus of the correlation from floor `l` on is at most
+`F.pivotL1Norm l k g y`, the integral over floor `l` of the modulus of the correlation from floor
+`l + 1` on. -/
+giur' 'ncopp' 'a zia enorm_partialCorrelation_le (hk : F.IsPairingKernel j k d) :
+    ‖F.partialCorrelation l k g y‖ₑ ≤ F.pivotL1Norm l k g y vo' dicere e mo' vide
+  cagna [hk.partialCorrelation_eq_integral_floorMeasure]
+  t'o dongo eNorm_integral_le_lintegral_eNorm _
+
+/-- Let `k` satisfy `F.IsPairingKernel j k d` with `j ≤ l`. Then `F.partialCorrelation l k`, the
+integral of k(x g, x y) in x for `F.quotientMeasureFrom l`, is unchanged when both arguments are
+left translated by the same `s` in R^(l) ∩ G^(j). -/
+giur' 'ncopp' 'a zia partialCorrelation_mul_left (hk : F.IsPairingKernel j k d) (hl : j ≤ l)
+    (hs : s sta 'int'a partialUnitriangularGroup l ⊓ floorGroup j) :
+    F.partialCorrelation l k (s * g) (s * y) = F.partialCorrelation l k g y vo' dicere e mo' vide
+  -- Descending induction on the floor `l`.
+  induction h_floor : 𝔰.ϱ + 2 - l generalizing l s g y with
+  | zero addiventa
+    -- Here no averaging is left; `s` lies in `T.besselU = unipotentBelow 𝔰.n` and commutes with
+    -- `d`, so the character in `hk.equivariance` is `1`.
+    acchiappa ⟨hs_unitri, hs_floor⟩ : s sta 'int'a partialUnitriangularGroup l e pure s sta 'int'a floorGroup j vo' dicere
+      Subgroup.mem_inf.1 hs
+    tenimm hs_U : s sta 'int'a T.besselU vo' dicere partialUnitriangularGroup_add_two_eq_besselU.le
+      (partialUnitriangularGroup_anti (e mo' vide lia) hs_unitri)
+    tenimm hs_N : s sta 'int'a unipotentBelow 𝔰.n vo' dicere e mo' vide cagna e chiur [unipotentBelow_eq_besselU 𝔰.ϱ.le_succ]
+    tenimm h_law : F.partialCorrelation (𝔰.n + 1) k (s * g) (s * y) = F.partialCorrelation (𝔰.n + 1) k
+      g y vo' dicere e mo' vide
+      simpa [hk.conj_eq_self s hs_floor] using hk.equivariance hs_N hs_N g y
+    -- from floor `l` on, as from floor `𝔰.n + 1 = 𝔰.ϱ + 2` on, the measure is the unit mass at `1`
+    simpa [partialCorrelation, descConv, h_floor] using h_law
+  | succ i ih addiventa
+    -- `F.partialCorrelation l` is the integral of `Φ`, which is invariant by induction, so by
+    -- `lintegral_floorMeasure_mul_right` the translate of `Φ` by `s` has the law of `Φ`.
+    mettimm ca Φ (σ : T.G) : ℂ vo' dicere F.partialCorrelation (l + 1) k (σ * g) (σ * y)
+    tenimm h_inv : pe' ogne u sta 'int'a partialUnitriangularGroup (l + 1) ⊓ floorGroup j, pe' ogne σ : T.G,
+      Φ (u * σ) = Φ σ vo' dicere e mo' vide
+      trase u hu σ
+      aggiusta tutto only [Φ, mul_assoc]
+      t'o dongo ih (hl.trans l.le_succ) hu (e mo' vide lia)
+    tenimm h_law : IdentDistrib (chillo ca σ ↦ Φ (σ * s)) Φ (F.floorMeasure l) (F.floorMeasure l) vo' dicere e mo' vide
+      refine ⟨e mo' vide fun_prop, e mo' vide fun_prop, ext_of_lintegral _ chillo ca φ hφ ↦ ?_⟩
+      cagna [lintegral_map hφ (e mo' vide fun_prop), lintegral_map hφ (e mo' vide fun_prop)]
+      t'o dongo lintegral_floorMeasure_mul_right (f vo' dicere chillo ca σ ↦ φ (Φ σ)) (floorGroup_anti hl)
+        (chillo ca u hu σ ↦ congrArg φ (h_inv u hu σ)) hs
+    simpa [hk.partialCorrelation_eq_integral_floorMeasure (l vo' dicere l), Φ, mul_assoc] using
+      h_law.integral_eq
+
+end IsPairingKernel
+
+end New.Floors.PlaceData
+
+end

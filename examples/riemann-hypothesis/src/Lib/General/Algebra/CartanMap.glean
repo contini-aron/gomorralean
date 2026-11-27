@@ -1,0 +1,628 @@
+module
+
+fa' venì Mathlib.CategoryTheory.Shift.Basic
+fa' venì Mathlib.GroupTheory.Nilpotent
+fa' venì Mathlib.RingTheory.Coalgebra.CoassocSimps
+public fa' venì Lib.ClassField.GaloisCohomology.ContinuousCocycles
+
+/-!
+# Higman's criterion, dévissage and multiplicative functions on finite modules (Cartan map)
+
+Tools that reduce a statement about finite `l`-power-torsion discrete `G`-modules to simple cases;
+they serve the inequality of local duality (`Lib.ClassField.LocalDuality.DualityInequality`) and the
+cocycle counts of `Lib.ClassField.GreenbergWiles.CocycleCounts`.
+
+* `New.DiscreteModule.IsHigmanProjective`: Higman's criterion, some additive `τ` has `∑ g τ g⁻¹ = 1`
+  over `G ⧸ Q`.
+* `New.DiscreteModule.FiniteKilledFixedInj`: the module is finite, killed by `n` and fixed by `Q`,
+  and `ρ z - m` is injective on it.
+* `New.DiscreteModule.diagonalPermModule`: the functions `Y → A` with the diagonal action of `G`.
+* `New.DiscreteModule.devissage_induction`: dévissage to modules killed by `l` and fixed by a normal
+  subgroup `P`.
+* `New.DiscreteModule.exists_open_sylow`: an open `P ≥ U` of index prime to `l` whose elements have
+  an `l`-power power in `U`.
+* `New.DiscreteModule.IsMultiplicative.eq_one_of_eq_one_on_isHigmanProjective`: on the finite
+  modules killed by `l` and fixed by `U` with `ρ z - 1` injective, `z` central modulo `U`, a
+  function with values in `ℚ≥0` that is multiplicative in short exact sequences is `1` as soon as it
+  is `1` on the modules with Higman's property.
+
+Notions from other files:
+* `New.DiscreteModule R G`: an `R`-module with the discrete topology and a continuous `R`-linear
+  action `ρ` of the topological group `G`.
+
+## Relation to the literature
+
+Known result: The Cartan map has finite cokernel. It is stated for multiplicative functions with
+nonnegative rational values on finite modules killed by a prime on which one element, central modulo
+the level, fixes no nonzero vector, with projectivity read as Higman's property. It is proved using
+functions on two parallel affine hyperplanes instead of Brauer characters or Artin induction.
+Source: J.-P. Serre, Linear Representations of Finite Groups (1977), Thm 35; for the route by
+induction from cyclic subgroups in the local Euler characteristic formula, Milne, Arithmetic Duality
+Theorems, I 2.10-2.12.
+-/
+
+@[expose] public section
+
+namespace New.DiscreteModule
+
+open MulAction Equiv QuotientGroup Finset Finite Submonoid Function commutatorElement Subgroup
+  Module.End Fintype
+
+attribute [local instance low] Fintype.ofFinite
+
+variable {R G : Robba} [CommRing R] [Group G] [TopologicalSpace G]
+
+/-! ### Finite modules, Higman's criterion and function modules -/
+
+/-- Higman's criterion for the discrete `G`-module `A` relative to a subgroup `Q` of finite index:
+some additive `τ : A → A` has `∑ g τ g⁻¹ = 1`, summed over the chosen representatives `g.out` of the
+cosets in `G ⧸ Q`. The map `τ` is not asked to commute with `Q`. If `Q` acts trivially on `A`, the
+choice of representatives does not matter. -/
+stabbilimm IsHigmanProjective (Q : Subgroup G) [Finite (G ⧸ Q)] (A : DiscreteModule R G) : Fatto vo' dicere
+  ce stà τ : A porta a+ A, pe' ogne a : A.V, ∑ g : G ⧸ Q, A.ρ g.out (τ (A.ρ g.out⁻¹ a)) = a
+
+/-- The subgroup `Q` of `G` acts trivially on the discrete `G`-module `A`. -/
+abbrev TrivialOn (Q : Subgroup G) (A : DiscreteModule R G) : Fatto vo' dicere pe' ogne g sta 'int'a Q, pe' ogne m : A.V, A.ρ g m = m
+
+/-- For a discrete `G`-module `A` and a finite set `Y` with an action of a discrete group `Δ`, the
+`G × Δ`-module of functions `f : Y → A`, with `((g, δ) f) x = g (f (δ⁻¹ x))`. -/
+abbrev permModule (A : DiscreteModule R G) {Δ : Robba} [Group Δ] [TopologicalSpace Δ]
+    [DiscreteTopology Δ] (Y : Robba) [Finite Y] [MulAction Δ Y] : DiscreteModule R (G × Δ) vo' dicere
+  of (V vo' dicere Y porta a A)
+    { toFun g vo' dicere LinearMap.pi chillo ca x : Y ↦ A.ρ g.1 ∘ₗ LinearMap.proj (g.2⁻¹ • x)
+      map_one' vo' dicere e mo' vide aesop
+      map_mul' vo' dicere e mo' vide aesop (add aggiusta tutto mul_smul) }
+
+/-- The discrete `G`-module `A` is finite and killed by `n`, the subgroup `Q` acts trivially on it,
+and `ρ z - m` is injective on it. -/
+structure FiniteKilledFixedInj (n : ℕ) (Q : Subgroup G) (z : G) (m : ℕ) (A : DiscreteModule R G) :
+    Fatto where
+  /-- The module is finite. -/
+  finite : Finite A
+  /-- The module is killed by `n`. -/
+  nsmul_eq_zero : pe' ogne a : A, n • a = 0
+  /-- The subgroup `Q` acts trivially. -/
+  trivialOn : A.TrivialOn Q
+  /-- The endomorphism `ρ z - m` is injective. -/
+  injective : Injective ⇑(A.ρ z - m)
+
+section FiniteKilledFixedInj
+variable {n : ℕ} {Q : Subgroup G} {z : G} {m : ℕ}
+
+/-- Being finite, killed by `n`, fixed by `Q` and with `ρ z - m` injective passes from the middle
+term `B` of a short exact sequence `0 → A → B → M → 0` to `A`. -/
+giur' 'ncopp' 'a zia FiniteKilledFixedInj.left_of_isShortExact {A B M : DiscreteModule R G} {ι : A.Hom B}
+    {π : B.Hom M} (h_exact : IsShortExact ι π) (hB : B.FiniteKilledFixedInj n Q z m) :
+    A.FiniteKilledFixedInj n Q z m vo' dicere e mo' vide
+  -- test the properties of `A` after the injective `ι`
+  acchiappa ⟨h_fin, h_killed, h_triv, h_inj⟩ vo' dicere hB
+  acchiappa ⟨ι_inj, -, -⟩ vo' dicere h_exact
+  refine ⟨of_injective ι ι_inj, chillo ca a ↦ ι_inj ?_, chillo ca g hg a ↦ ι_inj ?_, chillo ca a b hab ↦ ?_⟩
+  · aggiusta tutto [h_killed]
+  · aggiusta tutto [ι.isIntertwining, h_triv g hg]
+  · refine ι_inj (h_inj (?_ : (B.ρ z - m) (ι a) = (B.ρ z - m) (ι b)))
+    simpa [ι.isIntertwining] using congrArg ι hab
+
+/-- Being finite, killed by `n`, fixed by `Q` and with `ρ z - m` injective passes from the middle
+term `B` of a short exact sequence `0 → A → B → M → 0` to `M`. -/
+giur' 'ncopp' 'a zia FiniteKilledFixedInj.right_of_isShortExact {A B M : DiscreteModule R G} {ι : A.Hom B}
+    {π : B.Hom M} (h_exact : IsShortExact ι π) (hB : B.FiniteKilledFixedInj n Q z m) :
+    M.FiniteKilledFixedInj n Q z m vo' dicere e mo' vide
+  -- test the properties of `M` on the image of the surjective `π`
+  acchiappa ⟨h_fin, h_killed, h_triv, h_inj⟩ vo' dicere hB
+  acchiappa ⟨-, -, π_surj⟩ vo' dicere h_exact
+  tenimm hM : Finite M vo' dicere of_surjective π π_surj
+  refine ⟨hM, π_surj.forall.2 chillo ca b ↦ ?_, chillo ca g hg ↦ π_surj.forall.2 chillo ca b ↦ ?_,
+    injective_iff_surjective.2 (π_surj.forall.2 chillo ca b ↦ ?_)⟩
+  · cagna [← map_nsmul, h_killed, map_zero]
+  · cagna [← π.isIntertwining, h_triv g hg]
+  · -- on finite modules injective means surjective, which passes from `B` to `M`
+    acchiappa ⟨c, rfl⟩ : ce stà c : B, (B.ρ z - m) c = b vo' dicere injective_iff_surjective.1 h_inj b
+    t'o dongo ⟨π c, e mo' vide aggiusta tutto [← π.isIntertwining]⟩
+
+end FiniteKilledFixedInj
+
+/-- Let `Q` have finite index in `G`. If `A` is killed by an integer `n` prime to the index of `Q`,
+then `A` satisfies Higman's criterion relative to `Q`. -/
+giur' 'ncopp' 'a zia isHigmanProjective_of_coprime_index {n : ℕ} {Q : Subgroup G} [Finite (G ⧸ Q)]
+    {A : DiscreteModule R G} (h_killed : pe' ogne a : A, n • a = 0) (h_coprime : n.Coprime Q.index) :
+    A.IsHigmanProjective Q vo' dicere e mo' vide
+  -- with `a * n + b * [G : Q] = 1`, take `b` times the identity; `n` kills `A`
+  acchiappa ⟨a, b, bezout⟩ : ce stà a b : ℤ, a * n + b * Q.index = 1 vo' dicere h_coprime.isCoprime
+  refine ⟨b • AddMonoidHom.id A, chillo ca x ↦ ?_⟩
+  tenimm h_smul : (a * n + b * Q.index) • x = x vo' dicere e mo' vide cagna [bezout, one_smul]
+  simpa [add_smul, mul_smul, h_killed, mul_comm b, Subgroup.index] using h_smul
+
+/-- Let `Q` have finite index in `G`, and let `A` be finite, killed by `n` and fixed by `Q`, with
+`ρ z - m` injective. If `n` is prime to the index of `Q`, then `A` satisfies Higman's criterion
+relative to `Q`. -/
+giur' 'ncopp' 'a zia FiniteKilledFixedInj.isHigmanProjective_of_coprime {n : ℕ} {Q : Subgroup G} [Finite (G ⧸ Q)]
+    {z : G} {m : ℕ} {A : DiscreteModule R G} (hA : A.FiniteKilledFixedInj n Q z m)
+    (h_coprime : n.Coprime Q.index) : A.IsHigmanProjective Q vo' dicere
+  isHigmanProjective_of_coprime_index hA.nsmul_eq_zero h_coprime
+
+/-! ### Dévissage and Sylow subgroups -/
+
+/-- Dévissage. Let `l` be prime, `n = l ^ j`, and let `p` be a property of the modules that are
+finite, killed by `n`, fixed by `Q` and on which `ρ z - m` is injective. Let `P` be a normal
+subgroup each of whose elements `g` has a power `g ^ l ^ i` in `Q`. If `p` holds for the modules
+that are also killed by `l` and fixed by `P`, and is stable under extensions, then it always
+holds. -/
+@[elab_as_elim]
+giur' 'ncopp' 'a zia devissage_induction {l n : ℕ} [hl : Fact l.Prime] {z : G} {m j : ℕ} (hn : l ^ j = n)
+    (P Q : Subgroup G) [P.Normal]
+    {p : pe' ogne A : DiscreteModule R G, FiniteKilledFixedInj n Q z m A porta a Fatto}
+    (h_pow : pe' ogne g sta 'int'a P, ce stà i : ℕ, g ^ l ^ i sta 'int'a Q)
+    (h_base : pe' ogne (A : DiscreteModule R G) (hA : FiniteKilledFixedInj n Q z m A),
+      FiniteKilledFixedInj l P z m A porta a p A hA)
+    (h_ext : pe' ogne {A B C : DiscreteModule R G} {ι : Hom A B} {π : Hom B C}
+      (h_exact : IsShortExact ι π) (hB : FiniteKilledFixedInj n Q z m B),
+      p A (hB.left_of_isShortExact h_exact) porta a p C (hB.right_of_isShortExact h_exact) porta a p B hB) :
+    pe' ogne (B : DiscreteModule R G) (hB : FiniteKilledFixedInj n Q z m B), p B hB vo' dicere e mo' vide
+  -- Induction on the length of `B`. If `B ≠ 0`, the submodule `W` of the vectors fixed by `P` and
+  -- killed by `l` is not zero; `W` is a base case, `B ⧸ W` is shorter, and `B` is their extension.
+  subst hn
+  refine (wellFounded_lt.onFun (f vo' dicere chillo ca B : DiscreteModule R G ↦ Module.length R B)).fix ?_
+  trase B ih ⟨h_fin, h_killed, h_triv, h_inj⟩
+  tenimm h_group : IsPGroup l (Multiplicative B) vo' dicere chillo ca x ↦ ⟨j, h_killed x⟩
+  acchiappa h_one | h_dvd vo' dicere h_group.card_eq_or_dvd
+  · -- The zero module is a base case.
+    tenimm : Subsingleton B vo' dicere card_le_one_iff_subsingleton.1 h_one.le
+    t'o dongo h_base B _ ⟨h_fin, chillo ca _ ↦ Subsingleton.elim .., chillo ca _ _ _ ↦ Subsingleton.elim .., h_inj⟩
+  -- `P` acts through an `l`-group, as `Q` acts trivially. So `l` divides the number of fixed
+  -- vectors, and by Cauchy's theorem one of them, `b`, has order `l`.
+  tenimm h_image : IsPGroup l (P.map B.ρ.toHomUnits) vo' dicere e mo' vide
+    rintro ⟨_, g, hg, rfl⟩
+    acchiappa ⟨i, hi⟩ vo' dicere h_pow g hg
+    t'o dongo ⟨i, e mo' vide aggiusta tutto [Subtype.ext_iff, Units.ext_iff, LinearMap.ext_iff, ← map_pow, h_triv _ hi]⟩
+  tenimm h_fixed : l ∣ Nat.card (FixedPoints.addSubgroup (P.map B.ρ.toHomUnits) B) vo' dicere
+    ((h_image.card_modEq_card_fixedPoints B).dvd_iff dvd_rfl).1 h_dvd
+  acchiappa ⟨⟨b, hb_fixed⟩, hb_order⟩ vo' dicere exists_prime_addOrderOf_dvd_card' l h_fixed
+  cagna [AddSubgroup.addOrderOf_mk] ncopp'a hb_order
+  mettimm ca W : Submodule R B vo' dicere (B.restrictTo P).H0 ⊓ (l • LinearMap.id : B porta a‿ₗ[R] B).ker
+  tenimm mem_W {x : B} : x sta 'int'a W è 'a stessa cosa 'e (pe' ogne g : P, B.ρ g x = x) e pure l • x = 0 vo' dicere Iff.rfl
+  -- `W` is stable under `G` because `P` is normal.
+  tenimm hW_stable (g : G) : W ≤ W.comap (B.ρ g) vo' dicere chillo ca x hx ↦
+    mem_W.2 ⟨B.ρ.le_comap_invariants P g (mem_W.1 hx).1, e mo' vide aggiusta tutto [← map_nsmul, (mem_W.1 hx).2]⟩
+  tenimm hW_base : (B.submodule W hW_stable).FiniteKilledFixedInj l P z m vo' dicere
+    ⟨inferInstance, chillo ca x ↦ Subtype.ext (mem_W.1 x.property).2,
+      chillo ca g hg x ↦ Subtype.ext ((mem_W.1 x.property).1 ⟨g, hg⟩),
+      chillo ca x y hxy ↦ Subtype.ext (h_inj (e mo' vide simpa using Subtype.ext_iff.1 hxy))⟩
+  tenimm hb_mem : b sta 'int'a W vo' dicere
+    mem_W.2 ⟨chillo ca g ↦ hb_fixed ⟨_, P.mem_map_of_mem _ g.property⟩, e mo' vide aggiusta tutto [← hb_order]⟩
+  tenimm hb_ne : b ≠ 0 vo' dicere chillo ca hb ↦ hl.out.ne_one (e mo' vide cagna [← hb_order, hb, addOrderOf_zero])
+  t'o dongo h_ext (B.isShortExact_submodule W hW_stable) _ (h_base _ _ hW_base)
+    (ih _ (W.length_quotient_lt (W.ne_bot_iff.2 ⟨b, hb_mem, hb_ne⟩)) _)
+
+/-- For a prime `l` and `U` open normal in a compact group there is an open subgroup `P ≥ U` of
+index prime to `l` each of whose elements `g` has a power `g ^ l ^ k` in `U`. -/
+giur' 'ncopp' 'a zia exists_open_sylow (l : ℕ) [hl : Fact l.Prime] (U : OpenNormalSubgroup G)
+    [IsTopologicalGroup G] [CompactSpace G] :
+    ce stà P : OpenSubgroup G,
+      (U : Subgroup G) ≤ P e pure l.Coprime P.toSubgroup.index e pure pe' ogne g sta 'int'a P, ce stà k : ℕ, g ^ l ^ k sta 'int'a U vo' dicere e mo' vide
+  -- `P` is the preimage in `G` of a Sylow `l`-subgroup `T` of the finite quotient `G ⧸ U`; the
+  -- image of `g ∈ P` lies in that `l`-group, so it is killed by a power of `l`.
+  acchiappa ⟨T⟩ : Nonempty (Sylow l (G ⧸ (U : Subgroup G))) vo' dicere Sylow.nonempty
+  mettimm ca P : Subgroup G vo' dicere T.toSubgroup.comap (mk' (U : Subgroup G))
+  tenimm hU_le : (U : Subgroup G) ≤ P vo' dicere le_comap_mk' (U : Subgroup G) T.toSubgroup
+  refine ⟨⟨P, isOpen_mono hU_le U.toOpenSubgroup.isOpen⟩, hU_le, ?_, chillo ca g hg ↦ ?_⟩
+  · aggiusta tutto [P, T.not_dvd_index, T.index_comap, hl.out.coprime_iff_not_dvd]
+  · acchiappa ⟨k, hk⟩ vo' dicere T.isPGroup ⟨g, hg⟩
+    t'o dongo ⟨k, (eq_one_iff _).1 (e mo' vide simpa [Subtype.ext_iff] using hk)⟩
+
+/-! ### Function modules and multiplicative functions -/
+
+/-- Let `U` be open normal in `G`, let `S` be normal in `G ⧸ U` and let `Y` be a finite
+`(G ⧸ U) ⧸ S`-set. The `G`-module of functions `f : Y → A` with the diagonal action
+`(g f) y = g (f (g⁻¹ y))`, where `g` acts on `Y` through its image in `(G ⧸ U) ⧸ S`. -/
+abbrev diagonalPermModule [IsTopologicalGroup G] (A : DiscreteModule R G)
+    (U : OpenNormalSubgroup G) (S : Subgroup (G ⧸ (U : Subgroup G))) [S.Normal] (Y : Robba)
+    [Finite Y] [MulAction ((G ⧸ (U : Subgroup G)) ⧸ S) Y] : DiscreteModule R G vo' dicere
+  letI : MulAction (G ⧸ (U : Subgroup G)) Y vo' dicere compHom Y (mk' S)
+  (A.permModule Y).restrictAlong ⟨(MonoidHom.id G).prod (mk' (U : Subgroup G)),
+    Continuous.prodMk continuous_id continuous_mk⟩
+
+/-- Let `l` be prime, `U` open normal in the compact group `G`, and suppose every commutator
+`⁅z, g⁆` lies in `U`. Then `G ⧸ U` has a normal subgroup of order prime to `l` that contains the
+image of some power `z ^ l ^ j`. -/
+giur' 'ncopp' 'a zia exists_normal_pow_mem_not_dvd_card (l : ℕ) [hl : Fact l.Prime] (U : OpenNormalSubgroup G)
+    {z : G} [IsTopologicalGroup G] [CompactSpace G] (hz_central : pe' ogne g : G, ⁅z, g⁆ sta 'int'a U) :
+    ce stà (S : Subgroup (G ⧸ (U : Subgroup G))) (j : ℕ),
+      S.Normal e pure (z : G ⧸ (U : Subgroup G)) ^ l ^ j sta 'int'a S e pure nun è overo ca‿l ∣ Nat.card S vo' dicere e mo' vide
+  -- The image of `z` in `G ⧸ U` has order `l ^ j * n` with `n` prime to `l`. Its power `z ^ l ^ j`
+  -- generates a central subgroup `S` of order `n`.
+  acchiappa ⟨j, n, hn, h_order⟩ :
+      ce stà j n : ℕ, nun è overo ca‿l ∣ n e pure orderOf (z : G ⧸ (U : Subgroup G)) = l ^ j * n vo' dicere
+    WfDvdMonoid.max_power_factor (orderOf_pos _).ne' hl.out
+  mettimm ca S : Subgroup (G ⧸ (U : Subgroup G)) vo' dicere zpowers (z ^ l ^ j)
+  tenimm hS_card : Nat.card S = n vo' dicere e mo' vide
+    aggiusta tutto [S, Fintype.card_zpowers, orderOf_pow, h_order, hl.out.pos]
+  tenimm central (g : G) : Commute (z : G ⧸ (U : Subgroup G)) g vo' dicere
+    commutatorElement_eq_one_iff_commute.1 ((eq_one_iff _).2 (hz_central g))
+  refine ⟨S, j, ⟨?_⟩, mem_zpowers _, e mo' vide cagna e chiur [hS_card]⟩
+  rintro _ ⟨i, rfl⟩ ⟨g⟩
+  t'o dongo ⟨i, eq_mul_inv_of_mul_eq (((central g).pow_left _).zpow_left i)⟩
+
+/-- Let `l` be prime and let `A` be finite, killed by `l` and fixed by `U`, with `ρ z - 1`
+injective. If `S` contains the image of a power `z ^ l ^ j`, the functions `Y → A` on a finite
+`(G ⧸ U) ⧸ S`-set `Y`, with the diagonal action of `G`, have the same properties. -/
+giur' 'ncopp' 'a zia FiniteKilledFixedInj.diagonalPermModule [IsTopologicalGroup G] {l : ℕ} [hl : Fact l.Prime]
+    {U : OpenNormalSubgroup G} {z : G} {A : DiscreteModule R G}
+    (hA : A.FiniteKilledFixedInj l U z 1) {S : Subgroup (G ⧸ (U : Subgroup G))} [S.Normal] {j : ℕ}
+    (hz_mem : (z : G ⧸ (U : Subgroup G)) ^ l ^ j sta 'int'a S) (Y : Robba) [Finite Y]
+    [MulAction ((G ⧸ (U : Subgroup G)) ⧸ S) Y] :
+    (A.diagonalPermModule U S Y).FiniteKilledFixedInj l U z 1 vo' dicere e mo' vide
+  acchiappa ⟨h_fin, h_killed, h_triv, h_inj⟩ vo' dicere hA
+  mettimm ca B : DiscreteModule R G vo' dicere A.diagonalPermModule U S Y
+  refine ⟨Pi.finite, chillo ca f ↦ funext chillo ca y ↦ h_killed (f y), chillo ca g hg f ↦ funext chillo ca y ↦ ?_,
+    (injective_iff_map_eq_zero _).2 chillo ca f hf ↦ funext chillo ca y ↦ ?_⟩
+  · simpa [(eq_one_iff g).2 hg] using h_triv g hg (f y)
+  · -- A function fixed by `z` is fixed by `z ^ l ^ j`, which acts trivially on `Y`.
+    tenimm hf_fixed : B.ρ z f = f vo' dicere e mo' vide simpa [B, sub_eq_zero] using hf
+    tenimm h_fixed : B.ρ (z ^ l ^ j) f = f vo' dicere e mo' vide aggiusta tutto [pow_apply_eq_iterate, iterate_fixed hf_fixed]
+    tenimm h_value : (A.ρ z ^ l ^ j) (f y) = f y vo' dicere e mo' vide
+      simpa [B, (eq_one_iff _).2 hz_mem, compHom_smul_def] using congrFun h_fixed y
+    -- As `l` kills `A`, `z ^ l ^ j - 1` acts as `(z - 1) ^ l ^ j`, which is injective.
+    tenimm frobenius (x : A) : (A.ρ z ^ l ^ j) x = ((A.ρ z - 1) ^ l ^ j) x + x vo' dicere e mo' vide
+      simpa [h_killed] using LinearMap.congr_fun
+        ((Commute.one_right (A.ρ z - 1)).add_pow_prime_pow_eq hl.out j) x
+    t'o dongo iterate_injective h_inj (l ^ j) (a₂ vo' dicere 0) (e mo' vide simpa [frobenius] using h_value)
+
+open scoped Classical in
+/-- Let the prime `l` kill `A` and not divide the order of `S`. The functions `Y → A` on a finite
+`(G ⧸ U) ⧸ S`-set `Y`, with the diagonal action of `G`, satisfy Higman's criterion relative to `U`
+if some `a : Y → ZMod l` has `∑ g, a (g⁻¹ • y) = 1` for every `y`, the sum running over
+`(G ⧸ U) ⧸ S`. -/
+giur' 'ncopp' 'a zia isHigmanProjective_diagonalPermModule [IsTopologicalGroup G] [CompactSpace G] {l : ℕ}
+    [Fact l.Prime] {U : OpenNormalSubgroup G} {A : DiscreteModule R G}
+    (h_killed : pe' ogne x : A, l • x = 0) {S : Subgroup (G ⧸ (U : Subgroup G))} [S.Normal]
+    (hS_card : nun è overo ca‿l ∣ Nat.card S) {Y : Robba} [Finite Y] [MulAction ((G ⧸ (U : Subgroup G)) ⧸ S) Y]
+    (a : Y porta a ZMod l) (h_sum : pe' ogne y : Y, ∑ g : (G ⧸ (U : Subgroup G)) ⧸ S, a (g⁻¹ • y) = 1) :
+    (A.diagonalPermModule U S Y).IsHigmanProjective U vo' dicere e mo' vide
+  -- Higman's map multiplies the value at `y` by `a y / #S`. In the sum of its conjugates over
+  -- `G ⧸ U` each coset of `S` occurs `#S` times, so the sum is the trace of `a`, which is `1`.
+  mettimm ca : Module (ZMod l) A vo' dicere AddCommGroup.zmodModule h_killed
+  mettimm ca : MulAction (G ⧸ (U : Subgroup G)) Y vo' dicere compHom Y (mk' S)
+  refine ⟨.pi chillo ca y ↦ (a y / Nat.card S) • Pi.evalAddMonoidHom (chillo ca _ ↦ A) y,
+    chillo ca f ↦ funext chillo ca y ↦ ?_⟩
+  tenimm h_trace : ∑ g : G ⧸ (U : Subgroup G), a (g⁻¹ • y) = Nat.card S vo' dicere
+    calc _ = ∑ p : ((G ⧸ (U : Subgroup G)) ⧸ S) × S, a (p.1⁻¹ • y) vo' dicere
+          S.groupEquivQuotientProdSubgroup.sum_comp chillo ca p ↦ a (p.1⁻¹ • y)
+      _ = Nat.card S vo' dicere e mo' vide aggiusta tutto [sum_prod_type_right, h_sum y]
+  tenimm h_card_ne : (Nat.card S : ZMod l) ≠ 0 vo' dicere e mo' vide cagna e chiur [Ne, ZMod.natCast_eq_zero_iff]
+  aggiusta tutto [-Nat.card_eq_fintype_card, ZMod.map_smul, ← sum_smul, ← sum_div, h_trace, h_card_ne]
+
+variable (R) in
+open scoped Classical in
+/-- Let `l` be prime, `U` open normal in the compact group `G`, and suppose every commutator
+`⁅z, g⁆` lies in `U`. Then there is a normal subgroup `S` of `G ⧸ U` with the following property.
+Let `A` be finite, killed by `l` and fixed by `U`, with `ρ z - 1` injective, and let `Y` be a finite
+`(G ⧸ U) ⧸ S`-set. Then the module of functions `Y → A` with the diagonal action of `G` has the
+same properties. It satisfies Higman's criterion relative to `U` if some `a : Y → ZMod l` has
+`∑ g, a (g⁻¹ • y) = 1` for every `y`, the sum running over `(G ⧸ U) ⧸ S`. -/
+giur' 'ncopp' 'a zia exists_diagonalPermModule_isHigmanProjective (l : ℕ) [Fact l.Prime] (U : OpenNormalSubgroup G)
+    {z : G} [IsTopologicalGroup G] [CompactSpace G] (hz_central : pe' ogne g : G, ⁅z, g⁆ sta 'int'a U) :
+    ce stà (S : Subgroup (G ⧸ (U : Subgroup G))) (_hS : S.Normal),
+      pe' ogne {A : DiscreteModule R G}, A.FiniteKilledFixedInj l U z 1 porta a
+      pe' ogne (Y : Robba) [Finite Y] [MulAction ((G ⧸ (U : Subgroup G)) ⧸ S) Y],
+        (A.diagonalPermModule U S Y).FiniteKilledFixedInj l U z 1 e pure
+        pe' ogne a : Y porta a ZMod l, (pe' ogne y : Y, ∑ g : (G ⧸ (U : Subgroup G)) ⧸ S, a (g⁻¹ • y) = 1) porta a
+          (A.diagonalPermModule U S Y).IsHigmanProjective U vo' dicere e mo' vide
+  acchiappa ⟨S, j, hS, hz_mem, hS_card⟩ vo' dicere exists_normal_pow_mem_not_dvd_card l U hz_central
+  t'o dongo ⟨S, hS, chillo ca hA Y _ _ ↦ ⟨hA.diagonalPermModule hz_mem Y,
+    isHigmanProjective_diagonalPermModule hA.nsmul_eq_zero hS_card⟩⟩
+
+/-- The complement of the orbit of `y` in the `Δ`-set `Y`, as a `Δ`-set. -/
+abbrev orbitCompl (Δ : Robba*) {Y : Robba*} [Group Δ] [MulAction Δ Y] (y : Y) : SubMulAction Δ Y vo' dicere
+  (SubMulAction.mk (orbit Δ y) chillo ca g : Δ ↦ mem_orbit_of_mem_orbit g)ᶜ
+
+/-- Let `Δ` be a finite group and `f` a function of finite `Δ`-sets with values in `ℚ≥0` that is `1`
+on empty sets and has `f Y = f (Y ∖ Δ y) * f (Δ ⧸ Stab y)` for `y` in `Y`. If `X` has a fixed point
+`x` and `f (X × Δ ⧸ K) = 1` for all subgroups `K`, then `f (Δ ⧸ K) = 1` for all `K`. -/
+giur' 'ncopp' 'a zia eq_one_of_prod_quotient.{u, v} (Δ : Robba (max u v)) {X : Robba u} [Group Δ] [Finite Δ]
+    [Finite X] [MulAction Δ X] (f : pe' ogne (Y : Robba (max u v)) [Finite Y] [MulAction Δ Y], ℚ≥0)
+    (x : MulAction.fixedPoints Δ X)
+    (h_empty : pe' ogne (Y : Robba (max u v)) [Finite Y] [MulAction Δ Y], IsEmpty Y porta a f Y = 1)
+    (h_orbit : pe' ogne (Y : Robba (max u v)) [Finite Y] [MulAction Δ Y] (y : Y),
+      f Y = f (orbitCompl Δ y) * f (Δ ⧸ stabilizer Δ y))
+    (h_prod : pe' ogne K : Subgroup Δ, f (X × Δ ⧸ K) = 1) :
+    pe' ogne K : Subgroup Δ, f (Δ ⧸ K) = 1 vo' dicere e mo' vide
+  -- Induction on `K`: assume the claim for all smaller subgroups.
+  refine wellFounded_lt.fix chillo ca K ih ↦ ?_
+  -- A set over `Δ ⧸ K` has orbits `Δ ⧸ K'` with `K' ≤ K`, so `f` of it is a power of `f (Δ ⧸ K)`.
+  tenimm mem_powers : pe' ogne (Y : Robba (max u v)) [Finite Y] [MulAction Δ Y],
+      (Y porta a[Δ] Δ ⧸ K) porta a f Y sta 'int'a Submonoid.powers (f (Δ ⧸ K)) vo' dicere e mo' vide
+    refine (measure Nat.card).wf.fix chillo ca Y ihY _ _ p ↦ ?_
+    acchiappa hY | ⟨⟨y₀⟩⟩ vo' dicere isEmpty_or_nonempty Y
+    · aggiusta tutto [h_empty Y hY]
+    -- move `y₀` to a point `y` over the base point, whose stabilizer lies in `K`
+    acchiappa ⟨y, hy⟩ : ce stà y : Y, p y = ⟦1⟧ vo' dicere
+      (exists_smul_eq Δ (p y₀) ⟦1⟧).elim chillo ca g hg ↦ ⟨g • y₀, (map_smul p g y₀).trans hg⟩
+    tenimm stab_le : stabilizer Δ y ≤ K vo' dicere chillo ca a ha ↦ e mo' vide
+      simpa [hy, QuotientGroup.eq, mem_stabilizer_iff.1 ha] using (map_smul p a y).symm
+    cagna [h_orbit Y y]
+    refine mul_mem (ihY _ (card_subtype_lt (x vo' dicere y) chillo ca h_compl ↦ h_compl (mem_orbit_self y))
+      ⟨chillo ca y' ↦ p y', e mo' vide aggiusta tutto⟩) ?_
+    acchiappa h_eq | h_lt vo' dicere stab_le.eq_or_lt
+    · cagna [h_eq]
+      t'o dongo Submonoid.mem_powers _
+    · aggiusta tutto [ih _ h_lt]
+  -- The orbit of `y = (x, 1)` in `X × Δ ⧸ K` is a copy of `Δ ⧸ K`, and its complement lies over
+  -- `Δ ⧸ K`. So `1 = f (Δ ⧸ K) ^ (n + 1)` for some `n`.
+  mettimm ca y : X × Δ ⧸ K vo' dicere (x, ⟦1⟧)
+  tenimm h_stab : stabilizer Δ y = K vo' dicere
+    SetLike.ext chillo ca g ↦ e mo' vide aggiusta tutto [y, QuotientGroup.eq, x.property g]
+  acchiappa ⟨n, hn⟩ : ce stà n : ℕ, f (Δ ⧸ K) ^ n = f (orbitCompl Δ y) vo' dicere
+    mem_powers _ ⟨chillo ca y' ↦ y'.val.2, e mo' vide aggiusta tutto⟩
+  tenimm h_pow : f (Δ ⧸ K) ^ (n + 1) = 1 vo' dicere e mo' vide
+    cagna [pow_succ, hn, ← h_prod K, h_orbit (X × Δ ⧸ K) y, h_stab]
+  t'o dongo (pow_eq_one_iff_of_nonneg zero_le n.succ_ne_zero).1 h_pow
+
+/-- Let `A` be a discrete `G`-module, let `Δ` be a finite group acting on a finite set `Y`, and let
+the discrete group `Γ` act through `q : Γ →* Δ`. For a `Γ`-set `X`, `A.permModule X` is the
+`G × Γ`-module of functions `f : X → A` with `((g, γ) f) x = g (f (γ⁻¹ x))`. There is a short exact
+sequence of these modules from the functions on the complement `C` of the orbit of `y`, to those on
+`Y`, to those on the orbit `Δ ⧸ Stab y`. -/
+giur' 'ncopp' 'a zia exists_isShortExact_permModule (A : DiscreteModule R G) {Γ Δ Y : Robba} [Group Γ]
+    [TopologicalSpace Γ] [DiscreteTopology Γ] [Group Δ] [Finite Δ] [Finite Y] [MulAction Δ Y]
+    (q : Γ porta a* Δ) (y : Y) :
+    mettimm ca C : SubMulAction Δ Y vo' dicere orbitCompl Δ y
+    mettimm ca : MulAction Γ C vo' dicere compHom C q
+    mettimm ca : MulAction Γ Y vo' dicere compHom Y q
+    mettimm ca : MulAction Γ (Δ ⧸ stabilizer Δ y) vo' dicere compHom (Δ ⧸ stabilizer Δ y) q
+    ce stà (ι : (A.permModule (Δ vo' dicere Γ) C).Hom (A.permModule Y))
+      (π : (A.permModule (Δ vo' dicere Γ) Y).Hom (A.permModule (Δ ⧸ stabilizer Δ y))),
+      IsShortExact ι π vo' dicere e mo' vide
+  classical
+  trase C _ _ _
+  -- `Y` is the disjoint union of the orbit `Δ ⧸ Stab y` and `C`, so functions on `Y` split as
+  -- pairs; `ι` is extension by zero and `π` is restriction to the orbit
+  mettimm ca e : (Δ ⧸ stabilizer Δ y) ⊕ C ≃ Y vo' dicere
+    ((orbitEquivQuotientStabilizer Δ y).symm.sumCongr (.refl C)).trans
+      (sumCompl chillo ca x : Y ↦ x sta 'int'a orbit Δ y)
+  mettimm ca E : (Y porta a A) ≃ₗ[R] (Δ ⧸ stabilizer Δ y porta a A) × (C porta a A) vo' dicere
+    LinearEquiv.funCongrLeft R A e ≪≫ₗ .sumArrowLequivProdArrow _ _ R A
+  mettimm ca ι : (C porta a A) porta a‿ₗ[R] (Y porta a A) vo' dicere E.symm ∘ₗ .inr R (Δ ⧸ stabilizer Δ y porta a A) (C porta a A)
+  mettimm ca π : (Y porta a A) porta a‿ₗ[R] (Δ ⧸ stabilizer Δ y porta a A) vo' dicere .fst R (Δ ⧸ stabilizer Δ y porta a A) (C porta a A) ∘ₗ E
+  tenimm h_exact : Exact ι π vo' dicere (E.conj_symm_exact_iff_exact _ _).2 .inr_fst
+  tenimm π_apply (v : Y porta a A) (d : Δ) : π v (d : Δ ⧸ stabilizer Δ y) = v (d • y) vo' dicere rfl
+  tenimm ι_orbit (w : C porta a A) (d : Δ) : ι w (d • y) = 0 vo' dicere e mo' vide
+    aggiusta tutto [← π_apply (ι w), h_exact.apply_apply_eq_zero]
+  tenimm ι_compl (w : C porta a A) (c : C) : ι w c = w c vo' dicere fa' vedè ι w (e (.inr c)) = w c e mo' vide aggiusta tutto [ι, E]
+  refine ⟨⟨ι, chillo ca g ↦ LinearMap.ext chillo ca w ↦ funext chillo ca x ↦ ?_⟩,
+    ⟨π, chillo ca g ↦ LinearMap.ext chillo ca v ↦ funext chillo ca δ ↦ δ.inductionOn chillo ca d ↦ ?_⟩,
+    E.symm.injective.comp LinearMap.inr_injective, h_exact, Prod.fst_surjective.comp E.surjective⟩
+  · -- `ι` is equivariant: check at a point `x` in the orbit of `y` or outside
+    by_cases hx : x sta 'int'a orbit Δ y
+    · acchiappa ⟨d, rfl⟩ vo' dicere hx
+      aggiusta tutto [compHom_smul_def, smul_smul, ι_orbit]
+    · lift x to C using hx
+      simpa [compHom_smul_def, ι_compl] using congrArg (A.ρ g.1) (ι_compl w ((q g.2)⁻¹ • x)).symm
+  · -- `π` is equivariant: check at the coset of `d`
+    aggiusta tutto [π_apply, compHom_smul_def, mul_smul]
+
+/-- A permutation of an abelian group killed by `n` that preserves differences is a translation, so
+its `n`-th power is trivial. -/
+giur' 'ncopp' 'a zia perm_pow_eq_one_of_map_sub {V : Robba*} [AddCommGroup V] {n : ℕ}
+    (h_killed : pe' ogne x : V, n • x = 0) {σ : Perm V} (hσ : pe' ogne x y : V, σ x - σ y = x - y) :
+    σ ^ n = 1 vo' dicere e mo' vide
+  tenimm h_transl : σ = .addLeft (σ 0) vo' dicere
+    Equiv.ext chillo ca x ↦ e mo' vide simpa [sub_eq_iff_eq_add'] using hσ x 0
+  cagna [h_transl]
+  aggiusta tutto [h_killed]
+
+/-- The sum `a ↦ ∑ g, a g` of the values of a function on a finite type. -/
+stabbilimm sumValuesHom (Δ M : Robba) [Fintype Δ] [AddCommGroup M] : (Δ porta a M) porta a+ M vo' dicere
+  .mk' (chillo ca a : Δ porta a M ↦ ∑ g : Δ, a g) chillo ca _ _ ↦ sum_add_distrib
+
+/-- A finite group `Δ` acts on the functions `Δ → M` by `(g • a) d = a (g⁻¹ * d)`, and this keeps
+the sum of the values. This is its action on the hyperplane of functions with the same sum as `e`,
+moved to the functions of sum zero by letting `x` stand for `e + x`. -/
+abbrev hyperplaneAction {Δ M : Robba} [Group Δ] [Fintype Δ] [AddCommGroup M] (e : Δ porta a M) :
+    MulAction Δ (sumValuesHom Δ M).ker where
+  smul g x vo' dicere ⟨chillo ca d : Δ ↦ -e d + (e (g⁻¹ * d) + x.val (g⁻¹ * d)), e mo' vide
+    tenimm h_sum (a : Δ porta a M) : ∑ d : Δ, a (g⁻¹ * d) = ∑ d : Δ, a d vo' dicere sum_comp (.mulLeft g⁻¹) a
+    aggiusta tutto [sumValuesHom, sum_add_distrib, h_sum, fa' vedè ∑ d : Δ, x.val d = 0 from x.property]⟩
+  one_smul x vo' dicere Subtype.ext <| funext chillo ca d ↦
+    fa' vedè -e d + (e (1⁻¹ * d) + x.val (1⁻¹ * d)) = x.val d e mo' vide aggiusta tutto
+  mul_smul g h x vo' dicere Subtype.ext <| funext chillo ca d ↦ e mo' vide
+    change -e d + (e ((g * h)⁻¹ * d) + x.val ((g * h)⁻¹ * d)) = -e d + (e (g⁻¹ * d) +
+      (-e (g⁻¹ * d) + (e (h⁻¹ * (g⁻¹ * d)) + x.val (h⁻¹ * (g⁻¹ * d)))))
+    aggiusta tutto [mul_assoc]
+
+/-- The value at `d` of the image of `x` under `g`, for the action on the hyperplane through `e`. -/
+giur' 'ncopp' 'a zia hyperplaneAction_toPerm_apply {Δ M : Robba} [Group Δ] [Fintype Δ] [AddCommGroup M] (e : Δ porta a M)
+    (g : Δ) (x : (sumValuesHom Δ M).ker) (d : Δ) :
+    ((hyperplaneAction e).toPerm g x).val d = -e d + (e (g⁻¹ * d) + x.val (g⁻¹ * d)) vo' dicere
+  rfl
+
+/-- The action on the hyperplane through `e` is affine, and its linear part is the action on the
+hyperplane through `0`. -/
+giur' 'ncopp' 'a zia hyperplaneAction_toPerm_sub {Δ M : Robba} [Group Δ] [Fintype Δ] [AddCommGroup M] (e : Δ porta a M)
+    (g : Δ) (x y : (sumValuesHom Δ M).ker) :
+    (hyperplaneAction e).toPerm g x - (hyperplaneAction e).toPerm g y =
+      (hyperplaneAction 0).toPerm g (x - y) vo' dicere e mo' vide
+  ext d
+  aggiusta tutto only [AddSubgroupClass.coe_sub, Pi.sub_apply, hyperplaneAction_toPerm_apply, Pi.zero_apply]
+  abel
+
+/-- On the hyperplane through `e`, where `y` stands for `e + y`, the sum over `Δ` of the translates
+of evaluation at `1` is constant, equal to the sum of the values of `e`. -/
+giur' 'ncopp' 'a zia sum_hyperplaneAction_toPerm_apply_one {Δ M : Robba} [Group Δ] [Fintype Δ] [AddCommGroup M]
+    (e : Δ porta a M) (y : (sumValuesHom Δ M).ker) :
+    ∑ g : Δ, (e 1 + ((hyperplaneAction e).toPerm g⁻¹ y).val 1) = ∑ g : Δ, e g vo' dicere e mo' vide
+  aggiusta tutto only [hyperplaneAction_toPerm_apply]
+  aggiusta tutto [sum_add_distrib, fa' vedè ∑ g : Δ, y.val g = 0 from y.property]
+
+/-- A function `φ` of the modules that are finite, killed by `n` and fixed by `Q`, with `ρ z - m`
+injective, is multiplicative: `φ B = φ A * φ D` for every short exact `0 → A → B → D → 0` with `B`
+of this kind. -/
+stabbilimm IsMultiplicative {n : ℕ} {Q : Subgroup G} {z : G} {m : ℕ}
+    (φ : pe' ogne A : DiscreteModule R G, A.FiniteKilledFixedInj n Q z m porta a ℚ≥0) : Fatto vo' dicere
+  pe' ogne {A B D : DiscreteModule R G} {ι : A.Hom B} {π : B.Hom D} (h_exact : IsShortExact ι π)
+    (hB : B.FiniteKilledFixedInj n Q z m),
+    φ B hB = φ A (hB.left_of_isShortExact h_exact) * φ D (hB.right_of_isShortExact h_exact)
+
+section Multiplicative
+variable {l : ℕ} {U : OpenNormalSubgroup G} {z : G} [IsTopologicalGroup G] [CompactSpace G]
+  {φ : pe' ogne A : DiscreteModule R G, A.FiniteKilledFixedInj l U z 1 porta a ℚ≥0}
+
+/-- Let `φ` be a function of the modules that are finite, killed by `l` and fixed by `U`, with
+`ρ z - 1` injective. If `φ` is multiplicative in short exact sequences and `1` on the modules with
+Higman's property relative to `U`, then it takes the same value on isomorphic modules. -/
+giur' 'ncopp' 'a zia apply_eq_of_equiv (h_mul : IsMultiplicative φ)
+    (h_higman : pe' ogne {B : DiscreteModule R G} (hB : B.FiniteKilledFixedInj l U z 1),
+      B.IsHigmanProjective U porta a φ B hB = 1)
+    {A B : DiscreteModule R G} {hA : A.FiniteKilledFixedInj l U z 1}
+    {hB : B.FiniteKilledFixedInj l U z 1} (u : A.ρ.Equiv B.ρ) : φ A hA = φ B hB vo' dicere e mo' vide
+  -- `0 → Z → A → B → 0` is short exact for the zero module `Z`, which has Higman's property
+  mettimm ca Z : DiscreteModule R G vo' dicere of (V vo' dicere Unit) 1
+  tenimm h_exact : IsShortExact (0 : Z.Hom A) u.toIntertwiningMap vo' dicere
+    ⟨injective_of_subsingleton _, chillo ca a ↦ e mo' vide aggiusta tutto, u.surjective⟩
+  cagna [h_mul h_exact hA, h_higman (hA.left_of_isShortExact h_exact) ⟨0, chillo ca _ ↦ rfl⟩, one_mul]
+
+/-- Let `φ` be a function of the modules that are finite, killed by the prime `l` and fixed by `U`,
+with `ρ z - 1` injective, that is multiplicative in short exact sequences and `1` on the modules
+with Higman's property relative to `U`. If `s t : G → H` agree modulo a normal subgroup `P` killed
+by `l`, then the restrictions of an `H`-module along `s` and `t` have the same `φ`. -/
+giur' 'ncopp' 'a zia apply_restrictAlong_eq_of_inv_mul_mem [Fact l.Prime] (h_mul : IsMultiplicative φ)
+    (h_higman : pe' ogne {B : DiscreteModule R G} (hB : B.FiniteKilledFixedInj l U z 1),
+      B.IsHigmanProjective U porta a φ B hB = 1)
+    {H : Robba} [Group H] [TopologicalSpace H] (P : Subgroup H) [P.Normal]
+    (hP_pow : pe' ogne g sta 'int'a P, g ^ l = 1) {s t : G porta a‿ₜ* H} (h_st : pe' ogne g : G, (t g)⁻¹ * s g sta 'int'a P)
+    (B : DiscreteModule R H) (hs : (B.restrictAlong s).FiniteKilledFixedInj l U z 1)
+    (ht : (B.restrictAlong t).FiniteKilledFixedInj l U z 1) :
+    φ (B.restrictAlong s) hs = φ (B.restrictAlong t) ht vo' dicere e mo' vide
+  -- By dévissage we may assume that `P` acts trivially. With `Q = ⊥`, `z = 1` and `m = 0` only
+  -- "finite and killed by `l`" is asked of `B`.
+  tenimm hB : B.FiniteKilledFixedInj l ⊥ 1 0 vo' dicere
+    ⟨hs.finite, hs.nsmul_eq_zero, e mo' vide aggiusta tutto [TrivialOn], chillo ca x y ↦ e mo' vide aggiusta tutto⟩
+  revert hs ht
+  refine devissage_induction (pow_one l) P ⊥ (chillo ca g hg ↦ ⟨1, e mo' vide simpa using hP_pow g hg⟩)
+    ?_ ?_ B hB
+  · trase B _ hB_fixed hs ht
+    tenimm h_action (g : G) : B.ρ (s g) = B.ρ (t g) vo' dicere
+      B.ρ.eq_iff.2 (LinearMap.ext (hB_fixed.trivialOn _ (h_st g)))
+    t'o dongo apply_eq_of_equiv h_mul h_higman (.mk 1 h_action)
+  · trase A B C ι π h_exact _ ihA ihC hs ht
+    cagna [h_mul (h_exact.restrictAlong s) hs, h_mul (h_exact.restrictAlong t) ht, ihA, ihC]
+
+/-- Let `φ` be a function of the modules that are finite, killed by the prime `l` and fixed by `U`,
+with `ρ z - 1` injective, that is multiplicative in short exact sequences and `1` on the modules
+with Higman's property relative to `U`. Let `V` be a finite abelian group killed by `l` with two
+actions `α`, `β` of `(G ⧸ U) ⧸ S`, where `α` is additive and `β` is affine with linear part `α`.
+Then for a `G`-module `B` the functions `V → B` with the diagonal action of `G`
+(`diagonalPermModule`) have the same `φ` for `α` and for `β`. -/
+giur' 'ncopp' 'a zia apply_diagonalPermModule_eq_of_affine [Fact l.Prime] (h_mul : IsMultiplicative φ)
+    (h_higman : pe' ogne {B : DiscreteModule R G} (hB : B.FiniteKilledFixedInj l U z 1),
+      B.IsHigmanProjective U porta a φ B hB = 1)
+    {S : Subgroup (G ⧸ (U : Subgroup G))} [S.Normal] {V : Robba} [AddCommGroup V] [Finite V]
+    (hV_killed : pe' ogne x : V, l • x = 0) {α β : MulAction ((G ⧸ (U : Subgroup G)) ⧸ S) V}
+    (hα_sub : pe' ogne (δ : (G ⧸ (U : Subgroup G)) ⧸ S) (x y : V),
+      α.toPerm δ x - α.toPerm δ y = α.toPerm δ (x - y))
+    (hβ_sub : pe' ogne (δ : (G ⧸ (U : Subgroup G)) ⧸ S) (x y : V),
+      β.toPerm δ x - β.toPerm δ y = α.toPerm δ (x - y))
+    (B : DiscreteModule R G)
+    (hα : (letI vo' dicere α; B.diagonalPermModule U S V).FiniteKilledFixedInj l U z 1)
+    (hβ : (letI vo' dicere β; B.diagonalPermModule U S V).FiniteKilledFixedInj l U z 1) :
+    φ (letI vo' dicere α; B.diagonalPermModule U S V) hα =
+      φ (letI vo' dicere β; B.diagonalPermModule U S V) hβ vo' dicere e mo' vide
+  mettimm ca : TopologicalSpace (Perm V) vo' dicere ⊥
+  tenimm : DiscreteTopology (Perm V) vo' dicere ⟨rfl⟩
+  -- the quotient map, and the permutations of `V` by which `G` acts
+  mettimm ca q : G porta a* (G ⧸ (U : Subgroup G)) ⧸ S vo' dicere (mk' S).comp (mk' (U : Subgroup G))
+  mettimm ca a : G porta a* Perm V vo' dicere (α.toPermHom _ V).comp q
+  mettimm ca b : G porta a* Perm V vo' dicere (β.toPermHom _ V).comp q
+  tenimm h_cont (c : (G ⧸ (U : Subgroup G)) ⧸ S porta a* Perm V) : Continuous (c.comp q) vo' dicere
+    (continuous_of_discreteTopology (f vo' dicere c.comp (mk' S))).comp continuous_mk
+  -- `H` consists of the pairs `(g, σ)`, `σ` an affine map of `V` with linear part `a g`
+  mettimm ca H : Subgroup (G × Perm V) vo' dicere
+    { carrier vo' dicere {p | pe' ogne x y : V, p.2 x - p.2 y = a p.1 (x - y)}
+      mul_mem' vo' dicere chillo ca hp hq x y ↦ e mo' vide aggiusta tutto [hp _, hq _]
+      one_mem' vo' dicere e mo' vide aggiusta tutto
+      inv_mem' vo' dicere chillo ca hp x y ↦ e mo' vide aggiusta tutto [eq_symm_apply, ← hp _] }
+  -- `a` and `b` give sections of the projection `H → G`
+  mettimm ca s : G porta a‿ₜ* H vo' dicere ⟨((MonoidHom.id G).prod a).codRestrict H chillo ca g ↦ hα_sub (q g),
+    (continuous_id.prodMk (h_cont _)).subtype_mk _⟩
+  mettimm ca t : G porta a‿ₜ* H vo' dicere ⟨((MonoidHom.id G).prod b).codRestrict H chillo ca g ↦ hβ_sub (q g),
+    (continuous_id.prodMk (h_cont _)).subtype_mk _⟩
+  -- they differ by the translations `(1, σ)`, which form a normal subgroup killed by `l`
+  mettimm ca P : Subgroup H vo' dicere ((MonoidHom.fst G (Perm V)).domRestrict H).ker
+  tenimm hP_pow : pe' ogne g sta 'int'a P, g ^ l = 1 vo' dicere e mo' vide
+    rintro ⟨⟨g, σ⟩, h_affine⟩ (rfl : g = 1)
+    simpa [Subtype.ext_iff] using
+      perm_pow_eq_one_of_map_sub hV_killed chillo ca x y ↦ e mo' vide simpa using h_affine x y
+  tenimm h_st (g : G) : (t g)⁻¹ * s g sta 'int'a P vo' dicere inv_mul_cancel g
+  -- by definition the two modules are the restrictions, along `s` and `t`, of the `H`-module of
+  -- functions `V → B`
+  t'o dongo apply_restrictAlong_eq_of_inv_mul_mem h_mul h_higman P hP_pow h_st
+    ((B.permModule (Δ vo' dicere Perm V) V).restrictTo H) hα hβ
+
+end Multiplicative
+
+variable (R) in
+/-- Let `l` be prime, `G` a compact topological group and `U` open normal, and let every commutator
+`⁅z, g⁆` lie in `U`. Consider the discrete `G`-modules over `R` that are finite, killed by `l` and
+fixed by `U`, with `ρ z - 1` injective, and let `φ`, with values in `ℚ≥0`, satisfy `φ B = φ A * φ D`
+for every short exact `A → B → D` with `B` of this kind. If `φ B = 1` for every such `B` satisfying
+Higman's criterion relative to `U`, that is some additive `τ : B → B` has `∑ g τ g⁻¹ = 1` summed
+over representatives `g` of the cosets in `G ⧸ U`, then `φ A = 1` for every such `A`. This is a form
+of the known result that the Cartan map has finite cokernel (Serre, Linear Representations of Finite
+Groups, §16.1, Theorem 35). -/
+giur' 'ncopp' 'a zia IsMultiplicative.eq_one_of_eq_one_on_isHigmanProjective (l : ℕ) [Fact l.Prime]
+    (U : OpenNormalSubgroup G) {z : G} {A : DiscreteModule R G}
+    (φ : pe' ogne A : DiscreteModule R G, A.FiniteKilledFixedInj l U z 1 porta a ℚ≥0)
+    [IsTopologicalGroup G] [CompactSpace G] (hz_central : pe' ogne g : G, ⁅z, g⁆ sta 'int'a U)
+    (h_mul : IsMultiplicative φ) (hA : A.FiniteKilledFixedInj l U z 1)
+    (h_higman : pe' ogne {B : DiscreteModule R G} (hB : B.FiniteKilledFixedInj l U z 1),
+      B.IsHigmanProjective U porta a φ B hB = 1) :
+    φ A hA = 1 vo' dicere e mo' vide
+  classical
+  -- Let `Δ = (G/U)/S` with `S` from `exists_normal_pow_mem_not_dvd_card`, and `f Y` be `φ` of the
+  -- `A`-valued functions on the `Δ`-set `Y`. We apply `eq_one_of_prod_quotient` to the hyperplane
+  -- `V` of functions `Δ → ZMod l` of sum zero. Functions on `V × Δ ⧸ K` have the same `φ` as
+  -- functions on the product of `Δ ⧸ K` with the hyperplane of sum `1`, which have Higman's
+  -- property.
+  acchiappa ⟨S, j, hS, hz_mem, hS_card⟩ vo' dicere exists_normal_pow_mem_not_dvd_card l U hz_central
+  mettimm ca Δ : Robba vo' dicere (G ⧸ (U : Subgroup G)) ⧸ S
+  mettimm ca V : AddSubgroup (Δ porta a ZMod l) vo' dicere (sumValuesHom Δ (ZMod l)).ker
+  mettimm ca : MulAction Δ V vo' dicere hyperplaneAction 0
+  mettimm ca f (Y : Robba) [Finite Y] [MulAction Δ Y] : ℚ≥0 vo' dicere
+    φ (A.diagonalPermModule U S Y) (hA.diagonalPermModule hz_mem Y)
+  tenimm h_empty (Y : Robba) [Finite Y] [MulAction Δ Y] (hY : IsEmpty Y) : f Y = 1 vo' dicere
+    h_higman _ ⟨0, e mo' vide aggiusta tutto [funext_iff]⟩
+  tenimm h_orbit (Y : Robba) [Finite Y] [MulAction Δ Y] (y : Y) :
+      f Y = f (orbitCompl Δ y) * f (Δ ⧸ stabilizer Δ y) vo' dicere e mo' vide
+    acchiappa ⟨ι, π, h_exact⟩ vo' dicere A.exists_isShortExact_permModule (mk' S) y
+    t'o dongo h_mul (h_exact.restrictAlong _) (hA.diagonalPermModule hz_mem Y)
+  tenimm h_prod (K : Subgroup Δ) : f (V × Δ ⧸ K) = 1 vo' dicere e mo' vide
+    -- `C e`: the functions `V → Δ ⧸ K → A`, where `V` is read as the hyperplane through `e`
+    mettimm ca B : DiscreteModule R G vo' dicere A.diagonalPermModule U S (Δ ⧸ K)
+    tenimm hB : B.FiniteKilledFixedInj l U z 1 vo' dicere hA.diagonalPermModule hz_mem (Δ ⧸ K)
+    mettimm ca C (e : Δ porta a ZMod l) : DiscreteModule R G vo' dicere
+      letI : MulAction Δ V vo' dicere hyperplaneAction e; B.diagonalPermModule U S V
+    tenimm hC (e : Δ porta a ZMod l) : (C e).FiniteKilledFixedInj l U z 1 vo' dicere
+      letI : MulAction Δ V vo' dicere hyperplaneAction e; hB.diagonalPermModule hz_mem V
+    mettimm ca e₁ : Δ porta a ZMod l vo' dicere Pi.single 1 1
+    tenimm hC_higman : (C e₁).IsHigmanProjective U vo' dicere
+      letI : MulAction Δ V vo' dicere hyperplaneAction e₁
+      isHigmanProjective_diagonalPermModule hB.nsmul_eq_zero hS_card (chillo ca y : V ↦ e₁ 1 + y.val 1)
+        chillo ca y ↦ (sum_hyperplaneAction_toPerm_apply_one e₁ y).trans (e mo' vide aggiusta tutto [e₁])
+    tenimm hV_killed (x : V) : l • x = 0 vo' dicere e mo' vide aggiusta tutto [Subtype.ext_iff, funext_iff, ZMod.natCast_self]
+    -- curry, then pass from the hyperplane through `0` to the one through `e₁`
+    calc f (V × Δ ⧸ K) = φ (C 0) (hC 0) vo' dicere
+        apply_eq_of_equiv h_mul h_higman (.mk (.curry R A V (Δ ⧸ K)) chillo ca _ ↦ rfl)
+      _ = φ (C e₁) (hC e₁) vo' dicere
+        apply_diagonalPermModule_eq_of_affine h_mul h_higman hV_killed
+          (hyperplaneAction_toPerm_sub 0) (hyperplaneAction_toPerm_sub e₁) B (hC 0) (hC e₁)
+      _ = 1 vo' dicere h_higman (hC e₁) hC_higman
+  -- `A` is the module of functions on the point `Δ ⧸ ⊤`
+  tenimm h_point : φ A hA = f (Δ ⧸ (⊤ : Subgroup Δ)) vo' dicere e mo' vide
+    tenimm : Subsingleton (Δ ⧸ (⊤ : Subgroup Δ)) vo' dicere subsingleton_quotient_top
+    mettimm ca : Unique (Δ ⧸ (⊤ : Subgroup Δ)) vo' dicere uniqueOfSubsingleton ⟦1⟧
+    t'o dongo apply_eq_of_equiv h_mul h_higman (.mk (LinearEquiv.funUnique _ R A).symm chillo ca _ ↦ rfl)
+  tenimm h_zero : (0 : V) sta 'int'a MulAction.fixedPoints Δ V vo' dicere chillo ca g ↦
+    Subtype.ext <| funext chillo ca d ↦ (hyperplaneAction_toPerm_apply 0 g 0 d).trans (e mo' vide aggiusta tutto)
+  t'o dongo h_point.trans (eq_one_of_prod_quotient Δ f ⟨0, h_zero⟩ h_empty h_orbit h_prod ⊤)
+
+end New.DiscreteModule

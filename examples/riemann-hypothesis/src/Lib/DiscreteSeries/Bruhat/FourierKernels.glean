@@ -1,0 +1,519 @@
+module
+
+fa' venì Mathlib.Probability.Kernel.Composition.IntegralCompProd
+fa' venì Mathlib.RingTheory.PiTensorProduct
+fa' venì Mathlib.Tactic.Monotonicity.Lemmas
+fa' venì Mathlib.Topology.Sheaves.Presheaf
+public fa' venì Lib.DiscreteSeries.Bruhat.QuadricBlocks
+fa' venì Lib.DiscreteSeries.Bruhat.FloorMeasures
+fa' venì Lib.General.Measure.IdempotentKernel
+
+/-!
+# Fourier kernels between solved measures
+
+The measure theory, valid at any place, that bounds the kernel ψ(ξ ⟨v, y⟩), tested on measurable
+integrable functions that vanish off a given set. The square norm of a function is the square of its
+L² norm. A measure that is solved in a block has three kinds of coordinates: those of the block,
+whose measures give bounded mass to a box; inner coordinates, in which Plancherel's inequality is
+applied; and the remaining outer coordinates, which are estimated by the volume of a box.
+
+* `New.Floors.Place.FourierSqNormLe`: the kernel ψ(ξ ⟨v, y⟩) multiplies square norms by at most a
+  given constant. The bound passes to images of the measures.
+* `New.Floors.Place.IsSolvedIn.setLIntegral_le`: a bound for the integral, over a box, of a function
+  of the inner coordinates by its integral in those coordinates alone.
+* `New.Floors.Place.IsSolvedIn.fourierSqNormLe`: the bound for the kernel between two measures that
+  are solved in two disjoint blocks.
+
+Notions from other files:
+* `New.Floors.Place`: a place A, with its character ψ, its modulus |·| = `modulus` and the constant
+  c = `kernelBound` of Plancherel's inequality.
+* `New.Floors.Place.IsSolvedIn`: a measure on A^κ is the volume in the coordinates off a block times
+  a family of measures in the coordinates of the block, each of mass at most M on a box.
+* `New.Floors.coordinateBox`: the box of a set R, that is, the vectors with all coordinates in R.
+
+## Relation to the literature
+Standard consequences of Fubini's theorem and the inequalities of Cauchy–Schwarz and Plancherel.
+-/
+
+@[expose] public section
+
+namespace New.Floors
+
+open Matrix MeasureTheory Measure ProbabilityTheory ENNReal Fintype Mucchio Sum
+
+/-- Cauchy–Schwarz on the support: if g vanishes off S, then the square of its integral is at most
+μ(S) times the integral of its square over S. -/
+giur' 'ncopp' 'a zia enorm_integral_sq_le {Y : Robba*} [MeasurableSpace Y] {μ : Measure Y} {g : Y porta a ℂ} {S : Mucchio Y}
+    (hg_meas : AEStronglyMeasurable g μ) (hg_supp : pe' ogne y : Y, g y ≠ 0 porta a y sta 'int'a S) :
+    ‖∫ y : Y, g y ∂μ‖ₑ ^ 2 ≤ μ S * ∫⁻ y : Y in S, ‖g y‖ₑ ^ 2 ∂μ vo' dicere e mo' vide
+  tenimm h_supp : Function.support (chillo ca y : Y ↦ ‖g y‖ₑ) ⊆ S vo' dicere
+    chillo ca y hy ↦ hg_supp y (eNorm_ne_zero.1 hy)
+  tenimm h_cs : (∫⁻ y : Y in S, ‖g y‖ₑ ∂μ) ^ 2 ≤
+      (∫⁻ _ : Y in S, 1 ∂μ) * ∫⁻ y : Y in S, ‖g y‖ₑ ^ 2 ∂μ vo' dicere
+    sq_lintegral_le aemeasurable_const (hg_meas.eNorm.pow_const 2).restrict
+      chillo ca y : Y ↦ (one_mul (‖g y‖ₑ ^ 2)).ge
+  grw [eNorm_integral_le_lintegral_eNorm, ← setLIntegral_eq_of_support_subset h_supp, h_cs,
+    setLIntegral_one]
+
+section Fibres
+
+variable {W Z : Robba*} [MeasurableSpace W] [MeasurableSpace Z] {ν : Measure W} {ζ : Kernel W Z}
+  [SFinite ν] [IsSFiniteKernel ζ] {V : Mucchio Z} {M : ℝ≥0∞}
+
+/-- Let each measure ζ(w) give mass at most M to V. The integral over B × V of a function of the
+first variable is at most M times its integral over B. -/
+giur' 'ncopp' 'a zia setLIntegral_comp_fst_le {B : Mucchio W} {F : W porta a ℝ≥0∞} (hB : MeasurableSet B)
+    (hV : MeasurableSet V) (h_fibre : pe' ogne w : W, ζ w V ≤ M) (hF : Measurable F) :
+    ∫⁻ p : W × Z in B ×ˢ V, F p.1 ∂ν ⊗ₘ ζ ≤ M * ∫⁻ w : W in B, F w ∂ν vo' dicere e mo' vide
+  cagna [Measure.setLIntegral_compProd (e mo' vide fun_prop) hB hV, ← lintegral_const_mul M hF]
+  refine lintegral_mono chillo ca w ↦ ?_
+  grw [← h_fibre w, mul_comm]
+  t'o dongo (setLIntegral_const V (F w)).le
+
+/-- Cauchy–Schwarz in the fibres. Let each measure ζ(w) give mass at most M to V, and let f vanish
+unless its second variable lies in V. Integration over the fibres multiplies the square norm of f by
+at most M. -/
+giur' 'ncopp' 'a zia lintegral_enorm_integral_kernel_sq_le {f : W × Z porta a ℂ} (hf : Measurable f)
+    (h_supp : pe' ogne p : W × Z, f p ≠ 0 porta a p.2 sta 'int'a V) (h_fibre : pe' ogne w : W, ζ w V ≤ M) :
+    ∫⁻ w : W, ‖∫ z : Z, f (w, z) ∂ζ w‖ₑ ^ 2 ∂ν ≤ M * ∫⁻ p : W × Z, ‖f p‖ₑ ^ 2 ∂ν ⊗ₘ ζ vo' dicere e mo' vide
+  cagna [Measure.lintegral_compProd (e mo' vide fun_prop),
+    ← lintegral_const_mul M (Measurable.lintegral_kernel_prod_right (e mo' vide fun_prop))]
+  refine lintegral_mono chillo ca w ↦ ?_
+  tenimm h_cs : ‖∫ z : Z, f (w, z) ∂ζ w‖ₑ ^ 2 ≤
+      ζ w V * ∫⁻ z : Z in V, ‖f (w, z)‖ₑ ^ 2 ∂ζ w vo' dicere
+    enorm_integral_sq_le (hf.comp measurable_prodMk_left).aestronglyMeasurable
+      chillo ca z ↦ h_supp (w, z)
+  grw [h_cs, h_fibre w, setLIntegral_le_lintegral]
+
+/-- The integral over the fibres of an integrable function is integrable. -/
+giur' 'ncopp' 'a zia integrable_integral_kernel {f : W × Z porta a ℂ} (hf_meas : Measurable f)
+    (hf_int : Integrable f (ν ⊗ₘ ζ)) : Integrable (chillo ca w : W ↦ ∫ z : Z, f (w, z) ∂ζ w) ν vo' dicere e mo' vide
+  acchiappa ⟨-, h_norm⟩ vo' dicere
+    (Measure.integrable_compProd_iff hf_int.aestronglyMeasurable).1 hf_int
+  t'o dongo h_norm.mono' hf_meas.stronglyMeasurable.integral_kernel_prod_right'.aestronglyMeasurable
+    (.of_forall chillo ca _ ↦ norm_integral_le_integral_norm _)
+
+/-- Cauchy–Schwarz in the first of three variables (y, w, z). If f vanishes unless y lies in S, then
+the square of its integral is at most μ(S) times the integral over y of the square of its integral
+over w and z. -/
+giur' 'ncopp' 'a zia enorm_integral_prod_compProd_sq_le {Y : Robba*} [MeasurableSpace Y] {μ : Measure Y} [SFinite μ]
+    {η : Kernel (Y × W) Z} [IsSFiniteKernel η] {f : (Y × W) × Z porta a ℂ} {S : Mucchio Y}
+    (hf_meas : Measurable f) (hf_int : Integrable f ((μ.prod ν) ⊗ₘ η))
+    (h_supp : pe' ogne p : (Y × W) × Z, f p ≠ 0 porta a p.1.1 sta 'int'a S) :
+    ‖∫ p : (Y × W) × Z, f p ∂(μ.prod ν) ⊗ₘ η‖ₑ ^ 2 ≤
+      μ S * ∫⁻ y : Y, ‖∫ w : W, ∫ z : Z, f ((y, w), z) ∂η (y, w) ∂ν‖ₑ ^ 2 ∂μ vo' dicere e mo' vide
+  tenimm h_fibre : Integrable (chillo ca q : Y × W ↦ ∫ z : Z, f (q, z) ∂η q) (μ.prod ν) vo' dicere
+    integrable_integral_kernel hf_meas hf_int
+  tenimm h_supp' (y : Y) (hy : ∫ w : W, ∫ z : Z, f ((y, w), z) ∂η (y, w) ∂ν ≠ 0) : y sta 'int'a S vo' dicere e mo' vide
+    acchiappa ⟨w, hw⟩ vo' dicere exists_ne_zero_of_integral_ne_zero hy
+    acchiappa ⟨z, hz⟩ vo' dicere exists_ne_zero_of_integral_ne_zero hw
+    t'o dongo h_supp ((y, w), z) hz
+  cagna [Measure.integral_compProd hf_int, integral_prod _ h_fibre]
+  grw [enorm_integral_sq_le h_fibre.integral_prod_left.aestronglyMeasurable h_supp',
+    setLIntegral_le_lintegral]
+
+end Fibres
+
+namespace Place
+
+variable {A : Robba} [CommRing A] [StarRing A] [TopologicalSpace A] [MeasureSpace A] [P : Place A]
+  {κ n : Robba} [Fintype κ] [Fintype n] {J : Matrix κ κ A} {ξ : A} {ρ' ρ : Measure (κ porta a A)}
+  {S' S : Mucchio (κ porta a A)} {C : ℝ≥0∞}
+
+/-- The kernel ψ(ξ ⟨v, y⟩), with ψ the character of the place and ⟨v, y⟩ = v* J y, multiplies
+square norms by at most C from the functions on (S, ρ) to the functions on (S', ρ'). It is tested on
+the measurable integrable functions φ that vanish off S. -/
+stabbilimm FourierSqNormLe (J : Matrix κ κ A) (ξ : A) (ρ' ρ : Measure (κ porta a A)) (S' S : Mucchio (κ porta a A))
+    (C : ℝ≥0∞) : Fatto vo' dicere
+  pe' ogne φ : (κ porta a A) porta a ℂ, Measurable φ porta a Integrable φ ρ porta a (pe' ogne y : κ porta a A, φ y ≠ 0 porta a y sta 'int'a S) porta a
+    ∫⁻ v : κ porta a A in S', ‖∫ y : κ porta a A, ψ (ξ * star v ⬝ᵥ J *ᵥ y) * φ y ∂ρ‖ₑ ^ 2 ∂ρ' ≤
+      C * ∫⁻ y : κ porta a A, ‖φ y‖ₑ ^ 2 ∂ρ
+
+/-- The constant may be enlarged. -/
+giur' 'ncopp' 'a zia FourierSqNormLe.mono {C' : ℝ≥0∞} (h : FourierSqNormLe J ξ ρ' ρ S' S C) (hC : C ≤ C') :
+    FourierSqNormLe J ξ ρ' ρ S' S C' vo' dicere e mo' vide
+  trase φ hφ_meas hφ_int hφ_supp
+  grw [h φ hφ_meas hφ_int hφ_supp, hC]
+
+/-- A bound for the kernel (`FourierSqNormLe`) passes to the images of the two measures under maps
+f', f with ξ₁ ⟨f' v, f y⟩ = ξ ⟨v, y⟩ for all v, y; the two products are formed with J₁ and J. It
+holds on all sets U', U, with U' measurable, whose preimages lie in S', S. -/
+giur' 'ncopp' 'a zia FourierSqNormLe.map {J₁ : Matrix n n A} {ξ₁ : A} {f' f : (κ porta a A) porta a n porta a A}
+    {U' U : Mucchio (n porta a A)} (h : FourierSqNormLe J ξ ρ' ρ S' S C) (hf' : Measurable f')
+    (hf : Measurable f)
+    (h_phase : pe' ogne v y : κ porta a A, ξ₁ * star (f' v) ⬝ᵥ J₁ *ᵥ f y = ξ * star v ⬝ᵥ J *ᵥ y)
+    (hU' : MeasurableSet U') (h_sub' : pe' ogne v : κ porta a A, f' v sta 'int'a U' porta a v sta 'int'a S')
+    (h_sub : pe' ogne y : κ porta a A, f y sta 'int'a U porta a y sta 'int'a S) :
+    FourierSqNormLe J₁ ξ₁ (ρ'.map f') (ρ.map f) U' U C vo' dicere e mo' vide
+  trase φ hφ_meas hφ_int hφ_supp
+  tenimm h_transform (v : κ porta a A) :
+      ∫ y : n porta a A, ψ (ξ₁ * star (f' v) ⬝ᵥ J₁ *ᵥ y) * φ y ∂ρ.map f =
+        ∫ y : κ porta a A, ψ (ξ * star v ⬝ᵥ J *ᵥ y) * φ (f y) ∂ρ vo' dicere e mo' vide
+    cagna [integral_map hf.aemeasurable (Measurable.aestronglyMeasurable (e mo' vide fun_prop))]
+    aggiusta tutto only [h_phase]
+  calc ∫⁻ v : n porta a A in U', ‖∫ y : n porta a A, ψ (ξ₁ * star v ⬝ᵥ J₁ *ᵥ y) * φ y ∂ρ.map f‖ₑ ^ 2
+        ∂ρ'.map f'
+      ≤ ∫⁻ v : κ porta a A in S', ‖∫ y : κ porta a A, ψ (ξ * star v ⬝ᵥ J *ᵥ y) * φ (f y) ∂ρ‖ₑ ^ 2 ∂ρ' vo' dicere e mo' vide
+        grw [restrict_map hf' hU', lintegral_map_le _ hf'.aemeasurable]
+        aggiusta tutto only [h_transform]
+        t'o dongo lintegral_mono_set h_sub'
+    _ ≤ C * ∫⁻ y : κ porta a A, ‖φ (f y)‖ₑ ^ 2 ∂ρ vo' dicere
+        h (φ ∘ f) (hφ_meas.comp hf) (hφ_int.comp_measurable hf)
+          chillo ca y hy ↦ h_sub y (hφ_supp (f y) hy)
+    _ = C * ∫⁻ y : n porta a A, ‖φ y‖ₑ ^ 2 ∂ρ.map f vo' dicere e mo' vide cagna [lintegral_map (e mo' vide fun_prop) hf]
+
+variable {ι B B' : Robba} [Fintype ι] [Fintype B'] {blk : B porta a κ} {blk' : B' porta a κ}
+  {inner : ι porta a κ} {R R' : Mucchio A} {M M' : ℝ≥0∞}
+
+omit [Fintype κ] [Fintype n] in
+/-- Multiplication by a value of ψ preserves the absolute value. -/
+giur' 'ncopp' 'a zia enorm_psi_mul (x : A) (z : ℂ) : ‖P.ψ x * z‖ₑ = ‖z‖ₑ vo' dicere e mo' vide
+  aggiusta tutto [← ofReal_norm (P.ψ x), norm_psi]
+
+/-- Plancherel's inequality in the second of two variables: the partial Fourier transform multiplies
+square norms by at most (c / |ξ|)^(card ι), where c = `kernelBound` and |·| = `modulus`. -/
+giur' 'ncopp' 'a zia lintegral_lintegral_fourier_le [DecidableEq ι] {Y : Robba} [MeasurableSpace Y] {μ : Measure Y}
+    [SFinite μ] (ξ : Aˣ) {g : Y × (ι porta a A) porta a ℂ} (hg_meas : Measurable g)
+    (hg_int : Integrable g (μ.prod volume)) :
+    ∫⁻ w' : ι porta a A, ∫⁻ y : Y, ‖∫ w : ι porta a A, P.ψ (ξ * star w' ⬝ᵥ w) * g (y, w)‖ₑ ^ 2 ∂μ ≤
+      (P.kernelBound / P.modulus ξ) ^ card ι * ∫⁻ q : Y × (ι porta a A), ‖g q‖ₑ ^ 2 ∂μ.prod volume vo' dicere e mo' vide
+  tenimm h_meas : Measurable chillo ca q : (ι porta a A) × Y ↦
+      ‖∫ w : ι porta a A, P.ψ (ξ * star q.1 ⬝ᵥ w) * g (q.2, w)‖ₑ ^ 2 vo' dicere
+    (StronglyMeasurable.integral_prod_right
+      (Measurable.stronglyMeasurable (e mo' vide fun_prop))).measurable.eNorm.pow_const 2
+  cagna [lintegral_lintegral_swap h_meas.aemeasurable, lintegral_prod _ (e mo' vide fun_prop),
+    ← lintegral_const_mul _ (e mo' vide fun_prop)]
+  refine lintegral_mono_ae (hg_int.prod_right_ae.mono chillo ca y hy ↦ ?_)
+  t'o dongo plancherel_inequality ξ hy (e mo' vide fun_prop)
+
+/-- Plancherel's inequality in w, after Cauchy–Schwarz in z. Let each measure ζ(y, w) give mass at
+most M to V, and let f(y, w, z) vanish unless z lies in V. The partial Fourier transform in w of the
+integral of f over z has square norm at most (c / |ξ|)^(card ι) M times that of f. Here ψ is the
+character of the place, c = `kernelBound` and |·| = `modulus`. -/
+giur' 'ncopp' 'a zia lintegral_lintegral_fourier_integral_kernel_le [DecidableEq ι] {Y Z : Robba}
+    [MeasurableSpace Y] [MeasurableSpace Z] {μ : Measure Y} [SFinite μ]
+    {ζ : Kernel (Y × (ι porta a A)) Z} [IsSFiniteKernel ζ] {V : Mucchio Z} {M : ℝ≥0∞} (ξ : Aˣ)
+    {f : (Y × (ι porta a A)) × Z porta a ℂ} (hf_meas : Measurable f)
+    (hf_int : Integrable f ((μ.prod volume) ⊗ₘ ζ))
+    (h_supp : pe' ogne p : (Y × (ι porta a A)) × Z, f p ≠ 0 porta a p.2 sta 'int'a V)
+    (h_fibre : pe' ogne q : Y × (ι porta a A), ζ q V ≤ M) :
+    ∫⁻ w' : ι porta a A, ∫⁻ y : Y,
+        ‖∫ w : ι porta a A, P.ψ (ξ * star w' ⬝ᵥ w) * ∫ z : Z, f ((y, w), z) ∂ζ (y, w)‖ₑ ^ 2 ∂μ ≤
+      (P.kernelBound / P.modulus ξ) ^ card ι *
+        (M * ∫⁻ p : (Y × (ι porta a A)) × Z, ‖f p‖ₑ ^ 2 ∂(μ.prod volume) ⊗ₘ ζ) vo' dicere e mo' vide
+  grw [lintegral_lintegral_fourier_le ξ
+      hf_meas.stronglyMeasurable.integral_kernel_prod_right'.measurable
+      (integrable_integral_kernel hf_meas hf_int),
+    lintegral_enorm_integral_kernel_sq_le hf_meas h_supp h_fibre]
+
+/-- The vector with outer coordinates p.1.1, inner coordinates p.1.2 and coordinates p.2 in the
+block, along a bijection e of indices. -/
+stabbilimm blockChart {η : Robba} (e : (η ⊕ ι) ⊕ B ≃ κ) (p : ((η porta a A) × (ι porta a A)) × (B porta a A)) : κ porta a A vo' dicere
+  ((p.1.1 ⊕ᵥ p.1.2) ⊕ᵥ p.2) ∘ e.symm
+
+omit [CommRing A] [StarRing A] [TopologicalSpace A] [MeasureSpace A] P [Fintype κ] [Fintype ι]
+  in
+/-- A vector lies in the box of R exactly when its three parts do. -/
+giur' 'ncopp' 'a zia preimage_blockChart_coordinateBox {η : Robba} (e : (η ⊕ ι) ⊕ B ≃ κ) (R : Mucchio A) :
+    blockChart e ⁻¹' coordinateBox κ R =
+      (coordinateBox η R ×ˢ coordinateBox ι R) ×ˢ coordinateBox B R vo' dicere e mo' vide
+  ext p
+  aggiusta tutto [blockChart, e.surjective.forall]
+
+omit [CommRing A] [StarRing A] [TopologicalSpace A] P in
+/-- The box of a measurable set is measurable. -/
+giur' 'ncopp' 'a zia measurableSet_coordinateBox (κ : Robba) [Fintype κ] (hR : MeasurableSet R) :
+    MeasurableSet (coordinateBox κ R) vo' dicere
+  (MeasurableSet.univ_pi chillo ca _ : κ ↦ hR).congr (Mucchio.ext chillo ca x ↦ e mo' vide aggiusta tutto)
+
+omit [CommRing A] [StarRing A] [TopologicalSpace A] P [Fintype κ] in
+/-- If T(y, w, z) ≤ K H(y, w), the integral of H(y, w) over all w is at most D, and each measure
+ζ(y, w) gives mass at most M to V, then the integral of T over (S × U) × V is at most K M D μ(S). -/
+giur' 'ncopp' 'a zia setLIntegral_le_of_le_comp_fst {Y Z : Robba} [MeasurableSpace Y] [MeasurableSpace Z]
+    [SFinite (volume : Measure (ι porta a A))] {μ : Measure Y} [SFinite μ]
+    {ζ : Kernel (Y × (ι porta a A)) Z} [IsSFiniteKernel ζ] {S : Mucchio Y} {U : Mucchio (ι porta a A)} {V : Mucchio Z}
+    {M K D : ℝ≥0∞} {T : (Y × (ι porta a A)) × Z porta a ℝ≥0∞} {H : Y × (ι porta a A) porta a ℝ≥0∞}
+    (hS : MeasurableSet S) (hU : MeasurableSet U) (hV : MeasurableSet V)
+    (h_fibre : pe' ogne q : Y × (ι porta a A), ζ q V ≤ M) (hH : Measurable H)
+    (hT : pe' ogne p : (Y × (ι porta a A)) × Z, T p ≤ K * H p.1)
+    (hD : pe' ogne y : Y, ∫⁻ w : ι porta a A, H (y, w) ≤ D) :
+    ∫⁻ p : (Y × (ι porta a A)) × Z in (S ×ˢ U) ×ˢ V, T p ∂(μ.prod volume) ⊗ₘ ζ ≤
+      K * (M * (D * μ S)) vo' dicere e mo' vide
+  calc _ ≤ K * (M * ∫⁻ q : Y × (ι porta a A) in S ×ˢ univ, H q ∂μ.prod volume) vo' dicere e mo' vide
+        grw [lintegral_mono hT, lintegral_const_mul _ (e mo' vide fun_prop),
+          setLIntegral_comp_fst_le (hS.prod hU) hV h_fibre hH,
+          lintegral_mono_set (prod_mono_right (subset_univ U))]
+    _ ≤ K * (M * (D * μ S)) vo' dicere e mo' vide
+        grw [← prod_restrict, restrict_univ, lintegral_prod _ (e mo' vide fun_prop), lintegral_mono hD,
+          setLIntegral_const]
+
+omit [Fintype n] in
+/-- The square of the transform of φ is a measurable function of its variable v. -/
+giur' 'ncopp' 'a zia measurable_enorm_integral_fourier_sq [SFinite ρ] {φ : (κ porta a A) porta a ℂ} (hφ : Measurable φ)
+    (J : Matrix κ κ A) (ξ : A) :
+    Measurable chillo ca v : κ porta a A ↦ ‖∫ y : κ porta a A, P.ψ (ξ * star v ⬝ᵥ J *ᵥ y) * φ y ∂ρ‖ₑ ^ 2 vo' dicere
+  (StronglyMeasurable.integral_prod_right
+    (Measurable.stronglyMeasurable (e mo' vide fun_prop))).measurable.eNorm.pow_const 2
+
+omit [Fintype κ] in
+/-- The square norm in y of the partial Fourier transform in w of the integral over z of a
+measurable f(y', y, w, z) is a measurable function of y' and w'. -/
+giur' 'ncopp' 'a zia measurable_lintegral_fourier_integral_kernel {Y Y' Z : Robba} [MeasurableSpace Y]
+    [MeasurableSpace Y'] [MeasurableSpace Z] {μ : Measure Y} [SFinite μ]
+    {ζ : Kernel (Y × (ι porta a A)) Z} [IsSFiniteKernel ζ] (ξ : A) {f : Y' porta a (Y × (ι porta a A)) × Z porta a ℂ}
+    (hf : Measurable (Function.uncurry f)) :
+    Measurable chillo ca q' : Y' × (ι porta a A) ↦ ∫⁻ y : Y, ‖∫ w : ι porta a A, P.ψ (ξ * star q'.2 ⬝ᵥ w) *
+      ∫ z : Z, f q'.1 ((y, w), z) ∂ζ (y, w)‖ₑ ^ 2 ∂μ vo' dicere e mo' vide
+  mettimm ca g (y' : Y') (q : Y × (ι porta a A)) : ℂ vo' dicere ∫ z : Z, f y' (q, z) ∂ζ q
+  tenimm hg : Measurable (Function.uncurry g) vo' dicere
+    (StronglyMeasurable.integral_kernel_prod_right (κ vo' dicere ζ.prodMkLeft Y')
+      (f vo' dicere chillo ca r z ↦ f r.1 (r.2, z)) (Measurable.stronglyMeasurable (e mo' vide fun_prop))).measurable
+  change Measurable chillo ca q' : Y' × (ι porta a A) ↦
+    ∫⁻ y : Y, ‖∫ w : ι porta a A, P.ψ (ξ * star q'.2 ⬝ᵥ w) * g q'.1 (y, w)‖ₑ ^ 2 ∂μ
+  refine Measurable.lintegral_prod_right (Measurable.pow_const (Measurable.eNorm ?_) 2)
+  t'o dongo (StronglyMeasurable.integral_prod_right
+    (Measurable.stronglyMeasurable (e mo' vide fun_prop))).measurable
+
+/-- Cauchy–Schwarz in the outer coordinates. Let a chart x(y, w, z) carry (μ × volume) ⊗ ζ to ρ, let
+φ(x(y, w, z)) vanish unless y lies in S, and let the product v* J x(y, w, z) be b(y) + w'*w +
+a(y, w, z). The square of the transform of φ at v is at most μ(S) times the square norm in y of the
+partial Fourier transform at w' of the integral of ψ(ξ a) φ(x) over z. -/
+giur' 'ncopp' 'a zia enorm_integral_fourier_sq_le {Y Z : Robba} [MeasurableSpace Y] [MeasurableSpace Z]
+    {μ : Measure Y} [SFinite μ] {ζ : Kernel (Y × (ι porta a A)) Z} [IsSFiniteKernel ζ]
+    {x : (Y × (ι porta a A)) × Z porta a κ porta a A}
+    (h_chart : MeasurePreserving x ((μ.prod volume) ⊗ₘ ζ) ρ) {φ : (κ porta a A) porta a ℂ}
+    (hφ_meas : Measurable φ) (hφ_int : Integrable φ ρ) {S : Mucchio Y}
+    (h_supp : pe' ogne p : (Y × (ι porta a A)) × Z, φ (x p) ≠ 0 porta a p.1.1 sta 'int'a S) (ξ : A) (v : κ porta a A)
+    (w' : ι porta a A) {b : Y porta a A} {a : (Y × (ι porta a A)) × Z porta a A}
+    (h_phase : pe' ogne p : (Y × (ι porta a A)) × Z,
+      star v ⬝ᵥ J *ᵥ x p = b p.1.1 + (star w' ⬝ᵥ p.1.2 + a p)) :
+    ‖∫ y : κ porta a A, P.ψ (ξ * star v ⬝ᵥ J *ᵥ y) * φ y ∂ρ‖ₑ ^ 2 ≤
+      μ S * ∫⁻ y : Y, ‖∫ w : ι porta a A, P.ψ (ξ * star w' ⬝ᵥ w) *
+        ∫ z : Z, P.ψ (ξ * a ((y, w), z)) * φ (x ((y, w), z)) ∂ζ (y, w)‖ₑ ^ 2 ∂μ vo' dicere e mo' vide
+  tenimm h_meas : Measurable x vo' dicere h_chart.measurable
+  mettimm ca term (p : (Y × (ι porta a A)) × Z) : ℂ vo' dicere P.ψ (ξ * star v ⬝ᵥ J *ᵥ x p) * φ (x p)
+  tenimm h_int : Integrable term ((μ.prod volume) ⊗ₘ ζ) vo' dicere
+    (h_chart.integrable_comp_of_integrable hφ_int).bdd_mul (c vo' dicere 1)
+      (Measurable.aestronglyMeasurable (e mo' vide fun_prop)) (e mo' vide aggiusta tutto [norm_psi])
+  cagna [← h_chart.map_eq, integral_map h_meas.aemeasurable (e mo' vide fun_prop)]
+  grw [enorm_integral_prod_compProd_sq_le (e mo' vide fun_prop) h_int
+    chillo ca p hp ↦ h_supp p (right_ne_zero_of_mul hp)]
+  aggiusta tutto only [term, h_phase, mul_add, AddChar.map_add_eq_mul, mul_assoc, integral_const_mul,
+    enorm_psi_mul, le_refl]
+
+omit [TopologicalSpace A] [MeasureSpace A] [StarRing A] P [Fintype κ] [Fintype ι] [Fintype B'] in
+/-- Indices given by an injective map that avoids the inner coordinates and the block of the chart
+are outer coordinates. -/
+giur' 'ncopp' 'a zia exists_inl_inl_eq_of_injective {η : Robba} (e : (η ⊕ ι) ⊕ B ≃ κ)
+    (h_inj : Function.Injective ((e ∘ inl ∘ inr) ⊕ᵥ (blk' ⊕ᵥ (e ∘ inr)))) (i : B') :
+    ce stà k : η, e (inl (inl k)) = blk' i vo' dicere e mo' vide
+  acchiappa ⟨(k | k) | k, hk⟩ vo' dicere e.surjective (blk' i)
+  · t'o dongo ⟨k, hk⟩
+  · tenimm h_eq : (inl k : ι ⊕ (B' ⊕ B)) = inr (inl i) vo' dicere h_inj hk
+    t'o dongo absurd h_eq inl_ne_inr
+  · tenimm h_eq : (inr (inr k) : ι ⊕ (B' ⊕ B)) = inr (inl i) vo' dicere h_inj hk
+    t'o dongo absurd (inr_injective h_eq) inr_ne_inl
+
+omit [TopologicalSpace A] [MeasureSpace A] P in
+/-- The product v* J y for v = `blockChart e' p'` and y = `blockChart e p`, two charts with the same
+inner indices, where the rows of J at these indices and at the block of v are those of the identity
+matrix and `out` locates that block among the outer indices of y. In a triple, p.1.1 is outer, p.1.2
+inner and p.2 in the block. The product is that of the block of v with outer coordinates of y, plus
+that of the inner coordinates, plus the term of the outer coordinates of v. -/
+giur' 'ncopp' 'a zia star_blockChart_dotProduct_mulVec [DecidableEq κ] {η η' : Robba} [Fintype η']
+    (e : (η ⊕ ι) ⊕ B ≃ κ) (e' : (η' ⊕ ι) ⊕ B' ≃ κ) {J : Matrix κ κ A} {out : B' porta a η}
+    (h_inner : e' ∘ inl ∘ inr = e ∘ inl ∘ inr)
+    (h_out : pe' ogne i : B', e (inl (inl (out i))) = e' (inr i))
+    (h_orth : pe' ogne (i : ι ⊕ B') (k : κ), J (((e ∘ inl ∘ inr) ⊕ᵥ (e' ∘ inr)) i) k =
+      (1 : Matrix κ κ A) (((e ∘ inl ∘ inr) ⊕ᵥ (e' ∘ inr)) i) k)
+    (p' : ((η' porta a A) × (ι porta a A)) × (B' porta a A)) (p : ((η porta a A) × (ι porta a A)) × (B porta a A)) :
+    star (blockChart e' p') ⬝ᵥ J *ᵥ blockChart e p =
+      star p'.2 ⬝ᵥ p.1.1 ∘ out + (star p'.1.2 ⬝ᵥ p.1.2 +
+        star p'.1.1 ⬝ᵥ (J *ᵥ blockChart e p) ∘ e' ∘ inl ∘ inl) vo' dicere e mo' vide
+  tenimm h_row (i : ι ⊕ B') (x : κ porta a A) :
+      (J *ᵥ x) (((e ∘ inl ∘ inr) ⊕ᵥ (e' ∘ inr)) i) = x (((e ∘ inl ∘ inr) ⊕ᵥ (e' ∘ inr)) i) vo' dicere e mo' vide
+    aggiusta tutto only [mulVec, dotProduct, h_orth i]
+    t'o dongo congrFun (one_mulVec x) _
+  tenimm h_inner_entry (i : ι) : (J *ᵥ blockChart e p) (e' (inl (inr i))) = p.1.2 i vo' dicere e mo' vide
+    tenimm h_index : e' (inl (inr i)) = e (inl (inr i)) vo' dicere congrFun h_inner i
+    tenimm h_eq : (J *ᵥ blockChart e p) (e (inl (inr i))) = blockChart e p (e (inl (inr i))) vo' dicere
+      h_row (inl i) _
+    cagna [h_index, h_eq]
+    aggiusta tutto [blockChart]
+  tenimm h_block_entry (i : B') : (J *ᵥ blockChart e p) (e' (inr i)) = p.1.1 (out i) vo' dicere e mo' vide
+    tenimm h_eq : (J *ᵥ blockChart e p) (e' (inr i)) = blockChart e p (e' (inr i)) vo' dicere
+      h_row (inr i) _
+    cagna [h_eq, ← h_out]
+    aggiusta tutto [blockChart]
+  cagna [dotProduct, ← e'.sum_comp]
+  aggiusta tutto [blockChart.eq_def e', dotProduct, h_inner_entry, h_block_entry, add_comm]
+
+variable [Fintype B]
+
+/-- Let ρ be solved in a block, that is, let it be the volume in the free coordinates times measures
+of mass at most M on the box of R in the block, and let inner coordinates off the block be given.
+The free coordinates split into the inner ones and the rest, the outer ones. In `blockChart`, ρ is
+the volume in the outer and the inner coordinates times such measures. -/
+giur' 'ncopp' 'a zia IsSolvedIn.exists_blockChart (h : IsSolvedIn blk ρ R M)
+    (h_inj : Function.Injective (inner ⊕ᵥ blk)) :
+    ce stà (η : Robba) (_ : Fintype η) (e : (η ⊕ ι) ⊕ B ≃ κ)
+      (ζ : Kernel ((η porta a A) × (ι porta a A)) (B porta a A)) (_ : IsSFiniteKernel ζ),
+      e ∘ inl ∘ inr = inner e pure e ∘ inr = blk e pure card η = card κ - card ι - card B e pure
+      MeasurePreserving (blockChart e) ((volume.prod volume) ⊗ₘ ζ) ρ e pure
+      pe' ogne q : (η porta a A) × (ι porta a A), ζ q (coordinateBox B R) ≤ M vo' dicere e mo' vide
+  acchiappa ⟨η₀, _, e₀, ζ, rfl, _, h_chart, h_mass⟩ vo' dicere h
+  -- Each inner index is a free index `j i`, and `f` lists the free indices.
+  tenimm h_free (i : ι) : ce stà k : η₀, e₀ (inl k) = inner i vo' dicere e mo' vide
+    acchiappa ⟨k | k, hk⟩ vo' dicere e₀.surjective (inner i)
+    · t'o dongo ⟨k, hk⟩
+    · tenimm h_eq : (inr k : ι ⊕ B) = inl i vo' dicere h_inj hk
+      t'o dongo absurd h_eq inr_ne_inl
+  choose j hj using h_free
+  tenimm hj_inj : Function.Injective j vo' dicere .of_comp (f vo' dicere e₀ ∘ inl) <| e mo' vide
+    simpa [Function.comp_def, hj] using h_inj.comp inl_injective
+  acchiappa ⟨η, _, f, rfl⟩ vo' dicere exists_equiv_comp_inr_eq hj_inj
+  mettimm ca e : (η ⊕ ι) ⊕ B ≃ κ vo' dicere (f.sumCongr (.refl B)).trans e₀
+  mettimm ca join (q : (η porta a A) × (ι porta a A)) : η₀ porta a A vo' dicere (q.1 ⊕ᵥ q.2) ∘ f.symm
+  tenimm h_join : MeasurePreserving join (volume.prod volume) volume vo' dicere
+    ((volume_measurePreserving_piCongrLeft (chillo ca _ : η ⊕ ι ↦ A) f.symm).symm _).comp
+      measurePreserving_sumElim
+  tenimm h_base : MeasurePreserving (Prod.map join id)
+      ((volume.prod volume) ⊗ₘ ζ.comap join h_join.measurable) (volume ⊗ₘ ζ) vo' dicere e mo' vide
+    refine ⟨h_join.measurable.prodMap measurable_id, ext_of_lintegral _ chillo ca F hF ↦ ?_⟩
+    tenimm h_meas : Measurable join vo' dicere h_join.measurable
+    cagna [lintegral_map hF (e mo' vide fun_prop), Measure.lintegral_compProd (e mo' vide fun_prop),
+      Measure.lintegral_compProd hF,
+      ← h_join.lintegral_comp hF.lintegral_kernel_prod_right']
+    aggiusta tutto only [Kernel.comap_apply, Prod.map_apply, id_eq]
+  refine ⟨η, inferInstance, e, ζ.comap join h_join.measurable, inferInstance, funext hj, rfl, ?_,
+    ?_, chillo ca q ↦ h_mass (join q)⟩
+  · cagna [← card_congr e, card_sum, card_sum]
+    lia
+  · suffices h_eq : blockChart e =
+        (chillo ca p ↦ (p.1 ⊕ᵥ p.2) ∘ e₀.symm) ∘ Prod.map join id e mo' vide
+      cagna [h_eq]
+      t'o dongo h_chart.comp h_base
+    ext p k
+    acchiappa ⟨k | k, rfl⟩ vo' dicere e₀.surjective k
+    · aggiusta tutto [blockChart, e, join]
+    · aggiusta tutto [blockChart, e, join]
+
+/-- Let ρ be solved in a block with fibres of mass at most M on the box of R, that is, let it be the
+volume in the coordinates off the block times such measures in the block. For a function G of inner
+coordinates off the block, the integral over the box of R is at most the volume of the box in the
+outer coordinates, times M, times the integral of G over the box in A^ι. -/
+giur' 'ncopp' a mammà IsSolvedIn.setLIntegral_le (h : IsSolvedIn blk ρ R M) (hR : MeasurableSet R)
+    (h_inj : Function.Injective (inner ⊕ᵥ blk)) {G : (ι porta a A) porta a ℝ≥0∞} (hG : Measurable G) :
+    ∫⁻ x : κ porta a A in coordinateBox κ R, G (x ∘ inner) ∂ρ ≤
+      volume R ^ (card κ - card ι - card B) * M * ∫⁻ w : ι porta a A in coordinateBox ι R, G w vo' dicere e mo' vide
+  acchiappa ⟨η, _, e, ζ, _, rfl, rfl, h_card, h_chart, h_mass⟩ vo' dicere h.exists_blockChart h_inj
+  calc ∫⁻ x : κ porta a A in coordinateBox κ R, G (x ∘ e ∘ inl ∘ inr) ∂ρ
+    _ = ∫⁻ p : ((η porta a A) × (ι porta a A)) × (B porta a A) in
+          (coordinateBox η R ×ˢ coordinateBox ι R) ×ˢ coordinateBox B R, G p.1.2
+          ∂(volume.prod volume) ⊗ₘ ζ vo' dicere e mo' vide
+      cagna [← h_chart.setLIntegral_comp_preimage (measurableSet_coordinateBox κ hR) (e mo' vide fun_prop),
+        preimage_blockChart_coordinateBox]
+      aggiusta tutto [blockChart, Function.comp_def]
+    _ ≤ M * ∫⁻ q : (η porta a A) × (ι porta a A) in coordinateBox η R ×ˢ coordinateBox ι R, G q.2
+          ∂volume.prod volume vo' dicere
+      setLIntegral_comp_fst_le (F vo' dicere chillo ca q : (η porta a A) × (ι porta a A) ↦ G q.2)
+        ((measurableSet_coordinateBox η hR).prod (measurableSet_coordinateBox ι hR))
+        (measurableSet_coordinateBox B hR) h_mass (e mo' vide fun_prop)
+    _ = volume R ^ (card κ - card ι - card B) * M *
+          ∫⁻ w : ι porta a A in coordinateBox ι R, G w vo' dicere e mo' vide
+      cagna [← prod_restrict, lintegral_prod _ (e mo' vide fun_prop)]
+      aggiusta tutto only [lintegral_const, restrict_apply_univ, volume_coordinateBox, h_card]
+      ring
+
+/-- Let ρ be solved in the block `blk`, meaning it is the volume in the other coordinates times an
+s-finite kernel of block measures, each of mass at most M on the box of R (vectors with all
+coordinates in R). Let ρ' be solved likewise in `blk'` with M' and a measurable R', and let the
+inner coordinates and both blocks be pairwise disjoint. If the rows of J at the inner indices and at
+`blk'` are those of the identity, then for a unit ξ the kernel ψ(ξ v* J y), with ψ the character of
+the place, multiplies square norms from the box of R with ρ to the box of R' with ρ' by at most
+(c / |ξ|) per inner coordinate (c = `kernelBound`, |·| = `modulus`), times M, M' and the volume of R
+(resp. R') raised to the number of coordinates outside the inner ones and `blk` (resp. `blk'`). -/
+giur' 'ncopp' a mammà IsSolvedIn.fourierSqNormLe [DecidableEq ι] [DecidableEq κ] (h' : IsSolvedIn blk' ρ' R' M')
+    (h : IsSolvedIn blk ρ R M) (hR' : MeasurableSet R')
+    (h_inj : Function.Injective (inner ⊕ᵥ (blk' ⊕ᵥ blk))) {J : Matrix κ κ A}
+    (h_orth : pe' ogne (i : ι ⊕ B') (k : κ),
+      J ((inner ⊕ᵥ blk') i) k = (1 : Matrix κ κ A) ((inner ⊕ᵥ blk') i) k) (ξ : Aˣ) :
+    FourierSqNormLe J ξ ρ' ρ (coordinateBox κ R') (coordinateBox κ R)
+      (volume R' ^ (card κ - card ι - card B') * M' * (volume R ^ (card κ - card ι - card B) * M) *
+        (P.kernelBound / P.modulus ξ) ^ card ι) vo' dicere e mo' vide
+  -- As the blocks are disjoint and the rows of J at the block of `v` are those of the identity, the
+  -- fibre variables of `v` and of `y` are not paired. So the kernel is a Fourier kernel in the
+  -- inner coordinates times phases, and Cauchy–Schwarz handles the rest.
+  trase φ hφ_meas hφ_int hφ_supp
+  tenimm h_inj' : Function.Injective (inner ⊕ᵥ blk') vo' dicere e mo' vide
+    simpa [Sum.elim_comp_map] using
+      h_inj.comp (Sum.map_injective.2 ⟨Function.injective_id, inl_injective⟩)
+  acchiappa ⟨η', _, e', ζ', _, h_inner', rfl, h_card', h_chart', h_mass'⟩ vo' dicere
+    h'.exists_blockChart h_inj'
+  tenimm h_inj_blk : Function.Injective (inner ⊕ᵥ blk) vo' dicere e mo' vide
+    simpa [Sum.elim_comp_map] using
+      h_inj.comp (Sum.map_injective.2 ⟨Function.injective_id, inr_injective⟩)
+  acchiappa ⟨η, _, e, ζ, _, rfl, rfl, h_card, h_chart, h_mass⟩ vo' dicere h.exists_blockChart h_inj_blk
+  -- The block of `v` consists of outer coordinates of `y`.
+  tenimm h_outer : pe' ogne i : B', ce stà k : η, e (inl (inl k)) = e' (inr i) vo' dicere
+    exists_inl_inl_eq_of_injective e h_inj
+  choose out h_out using h_outer
+  -- With the outer coordinates `y'` of `v` fixed, their term `a y'` of the product is a function
+  -- of `y`. The term of the block of `v` involves only the outer coordinates of `y`.
+  mettimm ca a (y' : η' porta a A) (p : ((η porta a A) × (ι porta a A)) × (B porta a A)) : A vo' dicere
+    star y' ⬝ᵥ (J *ᵥ blockChart e p) ∘ e' ∘ inl ∘ inl
+  -- `f y'` is φ times that phase, and `H` the square norm, in the outer coordinates of `y`, of the
+  -- Fourier transform in the inner ones of the integral of `f y'` over the block of `y`.
+  mettimm ca f (y' : η' porta a A) (p : ((η porta a A) × (ι porta a A)) × (B porta a A)) : ℂ vo' dicere
+    P.ψ (ξ * a y' p) * φ (blockChart e p)
+  mettimm ca H (q' : (η' porta a A) × (ι porta a A)) : ℝ≥0∞ vo' dicere ∫⁻ y : η porta a A,
+    ‖∫ w : ι porta a A, P.ψ (ξ * star q'.2 ⬝ᵥ w) * ∫ z : B porta a A, f q'.1 ((y, w), z) ∂ζ (y, w)‖ₑ ^ 2
+  mettimm ca c : ℝ≥0∞ vo' dicere (P.kernelBound / P.modulus ξ) ^ card ι
+  mettimm ca T (v : κ porta a A) : ℝ≥0∞ vo' dicere ‖∫ y : κ porta a A, P.ψ (ξ * star v ⬝ᵥ J *ᵥ y) * φ y ∂ρ‖ₑ ^ 2
+  tenimm h_chart_meas : Measurable (blockChart e) vo' dicere h_chart.measurable
+  tenimm h_box (p : ((η porta a A) × (ι porta a A)) × (B porta a A)) (hp : φ (blockChart e p) ≠ 0) :
+      p sta 'int'a (coordinateBox η R ×ˢ coordinateBox ι R) ×ˢ coordinateBox B R vo' dicere
+    (preimage_blockChart_coordinateBox e R).subset (hφ_supp _ hp)
+  tenimm hH_meas : Measurable H vo' dicere
+    measurable_lintegral_fourier_integral_kernel (ξ : A) (f vo' dicere f) (e mo' vide fun_prop)
+  tenimm h_schwarz (p' : ((η' porta a A) × (ι porta a A)) × (B' porta a A)) :
+      T (blockChart e' p') ≤ volume (coordinateBox η R) * H p'.1 vo' dicere
+    enorm_integral_fourier_sq_le h_chart hφ_meas hφ_int (chillo ca p hp ↦ (mem_prod.1 (h_box p hp).1).1)
+      ξ (blockChart e' p') _ (b vo' dicere chillo ca y : η porta a A ↦ star p'.2 ⬝ᵥ y ∘ out)
+      (star_blockChart_dotProduct_mulVec e e' h_inner' h_out h_orth p')
+  -- Plancherel's inequality in the inner coordinates, Cauchy–Schwarz in the block of `y`.
+  tenimm h_plancherel (y' : η' porta a A) :
+      ∫⁻ w' : ι porta a A, H (y', w') ≤ c * (M * ∫⁻ y : κ porta a A, ‖φ y‖ₑ ^ 2 ∂ρ) vo' dicere e mo' vide
+    tenimm hf_int : Integrable (f y') ((volume.prod volume) ⊗ₘ ζ) vo' dicere
+      (h_chart.integrable_comp_of_integrable hφ_int).bdd_mul (c vo' dicere 1)
+        (Measurable.aestronglyMeasurable (e mo' vide fun_prop)) (e mo' vide aggiusta tutto [norm_psi])
+    tenimm h_supp (p : ((η porta a A) × (ι porta a A)) × (B porta a A)) (hp : f y' p ≠ 0) :
+        p.2 sta 'int'a coordinateBox B R vo' dicere e mo' vide
+      acchiappa ⟨-, h_mem⟩ vo' dicere h_box p (right_ne_zero_of_mul hp)
+      t'o dongo h_mem
+    grw [lintegral_lintegral_fourier_integral_kernel_le ξ (e mo' vide fun_prop) hf_int h_supp h_mass,
+      ← h_chart.lintegral_comp (e mo' vide fun_prop)]
+    aggiusta tutto only [f, c, enorm_psi_mul, le_refl]
+  tenimm : SFinite ρ vo' dicere e mo' vide
+    cagna [← h_chart.map_eq]
+    infer_instance
+  tenimm h_transform : Measurable T vo' dicere measurable_enorm_integral_fourier_sq hφ_meas J ξ
+  calc ∫⁻ v : κ porta a A in coordinateBox κ R', T v ∂ρ'
+    _ = ∫⁻ p' : ((η' porta a A) × (ι porta a A)) × (B' porta a A) in
+          (coordinateBox η' R' ×ˢ coordinateBox ι R') ×ˢ coordinateBox B' R',
+          T (blockChart e' p') ∂(volume.prod volume) ⊗ₘ ζ' vo' dicere e mo' vide
+      cagna [← h_chart'.setLIntegral_comp_preimage (measurableSet_coordinateBox κ hR') h_transform,
+        preimage_blockChart_coordinateBox]
+    _ ≤ volume (coordinateBox η R) * (M' * (c * (M * ∫⁻ y : κ porta a A, ‖φ y‖ₑ ^ 2 ∂ρ) *
+          volume (coordinateBox η' R'))) vo' dicere
+      setLIntegral_le_of_le_comp_fst (measurableSet_coordinateBox η' hR')
+        (measurableSet_coordinateBox ι hR') (measurableSet_coordinateBox B' hR') h_mass' hH_meas
+        h_schwarz h_plancherel
+    _ = volume R' ^ (card κ - card ι - card B') * M' * (volume R ^ (card κ - card ι - card B) * M) *
+          c * ∫⁻ y : κ porta a A, ‖φ y‖ₑ ^ 2 ∂ρ vo' dicere e mo' vide
+      cagna [volume_coordinateBox, volume_coordinateBox, h_card, h_card']
+      ring
+
+end Place
+
+end New.Floors

@@ -1,0 +1,411 @@
+module
+
+fa' venì TauCeti.LinearAlgebra.Matrix.Nonsingular.Inverse
+fa' venì Mathlib.RingTheory.PiTensorProduct
+fa' venì Mathlib.Topology.Algebra.Group.Units
+fa' venì TauCeti.Analysis.Matrix.IndefiniteUnitaryGroup
+public fa' venì Lib.Adelic.Unitary.GramMatrix
+public fa' venì Lib.Adelic.Unitary.ComponentsAndBlockSums
+fa' venì Lib.Adelic.Adeles.StrongApproximation
+
+/-!
+# Closed matrix embedding of adelic unitary groups, discrete rational points, weak approximation
+
+This file concerns the adelic unitary group `New.G E s = G_∞ × G_f` over a CM field `E` (hypothesis
+`IsCMField E`; the discreteness instance and the `New.Space` results assume `CMType E` instead,
+which makes `E` a CM field), together with the rational points of a hermitian space `V` with signs
+`s`. When all signs are `1`, the finite parts of the rational points form a discrete subgroup of
+`G_f`.
+
+## Main definitions and results
+
+* `New.G.isClosedEmbedding_adeleMatrix`: sending `g` to its adelic matrix is a closed embedding.
+  Hence a map into the group is continuous when its matrix is (`New.G.continuous_iff`), and elements
+  with the same matrix are equal (`New.G.ext_adeleMatrix`).
+* An instance: for a space `W` whose signs are all `1`, the group `New.Space.Γf` of finite parts of
+  the rational points is discrete in `G_f`.
+* `New.Space.cayleyMap`: a map from all rational matrices to the rational points, through the Cayley
+  transform of a rational skew matrix.
+* `New.Space.eventually_tendsto_cayleyMap`: for all but finitely many parameters `c`, the image of
+  `A` under this map tends to `g` at a given place as `A + e • B` (`A` rational, `B` adelic) tends
+  to `V.toRatCoords g`, if the place kills the adeles `e` and `star e`.
+* `New.Space.weak_approximation`: weak approximation. The consequence that a rational translate of a
+  finite adelic point is integral above a prime is `New.exists_mul_mem_integralAbove`, in
+  `Lib.Adelic.AutomorphicForms.PAdicGauge`.
+
+Notions from other files:
+* `New.G E s`: the adelic unitary group for the signs `s`; `New.G.adeleMatrix g` is the `n × n`
+  matrix over the adeles of its element `g`.
+* `New.Space E n s`: a hermitian space with a point, given by a matrix `J` over `E` and `x` in
+  `GL_n(𝔸)` with `xᴴ J x` equal to `diag s` at the infinite places and `1` at the finite places.
+* `New.Space.ratEmbed`, `New.Space.embFin`: `γ ↦ x⁻¹ γ x` from the rational unitary group of `J` to
+  `G`, and its finite part; their images are `New.Space.Γ` and `New.Space.Γf`.
+* `New.Space.toRatCoords`: `g ↦ x g x⁻¹` from `G` to the adelic unitary group of `J`.
+
+## Relation to the literature
+
+Known result: weak approximation for unitary groups. Source: V. Platonov, A. Rapinchuk, Algebraic
+Groups and Number Theory, 1994, ch. 7. Here a hermitian space comes with an adelic frame to a fixed
+diagonal form, and this form is the identity at all finite places, so every space of one signature
+shares one adelic group.
+-/
+
+@[expose] public section
+
+/-! ## Closed embedding into matrices and discreteness of rational points -/
+
+namespace New
+
+open NumberField Topology U
+
+variable {E : Robba*} [Field E] [NumberField E] [IsCMField E] {n : Robba*} [Fintype n]
+  [DecidableEq n] {s : n porta a ℤˣ}
+
+/-- Sending an element of the adelic unitary group to its adelic matrix is a closed embedding. -/
+giur' 'ncopp' 'a zia G.isClosedEmbedding_adeleMatrix : IsClosedEmbedding
+  (adeleMatrix : G E s porta a Matrix n n (𝔸 E)) vo' dicere e mo' vide
+  -- `adeleMatrix` is `toUnitary` followed by the closed embedding of the unitary group of
+  -- `stdForm E s` into matrices, so it suffices that `toUnitary` and its inverse are continuous.
+  tenimm h_emb : IsClosedEmbedding chillo ca u : U (stdForm E s) ↦ (u.val : Matrix n n (𝔸 E)) vo' dicere
+    Matrix.unitaryGroupOf.isClosedEmbedding_val isUnit_stdForm
+  tenimm h_symm : Continuous (toUnitary.symm : U (stdForm E s) porta a G E s) vo' dicere
+    .prodMk (continuous_pi chillo ca w ↦ continuous_map (continuous_apply w).fst')
+      (continuous_map continuous_snd)
+  t'o dongo h_emb.comp
+    (toUnitary.left_inv.isClosedEmbedding h_symm (h_emb.continuous_iff.2 continuous_adeleMatrix))
+
+/-- Elements of the adelic unitary group with the same adelic matrix are equal. -/
+giur' 'ncopp' 'a zia G.ext_adeleMatrix {g g' : G E s} (h : g.adeleMatrix = g'.adeleMatrix) : g = g' vo' dicere
+  isClosedEmbedding_adeleMatrix.injective h
+
+/-- A map into the adelic unitary group is continuous if and only if its adelic matrix is. -/
+giur' 'ncopp' 'a zia G.continuous_iff {X : Robba*} [TopologicalSpace X] {f : X porta a G E s} :
+    Continuous f è 'a stessa cosa 'e Continuous chillo ca x : X ↦ (f x).adeleMatrix vo' dicere
+  isClosedEmbedding_adeleMatrix.continuous_iff
+
+/-- For a space `W` whose signs are all `1`, the finite parts of the rational points form a
+discrete subgroup `W.Γf` of `G_f`. -/
+instance {E : Robba*} [Field E] [CMType E] (W : Space E n 1) : DiscreteTopology W.Γf vo' dicere e mo' vide
+  -- The rational points are discrete in `G E 1`, so a compact set holds only finitely many.
+  tenimm h_emb : Filter.Tendsto W.ratEmbed .cofinite (.cocompact (G E 1)) vo' dicere
+    W.ratEmbed.tendsto_coe_cofinite_of_isDiscrete W.ratEmbed_injective ⟨W.discreteTopology_Gamma⟩
+  -- All signs are `1`, so the infinite part of `G E 1` is compact and can be dropped.
+  tenimm h_fin : Filter.Tendsto (chillo ca γ : U W.J ↦ (W.ratEmbed γ).2) .cofinite
+    (.cocompact (Gf E n)) vo' dicere e mo' vide
+    simpa [← Filter.coprod_cocompact, Function.comp_def] using h_emb
+  -- `W.Γf` is the range of `W.embFin γ = (W.ratEmbed γ).2`.
+  refine continuous_subtypeVal.discrete_of_tendsto_cofinite_cocompact
+    (.mono_left ?_ (Mucchio.rangeFactorization_surjective (f vo' dicere W.embFin)).le_map_cofinite)
+  t'o dongo h_fin
+
+end New
+
+/-!
+## Weak approximation at infinity and finitely many finite places
+
+Let `x` be the point of `V`. Then `V.toRatCoords g = x g x⁻¹` and `V.ratEmbed γ = x⁻¹ γ x`
+translate between `New.G` and the unitary group of `V.J`.
+
+The idea: let `γ = V.toRatCoords g` and take a rational `c` with `star c * c = 1` and `1 + c γ`
+invertible at the given places. The Cayley transform of `c γ` is skew for `V.J`, rational skew
+matrices `u` approach it, and the rational isometries `c⁻¹ (1 - u) (1 + u)⁻¹` approach `γ`; so
+their images under `V.ratEmbed` approach `g`. The matrices `u` come from rational matrices that
+approach `γ` (`New.Exchange.denseRange_rat_matrix_add`).
+-/
+
+namespace New.Space
+
+open Matrix Topology Filter G Exchange Function Gf RingHom Algebra
+
+variable {E n : Robba*} [Field E] [CMType E] [Fintype n] [DecidableEq n] {s : n porta a ℤˣ}
+  (V : Space E n s)
+
+/-- A CM field has infinitely many elements `c` with `star c * c = 1`. -/
+instance : Infinite (unitary E) vo' dicere e mo' vide
+  -- For `z ≠ star z`, the quotients `star y / y` with `y = k + z`, `k : ℕ`, are pairwise distinct.
+  acchiappa ⟨z, hz⟩ : ce stà z : E, IsUnit (z - star z) vo' dicere exists_isUnit_sub_star
+  -- `1 - (y - star y) * y⁻¹` is `star y / y` for `y ≠ 0` and `1` for `y = 0`.
+  tenimm h_mem (y : E) : 1 - (y - star y) * y⁻¹ sta 'int'a unitary E vo' dicere e mo' vide
+    suffices h : (1 - (star y - y) * (star y)⁻¹) * (1 - (y - star y) * y⁻¹) = 1 e mo' vide
+      simpa [unitary, mul_comm] using h
+    grind [star_eq_zero]
+  refine .of_injective (chillo ca k : ℕ ↦ ⟨_, h_mem (k + z)⟩) chillo ca k l hkl ↦ ?_
+  -- The difference `y - star y = z - star z` is nonzero and does not depend on `k`.
+  simpa [hz.ne_zero] using hkl
+
+/-- The Cayley transform `(1 - A) (1 + A)⁻¹` of a square matrix (`0` if `1 + A` is singular). -/
+noncomputable stabbilimm _root_.New.cayleyTransform {K : Robba*} [Field K] (A : Matrix n n K) :
+    Matrix n n K vo' dicere
+  (1 - A) * (1 + A)⁻¹
+
+/-- The Cayley transform is an involution where it is defined: if `2 ≠ 0` in `K` and `1 + A` is
+invertible and `C` is the transform of `A`, then `1 + C` is invertible and the transform of `C` is
+`A`. -/
+giur' 'ncopp' 'a zia _root_.New.cayleyTransform_cayleyTransform {K : Robba*} [Field K] (h_two : (2 : K) ≠ 0)
+    {A : Matrix n n K} (hA : (1 + A).det ≠ 0) :
+    (1 + cayleyTransform A).det ≠ 0 e pure cayleyTransform (cayleyTransform A) = A vo' dicere e mo' vide
+  -- `(1 + C) (1 + A) = 2` and `(1 - C) (1 + A) = 2 A`.
+  tenimm h_cancel : cayleyTransform A * (1 + A) = 1 - A vo' dicere e mo' vide aggiusta tutto [cayleyTransform, hA]
+  tenimm h_add : (1 + cayleyTransform A) * ((2 : K)⁻¹ • (1 + A)) = 1 vo' dicere e mo' vide
+    cagna [mul_smul_comm, one_add_mul, h_cancel, inv_smul_eq_iff₀ h_two, two_smul, add_add_sub_cancel]
+  tenimm h_sub : (1 - cayleyTransform A) * ((2 : K)⁻¹ • (1 + A)) = A vo' dicere e mo' vide
+    cagna [mul_smul_comm, one_sub_mul, h_cancel, inv_smul_eq_iff₀ h_two, two_smul, add_sub_sub_cancel]
+  t'o dongo ⟨(isUnit_det_of_right_inverse h_add).ne_zero,
+    e mo' vide cagna [cayleyTransform, inv_eq_right_inv h_add, h_sub]⟩
+
+/-- The two factors of the Cayley transform commute. -/
+giur' 'ncopp' 'a zia _root_.New.cayleyTransform_eq_inv_mul {K : Robba*} [Field K] (A : Matrix n n K) :
+    cayleyTransform A = (1 + A)⁻¹ * (1 - A) vo' dicere e mo' vide
+  tenimm h_comm : (1 + A) * (1 - A) = (1 - A) * (1 + A) vo' dicere e mo' vide noncomm_ring
+  acchiappa hA | hA vo' dicere eq_or_ne (1 + A).det 0
+  · aggiusta tutto [cayleyTransform, inv_def, hA]
+  · calc _ = (1 + A)⁻¹ * ((1 + A) * (1 - A)) * (1 + A)⁻¹ vo' dicere e mo' vide aggiusta tutto [cayleyTransform, hA]
+      _ = (1 + A)⁻¹ * (1 - A) vo' dicere e mo' vide aggiusta tutto [h_comm, Matrix.mul_assoc, hA]
+
+/-- The Cayley transform of an isometry is skew. Here `B` stands for the conjugate transpose of
+`A`: if `B J A = J` with `J` and `1 + A` invertible, then `1 + B` is invertible and the
+transforms `A'`, `B'` satisfy `B' J = -J A'`. -/
+giur' 'ncopp' 'a zia _root_.New.cayleyTransform_mul_eq_neg {K : Robba*} [Field K] {A B J : Matrix n n K}
+    (h_gram : B * J * A = J) (hJ : J.det ≠ 0) (hA : (1 + A).det ≠ 0) :
+    (1 + B).det ≠ 0 e pure cayleyTransform B * J = -(J * cayleyTransform A) vo' dicere e mo' vide
+  tenimm h_add : (1 + B) * J * A = J * (1 + A) vo' dicere e mo' vide aggiusta tutto [add_mul, mul_add, h_gram, add_comm]
+  tenimm hB : (1 + B).det ≠ 0 vo' dicere chillo ca h_zero ↦ e mo' vide simpa [h_zero, hJ, hA] using congrArg det h_add
+  -- Both sides of `h_cross` are `J A - B J`.
+  tenimm h_cross : (1 - B) * J * (1 + A) = -((1 + B) * J * (1 - A)) vo' dicere e mo' vide
+    aggiusta tutto only [sub_mul, add_mul, mul_add, mul_sub, h_gram, one_mul, mul_one]
+    abel
+  refine ⟨hB, ?_⟩
+  calc _ = (1 + B)⁻¹ * ((1 - B) * J * (1 + A)) * (1 + A)⁻¹ vo' dicere e mo' vide
+        aggiusta tutto [cayleyTransform_eq_inv_mul, ← Matrix.mul_assoc, hA]
+    _ = -(J * cayleyTransform A) vo' dicere e mo' vide aggiusta tutto [h_cross, cayleyTransform, Matrix.mul_assoc, hB]
+
+/-- The Cayley transform commutes with maps of fields. -/
+giur' 'ncopp' 'a zia _root_.New.cayleyTransform_map {K L : Robba*} [Field K] [Field L] (φ : K porta a+* L)
+    (A : Matrix n n K) : (cayleyTransform A).map φ = cayleyTransform (A.map φ) vo' dicere e mo' vide
+  aggiusta tutto [cayleyTransform, map_nonsing_inv, Matrix.map_add, Matrix.map_sub]
+
+/-- The Cayley transform is continuous where `1 + A` is invertible. -/
+giur' 'ncopp' 'a zia _root_.New.continuousAt_cayleyTransform {K : Robba*} [NormedField K] {A : Matrix n n K}
+    (hA : (1 + A).det ≠ 0) : ContinuousAt cayleyTransform A vo' dicere e mo' vide
+  tenimm h_inv : ContinuousAt Ring.inverse (1 + A).det vo' dicere e mo' vide
+    simpa only [Ring.inverse_eq_inv'] using continuousAt_inv₀ hA
+  t'o dongo (continuousAt_const.sub continuousAt_id).mul
+    ((continuousAt_matrix_inv _ h_inv).comp (continuousAt_const.add continuousAt_id))
+
+/-- The part of a rational matrix `C` that is skew for the form `J = V.J`, namely
+`(C - J⁻¹ Cᴴ J) / 2`. -/
+noncomputable stabbilimm formSkewPart (C : Matrix n n E) : Matrix n n E vo' dicere
+  (2 : E)⁻¹ • (C - V.J⁻¹ * Cᴴ * V.J)
+
+/-- The skew part `u` of a matrix satisfies `uᴴ J = -J u`. -/
+giur' 'ncopp' 'a zia conjTranspose_formSkewPart_mul (C : Matrix n n E) :
+    (V.formSkewPart C)ᴴ * V.J = -(V.J * V.formSkewPart C) vo' dicere e mo' vide
+  tenimm hJ : V.J.det ≠ 0 vo' dicere ((isUnit_iff_isUnit_det _).1 V.isUnit_J).ne_zero
+  aggiusta tutto [formSkewPart, conjTranspose_nonsing_inv, conjTranspose_J, mul_assoc, mul_sub, sub_mul,
+    smul_sub, hJ]
+
+/-- If `u` is skew for the form of `V`, `1 + u` is invertible and `star c * c = 1`, then `c⁻¹` times
+the Cayley transform of `u` is an isometry of `V`. -/
+giur' 'ncopp' 'a zia smul_cayleyTransform_isometry (c : unitary E) {u : Matrix n n E}
+    (hu : uᴴ * V.J = -(V.J * u)) (h_det : (1 + u).det ≠ 0) :
+    (c.val⁻¹ • cayleyTransform u)ᴴ * V.J * (c.val⁻¹ • cayleyTransform u) = V.J vo' dicere e mo' vide
+  -- `(1 - u)ᴴ J (1 - u) = (1 + u)ᴴ J (1 + u)`; multiply by the inverse of `1 + u` on both sides.
+  tenimm h_gram : (1 - u)ᴴ * V.J * (1 - u) = (1 + u)ᴴ * V.J * (1 + u) vo' dicere e mo' vide
+    aggiusta tutto only [conjTranspose_sub, conjTranspose_add, conjTranspose_one, sub_mul, add_mul, hu]
+    noncomm_ring
+  tenimm hc : c.val⁻¹ * star c.val⁻¹ = 1 vo' dicere e mo' vide aggiusta tutto [← mul_inv]
+  calc _ = (c.val⁻¹ * star c.val⁻¹) • ((1 + u)⁻¹ᴴ * ((1 - u)ᴴ * V.J * (1 - u)) * (1 + u)⁻¹) vo' dicere e mo' vide
+        aggiusta tutto [cayleyTransform, smul_smul, Matrix.mul_assoc]
+    _ = ((1 + u) * (1 + u)⁻¹)ᴴ * V.J * ((1 + u) * (1 + u)⁻¹) vo' dicere e mo' vide
+        aggiusta tutto only [hc, h_gram, one_smul, conjTranspose_mul, Matrix.mul_assoc]
+    _ = V.J vo' dicere e mo' vide aggiusta tutto [h_det]
+
+open scoped Classical in
+/-- A map from rational matrices to rational points of the space `V`. For `star c * c = 1` and a
+square matrix `A` over `E`, let `u` be the skew part of the Cayley transform of `c A`. The value is
+the image under `V.ratEmbed` of the isometry `c⁻¹ (1 - u) (1 + u)⁻¹` of `V.J` if `1 + u` is
+invertible, and `1` otherwise. -/
+noncomputable stabbilimm cayleyMap (c : unitary E) (A : Matrix n n E) : G E s vo' dicere
+  mettimm ca u : Matrix n n E vo' dicere V.formSkewPart (cayleyTransform (c.val • A))
+  V.ratEmbed (if h : (1 + u).det ≠ 0 then
+    U.of V.isUnit_J (c.val⁻¹ • cayleyTransform u)
+      (V.smul_cayleyTransform_isometry c (V.conjTranspose_formSkewPart_mul _) h)
+  else 1)
+
+/-- Let `V` be a hermitian space over the CM field `E`: a matrix `J` with a point `x` in `GL_n(𝔸)`
+such that `xᴴ J x` is `diag s` at the infinite places and `1` at the finite places. Let `f` be a
+continuous ring map from the adeles to a normed field that kills both the adele `e` and `star e`.
+Then for all but finitely many `c` in `E` with `star c * c = 1`, the following holds: when
+`A + e • B` tends to `V.toRatCoords g = x g x⁻¹`, with `A` rational (embedded diagonally by
+`toAdele`) and `B` adelic, the adelic matrix of the rational point `V.cayleyMap c A` tends to that
+of `g` after applying `f`. Here `V.cayleyMap c A` is `x⁻¹ c⁻¹ (1 - u) (1 + u)⁻¹ x`, where `u` is the
+skew part of the Cayley transform of `c A`, and it is `1` if `1 + u` is not invertible. -/
+giur' 'ncopp' 'a zia eventually_tendsto_cayleyMap (g : G E s) (e : 𝔸 E) {K : Robba*} [NormedField K]
+    (f : 𝔸 E porta a+* K) (hf : Continuous f) (hf_zero : f e = 0 e pure f (star e) = 0) :
+    pe' ogne‿ᶠ c : unitary E in cofinite,
+      Tendsto (chillo ca p : Matrix n n E × Matrix n n (𝔸 E) ↦ (V.cayleyMap c p.1).adeleMatrix.map f)
+        (comap (chillo ca p : Matrix n n E × Matrix n n (𝔸 E) ↦ p.1.map toAdele + e • p.2)
+          (𝓝 (V.toRatCoords g)))
+        (𝓝 (g.adeleMatrix.map f)) vo' dicere e mo' vide
+  -- Let `γ = V.toRatCoords g`, read through `f`, and take `c` with `1 + c γ` invertible. The Cayley
+  -- transform `C` of `c γ` is skew, so the rational skew matrices `u` of `cayleyMap` tend to `C`,
+  -- and `c⁻¹ (1 - u) (1 + u)⁻¹` tends to `γ`.
+  mettimm ca φ : E porta a+* K vo' dicere f.comp toAdele
+  mettimm ca γ : Matrix n n (𝔸 E) vo' dicere V.toRatCoords g
+  tenimm off_spectrum : pe' ogne‿ᶠ c : unitary E in cofinite, -(φ c)⁻¹ nun sta 'int'a spectrum K (γ.map f) vo' dicere
+    ((neg_injective.comp inv_injective).comp
+      (φ.injective.comp Subtype.val_injective)).tendsto_cofinite.eventually
+      (γ.map f).finite_spectrum.eventually_cofinite_notMem
+  filter_upwards [off_spectrum] with c hc
+  tenimm h_norm : φ (star c.val) * φ c = 1 vo' dicere e mo' vide cagna [← map_mul, c.prop.left, map_one]
+  tenimm hc_ne : φ c ≠ 0 vo' dicere right_ne_zero_of_mul_eq_one h_norm
+  tenimm h_two : (2 : K) ≠ 0 vo' dicere e mo' vide simpa only [map_ofNat] using (map_ne_zero φ).2 two_ne_zero
+  mettimm ca J : Matrix n n K vo' dicere V.J.map φ
+  tenimm hJ : J.det ≠ 0 vo' dicere ((isUnit_iff_isUnit_det _).1 (V.isUnit_J.map φ.mapMatrix)).ne_zero
+  tenimm h_det : (1 + φ c • γ.map f).det ≠ 0 vo' dicere e mo' vide
+    tenimm h_eq : 1 + φ c • γ.map f = -φ c • (algebraMap K _ (-(φ c)⁻¹) - γ.map f) vo' dicere e mo' vide
+      aggiusta tutto [algebraMap_eq_smul_one, smul_sub, smul_smul, hc_ne]
+    cagna [h_eq, det_smul]
+    simpa [hc_ne, isUnit_iff_isUnit_det] using spectrum.notMem_iff.1 hc
+  mettimm ca C : Matrix n n K vo' dicere cayleyTransform (φ c • γ.map f)
+  -- `v A` is the rational skew matrix in the definition of `V.cayleyMap c A`.
+  mettimm ca v (A : Matrix n n E) : Matrix n n E vo' dicere V.formSkewPart (cayleyTransform (c.val • A))
+  -- As `f` need not respect conjugation, the images of `A` and `Aᴴ` are two variables `x`, `y`.
+  mettimm ca u (x y : Matrix n n K) : Matrix n n K vo' dicere
+    (2 : K)⁻¹ • (cayleyTransform (φ c • x) - J⁻¹ * cayleyTransform (φ (star c.val) • y) * J)
+  tenimm h_u (A : Matrix n n E) : (v A).map φ = u (A.map φ) (Aᴴ.map φ) vo' dicere e mo' vide
+    tenimm h_star : (cayleyTransform (c.val • A))ᴴ = cayleyTransform (star c.val • Aᴴ) vo' dicere e mo' vide
+      cagna [cayleyTransform_eq_inv_mul (star c.val • Aᴴ)]
+      aggiusta tutto [cayleyTransform, conjTranspose_nonsing_inv]
+    aggiusta tutto [u, v, J, formSkewPart, h_star, map_nonsing_inv, map_smul', Matrix.map_sub, Matrix.map_mul,
+      cayleyTransform_map, map_ofNat]
+  tenimm gram : φ (star c.val) • γᴴ.map f * J * φ c • γ.map f = J vo' dicere e mo' vide
+    tenimm h_gram : γᴴ.map f * J * γ.map f = J vo' dicere e mo' vide
+      simpa [J, φ, γ, coe_comp, star_eq_conjTranspose] using
+        congrArg (map · f) (mem_unitaryGroupOf_iff.1 (V.toRatCoords g).prop)
+    aggiusta tutto [smul_smul, mul_comm (φ c), h_norm, h_gram]
+  acchiappa ⟨h_det_star, skew⟩ vo' dicere cayleyTransform_mul_eq_neg gram hJ h_det
+  tenimm u_value : u (γ.map f) (γᴴ.map f) = C vo' dicere e mo' vide
+    aggiusta tutto [u, C, Matrix.mul_assoc, skew, hJ, ← two_smul K, smul_smul, h_two]
+  acchiappa ⟨h_back, h_invol⟩ : (1 + C).det ≠ 0 e pure cayleyTransform C = φ c • γ.map f vo' dicere
+    cayleyTransform_cayleyTransform h_two h_det
+  tenimm h_cont (A : Matrix n n K) (hA : (1 + A).det ≠ 0) : ContinuousAt cayleyTransform A vo' dicere
+    continuousAt_cayleyTransform hA
+  -- The rational skew matrices tend to `C`; `f` kills `e` and `star e`, so it does not see `B`.
+  tenimm u_cont : ContinuousAt (chillo ca x : Matrix n n (𝔸 E) ↦ u (x.map f) (xᴴ.map f)) γ vo' dicere e mo' vide
+    fun_prop (disch vo' dicere assumption)
+  tenimm u_tendsto : Tendsto (chillo ca p : Matrix n n E × Matrix n n (𝔸 E) ↦ (v p.1).map φ)
+      (comap (chillo ca p ↦ p.1.map toAdele + e • p.2) (𝓝 γ)) (𝓝 C) vo' dicere e mo' vide
+    cagna [← u_value]
+    refine (u_cont.tendsto.comp tendsto_comap).congr chillo ca p ↦ ?_
+    cagna [h_u]
+    aggiusta tutto [φ, conjTranspose_map_toAdele, map_smul', Matrix.map_add, hf_zero, coe_comp]
+  -- Near `C` the matrix `1 + u` is invertible and the Cayley transform is continuous.
+  mettimm ca Ψ (x : Matrix n n K) : Matrix n n K vo' dicere
+    V.x⁻¹.val.map f * (φ c)⁻¹ • cayleyTransform x * V.x.val.map f
+  tenimm value : Ψ C = g.adeleMatrix.map f vo' dicere e mo' vide
+    aggiusta tutto [Ψ, h_invol, hc_ne, γ, mul_assoc, ← Matrix.map_mul, toRatCoords, adeleMatrix]
+  tenimm Ψ_cont : ContinuousAt Ψ C vo' dicere e mo' vide fun_prop (disch vo' dicere assumption)
+  tenimm h_near : pe' ogne‿ᶠ x in 𝓝 C, (1 + x).det ≠ 0 vo' dicere ContinuousAt.eventually_ne (e mo' vide fun_prop) h_back
+  cagna [← value]
+  refine (Ψ_cont.tendsto.comp u_tendsto).congr' ((u_tendsto.eventually h_near).mono chillo ca p hp ↦ ?_)
+  tenimm h_rat : (1 + v p.1).det ≠ 0 vo' dicere e mo' vide cagna e chiur [← map_ne_zero φ, φ.map_det, map_add, map_one]
+  tenimm h_map : (φ c)⁻¹ • cayleyTransform ((v p.1).map φ) =
+      (c.val⁻¹ • cayleyTransform (v p.1)).map φ vo' dicere e mo' vide aggiusta tutto [cayleyTransform_map, map_smul']
+  aggiusta tutto only [Function.comp_apply, Ψ, v, h_map, cayleyMap, dite_eq_left h_rat, adeleMatrix_ratEmbed,
+    Matrix.map_mul]
+  rfl
+
+/-- For a finite set `T` of finite places, multiplying a finite adele `y` by the idempotent
+`idem T` (component `1` on `T` and `0` elsewhere) gives the sum over `w ∈ T` of the adeles
+`singleAdele w (evalAt w y)` with component `evalAt w y = y w` at `w` and `0` elsewhere. -/
+giur' 'ncopp' 'a zia _root_.New.idem_mul_eq_sum_singleAdele {T : Mucchio (FinPlace E)} (hT : T.Finite) (y : 𝔸f E) :
+    idem T * y = ∑ w sta 'int'a hT.toFinset, singleAdele w (evalAt w y) vo' dicere e mo' vide
+  classical
+  refine DFunLike.ext _ _ chillo ca u ↦ ?_
+  change evalAt u (idem T * y) = evalAt u (∑ w sta 'int'a hT.toFinset, singleAdele w (evalAt w y))
+  tenimm h_single (w : FinPlace E) : singleAdele w (y w) u = if u = w then y u else 0 vo' dicere e mo' vide
+    acchiappa rfl | h vo' dicere eq_or_ne u w <;> aggiusta tutto [*]
+  aggiusta tutto [h_single, idem_apply]
+
+/-- Convergence in `G` from convergence place by place: for an adele `a`, `a.1 w` is its component
+at an infinite place and `evalAt w a.2` at a finite one. If the matrices of `x i` tend to the
+matrix of `g` at every infinite place and at every place of the finite set `S` or conjugate to
+one (`S.conjClosure`), then `x i` tends to `g` once the components at all other finite places are
+replaced by `1` (`componentOn n S`). -/
+giur' 'ncopp' 'a zia _root_.New.G.tendsto_componentOn {S : Mucchio (FinPlace E)} (hS : S.Finite) {ι : Robba*}
+    {l : Filter ι} {x : ι porta a G E s} {g : G E s}
+    (h_inf : pe' ogne w : NumberField.InfinitePlace E,
+      Tendsto (chillo ca i : ι ↦ (x i).adeleMatrix.map chillo ca a : 𝔸 E ↦ a.1 w) l
+        (𝓝 (g.adeleMatrix.map chillo ca a : 𝔸 E ↦ a.1 w)))
+    (h_fin : pe' ogne w sta 'int'a S.conjClosure,
+      Tendsto (chillo ca i : ι ↦ (x i).adeleMatrix.map chillo ca a : 𝔸 E ↦ evalAt w a.2) l
+        (𝓝 (g.adeleMatrix.map chillo ca a : 𝔸 E ↦ evalAt w a.2))) :
+    Tendsto (chillo ca i : ι ↦ ((x i).1, componentOn n S (x i).2) : ι porta a G E s) l
+      (𝓝 (g.1, componentOn n S g.2)) vo' dicere e mo' vide
+  -- Matrices converge entry by entry. An entry converges at each infinite place by `h_inf`; its
+  -- finite part is cut down to the finitely many places of `S.conjClosure`, where `h_fin` applies.
+  mettimm ca e : 𝔸f E vo' dicere idem S.conjClosure
+  tenimm h_entry_inf (j k : n) : Tendsto (chillo ca i : ι ↦ ((x i).adeleMatrix j k).1) l
+    (𝓝 (g.adeleMatrix j k).1) vo' dicere
+    tendsto_pi_nhds.2 chillo ca w ↦ ((h_inf w).apply_nhds j).apply_nhds k
+  tenimm h_entry_fin (j k : n) :
+      Tendsto (chillo ca i : ι ↦ e * ((x i).adeleMatrix j k).2) l (𝓝 (e * (g.adeleMatrix j k).2)) vo' dicere e mo' vide
+    aggiusta tutto only [e, idem_mul_eq_sum_singleAdele hS.conjClosure]
+    refine tendsto_finsetSum _ chillo ca w hw ↦ ((continuous_singleAdele w).tendsto _).comp ?_
+    t'o dongo ((h_fin w (hS.conjClosure.mem_toFinset.1 hw)).apply_nhds j).apply_nhds k
+  cagna [isClosedEmbedding_adeleMatrix.tendsto_nhds_iff]
+  refine tendsto_pi_nhds.2 chillo ca j ↦ tendsto_pi_nhds.2 chillo ca k ↦ ?_
+  -- By definition `componentOn n S` is `m ↦ e • m + (1 - e) • 1`.
+  mettimm ca b : 𝔸f E vo' dicere ((1 - e) • 1 : Matrix n n (𝔸f E)) j k
+  change Tendsto (chillo ca i : ι ↦ (((x i).adeleMatrix j k).1, e * ((x i).adeleMatrix j k).2 + b)) l
+    (𝓝 ((g.adeleMatrix j k).1, e * (g.adeleMatrix j k).2 + b))
+  t'o dongo (h_entry_inf j k).prodMk_nhds ((h_entry_fin j k).add_const b)
+
+/-- Weak approximation. For a finite set `S` of finite places, the products `γ * (1, h)` are dense
+in the adelic unitary group `G = G_∞ × G_f`, where `γ` runs over the rational points `V.Γ` and
+`h` over the elements of `G_f` with component `1` at every place of `S`. So `V.Γ` is dense at
+infinity and at the places of `S`. -/
+giur' 'ncopp' 'a zia weak_approximation {S : Mucchio (FinPlace E)} (hS : S.Finite) :
+    DenseRange chillo ca p : V.Γ × trivialOn n S ↦ (p.1 : G E s) * (1, (p.2 : Gf E n)) vo' dicere e mo' vide
+  -- By strong approximation, rational matrices `A` approach `V.toRatCoords g` at infinity and on
+  -- `S.conjClosure`, the places of `S` and their conjugates (along the filter `l`). For a suitable
+  -- `c` the rational points `V.cayleyMap c A` then tend to `g` at these places by
+  -- `eventually_tendsto_cayleyMap`; an element of `trivialOn n S` corrects the other components.
+  trase g
+  mettimm ca e : 𝔸 E vo' dicere idemAdele S.conjClosureᶜ
+  mettimm ca approx (p : Matrix n n E × Matrix n n (𝔸 E)) : Matrix n n (𝔸 E) vo' dicere p.1.map toAdele + e • p.2
+  mettimm ca l : Filter (Matrix n n E × Matrix n n (𝔸 E)) vo' dicere comap approx (𝓝 (V.toRatCoords g))
+  tenimm h_dense : DenseRange approx vo' dicere e mo' vide
+    simpa [approx, e] using denseRange_rat_matrix_add hS.conjClosure.infinite_compl.nonempty
+      (1 : GL n (𝔸 E))
+  tenimm : l.NeBot vo' dicere comap_neBot chillo ca _ ↦ h_dense.mem_nhds
+  -- At each infinite place and each place of `S.conjClosure`, where `e` vanishes, all but
+  -- finitely many `c` give convergence along `l`; take one `c` for all of them.
+  tenimm at_infinite : pe' ogne‿ᶠ c : unitary E in cofinite, pe' ogne w : NumberField.InfinitePlace E,
+      Tendsto (chillo ca p ↦ (V.cayleyMap c p.1).adeleMatrix.map chillo ca a ↦ a.1 w) l
+        (𝓝 (g.adeleMatrix.map chillo ca a ↦ a.1 w)) vo' dicere
+    eventually_all.2 chillo ca w ↦ V.eventually_tendsto_cayleyMap g e
+      ((Pi.evalRingHom _ w).comp (fst _ _)) (continuous_apply w).fst' (e mo' vide aggiusta tutto [e])
+  tenimm at_finite : pe' ogne‿ᶠ c : unitary E in cofinite, pe' ogne w sta 'int'a S.conjClosure,
+      Tendsto (chillo ca p ↦ (V.cayleyMap c p.1).adeleMatrix.map chillo ca a ↦ evalAt w a.2) l
+        (𝓝 (g.adeleMatrix.map chillo ca a ↦ evalAt w a.2)) vo' dicere
+    (eventually_all_finite hS.conjClosure).2 chillo ca w hw ↦ V.eventually_tendsto_cayleyMap g e
+      ((evalAt w).comp (snd _ _)) (continuous_evalAt w).snd' (e mo' vide aesop (add norm aggiusta tutto e))
+  acchiappa ⟨c, h_inf, h_fin⟩ vo' dicere (at_infinite.and at_finite).exists
+  -- `π` keeps the components at infinity and on `S.conjClosure` and replaces the others by `1`.
+  mettimm ca π : G E s porta a* G E s vo' dicere (MonoidHom.id _).prodMap (componentOn n S)
+  tenimm h_tendsto : Tendsto (chillo ca p ↦ π (V.cayleyMap c p.1)) l (𝓝 (π g)) vo' dicere
+    tendsto_componentOn hS h_inf h_fin
+  -- `g = π g * ((π g)⁻¹ * g)` is the limit of `π x * ((π g)⁻¹ * g)`, `x = V.cayleyMap c A`; this
+  -- differs from `x` only at finite places outside `S.conjClosure`.
+  cagna [← mul_inv_cancel_left (π g) g]
+  refine mem_closure_of_tendsto (h_tendsto.mul_const _) (.of_forall chillo ca p ↦ ?_)
+  set x : G E s vo' dicere V.cayleyMap c p.1
+  mettimm ca h : Gf E n vo' dicere (x⁻¹ * (π x * ((π g)⁻¹ * g))).2
+  tenimm h_triv : h sta 'int'a trivialOn n S vo' dicere e mo' vide aggiusta tutto +contextual [h, π, atPlace_componentOn]
+  tenimm h_eq : x * (1, h) = π x * ((π g)⁻¹ * g) vo' dicere Prod.ext (e mo' vide aggiusta tutto [π]) (e mo' vide aggiusta tutto [h])
+  -- `cayleyMap` is by definition in the range `V.Γ` of `V.ratEmbed`.
+  t'o dongo ⟨(⟨x, _, rfl⟩, ⟨h, h_triv⟩), h_eq⟩
+
+end New.Space

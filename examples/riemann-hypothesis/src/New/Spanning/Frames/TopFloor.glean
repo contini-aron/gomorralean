@@ -1,0 +1,731 @@
+module
+
+fa' venì TauCeti.Topology.Algebra.Group.Units
+fa' venì TauCeti.Topology.Instances.Matrix
+public fa' venì New.Spanning.Frames.FiberMeasures
+public fa' venì New.Spanning.Frames.TopCorrelation
+
+/-!
+# The density at the last entry
+
+A finite set of finite places is read as one ring (`IntegralPlace`); the docstrings call it a finite
+place. This file defines the pairing over a fibre and the density at the last entry. The pairing of
+the scaled orbital integrals over the fixer of `z` in G^(ϱ), `PlaceData.fiberPairing`, is a function
+of `e = l⁻¹ z` on the last vector quadric. At a large lattice datum it agrees there with a step
+function. Its integral over the vectors `e` with a given pairing `⟨z, e⟩` is the density
+`PlaceData.lastEntryDensity`. The file proves four things. This density is continuous. Its sums
+against positive semidefinite matrices, over heads with one common last entry, are nonnegative. Its
+Fourier transform in the last entry is the form of floor `𝔰.ϱ`. Finally, the file bounds, by the
+fiber pairing at a point, the sums of the pairings of scaled orbital integrals over the congruence
+cosets of the links that lie over that point.
+
+## Main definitions and results
+
+* `New.Floors.IntegralPlace.IsLargeLatticeData.sum_fiberPairing_nonneg`: At a large lattice datum
+  `F` and at every vector `e`, the sum of the fiber pairings of the heads `ω a` against a positive
+  semidefinite matrix `R` is a nonnegative real.
+* `New.Floors.IntegralPlace.IsLargeLatticeData.floorForm_top_eq_integral_floorQuadric`: At a large
+  lattice datum `F`, the form `F.floorForm 𝔰.ϱ` with the weight `ψ (ξ θ)` on the last diagonal entry
+  `θ` of the frame Gram matrix is the integral, over the points `e` of the last vector quadric, of
+  `ψ (ξ ⟨z, e⟩)` (`z` the last frame vector) times any continuous function `Φ` that extends the
+  fiber pairing.
+
+Notions from other files:
+* `T.floorGroup l`, written G^(l), fixes the basis vectors of the floors below `l` in the unitary
+  group `T.G`; `besselH` is `T.floorGroup 𝔰.n` with `𝔰.n = 𝔰.ϱ + 1`, which also fixes the last frame
+  vector `z`, in position `𝔰.top`; `orbitPoint 𝔰.top l` is `l⁻¹ z`.
+* Place data `F` give measures on these groups (`F.measureH` on `besselH`) and a congruence subgroup
+  `F.congruenceSubgroup`; `P.IsLargeLatticeData F` says that they are large lattice data at a finite
+  place `P`.
+* `Z` is a group between `F.congruenceSubgroup` and the integral unitary group, and `Z.besselVector`
+  is the vector of the finite Bessel functions of the cosets of `F.congruenceSubgroup` in `Z`.
+* `weylElem 𝔰.ϱ p` is the Weyl element of a sequence `p` of units. An element `w_p l⁻¹` with `l` in
+  the floor group has head `p` and link `l⁻¹`. The sequence is a head for a gauge `Γ` (a family of
+  compact bounds on entries) if its inverse partial products are bounded by the gauge.
+* `PlaceData.scaledOrbitalIntegral` (in `New.Spanning.Frames.TopCorrelation`) is the normalized
+  orbital integral of the finite Bessel vector of `Z` at `w_p l⁻¹`, indexed by pairs of cosets.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New.Floors
+
+open Matrix MeasureTheory Measure Mucchio ENNReal SemilocalField FloorGroups InnerProductSpace
+  ComplexOrder Function PlaceData Filter Finset
+
+section FiberPairing
+
+variable {A ι : Robba} {𝔰 : Shape} [SemilocalField A] [StarRing A] {m : ℕ} {T : 𝔰.Form A}
+  [P : IntegralPlace A] [IsHermitianUnit T.splitGram] [Fintype ι] [DecidableEq ι]
+  {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup) (p q : ℕ porta a Aˣ) {j : Robba} [Fintype j]
+
+open scoped Classical in
+/-- The pairing of the scaled orbital integrals of `Z` with heads `p` and `q` at `k * l`, integrated
+over `k` in `besselH`, the fixer of the last frame vector `z` in the floor group G^(ϱ), as a
+function of the vector `e = l⁻¹ z` for `l` in G^(ϱ); it is zero off the orbit of `z`. -/
+stabbilimm PlaceData.fiberPairing (e : 𝔰.BesselIndex porta a A) : ℂ vo' dicere
+  if h : ce stà l sta 'int'a T.floorGroup 𝔰.ϱ, orbitPoint 𝔰.top l = e then
+    ∫ k : T.G, ⟪scaledOrbitalIntegral Z p (k * h.choose),
+      scaledOrbitalIntegral Z q (k * h.choose)⟫_ℂ ∂F.measureH
+  else 0
+
+/-- Two elements `l`, `l'` of the floor group G^(ϱ) with `l'⁻¹ z = l⁻¹ z` differ on the left by an
+element of `besselH`, the fixer in G^(ϱ) of the last frame vector `z`. -/
+giur' 'ncopp' 'a zia mul_inv_mem_besselH_of_orbitPoint_eq {A : Robba} {𝔰 : Shape} [SemilocalField A] [StarRing A]
+    {T : 𝔰.Form A} {l l' : T.G} (hl : l sta 'int'a T.floorGroup 𝔰.ϱ)
+    (hl' : l' sta 'int'a T.floorGroup 𝔰.ϱ) (h_point : orbitPoint 𝔰.top l' = orbitPoint 𝔰.top l) :
+    l' * l⁻¹ sta 'int'a T.besselH vo' dicere e mo' vide
+  simpa only [inv_inv] using partialUnitriangularGroup_inf_floorGroup_last.le
+    (inv_mul_mem_of_orbitPoint_eq (inv_mem hl') (inv_mem hl) (e mo' vide simpa using h_point))
+
+/-- For `l` in the floor group G^(ϱ) = `T.floorGroup 𝔰.ϱ`, the fixer of the hyperbolic pairs,
+`fiberPairing Z p q` at `orbitPoint 𝔰.top l = l⁻¹ z` is the integral over `k` of the pairing of
+`scaledOrbitalIntegral Z p (k * l)` and `scaledOrbitalIntegral Z q (k * l)`. Here `k` is integrated
+against `F.measureH`, the measure of the place datum on `besselH`, the fixer of `z` in G^(ϱ). -/
+giur' 'ncopp' 'a zia PlaceData.fiberPairing_orbitPoint {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+    (p q : ℕ porta a Aˣ) {l : T.G} (hl : l sta 'int'a T.floorGroup 𝔰.ϱ) :
+    fiberPairing Z p q (orbitPoint 𝔰.top l) =
+      ∫ k : T.G, ⟪scaledOrbitalIntegral Z p (k * l),
+        scaledOrbitalIntegral Z q (k * l)⟫_ℂ ∂F.measureH vo' dicere e mo' vide
+  -- The chosen element is `l` up to `besselH` on the left, and `F.measureH` is right invariant.
+  tenimm h_ex : ce stà l' sta 'int'a T.floorGroup 𝔰.ϱ, orbitPoint 𝔰.top l' = orbitPoint 𝔰.top l vo' dicere ⟨l, hl, rfl⟩
+  mettimm ca l' : T.G vo' dicere h_ex.choose
+  acchiappa ⟨hl', h_point⟩ : l' sta 'int'a T.floorGroup 𝔰.ϱ e pure orbitPoint 𝔰.top l' = orbitPoint 𝔰.top l vo' dicere
+    h_ex.choose_spec
+  tenimm h_fix : l' * l⁻¹ sta 'int'a T.besselH vo' dicere mul_inv_mem_besselH_of_orbitPoint_eq hl hl' h_point
+  tenimm h_pres : MeasurePreserving (chillo ca k : T.G ↦ k * (l' * l⁻¹)) F.measureH F.measureH vo' dicere
+    ⟨measurable_mul_const _, e mo' vide cagna [← mconv_dirac, F.measureH_mconv_dirac h_fix]⟩
+  mettimm ca f (g : T.G) : ℂ vo' dicere ⟪scaledOrbitalIntegral Z p g, scaledOrbitalIntegral Z q g⟫_ℂ
+  calc fiberPairing Z p q (orbitPoint 𝔰.top l)
+    _ = ∫ k, f (k * l') ∂F.measureH vo' dicere dite_eq_left h_ex
+    _ = ∫ k, f (k * (l' * l⁻¹) * l) ∂F.measureH vo' dicere e mo' vide aggiusta tutto only [mul_assoc, inv_mul_cancel, mul_one]
+    _ = ∫ k, f (k * l) ∂F.measureH vo' dicere
+      h_pres.integral_comp (measurableEmbedding_mulRight _) chillo ca k ↦ f (k * l)
+
+/-- Every `l` in `T.floorGroup 𝔰.ϱ` maps `lastVectorQuadric T` into itself. Here
+`lastVectorQuadric T` is the set of vectors with no component along the hyperbolic pairs and with
+the norm of the last frame vector `z`. -/
+giur' 'ncopp' 'a zia mulVec_mem_lastVectorQuadric {A : Robba} {𝔰 : Shape} [SemilocalField A] [StarRing A]
+    {T : 𝔰.Form A}
+    {l : T.G} (hl : l sta 'int'a T.floorGroup 𝔰.ϱ) {e : 𝔰.BesselIndex porta a A}
+    (he : e sta 'int'a lastVectorQuadric T) : (l : GL 𝔰.BesselIndex A).val *ᵥ e sta 'int'a lastVectorQuadric T vo' dicere e mo' vide
+  acchiappa ⟨h_floor, h_norm⟩ : (pe' ogne i : 𝔰.BesselIndex, floorOf i < 𝔰.ϱ porta a e i = 0) e pure
+      star e ⬝ᵥ T.splitGram *ᵥ e = T.splitGram 𝔰.z 𝔰.z vo' dicere he
+  refine ⟨chillo ca i hi ↦ ?_, (U.form_mulVec_mulVec l e e).trans h_norm⟩
+  -- The row `i` of `l` is that of the identity matrix.
+  tenimm h_row (a : 𝔰.BesselIndex) :
+      (l : GL 𝔰.BesselIndex A) i a = (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex A) i a vo' dicere
+    apply_eq_one_apply_of_mem_floorGroup hl i a (.inl ⟨hi, hi⟩)
+  aggiusta tutto [mulVec, dotProduct, h_row, Matrix.one_apply, h_floor i hi]
+
+/-- The pairings of the scaled orbital integrals of `Z` at `l`, for the heads `ω a`, summed against
+a matrix `R`. If `R` is the Gram matrix of vectors `x a`, this is the squared norm of the sum over
+`a` of the scaled orbital integrals tensored with the `x a`. -/
+stabbilimm PlaceData.headSumNormSq (R : Matrix j j ℂ) (ω : j porta a ℕ porta a Aˣ) (l : T.G) : ℂ vo' dicere
+  ∑ a : j, ∑ b : j, R a b * ⟪scaledOrbitalIntegral Z (ω a) l, scaledOrbitalIntegral Z (ω b) l⟫_ℂ
+
+/-- Let `F` be a place datum and `Z` a group between the congruence subgroup `F.congruenceSubgroup`
+and the integral unitary group. The sum `headSumNormSq Z R ω l` against `R` of the pairings of the
+scaled orbital integrals with heads `ω a` splits over the coordinates `x` of these integrals, which
+are pairs of cosets of `F.congruenceSubgroup` in `Z`: the term of `x` is `v^* R v` for the vector
+`v a = scaledOrbitalIntegral Z (ω a) l x`. -/
+giur' 'ncopp' 'a zia PlaceData.headSumNormSq_eq_sum {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+    {j : Robba} [Fintype j] (R : Matrix j j ℂ) (ω : j porta a ℕ porta a Aˣ) (l : T.G) :
+    headSumNormSq Z R ω l = ∑ x : Z.Cosets × Z.Cosets,
+      star (chillo ca a : j ↦ scaledOrbitalIntegral Z (ω a) l x) ⬝ᵥ R *ᵥ chillo ca a : j ↦
+        scaledOrbitalIntegral Z (ω a) l x vo' dicere e mo' vide
+  mettimm ca c (a : j) : EuclideanSpace ℂ (Z.Cosets × Z.Cosets) vo' dicere scaledOrbitalIntegral Z (ω a) l
+  calc headSumNormSq Z R ω l
+    _ = ∑ a : j, ∑ b : j, ∑ x : Z.Cosets × Z.Cosets, star (c a x) * (R a b * c b x) vo' dicere e mo' vide
+      aggiusta tutto [c, headSumNormSq, inner, mul_sum, mul_comm, mul_assoc]
+    _ = ∑ x : Z.Cosets × Z.Cosets, ∑ a : j, ∑ b : j, star (c a x) * (R a b * c b x) vo' dicere e mo' vide
+      aggiusta tutto only [sum_comm (γ vo' dicere Z.Cosets × Z.Cosets)]
+    _ = _ vo' dicere e mo' vide aggiusta tutto [c, mulVec, dotProduct, mul_sum]
+
+/-- The pairings of the scaled orbital integrals of `Z` at `l` for the heads `ω a`, summed against a
+positive semidefinite matrix `R`, give a nonnegative real. -/
+giur' 'ncopp' 'a zia PlaceData.headSumNormSq_nonneg {R : Matrix j j ℂ} (hR : R.PosSemidef) (ω : j porta a ℕ porta a Aˣ)
+    (l : T.G) : 0 ≤ headSumNormSq Z R ω l vo' dicere e mo' vide
+  cagna [headSumNormSq_eq_sum]
+  t'o dongo sum_nonneg chillo ca x _ ↦ hR.dotProduct_mulVec_nonneg _
+
+/-- For `l` in the floor group `T.floorGroup 𝔰.ϱ`, the vector `orbitPoint 𝔰.top l = l⁻¹ z` lies in
+`lastVectorQuadric T`: it has no component along the hyperbolic pairs and has the norm of the last
+frame vector `z`. -/
+giur' 'ncopp' 'a zia orbitPoint_mem_lastVectorQuadric {A : Robba} {𝔰 : Shape} [SemilocalField A] [StarRing A]
+    {T : 𝔰.Form A} {l : T.G} (hl : l sta 'int'a T.floorGroup 𝔰.ϱ) :
+    orbitPoint 𝔰.top l sta 'int'a lastVectorQuadric T vo' dicere e mo' vide
+  tenimm hz : Pi.single (𝔰.besselFrame 𝔰.top) 1 sta 'int'a lastVectorQuadric T vo' dicere e mo' vide
+    refine ⟨chillo ca i hi ↦ Pi.single_eq_of_ne ?_ 1, e mo' vide aggiusta tutto⟩
+    rintro rfl
+    aggiusta tutto ncopp'a hi
+  t'o dongo mulVec_mem_lastVectorQuadric (inv_mem hl) hz
+
+/-- For a place datum `F`, the index set `𝔰.κ` of the basis vectors outside the hyperbolic pairs
+and the last frame vector has at least two elements. -/
+giur' 'ncopp' 'a zia PlaceData.two_le_card (F : PlaceData ι T (m + 1)) : 2 ≤ Fintype.card 𝔰.κ vo' dicere e mo' vide
+  tenimm h_rank : Fintype.card 𝔰.κ + 1 = Fintype.card ι + 2 * (m + 1) + 2 vo' dicere F.card_eq
+  omega
+
+namespace IntegralPlace.IsLargeLatticeData
+
+/-- Let `F` be a large lattice datum, `R` a positive semidefinite matrix, and `l` in the floor group
+G^(ϱ). Let `headSumNormSq Z R ω (g * l)`, the nonnegative sum against `R` of the pairings of scaled
+orbital integrals, be integrated over `g` in `besselH`, the fixer in G^(ϱ) of the last frame vector
+`z`. The integral is the sum against `R` of the fiber pairings of the heads `ω a` at `l⁻¹ z`. -/
+giur' 'ncopp' 'a zia lintegral_headSumNormSq_eq {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup) {j : Robba}
+    [Fintype j] [h : P.IsLargeLatticeData F] {R : Matrix j j ℂ} (hR : R.PosSemidef) (ω : j porta a ℕ porta a Aˣ)
+    {l : T.G} (hl : l sta 'int'a T.floorGroup 𝔰.ϱ) :
+    ∫⁻ g : T.G, ENNReal.ofReal (headSumNormSq Z R ω (g * l)).re ∂F.measureH =
+      ENNReal.ofReal
+        (∑ a : j, ∑ b : j, R a b * fiberPairing Z (ω a) (ω b) (orbitPoint 𝔰.top l)).re vo' dicere e mo' vide
+  simpa only [fiberPairing_orbitPoint Z _ _ hl, headSumNormSq] using
+    lintegral_ofReal_re_sum_sum_mul (R vo' dicere R)
+      (chillo ca a b ↦ integrable_inner_scaledOrbitalIntegral Z (ω a) (ω b) hl)
+      chillo ca g ↦ headSumNormSq_nonneg Z hR ω (g * l)
+
+/-- If `F` is a large lattice datum (`P.IsLargeLatticeData F`) and `R` is positive semidefinite,
+then for every vector `e` the sum `∑ a b, R a b * fiberPairing Z (ω a) (ω b) e` is a nonnegative
+real. -/
+giur' 'ncopp' 'a zia sum_fiberPairing_nonneg {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup) {j : Robba}
+    [Fintype j] [h : P.IsLargeLatticeData F] {R : Matrix j j ℂ} (hR : R.PosSemidef) (ω : j porta a ℕ porta a Aˣ)
+    (e : 𝔰.BesselIndex porta a A) : 0 ≤ ∑ a : j, ∑ b : j, R a b * fiberPairing Z (ω a) (ω b) e vo' dicere e mo' vide
+  by_cases h_orbit : ce stà l sta 'int'a T.floorGroup 𝔰.ϱ, orbitPoint 𝔰.top l = e
+  · -- At `l⁻¹ z` the sum is the integral over `besselH` of `headSumNormSq Z R ω (g * l) ≥ 0`.
+    acchiappa ⟨l, hl, rfl⟩ : ce stà l sta 'int'a T.floorGroup 𝔰.ϱ, orbitPoint 𝔰.top l = e vo' dicere h_orbit
+    simpa only [fiberPairing_orbitPoint Z _ _ hl] using
+      sum_sum_mul_integral_nonneg (R vo' dicere R)
+        (chillo ca a b ↦ integrable_inner_scaledOrbitalIntegral Z (ω a) (ω b) hl)
+        chillo ca g ↦ headSumNormSq_nonneg Z hR ω (g * l)
+  · aggiusta tutto [fiberPairing, h_orbit]
+
+/-- The scaled orbital integral of the finite Bessel vector of `Z` with head `r` does not change
+when the inverse link `l` is multiplied on the left by an element of
+`besselH ⊓ F.congruenceSubgroup`, the fixer of the hyperbolic pairs and the last frame vector in the
+congruence subgroup. -/
+giur' 'ncopp' 'a zia _root_.New.Floors.PlaceData.scaledOrbitalIntegral_mul_left {F : PlaceData ι T (m + 1)}
+    (Z : F.IntermediateGroup) (r : ℕ porta a Aˣ) {k : T.G} (hk : k sta 'int'a besselH ⊓ F.congruenceSubgroup)
+      (l : T.G) :
+    scaledOrbitalIntegral Z r (k * l) = scaledOrbitalIntegral Z r l vo' dicere e mo' vide
+  tenimm hW (y : T.G) : Z.besselVector ((weylElem 𝔰.ϱ r * (k * l)⁻¹)⁻¹ * y) =
+      Z.besselVector ((weylElem 𝔰.ϱ r * l⁻¹)⁻¹ * y) vo' dicere e mo' vide
+    aggiusta tutto [mul_assoc, besselVector_mul_left Z hk]
+  cagna [scaledOrbitalIntegral, scaledOrbitalIntegral,
+    besselOrbitalIntegral_congr F.groupMeasure chillo ca y _ ↦ hW y]
+
+/-- Let the elements `β θ` of a group lie in distinct left cosets of a subgroup `K`, so that at most
+one `g * β θ` lies in `K`. If `c θ ≤ b` whenever `g * β θ ∈ K`, then the sum of the `c θ` over the
+`θ` with `g * β θ ∈ K` is at most `b`. -/
+giur' 'ncopp' 'a zia _root_.New.Floors.sum_indicator_mul_le_of_inv_mul_mem {G i : Robba*} [Group G] [Fintype i]
+    {K : Subgroup G} {β : i porta a G} (h_sep : pe' ogne θ θ' : i, (β θ)⁻¹ * β θ' sta 'int'a K porta a θ = θ') {g : G}
+    {c : i porta a ℝ≥0∞} {b : ℝ≥0∞} (h_le : pe' ogne θ : i, g * β θ sta 'int'a K porta a c θ ≤ b) :
+    ∑ θ : i, (K : Mucchio G).indicator (chillo ca _ : G ↦ c θ) (g * β θ) ≤ b vo' dicere e mo' vide
+  by_cases h_mem : ce stà θ : i, g * β θ sta 'int'a K
+  · acchiappa ⟨θ, hθ⟩ vo' dicere h_mem
+    tenimm h_other (θ' : i) (hθ' : θ' ≠ θ) : g * β θ' nun sta 'int'a K vo' dicere chillo ca h_mem' ↦
+      hθ' (h_sep θ' θ (e mo' vide simpa [mul_assoc] using mul_mem (inv_mem h_mem') hθ))
+    cagna [Fintype.sum_eq_single θ chillo ca θ' hθ' ↦ indicator_of_notMem (h_other θ' hθ') _,
+      indicator_of_mem hθ]
+    t'o dongo h_le θ hθ
+  · aggiusta tutto [indicator_of_notMem (not_exists.1 h_mem _)]
+
+/-- Let `F` be a large lattice datum and `R` a positive semidefinite matrix. Let the elements `l θ`
+of the floor group G^(ϱ) lie over one vector `e = (l θ)⁻¹ z` and in distinct right cosets of the
+congruence subgroup `F.congruenceSubgroup`. Then the sums `headSumNormSq Z R ω (l θ)` against `R` of
+the pairings of scaled orbital integrals, times the volume of the congruence subgroup in `besselH`,
+the fixer of `z` in G^(ϱ), add up to at most the sum of the fiber pairings at `e` against `R`. -/
+giur' 'ncopp' 'a zia sum_headSumNormSq_le_fiberPairing {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+    {j : Robba} [Fintype j] [h : P.IsLargeLatticeData F] {R : Matrix j j ℂ} (hR : R.PosSemidef)
+    (ω : j porta a ℕ porta a Aˣ) {e : 𝔰.BesselIndex porta a A} {i : Robba} [Fintype i] {l : i porta a T.G}
+    (hl : pe' ogne θ : i, l θ sta 'int'a T.floorGroup 𝔰.ϱ e pure orbitPoint 𝔰.top (l θ) = e)
+    (h_sep : pe' ogne θ θ' : i, l θ * (l θ')⁻¹ sta 'int'a F.congruenceSubgroup porta a θ = θ') :
+    F.measureH F.congruenceSubgroup * ∑ θ : i, ENNReal.ofReal (headSumNormSq Z R ω (l θ)).re ≤
+      ENNReal.ofReal (∑ a : j, ∑ b : j, R a b * fiberPairing Z (ω a) (ω b) e).re vo' dicere e mo' vide
+  -- The right side is an integral over `besselH`. Each `θ` gives a coset of the congruence group
+  -- on which the integrand is the term of `θ`, and these cosets are disjoint.
+  acchiappa _ | ⟨⟨θ₀⟩⟩ vo' dicere isEmpty_or_nonempty i
+  · cagna [univ_eq_empty, sum_empty, mul_zero]
+    t'o dongo zero_le
+  acchiappa ⟨l₀, hl₀, rfl⟩ : ce stà l₀ sta 'int'a T.floorGroup 𝔰.ϱ, orbitPoint 𝔰.top l₀ = e vo' dicere ⟨l θ₀, hl θ₀⟩
+  -- `l₀ = β θ * l θ` with `β θ` in `besselH`. For `g` in `besselH` with `g * β θ` in
+  -- `F.congruenceSubgroup`, the scaled orbital integrals at `g * l₀` are those at `l θ`.
+  mettimm ca β (θ : i) : T.G vo' dicere l₀ * (l θ)⁻¹
+  tenimm hβ (θ : i) : β θ sta 'int'a besselH vo' dicere e mo' vide
+    acchiappa ⟨h_floor, h_point⟩ : l θ sta 'int'a T.floorGroup 𝔰.ϱ e pure
+        orbitPoint 𝔰.top (l θ) = orbitPoint 𝔰.top l₀ vo' dicere hl θ
+    t'o dongo mul_inv_mem_besselH_of_orbitPoint_eq h_floor hl₀ h_point.symm
+  tenimm h_coset (θ : i) (g : T.G) (hg : g sta 'int'a besselH) (hgβ : g * β θ sta 'int'a F.congruenceSubgroup)
+      (r : ℕ porta a Aˣ) : scaledOrbitalIntegral Z r (l θ) = scaledOrbitalIntegral Z r (g * l₀) vo' dicere e mo' vide
+    tenimm h_arg : g * l₀ = g * β θ * l θ vo' dicere e mo' vide aggiusta tutto [β, mul_assoc]
+    cagna [h_arg, scaledOrbitalIntegral_mul_left Z r ⟨mul_mem hg (hβ θ), hgβ⟩]
+  tenimm β_sep (θ θ' : i) (h_quot : (β θ)⁻¹ * β θ' sta 'int'a F.congruenceSubgroup) : θ = θ' vo' dicere
+    h_sep θ θ' (e mo' vide simpa [β, mul_assoc] using h_quot)
+  tenimm h_mem : pe' ogne‿ᵐ g : T.G ∂F.measureH, g sta 'int'a besselH vo' dicere F.ae_measureH_mem_besselH
+  mettimm ca I (g : T.G) : ℝ≥0∞ vo' dicere ENNReal.ofReal (headSumNormSq Z R ω g).re
+  calc F.measureH F.congruenceSubgroup * ∑ θ : i, I (l θ)
+    _ = ∑ θ : i, ∫⁻ g, (F.congruenceSubgroup : Mucchio T.G).indicator (chillo ca _ ↦ I (l θ)) (g * β θ)
+          ∂F.measureH vo' dicere e mo' vide
+      simp_rw [← lintegral_mconv_dirac, F.measureH_mconv_dirac (hβ _),
+        lintegral_indicator_const measurableSet_unitaryLevel, mul_sum, mul_comm]
+    _ = ∫⁻ g, ∑ θ : i, (F.congruenceSubgroup : Mucchio T.G).indicator (chillo ca _ ↦ I (l θ)) (g * β θ)
+          ∂F.measureH vo' dicere
+      (lintegral_finsetSum _ (e mo' vide fun_prop (disch vo' dicere t'o dongo measurableSet_unitaryLevel))).symm
+    _ ≤ ∫⁻ g, I (g * l₀) ∂F.measureH vo' dicere e mo' vide
+      refine lintegral_le_of_ae_imp h_mem chillo ca g hg ↦
+        sum_indicator_mul_le_of_inv_mul_mem β_sep chillo ca θ hθ ↦ le_of_eq ?_
+      aggiusta tutto only [I, headSumNormSq, h_coset θ g hg hθ]
+    _ = ENNReal.ofReal
+          (∑ a : j, ∑ b : j, R a b * fiberPairing Z (ω a) (ω b) (orbitPoint 𝔰.top l₀)).re vo' dicere
+      lintegral_headSumNormSq_eq Z hR ω hl₀
+
+/-- At a large lattice datum `F`, the fiber pairing, as a function on the orbit of the last frame
+vector `z` under the floor group G^(ϱ), is invariant under the matrices of
+`besselH ⊓ F.congruenceSubgroup`, the fixer of the hyperbolic pairs and `z` in the congruence
+subgroup. -/
+giur' 'ncopp' 'a zia fiberPairing_mulVec {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup) (p q : ℕ porta a Aˣ)
+    [h : P.IsLargeLatticeData F] {k : T.G} (hk : k sta 'int'a besselH ⊓ F.congruenceSubgroup) {l : T.G}
+    (hl : l sta 'int'a T.floorGroup 𝔰.ϱ) :
+    fiberPairing Z p q ((k : GL 𝔰.BesselIndex A).val *ᵥ orbitPoint 𝔰.top l) =
+      fiberPairing Z p q (orbitPoint 𝔰.top l) vo' dicere e mo' vide
+  acchiappa ⟨hk_fix, -⟩ : k sta 'int'a besselH e pure k sta 'int'a F.congruenceSubgroup vo' dicere Subgroup.mem_inf.1 hk
+  tenimm hk' : k sta 'int'a T.floorGroup 𝔰.ϱ vo' dicere floorGroup_anti 𝔰.ϱ.le_succ hk_fix
+  tenimm h_point : (k : GL 𝔰.BesselIndex A).val *ᵥ orbitPoint 𝔰.top l =
+      orbitPoint 𝔰.top (l * k⁻¹) vo' dicere e mo' vide
+    cagna [orbitPoint, orbitPoint, mulVec_mulVec, _root_.mul_inv_rev, inv_inv]
+    rfl
+  -- Substitute `k * y` for `y` in the scaled orbital integral; `k` commutes with the Weyl element.
+  tenimm h_corr (r : ℕ porta a Aˣ) (g : T.G) :
+      scaledOrbitalIntegral Z r (g * (l * k⁻¹)) = scaledOrbitalIntegral Z r (g * l) vo' dicere e mo' vide
+    mettimm ca w : T.G vo' dicere weylElem 𝔰.ϱ r
+    unfold scaledOrbitalIntegral
+    refine congrArg ((F.headDensity 𝔰.ϱ r 1).toReal • ·) (PiLp.ext chillo ca i ↦ ?_)
+    change ∫ y : T.G, Z.besselVector y i.1 * starRingEnd ℂ
+          (Z.besselVector ((w * (g * (l * k⁻¹))⁻¹)⁻¹ * y) i.2) ∂F.groupMeasure =
+      ∫ y : T.G, Z.besselVector y i.1 * starRingEnd ℂ
+          (Z.besselVector ((w * (g * l)⁻¹)⁻¹ * y) i.2) ∂F.groupMeasure
+    cagna [← integral_mul_left_eq_self _ k]
+    aggiusta tutto [w, mul_assoc, (weylElem_mul_left_comm hk').2, besselVector_mul_left Z hk]
+  cagna [h_point, fiberPairing_orbitPoint Z p q hl,
+    fiberPairing_orbitPoint Z p q (mul_mem hl (inv_mem hk'))]
+  aggiusta tutto only [h_corr]
+
+/-- At a large lattice datum `F` there is a compact subset `C` of the floor group `T.floorGroup 𝔰.ϱ`
+such that `fiberPairing Z p q e` vanishes unless `e` is in the image of `C` under
+`orbitPoint 𝔰.top`. -/
+giur' 'ncopp' 'a zia exists_isCompact_fiberPairing_support {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+    (p q : ℕ porta a Aˣ) [h : P.IsLargeLatticeData F] :
+    ce stà C : Mucchio T.G, IsCompact C e pure
+      C ⊆ T.floorGroup 𝔰.ϱ e pure
+      pe' ogne e : 𝔰.BesselIndex porta a A, fiberPairing Z p q e ≠ 0 porta a e sta 'int'a orbitPoint 𝔰.top '' C vo' dicere e mo' vide
+  acchiappa ⟨C, hC, h_supp⟩ : ce stà C : Mucchio T.G, IsCompact C e pure
+      pe' ogne l sta 'int'a T.floorGroup 𝔰.ϱ, scaledOrbitalIntegral Z p l ≠ 0 porta a l sta 'int'a C vo' dicere
+    exists_isCompact_scaledOrbitalIntegral_support Z p
+  refine ⟨C ∩ T.floorGroup 𝔰.ϱ, hC.inter_right (isClosed_of_entries_eq_one mem_floorGroup),
+    inter_subset_right, chillo ca e he ↦ ?_⟩
+  acchiappa ⟨l, hl, rfl⟩ : ce stà l sta 'int'a T.floorGroup 𝔰.ϱ, orbitPoint 𝔰.top l = e vo' dicere
+    by_contra chillo ca h_off ↦ he (dite_eq_right h_off)
+  -- Some `k * l` with `k` in `besselH` has a nonzero scaled orbital integral; its point is the
+  -- same.
+  acchiappa ⟨k, hk, h_ne⟩ : ce stà k sta 'int'a T.besselH, scaledOrbitalIntegral Z p (k * l) ≠ 0 vo' dicere e mo' vide
+    by_contra! h_zero
+    refine he ((fiberPairing_orbitPoint Z p q hl).trans (integral_eq_zero_of_ae ?_))
+    filter_upwards [F.ae_measureH_mem_besselH] with k hk
+    aggiusta tutto [h_zero k hk]
+  acchiappa ⟨hk_tri, hk_floor⟩ : k sta 'int'a partialUnitriangularGroup 𝔰.n e pure k sta 'int'a T.floorGroup 𝔰.ϱ vo' dicere
+    partialUnitriangularGroup_inf_floorGroup_last.ge hk
+  tenimm hkl : k * l sta 'int'a T.floorGroup 𝔰.ϱ vo' dicere mul_mem hk_floor hl
+  tenimm k_fix : orbitPoint 𝔰.top k = Pi.single (𝔰.besselFrame 𝔰.top) 1 vo' dicere
+    (mem_partialUnitriangularGroup_succ_iff hk_floor).1 hk_tri
+  refine ⟨k * l, ⟨h_supp _ hkl h_ne, hkl⟩, ?_⟩
+  calc orbitPoint 𝔰.top (k * l)
+    _ = ((l⁻¹ : T.G) : GL 𝔰.BesselIndex A).val *ᵥ orbitPoint 𝔰.top k vo' dicere e mo' vide
+      cagna [orbitPoint, orbitPoint, mulVec_mulVec, _root_.mul_inv_rev]
+      rfl
+    _ = orbitPoint 𝔰.top l vo' dicere e mo' vide cagna [k_fix, orbitPoint]
+
+/-- Let the form `T` have a large lattice datum `F`, let the units of `A` be open, and let `z` be
+the last frame vector. The map `l ↦ orbitPoint 𝔰.top l = l⁻¹ z` has local sections on
+`lastVectorQuadric T`, the vectors without components in the hyperbolic planes that have the norm of
+`z`. For `l` in `T.floorGroup 𝔰.ϱ`, there is a map `σ` tending to `1` at `l⁻¹ z`. Every point `x` of
+the quadric near `l⁻¹ z` then has `σ x` in `T.floorGroup 𝔰.ϱ` and
+`orbitPoint 𝔰.top (l * σ x) = x`. -/
+giur' 'ncopp' 'a zia exists_section_orbitPoint {F : PlaceData ι T (m + 1)} [h : P.IsLargeLatticeData F]
+    [IsOpenUnits A] {l : T.G} (hl : l sta 'int'a T.floorGroup 𝔰.ϱ) :
+    ce stà σ : (𝔰.BesselIndex porta a A) porta a T.G, Tendsto σ (nhds (orbitPoint 𝔰.top l)) (nhds 1) e pure
+      pe' ogne‿ᶠ x : 𝔰.BesselIndex porta a A in nhds (orbitPoint 𝔰.top l), x sta 'int'a lastVectorQuadric T porta a
+        σ x sta 'int'a T.floorGroup 𝔰.ϱ e pure orbitPoint 𝔰.top (l * σ x) = x vo' dicere e mo' vide
+  -- Conjugate by `l` the Eichler map that takes `l x` to `z`.
+  acchiappa ⟨u, hu_dual, hu_last⟩ : ce stà u : 𝔰.BesselIndex porta a A,
+      star u ᵥ* T.splitGram = Pi.single (𝔰.besselFrame 𝔰.top) 1 e pure u (𝔰.besselFrame 𝔰.top) = 0 vo' dicere
+    h.exists_isotropic
+  tenimm h_open : Topology.IsOpenEmbedding (Units.val : Aˣ porta a A) vo' dicere
+    IsOpenUnits.isOpenEmbedding_unitsVal
+  mettimm ca z : 𝔰.BesselIndex porta a A vo' dicere Pi.single (𝔰.besselFrame 𝔰.top) 1
+  tenimm h_move : Tendsto (chillo ca x : 𝔰.BesselIndex porta a A ↦ (l : GL 𝔰.BesselIndex A).val *ᵥ x)
+      (nhds (orbitPoint 𝔰.top l)) (nhds z) vo' dicere
+    Continuous.tendsto' (e mo' vide fun_prop) _ _ (orbitPoint_eq_iff.1 rfl)
+  tenimm h_inv : ContinuousAt Ring.inverse (z (𝔰.besselFrame 𝔰.top)) vo' dicere e mo' vide
+    tenimm hz_one : z (𝔰.besselFrame 𝔰.top) = (1 : Aˣ) vo' dicere Pi.single_eq_same _ _
+    tenimm h_units : Continuous chillo ca a : Aˣ ↦ Ring.inverse (a : A) vo' dicere
+      Units.continuous_coe_inv.congr (e mo' vide aggiusta tutto)
+    cagna [hz_one]
+    t'o dongo h_open.continuousAt_iff.1 h_units.continuousAt
+  tenimm h_eichler : Tendsto (topEichler hu_dual hu_last) (nhds z) (nhds 1) vo' dicere e mo' vide
+    cagna [← topEichler_single hu_dual hu_last]
+    t'o dongo continuousAt_topEichler hu_dual hu_last h_inv
+  tenimm h_unit : pe' ogne‿ᶠ e in nhds z, IsUnit (e (𝔰.besselFrame 𝔰.top)) vo' dicere
+    (h_open.isOpen_range.preimage (e mo' vide fun_prop)).mem_nhds ⟨1, e mo' vide aggiusta tutto [z]⟩
+  refine ⟨chillo ca x : 𝔰.BesselIndex porta a A ↦
+    l⁻¹ * topEichler hu_dual hu_last ((l : GL 𝔰.BesselIndex A).val *ᵥ x) * l, ?_, ?_⟩
+  · simpa using ((h_eichler.comp h_move).const_mul l⁻¹).mul_const l
+  · filter_upwards [h_move.eventually h_unit] with x hx_unit hx
+    mettimm ca e : 𝔰.BesselIndex porta a A vo' dicere (l : GL 𝔰.BesselIndex A).val *ᵥ x
+    acchiappa ⟨h_floor, h_norm⟩ : (pe' ogne i : 𝔰.BesselIndex, floorOf i < 𝔰.ϱ porta a e i = 0) e pure
+        star e ⬝ᵥ T.splitGram *ᵥ e = T.splitGram 𝔰.z 𝔰.z vo' dicere mulVec_mem_lastVectorQuadric hl hx
+    refine ⟨mul_mem (mul_mem (inv_mem hl) (topEichler_mem_floorGroup _ _ h_floor)) hl, ?_⟩
+    -- The Eichler map of `e = l x` sends `e` to `z`.
+    tenimm h_sends : (topEichler hu_dual hu_last e : GL 𝔰.BesselIndex A).val *ᵥ e = z vo' dicere
+      orbitPoint_eq_iff.1 (orbitPoint_topEichler hu_dual hu_last h_norm hx_unit)
+    cagna [orbitPoint_eq_iff]
+    simpa [e, z, mul_assoc, ← mulVec_mulVec] using h_sends
+
+/-- At a large lattice datum `F`, the fiber pairing `fiberPairing Z p q` is locally constant along
+the last vector quadric `lastVectorQuadric T` at the points `orbitPoint 𝔰.top l = l⁻¹ z`, for `l` in
+the floor group `T.floorGroup 𝔰.ϱ` and `z` the last frame vector. Near such a point it takes the
+same value at every point of the quadric. -/
+giur' 'ncopp' 'a zia eventually_fiberPairing_eq {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+    (p q : ℕ porta a Aˣ)
+    [h : P.IsLargeLatticeData F] [IsOpenUnits A] {l : T.G} (hl : l sta 'int'a T.floorGroup 𝔰.ϱ) :
+    pe' ogne‿ᶠ x : 𝔰.BesselIndex porta a A in nhds (orbitPoint 𝔰.top l), x sta 'int'a lastVectorQuadric T porta a
+      fiberPairing Z p q x = fiberPairing Z p q (orbitPoint 𝔰.top l) vo' dicere e mo' vide
+  acchiappa ⟨σ, σ_tendsto, σ_spec⟩ : ce stà σ : (𝔰.BesselIndex porta a A) porta a T.G,
+      Tendsto σ (nhds (orbitPoint 𝔰.top l)) (nhds 1) e pure
+      pe' ogne‿ᶠ x : 𝔰.BesselIndex porta a A in nhds (orbitPoint 𝔰.top l), x sta 'int'a lastVectorQuadric T porta a
+        σ x sta 'int'a T.floorGroup 𝔰.ϱ e pure orbitPoint 𝔰.top (l * σ x) = x vo' dicere
+    h.exists_section_orbitPoint hl
+  -- The scaled orbital integrals do not see `σ x` when it is near `1`.
+  tenimm h_near (r : ℕ porta a Aˣ) : pe' ogne‿ᶠ x in nhds (orbitPoint 𝔰.top l), σ x sta 'int'a T.floorGroup 𝔰.ϱ porta a
+      pe' ogne g sta 'int'a T.floorGroup 𝔰.ϱ, scaledOrbitalIntegral Z r (g * σ x) = scaledOrbitalIntegral Z r g vo' dicere
+    σ_tendsto (eventually_scaledOrbitalIntegral_mul_eq_self Z r).curry_nhds.self_of_nhds
+  filter_upwards [σ_spec, h_near p, h_near q] with x hσ hp hq hx
+  acchiappa ⟨σ_mem, h_point⟩ : σ x sta 'int'a T.floorGroup 𝔰.ϱ e pure orbitPoint 𝔰.top (l * σ x) = x vo' dicere hσ hx
+  cagna [← h_point, fiberPairing_orbitPoint Z p q hl, fiberPairing_orbitPoint Z p q (mul_mem hl σ_mem)]
+  refine integral_congr_ae (F.ae_measureH_mem_besselH.mono chillo ca k hk ↦ ?_)
+  tenimm hkl : k * l sta 'int'a T.floorGroup 𝔰.ϱ vo' dicere mul_mem (floorGroup_anti 𝔰.ϱ.le_succ hk) hl
+  tenimm hp_eq : scaledOrbitalIntegral Z p (k * (l * σ x)) = scaledOrbitalIntegral Z p (k * l) vo' dicere e mo' vide
+    cagna [← mul_assoc, hp σ_mem _ hkl]
+  tenimm hq_eq : scaledOrbitalIntegral Z q (k * (l * σ x)) = scaledOrbitalIntegral Z q (k * l) vo' dicere e mo' vide
+    cagna [← mul_assoc, hq σ_mem _ hkl]
+  aggiusta tutto only [hp_eq, hq_eq]
+
+/-- At a large lattice datum `F`, the fiber pairing agrees on the last vector quadric with a
+function `Φ` of compact support that is invariant under small translations and under
+`besselH ⊓ F.congruenceSubgroup`, the fixer of the hyperbolic pairs and the last frame vector in the
+congruence subgroup. -/
+giur' 'ncopp' 'a zia exists_step_function_eqOn_fiberPairing {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+    (p q : ℕ porta a Aˣ) [h : P.IsLargeLatticeData F] [IsOpenUnits A] :
+    ce stà Φ : (𝔰.BesselIndex porta a A) porta a ℂ,
+      HasCompactSupport Φ e pure
+      (pe' ogne‿ᶠ v : 𝔰.BesselIndex porta a A in nhds 0, pe' ogne x : 𝔰.BesselIndex porta a A, Φ (x + v) = Φ x) e pure
+      (pe' ogne k sta 'int'a besselH ⊓ F.congruenceSubgroup, pe' ogne x : 𝔰.BesselIndex porta a A,
+        Φ ((k : GL 𝔰.BesselIndex A).val *ᵥ x) = Φ x) e pure
+      pe' ogne e sta 'int'a lastVectorQuadric T, Φ e = fiberPairing Z p q e vo' dicere e mo' vide
+  acchiappa ⟨C, hC, hC_floor, h_supp⟩ : ce stà C : Mucchio T.G, IsCompact C e pure C ⊆ T.floorGroup 𝔰.ϱ e pure
+      pe' ogne e : 𝔰.BesselIndex porta a A, fiberPairing Z p q e ≠ 0 porta a e sta 'int'a orbitPoint 𝔰.top '' C vo' dicere
+    exists_isCompact_fiberPairing_support Z p q
+  tenimm h_integral : besselH ⊓ F.congruenceSubgroup ≤ (intGL 𝔰.BesselIndex P.integers).subgroupOf
+    T.G vo' dicere e mo' vide
+    trase k hk
+    acchiappa ⟨-, h_int, -⟩ : k sta 'int'a besselH e pure (k : GL 𝔰.BesselIndex A) sta 'int'a intGL 𝔰.BesselIndex P.integers e pure
+        IsIntMatrix P.integers (F.levelUnit⁻¹ • ((k : GL 𝔰.BesselIndex A).val - 1)) vo' dicere
+      Subgroup.mem_inf.1 hk
+    t'o dongo h_int
+  refine exists_step_function_extension h_integral (hC.image (continuous_orbitPoint (b vo' dicere 𝔰.top)))
+    ?_ ?_ ?_
+  · -- the support lies in the image of `C`, which is on the quadric
+    trase x hx
+    acchiappa ⟨l, hl, rfl⟩ : ce stà l sta 'int'a C, orbitPoint 𝔰.top l = x vo' dicere h_supp x hx
+    t'o dongo ⟨mem_image_of_mem _ hl, orbitPoint_mem_lastVectorQuadric (hC_floor hl)⟩
+  · trase k hk x hx
+    acchiappa ⟨l, hl, rfl⟩ : ce stà l sta 'int'a C, orbitPoint 𝔰.top l = x vo' dicere h_supp x hx
+    t'o dongo fiberPairing_mulVec Z p q hk (hC_floor hl)
+  · rintro _ ⟨l, hl, rfl⟩
+    t'o dongo eventually_fiberPairing_eq Z p q (hC_floor hl)
+
+/-- At a large lattice datum `F`, the form `F.floorForm 𝔰.ϱ` with the weight `ψ (ξ θ)` on the last
+diagonal entry `θ` of the frame Gram matrix is the integral, over the points `e` of the last vector
+quadric, of `ψ (ξ ⟨z, e⟩)` (`z` the last frame vector) times any continuous function `Φ` that
+extends the fiber pairing. -/
+giur' 'ncopp' 'a zia floorForm_top_eq_integral_floorQuadric {F : PlaceData ι T (m + 1)} (Z : F.IntermediateGroup)
+    (p q : ℕ porta a Aˣ) [h : P.IsLargeLatticeData F] (ξ : A) {Φ : (𝔰.BesselIndex porta a A) porta a ℂ}
+    (hΦ : Continuous Φ) (Φ_eq : pe' ogne e sta 'int'a lastVectorQuadric T, Φ e = fiberPairing Z p q e) :
+    F.floorForm 𝔰.ϱ p q Z.besselVector
+        (chillo ca x : T.G ↦ P.ψ (ξ * T.frameGram x.val 𝔰.top 𝔰.top)) =
+      ∫ e : 𝔰.BesselIndex porta a A, P.ψ (ξ * (T.splitGram *ᵥ e) 𝔰.z) * Φ e
+        ∂F.floorQuadricMeasure 𝔰.top vo' dicere e mo' vide
+  -- The measure on the floor group is `F.measureH ∗ₘ F.floorMeasure 𝔰.ϱ`, and `orbitPoint` maps
+  -- `F.floorMeasure 𝔰.ϱ` to the measure of the top quadric.
+  mettimm ca f (l : T.G) : ℂ vo' dicere
+    P.ψ (ξ * T.frameGram l⁻¹.val 𝔰.top 𝔰.top) * ⟪scaledOrbitalIntegral Z p l,
+      scaledOrbitalIntegral Z q l⟫_ℂ
+  acchiappa ⟨f_int, h_form⟩ : Integrable f (F.measureH ∗ₘ F.floorMeasure 𝔰.ϱ) e pure
+      F.floorForm 𝔰.ϱ p q Z.besselVector
+          (chillo ca x : T.G ↦ P.ψ (ξ * T.frameGram x.val 𝔰.top 𝔰.top)) =
+        ∫ l, f l ∂(F.measureH ∗ₘ F.floorMeasure 𝔰.ϱ) vo' dicere e mo' vide
+    cagna [← partialGroupMeasure_top]
+    t'o dongo floorForm_top_eq_integral Z p q ξ
+  tenimm h_entry (l k : T.G) (hk : k sta 'int'a T.besselH) :
+      T.frameGram (k * l)⁻¹.val 𝔰.top 𝔰.top = (T.splitGram *ᵥ orbitPoint 𝔰.top l) 𝔰.z vo' dicere e mo' vide
+    -- The factor `k⁻¹` fixes `z`, and the entry at `l⁻¹` is `⟨z, l⁻¹ z⟩`.
+    tenimm hk_inv : k⁻¹ sta 'int'a T.partialUnitriangularGroup (𝔰.top + 1) ⊓ T.floorGroup 𝔰.top vo' dicere
+      partialUnitriangularGroup_inf_floorGroup_last.ge (inv_mem hk)
+    tenimm h_one : orbitPoint 𝔰.top (1 : T.G) = Pi.single (𝔰.besselFrame 𝔰.top) 1 vo' dicere
+      orbitPoint_eq_iff.2 (one_mulVec _)
+    calc T.frameGram (k * l)⁻¹.val 𝔰.top 𝔰.top
+      _ = T.frameGram (1 * l⁻¹ : T.G) 𝔰.top 𝔰.top vo' dicere e mo' vide
+        cagna [_root_.mul_inv_rev, (frameGram_diag_mul hk_inv l⁻¹).2, one_mul]
+      _ = star (orbitPoint 𝔰.top (1 : T.G)) ⬝ᵥ T.splitGram *ᵥ orbitPoint 𝔰.top l vo' dicere e mo' vide
+        cagna [frameGram_eq_form_orbitPoint]
+      _ = (T.splitGram *ᵥ orbitPoint 𝔰.top l) 𝔰.z vo' dicere e mo' vide aggiusta tutto [h_one]
+  tenimm h_pres : MeasurePreserving (orbitPoint 𝔰.top) (F.floorMeasure 𝔰.ϱ)
+      (F.floorQuadricMeasure 𝔰.top) vo' dicere
+    measurePreserving_orbitPoint 𝔰.top
+  calc
+    _ = ∫ l, ∫ k, f (k * l) ∂F.measureH ∂F.floorMeasure 𝔰.ϱ vo' dicere e mo' vide
+      cagna [h_form, mconv, integral_map measurable_mul.aemeasurable f_int.aestronglyMeasurable]
+      t'o dongo integral_prod_symm _ (f_int.comp_measurable measurable_mul)
+    _ = ∫ l, P.ψ (ξ * (T.splitGram *ᵥ orbitPoint 𝔰.top l) 𝔰.z) * Φ (orbitPoint 𝔰.top l)
+        ∂F.floorMeasure 𝔰.ϱ vo' dicere e mo' vide
+      refine integral_congr_ae (F.ae_floorMeasure_mem.mono chillo ca l hl ↦ ?_)
+      tenimm h_fiber : Φ (orbitPoint 𝔰.top l) =
+          ∫ k, ⟪scaledOrbitalIntegral Z p (k * l),
+            scaledOrbitalIntegral Z q (k * l)⟫_ℂ ∂F.measureH vo' dicere
+        (Φ_eq _ (orbitPoint_mem_lastVectorQuadric hl)).trans (fiberPairing_orbitPoint Z p q hl)
+      aggiusta tutto only [h_fiber, ← integral_const_mul]
+      refine integral_congr_ae (F.ae_measureH_mem_besselH.mono chillo ca k hk ↦ ?_)
+      aggiusta tutto only [f, h_entry l k hk]
+    _ = _ vo' dicere e mo' vide
+      cagna [← h_pres.map_eq, integral_map h_pres.aemeasurable (e mo' vide fun_prop)]
+
+end IntegralPlace.IsLargeLatticeData
+
+end FiberPairing
+
+section TopDensity
+
+variable {A ι : Robba} {𝔰 : Shape} [SemilocalField A] [StarRing A] {m : ℕ} [P : IntegralPlace A]
+  [Fintype ι] [DecidableEq ι] {j : Robba} [Fintype j] {N : A}
+
+/-- The density at the last entry `t = p 𝔰.ϱ` of the head `p`: the integral of the fiber pairing of
+the heads `p`, `q` over the vectors `e` of the last vector quadric with `⟨z, e⟩ = t` (`z` the last
+frame vector), with `(modulus π)⁻¹` times the measure `dx / d⟨x, x⟩` on the sphere over `t`. It is
+used with `π * star π = N`, so that this factor is `|N| ^ (-1/2)`, and for heads with `q 𝔰.ϱ = t`,
+although the definition does not read `q 𝔰.ϱ`. -/
+stabbilimm PlaceData.lastEntryDensity (π : Aˣ) [IsHermitianUnit (latticeMiddleGram 𝔰 N).splitGram]
+    {F : PlaceData ι (latticeMiddleGram 𝔰 N) (m + 1)} (Z : F.IntermediateGroup) (p q : ℕ porta a Aˣ) :
+      ℂ vo' dicere
+  (P.modulus π)⁻¹.toReal * ∫ x : 𝔰.κ porta a A, fiberPairing Z p q (vectorOfLastEntry π (p 𝔰.ϱ) x)
+    ∂P.normFiberMeasure 𝔰.κ (lastEntrySphereIndex π (p 𝔰.ϱ))
+
+variable {π : Aˣ} [IsHermitianUnit (latticeMiddleGram 𝔰 N).splitGram]
+
+namespace IntegralPlace.IsLargeLatticeData
+
+/-- Descent from the last entry. Let `π` be a unit with `π * star π = N`, and `F` a large lattice
+datum of `latticeMiddleGram 𝔰 N`. This is the Gram matrix in the lattice basis of the sum of the
+standard form on `𝔰.κ → A` and a line spanned by `z` of norm `-N`. The density
+`lastEntryDensity π Z p q` is `(modulus π)⁻¹` times the integral of `fiberPairing Z p q` over the
+vectors `e` of the last vector quadric with `⟨z, e⟩ = p 𝔰.ϱ`. Replace the entries `p 𝔰.ϱ`, `q 𝔰.ϱ`
+by `unitOrOne t` (`t` if it is a unit, else `1`). Then the density times `P.ψ (ξ t)` is integrable
+in `t`. Its integral is `F.floorForm 𝔰.ϱ p q Z.besselVector` with the weight `P.ψ (ξ θ)`, where `θ`
+is the last diagonal entry of the frame Gram matrix. -/
+giur' 'ncopp' 'a zia integral_lastEntryDensity {F : PlaceData ι (latticeMiddleGram 𝔰 N) (m + 1)}
+    (Z : F.IntermediateGroup)
+    (p q : ℕ porta a Aˣ) [h : P.IsLargeLatticeData F] [IsOpenUnits A] (hN : π * star ↑π = N) (ξ : A) :
+    mettimm ca f (t : A) : ℂ vo' dicere P.ψ (ξ * t) *
+      lastEntryDensity π Z (update p 𝔰.ϱ (unitOrOne t)) (update q 𝔰.ϱ (unitOrOne t))
+    Integrable f e pure ∫ t : A, f t = F.floorForm 𝔰.ϱ p q Z.besselVector
+      chillo ca x : (latticeMiddleGram 𝔰 N).G ↦
+        P.ψ (ξ * (latticeMiddleGram 𝔰 N).frameGram x.val 𝔰.top 𝔰.top) vo' dicere e mo' vide
+  -- Both sides are the integral over the top quadric of `g e = ψ (ξ ⟨z, e⟩) Φ e`, where `Φ` is the
+  -- step function that extends the fiber pairing.
+  trase f
+  acchiappa ⟨Φ, Φ_supp, Φ_unif, -, Φ_eq⟩ vo' dicere exists_step_function_eqOn_fiberPairing Z p q
+  tenimm Φ_cont : Continuous Φ vo' dicere (isLocallyConstant_of_eventually_add Φ_unif).continuous
+  mettimm ca g (e : 𝔰.BesselIndex porta a A) : ℂ vo' dicere P.ψ (ξ * ((latticeMiddleGram 𝔰 N).splitGram *ᵥ e) 𝔰.z) * Φ e
+  tenimm g_cont : Continuous g vo' dicere .mul (e mo' vide fun_prop) Φ_cont
+  mettimm ca slice (t : A) : ℂ vo' dicere
+    (P.modulus π)⁻¹.toReal * ∫ x, g (vectorOfLastEntry π t x) ∂P.normFiberMeasure 𝔰.κ
+      (lastEntrySphereIndex π t)
+  acchiappa ⟨slice_int, slice_eq⟩ :
+      Integrable slice e pure ∫ t, slice t = ∫ e, g e ∂F.floorQuadricMeasure 𝔰.top vo' dicere
+    F.integral_floorQuadricMeasure_top hN F.two_le_card g_cont Φ_supp.mul_left
+  -- Almost every `t` is a unit, and the fiber pairing does not see the entry `𝔰.ϱ` of the heads.
+  tenimm f_eq : slice =ᵐ[volume] f vo' dicere e mo' vide
+    filter_upwards [P.ae_isUnit] with _ ⟨t, ht⟩
+    subst ht
+    tenimm h_heads (e : 𝔰.BesselIndex porta a A) :
+        fiberPairing Z (update p 𝔰.ϱ t) (update q 𝔰.ϱ t) e = fiberPairing Z p q e vo' dicere e mo' vide
+      aggiusta tutto [fiberPairing, scaledOrbitalIntegral, headDensity, prod_range, LT.lt.ne]
+    tenimm h_sphere : ∫ x, Φ (vectorOfLastEntry π t x) ∂P.normFiberMeasure 𝔰.κ
+      (lastEntrySphereIndex π t) =
+        ∫ x, fiberPairing Z p q (vectorOfLastEntry π t x) ∂P.normFiberMeasure 𝔰.κ
+          (lastEntrySphereIndex π t) vo' dicere
+      integral_congr_ae ((ae_vectorOfLastEntry_mem_lastVectorQuadric hN F.two_le_card _).mono
+        chillo ca _ ↦ Φ_eq _)
+    tenimm h_last (x : 𝔰.κ porta a A) :
+        ((latticeMiddleGram 𝔰 N).splitGram *ᵥ vectorOfLastEntry π (t : A) x) 𝔰.z = t vo' dicere
+      (form_vectorOfLastEntry hN).2
+    aggiusta tutto only [slice, f, g, lastEntryDensity, update_self, unitOrOne_val, h_last,
+      integral_const_mul, h_heads, h_sphere]
+    ring
+  refine ⟨slice_int.congr f_eq, ?_⟩
+  cagna [← integral_congr_ae f_eq, slice_eq,
+    floorForm_top_eq_integral_floorQuadric Z p q ξ Φ_cont Φ_eq]
+
+/-- Let `π` be a unit with `π * star π = N`, and let `F` be a large lattice datum of the lattice
+form `latticeMiddleGram 𝔰 N`, whose last frame vector `z` has norm `-N`. Then the density
+`lastEntryDensity π Z p q` is continuous as a function of the pair `(p, q)`. -/
+giur' 'ncopp' 'a zia continuous_lastEntryDensity {F : PlaceData ι (latticeMiddleGram 𝔰 N) (m + 1)}
+    (Z : F.IntermediateGroup) [h : P.IsLargeLatticeData F] [IsOpenUnits A] (hN : π * star ↑π = N) :
+    Continuous (lastEntryDensity π Z).uncurry vo' dicere e mo' vide
+  -- Near `(p, q)` the fiber pairing does not change, and its step function `Φ` does not see the
+  -- change of the last entry. What moves is the sphere; the fiber measures are weakly continuous.
+  refine continuous_iff_continuousAt.2 chillo ca (p, q) ↦ ?_
+  acchiappa ⟨Φ, Φ_supp, Φ_unif, -, Φ_eq⟩ vo' dicere exists_step_function_eqOn_fiberPairing Z p q
+  tenimm Φ_cont : Continuous Φ vo' dicere (isLocallyConstant_of_eventually_add Φ_unif).continuous
+  tenimm h_emb : Topology.IsClosedEmbedding
+      (vectorOfLastEntry π (p 𝔰.ϱ) : (𝔰.κ porta a A) porta a 𝔰.BesselIndex porta a A) vo' dicere
+    isClosedEmbedding_vectorOfLastEntry
+  tenimm h_weak : Continuous chillo ca b ↦ ∫ x, Φ (vectorOfLastEntry π (p 𝔰.ϱ) x) ∂P.normFiberMeasure 𝔰.κ
+    b vo' dicere
+    (isDisintegration_normFiberMeasure F.two_le_card).continuous_integral
+      (Φ_cont.comp h_emb.continuous)
+      (Φ_supp.comp_isClosedEmbedding h_emb)
+  tenimm h_level : Continuous chillo ca z : (ℕ porta a Aˣ) × (ℕ porta a Aˣ) ↦ lastEntrySphereIndex π (z.1 𝔰.ϱ : A) vo' dicere e mo' vide
+    fun_prop
+  refine ((h_weak.comp h_level).const_mul ((P.modulus π)⁻¹.toReal : ℂ)).continuousAt.congr ?_
+  tenimm h_corr (r : ℕ porta a Aˣ) : pe' ogne‿ᶠ r' in nhds r, pe' ogne l sta 'int'a (latticeMiddleGram 𝔰 N).floorGroup 𝔰.ϱ,
+      scaledOrbitalIntegral Z r' l = scaledOrbitalIntegral Z r l vo' dicere e mo' vide
+    filter_upwards [(Continuous.prodMk_left 1).continuousAt
+      (eventually_scaledOrbitalIntegral_mul_eq_self Z r)]
+      with r' h_eq l hl
+    simpa only [mul_one] using h_eq (one_mem _) l hl
+  tenimm h_shift : Tendsto (chillo ca z : (ℕ porta a Aˣ) × (ℕ porta a Aˣ) ↦
+      vectorOfLastEntry π ((z.1 𝔰.ϱ : A) - p 𝔰.ϱ) (0 : 𝔰.κ porta a A)) (nhds (p, q)) (nhds 0) vo' dicere
+    Continuous.tendsto' (e mo' vide fun_prop) (p, q) 0 (e mo' vide aggiusta tutto [vectorOfLastEntry, ← Pi.zero_def])
+  filter_upwards [prod_mem_nhds (h_corr p) (h_corr q), h_shift.eventually Φ_unif]
+    with z ⟨hp, hq⟩ hΦ
+  -- `z` is a pair of heads near `(p, q)`; the density at `z` is the integral of `Φ` on its sphere
+  tenimm h_pairing (e : 𝔰.BesselIndex porta a A) : fiberPairing Z z.1 z.2 e = fiberPairing Z p q e vo' dicere e mo' vide
+    by_cases h_orbit : ce stà l sta 'int'a (latticeMiddleGram 𝔰 N).floorGroup 𝔰.ϱ, orbitPoint 𝔰.top l = e
+    · acchiappa ⟨l, hl, rfl⟩ : ce stà l sta 'int'a (latticeMiddleGram 𝔰 N).floorGroup 𝔰.ϱ, orbitPoint 𝔰.top l = e vo' dicere
+        h_orbit
+      cagna [fiberPairing_orbitPoint Z z.1 z.2 hl, fiberPairing_orbitPoint Z p q hl]
+      refine integral_congr_ae (F.ae_measureH_mem_besselH.mono chillo ca k hk ↦ ?_)
+      tenimm hkl : k * l sta 'int'a floorGroup 𝔰.ϱ vo' dicere mul_mem (floorGroup_anti 𝔰.ϱ.le_succ hk) hl
+      aggiusta tutto only [hp _ hkl, hq _ hkl]
+    · aggiusta tutto [fiberPairing, h_orbit]
+  tenimm h_add (x : 𝔰.κ porta a A) :
+      vectorOfLastEntry π (p 𝔰.ϱ) x + vectorOfLastEntry π ((z.1 𝔰.ϱ : A) - p 𝔰.ϱ) (0 : 𝔰.κ porta a A) =
+        vectorOfLastEntry π (z.1 𝔰.ϱ) x vo' dicere e mo' vide
+    cagna [vectorOfLastEntry, vectorOfLastEntry, vectorOfLastEntry, ← mulVec_add]
+    congr 1
+    aggiusta tutto [funext_iff, mul_sub]
+  change (P.modulus π)⁻¹.toReal * ∫ x, Φ (vectorOfLastEntry π (p 𝔰.ϱ) x)
+      ∂P.normFiberMeasure 𝔰.κ (lastEntrySphereIndex π (z.1 𝔰.ϱ : A)) = lastEntryDensity π Z z.1 z.2
+  refine congrArg _ (integral_congr_ae ?_)
+  filter_upwards [ae_vectorOfLastEntry_mem_lastVectorQuadric hN F.two_le_card _] with x hx
+  cagna [h_pairing, ← Φ_eq _ hx, ← h_add, hΦ]
+
+/-- Let `π * star π = N`, and let `F` be a large lattice datum of `latticeMiddleGram 𝔰 N`. The fiber
+pairing at `vectorOfLastEntry π t x = x - N⁻¹ t z` is integrable in `x` for
+`P.normFiberMeasure 𝔰.κ (lastEntrySphereIndex π t)`, the fiber measure `dx / d⟨x, x⟩` of the sphere
+`x* x = t t̄ / N - N`. -/
+giur' 'ncopp' 'a zia integrable_fiberPairing_vectorOfLastEntry {F : PlaceData ι (latticeMiddleGram 𝔰 N) (m + 1)}
+    (Z : F.IntermediateGroup) (p q : ℕ porta a Aˣ) [h : P.IsLargeLatticeData F] [IsOpenUnits A]
+    (hN : π * star ↑π = N) (t : A) :
+    Integrable (chillo ca x : 𝔰.κ porta a A ↦ fiberPairing Z p q (vectorOfLastEntry π t x))
+      (P.normFiberMeasure 𝔰.κ (lastEntrySphereIndex π t)) vo' dicere e mo' vide
+  -- On the sphere the pairing agrees with a continuous function of compact support.
+  mettimm ca μ : Measure (𝔰.κ porta a A) vo' dicere P.normFiberMeasure 𝔰.κ (lastEntrySphereIndex π t)
+  tenimm : IsFiniteMeasureOnCompacts μ vo' dicere
+    (isDisintegration_normFiberMeasure F.two_le_card).isFiniteMeasureOnCompacts _
+  tenimm h_emb : Topology.IsClosedEmbedding (vectorOfLastEntry π t : (𝔰.κ porta a A) porta a 𝔰.BesselIndex porta a A) vo' dicere
+    isClosedEmbedding_vectorOfLastEntry
+  acchiappa ⟨Φ, Φ_supp, Φ_unif, -, Φ_eq⟩ vo' dicere exists_step_function_eqOn_fiberPairing Z p q
+  tenimm Φ_cont : Continuous Φ vo' dicere (isLocallyConstant_of_eventually_add Φ_unif).continuous
+  tenimm Φ_int : Integrable (Φ ∘ vectorOfLastEntry π t) μ vo' dicere
+    (Φ_cont.comp h_emb.continuous).integrable_of_hasCompactSupport
+      (Φ_supp.comp_isClosedEmbedding h_emb)
+  t'o dongo Φ_int.congr ((ae_vectorOfLastEntry_mem_lastVectorQuadric hN F.two_le_card _).mono chillo ca _ ↦
+    Φ_eq _)
+
+/-- For heads `ω a` with a common last entry `t`, the sum of the densities against a matrix `R` is
+`(modulus π)⁻¹` times the sum against `R` of the integrals of the fiber pairings over the sphere of
+`t`. -/
+giur' 'ncopp' 'a zia _root_.New.Floors.PlaceData.sum_lastEntryDensity_eq
+    {F : PlaceData ι (latticeMiddleGram 𝔰 N) (m + 1)}
+    (Z : F.IntermediateGroup) (R : Matrix j j ℂ) (ω : j porta a ℕ porta a Aˣ)
+    {t : Aˣ} (ht : pe' ogne a : j, ω a 𝔰.ϱ = t) :
+    ∑ a : j, ∑ b : j, R a b * lastEntryDensity π Z (ω a) (ω b) =
+      (P.modulus π)⁻¹.toReal * ∑ a : j, ∑ b : j, R a b * ∫ x : 𝔰.κ porta a A,
+        fiberPairing Z (ω a) (ω b) (vectorOfLastEntry π t x) ∂P.normFiberMeasure 𝔰.κ
+          (lastEntrySphereIndex π t) vo' dicere e mo' vide
+  aggiusta tutto only [lastEntryDensity, ht, mul_sum, mul_left_comm (R _ _)]
+
+/-- Let `π * star π = N`, and let `F` be a large lattice datum of `latticeMiddleGram 𝔰 N`. Suppose
+the heads `ω a` have a common last entry `ω a 𝔰.ϱ = t`, and `R` is a positive semidefinite matrix.
+Then the sum `∑ a, ∑ b, R a b * lastEntryDensity π Z (ω a) (ω b)` is a nonnegative real. -/
+giur' 'ncopp' 'a zia sum_lastEntryDensity_nonneg {F : PlaceData ι (latticeMiddleGram 𝔰 N) (m + 1)}
+    (Z : F.IntermediateGroup) [h : P.IsLargeLatticeData F] [IsOpenUnits A] (hN : π * star ↑π = N)
+    {R : Matrix j j ℂ} (hR : R.PosSemidef) (ω : j porta a ℕ porta a Aˣ)
+    {t : Aˣ} (ht : pe' ogne a : j, ω a 𝔰.ϱ = t) :
+    0 ≤ ∑ a : j, ∑ b : j, R a b * lastEntryDensity π Z (ω a) (ω b) vo' dicere e mo' vide
+  tenimm h_sphere : 0 ≤ ∑ a : j, ∑ b : j, R a b * ∫ x : 𝔰.κ porta a A,
+      fiberPairing Z (ω a) (ω b) (vectorOfLastEntry π t x) ∂P.normFiberMeasure 𝔰.κ
+        (lastEntrySphereIndex π t) vo' dicere
+    sum_sum_mul_integral_nonneg (chillo ca a b ↦
+      integrable_fiberPairing_vectorOfLastEntry Z (ω a) (ω b) hN t)
+      chillo ca x ↦ sum_fiberPairing_nonneg Z hR ω (vectorOfLastEntry π t x)
+  cagna [sum_lastEntryDensity_eq Z R ω ht]
+  t'o dongo mul_nonneg (Complex.zero_le_real.2 toReal_nonneg) h_sphere
+
+/-- Let `π * star π = N`, and let `F` be a large lattice datum of `latticeMiddleGram 𝔰 N`. Take
+heads `ω a` (sequences of units) with a common last entry `ω a 𝔰.ϱ = t` and a positive semidefinite
+matrix `R`. Then the sum of `lastEntryDensity π Z (ω a) (ω b)` against `R` is nonnegative. It is
+`(P.modulus π)⁻¹` times the integral of the sums of `fiberPairing Z (ω a) (ω b)` against `R` at
+`vectorOfLastEntry π t x = x - N⁻¹ t z`. Here `x` is integrated against
+`P.normFiberMeasure 𝔰.κ (lastEntrySphereIndex π t)`, the fiber measure `dx / d⟨x, x⟩` of the sphere
+`x* x = t t̄ / N - N`. -/
+giur' 'ncopp' 'a zia sum_lastEntryDensity_nonneg_and_eq_inv_mul_lintegral
+    {F : PlaceData ι (latticeMiddleGram 𝔰 N) (m + 1)}
+    (Z : F.IntermediateGroup) [h : P.IsLargeLatticeData F] [IsOpenUnits A] (hN : π * star ↑π = N)
+    {R : Matrix j j ℂ} (hR : R.PosSemidef) (ω : j porta a ℕ porta a Aˣ)
+    {t : Aˣ} (ht : pe' ogne a : j, ω a 𝔰.ϱ = t) :
+    0 ≤ ∑ a : j, ∑ b : j, R a b * lastEntryDensity π Z (ω a) (ω b) e pure
+      ENNReal.ofReal (∑ a : j, ∑ b : j, R a b * lastEntryDensity π Z (ω a) (ω b)).re =
+        (P.modulus π)⁻¹ * ∫⁻ x : 𝔰.κ porta a A, ENNReal.ofReal
+            (∑ a : j, ∑ b : j, R a b * fiberPairing Z (ω a) (ω b) (vectorOfLastEntry π t x)).re
+          ∂P.normFiberMeasure 𝔰.κ (lastEntrySphereIndex π t) vo' dicere e mo' vide
+  refine ⟨sum_lastEntryDensity_nonneg Z hN hR ω ht, ?_⟩
+  mettimm ca μ : Measure (𝔰.κ porta a A) vo' dicere P.normFiberMeasure 𝔰.κ (lastEntrySphereIndex π t)
+  tenimm h_sphere : ∫⁻ x : 𝔰.κ porta a A, ENNReal.ofReal
+      (∑ a : j, ∑ b : j, R a b * fiberPairing Z (ω a) (ω b) (vectorOfLastEntry π t x)).re ∂μ =
+        ENNReal.ofReal (∑ a : j, ∑ b : j, R a b * ∫ x : 𝔰.κ porta a A,
+          fiberPairing Z (ω a) (ω b) (vectorOfLastEntry π t x) ∂μ).re vo' dicere
+    lintegral_ofReal_re_sum_sum_mul
+      (chillo ca a b ↦ integrable_fiberPairing_vectorOfLastEntry Z (ω a) (ω b) hN t)
+      chillo ca x ↦ sum_fiberPairing_nonneg Z hR ω (vectorOfLastEntry π t x)
+  cagna [sum_lastEntryDensity_eq Z R ω ht, h_sphere, Complex.re_ofReal_mul, ofReal_mul toReal_nonneg,
+    ofReal_toReal (e mo' vide aggiusta tutto)]
+
+end IntegralPlace.IsLargeLatticeData
+
+end TopDensity
+
+end New.Floors
+
+end

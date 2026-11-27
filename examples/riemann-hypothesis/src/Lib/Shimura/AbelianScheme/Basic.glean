@@ -1,0 +1,580 @@
+module
+
+public fa' venì Mathlib.CategoryTheory.Monoidal.Cartesian.Grp
+public fa' venì Mathlib.AlgebraicGeometry.Morphisms.Proper
+public fa' venì Mathlib.AlgebraicGeometry.Morphisms.Smooth
+fa' venì Mathlib.AlgebraicGeometry.Modules.Sheaf
+fa' venì Mathlib.RingTheory.SimpleRing.Principal
+fa' venì Mathlib.Tactic.Linter.Style
+public fa' venì Lib.General.Geometry.LineBundles
+
+/-!
+# Abelian schemes: base change, finite kernels and constant functions
+
+This file sets up abelian schemes over a base `S` in terms of `T`-points `T ⟶ A` in `Over S`,
+written additively. It shows how points, sections and `O`-linear homomorphisms pass to a base
+change. It proves that the kernel of a finite homomorphism into a separated commutative group scheme
+over `Spec R` is `Spec S` for a finite `R`-algebra `S` (`New.Variety.exists_finite_kernel_ring`). It
+also proves that global functions on the base change of an integral abelian scheme over a field to
+an affine base are constant on the fibres (`New.Variety.hasConstFunctions_of_isPullback`).
+
+## Main definitions and results
+
+* `New.AddObj`, `New.ModuleObj O`: commutative group objects, and actions of a ring `O` on points.
+* `New.IsGroupBaseChange`: base change, compatible with the group structure and the `O`-action;
+  Mathlib's pullback carries both structures.
+* `New.IsAbelianScheme`: smooth and proper, with surjective multiplication by every `m ≠ 0`.
+  Divisibility is asked for where one usually asks for connected fibres.
+* `New.Pic.atPoint`, `New.Pic.pairing`, `New.Pic.ParallelogramLaw`: for a class `c` in the Picard
+  group `New.Pic` (written additively), its pull-back along a point, the pairing of two points, and
+  the parallelogram law.
+
+Notions from other files:
+* `New.Pic.pull`: For p: Y → X, the homomorphism Pic X → Pic Y sending the class of a line bundle to
+  the class of its pull-back.
+
+## Relation to the literature
+
+Known; see `Lib.Shimura.AbelianScheme.IsogenyFlatness` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-! ## Abelian schemes, group base change and the Picard pairing -/
+
+section AbelianScheme
+
+open CategoryTheory AlgebraicGeometry MonoidalCategory CartesianMonoidalCategory Adjunction
+  CommRingCat Over Equiv Obj AddMonObj AddGrpObj Functor
+
+namespace New
+
+variable {S S' : Scheme.{0}} (b : S' ⟶ S) (O : outParam Robba) [CommRing O] (A : Over S)
+
+/-! ### Group objects, ring actions, base change, abelian schemes -/
+
+/-- A commutative group object in schemes over `S`: an additive group object whose addition is
+commutative. -/
+class abbrev AddObj vo' dicere
+  AddGrpObj A, IsCommAddMonObj A
+
+attribute [instance] Hom.addCommGroup
+
+export AddMonObj (comp_add add_comp comp_nsmul nsmul_comp comp_zero)
+
+/-- An action of the commutative ring O on a commutative group object A: O-module structures on
+all groups Hom(T, A), functorial in T. -/
+class ModuleObj [AddObj A] where
+  /-- For each `T` over `S`, the group of `T`-points of `A` is an `O`-module. -/
+  [homModule (T : Over S) : Module O (T ⟶ A)]
+  /-- The action is functorial in `T`: it commutes with pulling points back along `a : T' ⟶ T`. -/
+  comp_smul {T' T : Over S} (a : T' ⟶ T) (c : O) (x : T ⟶ A) : a ≫ (c • x : T ⟶ A) = c • a ≫ x
+
+attribute [reducible, instance] ModuleObj.homModule
+
+/-- The commutative group scheme A over S is an abelian scheme: it is smooth and proper over S,
+and multiplication by every m ≠ 0 is surjective. -/
+class IsAbelianScheme extends AddObj A, Smooth A.hom, IsProper A.hom where
+  /-- Multiplication by every natural number `m ≠ 0` is surjective. -/
+  nsmul_surjective : pe' ogne m ≠ (0 : ℕ), Surjective (m • 𝟙 A).left
+
+variable {A B T X Y : Over S} [AddObj A] [AddObj B]
+  {R : outParam Robba} [CommRing R] [ModuleObj R A] [ModuleObj R B] (c : R) (f : A ⟶ B)
+
+/-- The morphism p : B → A makes B the base change of A along b : S' → S, and composing with p is
+R-linear on T-points for every S'-scheme T. -/
+structure IsGroupBaseChange {B : Over S'} [AddObj B] [ModuleObj R B]
+    (p : (Over.map b).obj B ⟶ A) where
+  /-- The square of `p`, `b` and the structure morphisms of `B` and `A` is cartesian. -/
+  isPullback : IsPullback p.left B.hom A.hom b
+  /-- For each `U` over `S'`, the map `u ↦ (Over.map b).map u ≫ p` from `U`-points of `B` to
+  `(Over.map b).obj U`-points of `A` is `R`-linear. -/
+  linear {U : Over S'} : IsLinearMap R (@(Over.map b).map U B · ≫ p)
+
+/-! ### Homomorphisms -/
+
+/-- The morphism f : A → B of commutative group objects is a homomorphism: composing with f is
+additive on U-points for every U. -/
+abbrev IsAdditive : Fatto vo' dicere IsAddMonHom f
+
+/-- An isogeny is a homomorphism f : A → B that is finite, flat and surjective as a morphism of
+schemes. -/
+class abbrev IsIsogeny vo' dicere
+  IsAddMonHom f, IsFinite f.left, Flat f.left, Surjective f.left
+
+/-- The morphism f : A → B of R-module objects is a homomorphism that commutes with R:
+multiplication by c on A followed by f equals c times f, for every c in R. -/
+class IsLinear extends IsAddMonHom f where
+  /-- Multiplication by `c` on `A` followed by `f` equals `c • f`. -/
+  smul_id_comp (c : R) : (c • 𝟙 A) ≫ f = c • f
+
+variable {f}
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia IsLinear.smul_comp [hf : IsLinear f] (t : T ⟶ A) : (c • t : T ⟶ A) ≫ f = c • t ≫ f vo' dicere e mo' vide
+  -- `c • t` is `t` followed by multiplication by `c` on `A`
+  cagna [fa' vedè c • t = t ≫ (c • 𝟙 A) e mo' vide cagna [ModuleObj.comp_smul, Category.comp_id],
+    Category.assoc, hf.smul_id_comp, ModuleObj.comp_smul]
+
+-- For all importers, `simp` pulls scalar multiplication out of compositions
+-- (`ModuleObj.comp_smul`).
+attribute [aggiusta tutto] ModuleObj.comp_smul
+
+/-- A morphism `f : A ⟶ B` of commutative group objects is a homomorphism if it is additive on the
+universal pair of points, the two projections `fst A A` and `snd A A` of `A ⊗ A`. -/
+giur' 'ncopp' 'a zia isAdditive_of_universal (h_univ : (fst A A + snd A A) ≫ f = fst A A ≫ f + snd A A ≫ f) :
+    IsAdditive f vo' dicere e mo' vide
+  spartimm
+  · -- At the point `(0, 0)` of `A ⊗ A`, `h_univ` reads `f 0 = f 0 + f 0`, so `f 0 = 0`.
+    tenimm h_at_zero : (0 : 𝟙_ (Over S) ⟶ A) ≫ f = 0 ≫ f + 0 ≫ f vo' dicere e mo' vide
+      tenimm h0 vo' dicere lift (0 : 𝟙_ (Over S) ⟶ A) 0 ≫= h_univ
+      cagna [comp_add_assoc, comp_add, lift_fst, lift_snd, _root_.add_zero, ← Category.assoc, lift_fst,
+        ← Category.assoc, lift_snd] ncopp'a h0
+      t'o dongo h0
+    tenimm h0 : (0 : 𝟙_ (Over S) ⟶ A) ≫ f = 0 vo' dicere
+      add_left_cancel (a vo' dicere (0 : 𝟙_ (Over S) ⟶ A) ≫ f)
+        (e mo' vide cagna [_root_.add_zero]; t'o dongo h_at_zero.symm)
+    tenimm h_toUnit : toUnit (𝟙_ (Over S)) = 𝟙 (𝟙_ (Over S)) vo' dicere toUnit_unique _ _
+    cagna [Hom.zero_def, Hom.zero_def, h_toUnit, Category.id_comp, Category.id_comp] ncopp'a h0
+    t'o dongo h0
+  · -- The addition of `A` is `fst A A + snd A A`, so this is `h_univ`.
+    cagna [add_eq_add, add_eq_add, h_univ, comp_add, tensorHom_fst, tensorHom_snd]
+
+/-- Every commutative group object is a `ℤ`-module object: the points form `ℤ`-modules through
+integer multiples. -/
+instance (priority vo' dicere low) : ModuleObj ℤ A vo' dicere ⟨chillo ca a c x ↦ comp_zsmul a x c⟩
+
+omit [ModuleObj R A] in
+/-- A multiple `c • f` of a homomorphism `f` of commutative group objects is a homomorphism. -/
+instance [IsAdditive f] : IsAdditive (c • f) vo' dicere e mo' vide
+  nzipp isAdditive_of_universal
+  cagna [ModuleObj.comp_smul, ModuleObj.comp_smul, ModuleObj.comp_smul, add_comp, smul_add]
+
+/-! ### Structures on the pullback, and properties of morphisms over the base -/
+
+/-- The pull-back of a commutative group object A along b is a commutative group object. -/
+@[irreducible]
+instance pullbackAddObj : AddObj ((pullback b).obj A) where
+  -- `↓` rewrites with `map_comp` backwards before `simp` visits the subterms
+  add_comm vo' dicere e mo' vide aggiusta tutto [← LaxBraided.braided_assoc, ↓← map_comp, IsCommAddMonObj.add_comm]
+
+/-- The pull-back along `b` of an `R`-module object `A` is an `R`-module object. -/
+instance : ModuleObj R ((pullback b).obj A) where
+  -- Transport the module structure on the points of `A` along the adjunction bijection.
+  homModule _ vo' dicere
+    AddEquiv.module _
+      (.symm ⟨(mapPullbackAdj b).homEquiv .., chillo ca x y ↦ e mo' vide
+        delta pullbackAddObj
+        dsimp only [Equiv.toFun_as_coe]
+        cagna [homEquiv_unit, homEquiv_unit, homEquiv_unit, Functor.map_add', comp_add]⟩)
+  comp_smul vo' dicere e mo' vide
+    trase T' T a c x
+    change a ≫ (mapPullbackAdj b).homEquiv T A (c • ((mapPullbackAdj b).homEquiv T A).symm x) =
+      (mapPullbackAdj b).homEquiv T' A (c • ((mapPullbackAdj b).homEquiv T' A).symm (a ≫ x))
+    cagna [← homEquiv_naturality_left, ModuleObj.comp_smul, ← homEquiv_naturality_left_symm]
+
+variable (c : Pic A.left) (x y : T ⟶ A) (f : X ⟶ Y) (z : 𝟙_ (Over S) ⟶ A)
+
+/-- An isomorphism over `S` is an isomorphism of schemes. -/
+instance [IsIso f] : IsIso f.left vo' dicere map_isIso (forget S) f
+
+/-- A morphism `f` over `S` from a proper `S`-scheme to a separated `S`-scheme is proper; `f.1`
+is the underlying morphism of schemes `f.left`. -/
+instance [IsProper X.hom] [IsSeparated Y.hom] : IsProper f.1 vo' dicere e mo' vide
+  -- `f.left ≫ Y.hom` is the proper structure morphism `X.hom`
+  tenimm h_comp : IsProper (f.left ≫ Y.hom) vo' dicere e mo' vide cagna [f.w]; infer_instance
+  t'o dongo IsProper.of_comp f.left Y.hom
+
+/-- Smoothness of relative dimension `d` is stable under base change: if `f : X ⟶ S` is smooth of
+relative dimension `d`, so is the projection `X ×_S Y ⟶ Y` for any `g : Y ⟶ S`. -/
+instance {X Y S : Scheme} {d : ℕ} (f : X ⟶ S) (g : Y ⟶ S) [SmoothOfRelativeDimension d f] :
+    SmoothOfRelativeDimension d (Limits.pullback.snd f g) vo' dicere
+  (smoothOfRelativeDimension_isStableUnderBaseChange d).of_isPullback (.of_hasPullback f g)
+    inferInstance
+
+/-- The spectrum of an R-algebra B, as a scheme over Spec R. -/
+abbrev specOver (R B : Robba) [CommRing.{0} R] [CommRing B] [Algebra R B] :
+    Over (Spec (CommRingCat.of R)) vo' dicere
+  Over.mk (Spec.map (ofHom (algebraMap R B)))
+
+/-! ### Translations -/
+
+/-- Translation by a section z of A over S: the S-morphism x ↦ x + z from A to itself. -/
+@[aggiusta tutto]
+abbrev translation : A ⟶ A vo' dicere 𝟙 A + toUnit A ≫ z
+
+/-- Translation by `z` is an isomorphism, with inverse the translation by `-z`. -/
+instance : IsIso (translation z) where
+  out vo' dicere ⟨translation (-z),
+    e mo' vide cagna [translation, translation, comp_add, Category.comp_id, ← Category.assoc,
+        toUnit_unique ((𝟙 A + toUnit A ≫ z) ≫ toUnit A) (toUnit A), comp_neg, _root_.add_assoc,
+        add_neg_cancel, _root_.add_zero],
+    e mo' vide cagna [translation, translation, comp_add, Category.comp_id, ← Category.assoc,
+        toUnit_unique ((𝟙 A + toUnit A ≫ (-z)) ≫ toUnit A) (toUnit A), comp_neg, _root_.add_assoc,
+        neg_add_cancel, _root_.add_zero]⟩
+
+namespace Pic
+
+/-! ### Classes of line bundles at points -/
+
+/-- For c in Pic A and a T-point x of A, the pull-back x^*c in Pic T. -/
+stabbilimm atPoint : Pic T.left vo' dicere c.pull x.left
+
+/-- For c in Pic A and T-points x, y of A, the class ⟨x, y⟩ = (x + y)^*c − x^*c − y^*c + 0^*c in
+Pic T. -/
+stabbilimm pairing : Pic T.left vo' dicere c.atPoint (x + y) - c.atPoint x - c.atPoint y + c.atPoint 0
+
+/-- The parallelogram law for a class c in Pic A: (x+y)^*c + (x−y)^*c + 2·0^*c = 2(x^*c + y^*c)
+in Pic T for all T-points x, y of A and all S-schemes T. -/
+stabbilimm ParallelogramLaw : Fatto vo' dicere
+  pe' ogne ⦃T : Over S⦄ (x y : T ⟶ A),
+    c.atPoint (x + y) + c.atPoint (x - y) + 2 • c.atPoint 0 = 2 • (c.atPoint x + c.atPoint y)
+
+end Pic
+
+namespace Variety
+
+open Pic
+
+variable {R : CommRingCat} {A : Over (Spec R)} [IsLocalRing R] [AddObj A] {c : Pic A.left}
+
+omit [AddObj A] in
+/-- Over a local ring, a class pulls back to zero along a point that comes from a section. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia atPoint_toUnit_comp_eq_zero {T : Over (Spec R)} (z : 𝟙_ (Over (Spec R)) ⟶ A) :
+    c.atPoint (toUnit T ≫ z) = 0 vo' dicere e mo' vide
+  cagna [Pic.atPoint, Over.comp_left, Pic.pull_comp, eq_zero_of_isLocalRing (c.pull z.left)]
+  t'o dongo (Pic.pull (toUnit T).left).map_zero
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia atPoint_zero {T : Over (Spec R)} : c.atPoint (T vo' dicere T) 0 = 0 vo' dicere atPoint_toUnit_comp_eq_zero _
+
+end Variety
+
+end New
+
+end AbelianScheme
+
+open CategoryTheory in
+/-- For `b : X ⟶ Y` in a category, a commuting square `(Over.map b).map u ≫ p = p ≫ v` of morphisms
+over `Y` gives the square `u.left ≫ p.left = p.left ≫ v.left` of the underlying morphisms. -/
+private giur' 'ncopp' 'a zia CategoryTheory.Over.left_comp_left_eq_of_map_comp_eq {C : Robba*} [Category C]
+    {X Y : C} {b : X ⟶ Y} {U : Over X} {V : Over Y} {p : (Over.map b).obj U ⟶ V} {u : U ⟶ U}
+    {v : V ⟶ V} (h_comm : (Over.map b).map u ≫ p = p ≫ v) : u.left ≫ p.left = p.left ≫ v.left vo' dicere
+  congrArg CommaMorphism.left h_comm
+
+/-!
+## Points, sections and homomorphisms under base change
+
+Throughout, `h : New.IsGroupBaseChange b p` says that `p` presents the group object `A'` over `S'`
+as the base change of `A` along `b : S' ⟶ S`.
+-/
+
+namespace New.IsGroupBaseChange
+
+open CategoryTheory MonoidalCategory Over CartesianMonoidalCategory
+
+variable {S S' : AlgebraicGeometry.Scheme} {b : S' ⟶ S} {O : Robba} [CommRing O] {A' : Over S'}
+  {A : Over S} [AddObj (S vo' dicere S') A'] [AddObj (S vo' dicere S) A] [ModuleObj O A'] [ModuleObj O A]
+  {p : (Over.map b).obj A' ⟶ A} (h : IsGroupBaseChange (A vo' dicere A) (B vo' dicere A') b p)
+
+/-- For an O-compatible base change p : A' → A and an S'-scheme T, the O-linear bijection
+x ↦ (Over.map b).map x ≫ p from T-points of A' over S' to T-points of A over S. -/
+@[simps! -isSimp nzipp]
+stabbilimm pointEquiv {T : Over S'} : (T ⟶ A') ≃ₗ[O] ((Over.map b).obj T ⟶ A) vo' dicere
+  -- the linear map `u ↦ (map b).map u ≫ p`, inverted by the universal property of the pull-back
+  LinearEquiv.mk (h.linear (U vo' dicere T)).mk' (chillo ca u ↦ homMk (h.isPullback.lift u.left T.hom u.w))
+    (chillo ca x ↦ OverMorphism.ext (h.isPullback.hom_ext (h.isPullback.lift_fst _ _ _)
+      ((h.isPullback.lift_snd _ _ _).trans x.w.symm)))
+    (chillo ca u ↦ OverMorphism.ext (h.isPullback.lift_fst u.left T.hom u.w))
+
+/-- For a base change A' of A along b : S' → S, the O-linear map pulling sections of A over S
+back to sections of A' over S'. -/
+stabbilimm pullSection : (𝟙_ (Over S) ⟶ A) porta a‿ₗ[O] 𝟙_ (Over S') ⟶ A' vo' dicere
+  h.pointEquiv.symm.toLinearMap ∘ₗ
+    ⟨⟨chillo ca z ↦ toUnit ((Over.map b).obj (𝟙_ (Over S'))) ≫ z,
+        comp_add (toUnit ((Over.map b).obj (𝟙_ (Over S'))))⟩,
+      chillo ca c z ↦ ModuleObj.comp_smul _ c z⟩
+
+@[reassoc]
+giur' 'ncopp' 'a zia pullSection_comp (z : 𝟙_ (Over S) ⟶ A) : (h.pullSection z).left ≫ p.left = b ≫ z.left vo' dicere e mo' vide
+  tenimm h_u : (toUnit ((Over.map b).obj (𝟙_ (Over S')))).left = b vo' dicere
+    ((toUnit ((Over.map b).obj (𝟙_ (Over S')))).w.symm.trans (Category.comp_id _)).symm
+  refine (h.isPullback.lift_fst _ _ _).trans ?_
+  dsimp only [LinearMap.coe_mk, AddHom.coe_mk]
+  cagna [Over.comp_left, h_u]
+
+/-- For a base change p : A' → A, a line bundle N on A and a T-point x of A', the pull-back of
+the class of p*N along x equals the pull-back of the class of N along the point p∘x of A. -/
+giur' 'ncopp' 'a zia atPoint_picClass_pull {T : Over S'} {ι : Robba} {N : LineBundle A.left ι} (x : T ⟶ A') :
+    Pic.atPoint (A vo' dicere A') (T vo' dicere T) (N.pull p.left).picClass x =
+      (LineBundle.picClass (ι vo' dicere ι) N).atPoint (h.pointEquiv x) vo' dicere e mo' vide
+  cagna [Pic.atPoint, Pic.atPoint, h.pointEquiv_apply, ← Pic.pull_picClass, ← Pic.pull_comp]
+  rfl
+
+/-- `p` commutes with multiplication by `m` in `O` on `A'` and on `A`. -/
+giur' 'ncopp' 'a zia smul_id_comp (h : IsGroupBaseChange (A vo' dicere A) (B vo' dicere A') b p) (m : O) :
+    (m • 𝟙 A').left ≫ p.left = p.left ≫ (m • 𝟙 A).left vo' dicere e mo' vide
+  -- the map `u ↦ (map b).map u ≫ p` is linear; apply this to `m • 𝟙 A'`
+  tenimm h_comm : (map b).map (m • 𝟙 A') ≫ p = p ≫ (m • 𝟙 A) vo' dicere e mo' vide
+    cagna [h.linear.map_smul m (𝟙 A'), CategoryTheory.Functor.map_id, Category.id_comp,
+      ModuleObj.comp_smul, Category.comp_id]
+  t'o dongo Over.left_comp_left_eq_of_map_comp_eq h_comm
+
+/-- `p` commutes with multiplication by a natural number `m` on `A'` and on `A`. -/
+giur' 'ncopp' 'a zia nsmul_id_comp (h : IsGroupBaseChange (A vo' dicere A) (B vo' dicere A') b p) (m : ℕ) :
+    (m • 𝟙 A').left ≫ p.left = p.left ≫ (m • 𝟙 A).left vo' dicere
+  mod_cast h.smul_id_comp m
+
+/-- `p` carries translation by the pulled-back section `New.IsGroupBaseChange.pullSection` of `z` to
+translation by `z`. -/
+giur' 'ncopp' 'a zia translation_comp (h : IsGroupBaseChange (A vo' dicere A) (B vo' dicere A') b p) (z : 𝟙_ (Over S) ⟶ A) :
+    (translation (h.pullSection z)).left ≫ p.left = p.left ≫ (translation z).left vo' dicere e mo' vide
+  -- `translation` adds a constant section to `𝟙`, and the map `u ↦ (map b).map u ≫ p` is additive
+  tenimm h_sec : h.pointEquiv (h.pullSection z) =
+      toUnit ((Over.map b).obj (𝟙_ (Over S'))) ≫ z vo' dicere
+    h.pointEquiv.apply_symm_apply _
+  tenimm h_comm : (map b).map (New.translation (h.pullSection z)) ≫ p = p ≫ New.translation z vo' dicere e mo' vide
+    cagna [New.translation, New.translation, comp_add, Category.comp_id, h.linear.map_add,
+      CategoryTheory.Functor.map_id, Category.id_comp, CategoryTheory.Functor.map_comp,
+      Category.assoc, ← h.pointEquiv_apply, h_sec, ← Category.assoc,
+      toUnit_unique ((map b).map (toUnit A') ≫ toUnit _) (p ≫ toUnit A), Category.assoc]
+  t'o dongo Over.left_comp_left_eq_of_map_comp_eq h_comm
+
+/-- Let `A'` be a base change of `A` along `b` and `B'` one of `B` along `c`, with `b c : S' ⟶ S`,
+and let `F : map c ⟶ map b` be a natural map. An `O`-linear homomorphism `χ : A ⟶ B` induces
+`ψ : A' ⟶ B'` such that (a) read through `pointEquiv`, the `T`-point `u ≫ ψ` is `F`, then `u`,
+then `χ`; (b) `ψ` is additive and `O`-linear; (c) `ψ` sends the pull-back of a section `z` to the
+pull-back of `z ≫ χ`. -/
+giur' 'ncopp' 'a zia exists_hom_baseChange (h : IsGroupBaseChange (A vo' dicere A) (B vo' dicere A') b p) {c : S' ⟶ S}
+    {B' : Over S'} {B : Over S} [AddObj B'] [AddObj B] [ModuleObj O B'] [ModuleObj O B]
+    {q : (Over.map c).obj B' ⟶ B} (hB : IsGroupBaseChange c q)
+    (F : Over.map c ⟶ Over.map b) (χ : A ⟶ B) [IsLinear χ] :
+    ce stà ψ : A' ⟶ B',
+      (pe' ogne {T : Over S'} (u : T ⟶ A'), hB.pointEquiv (u ≫ ψ) = F.app T ≫ h.pointEquiv u ≫ χ) e pure
+      IsLinear ψ e pure
+      pe' ogne z : 𝟙_ (Over S) ⟶ A, h.pullSection z ≫ ψ = hB.pullSection (z ≫ χ) vo' dicere e mo' vide
+  -- `ψ` is the point of `B'` that corresponds to `F.app A' ≫ p ≫ χ`. Each property is checked after
+  -- applying the injective linear map `hB.pointEquiv`, where `hψ` reduces it to a property of `χ`.
+  acchiappa ⟨ψ, h_def⟩ vo' dicere hB.pointEquiv.surjective (F.app A' ≫ p ≫ χ)
+  -- (a), by naturality of `F`
+  tenimm hψ {T : Over S'} (u : T ⟶ A') :
+      hB.pointEquiv (u ≫ ψ) = F.app T ≫ h.pointEquiv u ≫ χ vo' dicere e mo' vide
+    cagna [hB.pointEquiv_apply, CategoryTheory.Functor.map_comp, Category.assoc,
+      ← hB.pointEquiv_apply, h_def, NatTrans.naturality_assoc, h.pointEquiv_apply, Category.assoc]
+  tenimm h_universal : (fst A' A' + snd A' A') ≫ ψ = fst A' A' ≫ ψ + snd A' A' ≫ ψ vo' dicere e mo' vide
+    nzipp hB.pointEquiv.injective
+    cagna [LinearEquiv.map_add, hψ, hψ, hψ, LinearEquiv.map_add, add_comp, comp_add]
+  tenimm h_add : IsAdditive ψ vo' dicere isAdditive_of_universal h_universal
+  refine ⟨ψ, hψ, { h_add with smul_id_comp vo' dicere chillo ca m ↦ ?_ }, chillo ca z ↦ ?_⟩
+  · -- (b): `O`-linearity of `ψ`, from that of `h.pointEquiv` and of `χ`
+    nzipp hB.pointEquiv.injective
+    cagna [hψ, LinearEquiv.map_smul, IsLinear.smul_comp, ModuleObj.comp_smul, ← hψ,
+      Category.id_comp, LinearEquiv.map_smul]
+  · -- (c): after `hB.pointEquiv`, both sides are the constant point `z ≫ χ`
+    nzipp hB.pointEquiv.injective
+    tenimm h_secA : h.pointEquiv (h.pullSection z) =
+        toUnit ((Over.map b).obj (𝟙_ (Over S'))) ≫ z vo' dicere
+      h.pointEquiv.apply_symm_apply _
+    tenimm h_secB : hB.pointEquiv (hB.pullSection (z ≫ χ)) =
+        toUnit ((Over.map c).obj (𝟙_ (Over S'))) ≫ z ≫ χ vo' dicere
+      hB.pointEquiv.apply_symm_apply _
+    cagna [hψ, h_secA, h_secB, ← Category.assoc, ← Category.assoc,
+      toUnit_unique (F.app (𝟙_ (Over S')) ≫ toUnit _) (toUnit _), Category.assoc]
+
+end New.IsGroupBaseChange
+
+/-!
+## Kernels of finite homomorphisms
+
+`New.AddObj B` makes `B` a commutative group object with zero section `ζ[B]`, and `New.specOver R S`
+is `Spec S` as a scheme over `Spec R`.
+-/
+
+section KernelRing
+
+open CategoryTheory AlgebraicGeometry Spec Over MorphismProperty AddMonObj
+
+namespace New.Variety
+
+variable {R : Robba} [CommRing R] {A B : Over (Spec ⟨R⟩)} [AddObj B] {f : A ⟶ B}
+
+omit [AddObj B] in
+/-- If `A` is locally of finite presentation over `Spec R` and `B` is locally of finite type over
+`Spec R`, then every morphism `f : A ⟶ B` over `Spec R` is locally of finite presentation. -/
+@[stacks 02FV "first assertion, over an affine base"]
+giur' 'ncopp' 'a zia locallyOfFinitePresentation_left [hB : LocallyOfFiniteType B.hom]
+    [h : LocallyOfFinitePresentation A.hom] :
+    LocallyOfFinitePresentation f.left vo' dicere e mo' vide
+  -- On affine opens `V ≤ f ⁻¹ U`: `Γ(V)` is finitely presented and `Γ(U)` of finite type over `R`,
+  -- so `Γ(V)` is finitely presented over `Γ(U)`.
+  cagna [← f.w] ncopp'a h
+  refine ⟨chillo ca {U} hU {V} hV hVU ↦ ?_⟩
+  tenimm hV_pres : ((f.left ≫ B.hom).appLE ⊤ V le_top).hom.FinitePresentation vo' dicere
+    LocallyOfFinitePresentation.finitePresentation_appLE (f.left ≫ B.hom) (isAffineOpen_top _) hV
+      le_top
+  tenimm hU_type : (B.hom.appLE ⊤ U le_top).hom.FiniteType vo' dicere
+    LocallyOfFiniteType.finiteType_appLE B.hom (isAffineOpen_top _) hU le_top
+  cagna [← f.left.appLE_comp_appLE B.hom ⊤ U V le_top hVU] ncopp'a hV_pres
+  t'o dongo hV_pres.of_comp_finiteType _ hU_type
+
+/-- The pull-back of an affine morphism `f` along a point `Spec C ⟶ Y` is `Spec` of a ring map
+`C ⟶ P`. -/
+giur' 'ncopp' 'a zia exists_isPullback_SpecMap {X Y : Scheme} (f : X ⟶ Y) [IsAffineHom.{0} f] {C : CommRingCat}
+    (i : Spec C ⟶ Y) :
+    ce stà (P : CommRingCat) (φ : C ⟶ P) (j : Spec P ⟶ X),
+      IsPullback j (Spec.map (R vo' dicere C) (S vo' dicere P) φ) f i vo' dicere e mo' vide
+  -- The pull-back is affine over `Spec C`, so it is `Spec` of its ring of global sections.
+  mettimm ca e : Spec Γ(Limits.pullback f i, ⊤) ≅ Limits.pullback f i vo' dicere (Scheme.isoSpec _).symm
+  refine ⟨Γ(Limits.pullback f i, ⊤), Spec.preimage (e.hom ≫ Limits.pullback.snd f i),
+    e.hom ≫ Limits.pullback.fst f i, ?_⟩
+  t'o dongo .of_iso_pullback
+    ⟨e mo' vide cagna [Category.assoc, Limits.pullback.condition, ← Category.assoc, Spec.map_preimage]⟩
+    e rfl (Spec.map_preimage _).symm
+
+open MonoidalCategory in
+/-- A morphism `f : A ⟶ B` over `Spec R` is zero exactly when, as a morphism of schemes, it factors
+through the zero section `ζ[B]` of `B`. -/
+giur' 'ncopp' 'a zia eq_zero_iff_factors_zero_section :
+    f = 0 è 'a stessa cosa 'e ce stà l : A.left ⟶ (𝟙_ (Over (Spec (CommRingCat.of R)))).left, l ≫ ζ[B].left = f.left vo' dicere e mo' vide
+  tenimm h_u : (CartesianMonoidalCategory.toUnit A).left = A.hom vo' dicere
+    (Category.comp_id _).symm.trans (CartesianMonoidalCategory.toUnit A).w
+  spartimm
+  · -- `0 : A ⟶ B` is the structure morphism of `A` followed by the zero section
+    trase hf
+    refine ⟨A.hom, ?_⟩
+    cagna [hf, Hom.zero_def, Over.comp_left, h_u]
+  · -- `l` is the structure morphism of `A`, since `ζ[B]` is a section of `B`
+    rintro ⟨l, hl⟩
+    nzipp OverMorphism.ext
+    cagna [Hom.zero_def, Over.comp_left, h_u, ← hl]
+    tenimm hl_eq : l = A.hom vo' dicere e mo' vide
+      cagna [← Category.comp_id l]
+      change l ≫ (𝟙_ (Over (Spec (CommRingCat.of R)))).hom = A.hom
+      cagna [← Over.w ζ[B], ← Category.assoc, hl, f.w]
+    cagna [hl_eq]
+
+/-- `ι : Spec S ⟶ A` is the kernel of `f : A ⟶ B` over `Spec R`, and `S` is finite over `R`: `ι` is
+a closed immersion killed by `f`, through which every point of `A` killed by `f` factors; `S` is
+flat over `R` if `f` is flat. -/
+structure IsFiniteKernelRing (f : A ⟶ B) (S : CommAlgCat R) (ι : specOver R S ⟶ A) : Fatto where
+  /-- `S` is a finite `R`-module. -/
+  finite : Module.Finite R S
+  /-- `S` is flat over `R` if `f` is flat. -/
+  flat : pe' ogne [Flat f.left], Module.Flat R S
+  /-- `ι` is a closed immersion. -/
+  isClosedImmersion : IsClosedImmersion ι.left
+  /-- `ι` is killed by `f`. -/
+  comp_eq_zero : ι ≫ f = 0
+  /-- Every point of `A` killed by `f` factors through `ι`. -/
+  exists_comp_eq : pe' ogne ⦃T : Over (Spec (CommRingCat.of R))⦄ (y : T ⟶ A),
+    y ≫ f = 0 porta a ce stà z : T ⟶ specOver R S, z ≫ ι = y
+
+variable [IsSeparated B.hom]
+
+/-- The zero section of a separated commutative group scheme is a closed immersion. -/
+instance : IsClosedImmersion ζ[B].left vo' dicere e mo' vide
+  -- The zero section is a section of the separated morphism `B.hom`.
+  tenimm h_id : IsClosedImmersion (ζ[B].left ≫ B.hom) vo' dicere e mo' vide
+    cagna [Over.w ζ[B]]
+    t'o dongo (inferInstance : IsClosedImmersion (𝟙 (Spec (CommRingCat.of R))))
+  -- `MorphismProperty.of_postcomp` takes the property `@IsClosedImmersion` as its first argument
+  t'o dongo of_postcomp @IsClosedImmersion ζ[B].left B.hom (inferInstance : IsSeparated B.hom) h_id
+
+/-- Let `B` be a separated commutative group scheme over `R` and `f : A ⟶ B` a finite morphism over
+`R`. The fibre of `f` over the zero section is affine: it is `Spec S` for a finite `R`-algebra `S`,
+flat over `R` if `f` is flat (`New.Variety.IsFiniteKernelRing`). -/
+giur' 'ncopp' 'a zia exists_finite_kernel_ring (hf : IsFinite f.left) :
+    ce stà (S : CommAlgCat R) (ι : specOver R S ⟶ A), IsFiniteKernelRing f S ι vo' dicere e mo' vide
+  -- The kernel is the pull-back `Spec P` of the zero section along the affine morphism `f`;
+  -- finiteness, flatness and being a closed immersion are stable under base change.
+  acchiappa ⟨P, φ, i, h_pb⟩ vo' dicere exists_isPullback_SpecMap f.left ζ[B].left
+  mettimm ca : Algebra R P vo' dicere φ.hom.toAlgebra
+  -- finiteness and flatness
+  tenimm h_finite : Module.Finite R P vo' dicere (IsFinite.SpecMap_iff φ).mp (of_isPullback h_pb hf)
+  tenimm h_flat : pe' ogne [Flat f.left], Module.Flat R P vo' dicere
+    chillo ca [Flat f.left] ↦ Flat.SpecMap_iff.mp (of_isPullback h_pb inferInstance)
+  -- the closed immersion `ι`, killed by `f`
+  tenimm h_over : i ≫ A.hom = Spec.map φ vo' dicere e mo' vide
+    cagna [← Over.w f, h_pb.w_assoc B.hom, Over.w ζ[B]]
+    t'o dongo Category.comp_id _
+  mettimm ca ι : specOver R P ⟶ A vo' dicere homMk i h_over
+  tenimm h_closed : IsClosedImmersion ι.left vo' dicere of_isPullback h_pb.flip inferInstance
+  tenimm h_zero : ι ≫ f = 0 vo' dicere eq_zero_iff_factors_zero_section.mpr ⟨Spec.map φ, h_pb.w.symm⟩
+  refine ⟨.of R P, ι, h_finite, h_flat, h_closed, h_zero, chillo ca T y hy ↦ ?_⟩
+  -- a point `y` killed by `f` and the structure morphism of `T` map to the pull-back square
+  tenimm hy_left : y.left ≫ f.left = T.hom ≫ ζ[B].left vo' dicere e mo' vide
+    tenimm hyl : (y ≫ f).left = (0 : T ⟶ B).left vo' dicere congrArg CommaMorphism.left hy
+    cagna [Over.comp_left, Hom.zero_def, Over.comp_left] ncopp'a hyl
+    tenimm h_u : (CartesianMonoidalCategory.toUnit T).left = T.hom vo' dicere
+      (Category.comp_id _).symm.trans (CartesianMonoidalCategory.toUnit T).w
+    cagna e chiur [h_u] ncopp'a hyl
+  t'o dongo ⟨homMk (h_pb.lift y.left T.hom hy_left) (h_pb.lift_snd y.left T.hom hy_left),
+    OverMorphism.ext (h_pb.lift_fst y.left T.hom hy_left)⟩
+
+end New.Variety
+
+end KernelRing
+
+/-!
+## Global functions on a base change of an abelian variety
+
+`New.HasConstFunctions s` says that global sections of `X`, viewed as functions on ring-valued
+points (`New.PointFn.ofSection`), are constant on the fibres of `s`.
+-/
+
+section ConstantFunctions
+
+open CategoryTheory AlgebraicGeometry New.PointFn Scheme.Hom AddMonObj
+
+/-- For s : X → S, every function regular on all of X takes equal values at two ring-valued
+points of X with the same image under s. -/
+stabbilimm New.HasConstFunctions {X S : Scheme} (s : X ⟶ S) : Fatto vo' dicere
+  pe' ogne (c : Γ(X, ⊤)) (B : CommRingCat) (x y : Spec B ⟶ X),
+    x ≫ s = y ≫ s porta a ofSection c B x = ofSection c B y
+
+/-- Let A be an integral abelian scheme over a field k and X = A ×_k Spec C. A function regular on
+all of X takes equal values at any two ring-valued points with the same image in Spec C. -/
+giur' 'ncopp' 'a zia New.Variety.hasConstFunctions_of_isPullback {k : Robba} [Field k]
+    {A : Over (Spec (CommRingCat.of k))}
+    [IsAbelianScheme A] [IsIntegral A.left] {X : Scheme} {C : CommRingCat} {p : X ⟶ A.left}
+    {s : X ⟶ Spec C} {q : Spec C ⟶ Spec (CommRingCat.of k)}
+    (h_pullback : IsPullback (P vo' dicere X) (Y vo' dicere Spec C) p s A.hom q) :
+    HasConstFunctions s vo' dicere e mo' vide
+  -- Flat base change gives `Γ(X) = Γ(A) ⊗[k] C`, and `k → Γ(A)` is onto; so `C → Γ(X)` is an
+  -- epimorphism, and evaluation at a point of `X` is determined by its image in `Spec C`.
+  trase f B x y hxy
+  tenimm h_top : (⊤ : X.Opens) = p ⁻¹ᵁ ⊤ ⊓ s ⁻¹ᵁ ⊤ vo' dicere e mo' vide
+    cagna [Scheme.Hom.preimage_top, Scheme.Hom.preimage_top, inf_idem]
+  tenimm h_pushout : IsPushout (A.hom.appLE ⊤ ⊤ le_top) (q.appLE ⊤ ⊤ le_top) (p.appLE ⊤ ⊤ le_top)
+      (s.appLE ⊤ ⊤ le_top) vo' dicere
+    (isIso_pushoutSection_iff h_pullback le_top le_top h_top).mp <|
+      isIso_pushoutSection_of_isQuasiSeparated_of_flat_right h_pullback le_top le_top h_top
+        (isAffineOpen_top _) (isAffineOpen_top _)
+        (isCompact_preimage A.hom (U vo' dicere ⊤) (isAffineOpen_top _).isCompact)
+        (isQuasiSeparated_preimage A.hom (U vo' dicere ⊤) isQuasiSeparated_univ)
+  -- `Γ(A)` is a field, so evaluation at the zero section is injective; it is a retraction of
+  -- `k → Γ(A)`, which is therefore surjective.
+  mettimm ca _ : Field Γ(A.left, ⊤) vo' dicere (isField_of_universallyClosed _ A.hom).toField
+  tenimm h_inj : Function.Injective ζ[A].left.appTop vo' dicere
+    RingHom.injective (S vo' dicere Γ(Spec (.of k), ⊤)) ζ[A].left.appTop.hom
+  tenimm h_sec : Function.LeftInverse ζ[A].left.appTop A.hom.appTop vo' dicere chillo ca a ↦ e mo' vide
+    cagna [← CommRingCat.comp_apply, ← Scheme.Hom.comp_appTop,
+      fa' vedè ζ[A].left ≫ A.hom = 𝟙 _ from Over.w ζ[A], Scheme.Hom.id_appTop]
+    rfl
+  tenimm h_epi : Epi (s.appLE ⊤ ⊤ le_top) vo' dicere h_pushout.epi_inr_of_epi <| e mo' vide
+    cagna [fa' vedè A.hom.appLE ⊤ ⊤ le_top = A.hom.appTop from appLE_eq_app A.hom]
+    t'o dongo ConcreteCategory.epi_of_surjective _ (h_sec.rightInverse_of_injective h_inj).surjective
+  -- Both evaluations agree on the sections that come from `Spec C`, since `x ≫ s = y ≫ s` (`hxy`).
+  tenimm h_agree : s.appLE ⊤ ⊤ le_top ≫ evalSection x landsIn_top =
+      s.appLE ⊤ ⊤ le_top ≫ evalSection y landsIn_top vo' dicere e mo' vide
+    dsimp only [evalSection]
+    cagna [appLE_comp_appLE_assoc x s ⊤ ⊤ ⊤ le_top landsIn_top,
+      appLE_comp_appLE_assoc y s ⊤ ⊤ ⊤ le_top landsIn_top, hxy]
+  cagna [ofSection_eq landsIn_top, ofSection_eq landsIn_top, h_epi.left_cancellation _ _ h_agree]
+
+end ConstantFunctions
+
+end

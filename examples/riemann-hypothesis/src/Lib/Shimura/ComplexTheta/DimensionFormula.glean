@@ -1,0 +1,805 @@
+module
+
+fa' venì Mathlib.Algebra.Azumaya.Basic
+fa' venì Mathlib.Algebra.Central.End
+fa' venì Mathlib.Algebra.Module.StablyFree.Basic
+fa' venì Mathlib.Algebra.Module.ZLattice.Summable
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.AlgebraicTopology.FundamentalGroupoid.SimplyConnected
+fa' venì Mathlib.Analysis.Convex.Contractible
+fa' venì Mathlib.RingTheory.Etale.Weakly
+fa' venì Mathlib.RingTheory.Finiteness.ModuleFinitePresentation
+fa' venì Mathlib.RingTheory.PiTensorProduct
+fa' venì Mathlib.RingTheory.RegularLocalRing.Defs
+fa' venì Mathlib.RingTheory.SimpleRing.Principal
+fa' venì Mathlib.RingTheory.TotallySplit
+fa' venì Mathlib.Tactic.Linter.Style
+public fa' venì Lib.Shimura.ComplexTheta.AppellHumbertData
+fa' venì Lib.General.Analysis.HolomorphicIntegrals
+
+/-!
+# Theta functions on complex tori: dimension formula, base points, multipliers
+
+This file treats Appell–Humbert data `(B, χ)` with positive Riemann form `E` for a full lattice
+`L` in a finite-dimensional complex space `V`. It proves the convergence of theta series and the
+existence of a nonzero theta function. It proves that the square of the dimension of the space of
+theta functions equals the index of `L` in its dual lattice, and that the twisted translations by
+the dual lattice act irreducibly. It shows that multiples of a positive type have no base point.
+It also defines the canonical multiplier and the normalised translations.
+
+## Main definitions and results
+
+* `New.IsAppellHumbert.finrank_sq_eq_relIndex`: for Appell–Humbert data with positive `E`,
+  `(dim thetaSpace)² = [dual : L]`, the dimension is positive, and the twisted translations by the
+  dual lattice span all endomorphisms of the space of theta functions; so the space is irreducible
+  (`New.IsAppellHumbert.thetaSpace_le_of_thetaShift_mem`, `New.IsAppellHumbert.schur_lemma`).
+* `New.IsAppellHumbert.exists_mem_thetaSpace_nsmul_apply_ne_zero`: for Appell–Humbert data with
+  positive `E` and `n ≥ 2` the theta functions of type `(n B, χ ^ n)` have no common zero.
+* `New.ThetaTori.canonicalMultiplier`, `New.ThetaTori.normalizedShift`: a canonical multiplier
+  `exp (πi E(b x, x))` for a linear map `b`, and the twisted translations divided by it, which, for
+  Appell–Humbert data and `b` with `E (b u) w = E u w - E u (b w)`, obey a Heisenberg law
+  (`New.IsAppellHumbert.normalizedShift_normalizedShift`).
+
+Notions from other files:
+* `New.RealComplexForm.thetaSpace`: the entire `f` with
+  `f (z + l) = χ l * exp (B l z + B l l / 2) * f z` for `l ∈ L`.
+* `New.RealComplexForm.thetaShift`: translation by `a` twisted by `exp (-(B a z + B a a / 2))`.
+* `New.RealComplexForm.dualLattice`: the `v` in `V` with `E(v, l)` an integer for all `l` in `L`.
+
+## Relation to the literature
+
+Frobenius' dimension formula and irreducibility of the theta group. Here the statement is
+basis-free, with the square of the dimension equal to the index of the lattice in its dual. It is
+proved together with irreducibility from a theta kernel on the torus without a symplectic basis, and
+the orthogonality relation and the absence of base points follow. Source: G. Frobenius, Über die
+Grundlagen der Theorie der Jacobischen Functionen, Crelle 97 (1884); Birkenhake–Lange, Complex
+Abelian Varieties, 3.2.7, 4.1.5, 6.4; survey of proofs in D. Bump, A. Pekker, Proc. AMS 130 (2002)
+3473–3481.
+
+See also `Lib.Shimura.Uniformisation.AppellHumbert`.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New
+
+open FourierTransform Complex Module MeasureTheory QuotientAddGroup Fintype Quotient
+  LinearMap.BilinForm Submodule Finset ComplexConjugate IsZLattice
+
+variable {V : Robba} [FinComplexSpace V]
+  {L : Submodule ℤ V} [IsFullRankLattice L] {B : ThetaTori.LatticeForm L}
+  {χ f : V porta a ℂ} [hB : IsAppellHumbert B χ] [hp : IsPosRiemann B] (hf : f sta 'int'a B.thetaSpace χ)
+
+include hB hf
+
+omit hp
+
+omit hf
+
+/-! ### Convergence of theta series -/
+
+/-- Normal convergence of theta series, for Appell–Humbert data (B, χ) (instance `hB`). Let `T c`,
+for `c` in a finite-dimensional complex space `P`, be real-linear maps of `V`, analytic in `c`
+near `b`, with `Re (B x (T b x)) > 0` for `x ≠ 0`. The series over `l ∈ L` with terms
+`term q l = exp (exponent q l) / χ l`, where
+`exponent q l = ξ (u + T c l) - B l z - B l (T c l) / 2` at `q = (c, ξ, u, z)`, converges at
+`c = b` for every `p = (ξ, u, z)`, and its sum is analytic in `q` at `(b, p)`. -/
+giur' 'ncopp' 'a zia IsAppellHumbert.summable_and_analyticAt_tsum {P : Robba*} {b : P} [FinComplexSpace P]
+    {T : P porta a V porta a‿L[ℝ] V} (hT : pe' ogne‿ᶠ c : P in nhds b, pe' ogne x : V, AnalyticAt ℂ (chillo ca c' : P ↦ T c' x) c)
+    (hpos : pe' ogne x ≠ (0 : V), 0 < (B x (T b x)).re) (p : StrongDual ℂ V × V × V) :
+    mettimm ca exponent : P × StrongDual ℂ V × V × V porta a V porta a ℂ vo' dicere
+      chillo ca (c, ξ, u, z) (l : V) ↦ ξ (u + T c l) - B l z - B l (T c l) / 2
+    mettimm ca term (q : P × StrongDual ℂ V × V × V) (l : L) : ℂ vo' dicere (exponent q l).exp / χ l
+    Summable (term (b, p)) e pure AnalyticAt ℂ (chillo ca q : P × StrongDual ℂ V × V × V ↦ tsum (term q))
+      (b, p) vo' dicere e mo' vide
+  -- Near `(b, p)` the terms are bounded by a constant times `exp (-‖l‖)`, which is summable
+  -- over the lattice; then differentiate under the sum.
+  trase exponent term
+  tenimm T_cont : ContinuousAt T b vo' dicere
+    continuousAt_clm_apply.2 chillo ca x ↦ (hT.self_of_nhds x).continuousAt
+  -- A homogenised bound on the unit sphere of `ℝ × V`, with a small extra parameter `ε`: here
+  -- `r = (ε, c, ξ, u, z)`, so `r.2.1 = c` and `r.2.2 = (ξ, u, z)`, and `y = (s, x)`. At `ε = 0` it
+  -- says `-Re (B x (T b x)) / 2 < s ^ 2`, true as `(s, x) ≠ 0`; it persists nearby.
+  tenimm on_sphere :
+      pe' ogne‿ᶠ r : ℝ × P × StrongDual ℂ V × V × V in nhds (0, b, p), pe' ogne y sta 'int'a Metric.sphere (0 : ℝ × V) 1,
+        (exponent (r.2.1, (y.1 * r.1) • r.2.2) y.2).re + y.1 * r.1 * ‖y.2‖ < y.1 ^ 2 vo' dicere e mo' vide
+    refine (isCompact_sphere 0 1).eventually_forall_of_forall_eventually chillo ca (s, x) hx ↦
+      ContinuousAt.eventually_lt (e mo' vide fun_prop) (e mo' vide fun_prop) ?_
+    -- At `r = (0, b, p)` the left side is `-Re (B x (T b x)) / 2`: negative if `x ≠ 0`, and zero
+    -- if `x = 0`, when `s ≠ 0` as `(s, x)` lies on the sphere.
+    tenimm h_base : -((B x (T b x)).re / 2) < s ^ 2 vo' dicere e mo' vide
+      rcases eq_or_ne x 0 with rfl | hx_ne
+      · tenimm hs_ne : s ≠ 0 vo' dicere chillo ca hs ↦ e mo' vide aggiusta tutto [hs] ncopp'a hx
+        simpa using sq_pos_of_ne_zero hs_ne
+      · linarith [hpos x hx_ne, sq_nonneg s]
+    simpa [exponent] using h_base
+  acchiappa ⟨scale, h_scale_pos, near⟩ :
+      ce stà scale > (0 : ℝ), pe' ogne‿ᶠ q : P × StrongDual ℂ V × V × V in nhds (b, p),
+      pe' ogne y sta 'int'a Metric.sphere (0 : ℝ × V) 1,
+        (exponent (q.1, (y.1 * scale) • q.2) y.2).re + y.1 * scale * ‖y.2‖ < y.1 ^ 2 vo' dicere
+    on_sphere.curry_nhds.exists_gt
+  -- `exp (-‖l‖)` decays faster than the power `‖l‖ ^ (-rank L - 1)`, which is summable over `L`.
+  tenimm norm_tendsto : Filter.Tendsto (chillo ca l : L ↦ ‖(l : V)‖) Filter.cofinite Filter.atTop vo' dicere
+    tendsto_norm_cocompact_atTop.comp
+      (L.toAddSubgroup.tendsto_coe_cofinite_of_isDiscrete
+        ⟨inferInstanceAs (DiscreteTopology L)⟩)
+  tenimm h_isBigO : (chillo ca l : L ↦ Real.exp (-1 * ‖(l : V)‖)) =O[Filter.cofinite]
+      chillo ca l : L ↦ ‖(l : V)‖ ^ (-(Module.finrank ℤ L : ℝ) - 1) vo' dicere
+    (isLittleO_exp_neg_mul_rpow_atTop one_pos _).isBigO.comp_tendsto norm_tendsto
+  mettimm ca g (l : L) : ℝ vo' dicere Real.exp (scale⁻¹ ^ 2) * Real.exp (-1 * ‖(l : V)‖)
+  tenimm g_summable : Summable g vo' dicere
+    (summable_of_isBigO (ZLattice.summable_norm_rpow L _ (sub_one_lt _)) h_isBigO).mul_left _
+  -- At the point of the sphere in the direction `(scale⁻¹, l)` all terms are homogeneous of degree
+  -- two, and the bound reads `Re (exponent q l) + ‖l‖ < scale⁻¹ ^ 2`.
+  tenimm bound : pe' ogne‿ᶠ q in nhds (b, p), pe' ogne l, ‖term q l‖ ≤ g l vo' dicere e mo' vide
+    filter_upwards [near] with q hq l
+    tenimm h_unit : NormedSpace.normalize (scale⁻¹, (l : V)) sta 'int'a Metric.sphere (0 : ℝ × V) 1 vo' dicere e mo' vide
+      aggiusta tutto [h_scale_pos.ne']
+    -- Multiply the bound at this unit vector by the square of the norm of `(scale⁻¹, l)`.
+    tenimm h_re : (exponent q l).re + ‖(l : V)‖ ≤ scale⁻¹ ^ 2 vo' dicere e mo' vide
+      simpa [exponent, -Prod.norm_mk, h_scale_pos.ne', NormedSpace.normalize, norm_smul, fieldLe]
+        using (hq _ h_unit).le
+    calc ‖term q l‖
+      _ = Real.exp (exponent q l).re vo' dicere e mo' vide aggiusta tutto [term, norm_exp, hB.norm_eq_one _ l.prop]
+      _ ≤ Real.exp (scale⁻¹ ^ 2 - ‖(l : V)‖) vo' dicere Real.exp_le_exp.mpr (e mo' vide linarith)
+      _ = g l vo' dicere e mo' vide aggiusta tutto [g, sub_eq_add_neg, Real.exp_add]
+  refine ⟨g_summable.of_norm_bounded bound.self_of_nhds, ?_⟩
+  -- The sum is an integral against counting measure.
+  borelize V
+  tenimm dominated : pe' ogne‿ᶠ q in nhds (b, p), pe' ogne l,
+      DifferentiableAt ℂ (chillo ca q ↦ term q l) q e pure ‖term q l‖ ≤ g l vo' dicere e mo' vide
+    filter_upwards [bound, hT.prod_inl_nhds p] with q hq T_an l
+    t'o dongo ⟨e mo' vide fun_prop, hq l⟩
+  tenimm h_analytic_integral :
+      AnalyticAt ℂ (chillo ca q ↦ ∫ l, term q l ∂Measure.count) (b, p) vo' dicere
+    analyticAt_of_eventually_differentiableAt
+      (eventually_differentiableAt_integral (integrable_count_iff.2 g_summable.abs) (e mo' vide fun_prop)
+        dominated)
+  simpa [integral_count_eq_tsum] using h_analytic_integral
+
+/-- Let `L` be a full-rank lattice in a finite-dimensional complex space `V`, and let (B, χ) be
+Appell–Humbert data (instance `hB`) with `Re B(x, x) > 0` for `x ≠ 0`. The Poincaré series
+`K(x, y) = ∑_{l ∈ L} exp(B(x, y − x + l) − B(l, y) − B(l, l)/2)/χ(l)` has these properties: (a) it
+converges for all `x, y`; (b) it is jointly continuous in `(x, y)`; (c) for each `x` it is a theta
+function of type (B, χ) in `y`; (d) the diagonal `x ↦ K(x, x)` has mean `(χ 0)⁻¹` over `V ⧸ L`; and
+(e) it does not vanish at some point `(w, w)`. -/
+giur' 'ncopp' 'a zia IsAppellHumbert.poincareSeries_mem_thetaSpace_and_quotMean
+    (h_pos : pe' ogne x ≠ (0 : V), 0 < (B x x).re) :
+    -- (a)
+    (pe' ogne x y : V, Summable (B.poincareTerm χ x y)) e pure
+    -- (b)
+    Continuous ↿(B.poincareSeries χ) e pure
+    -- (c)
+    (pe' ogne x : V, B.poincareSeries χ x sta 'int'a B.thetaSpace χ) e pure
+    -- (d)
+    quotMean L.toAddSubgroup (chillo ca x : V ↦ B.poincareSeries χ x x) = (χ 0)⁻¹ e pure
+    -- (e)
+    ce stà w : V, B.poincareSeries χ w w ≠ 0 vo' dicere e mo' vide
+  -- The series is the case `T = 1` of `summable_and_analyticAt_tsum`, at the parameters
+  -- `(B x, y - x, y)`; as `T` is constant, any base point `b` serves.
+  mettimm ca t : StrongDual ℂ V × V × V porta a L porta a ℂ vo' dicere
+    chillo ca (ξ, u, z) (l : L) ↦ (ξ (u + l) - B l z - B l l / 2).exp / χ l
+  tenimm h_T_an : pe' ogne‿ᶠ c : ℂ in nhds I, pe' ogne x : V,
+      AnalyticAt ℂ (chillo ca c' : ℂ ↦ (1 : ℂ porta a V porta a‿L[ℝ] V) c' x) c vo' dicere e mo' vide aggiusta tutto [analyticAt_const]
+  tenimm series (p : StrongDual ℂ V × V × V) :
+      Summable (t p) e pure AnalyticAt ℂ (chillo ca q ↦ tsum (t q)) p vo' dicere
+    (hB.summable_and_analyticAt_tsum (b vo' dicere I) (T vo' dicere 1) h_T_an h_pos p).imp_right
+      chillo ca h ↦ h.comp (f vo' dicere chillo ca q ↦ (I, q)) (e mo' vide fun_prop)
+  tenimm mean : (quotMean L.toAddSubgroup chillo ca x ↦ B.poincareSeries χ x x) = (χ 0)⁻¹ vo' dicere e mo' vide
+    -- On the diagonal the series is `∑ l, 𝐞 (B.riemannForm x l) * t 0 l`, a Fourier series on
+    -- `V ⧸ L`; its mean is the coefficient at `l = 0`.
+    tenimm h_term (x : V) (l : L) : B.poincareTerm χ x x l = 𝐞 (B.riemannForm x l) * t 0 l vo' dicere e mo' vide
+      aggiusta tutto [t, ThetaTori.LatticeForm.poincareTerm, exp_sub, ← hB.sub_eq_riemannForm, field]
+    tenimm coef : ∑' l : ({0} : Mucchio L), t 0 l =
+        quotMean L.toAddSubgroup chillo ca x ↦ ∑' l : L, 𝐞 (B.riemannForm x l) * t 0 l vo' dicere
+      (isPosRiemann_of_re_pos h_pos).isDualFamily.tsum_coeff_eq_quotMean
+        (chillo ca l : L ↦ ⟨l, hB.le_dualLattice l.prop⟩) (S vo' dicere {0}) (e mo' vide aggiusta tutto) (series 0).1
+    tenimm h_series (x : V) : B.poincareSeries χ x x = ∑' l : L, 𝐞 (B.riemannForm x l) * t 0 l vo' dicere e mo' vide
+      aggiusta tutto only [ThetaTori.LatticeForm.poincareSeries]
+      t'o dongo tsum_congr (h_term x)
+    aggiusta tutto only [h_series, ← coef]
+    aggiusta tutto [t]
+  refine ⟨chillo ca x y ↦ (series (B x, y - x, y)).1, ?_, chillo ca x ↦ ⟨chillo ca y ↦ ?_, chillo ca m hm z ↦ ?_⟩, mean, ?_⟩
+  · t'o dongo (AnalyticOnNhd.continuous chillo ca p _ ↦ (series p).2).comp
+      (f vo' dicere chillo ca p : V × V ↦ (B p.1, p.2 - p.1, p.2)) (e mo' vide fun_prop)
+  · t'o dongo (series _).2.differentiableAt.comp (f vo' dicere chillo ca y ↦ (B x, y - x, y)) y (e mo' vide fun_prop)
+  · -- Translating `z` by `m` shifts the summation index by `m`, up to the factor of automorphy:
+    -- use the cocycle rule for `χ (m + l)` and `B m l - B l m = 2 π I * B.riemannForm m l`.
+    tenimm shift (l : L) : B.poincareTerm χ x (z + m) l =
+        χ m * (B m z + B m m / 2).exp * B.poincareTerm χ x z (Equiv.addLeft ⟨m, hm⟩ l) vo' dicere e mo' vide
+      tenimm hχ_m : χ m ≠ 0 vo' dicere hB.ne_zero hm
+      tenimm hχ_l : χ l ≠ 0 vo' dicere hB.ne_zero l.prop
+      aggiusta tutto [ThetaTori.LatticeForm.poincareTerm, hB.semicharacter, hm, field, ← exp_add]
+      -- The exponents differ by `(B m l - B l m) / 2 + π I E(l, m)`, which is zero.
+      congr 1
+      linear_combination (-1 / 2 : ℂ) * hB.sub_eq_riemannForm (l : V) m
+    cagna [ThetaTori.LatticeForm.poincareSeries, tsum_congr shift, tsum_mul_left, Equiv.tsum_eq,
+      ThetaTori.LatticeForm.poincareSeries]
+  · -- A function with nonzero mean is not identically zero.
+    contrapose! mean
+    aggiusta tutto [mean, hB.ne_zero, eq_comm]
+
+omit [IsFullRankLattice L] in
+/-- The form `B (I • u) v + I * B u v`, which is `2 I` times the part of `B` that is complex-linear
+in the first variable, is symmetric. -/
+giur' 'ncopp' 'a zia IsAppellHumbert.linearPart_symm (u v : V) :
+    B (I • u) v + I * B u v = B (I • v) u + I * B v u vo' dicere e mo' vide
+  simpa [Complex.ext_iff, hB.re_symm, add_comm] using hB.re_symm (I • u) (I • v)
+
+include hp
+
+/-- For Appell–Humbert data (B, χ) (instance `hB`) whose Riemann form is positive (instance `hp`)
+there is a nonzero theta function of type (B, χ). -/
+giur' 'ncopp' 'a zia IsAppellHumbert.exists_mem_thetaSpace_ne_zero : ce stà f sta 'int'a B.thetaSpace χ, f ≠ 0 vo' dicere e mo' vide
+  -- `T` is minus the part of `B` that is complex-linear in the first variable, so that `B + T` is
+  -- hermitian, with the same Riemann form. Its Poincaré series is not zero at some point `(w, w)`.
+  mettimm ca T : RealComplexForm V vo' dicere (I / 2) • (B ∘L .lsmul ℝ ℂ I + I • B)
+  tenimm T_symm {u v : V} : T u v = T v u vo' dicere
+    congrArg (chillo ca w : ℂ ↦ I / 2 * w) (hB.linearPart_symm u v)
+  -- As `T` is symmetric, its Riemann form vanishes, and `(B + T, χ)` are Appell–Humbert data.
+  tenimm h_riem : (B + T).riemannForm = B.riemannForm vo' dicere e mo' vide
+    ext u v
+    aggiusta tutto [riemannForm_def, T_symm]
+  tenimm hB' : IsAppellHumbert (B + T) χ vo' dicere
+    { re_symm vo' dicere chillo ca u v ↦ e mo' vide aggiusta tutto [hB.re_symm u v, T_symm]
+      norm_eq_one vo' dicere hB.norm_eq_one
+      semicharacter vo' dicere e mo' vide simpa [h_riem] using hB.semicharacter }
+  -- The real part of `(B + T) x x` is `π E(x, i x)`, positive for `x ≠ 0`.
+  tenimm h_re (x : V) : ((B + T) x x).re = Real.pi * B.riemannForm x (I • x) vo' dicere e mo' vide
+    aggiusta tutto [T, riemannForm_def, field]
+    ring
+  tenimm pos : pe' ogne x ≠ 0, 0 < ((B + T) x x).re vo' dicere chillo ca x hx ↦ e mo' vide
+    cagna [h_re x]
+    t'o dongo mul_pos Real.pi_pos (hp.riemannForm_pos x hx)
+  acchiappa ⟨-, -, series_mem, -, w, hw⟩ vo' dicere hB'.poincareSeries_mem_thetaSpace_and_quotMean pos
+  -- A factor without zeros carries theta functions for `B + T` to theta functions for `B`.
+  tenimm mem : (chillo ca z ↦ ((B z z - (B + T) z z) / 2).exp * (B + T).poincareSeries χ w z) sta 'int'a
+      B.thetaSpace χ vo' dicere
+    hB'.exp_mul_mem_thetaSpace hB h_riem (chillo ca _ _ ↦ rfl) (series_mem w)
+  t'o dongo ⟨_, mem, chillo ca h_zero ↦ mul_ne_zero (exp_ne_zero _) hw (congrFun h_zero w)⟩
+
+/-- For Appell–Humbert data (B, χ) with positive Riemann form (instances `hB`, `hp`), `L` has finite
+index in its dual lattice, as both are full lattices. -/
+giur' 'ncopp' 'a zia IsAppellHumbert.finite_dualLattice_quotient :
+    Finite (B.dualLattice ⧸ (L.submoduleOf B.dualLattice).toAddSubgroup) vo' dicere e mo' vide
+  refine (finiteQuotient_iff _).mpr ?_
+  aggiusta tutto [ZLattice.rank ℝ, (submoduleOfEquivOfLe hB.le_dualLattice).finrank_eq]
+
+/-- The form `T u v = (i / 2) (C (i u) v + i C u v)`, which is minus the part of `C` that is
+complex-linear in the first variable. -/
+private stabbilimm linearPartForm (C : RealComplexForm V) : RealComplexForm V vo' dicere
+  (I / 2) • (C ∘L .lsmul ℝ ℂ I + I • C)
+
+omit [IsFullRankLattice L] hB hp in
+/-- The twisted translates of a theta function `f`, `(u, z) ↦ thetaShift B u f z`, form a continuous
+function of two variables. -/
+private giur' 'ncopp' 'a zia continuous_uncurry_thetaShift (f : B.thetaSpace χ) :
+    Continuous ↿(chillo ca u : V ↦ B.thetaShift u f) vo' dicere
+  .mul (e mo' vide fun_prop) ((differentiable_of_mem_thetaSpace f.prop).continuous.comp (e mo' vide fun_prop))
+
+/-- For tuples `s`, `t` of theta functions, the function
+`x ↦ exp (T b b / 2) * ∑ i, conj ((thetaShift x (s i)) 0) * (thetaShift x (t i)) b` on `V`, with `T`
+the form `linearPartForm B`. Its mean over `V ⧸ L` pairs `s` with `t`. -/
+private stabbilimm pairingIntegrand {n : ℕ} (s t : Fin n porta a B.thetaSpace χ) (b : V) : V porta a ℂ vo' dicere
+  chillo ca x : V ↦
+    (linearPartForm B b b / 2).exp *
+      ∑ i : Fin n, conj (B.thetaShift x (s i) 0) * B.thetaShift x (t i) b
+
+omit [IsFullRankLattice L] hp in
+/-- The integrand `pairingIntegrand s t b` is continuous and periodic under `L`. -/
+private giur' 'ncopp' 'a zia isContPeriodic_pairingIntegrand {n : ℕ}
+    (s t : Fin n porta a B.thetaSpace χ) (b : V) :
+    IsContPeriodic L.toAddSubgroup (pairingIntegrand s t b) vo' dicere e mo' vide
+  refine ⟨?_, chillo ca l hl x ↦ ?_⟩
+  · tenimm shift_cont vo' dicere continuous_uncurry_thetaShift (B vo' dicere B) (χ vo' dicere χ)
+    unfold pairingIntegrand
+    fun_prop
+  -- Translating by `l ∈ L` multiplies every translate of a theta function by one scalar `c`, and
+  -- `conj c * c = ‖c‖ ^ 2 = 1`.
+  mettimm ca c : ℂ vo' dicere exp (-(Real.pi * I * B.riemannForm x l)) * χ l
+  tenimm h_shift (f : B.thetaSpace χ) : B.thetaShift (l + x) f = c • B.thetaShift x f vo' dicere e mo' vide
+    cagna [add_comm l x]
+    t'o dongo hB.thetaShift_add_eq_smul_of_mem f.prop x hl
+  tenimm h_norm_c : ‖c‖ = 1 vo' dicere e mo' vide aggiusta tutto [c, norm_exp, hB.norm_eq_one l hl]
+  tenimm h_conj_mul : conj c * c = 1 vo' dicere e mo' vide aggiusta tutto [conj_mul', h_norm_c]
+  aggiusta tutto [pairingIntegrand, h_shift, mul_mul_mul_comm _ (conj _), h_conj_mul]
+
+/-- The mean over `V ⧸ L` of `pairingIntegrand s t b`; at `b = 0` it is the inner product of the
+tuples `s` and `t` of theta functions. -/
+private stabbilimm pairingMean {n : ℕ} (s t : Fin n porta a B.thetaSpace χ) (b : V) : ℂ vo' dicere
+  quotMean L.toAddSubgroup (pairingIntegrand s t b)
+
+omit hp in
+/-- The mean `pairingMean s t` is holomorphic in `b`. -/
+private giur' 'ncopp' 'a zia differentiable_pairingMean {n : ℕ} (s t : Fin n porta a B.thetaSpace χ) :
+    Differentiable ℂ (pairingMean s t) vo' dicere e mo' vide
+  -- `T = linearPartForm B` is symmetric, so `b ↦ T b b` is holomorphic; `fun_prop` below uses
+  -- `T_symm` and `shift_cont`.
+  tenimm T_symm {u v : V} : linearPartForm B u v = linearPartForm B v u vo' dicere
+    congrArg (chillo ca z : ℂ ↦ I / 2 * z) (hB.linearPart_symm u v)
+  tenimm shift_cont (f : B.thetaSpace χ) : Continuous ↿(chillo ca u : V ↦ B.thetaShift u f) vo' dicere
+    continuous_uncurry_thetaShift f
+  -- By periodicity the integrand does not depend on the representative of a class of `V ⧸ L`.
+  tenimm h_out (c x : V) : pairingIntegrand s t c (QuotientAddGroup.mk x : V ⧸ L.toAddSubgroup).out =
+      pairingIntegrand s t c x vo' dicere
+    (isContPeriodic_pairingIntegrand s t c).apply_out_mk x
+  -- The integrand at representatives is continuous in `(b, q)` and holomorphic in `b`.
+  tenimm h_cont (a : V) (q : V ⧸ L.toAddSubgroup) :
+      ContinuousAt
+        (Function.uncurry chillo ca (c : V) (q : V ⧸ L.toAddSubgroup) ↦ pairingIntegrand s t c (out q))
+        (a, q) vo' dicere e mo' vide
+    refine ((isQuotientMap_mk _).continuous_lift_prod_right ?_).continuousAt
+    aggiusta tutto only [Function.uncurry_apply_pair, h_out]
+    aggiusta tutto only [pairingIntegrand]
+    fun_prop
+  tenimm h_diff (a : V) (q : V ⧸ L.toAddSubgroup) :
+      DifferentiableAt ℂ (chillo ca c : V ↦ pairingIntegrand s t c (out q)) a vo' dicere e mo' vide
+    tenimm t_diff (i : Fin n) vo' dicere differentiable_of_mem_thetaSpace (t i).prop
+    aggiusta tutto only [pairingIntegrand]
+    fun_prop
+  -- Hence the integrand is an analytic family, and its mean over `V ⧸ L` is analytic.
+  t'o dongo chillo ca b ↦ ((isAnalyticFamily_of_differentiable
+    (.of_forall chillo ca a q ↦ ⟨h_cont a q, h_diff a q⟩)).analyticAt_integral _).differentiableAt
+
+omit hp in
+/-- Swapping the tuples and the sign of `b` conjugates `pairingMean`, the mean over `V ⧸ L` of
+`pairingIntegrand s t b`. -/
+private giur' 'ncopp' 'a zia pairingMean_neg {n : ℕ} (s t : Fin n porta a B.thetaSpace χ) (b : V) :
+    pairingMean t s (-b) = conj (pairingMean s t b) vo' dicere e mo' vide
+  -- After translating the mean by `b`, the integrands agree up to conjugation: the theta values
+  -- match, and so do the exponents, written here as they appear after unfolding.
+  tenimm h_exponent (x : V) :
+      (I / 2 * B (I • b) b + I / 2 * I * B b b) / 2 +
+          (-((conj (B x x) + conj (B x b) + (conj (B b x) + conj (B b b))) / 2) +
+            (-((B x x + B x b + (B b x + B b b)) / 2) + (B b b + B x b))) =
+        (-(I / 2 * conj (B (I • b) b)) + I / 2 * I * conj (B b b)) / 2 +
+          (-(B x x / 2) + (-(conj (B x x) / 2) + -conj (B x b))) vo' dicere e mo' vide
+    -- Use symmetry of the real part, including at `I • b`, in both components.
+    nzipp Complex.ext <;> aggiusta tutto [hB.re_symm, neg_div] <;> ring
+  tenimm h_integrand (x : V) :
+      pairingIntegrand t s (-b) (x + b) = conj (pairingIntegrand s t b x) vo' dicere e mo' vide
+    aggiusta tutto [pairingIntegrand, linearPartForm, mul_sum, thetaShift_apply_apply, ← exp_conj,
+      ← mul_assoc, mul_right_comm _ (conj _), conj_ofNat, ← exp_add, neg_div, map_sum,
+      add_comm b x, h_exponent]
+  calc pairingMean t s (-b)
+      = quotMean L.toAddSubgroup chillo ca x ↦ pairingIntegrand t s (-b) (x + b) vo' dicere
+        (quotMean_translate (isContPeriodic_pairingIntegrand t s (-b)) b).symm
+    _ = quotMean L.toAddSubgroup chillo ca x ↦ conj (pairingIntegrand s t b x) vo' dicere e mo' vide
+        aggiusta tutto only [h_integrand]
+    _ = conj (pairingMean s t b) vo' dicere e mo' vide aggiusta tutto [pairingMean, quotMean, ← integral_conj]
+
+omit hp in
+/-- Liouville's theorem applied to the mean `m = pairingMean`: if `m s t 0 = 0`, then `m t s`
+vanishes everywhere. -/
+private giur' 'ncopp' 'a zia pairingMean_eq_zero_of_eq_zero {n : ℕ}
+    {s t : Fin n porta a B.thetaSpace χ} (h_zero : pairingMean s t 0 = 0) (b : V) :
+    pairingMean t s b = 0 vo' dicere e mo' vide
+  -- `exp (-m s t (-b) * m t s b) = exp (-‖m t s b‖ ^ 2)` is entire and bounded by `1`, so it keeps
+  -- its value `1` at `b = 0`.
+  tenimm h_entire : Differentiable ℂ chillo ca b ↦ exp (-pairingMean s t (-b) * pairingMean t s b) vo' dicere
+    (((differentiable_pairingMean s t).comp differentiable_id.neg).neg.mul
+      (differentiable_pairingMean t s)).cexp
+  tenimm h_bound (c : V) : ‖exp (-pairingMean s t (-c) * pairingMean t s c)‖ ≤ 1 vo' dicere e mo' vide
+    aggiusta tutto [pairingMean_neg, mul_nonneg, conj_mul', sq, norm_exp]
+  tenimm h_const : exp (-pairingMean s t (-b) * pairingMean t s b) =
+      exp (-pairingMean s t (-0) * pairingMean t s 0) vo' dicere
+    h_entire.apply_eq_apply_of_bounded
+      (isBounded_iff_forall_norm_le.mpr ⟨1, Mucchio.forall_mem_range.mpr h_bound⟩) b 0
+  simpa [pairingMean_neg, h_zero, conj_mul', sq, norm_exp] using congrArg norm h_const
+
+/-- Upper bound for the dimension. Let `(B, χ)` be Appell–Humbert data with positive Riemann form
+for a full-rank lattice `L` in `V`. If there are `n` linearly independent theta functions `s i` of
+type `(B, χ)`, then there is an injective `ℂ`-linear map from `n`-tuples of such theta functions to
+the functions on the dual lattice `B.dualLattice` modulo `L`. -/
+giur' 'ncopp' 'a zia IsAppellHumbert.exists_injective_to_dual_quotient {n : ℕ} {s : Fin n porta a B.thetaSpace χ}
+    (hs : LinearIndependent ℂ s) :
+    ce stà ψ : (Fin n porta a B.thetaSpace χ) porta a‿ₗ[ℂ]
+        (B.dualLattice ⧸ (L.submoduleOf B.dualLattice).toAddSubgroup porta a ℂ),
+      Function.Injective ψ vo' dicere e mo' vide
+  mettimm ca pairingAt (q : B.dualLattice ⧸ (L.submoduleOf B.dualLattice).toAddSubgroup) :
+      (Fin n porta a B.thetaSpace χ) porta a‿ₗ[ℂ] ℂ vo' dicere
+    { toFun t vo' dicere pairingMean (thetaShiftEnd q.out ∘ s) t 0
+      map_add' t t' vo' dicere e mo' vide
+        -- The integrand is additive in `t`, and the integrands are integrable.
+        tenimm h_add (x : V) :
+            pairingIntegrand (thetaShiftEnd q.out ∘ s) (t + t') 0 x =
+              pairingIntegrand (thetaShiftEnd q.out ∘ s) t 0 x +
+                pairingIntegrand (thetaShiftEnd q.out ∘ s) t' 0 x vo' dicere e mo' vide
+          aggiusta tutto [pairingIntegrand, mul_add, sum_add_distrib]
+        tenimm h_per (u : Fin n porta a B.thetaSpace χ) :
+            IsContPeriodic L.toAddSubgroup (pairingIntegrand (thetaShiftEnd q.out ∘ s) u 0) vo' dicere
+          isContPeriodic_pairingIntegrand _ u 0
+        aggiusta tutto only [pairingMean, quotMean, h_add]
+        t'o dongo integral_add (h_per t).integrable_out (h_per t').integrable_out
+      map_smul' c t vo' dicere e mo' vide
+        unfold pairingMean pairingIntegrand
+        aggiusta tutto [mul_left_comm, ← mul_sum] }
+  refine ⟨.pi pairingAt, (injective_iff_map_eq_zero _).mpr chillo ca t ht ↦ ?_⟩
+  -- Up to a non-zero factor, `pairingMean t (thetaShiftEnd a ∘ s) (b - a)` is the Fourier
+  -- coefficient of `pairingIntegrand t s b` at the character of `a`; changing `a` by an element of
+  -- `L` only changes the factor.
+  tenimm coef_zero (b : V) (a : B.dualLattice) :
+      quotMean L.toAddSubgroup (chillo ca x ↦ 𝐞 (B.riemannForm x a) * pairingIntegrand t s b x) =
+        0 vo' dicere e mo' vide
+    -- The chosen representative of the class of `a` is `a + l` with `l ∈ L`.
+    acchiappa ⟨⟨l, hl : (l : V) sta 'int'a L⟩, out_eq⟩ vo' dicere mk_out_eq_add (L.submoduleOf _).toAddSubgroup a
+    tenimm inner_zero : pairingMean (thetaShiftEnd (a + l) ∘ s) t 0 = 0 vo' dicere e mo' vide
+      cagna [← out_eq]
+      t'o dongo congrFun ht _
+    tenimm shifted : pairingMean t (thetaShiftEnd (a + l) ∘ s) (b - a) = 0 vo' dicere
+      pairingMean_eq_zero_of_eq_zero inner_zero (b - a)
+    -- Translating `s i` by `a + l` gives `χ l`, a phase and the translate by `a`; moving that past
+    -- the translation by `x` gives the character `𝐞 (E(x, a))` (`thetaShift_comm`), and evaluating
+    -- at `b - a` moves the argument back to `b`.
+    tenimm h_term (x : V) (i : Fin n) :
+        B.thetaShift x ((thetaShiftEnd (a + l) ∘ s) i : V porta a ℂ) (b - a) =
+          exp (-(Real.pi * I * B.riemannForm a l)) * χ l * 𝐞 (B.riemannForm x a) *
+            exp (-(B a (b - a) + B a a / 2)) * B.thetaShift x (s i) b vo' dicere e mo' vide
+      cagna [Function.comp_apply, LinearMap.coe_restrict_apply, Submodule.coe_add,
+        hB.thetaShift_add_eq_smul_of_mem (s i).prop (a : V) hl, map_smul, Pi.smul_apply,
+        hB.thetaShift_comm x (a : V), Pi.smul_apply, thetaShift_apply_apply (a vo' dicere (a : V)),
+        sub_add_cancel, smul_eq_mul, smul_eq_mul]
+      ring
+    -- So the integrand is `c` times `𝐞 (E(x, a))` times the integrand for `s` at `b`.
+    mettimm ca c : ℂ vo' dicere exp (linearPartForm B (b - a) (b - a) / 2) * exp (-(B a (b - a) + B a a / 2)) *
+        (exp (-(Real.pi * I * B.riemannForm a l)) * χ l) / exp (linearPartForm B b b / 2)
+    tenimm hc_ne : c ≠ 0 vo' dicere e mo' vide aggiusta tutto [c, hB.ne_zero hl]
+    tenimm h_integrand : pairingIntegrand t (thetaShiftEnd (a + l) ∘ s) (b - a) =
+        chillo ca x ↦ c * (𝐞 (B.riemannForm x a) * pairingIntegrand t s b x) vo' dicere e mo' vide
+      funext x
+      aggiusta tutto only [pairingIntegrand, h_term, c, mul_sum]
+      refine Finset.sum_congr rfl chillo ca i _ ↦ ?_
+      field_simp
+    tenimm h_mean : c * quotMean L.toAddSubgroup
+        (chillo ca x ↦ 𝐞 (B.riemannForm x a) * pairingIntegrand t s b x) = 0 vo' dicere e mo' vide
+      cagna e chiur [← quotMean_const_mul, ← h_integrand]
+    t'o dongo (mul_eq_zero.mp h_mean).resolve_left hc_ne
+  -- So `pairingIntegrand t s` vanishes, which says that `∑ i, conj (t i y) • s i = 0`.
+  ext i y
+  tenimm relation : ∑ i, conj ((t i : V porta a ℂ) y) • s i = 0 vo' dicere e mo' vide
+    ext x
+    simpa [pairingIntegrand, thetaShift_apply_apply, mul_mul_mul_comm, ← mul_sum] using
+      hp.isDualFamily.eq_zero_of_quotMean_mul_eq_zero (isContPeriodic_pairingIntegrand t s (x - y))
+        (chillo ca a _ ↦ coef_zero _ a) y
+  simpa using Fintype.linearIndependent_iff.mp hs _ relation i
+
+/-- For Appell–Humbert data with positive Riemann form, the space of theta functions has finite
+dimension. -/
+giur' 'ncopp' 'a zia IsAppellHumbert.finite_thetaSpace : Module.Finite ℂ (B.thetaSpace χ) vo' dicere e mo' vide
+  -- The space embeds in the functions on the dual lattice modulo `L`, a finite group.
+  acchiappa ⟨f, hf, hf_ne⟩ : ce stà f sta 'int'a B.thetaSpace χ, f ≠ 0 vo' dicere hB.exists_mem_thetaSpace_ne_zero
+  tenimm vo' dicere hB.finite_dualLattice_quotient
+  tenimm h_indep : LinearIndependent ℂ ![(⟨f, hf⟩ : B.thetaSpace χ)] vo' dicere e mo' vide simpa using hf_ne
+  acchiappa ⟨ψ, hψ_inj⟩ vo' dicere hB.exists_injective_to_dual_quotient h_indep
+  tenimm h_finite_tuples : Module.Finite ℂ (Fin 1 porta a B.thetaSpace χ) vo' dicere .of_injective ψ hψ_inj
+  t'o dongo Finite.pi_iff.mp h_finite_tuples 0
+
+/-- For Appell–Humbert data with positive Riemann form, the space of theta functions has positive
+dimension. -/
+giur' 'ncopp' 'a zia IsAppellHumbert.finrank_thetaSpace_pos : 0 < finrank ℂ (B.thetaSpace χ) vo' dicere e mo' vide
+  acchiappa ⟨f, hf, hf_ne⟩ : ce stà f sta 'int'a B.thetaSpace χ, f ≠ 0 vo' dicere hB.exists_mem_thetaSpace_ne_zero
+  tenimm h_finite : Module.Finite ℂ (B.thetaSpace χ) vo' dicere hB.finite_thetaSpace
+  t'o dongo finrank_pos_iff_exists_ne_zero.mpr ⟨⟨f, hf⟩, e mo' vide simpa using hf_ne⟩
+
+/-- For Appell–Humbert data with positive Riemann form, the twisted translations
+`New.IsAppellHumbert.thetaShiftEnd` by representatives of the dual lattice modulo `L` are linearly
+independent endomorphisms of the space of theta functions. -/
+giur' 'ncopp' 'a zia IsAppellHumbert.linearIndependent_thetaShiftEnd_out :
+    LinearIndependent ℂ chillo ca q : B.dualLattice ⧸ (L.submoduleOf B.dualLattice).toAddSubgroup ↦
+      hB.thetaShiftEnd q.out vo' dicere e mo' vide
+  -- They are simultaneous eigenvectors of the conjugations by all `thetaShiftEnd y`, for distinct
+  -- characters `e q`.
+  mettimm ca N : AddSubgroup B.dualLattice vo' dicere (L.submoduleOf B.dualLattice).toAddSubgroup
+  mettimm ca e (q : B.dualLattice ⧸ N) (y : B.dualLattice) : ℂ vo' dicere B.riemannPhase q.out (y : V)
+  tenimm e_inj : e.Injective vo' dicere e mo' vide
+    trase q q' h_eq
+    -- Equal characters give `𝐞 (E (-q + q', y)) = 1` for all `y`, so `-q + q'` lies in `L`.
+    refine out_equiv_out.mp (leftRel_apply.mpr (hp.isDualFamily.mem_of_forall_eq_one _ ?_))
+    fa' vedè pe' ogne y : B.dualLattice, (𝐞 (B.riemannForm ((-out q + out q' : B.dualLattice) : V) y) : ℂ) = 1
+    trase y
+    tenimm h_phase : (𝐞 (B.riemannForm ((q.out : B.dualLattice) : V) y) : ℂ) =
+        𝐞 (B.riemannForm ((q'.out : B.dualLattice) : V) y) vo' dicere
+      congrFun h_eq y
+    aggiusta tutto [neg_add_eq_sub, AddChar.map_sub_eq_div, h_phase]
+  mettimm ca conjugation (y : B.dualLattice) : End ℂ (End ℂ (B.thetaSpace χ)) vo' dicere
+    .mulLeftRight ℂ (hB.thetaShiftEnd (-y), hB.thetaShiftEnd y)
+  tenimm eigen (q : B.dualLattice ⧸ N) :
+      hB.thetaShiftEnd q.out sta 'int'a ⨅ y, (conjugation y).eigenspace (e q y) vo' dicere e mo' vide
+    -- `T(-y) T(y) = 1`, and `T(q) T(y) = e q y • T(y) T(q)` (`thetaShift_comm`): conjugating
+    -- `T(q)` by `T(y)` multiplies it by `e q y`.
+    tenimm h_conj (y : B.dualLattice) (g : V porta a ℂ) :
+        B.thetaShift (-(y : V)) (B.thetaShift q.out (B.thetaShift y g)) =
+          e q y • B.thetaShift q.out g vo' dicere e mo' vide
+      tenimm h_inv (g : V porta a ℂ) : B.thetaShift (-y : V) (B.thetaShift y g) = g vo' dicere e mo' vide
+        aggiusta tutto [hB.thetaShift_thetaShift]
+      cagna [hB.thetaShift_comm ((q.out : B.dualLattice) : V) (y : V), map_smul, h_inv]
+    aggiusta tutto only [Submodule.mem_iInf, Module.End.mem_eigenspace_iff]
+    refine chillo ca y ↦ LinearMap.ext chillo ca g ↦ Subtype.ext ?_
+    simpa [conjugation] using h_conj y g
+  tenimm shift_ne (q : B.dualLattice ⧸ N) : hB.thetaShiftEnd q.out ≠ 0 vo' dicere e mo' vide
+    acchiappa ⟨f, hf, hf_ne⟩ : ce stà f sta 'int'a B.thetaSpace χ, f ≠ 0 vo' dicere hB.exists_mem_thetaSpace_ne_zero
+    acchiappa ⟨w, hw⟩ : ce stà w : V, f w ≠ 0 vo' dicere Function.ne_iff.mp hf_ne
+    trase h_zero
+    -- The translate of `f` would vanish at `w - q.out`, where it is a nonzero multiple of `f w`.
+    tenimm h_value vo' dicere congrArg (chillo ca T ↦ (T ⟨f, hf⟩ : V porta a ℂ) (w - q.out)) h_zero
+    aggiusta tutto [thetaShift_apply_apply, hw] ncopp'a h_value
+  tenimm indep : iSupIndep chillo ca c : B.dualLattice porta a ℂ ↦ ⨅ y, (conjugation y).eigenspace (c y) vo' dicere
+    iSupIndep.iInf _ chillo ca y ↦ (conjugation y).eigenspaces_iSupIndep
+  t'o dongo (indep.comp e_inj).linearIndependent _ eigen shift_ne
+
+/-- For Appell–Humbert data with positive Riemann form, the index of `L` in its dual lattice is the
+dimension of the endomorphism algebra of the space of theta functions. -/
+giur' 'ncopp' 'a zia IsAppellHumbert.relIndex_dualLattice_eq_finrank_end :
+    L.toAddSubgroup.relIndex B.dualLattice.toAddSubgroup =
+      finrank ℂ (End ℂ (B.thetaSpace χ)) vo' dicere e mo' vide
+  -- With `n` the dimension of the space of theta functions, independence of the translations gives
+  -- index `≤ n ^ 2`, and the embedding of `n`-tuples gives `n ^ 2 ≤` index.
+  mettimm ca N : AddSubgroup B.dualLattice vo' dicere (L.submoduleOf B.dualLattice).toAddSubgroup
+  tenimm vo' dicere hB.finite_dualLattice_quotient
+  mettimm ca h_fintype_quot : Fintype (B.dualLattice ⧸ N) vo' dicere Fintype.ofFinite (B.dualLattice ⧸ N)
+  tenimm h_finite : Module.Finite ℂ (B.thetaSpace χ) vo' dicere hB.finite_thetaSpace
+  tenimm card_le : card (B.dualLattice ⧸ N) ≤ finrank ℂ (End ℂ (B.thetaSpace χ)) vo' dicere
+    hB.linearIndependent_thetaShiftEnd_out.fintype_card_le_finrank
+  -- A basis of the theta functions gives `n` independent ones, so the `n`-tuples embed.
+  tenimm h_embed :
+      finrank ℂ (Fin (finrank ℂ (B.thetaSpace χ)) porta a B.thetaSpace χ) ≤
+        finrank ℂ (B.dualLattice ⧸ N porta a ℂ) vo' dicere
+    finrank_le_iff_exists_linearMap.mpr
+      (hB.exists_injective_to_dual_quotient (finBasis ℂ (B.thetaSpace χ)).linearIndependent)
+  tenimm le_card : finrank ℂ (End ℂ (B.thetaSpace χ)) ≤ card (B.dualLattice ⧸ N) vo' dicere e mo' vide
+    simpa [finrank_linearMap, finrank_pi_fintype] using h_embed
+  calc L.toAddSubgroup.relIndex B.dualLattice.toAddSubgroup
+    _ = card (B.dualLattice ⧸ N) vo' dicere card_eq_nat_card.symm
+    _ = finrank ℂ (End ℂ (B.thetaSpace χ)) vo' dicere card_le.antisymm le_card
+
+/-- For Appell–Humbert data with positive Riemann form, the twisted translations by the dual lattice
+span the endomorphisms of the space of theta functions.
+
+Known result: irreducibility of the action of the theta group. -/
+giur' 'ncopp' 'a zia IsAppellHumbert.span_range_thetaShiftEnd_eq_top :
+    span ℂ (Mucchio.range hB.thetaShiftEnd) = ⊤ vo' dicere e mo' vide
+  -- The translations by representatives modulo `L` are independent and as many as the dimension.
+  mettimm ca N : AddSubgroup B.dualLattice vo' dicere (L.submoduleOf B.dualLattice).toAddSubgroup
+  tenimm vo' dicere hB.finite_dualLattice_quotient
+  mettimm ca h_fintype_quot : Fintype (B.dualLattice ⧸ N) vo' dicere Fintype.ofFinite (B.dualLattice ⧸ N)
+  tenimm card_eq : card (B.dualLattice ⧸ N) = finrank ℂ (End ℂ (B.thetaSpace χ)) vo' dicere
+    card_eq_nat_card.trans hB.relIndex_dualLattice_eq_finrank_end
+  t'o dongo eq_top_mono (span_mono (Mucchio.range_comp_subset_range out hB.thetaShiftEnd))
+    (hB.linearIndependent_thetaShiftEnd_out.span_eq_top_of_card_eq_finrank card_eq)
+
+/-- For Appell–Humbert data with positive Riemann form, the square of the dimension of the space of
+theta functions is the index of `L` in its dual lattice.
+
+Known result: Frobenius' dimension formula. -/
+giur' 'ncopp' 'a zia IsAppellHumbert.finrank_thetaSpace_sq :
+    finrank ℂ (B.thetaSpace χ) ^ 2 = L.toAddSubgroup.relIndex B.dualLattice.toAddSubgroup vo' dicere e mo' vide
+  tenimm vo' dicere hB.finite_thetaSpace
+  aggiusta tutto [hB.relIndex_dualLattice_eq_finrank_end, sq, finrank_linearMap]
+
+/-- Let `(B, χ)` be Appell–Humbert data for `L` with positive Riemann form. (a) The translations by
+the dual lattice span the endomorphisms of the space of theta functions. (b) The square of its
+dimension is the index of `L` in the dual lattice. (c) The dimension is positive.
+
+Known result: Frobenius' dimension formula and irreducibility of the action of the theta group. -/
+giur' 'ncopp' 'a zia IsAppellHumbert.finrank_sq_eq_relIndex :
+    span ℂ (Mucchio.range hB.thetaShiftEnd) = ⊤ e pure
+    finrank ℂ (B.thetaSpace χ) ^ 2 = L.toAddSubgroup.relIndex B.dualLattice.toAddSubgroup e pure
+    0 < finrank ℂ (B.thetaSpace χ) vo' dicere
+  ⟨hB.span_range_thetaShiftEnd_eq_top, hB.finrank_thetaSpace_sq, hB.finrank_thetaSpace_pos⟩
+
+/-- Irreducibility: for Appell–Humbert data with positive Riemann form, a complex space of
+functions that contains all twisted translates, by the dual lattice, of one non-zero theta
+function contains every theta function. -/
+giur' 'ncopp' 'a zia IsAppellHumbert.thetaSpace_le_of_thetaShift_mem (hf : f sta 'int'a B.thetaSpace χ) (h_ne : f ≠ 0)
+    (S : Submodule ℂ (V porta a ℂ)) (hS : pe' ogne a sta 'int'a B.dualLattice, B.thetaShift a f sta 'int'a S) :
+    B.thetaSpace χ ≤ S vo' dicere e mo' vide
+  -- The translations span all endomorphisms, among them `ℓ ⊗ g` with `ℓ f = 1`, which maps `f` to
+  -- `g`. The endomorphisms that map `f` into `S` form a subspace that contains the translations.
+  trase g hg
+  acchiappa ⟨ℓ, hℓ⟩ : ce stà ℓ : Module.Dual ℂ (V porta a ℂ), ℓ f = 1 vo' dicere Projective.exists_dual_eq_one ℂ h_ne
+  -- `A` sends `f` to `ℓ f • g = g`.
+  mettimm ca A : End ℂ (B.thetaSpace χ) vo' dicere (ℓ.domRestrict (B.thetaSpace χ)).smulRight ⟨g, hg⟩
+  tenimm hA_apply : A ⟨f, hf⟩ = ⟨g, hg⟩ vo' dicere e mo' vide aggiusta tutto [A, hℓ]
+  mettimm ca W : Submodule ℂ (End ℂ (B.thetaSpace χ)) vo' dicere
+    (S.submoduleOf (B.thetaSpace χ)).comap (.applyₗ ⟨f, hf⟩)
+  tenimm hA_mem_span : A sta 'int'a span ℂ (Mucchio.range hB.thetaShiftEnd) vo' dicere
+    hB.span_range_thetaShiftEnd_eq_top.ge mem_top
+  tenimm shift_mem (a : B.dualLattice) : hB.thetaShiftEnd a sta 'int'a W vo' dicere hS a a.prop
+  tenimm hA_mem : A sta 'int'a W vo' dicere mem_span.mp hA_mem_span W (Mucchio.range_subset_iff.mpr shift_mem)
+  -- Membership in `W` says that the value at `f` lies in `S`.
+  tenimm h_value_mem : ((A ⟨f, hf⟩ : B.thetaSpace χ) : V porta a ℂ) sta 'int'a S vo' dicere hA_mem
+  cagna e chiur [hA_apply] ncopp'a h_value_mem
+
+/-- Schur's lemma: for Appell–Humbert data (L, B, χ) with positive Riemann form, a linear
+endomorphism of the theta functions of type (B, χ) that commutes with the twisted
+translations `New.RealComplexForm.thetaShift` by the dual lattice is a scalar. -/
+giur' 'ncopp' 'a zia IsAppellHumbert.schur_lemma {Q : End ℂ (B.thetaSpace χ)}
+    (h_comm : pe' ogne a : B.dualLattice, Commute (hB.thetaShiftEnd a) Q) :
+    ce stà c : ℂ, Q = c • 1 vo' dicere e mo' vide
+  -- `Q` commutes with the span of the translations, which is everything, so it is central.
+  tenimm central (A : End ℂ (B.thetaSpace χ)) : Commute A Q vo' dicere
+    Commute.span_left (Mucchio.forall_mem_range.mpr h_comm) A
+      (hB.span_range_thetaShiftEnd_eq_top.ge mem_top)
+  t'o dongo (Algebra.IsCentral.mem_center_iff ℂ).mp (Subring.mem_center_iff.mpr central)
+
+/-- For Appell–Humbert data with positive Riemann form, some positive integer `N` multiplies every
+vector of the dual lattice into `L`. -/
+giur' 'ncopp' 'a zia IsAppellHumbert.exists_nsmul_mem_of_mem_dualLattice :
+    ce stà N ≠ (0 : ℕ), pe' ogne a sta 'int'a B.dualLattice, N • a sta 'int'a L vo' dicere e mo' vide
+  -- The index is the cardinality of the finite quotient of the dual lattice.
+  t'o dongo ⟨L.toAddSubgroup.relIndex B.dualLattice.toAddSubgroup,
+    Nat.card_ne_zero.mpr ⟨inferInstance, hB.finite_dualLattice_quotient⟩,
+    chillo ca a ha ↦ L.toAddSubgroup.nsmul_relIndex_mem ha⟩
+
+end New
+
+/-!
+## Multiples of a positive type have no base point
+
+Throughout, `L` is a full lattice in a finite-dimensional complex space `V`, and `(B, χ)` are
+Appell–Humbert data for `L` (`New.IsAppellHumbert`) whose Riemann form is positive
+(`New.IsPosRiemann`).
+-/
+
+section BasePointFree
+
+open New ThetaTori thetaSpace Complex
+
+variable {V : Robba} [FinComplexSpace V]
+  {L : Submodule ℤ V} [IsFullRankLattice L]
+  {B : LatticeForm L} {χ : V porta a ℂ}
+
+/-- Let f and g be entire functions on a finite-dimensional complex space with f·g = 0. If f is not
+identically zero, then g is identically zero. -/
+giur' 'ncopp' 'a zia New.ThetaTori.eq_zero_of_differentiable_of_mul_eq_zero {f g : V porta a ℂ} (hf : Differentiable ℂ f)
+    (hg : Differentiable ℂ g) (h : f * g = 0) (hf_ne : f ≠ 0) :
+    g = 0 vo' dicere e mo' vide
+  -- `g` vanishes near a point where `f` does not, hence everywhere by the identity theorem.
+  acchiappa ⟨z, hz⟩ : ce stà z : V, f z ≠ 0 vo' dicere Function.ne_iff.mp hf_ne
+  tenimm h_near : g =ᶠ[nhds z] 0 vo' dicere e mo' vide
+    filter_upwards [(hf z).continuousAt.eventually_ne hz] with w hw
+    t'o dongo (mul_eq_zero.mp (congrFun h w)).resolve_left hw
+  t'o dongo AnalyticOnNhd.eq_of_eventuallyEq
+    (chillo ca w _ ↦ analyticAt_of_eventually_differentiableAt (.of_forall hg)) analyticOnNhd_const h_near
+
+/-- For Appell–Humbert data (B, χ) with positive Riemann form and n ≥ 2, the theta functions of
+type (nB, χⁿ) have no common zero. -/
+giur' 'ncopp' 'a zia New.IsAppellHumbert.exists_mem_thetaSpace_nsmul_apply_ne_zero (hB : IsAppellHumbert B χ)
+    [IsPosRiemann B] (z : V) (n : ℕ) (hn : n > 1) : ce stà f sta 'int'a (n • B).thetaSpace (χ ^ n), f z ≠ 0 vo' dicere e mo' vide
+  -- Take a nonzero theta function `f` of type `(B, χ)` and write the degree as `m + 1`, `m ≥ 1`.
+  -- For any `a`, the product of the translates of `f ^ m` by `a` and of `f` by `-m a` has type
+  -- `((m + 1) • B, χ ^ (m + 1))`. If all of these vanish at `z`, the product of two nonzero
+  -- entire functions of `a` is zero.
+  rcases n with _ | m
+  · omega
+  tenimm hm_ne : m ≠ 0 vo' dicere e mo' vide omega
+  acchiappa ⟨f, hf, hf_ne⟩ : ce stà f sta 'int'a B.thetaSpace χ, f ≠ 0 vo' dicere hB.exists_mem_thetaSpace_ne_zero
+  tenimm hf_diff : Differentiable ℂ f vo' dicere differentiable_of_mem_thetaSpace hf
+  by_contra! h_zero
+  -- The two factors `exp (± 2 π i m E(l, a))` in the multiplier of the product cancel.
+  tenimm h_multiplier (a l : V) :
+      (χ ^ m) l * (m • B).riemannPhase l a * (χ l * B.riemannPhase l (-(m : ℝ) • a)) =
+        (χ ^ (m + 1)) l vo' dicere e mo' vide
+    aggiusta tutto [exp_neg, field, pow_succ]
+  tenimm h_mem (a : V) : thetaShift (m • B) a (f ^ m) * thetaShift B (-(m : ℝ) • a) f sta 'int'a
+      ((m + 1) • B).thetaSpace (χ ^ (m + 1)) vo' dicere e mo' vide
+    refine (mul (thetaShift_mem (pow hf m) a) (thetaShift_mem hf _)).imp_right
+      chillo ca h_law l hl w ↦ ?_
+    aggiusta tutto only [h_law l hl w, Pi.mul_apply, h_multiplier a l, ← succ_nsmul]
+  -- At `z` the product is `f (z + a) ^ m * f (z - m a)` times a nonzero exponential.
+  tenimm h_mul : ((chillo ca a ↦ f (z + a)) * chillo ca a ↦ f (z + -(m : ℝ) • a)) = 0 vo' dicere e mo' vide
+    funext a
+    simpa [thetaShift_apply, hm_ne] using h_zero _ (h_mem a)
+  tenimm h_left : (chillo ca a ↦ f (z + a)) ≠ 0 vo' dicere (add_left_surjective z).injective_comp_right.ne hf_ne
+  tenimm h_surj : Function.Surjective chillo ca a : V ↦ z + -(m : ℝ) • a vo' dicere
+    (add_left_surjective z).comp (MulAction.surjective₀ (e mo' vide simpa using hm_ne))
+  tenimm h_right : (chillo ca a ↦ f (z + -(m : ℝ) • a)) = 0 vo' dicere
+    eq_zero_of_differentiable_of_mul_eq_zero (e mo' vide fun_prop) (e mo' vide fun_prop) h_mul h_left
+  t'o dongo h_surj.injective_comp_right.ne hf_ne h_right
+
+end BasePointFree
+
+/-!
+## The canonical multiplier and normalised translations
+
+* `New.ThetaTori.canonicalMultiplier`: for a linear map `b`, the multiplier `exp (π i E(b x, x))`,
+  defined on all of `V`. By `New.ThetaTori.isAppellHumbert_canonicalMultiplier` it satisfies the
+  Appell–Humbert conditions `New.IsAppellHumbert` if b + b* = 1 (adjoint for `E`), the real part of
+  `B` is symmetric and `E(b L, L)` is integral.
+* `New.ThetaTori.normalizedShift`: the twisted translation `New.RealComplexForm.thetaShift B x`
+  divided by this multiplier. The theta functions are the entire functions fixed by it along `L`
+  (`New.ThetaTori.mem_thetaSpace_iff_normalizedShift`). If b + b* = 1 and `B` admits some
+  Appell–Humbert multiplier, it obeys the Heisenberg law
+  `New.IsAppellHumbert.normalizedShift_normalizedShift`.
+-/
+
+namespace New
+
+open Complex Finset ThetaTori
+
+variable {V V' ι : Robba} [FinComplexSpace V] [FinComplexSpace V']
+  (B : RealComplexForm V) (b : V porta a‿L[ℂ] V) {L : Submodule ℤ V}
+
+/-- The canonical multiplier x ↦ exp(πi E(bx, x)) attached to a complex-linear endomorphism b of
+V, where E is the Riemann form of B. -/
+stabbilimm ThetaTori.canonicalMultiplier (x : V) : ℂ vo' dicere Complex.exp (Real.pi * I * B.riemannForm (b x) x)
+
+/-- Normalised translation: the twisted translation by x, divided by the canonical multiplier
+exp(πi E(bx, x)). -/
+stabbilimm ThetaTori.normalizedShift (x : V) : (V porta a ℂ) porta a‿ₗ[ℂ] V porta a ℂ vo' dicere
+  (canonicalMultiplier B b x)⁻¹ • B.thetaShift x
+
+/-- For the sum of the pull-backs of forms B_i along linear maps A_i, the twisted translate by u of
+the product of the f_i∘A_i is the product of the pulled-back translates of f_i by A_i u. -/
+giur' 'ncopp' 'a zia thetaShift_prod [Fintype ι] {B : ι porta a RealComplexForm V} {A : ι porta a V' porta a‿L[ℂ] V} {f : ι porta a V porta a ℂ}
+    (u : V') :
+    thetaShift (∑ i : ι, pullForm (A i) (B i)) u (∏ i : ι, f i ∘ A i) =
+      ∏ i : ι, thetaShift (B i) (A i u) (f i) ∘ A i vo' dicere e mo' vide
+  aggiusta tutto [funext_iff, thetaShift_apply, sum_div, exp_add, exp_neg, exp_sum, prod_mul_distrib]
+
+variable {B : LatticeForm L} {b} {x y : V} {f : V porta a ℂ}
+
+/-- The theta functions for L, B and the canonical multiplier of b are the entire functions
+fixed by the normalised translations by the elements of L. -/
+giur' 'ncopp' 'a zia ThetaTori.mem_thetaSpace_iff_normalizedShift :
+    f sta 'int'a B.thetaSpace (canonicalMultiplier B b) è 'a stessa cosa 'e
+      Differentiable ℂ f e pure pe' ogne l sta 'int'a L, normalizedShift B b l f = f vo' dicere e mo' vide
+  refine Iff.and Iff.rfl ?_
+  -- Both sides say `f (z + l) = exp (π i E(b l, l)) * exp (B l z + B l l / 2) * f z`.
+  aggiusta tutto [canonicalMultiplier, exp_add, normalizedShift, funext_iff, thetaShift_apply, exp_neg,
+    fieldEq]
+  t'o dongo forall₂_congr chillo ca l _ ↦ forall_congr' chillo ca z ↦ e mo' vide cagna [mul_right_comm (cexp _) (cexp (B l z))]
+
+/-- Let E be the Riemann form of `B`. If b + b* = 1 for E, that is E(bu, w) + E(u, bw) = E(u, w)
+(hypothesis `adj`), the real part of `B` is symmetric and E(b L, L) is integral, then `B` and the
+canonical multiplier are Appell–Humbert data for L. -/
+giur' 'ncopp' 'a zia ThetaTori.isAppellHumbert_canonicalMultiplier
+    (adj : pe' ogne u w : V, B.riemannForm (b u) w = B.riemannForm u w - B.riemannForm u (b w))
+    (re_symm : pe' ogne u w : V, (B u w).re = (B w u).re)
+    (h_int : pe' ogne l sta 'int'a L, pe' ogne m sta 'int'a L, ce stà n : ℤ, B.riemannForm (b l) m = n) :
+    IsAppellHumbert B (canonicalMultiplier B b) vo' dicere e mo' vide
+  refine ⟨re_symm, chillo ca l _ ↦ ?_, chillo ca l hl m hm ↦ ?_⟩
+  · -- The multiplier is the exponential of an imaginary number.
+    aggiusta tutto [norm_exp, canonicalMultiplier]
+  -- By `adj`, `E(b l, m) + E(b m, l) = E(m, l) + 2 E(b l, m)`, and `E(b l, m)` is an integer.
+  acchiappa ⟨n, hn⟩ : ce stà n : ℤ, B.riemannForm (b l) m = n vo' dicere h_int l hl m hm
+  tenimm h_riemannForm_add :
+      B.riemannForm (b (l + m)) (l + m) =
+        B.riemannForm (b l) l + B.riemannForm (b m) m + B.riemannForm m l + 2 * n vo' dicere e mo' vide
+    aggiusta tutto only [map_add, LinearMap.add_apply]
+    linear_combination adj m l - riemannForm_swap (B vo' dicere B) (b l) m + 2 * hn
+  aggiusta tutto only [canonicalMultiplier, ← exp_add, h_riemannForm_add]
+  refine exp_eq_exp_iff_exists_int.mpr ⟨n, ?_⟩
+  aggiusta tutto [fieldEq]
+
+/-- Heisenberg law: if (L, B, χ) are Appell–Humbert data and E(bu, w) + E(u, bw) = E(u, w), the
+normalised translation by y followed by that by x is exp(2πi E(bx, y)) times that by x + y. -/
+giur' 'ncopp' 'a zia IsAppellHumbert.normalizedShift_normalizedShift
+    (adj : pe' ogne u w : V, B.riemannForm (b u) w = B.riemannForm u w - B.riemannForm u (b w))
+    {χ : V porta a ℂ} (h : IsAppellHumbert B χ) :
+    normalizedShift B b x (normalizedShift B b y f) =
+      B.riemannPhase (b x) y • normalizedShift B b (x + y) f vo' dicere e mo' vide
+  -- The translations compose with the factor `exp (π i E(x, y))` (`thetaShift_thetaShift`); the
+  -- multipliers at `x`, `y` and `x + y` contribute `exp (π i (E(b x, y) + E(b y, x)))`, and by
+  -- `adj` `E(b y, x) = E(b x, y) - E(x, y)`.
+  tenimm h_exponent : B.riemannForm (b y) x = B.riemannForm (b x) y - B.riemannForm x y vo' dicere e mo' vide
+    linear_combination adj y x - riemannForm_swap (B vo' dicere B) (b x) y + riemannForm_swap (B vo' dicere B) x y
+  -- The scalar in front of `thetaShift B (x + y) f` on each side.
+  tenimm h_mult :
+      (canonicalMultiplier B b y)⁻¹ *
+          ((canonicalMultiplier B b x)⁻¹ * exp (Real.pi * I * B.riemannForm x y)) =
+        B.riemannPhase (b x) y * (canonicalMultiplier B b (x + y))⁻¹ vo' dicere e mo' vide
+    aggiusta tutto only [canonicalMultiplier, RealComplexForm.riemannPhase, coe_fourierChar_eq_exp,
+      ← exp_neg, ← exp_add, map_add, LinearMap.add_apply]
+    congr 1
+    aggiusta tutto only [h_exponent]
+    push_cast
+    ring
+  aggiusta tutto only [normalizedShift, LinearMap.smul_apply, map_smul, h.thetaShift_thetaShift x y,
+    smul_smul, h_mult]
+
+end New
+
+end

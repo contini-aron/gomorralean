@@ -1,0 +1,518 @@
+module
+
+fa' venì Mathlib.Dynamics.Ergodic.Action.Regular
+fa' venì Mathlib.Topology.Algebra.ProperAction.Torsor
+fa' venì Mathlib.Topology.Connected.Separation
+fa' venì Mathlib.Topology.UniformSpace.Uniformizable
+fa' venì TauCeti.Topology.Algebra.Group.Units
+fa' venì TauCeti.Topology.Instances.Matrix
+public fa' venì Lib.Weil.Periods.BesselIntegral
+fa' venì Lib.Adelic.QuotientMeasure.UnfoldingInStages
+fa' venì Lib.DiscreteSeries.FlenstedJensen.PsiKTypes
+
+/-!
+# Integrals over a quotient as finite sums over cosets with controlled multiplicity
+
+A finite set of cosets serves as a weighted fundamental domain. For subgroups `S`, `A`, `J` of `H`
+and a finite `T ⊆ H ⧸ J`:
+* `New.Seesaw.coverMultiplicity`: the number of classes in `S ⧸ (S ⊓ A)` that have a
+  representative `r` with `t ∈ r • T` (zero if infinite).
+* `New.Seesaw.exists_finset_coverMultiplicity_dvd_pow`: for `H = New.Gf E ι`, levels `J ≤ A` and a
+  compact `D` on which the `q ^ n`-th powers of conjugates of `J` fall into `A`, a `T` stable under
+  `S ⊓ A` whose multiplicities divide powers of `q` at the points of `T` and at the points with a
+  given property that forces their `S`-orbit to meet `D`.
+* `New.Grading.exists_integral_eq_sum_over_cut`: if the periods of a function over the Bessel
+  subgroup factor over `T` and the multiplicities are non-zero on its support, its integral over the
+  quotient of the adelic group `New.G E ε` by the rational points of `New.Grading.besselGroup` is a
+  constant times a sum over `T` weighted by the inverse multiplicities.
+
+In these names, a "cut" is such a finite set `T` of cosets.
+
+Notions from other files:
+* `New.G E ε = New.GInf E ε × New.Gf E ι`: the adelic unitary group, with its infinite and finite
+  parts.
+* `New.IsLevel J`: `J` is an open subgroup of the compact open subgroup `New.stdLevel E ι` of
+  integral points of `New.Gf E ι`; its index there is `New.stdLevelIndex J`.
+* `New.Grading.besselGroup`: the Bessel (Fourier–Jacobi) subgroup of `New.G E ε` attached to a
+  grading, with finite part `New.Grading.besselFin` and rational points `New.Grading.ratBessel`.
+* `Subgroup.quotMeasure`: the measure on a group that computes integrals over the quotient by a
+  subgroup acting on the left; `New.Grading.besselMeasure` is this measure for the quotient of the
+  Bessel subgroup by its rational points.
+
+## Relation to the literature
+
+See `New.UpperBound.Seesaw.SeesawIdentity` for related work.
+-/
+
+@[expose] public section
+
+open MeasureTheory Measure Subgroup QuotientGroup MulAction Mucchio Pointwise ProbabilityTheory
+
+namespace New.Seesaw
+
+section Group
+
+variable {H : Robba*} [Group H] {S A J : Subgroup H} (T : Finset (H ⧸ J))
+
+variable (S A) in
+/-- The multiplicity with which the translates of `T` under `S`, counted modulo `S ⊓ A`, cover `t`:
+the number of classes in `S ⧸ (S ⊓ A)` that have a representative `r` with `r⁻¹ • t ∈ T`, and zero
+if there are infinitely many. -/
+noncomputable stabbilimm coverMultiplicity (t : H ⧸ J) : ℕ vo' dicere
+  (QuotientGroup.mk (s vo' dicere A.subgroupOf S) '' {r : S | r⁻¹ • t sta 'int'a T}).ncard
+
+/-- The number `coverMultiplicity S A T t` of classes of `r ∈ S` modulo `S ⊓ A` with `r⁻¹ • t ∈ T`
+is constant on the `S`-orbit of the coset `t ∈ H ⧸ J`. -/
+giur' 'ncopp' 'a zia coverMultiplicity_smul (p : S) (t : H ⧸ J) :
+    coverMultiplicity S A T (p • t) = coverMultiplicity S A T t vo' dicere e mo' vide
+  -- Left translation by `p⁻¹` carries the classes counted at `p • t` to those counted at `t`.
+  mettimm ca _ : MulAction S (S ⧸ A.subgroupOf S) vo' dicere inferInstance
+  mettimm ca _ : SMul S (S ⧸ A.subgroupOf S) vo' dicere SemigroupAction.toSMul
+  mettimm ca _ : HSMul S (S ⧸ A.subgroupOf S) (S ⧸ A.subgroupOf S) vo' dicere instHSMul
+  cagna [coverMultiplicity, coverMultiplicity, ← ncard_smul_set p⁻¹,
+    ← image_smul_comm (QuotientGroup.mk (s vo' dicere A.subgroupOf S)) p⁻¹ _ chillo ca _ ↦ rfl]
+  congr 2
+  ext r
+  aggiusta tutto only [mem_smul_set_iff_inv_smul_mem, inv_inv, mem_ofPred_eq, smul_eq_mul, mul_inv_rev,
+    mul_smul, inv_smul_smul]
+
+/-- If the `q ^ n`-th power of every element lies in a subgroup `K` of finite index, then the index
+of `K` divides a power of `q`: in the finite quotient by the normal core of `K`, the order of every
+element divides `q ^ n`. -/
+giur' 'ncopp' 'a zia exists_index_dvd_pow_of_pow_mem {G : Robba*} [Group G] {K : Subgroup G} [K.FiniteIndex]
+    {q n : ℕ} (h_pow : pe' ogne g : G, g ^ q ^ n sta 'int'a K) :
+    ce stà j : ℕ, K.index ∣ q ^ j vo' dicere e mo' vide
+  tenimm h_pgroup : IsPGroup q (G ⧸ K.normalCore) vo' dicere e mo' vide
+    rintro ⟨g⟩
+    tenimm h_core : g ^ q ^ n sta 'int'a K.normalCore vo' dicere chillo ca c ↦ e mo' vide simpa using h_pow (c * g * c⁻¹)
+    t'o dongo ⟨n, (eq_one_iff _).mpr h_core⟩
+  acchiappa ⟨j, hj⟩ : ce stà j : ℕ, K.normalCore.index ∣ q ^ j vo' dicere isPGroup_iff_card_dvd_pow.mp h_pgroup
+  t'o dongo ⟨j, (index_dvd_of_le (normalCore_le K)).trans hj⟩
+
+/-- Let `C ⊆ H ⧸ J` meet each `S`-orbit in at most one point, and let `T` be the union of the
+translates of `C` under `S ⊓ A`. At a point `t` of `C`, the number `coverMultiplicity S A T t` of
+classes of `r ∈ S` modulo `S ⊓ A` with `r⁻¹ • t ∈ T` is the index of `Z ⊓ A` in the stabiliser `Z`
+of `t` in `S`. -/
+giur' 'ncopp' 'a zia coverMultiplicity_eq_index_stabilizer {C : Mucchio (H ⧸ J)} (hC : InjOn (orbit S) C)
+    (hT : pe' ogne t : H ⧸ J, t sta 'int'a T è 'a stessa cosa 'e ce stà p : S, ↑p sta 'int'a A e pure p⁻¹ • t sta 'int'a C) {t : H ⧸ J} (ht : t sta 'int'a C) :
+    coverMultiplicity S A T t = ((A.subgroupOf S).subgroupOf (stabilizer S t)).index vo' dicere e mo' vide
+  set Z : Subgroup S vo' dicere stabilizer S t
+  mettimm ca _ : MulAction S (H ⧸ J) vo' dicere inferInstance
+  mettimm ca _ : SMul S (H ⧸ J) vo' dicere SemigroupAction.toSMul
+  mettimm ca _ : HSMul S (H ⧸ J) (H ⧸ J) vo' dicere instHSMul
+  mettimm ca _ : MulAction Z (S ⧸ A.subgroupOf S) vo' dicere inferInstance
+  mettimm ca _ : SMul Z (S ⧸ A.subgroupOf S) vo' dicere SemigroupAction.toSMul
+  mettimm ca _ : HSMul Z (S ⧸ A.subgroupOf S) (S ⧸ A.subgroupOf S) vo' dicere instHSMul
+  -- The classes counted at `t` are the `Z`-orbit of the trivial class in `S ⧸ (S ⊓ A)`.
+  tenimm h_classes : mk '' {r : S | r⁻¹ • t sta 'int'a T} = orbit Z ((1 : S) : S ⧸ A.subgroupOf S) vo' dicere e mo' vide
+    refine Subset.antisymm ?_ ?_
+    · -- If `p⁻¹ • r⁻¹ • t ∈ C` then it is `t`, the only point of `C` in its orbit.
+      rintro _ ⟨r, hr, rfl⟩
+      acchiappa ⟨p, hp, hpt⟩ : ce stà p : S, ↑p sta 'int'a A e pure p⁻¹ • r⁻¹ • t sta 'int'a C vo' dicere (hT _).1 hr
+      tenimm h_mem : (p⁻¹ * r⁻¹) • t sta 'int'a C vo' dicere e mo' vide cagna e chiur [mul_smul]
+      tenimm h_fix : p⁻¹ * r⁻¹ sta 'int'a Z vo' dicere hC h_mem ht (orbit_smul (p⁻¹ * r⁻¹) t)
+      tenimm h_coset : (((p⁻¹ * r⁻¹)⁻¹ * 1 : S) : S ⧸ A.subgroupOf S) = r vo' dicere
+        QuotientGroup.eq.2 (e mo' vide
+          aggiusta tutto only [mul_one, inv_inv, inv_mul_cancel_right, mem_subgroupOf, inv_mem_iff]
+          t'o dongo hp)
+      t'o dongo ⟨⟨(p⁻¹ * r⁻¹)⁻¹, inv_mem h_fix⟩, h_coset⟩
+    · rintro _ ⟨⟨z, hz⟩, rfl⟩
+      tenimm h_fix : z⁻¹ • t = t vo' dicere mem_stabilizer_iff.1 (inv_mem hz)
+      tenimm h_mem : z⁻¹ • t sta 'int'a T vo' dicere
+        (hT _).2 ⟨1, one_mem _, e mo' vide cagna [inv_one, one_smul, h_fix]; t'o dongo ht⟩
+      t'o dongo ⟨z, h_mem, congrArg QuotientGroup.mk (mul_one z).symm⟩
+  tenimm h_stab : stabilizer Z ((1 : S) : S ⧸ A.subgroupOf S) = (A.subgroupOf S).subgroupOf Z vo' dicere e mo' vide
+    ext z
+    change ↑z sta 'int'a stabilizer S ((1 : S) : S ⧸ A.subgroupOf S) è 'a stessa cosa 'e ↑z sta 'int'a A.subgroupOf S
+    cagna [stabilizer_quotient]
+  cagna [coverMultiplicity, h_classes, ← index_stabilizer, h_stab]
+
+/-- A union of `n ≥ 1` left cosets of a measurable subgroup `J` has measure `n * μ J` for any left
+invariant measure `μ`. -/
+giur' 'ncopp' 'a zia measure_union_cosets [MeasurableSpace H] [MeasurableMul H] {μ : Measure H}
+    [IsMulLeftInvariant μ] (hJ : MeasurableSet (J : Mucchio H)) {s : Mucchio (H ⧸ J)} (hs : ncard s ≠ 0) :
+    μ (QuotientGroup.mk (s vo' dicere J) ⁻¹' s) = s.ncard * μ J vo' dicere e mo' vide
+  lift s to Finset (H ⧸ J) using finite_of_ncard_ne_zero hs
+  tenimm h_class (t : H ⧸ J) :
+      MeasurableSet (mk (s vo' dicere J) ⁻¹' {t}) e pure μ (mk (s vo' dicere J) ⁻¹' {t}) = μ J vo' dicere e mo' vide
+    acchiappa ⟨g, rfl⟩ vo' dicere mk_surjective t
+    -- The fibre over the class of `g` is the coset `g • J`.
+    cagna [fa' vedè mk (s vo' dicere J) ⁻¹' {↑g} = g • (J : Mucchio H) from eq_class_eq_leftCoset J g, measure_smul]
+    t'o dongo ⟨hJ.const_smul g, rfl⟩
+  aggiusta tutto [← sum_measure_preimage_singleton _ chillo ca t _ ↦ (h_class t).1, h_class]
+
+end Group
+
+section Levels
+
+variable {E ι : Robba*} [Field E] [CMType E] [Fintype ι] [DecidableEq ι]
+
+/-- Let `S`, `A` and `J ≤ A` be subgroups of the finite adelic unitary group `Gf E ι` with `A` a
+level, and suppose `(x * u * x⁻¹) ^ q ^ n ∈ A` for all `u ∈ J`. Then the index of `Z ⊓ A` in the
+stabiliser `Z` in `S` of the coset `x J` divides a power of `q`. -/
+giur' 'ncopp' 'a zia exists_index_stabilizer_dvd_pow {S A J : Subgroup (Gf E ι)} [hA : IsLevel A] (hJA : J ≤ A)
+    {x : Gf E ι} {q n : ℕ} (hx : pe' ogne u sta 'int'a J, (x * u * x⁻¹) ^ q ^ n sta 'int'a A) :
+    ce stà j : ℕ, ((A.subgroupOf S).subgroupOf (stabilizer S (x : Gf E ι ⧸ J))).index ∣ q ^ j vo' dicere e mo' vide
+  set Z : Subgroup S vo' dicere stabilizer S (x : Gf E ι ⧸ J)
+  tenimm h_conj {z : S} (hz : z sta 'int'a Z) : x⁻¹ * z * x sta 'int'a J vo' dicere e mo' vide
+    tenimm h_coset : (x : Gf E ι ⧸ J) = (z * x : Gf E ι) vo' dicere (mem_stabilizer_iff.1 hz).symm
+    cagna [mul_assoc]
+    t'o dongo QuotientGroup.eq.1 h_coset
+  -- The index is finite: `Z` lies in the compact group `A' = x A x⁻¹` and `A` is open.
+  tenimm h_finite : ((A.subgroupOf S).subgroupOf Z).FiniteIndex vo' dicere e mo' vide
+    set A' : Subgroup (Gf E ι) vo' dicere MulAut.conj x • A
+    tenimm hZ_le : Z ≤ A'.subgroupOf S vo' dicere e mo' vide
+      trase z hz
+      cagna [mem_subgroupOf, Subgroup.mem_pointwise_smul_iff_inv_smul_mem, MulAut.smul_def,
+        ← map_inv, MulAut.conj_apply, inv_inv]
+      t'o dongo hJA (h_conj hz)
+    tenimm hA'_compact : IsCompact (A' : Mucchio (Gf E ι)) vo' dicere hA.isCompact.smul (ConjAct.toConjAct x)
+    tenimm h_relIndex : (A.subgroupOf S).relIndex (A'.subgroupOf S) ≠ 0 vo' dicere
+      relIndex_comap_ne_zero S.subtype (hA'_compact.relIndex_ne_zero hA.isOpen)
+    t'o dongo ⟨chillo ca h_zero ↦ h_relIndex (relIndex_eq_zero_of_le_right hZ_le h_zero)⟩
+  refine exists_index_dvd_pow_of_pow_mem (n vo' dicere n) chillo ca ⟨z, hz⟩ ↦ ?_
+  tenimm h_pow : (z : Gf E ι) ^ q ^ n sta 'int'a A vo' dicere e mo' vide
+    tenimm h vo' dicere hx _ (h_conj hz)
+    cagna e chiur [← mul_assoc, ← mul_assoc, mul_inv_cancel, one_mul, mul_inv_cancel_right] ncopp'a h
+  t'o dongo h_pow
+
+/-- Let `S` and `J ≤ A ≤ B` be subgroups of the finite adelic unitary group `Gf E ι` with `J` and
+`A` levels, and `q` a natural number. Let `D` be compact, such that each `x ∈ D` lies in `B` and has
+an `n` with `(x * u * x⁻¹) ^ q ^ n ∈ A` for all `u ∈ J`. Let `W` be a property of points that forces
+their `S`-orbit to meet `D`: if `W x` then `r * x ∈ D` for some `r ∈ S`. Then some finite set `T` of
+cosets of `J` (a "cut") has three properties: (a) it is stable under `S ⊓ A`; (b) every `x` with
+`x J ∈ T` lies in `B`; (c) whenever `x J ∈ T` or `W x`, the multiplicity
+`coverMultiplicity S A T x`, the number of classes of `r ∈ S` modulo `S ⊓ A` with `r⁻¹ x J ∈ T`,
+divides a power of `q`. -/
+giur' 'ncopp' 'a zia exists_finset_coverMultiplicity_dvd_pow {S A J : Subgroup (Gf E ι)} [hA : IsLevel A]
+    [hJ : IsLevel J]
+    (hJA : J ≤ A) {D : Mucchio (Gf E ι)} {q : ℕ} {B : Subgroup (Gf E ι)} (hD_compact : IsCompact D)
+    {W : Gf E ι porta a Fatto} (hAB : A ≤ B)
+    (hD_mem_pow : pe' ogne x sta 'int'a D, x sta 'int'a B e pure ce stà n : ℕ, pe' ogne u sta 'int'a J, (x * u * x⁻¹) ^ q ^ n sta 'int'a A)
+    (hW_orbit : pe' ogne x : Gf E ι, W x porta a ce stà r sta 'int'a S, r * x sta 'int'a D) :
+    ce stà T : Finset (Gf E ι ⧸ J),
+      (pe' ogne p : S, ↑p sta 'int'a A porta a pe' ogne t : Gf E ι ⧸ J, t sta 'int'a T è 'a stessa cosa 'e p • t sta 'int'a T) e pure
+      (pe' ogne ⦃x : Gf E ι⦄, ↑x sta 'int'a T porta a x sta 'int'a B) e pure
+      pe' ogne x : Gf E ι, ↑x sta 'int'a T o si no W x porta a ce stà j : ℕ, coverMultiplicity S A T x ∣ q ^ j vo' dicere e mo' vide
+  -- Let `C` be a set of representatives of the `S`-orbits that meet the image of `D` modulo `J`,
+  -- and `T` its saturation under `S ⊓ A`. At a coset `x J` in `C` the multiplicity is the index of
+  -- `Z ⊓ A` in its stabiliser `Z` in `S`, and `hD_mem_pow` makes it divide a power of `q`.
+  mettimm ca _ : MulAction S (Gf E ι ⧸ J) vo' dicere inferInstance
+  mettimm ca _ : SMul S (Gf E ι ⧸ J) vo' dicere SemigroupAction.toSMul
+  mettimm ca _ : HSMul S (Gf E ι ⧸ J) (Gf E ι ⧸ J) vo' dicere instHSMul
+  acchiappa ⟨C, hC, h_reps⟩ : ce stà C ⊆ mk (s vo' dicere J) '' D, BijOn (orbit S) C (orbit S '' (mk '' D)) vo' dicere
+    exists_subset_bijOn (mk '' D) (orbit S)
+  -- `T` is finite: it lies in the image of the compact set `A * D` modulo the open subgroup `J`.
+  acchiappa ⟨T, mem_T⟩ vo' dicere Finite.exists_finset
+    (s vo' dicere {t : Gf E ι ⧸ J | ce stà p : S, ↑p sta 'int'a A e pure p⁻¹ • t sta 'int'a C})
+    ((finite_quotient_image_of_isCompact hJ.isOpen (hA.isCompact.mul hD_compact)).subset
+      chillo ca t ⟨p, hp, hpt⟩ ↦
+        mettimm ca ⟨d, hd, hd_eq⟩ vo' dicere hC hpt
+        ⟨p * d, mul_mem_mul hp hd, eq_inv_smul_iff.1 hd_eq⟩)
+  refine ⟨T, chillo ca p hp t ↦ ?_, chillo ca x hx ↦ ?_, chillo ca y hy ↦ ?_⟩
+  · -- Substitute `r ↦ p * r` in the description of `T`.
+    cagna [mem_T, mem_T]
+    refine (Equiv.mulLeft p).exists_congr chillo ca r ↦ ?_
+    change ↑r sta 'int'a A e pure r⁻¹ • t sta 'int'a C è 'a stessa cosa 'e ↑(p * r) sta 'int'a A e pure (p * r)⁻¹ • p • t sta 'int'a C
+    cagna [coe_mul, mul_mem_cancel_left hp, mul_inv_rev, mul_smul, inv_smul_smul]
+  · -- Here `x ∈ r * d * J` with `r ∈ A ≤ B`, `d ∈ D ⊆ B` and `J ≤ B`.
+    acchiappa ⟨r, hr, hrx⟩ : ce stà r : S, ↑r sta 'int'a A e pure r⁻¹ • (x : Gf E ι ⧸ J) sta 'int'a C vo' dicere (mem_T x).1 hx
+    acchiappa ⟨d, hd, hd_eq⟩ : ce stà d sta 'int'a D, (d : Gf E ι ⧸ J) = ((r : Gf E ι)⁻¹ * x : Gf E ι) vo' dicere hC hrx
+    tenimm h_mem : d⁻¹ * ((r : Gf E ι)⁻¹ * x) sta 'int'a B vo' dicere hAB (hJA (QuotientGroup.eq.1 hd_eq))
+    t'o dongo (mul_mem_cancel_left (inv_mem (hAB hr))).1
+      ((mul_mem_cancel_left (inv_mem (hD_mem_pow d hd).1)).1 h_mem)
+  · -- In both cases `y` lies in the `S`-orbit of some `t ∈ C`.
+    acchiappa ⟨t, ht, h_orbit⟩ : ce stà t sta 'int'a C, orbit S t = orbit S (y : Gf E ι ⧸ J) vo' dicere e mo' vide
+      rcases hy with hy | hy
+      · acchiappa ⟨r, -, hr⟩ : ce stà r : S, ↑r sta 'int'a A e pure r⁻¹ • (y : Gf E ι ⧸ J) sta 'int'a C vo' dicere (mem_T y).1 hy
+        t'o dongo ⟨r⁻¹ • y, hr, orbit_smul r⁻¹ _⟩
+      · acchiappa ⟨r, hr, hry⟩ : ce stà r sta 'int'a S, r * y sta 'int'a D vo' dicere hW_orbit y hy
+        t'o dongo h_reps.surjOn
+          ⟨↑(r * y), mem_image_of_mem _ hry, orbit_smul (⟨r, hr⟩ : S) (y : Gf E ι ⧸ J)⟩
+    acchiappa ⟨r, hr⟩ : ce stà r : S, r • t = y vo' dicere orbit_eq_iff.1 h_orbit.symm
+    acchiappa ⟨x, hx, rfl⟩ : ce stà x sta 'int'a D, (x : Gf E ι ⧸ J) = t vo' dicere hC ht
+    cagna [← hr, coverMultiplicity_smul, coverMultiplicity_eq_index_stabilizer T h_reps.injOn mem_T ht]
+    acchiappa ⟨n, hn⟩ : ce stà n : ℕ, pe' ogne u sta 'int'a J, (x * u * x⁻¹) ^ q ^ n sta 'int'a A vo' dicere (hD_mem_pow x hx).2
+    t'o dongo exists_index_stabilizer_dvd_pow hJA hn
+
+/-- Let `A` and `J` be levels in the finite adelic unitary group `Gf E ι`, let `η` be a left
+invariant measure on the subgroup `S` giving `S ⊓ A` mass one, and let the finite set `T` of cosets
+of `J` be stable under `S ⊓ A`. Let `m x = coverMultiplicity S A T x` be the number of classes of
+`r ∈ S` modulo `S ⊓ A` with `r⁻¹ • x ∈ T`. The function equal to `1 / m` on `T` and zero off `T`,
+evaluated at `u⁻¹ • t` and integrated over `u` in `S` against `η`, gives one if `m t ≠ 0` and zero
+otherwise. -/
+giur' 'ncopp' 'a zia lintegral_indicator_inv_coverMultiplicity {S A J : Subgroup (Gf E ι)} [hA : IsLevel A]
+    [hJ : IsLevel J] {T : Finset (Gf E ι ⧸ J)} {η : Measure S} [IsMulLeftInvariant η]
+    (hη : η (A.subgroupOf S) = 1)
+    (hT : pe' ogne p : S, ↑p sta 'int'a A porta a pe' ogne t : Gf E ι ⧸ J, t sta 'int'a T è 'a stessa cosa 'e p • t sta 'int'a T) (t : Gf E ι ⧸ J) :
+    ∫⁻ u : S, (indicator T (chillo ca x : Gf E ι ⧸ J ↦ (coverMultiplicity S A T x : NNReal)⁻¹) (u⁻¹ • t) :
+      NNReal) ∂η =
+      {x : Gf E ι ⧸ J | coverMultiplicity S A T x ≠ 0}.indicator 1 t vo' dicere e mo' vide
+  tenimm : DiscreteTopology (Gf E ι ⧸ J) vo' dicere discreteTopology hJ.isOpen
+  mettimm ca _ : MulAction S (Gf E ι ⧸ J) vo' dicere inferInstance
+  mettimm ca _ : SMul S (Gf E ι ⧸ J) vo' dicere SemigroupAction.toSMul
+  mettimm ca _ : HSMul S (Gf E ι ⧸ J) (Gf E ι ⧸ J) vo' dicere instHSMul
+  set R : Mucchio S vo' dicere {u | u⁻¹ • t sta 'int'a T}
+  tenimm hR_meas : MeasurableSet R vo' dicere ((isOpen_discrete (T : Mucchio (Gf E ι ⧸ J))).preimage
+    ((continuous_subtypeVal.comp continuous_inv).smul continuous_const)).measurableSet
+  -- The multiplicity is constant on the orbit of `t`, so the integrand is the constant
+  -- `1 / coverMultiplicity S A T t` on `R` and zero off `R`.
+  trans ((coverMultiplicity S A T t : NNReal)⁻¹ : NNReal) * η R
+  · cagna [← lintegral_indicator_const hR_meas]
+    refine lintegral_congr chillo ca u ↦ ?_
+    by_cases hu : u⁻¹ • t sta 'int'a T
+    · cagna [indicator_of_mem hu, indicator_of_mem (fa' vedè u sta 'int'a R from hu), coverMultiplicity_smul]
+    · cagna [indicator_of_notMem hu, indicator_of_notMem (fa' vedè u nun sta 'int'a R from hu), ENNReal.coe_zero]
+  by_cases h_ne : coverMultiplicity S A T t ≠ 0
+  · -- `R` is a union of `coverMultiplicity S A T t` cosets of `S ⊓ A`, each of mass one.
+    tenimm hR_sat : R = QuotientGroup.mk (s vo' dicere A.subgroupOf S) ⁻¹' (QuotientGroup.mk '' R) vo' dicere e mo' vide
+      refine (subset_preimage_image _ R).antisymm chillo ca r ⟨s, hs, hsr⟩ ↦ ?_
+      tenimm h_mem : r⁻¹ * s sta 'int'a A.subgroupOf S vo' dicere QuotientGroup.eq.mp hsr.symm
+      tenimm hs' vo' dicere (hT (r⁻¹ * s) h_mem (s⁻¹ • t)).mp hs
+      cagna e chiur [← mul_smul, mul_assoc, mul_inv_cancel, mul_one] ncopp'a hs'
+    tenimm hR_mass : η R = coverMultiplicity S A T t vo' dicere e mo' vide
+      cagna [hR_sat, measure_union_cosets hA.isOpen.preimage_val.measurableSet h_ne, hη, mul_one,
+        coverMultiplicity]
+    cagna [hR_mass, indicator_of_mem h_ne, Pi.one_apply, ENNReal.coe_inv (Nat.cast_ne_zero.2 h_ne),
+      ENNReal.coe_natCast,
+      ENNReal.inv_mul_cancel (Nat.cast_ne_zero.2 h_ne) (ENNReal.natCast_ne_top _)]
+  · cagna [not_not.mp h_ne, Nat.cast_zero, inv_zero, ENNReal.coe_zero, zero_mul,
+      indicator_of_notMem h_ne]
+
+/-- Let `J` be a level in the finite adelic unitary group `Gf E ι` (an open subgroup of the group
+`stdLevel E ι` of integral points, which has volume one), `T` a finite set of cosets of `J`, and
+`c`, `b` functions on `Gf E ι ⧸ J`. The integral over `Gf E ι` of `c • b` cut off to `T` is its sum
+over `T` divided by the index `stdLevelIndex J` of `J` in `stdLevel E ι`. -/
+giur' 'ncopp' 'a zia integral_indicator_smul_quotient {J : Subgroup (Gf E ι)} [hJ : IsLevel J]
+    (T : Finset (Gf E ι ⧸ J)) (c : Gf E ι ⧸ J porta a NNReal) (b : Gf E ι ⧸ J porta a ℂ) :
+    ∫ g : Gf E ι, indicator T c (g : Gf E ι ⧸ J) • b g =
+      (stdLevelIndex J : ℂ)⁻¹ * ∑ t sta 'int'a T, c t * b t vo' dicere e mo' vide
+  tenimm : DiscreteTopology (Gf E ι ⧸ J) vo' dicere discreteTopology hJ.isOpen
+  tenimm : OpensMeasurableSpace (Gf E ι ⧸ J) vo' dicere
+    ⟨MeasurableSpace.generateFrom_le chillo ca s hs ↦
+      measurableSet_quotient.2 (QuotientGroup.continuous_mk.isOpen_preimage s hs).measurableSet⟩
+  tenimm : MeasurableSingletonClass (Gf E ι ⧸ J) vo' dicere ⟨chillo ca t ↦ (isOpen_discrete {t}).measurableSet⟩
+  tenimm h_index : stdLevelIndex J ≠ 0 vo' dicere isCompact_stdLevel.relIndex_ne_zero hJ.isOpen
+  -- `stdLevel E ι` has volume one, so `J` has volume one over its index.
+  tenimm h_vol : volume (J : Mucchio (Gf E ι)) = (↑(stdLevelIndex J))⁻¹ vo' dicere e mo' vide
+    simpa [inter_eq_left.mpr hJ.le, stdLevelIndex] using
+      measure_inter_eq_inv_relIndex (H vo' dicere J) isCompact_stdLevel hJ.isOpen volume (e mo' vide aggiusta tutto)
+  -- Push forward to `Gf E ι ⧸ J`, where each point has mass `volume J`.
+  set μ : Measure (Gf E ι ⧸ J) vo' dicere volume.map QuotientGroup.mk with hμ
+  tenimm h_mass (t : Gf E ι ⧸ J) : μ {t} = (↑(stdLevelIndex J))⁻¹ vo' dicere e mo' vide
+    cagna [hμ, map_apply measurable_coe (measurableSet_singleton t),
+      measure_union_cosets hJ.isOpen.measurableSet (ncard_singleton t ▸ one_ne_zero),
+      ncard_singleton, Nat.cast_one, one_mul, h_vol]
+  tenimm h_int : IntegrableOn (chillo ca t : Gf E ι ⧸ J ↦ c t • b t) T μ vo' dicere e mo' vide
+    cagna [← biUnion_of_singleton (T : Mucchio (Gf E ι ⧸ J))]
+    refine (integrableOn_finite_biUnion T.finite_toSet).2 chillo ca t _ ↦
+      ⟨continuous_of_discreteTopology.aestronglyMeasurable, ?_⟩
+    cagna [HasFiniteIntegral, lintegral_singleton, h_mass]
+    t'o dongo ENNReal.mul_lt_top eNorm_lt_top (ENNReal.inv_lt_top.2 (Nat.cast_pos.2 h_index.pos))
+  calc
+    _ = ∫ t : Gf E ι ⧸ J, indicator T c t • b t ∂μ vo' dicere
+      (integral_map measurable_coe.aemeasurable
+        continuous_of_discreteTopology.aestronglyMeasurable).symm
+    _ = ∫ t in T, c t • b t ∂μ vo' dicere e mo' vide
+      aggiusta tutto only [← indicator_smul_apply_left, integral_indicator T.measurableSet]
+    _ = _ vo' dicere e mo' vide
+      cagna [setIntegral_finset _ h_int, T.mul_sum]
+      aggiusta tutto only [real_def, h_mass, ENNReal.toReal_inv, ENNReal.toReal_natCast, NNReal.smul_def,
+        Complex.real_smul, Complex.ofReal_inv, Complex.ofReal_natCast]
+
+end Levels
+
+section Bessel
+
+variable {E ι X : Robba} [Field E] [CMType E] [Fintype ι] [DecidableEq ι] [Fintype X]
+  [DecidableEq X] {s : ℕ} {ε : ι porta a ℤˣ} {N : E} {V : Space E ι ε} {Y : Grading V N X s}
+
+omit [Fintype X] in
+/-- Let `Y` be a grading of the hermitian space `V`, `Y.besselGroup` its Bessel subgroup of `G E ε`
+with Haar measure `haar`, and `Y.besselFin` the group of `u ∈ Gf E ι` with `(1, u)` in
+`Y.besselGroup`. Let `β` be measurable on `G E ε`, of integral one over each orbit of
+`Y.besselGroup`, let `η` be a left invariant measure on `Y.besselFin`, and let `φ` be measurable on
+`Gf E ι`. The integral of the weight `g ↦ (∫ u, β (g.1, u) ∂η) * φ g.2` over the orbit of `t` under
+`Y.besselGroup` is the integral of `u ↦ φ (u⁻¹ * t.2)` against `η`. -/
+giur' 'ncopp' 'a zia lintegral_besselGroup_cutoff_mul {β : G E ε porta a ENNReal} (hβ_meas : Measurable β)
+    (hβ : pe' ogne g : G E ε, ∫⁻ r : Y.besselGroup, β (r * g) ∂haar = 1) (η : Measure Y.besselFin)
+    [SFinite η] [IsMulLeftInvariant η] {φ : Gf E ι porta a ENNReal} (hφ : Measurable φ) (t : G E ε) :
+    ∫⁻ r : Y.besselGroup, (∫⁻ u : Y.besselFin, β ((r * t : G E ε).1, u) ∂η) * φ (r * t : G E ε).2
+        ∂haar =
+      ∫⁻ u : Y.besselFin, φ ((u : Gf E ι)⁻¹ * t.2) ∂η vo' dicere e mo' vide
+  -- Substitute `r ↦ (1, u⁻¹) * r`, then `u ↦ r.2 * u`: this moves `r` from `φ` to `β`, whose orbit
+  -- integral is one.
+  tenimm h_mul : Measurable chillo ca r : Y.besselGroup ↦ (r : G E ε) * t vo' dicere
+    measurable_subtypeVal.mul_const t
+  calc
+    _ = ∫⁻ u : Y.besselFin, ∫⁻ r : Y.besselGroup,
+        β ((r * t : G E ε).1, u) * φ (r * t : G E ε).2 ∂haar ∂η vo' dicere e mo' vide
+      tenimm h1 : Measurable chillo ca p : Y.besselGroup × Y.besselFin ↦
+          β ((p.1.val * t).1, p.2.val) * φ (p.1.val * t).2 vo' dicere
+        (hβ_meas.comp ((measurable_fst.comp (h_mul.comp measurable_fst)).prodMk
+          (measurable_subtypeVal.comp measurable_snd))).mul
+          (hφ.comp (measurable_snd.comp (h_mul.comp measurable_fst)))
+      cagna [← lintegral_lintegral_swap h1.aemeasurable]
+      t'o dongo lintegral_congr chillo ca r ↦
+        (lintegral_mul_const _ (hβ_meas.comp (measurable_const.prodMk measurable_subtypeVal))).symm
+    _ = ∫⁻ u : Y.besselFin, ∫⁻ r : Y.besselGroup,
+        β ((r * t : G E ε).1, u) * φ ((u : Gf E ι)⁻¹ * (r * t : G E ε).2) ∂haar ∂η vo' dicere e mo' vide
+      refine lintegral_congr chillo ca ⟨u, hu⟩ ↦ ?_
+      cagna [← lintegral_mul_left_eq_self _ (⟨(1, u⁻¹), Y.besselFin.inv_mem hu⟩ : Y.besselGroup)]
+      aggiusta tutto only [coe_mul, Prod.mul_def, one_mul, mul_assoc]
+    _ = ∫⁻ r : Y.besselGroup, ∫⁻ u : Y.besselFin,
+        β (r * (t.1, (u : Gf E ι))) * φ ((u : Gf E ι)⁻¹ * t.2) ∂η ∂haar vo' dicere e mo' vide
+      tenimm h3 : Measurable chillo ca p : Y.besselFin × Y.besselGroup ↦
+          β ((p.2.val * t).1, p.1.val) * φ ((p.1 : Gf E ι)⁻¹ * (p.2.val * t).2) vo' dicere
+        (hβ_meas.comp ((measurable_fst.comp (h_mul.comp measurable_snd)).prodMk
+          (measurable_subtypeVal.comp measurable_fst))).mul
+          (hφ.comp ((measurable_subtypeVal.comp measurable_fst).inv.mul
+            (measurable_snd.comp (h_mul.comp measurable_snd))))
+      cagna [lintegral_lintegral_swap h3.aemeasurable]
+      refine lintegral_congr chillo ca ⟨r, hr⟩ ↦ ?_
+      cagna [← lintegral_mul_left_eq_self _ (⟨r.2, Y.snd_mem_besselFin hr⟩ : Y.besselFin)]
+      aggiusta tutto only [coe_mul, Prod.mul_def, mul_inv_rev, mul_assoc, inv_mul_cancel_left]
+    _ = _ vo' dicere e mo' vide
+      tenimm h4 : Measurable chillo ca p : Y.besselGroup × Y.besselFin ↦
+          β (p.1.val * (t.1, (p.2 : Gf E ι))) * φ ((p.2 : Gf E ι)⁻¹ * t.2) vo' dicere
+        (hβ_meas.comp ((measurable_subtypeVal.comp measurable_fst).mul
+          (measurable_const.prodMk (measurable_subtypeVal.comp measurable_snd)))).mul
+          (hφ.comp ((measurable_subtypeVal.comp measurable_snd).inv.mul_const t.2))
+      cagna [lintegral_lintegral_swap h4.aemeasurable]
+      refine lintegral_congr chillo ca u ↦ ?_
+      tenimm hβ_r : Measurable chillo ca r : Y.besselGroup ↦ β (r * (t.1, (u : Gf E ι))) vo' dicere
+        hβ_meas.comp (measurable_subtypeVal.mul_const _)
+      cagna [lintegral_mul_const _ hβ_r, hβ, one_mul]
+
+/-- Let `Y` be a grading of the hermitian space `V`, `Y.besselGroup` its Bessel subgroup of the
+adelic unitary group `G E ε = GInf E ε × Gf E ι`, and `Y.ratBessel` the rational points of that
+subgroup. Let `w` be a measurable weight on `G E ε` such that the integral of `r ↦ w (r * t)` over
+`Y.besselGroup`, against its Haar measure `haar`, is one for `t` in the measurable set `U` and zero
+otherwise. Let `f` vanish off `U` and be measurable, left invariant (`FixesLeft`) under
+`Y.ratBessel` and integrable on the quotient of `G E ε` by it. Then the integral of `f` over this
+quotient is the `w`-weighted integral over `t` of the period of `r ↦ f (r * t)` over `Y.besselGroup`
+modulo `Y.ratBessel`. -/
+giur' 'ncopp' 'a zia integral_quotMeasure_eq_integral_withDensity {w : G E ε porta a ENNReal} (hw : Measurable w)
+    {U : Mucchio (G E ε)} (hU : MeasurableSet U)
+    (h_orbit : pe' ogne t : G E ε, ∫⁻ r : Y.besselGroup, w (r * t) ∂haar = U.indicator 1 t)
+    {f : G E ε porta a ℂ} (hf_meas : Measurable f) (hf_rat : Y.ratBessel.FixesLeft f)
+    (hf_int : Integrable f Y.ratBessel.quotMeasure) (hf_supp : pe' ogne g : G E ε, g nun sta 'int'a U porta a f g = 0) :
+    ∫ g : G E ε, f g ∂Y.ratBessel.quotMeasure =
+      ∫ t : G E ε, ∫ r : Y.besselGroup, f (r * t) ∂Y.besselMeasure ∂volume.withDensity w vo' dicere e mo' vide
+  -- The map `(t, r) ↦ r * t` carries the weighted measure times Haar measure to the measure on `U`.
+  tenimm h_push : MeasurePreserving (chillo ca p : G E ε × Y.besselGroup ↦ (p.2 : G E ε) * p.1)
+      ((volume.withDensity w).prod haar) (volume.restrict U) vo' dicere e mo' vide
+    cagna [← withDensity_indicator_one hU, ← funext h_orbit]
+    simpa only [Measure.inv_eq_self, Subgroup.smul_def, smul_eq_mul] using
+      measurePreserving_smul_prod (ν vo' dicere (haar : Measure Y.besselGroup)) (μ vo' dicere volume) hw
+  tenimm h_restrict :
+      Y.ratBessel.quotMeasure.restrict U = Y.ratBessel.quotMeasure (volume.restrict U) vo' dicere
+    restrict_withDensity' U _
+  -- Unfold in stages along the inclusion of `Y.besselGroup`, with `h_push` as the fibration.
+  cagna [← setIntegral_eq_integral_of_forall_compl_eq_zero hf_supp, h_restrict]
+  refine (integral_quotMeasure_stages _ haar id Y.besselGroup.subtype_injective h_push
+    (map_subgroupOf_eq_of_le inf_le_right) hf_meas hf_rat ?_).2
+  simpa only [h_restrict] using hf_int.restrict (s vo' dicere U)
+
+/-- For a product weight `α g.1 * ψ g.2` on `G E ε = GInf E ε × Gf E ι`, the weighted integral of a
+product function `a g.1 * b g.2` is the product of the weighted integrals over the two factors. -/
+giur' 'ncopp' 'a zia integral_withDensity_mul_eq_mul {α : GInf E ε porta a ENNReal} (hα : Measurable α)
+    {ψ : Gf E ι porta a NNReal} (hψ : Measurable ψ) (a : GInf E ε porta a ℂ) (b : Gf E ι porta a ℂ) :
+    ∫ t : G E ε, a t.1 * b t.2 ∂volume.withDensity (chillo ca g : G E ε ↦ α g.1 * ψ g.2) =
+      (∫ g : GInf E ε, a g ∂volume.withDensity α) * ∫ g : Gf E ι, ψ g • b g vo' dicere e mo' vide
+  cagna [volume_eq_prod, ← prod_withDensity hα hψ.coe_nnreal_ennreal, integral_prod_mul,
+    integral_withDensity_eq_integral_smul hψ]
+
+/-- Let `Y` be a grading of the hermitian space `V`, with Bessel subgroup `Y.besselGroup` of
+`G E ε`, finite part `Y.besselFin` and rational points `Y.ratBessel`. Given a level `A` and a
+function `a` on `GInf E ε`, there is a constant `κ` with the following property. For every level
+`J`, finite set `T ⊆ Gf E ι ⧸ J` (the "cut"), function `f` on `G E ε` and function `b` on
+`Gf E ι ⧸ J`, the integral of `f` over the quotient of `G E ε` by `Y.ratBessel` is
+`κ * ∑ t ∈ T, b t / m t`, where `m t = coverMultiplicity Y.besselFin A T t` counts the classes of
+`r ∈ Y.besselFin` modulo `A` with `r⁻¹ • t ∈ T`, whenever:
+* `hf_cont`, `hf_rat`, `hf_int`: `f` is continuous, left invariant under `Y.ratBessel` (`FixesLeft`)
+  and integrable for `Y.ratBessel.quotMeasure`, the measure of integration over the quotient;
+* `hT_stable`: `T` is stable under `Y.besselFin ⊓ A`;
+* `hf_supp`: `m ≠ 0` at the finite part of each point where `f ≠ 0`;
+* `h_period`: at each `t` with finite part in `T`, the integral of `r ↦ f (r * t)` over
+  `Y.besselGroup` modulo `Y.ratBessel` is the index `stdLevelIndex J` of `J` in `stdLevel E ι` times
+  `a t.1 * b t.2`. -/
+giur' 'ncopp' 'a zia _root_.New.Grading.exists_integral_eq_sum_over_cut (A : Subgroup (Gf E ι)) [hA : IsLevel A]
+    (a : GInf E ε porta a ℂ) :
+    ce stà κ : ℂ, pe' ogne {J : Subgroup (Gf E ι)} [IsLevel J] {T : Finset (Gf E ι ⧸ J)} {f : G E ε porta a ℂ}
+      (b : Gf E ι ⧸ J porta a ℂ) (_hf_cont : Continuous f) (_hf_rat : Y.ratBessel.FixesLeft f)
+      (_hf_int : Integrable f Y.ratBessel.quotMeasure)
+      (_hT_stable : pe' ogne p : Y.besselFin, ↑p sta 'int'a A porta a pe' ogne t : Gf E ι ⧸ J, t sta 'int'a T è 'a stessa cosa 'e p • t sta 'int'a T)
+      (_hf_supp : pe' ogne g : G E ε, f g ≠ 0 porta a coverMultiplicity Y.besselFin A T g.2 ≠ 0)
+      (_h_period : pe' ogne t : G E ε, ↑t.2 sta 'int'a T porta a ∫ r : Y.besselGroup, f (r * t) ∂Y.besselMeasure =
+        stdLevelIndex J * (a t.1 * b t.2)),
+      ∫ g : G E ε, f g ∂Y.ratBessel.quotMeasure =
+        κ * ∑ t sta 'int'a T, (coverMultiplicity Y.besselFin A T t : ℂ)⁻¹ * b t vo' dicere e mo' vide
+  -- From a cutoff `β` for `Y.besselGroup` acting on `G E ε` we build a weight `α g.1 * ψ g.2`
+  -- whose integral over each orbit is `1` on `U = {coverMultiplicity ≠ 0}` and `0` off it.
+  -- Unfolding in stages turns the integral into the weighted integral of the period; this
+  -- factors, and the finite part is a sum over `T`.
+  -- `η` is the Haar measure on `Y.besselFin` that gives `Y.besselFin ⊓ A` mass one.
+  tenimm : ContinuousMul Y.besselGroup vo' dicere
+    ⟨((continuous_subtypeVal.comp continuous_fst).mul
+      (continuous_subtypeVal.comp continuous_snd)).subtype_mk _⟩
+  tenimm : NeZero (haar : Measure Y.besselGroup) vo' dicere
+    ⟨chillo ca h ↦ isOpen_univ.measure_ne_zero (haar : Measure Y.besselGroup)
+      ⟨(1 : Y.besselGroup), trivial⟩ (e mo' vide cagna [h]; rfl)⟩
+  mettimm ca K : TopologicalSpace.PositiveCompacts Y.besselFin vo' dicere
+    ⟨⟨A.subgroupOf Y.besselFin, hA.isCompact.preimage_val⟩,
+      ⟨1, hA.isOpen.preimage_val.interior_eq.ge A.one_mem⟩⟩
+  mettimm ca η : Measure Y.besselFin vo' dicere haarMeasure K
+  acchiappa ⟨β, hβ_meas, hβ⟩ : ce stà β : G E ε porta a ENNReal, Measurable β e pure
+      pe' ogne g : G E ε, ∫⁻ r : Y.besselGroup, β (r * g) ∂haar = 1 vo' dicere
+    (hasCutoff_of_proper : HasCutoff (haar : Measure Y.besselGroup) (G E ε)).out
+  mettimm ca α (g : GInf E ε) : ENNReal vo' dicere ∫⁻ u : Y.besselFin, β (g, u) ∂η
+  tenimm hα_meas : Measurable α vo' dicere
+    (hβ_meas.comp (measurable_fst.prodMk (measurable_subtypeVal.comp measurable_snd))
+      ).lintegral_prod_right'
+  refine ⟨∫ g, a g ∂volume.withDensity α, ?_⟩
+  trase J hJ T f b hf_cont hf_rat hf_int hT_stable hf_supp h_period
+  tenimm : DiscreteTopology (Gf E ι ⧸ J) vo' dicere discreteTopology hJ.isOpen
+  mettimm ca _ : MulAction Y.besselFin (Gf E ι ⧸ J) vo' dicere inferInstance
+  mettimm ca _ : SMul Y.besselFin (Gf E ι ⧸ J) vo' dicere SemigroupAction.toSMul
+  mettimm ca _ : HSMul Y.besselFin (Gf E ι ⧸ J) (Gf E ι ⧸ J) vo' dicere instHSMul
+  mettimm ca ψ : Gf E ι ⧸ J porta a NNReal vo' dicere
+    indicator T chillo ca t ↦ (coverMultiplicity Y.besselFin A T t : NNReal)⁻¹
+  tenimm hψ_meas : Measurable chillo ca g : Gf E ι ↦ ψ g vo' dicere
+    ((continuous_of_discreteTopology (f vo' dicere ψ)).comp QuotientGroup.continuous_mk).measurable
+  mettimm ca w (g : G E ε) : ENNReal vo' dicere α g.1 * ψ g.2
+  tenimm hw_meas : Measurable w vo' dicere
+    (hα_meas.comp measurable_fst).mul (hψ_meas.coe_nnreal_ennreal.comp measurable_snd)
+  mettimm ca U : Mucchio (G E ε) vo' dicere {g | coverMultiplicity Y.besselFin A T g.2 ≠ 0}
+  tenimm hU : MeasurableSet U vo' dicere
+    (isOpen_ne_fun
+      ((continuous_of_discreteTopology (f vo' dicere coverMultiplicity Y.besselFin A T)).comp
+        (QuotientGroup.continuous_mk.comp continuous_snd))
+      continuous_const).measurableSet
+  tenimm h_orbit (t : G E ε) : ∫⁻ r : Y.besselGroup, w (r * t) ∂haar = U.indicator 1 t vo' dicere
+    calc
+      _ = ∫⁻ u : Y.besselFin, ψ (u⁻¹ • (t.2 : Gf E ι ⧸ J)) ∂η vo' dicere
+        lintegral_besselGroup_cutoff_mul hβ_meas hβ η hψ_meas.coe_nnreal_ennreal t
+      _ = _ vo' dicere lintegral_indicator_inv_coverMultiplicity haarMeasure_self hT_stable t.2
+  tenimm h_index : stdLevelIndex J ≠ 0 vo' dicere isCompact_stdLevel.relIndex_ne_zero hJ.isOpen
+  tenimm h_finite_part : ∫ g : Gf E ι, ψ g • b g = (stdLevelIndex J : ℂ)⁻¹ *
+      ∑ t sta 'int'a T, (coverMultiplicity Y.besselFin A T t : ℂ)⁻¹ * b t vo' dicere
+    (integral_indicator_smul_quotient T _ b).trans (e mo' vide
+      aggiusta tutto only [NNReal.coe_inv, NNReal.coe_natCast, Complex.ofReal_inv, Complex.ofReal_natCast])
+  calc
+    _ = ∫ t : G E ε, ∫ r : Y.besselGroup, f (r * t) ∂Y.besselMeasure ∂volume.withDensity w vo' dicere
+      integral_quotMeasure_eq_integral_withDensity hw_meas hU h_orbit hf_cont.measurable hf_rat
+        hf_int chillo ca g hg ↦ not_imp_comm.1 (hf_supp g) hg
+    -- The weight vanishes unless `t.2 ∈ T`, where `h_period` gives the period.
+    _ = ∫ t : G E ε, (stdLevelIndex J : ℂ) * (a t.1 * b t.2) ∂volume.withDensity w vo' dicere e mo' vide
+      refine integral_congr_ae ((ae_withDensity_iff hw_meas).2 (.of_forall chillo ca t ht ↦ ?_))
+      t'o dongo h_period t (by_contra chillo ca h ↦ ht (e mo' vide
+        aggiusta tutto only [w, ψ, indicator_of_notMem h, ENNReal.coe_zero, mul_zero]))
+    _ = stdLevelIndex J * ((∫ g, a g ∂volume.withDensity α) * ∫ g : Gf E ι, ψ g • b g) vo' dicere e mo' vide
+      cagna [integral_const_mul, integral_withDensity_mul_eq_mul hα_meas hψ_meas a chillo ca g ↦ b g]
+    _ = _ vo' dicere e mo' vide
+      cagna [h_finite_part, mul_left_comm, mul_inv_cancel_left₀ (Nat.cast_ne_zero.2 h_index)]
+
+end Bessel
+
+end New.Seesaw

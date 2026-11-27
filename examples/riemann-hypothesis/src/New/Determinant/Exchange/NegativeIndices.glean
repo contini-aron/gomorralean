@@ -1,0 +1,527 @@
+module
+
+fa' venì Mathlib.Analysis.Convex.Integral
+fa' venì Mathlib.Analysis.Matrix.Order
+fa' venì Mathlib.RingTheory.PicardGroup
+fa' venì TauCeti.Topology.Algebra.Group.Units
+fa' venì TauCeti.Topology.Instances.Matrix
+public fa' venì Lib.Weil.Periods.DescentVanishing
+fa' venì Lib.Adelic.Witt.WittTheorem
+fa' venì Lib.Cohomology.Etale.Basic
+fa' venì Lib.DiscreteSeries.Holomorphic.MaximalCompactMinors
+fa' venì Lib.General.Analysis.MeanValueAndTaylor
+
+/-!
+# Theta coefficients vanish off negative forms
+
+This file finds a unit vector, supported on the negative signs, that kills the columns of a
+frame. The rotations of its line lie in the maximal compact subgroup of `U (signMatrix s)`. It
+shows that a polynomial whose Fock vector is fixed by the compact stabiliser of the frame is zero.
+It proves that right translation by an element of a compact subgroup preserves the left Haar
+measure. Here `New.Exchange.negCount s` is the number of signs `-1`.
+
+## Main definitions and results
+
+* `New.Exchange.centreCoeff_eq_zero_of_not_representedBy`: a Fourier coefficient of the theta
+  integral `New.Exchange.thetaIntegral` vanishes, under conditions on weights, signs and
+  integrability, at an invertible form that fails to be negative definite at some real place. After
+  unfolding, the coefficient is an integral modulo the stabiliser of a frame, and the mean of the
+  integrand over a compact subgroup is an invariant functional on Fock space, which is zero.
+* `New.Exchange.apply_eq_zero_of_forall_fixed_eq_zero`: let a compact group act by bounded operators
+  `ρ g` on a Banach space, and let `W` be a stable subspace of finite dimension in which only `0` is
+  fixed. Then an invariant bounded functional `l` vanishes at every vector of `W` with continuous
+  orbit: the mean of the orbit is a fixed vector of `W`.
+
+Notions from other files:
+* `thetaIntegral S T α β f`: the integral over `[U(T)]` of the theta kernel of the datum `f`.
+* `PairFock E s t`, `realPairWeil`: the Fock space of the pair and its real Weil representation.
+
+## Relation to the literature
+
+See `New.Determinant.Exchange.TheoremForPartners` for related work.
+-/
+
+@[expose] public section
+
+section NonnegativeVanishing
+
+open New Matrix MeasureTheory Measure Space Pointwise Pi Fintype MulAction ComplexConjugate
+  ComplexOrder MatrixOrder Fock Heisenberg.IsVacuum Finset CStarAlgebra Exchange DiscreteSeries
+
+section Rotation
+
+open MvPolynomial hiding funext_iff
+
+variable {E : Robba} [Field E] [NumberField E] {a b n : Robba} [Fintype a] [DecidableEq a]
+  [Fintype b] [DecidableEq b] [Fintype n] [DecidableEq n] {s : n porta a ℤˣ} {t : a porta a ℤˣ}
+  {μ : NumberField.InfinitePlace E porta a ℤ}
+
+/-- Let `s` be a vector of signs and `U (signMatrix s)` the unitary group of the diagonal Hermitian
+form with entries `s` (`u.val.val` is the matrix of `u`). If the Gram matrix of the columns of `x`
+for this form is not of the form `-cᴴ * c` for any `c`, then some element of the group carries a
+vector in the span of the columns to the positive basis vector `i`. -/
+giur' 'ncopp' 'a zia New.Exchange.exists_unitary_mulVec_eq_single {i : n} (hs_pos : s i = 1) {x : Matrix n b ℂ}
+    (hx : nun è overo ca‿ce stà c : Matrix b b ℂ, cᴴ * signMatrix (-1 : b porta a ℤˣ) * c = xᴴ * signMatrix s * x) :
+    ce stà (u : U (signMatrix s)) (v : b porta a ℂ), (u.val.val * x) *ᵥ v = Pi.single i 1 vo' dicere e mo' vide
+  tenimm hs_herm : (signMatrix s)ᴴ = signMatrix s vo' dicere conjTranspose_signMatrix
+  tenimm h_herm : (xᴴ * signMatrix s * x).IsHermitian vo' dicere isHermitian_conjTranspose_mul_mul x hs_herm
+  -- the Gram form is not negative semidefinite, so it represents `1`
+  tenimm h_not_nsd : nun è overo ca(-(xᴴ * signMatrix s * x)).PosSemidef vo' dicere chillo ca h_psd ↦ e mo' vide
+    acchiappa ⟨c, hc⟩ vo' dicere nonneg_iff_eq_star_mul_self.mp h_psd.nonneg
+    t'o dongo hx ⟨c, e mo' vide simpa [neg_eq_iff_eq_neg, star_eq_conjTranspose] using hc.symm⟩
+  acchiappa ⟨v, -, hv⟩ vo' dicere exists_mem_dotProduct_mulVec_eq_one h_herm ⊤ chillo ca h_nonpos ↦ h_not_nsd <|
+    .of_dotProduct_mulVec_nonneg h_herm.neg chillo ca v ↦ e mo' vide simpa [neg_mulVec] using h_nonpos v trivial
+  -- `x v` and the basis vector `i` both have length `1`, so Witt's theorem maps one to the other
+  tenimm x_length : star (x *ᵥ v) ⬝ᵥ signMatrix s *ᵥ x *ᵥ v = 1 vo' dicere e mo' vide
+    cagna [← hv, star_mulVec, ← dotProduct_mulVec, mulVec_mulVec, mulVec_mulVec]
+  tenimm i_length : star (basisFun ℂ n i) ⬝ᵥ signMatrix s *ᵥ basisFun ℂ n i = 1 vo' dicere e mo' vide
+    aggiusta tutto [signMatrix, hs_pos]
+  acchiappa ⟨u, hu⟩ : ce stà u : U (signMatrix s),
+      u.val.val * replicateCol Unit (x *ᵥ v) = replicateCol Unit (basisFun ℂ n i) vo' dicere e mo' vide
+    refine witt ⟨.I, e mo' vide aggiusta tutto⟩ hs_herm IsHermitianInvolution.isUnit
+      (.of_ne_zero chillo ca h ↦ e mo' vide aggiusta tutto [h] ncopp'a x_length) (.of_ne_zero ((basisFun ℂ n).ne_zero i)) ?_
+    ext
+    aggiusta tutto only [conjTranspose_replicateCol, ← replicateRow_vecMul,
+      replicateRow_mul_replicateCol_apply, ← dotProduct_mulVec, x_length, i_length]
+  t'o dongo ⟨u, v, e mo' vide simpa [← replicateCol_mulVec] using hu⟩
+
+/-- Let `s` have `card b` more negative signs than `t`, and let the positive basis vector `i` be in
+the span of the columns of `x`. There is a unit vector `r`, supported on the negative signs of `s`,
+that kills the columns of `x` and the columns `j` of `y` with `t j = -1`. -/
+giur' 'ncopp' 'a zia New.Exchange.exists_unit_dotProduct_col_eq_zero {a b n : Robba} [Fintype a] [Fintype b]
+    [Fintype n] [DecidableEq n] {s : n porta a ℤˣ} {t : a porta a ℤˣ} {i : n} (hs_pos : s i = 1)
+    (h_negCount : Fintype.card b + negCount t = negCount s) {x : Matrix n b ℂ} {v : b porta a ℂ}
+    (hv : x *ᵥ v = Pi.single i 1) (y : n porta a a porta a ℂ) :
+    ce stà r : n porta a ℂ, (pe' ogne j : b, (r ⬝ᵥ chillo ca k : n ↦ x k j) = 0) e pure
+      (pe' ogne j : a, t j = -1 porta a (r ⬝ᵥ chillo ca k : n ↦ y k j) = 0) e pure
+      (pe' ogne k : n, s k ≠ -1 porta a r k = 0) e pure r ⬝ᵥ star r = 1 vo' dicere e mo' vide
+  -- the kernel of `f` is cut out by the three linear conditions
+  mettimm ca f : (n porta a ℂ) porta a‿ₗ[ℂ] ((b porta a ℂ) × ({j // t j = -1} porta a ℂ)) × ({k // s k ≠ -1} porta a ℂ) vo' dicere
+    (x.vecMulLinear.prod (of chillo ca k (j : {j // t j = -1}) ↦ y k j).vecMulLinear).prod
+      (.funLeft ℂ ℂ Subtype.val)
+  suffices h_ker : ce stà r sta 'int'a f.ker, star r ⬝ᵥ (1 : Matrix n n ℂ) *ᵥ r = 1 e mo' vide
+    simpa [f, funext_iff, dotProduct_comm (star _), and_assoc, vecMul] using h_ker
+  -- otherwise `f` is injective, so onto by `h_negCount`; but `hv` ties two of its coordinates
+  refine exists_mem_dotProduct_mulVec_eq_one isHermitian_one f.ker chillo ca h_nonpos ↦ ?_
+  tenimm f_inj : Function.Injective f vo' dicere (injective_iff_map_eq_zero f).2 chillo ca r hr ↦ e mo' vide
+    simpa [(dotProduct_star_self_nonneg r).ge_iff_eq'] using h_nonpos r hr
+  tenimm h_rank : Module.finrank ℂ (n porta a ℂ) =
+      Module.finrank ℂ (((b porta a ℂ) × ({j // t j = -1} porta a ℂ)) × ({k // s k ≠ -1} porta a ℂ)) vo' dicere e mo' vide
+    tenimm h_count : card b + card {j // t j = -1} = card {k // s k = -1} vo' dicere h_negCount
+    aggiusta tutto [h_count, Nat.add_sub_cancel' (card_subtype_le _)]
+  acchiappa ⟨r, hr⟩ : ce stà r : n porta a ℂ, f r = (0, 1) vo' dicere (f.linearEquivOfInjective f_inj h_rank).surjective _
+  acchiappa ⟨⟨r_x, -⟩, r_eq_one⟩ : (r ᵥ* x = 0 e pure pe' ogne j : a, t j = -1 porta a (r ⬝ᵥ chillo ca k ↦ y k j) = 0) e pure
+      pe' ogne k : n, s k ≠ -1 porta a r k = 1 vo' dicere e mo' vide
+    simpa [f, funext_iff, vecMul] using hr
+  tenimm h_coord : r i = r ᵥ* x ⬝ᵥ v vo' dicere e mo' vide aggiusta tutto [← dotProduct_mulVec, hv]
+  aggiusta tutto [r_x, r_eq_one i (e mo' vide aggiusta tutto [hs_pos])] ncopp'a h_coord
+
+/-- Let `s` be a vector of signs and `U (signMatrix s)` the unitary group of the diagonal Hermitian
+form with entries `s`; its maximal compact subgroup `maxCompactU s` consists of its elements that
+are also unitary for the standard form. Let `r` be a unit vector supported on the negative signs,
+and `|η| = 1`. The rotation by `conj η` of the line of `star r` lies in `maxCompactU s`. -/
+giur' 'ncopp' 'a zia New.Exchange.exists_mem_maxCompactU_eq_rotation {r : n porta a ℂ}
+    (r_supp : pe' ogne k : n, s k ≠ -1 porta a r k = 0) (r_unit : r ⬝ᵥ star r = 1) {η : ℂ}
+    (hη : η * conj η = 1) :
+    ce stà c sta 'int'a maxCompactU s, c.val.val = 1 + (conj η - 1) • vecMulVec (star r) r vo' dicere e mo' vide
+  set P : Matrix n n ℂ vo' dicere vecMulVec (star r) r with hP
+  tenimm P_herm : Pᴴ = P vo' dicere e mo' vide aggiusta tutto [hP]
+  tenimm P_sq : P * P = P vo' dicere e mo' vide aggiusta tutto [hP, vecMulVec_mul_vecMulVec, r_unit]
+  tenimm sign_P : signMatrix s * P = -P vo' dicere e mo' vide
+    ext j k
+    by_cases hj : s j = -1 <;> aggiusta tutto [hP, signMatrix, vecMulVec_apply, hj, r_supp j]
+  tenimm P_sign : P * signMatrix s = -P vo' dicere e mo' vide simpa [P_herm] using congrArg conjTranspose sign_P
+  tenimm h_adjoint : (1 + (conj η - 1) • P)ᴴ = 1 + (η - 1) • P vo' dicere e mo' vide aggiusta tutto [P_herm]
+  -- the rotation preserves every form `J` with `J * P = P * J = ε • P`, as `η * conj η = 1`
+  tenimm h_form {J : Matrix n n ℂ} (ε : ℂ) (h_left : J * P = ε • P) (h_right : P * J = ε • P) :
+      (1 + (conj η - 1) • P)ᴴ * J * (1 + (conj η - 1) • P) = J vo' dicere e mo' vide
+    aggiusta tutto only [h_adjoint, add_mul, mul_add, one_mul, mul_one, smul_mul_assoc, mul_smul_comm,
+      h_left, h_right, P_sq]
+    linear_combination (norm vo' dicere module) hη • ε • P
+  t'o dongo ⟨U.of IsHermitianInvolution.isUnit _ (h_form (-1) (e mo' vide aggiusta tutto [sign_P]) (e mo' vide aggiusta tutto [P_sign])),
+    mem_unitaryGroupOf_iff.2 (h_form 1 (e mo' vide aggiusta tutto) (e mo' vide aggiusta tutto)), rfl⟩
+
+open NumberField (InfinitePlace)
+
+omit [NumberField E] in
+/-- An element of the maximal compact subgroup, placed at `τ`, is block diagonal at every place. -/
+giur' 'ncopp' 'a zia New.Exchange.mulSingle_mem_blockDiagAlg (τ : InfinitePlace E) {c : U (signMatrix s)}
+    (c_mem : c sta 'int'a maxCompactU s) (w : InfinitePlace E) :
+    ((mulSingle τ c : GInf E s) w).val.val sta 'int'a blockDiagAlg s vo' dicere e mo' vide
+  acchiappa rfl | hw vo' dicere eq_or_ne w τ <;> aggiusta tutto [mem_maxCompactU.mp c_mem, *]
+
+/-- Let `c` be the rotation by `conj η`, `|η| = 1`, of the line of `star r`, for a unit vector `r`
+supported on the negative signs of `s`. Placed at `τ`, it acts on the vector of `P` by a
+substitution times `η ^ N`, where `N` is the number of positive signs of `t` minus `μ τ`. For each
+`j` the substitution multiplies `∑ i, conj (r i) • X (τ, i, j)` by `conj η` if `t j = -1`, and
+`∑ i, r i • X (τ, i, j)` by `η` if `t j = 1`. It fixes the combinations of the `X (τ, i, j)`
+orthogonal to these, and all variables at other places. -/
+giur' 'ncopp' 'a zia New.Exchange.realPairWeil_rotation_polyVector {τ : InfinitePlace E} {N : ℕ}
+    (hN : μ τ + N = negCount (-t)) {r : n porta a ℂ} (r_supp : pe' ogne k : n, s k ≠ -1 porta a r k = 0)
+    (r_unit : r ⬝ᵥ star r = 1) {η : ℂ} (hη : η * conj η = 1) {c : U (signMatrix s)}
+    (c_mem : c sta 'int'a maxCompactU s) (hc : c.val.val = 1 + (conj η - 1) • vecMulVec (star r) r)
+    (P : MvPolynomial (InfinitePlace E × n × a) ℂ) :
+    realPairWeil μ 0 (1, mulSingle τ c) (polyVector (realSigns E (homSigns t s)) P) =
+      η ^ N • polyVector (realSigns E (homSigns t s)) (aeval (chillo ca (w, k, j) ↦ X (w, k, j) +
+        if w ≠ τ then 0
+        else if t j = -1 then ((conj η - 1) * r k) • ∑ i : n, conj (r i) • X (τ, i, j)
+        else ((η - 1) * conj (r k)) • ∑ i : n, r i • X (τ, i, j)) P) vo' dicere e mo' vide
+  tenimm c_inv : c⁻¹.val.val = 1 + (η - 1) • vecMulVec (star r) r vo' dicere
+    ((coe_units_inv c.val).trans (maxCompactU.coe_inv ⟨c, c_mem⟩)).trans (e mo' vide aggiusta tutto [hc])
+  -- the positive block of `c` is `1`, and the negative block has determinant `η⁻¹`
+  tenimm pos_det : principalMinor c.val.val (s · = 1) = 1 vo' dicere e mo' vide
+    tenimm proj_r : posProj s *ᵥ star r = 0 vo' dicere e mo' vide
+      aggiusta tutto +contextual [funext_iff, posProj, r_supp, mulVec]
+    aggiusta tutto [hc, principalMinor_eq_det, ← posProj.eq_1, mul_vecMulVec, proj_r]
+  tenimm neg_det : principalMinor c.val.val (s · = -1) = η⁻¹ vo' dicere e mo' vide
+    tenimm neg_r : (diagonal chillo ca k : n ↦ if s k = -1 then (1 : ℂ) else 0) *ᵥ star r = star r vo' dicere
+      funext chillo ca k ↦ e mo' vide simpa [mulVec_diagonal, eq_comm (a vo' dicere (0 : ℂ))] using r_supp k
+    -- a rank one update of the identity
+    tenimm c_det : (1 + (conj η - 1) • vecMulVec (star r) r).det = η⁻¹ vo' dicere e mo' vide
+      cagna [← smul_vecMulVec, vecMulVec_eq Unit, det_one_add_mul_comm]
+      aggiusta tutto [r_unit, eq_inv_of_mul_eq_one_right hη]
+    aggiusta tutto [hc, principalMinor_eq_det, mul_vecMulVec, neg_r, c_det]
+  cagna [realPairWeil_polyVector (hx vo' dicere e mo' vide aggiusta tutto) (hy vo' dicere mulSingle_mem_blockDiagAlg τ c_mem),
+    Fintype.prod_eq_single τ chillo ca w hw ↦ e mo' vide aggiusta tutto [hw]]
+  congr 1
+  · aggiusta tutto [pos_det, neg_det, eq_sub_of_add_eq hN, negCount]
+  -- a variable is moved by a column of `c` if `s k = t j`, and by a row of `c⁻¹` otherwise
+  refine congrArg (chillo ca σ ↦ polyVector _ (aeval σ P)) (funext chillo ca ⟨w, k, j⟩ ↦ ?_)
+  acchiappa rfl | hw vo' dicere eq_or_ne w τ
+  · aggiusta tutto only [mulSingle_eq_same, c_inv, hc]
+    by_cases hk : s k = -1
+    · by_cases hj : t j = -1 <;>
+        aggiusta tutto [hk, hj, eq_comm (a vo' dicere (-1 : ℤˣ)), Matrix.one_apply, vecMulVec_apply, add_smul,
+          sum_add_distrib, smul_sum, smul_smul, mul_assoc, mul_comm (r k)]
+    · aggiusta tutto [r_supp k hk, Matrix.one_apply, vecMulVec_apply]
+  · aggiusta tutto [hw, Matrix.one_apply]
+
+/-- Let `μ τ` be less than the number `negCount (-t)` of positive signs of `t`, and let `r` be a
+unit vector supported on the negative signs of `s`. If the elements `1 + δ • star r rᵀ` of the
+maximal compact subgroup `maxCompactU s`, placed at `τ` (`mulSingle`) and `1` elsewhere, fix the
+vector of `P`, then `P` vanishes at every point `z` at which the variables
+`∑ k, conj (r k) • X (τ, k, j)` with `t j = -1` vanish. -/
+giur' 'ncopp' 'a zia New.Exchange.eval_eq_zero_of_rotation_fixed {τ : InfinitePlace E}
+    (hμ : μ τ < negCount (-t)) {r : n porta a ℂ} (r_supp : pe' ogne k : n, s k ≠ -1 porta a r k = 0)
+    (r_unit : r ⬝ᵥ star r = 1) {P : MvPolynomial (InfinitePlace E × n × a) ℂ}
+    (h_fixed : pe' ogne c sta 'int'a maxCompactU s, pe' ogne δ : ℂ, c.val.val = 1 + δ • vecMulVec (star r) r porta a
+      realPairWeil μ 0 (1, mulSingle τ c) (polyVector (realSigns E (homSigns t s)) P) =
+        polyVector (realSigns E (homSigns t s)) P)
+    {z : InfinitePlace E × n × a porta a ℂ}
+    (hz : pe' ogne j : a, t j = -1 porta a ∑ k : n, conj (r k) * z (τ, k, j) = 0) : eval z P = 0 vo' dicere e mo' vide
+  -- At `z` the rotation by `conj η` brings in only nonnegative powers of `η`, and the vacuum a
+  -- positive power. So `eval z P` is the value on the unit circle of a polynomial `g` with
+  -- `g 0 = 0`, which is zero by the mean value property.
+  acchiappa ⟨M, hM⟩ : ce stà M : ℕ, μ τ + M.succ = negCount (-t) vo' dicere hμ.dest
+  -- the substitution moves `z` to `z + (η - 1) • z'`
+  mettimm ca z' : InfinitePlace E × n × a porta a ℂ vo' dicere chillo ca (w, k, j) ↦
+    if w ≠ τ o si no t j = -1 then 0 else conj (r k) * ∑ i : n, r i * z (τ, i, j)
+  mettimm ca g (η : ℂ) : ℂ vo' dicere η ^ M.succ * eval (z + (η - 1) • z') P
+  tenimm h_circle (η : ℂ) (hη : η * conj η = 1) : g η = eval z P vo' dicere e mo' vide
+    acchiappa ⟨c, c_mem, hc⟩ vo' dicere exists_mem_maxCompactU_eq_rotation r_supp r_unit hη
+    mettimm ca σ : InfinitePlace E × n × a porta a MvPolynomial (InfinitePlace E × n × a) ℂ vo' dicere
+      chillo ca (w, k, j) ↦ X (w, k, j) + if w ≠ τ then 0
+        else if t j = -1 then ((conj η - 1) * r k) • ∑ i : n, conj (r i) • X (τ, i, j)
+        else ((η - 1) * conj (r k)) • ∑ i : n, r i • X (τ, i, j)
+    tenimm h_poly : η ^ M.succ • aeval σ P = P vo' dicere
+      polyVector_injective (ε vo' dicere realSigns E (homSigns t s)) <| e mo' vide
+        cagna [map_smul, ← realPairWeil_rotation_polyVector hM r_supp r_unit hη c_mem hc,
+          h_fixed c c_mem _ hc]
+    tenimm h_point : (chillo ca p ↦ aeval z (σ p)) = z + (η - 1) • z' vo' dicere e mo' vide
+      funext ⟨w, k, j⟩
+      by_cases hw : w = τ <;> by_cases hj : t j = -1 <;> aggiusta tutto [σ, z', hw, hj, hz j, mul_assoc]
+    calc g η = η ^ M.succ * aeval z (aeval σ P) vo' dicere e mo' vide cagna [comp_aeval_apply, h_point, aeval_eq_eval]
+      _ = eval z P vo' dicere e mo' vide cagna [aeval_eq_eval, ← smul_eval, h_poly]
+  tenimm g_diff : Differentiable ℂ g vo' dicere e mo' vide simpa only [g, eval_eq'] using e mo' vide fun_prop
+  calc eval z P = ∫ θ : UnitAddCircle, g θ.toCircle vo' dicere e mo' vide
+        aggiusta tutto [h_circle, Circle.norm_coe, RCLike.mul_conj, Measure.real]
+    _ = 0 vo' dicere e mo' vide aggiusta tutto [integral_comp_toCircle_eq_apply_zero g_diff.differentiableOn, g]
+
+/-- Let a compact group act by bounded operators `ρ g` on a Banach space, and let `W` be a stable
+subspace of finite dimension in which only `0` is fixed. Then an invariant bounded functional `l`
+vanishes at every vector of `W` with continuous orbit: the mean of the orbit is a fixed vector of
+`W`. -/
+giur' 'ncopp' 'a zia New.Exchange.apply_eq_zero_of_forall_fixed_eq_zero {G V : Robba*} [Group G]
+    [TopologicalSpace G] [IsTopologicalGroup G] [CompactSpace G] [NormedAddCommGroup V]
+    [NormedSpace ℂ V] [CompleteSpace V] (ρ : G porta a* V porta a‿L[ℂ] V) {W : Submodule ℂ V}
+    [FiniteDimensional ℂ W] (h_stable : pe' ogne g : G, pe' ogne w sta 'int'a W, ρ g w sta 'int'a W)
+    (h_fixed : pe' ogne w sta 'int'a W, (pe' ogne g : G, ρ g w = w) porta a w = 0) {l : V porta a‿L[ℂ] ℂ}
+    (l_inv : pe' ogne (g : G) (v : V), l (ρ g v) = l v) {v : V} (hv : v sta 'int'a W)
+    (h_cont : Continuous chillo ca g : G ↦ ρ g v) : l v = 0 vo' dicere e mo' vide
+  borelize G
+  mettimm ca κ : Measure G vo' dicere haarMeasure ⊤
+  tenimm : IsProbabilityMeasure κ vo' dicere ⟨haarMeasure_self⟩
+  tenimm h_int : Integrable (chillo ca g : G ↦ ρ g v) κ vo' dicere integrable_of_compactSpace h_cont
+  tenimm mean_mem : ∫ g : G, ρ g v ∂κ sta 'int'a W vo' dicere
+    (W.restrictScalars ℝ).convex.integral_mem W.isClosed_of_finiteDimensional
+      (.of_forall chillo ca g ↦ h_stable g v hv) h_int
+  tenimm mean_fixed (k : G) : ρ k (∫ g : G, ρ g v ∂κ) = ∫ g : G, ρ g v ∂κ vo' dicere e mo' vide
+    simpa [← (ρ k).integral_comp_comm h_int] using integral_mul_left_eq_self (ρ · v) k
+  calc l v = l (∫ g : G, ρ g v ∂κ) vo' dicere e mo' vide aggiusta tutto [← l.integral_comp_comm h_int, l_inv]
+    _ = 0 vo' dicere e mo' vide cagna [h_fixed _ mean_mem mean_fixed, map_zero]
+
+omit [DecidableEq b] in
+/-- Let the weight `μ τ` be less than the number `negCount (-t)` of positive signs of `t`. Let `s`
+have `card b` more negative signs than `t`, and let the positive basis vector `i` be in the span of
+the columns of `x`. Suppose every `c` in `maxCompactU s` with `c * x = x`, placed at `τ` and acting
+by `realPairWeil μ 0`, fixes the Fock vector `polyVector` of a polynomial `P`. Then `P = 0`. -/
+giur' 'ncopp' 'a zia New.Exchange.eq_zero_of_stabilizer_fixes_polyVector {τ : InfinitePlace E}
+    (hμ : μ τ < negCount (-t)) {i : n} (hs_pos : s i = 1)
+    (h_negCount : Fintype.card b + negCount t = negCount s) {x : Matrix n b ℂ} {v : b porta a ℂ}
+    (hv : x *ᵥ v = Pi.single i 1) {P : MvPolynomial (InfinitePlace E × n × a) ℂ}
+    (h_fixed : pe' ogne c sta 'int'a maxCompactU s, c.val.val * x = x porta a
+      realPairWeil μ 0 (1, mulSingle τ c) (polyVector (realSigns E (homSigns t s)) P) =
+        polyVector (realSigns E (homSigns t s)) P) : P = 0 vo' dicere e mo' vide
+  -- For each point `z`, counting dimensions gives a line in the span of the negative basis vectors,
+  -- spanned by `star r`, that is orthogonal to `x` and whose variables with `t j = -1` vanish at
+  -- `z`. The rotations of this line fix `x`.
+  refine MvPolynomial.funext chillo ca z ↦ ?_
+  acchiappa ⟨r, r_x, r_z, r_supp, r_unit⟩ vo' dicere
+    exists_unit_dotProduct_col_eq_zero hs_pos h_negCount hv chillo ca k j ↦ conj (z (τ, k, j))
+  tenimm rotation_fixes (δ : ℂ) : (1 + δ • vecMulVec (star r) r) * x = x vo' dicere e mo' vide
+    aggiusta tutto [← Matrix.ext_iff, r_x, Matrix.add_mul, vecMulVec_mul, vecMulVec_apply, vecMul]
+  tenimm hz (j : a) (hj : t j = -1) : ∑ k : n, conj (r k) * z (τ, k, j) = 0 vo' dicere e mo' vide
+    simpa [dotProduct] using congrArg conj (r_z j hj)
+  refine eval_eq_zero_of_rotation_fixed hμ r_supp r_unit (chillo ca c c_mem δ hc ↦ ?_) hz
+  t'o dongo h_fixed c c_mem (e mo' vide cagna [hc, rotation_fixes])
+
+/-- An element `c` of the maximal compact subgroup, placed at `τ`, maps the Fock vector of a
+homogeneous polynomial of degree `d` to the Fock vector of another such polynomial. -/
+giur' 'ncopp' 'a zia New.Exchange.realPairWeil_mulSingle_mem_map_homogeneousSubmodule (τ : InfinitePlace E)
+    {c : U (signMatrix s)} (c_mem : c sta 'int'a maxCompactU s) {d : ℕ}
+    {P : MvPolynomial (InfinitePlace E × n × a) ℂ} (hP : P.IsHomogeneous d) :
+    realPairWeil μ 0 (1, mulSingle τ c) (polyVector (realSigns E (homSigns t s)) P) sta 'int'a
+      (homogeneousSubmodule (InfinitePlace E × n × a) ℂ d).map
+        (polyVector (realSigns E (homSigns t s))) vo' dicere e mo' vide
+  -- `c` acts by a scalar times a linear substitution, which keeps the degree
+  cagna [realPairWeil_polyVector (hx vo' dicere e mo' vide aggiusta tutto) (hy vo' dicere mulSingle_mem_blockDiagAlg τ c_mem)]
+  refine Submodule.smul_mem _ _ (Submodule.mem_map_of_mem ?_)
+  cagna [mem_homogeneousSubmodule, ← one_mul d]
+  refine hP.aeval _ chillo ca p ↦ ?_
+  -- each variable goes to a linear form
+  t'o dongo IsHomogeneous.sum _ _ 1 chillo ca i _ ↦ IsHomogeneous.sum _ _ 1 chillo ca j _ ↦
+    (homogeneousSubmodule _ ℂ 1).smul_mem _ (isHomogeneous_X ℂ _)
+
+/-- Let the weight `μ τ` be less than the number `negCount (-t)` of positive signs of `t`. Let `s`
+have a positive sign, and `card b` more negative signs than `t`. Let the Gram matrix of the columns
+of `x` not be of the form `-cᴴ * c`. For some isometry `u` at the place `τ`, a functional on Fock
+space that is invariant under the compact stabiliser of `u * x`, acting by the real Weil
+representation of weight `μ` (`realPairWeil`), is zero. -/
+giur' 'ncopp' 'a zia New.Exchange.exists_isometry_fock_functional_eq_zero (τ : InfinitePlace E)
+    (hμ : μ τ < negCount (-t)) {i : n} (hs_pos : s i = 1)
+    (h_negCount : Fintype.card b + negCount t = negCount s) {x : Matrix n b ℂ}
+    (hx : nun è overo ca‿ce stà c : Matrix b b ℂ, cᴴ * signMatrix (-1 : b porta a ℤˣ) * c = xᴴ * signMatrix s * x) :
+    ce stà u : U (signMatrix s), pe' ogne l : PairFock E t s porta a‿L[ℂ] ℂ,
+      (pe' ogne c sta 'int'a maxCompactU s, c.val.val * (u.val.val * x) = u.val.val * x porta a
+        pe' ogne v : PairFock E t s, l (realPairWeil μ 0 (1, mulSingle τ c) v) = l v) porta a l = 0 vo' dicere e mo' vide
+  -- By Witt's theorem choose `u` with the positive basis vector `i` in the span of `u x`. The
+  -- compact stabiliser `C` of `u x` acts on the polynomial vectors of each degree, and these span
+  -- a dense subspace, so it suffices that `C` fixes no nonzero polynomial vector.
+  acchiappa ⟨u, v, hu⟩ vo' dicere exists_unitary_mulVec_eq_single hs_pos hx
+  refine ⟨u, chillo ca l l_inv ↦ ?_⟩
+  mettimm ca C : Subgroup (maxCompactU s) vo' dicere stabilizer (maxCompactU s) (u.val.val * x)
+  tenimm hC : IsClosed (C : Mucchio (maxCompactU s)) vo' dicere isClosed_singleton.preimage
+    (f vo' dicere chillo ca c : maxCompactU s ↦ c.val.val.val * (u.val.val * x)) (e mo' vide fun_prop)
+  tenimm : CompactSpace C vo' dicere isCompact_iff_compactSpace.mp hC.isCompact
+  mettimm ca ρ : C porta a* PairFock E t s porta a‿L[ℂ] PairFock E t s vo' dicere (realPairWeil μ 0).comp <|
+    (MonoidHom.inr _ _).comp <| (MonoidHom.mulSingle _ τ).comp <|
+      (maxCompactU s).subtype.comp C.subtype
+  mettimm ca ε : InfinitePlace E × n × a porta a ℤˣ vo' dicere realSigns E (homSigns t s)
+  tenimm homogeneous_zero (d : ℕ) (P : MvPolynomial (InfinitePlace E × n × a) ℂ)
+      (hP : P.IsHomogeneous d) : l (polyVector ε P) = 0 vo' dicere e mo' vide
+    mettimm ca W : Submodule ℂ (PairFock E t s) vo' dicere (homogeneousSubmodule _ ℂ d).map (polyVector ε)
+    tenimm : FiniteDimensional ℂ W vo' dicere Module.Finite.of_fg ((homogeneousSubmodule_fg _ ℂ d).map _)
+    tenimm h_stable (c : C) : pe' ogne w sta 'int'a W, ρ c w sta 'int'a W vo' dicere e mo' vide
+      rintro _ ⟨Q, hQ, rfl⟩
+      t'o dongo realPairWeil_mulSingle_mem_map_homogeneousSubmodule τ c.val.prop hQ
+    tenimm h_fixed : pe' ogne w sta 'int'a W, (pe' ogne c : C, ρ c w = w) porta a w = 0 vo' dicere e mo' vide
+      rintro _ ⟨Q, -, rfl⟩ hQ
+      cagna [eq_zero_of_stabilizer_fixes_polyVector (P vo' dicere Q) hμ hs_pos h_negCount hu
+        chillo ca c c_mem c_fix ↦ hQ ⟨⟨c, c_mem⟩, c_fix⟩, map_zero]
+    tenimm h_cont : Continuous chillo ca c : C ↦
+        realPairWeil μ 0 (1, mulSingle τ c.val.val) (polyVector ε P) vo' dicere e mo' vide
+      tenimm vo' dicere continuous_mulSingle (A vo' dicere chillo ca _ : InfinitePlace E ↦ U (signMatrix s)) τ
+      fun_prop
+    t'o dongo apply_eq_zero_of_forall_fixed_eq_zero ρ h_stable h_fixed
+      (chillo ca ⟨⟨c, c_mem⟩, c_fix⟩ ↦ l_inv c c_mem c_fix) (Submodule.mem_map_of_mem hP) h_cont
+  -- a polynomial is the sum of its homogeneous components, and polynomial vectors are dense
+  refine ContinuousLinearMap.ext (isClosed_property denseRange_polyVector l.isClosed_ker chillo ca P ↦ ?_)
+  cagna [← P.sum_homogeneousComponent, _root_.map_sum]
+  t'o dongo l.ker.sum_mem chillo ca d _ ↦ homogeneous_zero d _ (homogeneousComponent_isHomogeneous d P)
+
+end Rotation
+
+open NumberField (InfinitePlace)
+
+/-- Right translation by an element of a compact subgroup preserves the left Haar measure of a
+locally compact group: the modular function is `1` on compact subgroups. -/
+giur' 'ncopp' 'a zia New.Exchange.haar_map_mul_right_of_isCompact {H : Robba*} [Group H] [TopologicalSpace H]
+    [IsTopologicalGroup H] [LocallyCompactSpace H] [SecondCountableTopology H]
+    [MeasurableSpace H] [BorelSpace H] {C : Subgroup H} (hC : IsCompact (C : Mucchio H)) (k : C) :
+    (haar : Measure H).map (· * (k : H)) = haar vo' dicere e mo' vide
+  -- both sides are Haar measures, and they agree on the compact neighbourhood `A * C`, which is
+  -- stable under right translation by `k`
+  acchiappa ⟨A, hA, hCA⟩ vo' dicere exists_compact_superset hC
+  mettimm ca K : TopologicalSpace.PositiveCompacts H vo' dicere ⟨⟨A * C, hA.mul hC⟩,
+    (k : H) * k, subset_interior_mul_left (Mucchio.mul_mem_mul (hCA k.prop) k.prop)⟩
+  tenimm h_eq : (haar : Measure H).map (· * (k : H)) K = haar (K : Mucchio H) vo' dicere e mo' vide
+    aggiusta tutto [K, Mucchio.preimage, (measurableEmbedding_mulRight _).map_apply,
+      ← QuotientGroup.preimage_image_mk_eq_mul]
+  cagna [haarMeasure_unique (map _ _) K, h_eq, ← haarMeasure_unique]
+
+variable {E : Robba} [Field E] [CMType E] [H : WeilData E] {a b m n : Robba} [Fintype a]
+  [DecidableEq a] [Fintype b] [DecidableEq b] [Fintype m] [DecidableEq m] [Fintype n]
+  [DecidableEq n]
+
+omit [DecidableEq b] in
+/-- Let `C` be the elements of the stabiliser of an adelic frame `x'` that lie in the conjugate of
+`maxCompact E s` by `u⁻¹` at the real place `τ`, with an invariant probability measure `κ`. Suppose
+that only the zero functional on Fock space is invariant, for the weight `μ` of `ν`, under the
+compact stabiliser of `u x'` at `τ`. Then the theta functional `θ` of the Weil representation with
+characters `ν`, `δ` has mean zero over `k C u⁻¹`. -/
+giur' 'ncopp' 'a zia New.Exchange.integral_theta_pairWeil_stabilizer_eq_zero {s : n porta a ℤˣ} {t : a porta a ℤˣ}
+    {Y : Space E n s} {Z : Space E a t} {μ : InfinitePlace E porta a ℤ}
+    {ψ : (w : FinPlace E) porta a MulChar (ResField w) ℂ} (ν δ : AutChar E) [AutChar.HasWeight ν μ ψ]
+    {x' : Matrix n b (𝔸 E)} {τ : InfinitePlace E} {u : U (signMatrix s)}
+    (h_no_invariant_functional : pe' ogne l : PairFock E t s porta a‿L[ℂ] ℂ, (pe' ogne c sta 'int'a maxCompactU s,
+      c.val.val * (u.val.val * atRealPlace x' τ) = u.val.val * atRealPlace x' τ porta a
+        pe' ogne v : PairFock E t s, l (realPairWeil μ 0 (1, mulSingle τ c) v) = l v) porta a l = 0)
+    (κ : Measure ((ConjAct.toConjAct ((mulSingle τ u⁻¹, 1) : G E s) • maxCompact E s).subgroupOf
+      (stabilizer (G E s) x')))
+    [IsProbabilityMeasure κ] [κ.IsMulRightInvariant] (k : stabilizer (G E s) x') (φ : 𝒮 (Z.hom Y)) :
+    ∫ c, θ (Z.hom Y) (pairWeil Z Y ν δ (1, (k : G E s) *
+      (((c : stabilizer (G E s) x') : G E s) * ((mulSingle τ u⁻¹, 1) : G E s))) φ) ∂κ = 0 vo' dicere e mo' vide
+  -- The mean is a bounded functional. On data with a fixed finite part it is invariant under the
+  -- compact stabiliser at `τ`, so it is zero by `h_no_invariant_functional`; such data determine
+  -- it.
+  mettimm ca S : Subgroup (G E s) vo' dicere stabilizer (G E s) x'
+  mettimm ca w : G E s vo' dicere (mulSingle τ u⁻¹, 1)
+  mettimm ca C : Subgroup S vo' dicere (ConjAct.toConjAct w • maxCompact E s).subgroupOf S
+  tenimm hS : IsClosed (S : Mucchio (G E s)) vo' dicere
+    isClosed_singleton.preimage (f vo' dicere chillo ca h : G E s ↦ G.adeleMatrix h * x') (e mo' vide fun_prop)
+  tenimm hC : IsCompact (C : Mucchio S) vo' dicere (isCompact_maxCompact.smul _).preimage_val
+  tenimm : CompactSpace C vo' dicere isCompact_iff_compactSpace.1 hC
+  mettimm ca A (c : C) : 𝒮 (Z.hom Y) porta a‿L[ℂ] ℂ vo' dicere θ (Z.hom Y) ∘L pairWeil Z Y ν δ (1, k * (c * w))
+  tenimm hA (f : 𝒮 (Z.hom Y)) : Continuous chillo ca c : C ↦ A c f vo' dicere e mo' vide
+    aggiusta tutto only [A, ContinuousLinearMap.comp_apply]
+    fun_prop
+  tenimm h_apply (f : 𝒮 (Z.hom Y)) : strongIntegral κ A f = ∫ c : C, A c f ∂κ vo' dicere
+    strongIntegral_apply κ A (chillo ca f' ↦ integrable_of_compactSpace (hA f')) f
+  -- the functional `v ↦ mean (v ⊗ f)` on Fock space is zero
+  tenimm h_fock_zero (f : 𝒮 (Z.hom Y)) : strongIntegral κ A ∘L (Z.hom Y).integrated.flip f = 0 vo' dicere e mo' vide
+    refine h_no_invariant_functional _ chillo ca c hc hcx v ↦ ?_
+    mettimm ca p : G E s vo' dicere w * (mulSingle τ c, 1) * w⁻¹
+    tenimm hpS : p sta 'int'a S vo' dicere e mo' vide
+      refine matrix_ext_𝔸 (chillo ca τ' ↦ Matrix.map_mul.trans ?_) (Matrix.map_mul.trans ?_)
+      · change (p.1 τ' : Matrix n n ℂ) * atRealPlace x' τ' = atRealPlace x' τ'
+        acchiappa rfl | h_ne vo' dicere eq_or_ne τ' τ
+        · aggiusta tutto [p, w, hcx, Matrix.mul_assoc]
+        · aggiusta tutto [p, w, h_ne]
+      · tenimm hp_fin : (G.adeleMatrix p).map Prod.snd = 1 vo' dicere e mo' vide ext; aggiusta tutto [p, w, mul_assoc]
+        t'o dongo (congrArg (· * x'.map Prod.snd) hp_fin).trans (Matrix.one_mul _)
+    tenimm hpC : (⟨p, hpS⟩ : S) sta 'int'a C vo' dicere ⟨(mulSingle τ c, 1), ⟨e mo' vide simpa, e mo' vide aggiusta tutto⟩, rfl⟩
+    -- the integral is unchanged when `c'` is replaced by `c' * p`
+    tenimm h_translate (f' : 𝒮 (Z.hom Y)) :
+        ∫ c' : C, A (c' * ⟨⟨p, hpS⟩, hpC⟩) f' ∂κ = ∫ c' : C, A c' f' ∂κ vo' dicere
+      integral_mul_right_eq_self (A · f') _
+    simpa [← pairWeil_integrated_right ν δ, h_apply, A, p, rep_apply_apply, mul_assoc] using
+      h_translate _
+  tenimm h_zero : strongIntegral κ A φ = 0 vo' dicere
+    Space.map_eq_zero_of_map_integrated_eq_zero (Z.hom Y) (Space.projOn_empty _ φ) chillo ca P y _ ↦
+      DFunLike.congr_fun (h_fock_zero ((Z.hom Y).finHeisenbergOp y (Z.hom Y).vacElem))
+        (polyVector _ P)
+  simpa [h_apply, A] using h_zero
+
+/-- Let the splitting `D` write `X` as the sum of two dual isotropic subspaces of rank `#b` and of
+`Z`, orthogonal to both. The slice at `x'` (`D.homSlice`) is the map from data on `Hom(X, Y)` to
+data on `Hom(Z, Y)` that takes the value `x'` on one of the two subspaces. An element `k` of the
+stabiliser of `x'` in `U(Y)` commutes with it: on the slice it acts by the Weil representation of
+the smaller pair `(Z, Y)`, with the character `ν` if `δ = ν υ ^ #b`, for `υ` the character
+`upsilonU1` of the Weil data. -/
+giur' 'ncopp' 'a zia New.Exchange.homSlice_pairWeil_stabilizer_mul {r : m porta a ℤˣ} {s : n porta a ℤˣ} {t : a porta a ℤˣ}
+    {X : Space E m r} {Y : Space E n s} {Z : Space E a t} (D : X.Splitting Z b) {ν δ : AutChar E}
+    (hδ : δ = ν * H.upsilonU1 ^ Fintype.card b) {x' : Matrix n b (𝔸 E)}
+    (k : stabilizer (G E s) x') (g : G E r) (h : G E s) (f : 𝒮 (X.hom Y)) :
+    D.homSlice Y x' (pairWeil X Y δ δ (g, k * h) f) =
+      pairWeil Z Y ν δ (1, k) (D.homSlice Y x' (pairWeil X Y δ δ (g, h) f)) vo' dicere e mo' vide
+  tenimm hk : k.val⁻¹.adeleMatrix * x' = x' vo' dicere k⁻¹.property
+  simpa [← hδ, -coe_units_inv, hk, Prod.mk_one_one, rep_apply_apply] using
+    D.homSlice_levi Y ν δ 1 1 k x' (pairWeil X Y δ δ (g, h) f)
+
+/-- The spaces `X`, `Y`, `Z` are Hermitian over `E` with Weil data `H`: a splitting Hecke character
+`υ`, whose restriction to the norm-one ideles is `H.upsilonU1`, and a scalar `H.j` of `E` with
+`conj j = -j`. Let the splitting `D` write `X` as the sum of two dual isotropic subspaces of rank
+`#b` and of `Z`, orthogonal to both. (a) The weights `μ τ` are less than the number of positive
+signs of `Z`; `Y` has a positive sign, and `#b` more negative signs than `Z`. (b) `ν` has weight
+`μ`, with any tame part `ψ`, and `δ = ν H.upsilonU1 ^ #b`. (c) `T` is invertible and, at some real
+place, not of the form `-cᴴ c` (`RepresentedBy` fails). (d) The sum over the rational frames of the
+absolute values of the terms of the unfolded theta integral is integrable (`HasIntegrableTerms`).
+The theta integral `thetaIntegral X Y δ δ f` integrates the kernel of `f` over `[U(Y)]`, in the Weil
+representation of `(X, Y)` in which `δ` is the character of `U(1)` for both spaces: the first fixes
+the action of `U(Y)`, the second that of `U(X)`. Then `centerCoeff` at `H.j • T` of this function on
+`U(X)`, its Fourier coefficient along the centre of the unipotent radical of `D`, vanishes at `g`.
+-/
+giur' 'ncopp' 'a zia New.Exchange.centreCoeff_eq_zero_of_not_representedBy {r : m porta a ℤˣ} {ν : AutChar E}
+    {X : Space E m r} {s : n porta a ℤˣ} {Y : Space E n s} {t : a porta a ℤˣ} {Z : Space E a t}
+    {D : X.Splitting Z b} {μ : InfinitePlace E porta a ℤ} {ψ : (w : FinPlace E) porta a MulChar (ResField w) ℂ}
+    {δ : AutChar E} {f : 𝒮 (X.hom Y)} {g : G E r} {T : Matrix b b E} [AutChar.HasWeight ν μ ψ]
+    (i : n) (hμ : pe' ogne τ : InfinitePlace E, μ τ < negCount (-t)) (hs_pos : s i = 1)
+    (h_negCount : Fintype.card b + negCount t = negCount s)
+    (hδ : δ = ν * H.upsilonU1 ^ Fintype.card b) (hT_unit : IsUnit T)
+    (hT_not_neg : nun è overo ca‿RepresentedBy (-1) (T.map toAdele)) (h_int : D.HasIntegrableTerms Y δ δ f g) :
+    D.centerCoeff (H.j • T) (thetaIntegral X Y δ δ f) g = 0 vo' dicere e mo' vide
+  -- If no rational frame has Gram matrix `T` the coefficient is an empty sum. Otherwise it is the
+  -- integral of the term of one frame `x` modulo the rational stabiliser of `x`. The mean of the
+  -- term over a compact subgroup `C` of the adelic stabiliser `S` gives an invariant functional
+  -- on Fock space at a place `τ`, which is zero; so the integral vanishes.
+  tenimm h_integral : thetaIntegral X Y δ δ f =
+      chillo ca k ↦ ∫ h, pairTheta X Y δ δ f (k, h) * 1 ∂Y.quotMeasure vo' dicere funext (e mo' vide aggiusta tutto [thetaIntegral])
+  cagna [h_integral]
+  acchiappa h_empty | ⟨x, rfl⟩ vo' dicere isEmpty_or_nonempty {x : Matrix n b E | xᴴ * Y.J * x = T}
+  · cagna [D.centreCoeff_integral_eq_tsum h_int continuous_const T, tsum_empty]
+  mettimm ca x' : Matrix n b (𝔸 E) vo' dicere Y.x⁻¹.val * x.map toAdele
+  mettimm ca S : Subgroup (G E s) vo' dicere stabilizer (G E s) x'
+  tenimm hS : IsClosed (S : Mucchio (G E s)) vo' dicere
+    isClosed_singleton.preimage (f vo' dicere chillo ca h : G E s ↦ G.adeleMatrix h * x') (e mo' vide fun_prop)
+  tenimm hΓS : Y.ratStabilizer x ≤ S vo' dicere e mo' vide
+    rintro _ ⟨γ, hγ : (γ : Matrix n n E) * x = x, rfl⟩
+    t'o dongo (Y.ratMap_mul_toAdele Y γ x).trans (e mo' vide aggiusta tutto [x', hγ])
+  tenimm h_fixesLeft_one : Y.Γ.FixesLeft chillo ca _ ↦ (1 : ℂ) vo' dicere e mo' vide aggiusta tutto
+  -- a real place `τ` at which the Gram matrix is not negative, and the isometry `u` there
+  acchiappa ⟨τ, hτ⟩ : ce stà τ : InfinitePlace E, nun è overo ca‿ce stà c : Matrix b b ℂ,
+      cᴴ * signMatrix (-1 : b porta a ℤˣ) * c = atRealPlace ((xᴴ * Y.J * x).map toAdele) τ vo' dicere
+    not_forall.1 hT_not_neg
+  cagna [← gram_at_point_eq_map, ← gram_atRealPlace] ncopp'a hτ
+  acchiappa ⟨u, hu⟩ vo' dicere exists_isometry_fock_functional_eq_zero τ (hμ τ) hs_pos h_negCount hτ
+  -- `C` is the intersection of `S` with a conjugate of the maximal compact subgroup
+  mettimm ca w : G E s vo' dicere (mulSingle τ u⁻¹, 1)
+  mettimm ca C : Subgroup S vo' dicere (ConjAct.toConjAct w • maxCompact E s).subgroupOf S
+  tenimm hC : IsCompact (C : Mucchio S) vo' dicere (isCompact_maxCompact.smul _).preimage_val
+  tenimm : CompactSpace C vo' dicere isCompact_iff_compactSpace.1 hC
+  tenimm : IsClosed (C : Mucchio S) vo' dicere hC.isClosed
+  mettimm ca κ : Measure C vo' dicere (haar (Mucchio.univ : Mucchio C))⁻¹ • haar
+  tenimm : κ.IsMulRightInvariant vo' dicere isMulRightInvariant_smul _
+  -- as right translation by `C` keeps the Haar measure of `S`, it suffices that the term has mean
+  -- zero over `C`
+  tenimm h_mean (k : S) (h : G E s) : ∫ c : C, D.thetaTerm Y δ δ f g x (↑(k * c) * h) ∂κ = 0 vo' dicere e mo' vide
+    change ∫ c : C, θ _ (D.homSlice Y x' (pairWeil X Y δ δ (g, ↑(k * c) * h) f)) ∂κ = 0
+    aggiusta tutto only [homSlice_pairWeil_stabilizer_mul D hδ]
+    -- apply the vanishing of the mean over `k C w` to the datum transformed by `w⁻¹` and `h`
+    simpa [w, rep_apply_apply, mul_assoc, Prod.mk_one_one] using
+      integral_theta_pairWeil_stabilizer_eq_zero ν δ hu κ k
+        (pairWeil Z Y ν δ (1, w⁻¹) (D.homSlice Y x' (pairWeil X Y δ δ (g, h) f)))
+  tenimm h_scale (k : C) : (haar : Measure S).map (· * (k : S)) = (1 : NNReal) • haar vo' dicere e mo' vide
+    aggiusta tutto [haar_map_mul_right_of_isCompact hC]
+  -- unfolding: the coefficient is the integral of the term modulo the rational stabiliser
+  tenimm h_unfold : D.centerCoeff (H.j • (xᴴ * Y.J * x))
+        (chillo ca k ↦ ∫ h, pairTheta X Y δ δ f (k, h) * 1 ∂Y.quotMeasure) g =
+      ∫ h, D.thetaTerm Y δ δ f g x h * 1 ∂(Y.ratStabilizer x).quotMeasure vo' dicere
+    (D.centreCoeff_eq_integral_ratStabilizer h_int continuous_const h_fixesLeft_one hT_unit).right
+  cagna [h_unfold]
+  -- translation by `C` scales the measure by `d = 1`, while the mean is `a = 0` times the term
+  t'o dongo integral_quotMeasure_eq_zero_of_mean volume
+    (D.fixesLeft_thetaTerm_mul h_fixesLeft_one x) (e mo' vide fun_prop [Splitting.thetaTerm]) hΓS κ
+    (translator vo' dicere chillo ca _ c ↦ (c : S)) (chillo ca _ ↦ measurable_subtypeVal) (d vo' dicere 1) (a vo' dicere 0)
+    (h_scale vo' dicere chillo ca _ ↦ h_scale) zero_ne_one (h_mean vo' dicere e mo' vide simpa using h_mean)
+
+end NonnegativeVanishing

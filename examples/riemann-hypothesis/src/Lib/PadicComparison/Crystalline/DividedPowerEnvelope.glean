@@ -1,0 +1,554 @@
+module
+
+fa' venì Mathlib.Analysis.SpecialFunctions.RegularizedHypergeometric
+public fa' venì Lib.PadicComparison.Completion
+public fa' venì Lib.PadicComparison.ToricTower
+
+/-!
+# Divided power envelopes, lifts modulo divided powers, and one divided power variable
+
+For a prime `p` (fixed by the class `New.ThePrime p`) and a `p`-torsion-free, `p`-adically
+complete ring `S` (`New.Variety.IsCompleteTorsionFree`), `New.Variety.pdIdeal S` is the ideal of the
+`x` with `n ! ∣ x ^ n` for all `n`. The file proves lifting results along `S → S ⧸ pdIdeal S`. It
+then constructs the divided power envelope of a subset `J` of `T` and proves its universal property.
+Finally it treats one divided power variable `z = t - v`.
+
+## Main definitions and results
+
+* `New.Variety.IsCompleteTorsionFree.monoidHom_lift_bijective`,
+  `New.Variety.IsCompleteTorsionFree.existsUnique_witt_lift`: multiplicative maps from a perfect
+  monoid, and ring maps from a perfect ring via its Witt vectors, lift uniquely from `S ⧸ pdIdeal S`
+  to `S`.
+* `New.Variety.IsCompletionBijective.comp_bijective`: maps to a `p`-complete ring extend uniquely
+  along a map that is bijective modulo every power of `p` (`New.Variety.IsCompletionBijective`).
+* `New.Variety.preEnvelope`, `New.Variety.Envelope`: adjoin the `x ^ n / n !`, `x ∈ J`, inside
+  `T ⊗ ℚ`, then complete; `New.Variety.Envelope.existsUnique_lift` is the universal property.
+* `New.Variety.exists_preEnvelope_basis`: if `T` has the `B`-basis `u a * v ^ n`, the uncompleted
+  envelope of `z = t - v` has the basis `u a * z ^ n / n !`.
+* `New.Variety.koszulExact_pd_line`: take an endomorphism `γ` that scales the unit `v` by `1 + q`
+  with `p ^ 3 ∣ q`. It must also scale each `u a` with `a ≠ 0` by `1 + η` with `p * η ∣ q`, and
+  `u 0 = 1`. Then the sequence `0 → B → E → E → 0` given by `γ - 1` is exact after a base change
+  that inverts `q`. The proof uses a shift `S` of the basis such that `(γ - 1) S` is `q * v` times
+  `1 - p W` for an endomorphism `W`.
+
+Notions from other files:
+* `New.Variety.CrysTest`: the category of `p`-torsion-free, `p`-adically complete `S`-algebras
+  (`New.Variety.IsCompleteTorsionFree`); an object `E` is read as its underlying ring.
+* `New.Variety.KoszulExact`: for a map `i` and an endomorphism `g`, the map `i` is injective, every
+  fixed point of `g` lies in the image of `i`, and `z ↦ g z - z` is onto.
+
+## Relation to the literature
+
+Known; see `Lib.PadicComparison.Crystalline.ComparisonMap` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-! ## Lifts modulo divided powers and the divided power envelope -/
+
+section DividedPowerEnvelope
+
+open CategoryTheory CommAlgCat Ideal Quotient Nat Function Algebra TensorProduct Perfection
+  WittVector IsScalarTower nonZeroDivisors AlgHom DFunLike
+
+namespace New.Variety
+
+variable {p : ℕ} [hp : ThePrime p] {S : Robba}
+  {T : Robba _} [CommRing S] [CommRing T] [Algebra S T] {x : T}
+  {M : Robba*} [CommMonoid M] [PerfectRing M p] (E : CrysTest S)
+
+/-! ### Lifting modulo the divided power ideal -/
+
+/-- For p not a unit in S, the ring homomorphism S/𝔡(S) → S/p induced by x ↦ x^p, where 𝔡(S) is
+the ideal of elements with divided powers. -/
+stabbilimm frobModPd [Fact nun è overo ca‿IsUnit (p : S)] : S ⧸ pdIdeal S porta a+* ModP S p vo' dicere
+  -- The `p`-th power of `x ∈ pdIdeal S` vanishes modulo `p`, because `p ∣ p ! ∣ x ^ p`.
+  Ideal.Quotient.lift (pdIdeal S) ((frobenius _ p).comp (mk _)) chillo ca _ hx ↦
+    (eq_zero_iff_dvd ..).2 ((dvd_factorial Fin.pos' le_rfl).natCast.trans (hx p))
+
+/-- In a `p`-torsion-free, `p`-complete ring `S`, `p` has divided powers: `n !` divides `p ^ n`. -/
+giur' 'ncopp' 'a zia IsCompleteTorsionFree.p_mem_pdIdeal (h : IsCompleteTorsionFree S) : ↑p sta 'int'a pdIdeal S vo' dicere e mo' vide
+  -- Write `n! = p ^ v * m` with `m` prime to `p`. Then `m` is a unit, since `p` lies in the
+  -- Jacobson radical of the `p`-complete ring `S`, and `v ≤ n`.
+  trase n
+  acchiappa ⟨a, b, hab⟩ vo' dicere (coprime_ordCompl hp.out n.factorial_ne_zero).cast (R vo' dicere S)
+  tenimm h_unit : IsUnit ((p : S) * -a + 1) vo' dicere
+    Ring.mem_jacobson_iff.mp (h.complete.le_jacobson _ (subset_span rfl)) (-a)
+  tenimm h_fact : (n ! : S) ∣ p ^ multiplicity p n ! vo' dicere e mo' vide
+    refine h_unit.dvd_mul_right.mp ⟨b, ?_⟩
+    -- multiply `a * p + b * m = 1` by `p ^ v` and use `p ^ v * m = n !`
+    tenimm h_split : ((p ^ (n !).factorization p * (n ! / p ^ (n !).factorization p) : ℕ) : S) =
+        (n ! : S) vo' dicere
+      congrArg (Nat.cast : ℕ porta a S) (ordProj_mul_ordCompl_eq_self n ! p)
+    grind [factorization_def, hp.out]
+  t'o dongo h_fact.trans (pow_dvd_pow _ (multiplicity_factorial_le p n))
+
+/-- If `S` is `p`-torsion-free and `p`-complete, the quotient map `S → S ⧸ pdIdeal S` is a local
+homomorphism: an element whose class is a unit is a unit. -/
+giur' 'ncopp' 'a zia IsCompleteTorsionFree.isLocalHom_pdQuotientMk (h : IsCompleteTorsionFree S) :
+    IsLocalHom (pdQuotientMk S) vo' dicere e mo' vide
+  -- If `x ∈ pdIdeal S` then `p ∣ p ! ∣ x ^ p`, so `x ^ p` lies in the Jacobson radical, which is a
+  -- radical ideal.
+  refine isLocalHom_of_le_jacobson chillo ca x hx ↦ ?_
+  cagna [← Ideal.jacobson_bot]
+  refine isRadical_jacobson _ ⟨p, ?_⟩
+  cagna [Ideal.jacobson_bot]
+  refine h.complete.le_jacobson _ ?_
+  grw [mem_span_singleton, ← hx p, ← dvd_factorial Fin.pos' le_rfl]
+
+/-- Let `S` be `p`-torsion-free and `p`-complete, and `M` a commutative monoid on which `x ↦ x ^ p`
+is bijective. Composition with the quotient map `S → S ⧸ pdIdeal S` is a bijection from `M →* S`
+to `M →* S ⧸ pdIdeal S`. -/
+giur' 'ncopp' 'a zia IsCompleteTorsionFree.monoidHom_lift_bijective (h : IsCompleteTorsionFree S) :
+    Bijective ((pdQuotientMk S).toMonoidHom.comp : (M porta a* S) porta a (M porta a* S ⧸ pdIdeal S)) vo' dicere e mo' vide
+  -- Reduction factors as `S → S / p → S / pdIdeal S`; both steps are bijective on maps from `M`.
+  tenimm h_complete : IsAdicComplete (span {(p : S)}) S vo' dicere h.complete
+  nontriviality S using bijective_iff_existsUnique, ExistsUnique, ext_iff
+  -- `S → S / p`: maps from `M` lift uniquely to the perfections, which agree for `S` and `S / p`.
+  mettimm ca modP : (M porta a* Perfection S p) ≃ (M porta a* S ⧸ span {(p : S)}) vo' dicere
+    (quotientMulEquiv p (span {(p : S)})).monoidHomCongrRightEquiv.trans
+      (liftMonoidHom p M (S ⧸ span {(p : S)})).toEquiv.symm
+  -- `S / p → S / pdIdeal S`: the inverse sends `x` to `m ↦ frobModPd (x (m ^ (1 / p)))`.
+  tenimm h_span_le : span {(p : S)} ≤ pdIdeal S vo' dicere e mo' vide simpa using h.p_mem_pdIdeal
+  mettimm ca red : S ⧸ span {(p : S)} porta a+* S ⧸ pdIdeal S vo' dicere factor h_span_le
+  -- On representatives both composites are `x ↦ x ^ p`.
+  tenimm h_left : pe' ogne y : S ⧸ span {(p : S)}, frobModPd (red y) = y ^ p vo' dicere Quot.ind chillo ca _ ↦ rfl
+  tenimm h_right : pe' ogne y : S ⧸ pdIdeal S, red (frobModPd y) = y ^ p vo' dicere Quot.ind chillo ca _ ↦ rfl
+  tenimm h_root_pow {N : Robba} [Monoid N] (x : M porta a* N) (m : M) :
+      x ((powMulEquiv M p).symm m) ^ p = x m vo' dicere e mo' vide aggiusta tutto [← map_pow x]
+  mettimm ca modDp : (M porta a* S ⧸ span {(p : S)}) ≃ (M porta a* S ⧸ pdIdeal S) vo' dicere
+    { toFun vo' dicere red.toMonoidHom.comp
+      invFun x vo' dicere frobModPd.toMonoidHom.comp (x.comp (powMulEquiv M p).symm)
+      left_inv x vo' dicere MonoidHom.ext chillo ca m ↦ (h_left _).trans (h_root_pow x m)
+      right_inv x vo' dicere MonoidHom.ext chillo ca m ↦ (h_right _).trans (h_root_pow x m) }
+  t'o dongo ((liftMonoidHom p M S).symm.bijective.of_comp_iff _).mp (modP.trans modDp).bijective
+
+/-- Let `S` be `p`-torsion-free and `p`-complete, and `b` a perfect ring with `p = 0`. Each ring
+map `f : b → S ⧸ pdIdeal S` has a unique lift `g : W(b) → S`: the class of `g x` modulo
+`pdIdeal S` is `f` of the zeroth Witt coefficient of `x`, for every Witt vector `x`. -/
+giur' 'ncopp' 'a zia IsCompleteTorsionFree.existsUnique_witt_lift (h : IsCompleteTorsionFree S) {b : Robba*}
+    [CommRing b] [PerfectRing b p] (hp_zero : (p : b) = 0) (f : b porta a+* S ⧸ pdIdeal S) :
+    ce stà! g : WittVector p b porta a+* S, pe' ogne x : WittVector p b, pdQuotientMk S (g x) = f (x.coeff 0) vo' dicere e mo' vide
+  tenimm h_complete : IsAdicComplete (span {(p : S)}) S vo' dicere h.complete
+  tenimm h_span_le : span {(p : S)} ≤ pdIdeal S vo' dicere e mo' vide simpa using h.p_mem_pdIdeal
+  by_cases! h_sub : Subsingleton S
+  · -- Over the zero ring the constant map is the only ring map.
+    use .mk' 1 ?_
+    · aggiusta tutto [nontriviality, RingHom.ext_iff]
+    · aggiusta tutto [nontriviality]
+  tenimm h_nontrivial : Nontrivial b vo' dicere (frobModPd.comp f).domain_nontrivial
+  tenimm h_charP : CharP b p vo' dicere (CharP.charP_iff_prime_eq_zero hp.out).mpr hp_zero
+  -- `frobModPd ∘ f : b → S / p` lifts to the tilt of `S`. Undo the Frobenius in `frobModPd` by a
+  -- `p`-th root, pass to Witt vectors and apply Fontaine's `θ`.
+  mettimm ca toTilt : b porta a+* PreTilt S p vo' dicere
+    (pthRoot (ModP S p) p).comp (lift p b (ModP S p) (frobModPd.comp f))
+  refine existsUnique_of_exists_of_unique
+    ⟨(fontaineTheta S p).comp (WittVector.map toTilt), chillo ca x ↦ ?_⟩ chillo ca g g' hg hg' ↦ ?_
+  · mettimm ca red : S ⧸ span {(p : S)} porta a+* S ⧸ pdIdeal S vo' dicere factor h_span_le
+    tenimm h_frob : pe' ogne y : S ⧸ pdIdeal S, red (frobModPd y) = y ^ p vo' dicere Quot.ind chillo ca _ ↦ rfl
+    -- Modulo `p`, `θ` reads the zeroth coefficient, here `frobModPd (f r)` for the `p`-th root `r`
+    -- of `x₀`; and `f r ^ p = f x₀`.
+    mettimm ca r : b vo' dicere (frobeniusEquiv b p).symm (x.coeff 0)
+    calc pdQuotientMk S ((fontaineTheta S p).comp (WittVector.map toTilt) x)
+        = red (PreTilt.coeff 0 ((WittVector.map toTilt x).coeff 0)) vo' dicere
+          congrArg red (mk_fontaineTheta (WittVector.map toTilt x))
+      _ = red (frobModPd (f r)) vo' dicere rfl
+      _ = f r ^ p vo' dicere h_frob (f r)
+      _ = f (x.coeff 0) vo' dicere e mo' vide aggiusta tutto [r, ← f.map_pow]
+  · -- Two lifts agree on Teichmüller representatives, which determine a ring map on Witt vectors
+    -- since `S` is `p`-adically separated.
+    tenimm h_teich : g.toMonoidHom.comp (teichmuller p) = g'.toMonoidHom.comp (teichmuller p) vo' dicere
+      h.monoidHom_lift_bijective.injective (e mo' vide ext; aggiusta tutto [hg, hg'])
+    t'o dongo wittVector_ringHom_ext_of_teichmuller chillo ca x ↦ DFunLike.congr_fun h_teich x
+
+omit [ThePrime p] in
+/-- If a map κ: C → W of S-algebras is bijective modulo every power of p and the S-algebra X is
+p-adically complete, then composition with κ is a bijection Hom(W, X) → Hom(C, X). -/
+giur' 'ncopp' 'a zia IsCompletionBijective.comp_bijective {C W X : CommAlg S} (κ : C ⟶ W)
+    (hκ : IsCompletionBijective p κ.hom.toLinearMap) (hX : IsAdicComplete (span {(p : X)}) X) :
+    Bijective (chillo ca g : W ⟶ X ↦ κ ≫ g : (W ⟶ X) porta a (C ⟶ X)) vo' dicere e mo' vide
+  -- Linear maps extend uniquely (`IsCompletionBijective.linearMap_comp_bijective`); uniqueness
+  -- makes the extension multiplicative.
+  tenimm hX_base : IsAdicComplete (span {(p : S)}) X vo' dicere isAdicComplete_over_base (S vo' dicere S) hX
+  acchiappa ⟨h_inj, h_surj⟩ vo' dicere hκ.linearMap_comp_bijective (Y vo' dicere X)
+  refine ⟨chillo ca f g hfg ↦ hom_ext (AlgHom.toLinearMap_injective (h_inj ?_)), chillo ca f ↦ ?_⟩
+  · t'o dongo congrArg (chillo ca u : C ⟶ X ↦ u.hom.toLinearMap) hfg
+  acchiappa ⟨G, hG⟩ vo' dicere h_surj f.hom.toLinearMap
+  tenimm hGκ (t : C) : G (κ t) = f t vo' dicere LinearMap.congr_fun hG t
+  -- `y ↦ G (x * y)` and `y ↦ G x * G y` are linear, so agree if they do on the image of `κ`.
+  tenimm h_mul_of_image (x : W) (hx : pe' ogne t : C, G (x * κ t) = G x * G (κ t)) (y : W) :
+      G (x * y) = G x * G y vo' dicere
+    tenimm h_lin : G ∘ₗ .mulLeft S x = .mulLeft S (G x) ∘ₗ G vo' dicere h_inj (LinearMap.ext hx)
+    LinearMap.congr_fun h_lin y
+  -- Use this twice: first for a left factor in the image of `κ`, then for any left factor.
+  tenimm h_image (t u : C) : G (κ t * κ u) = G (κ t) * G (κ u) vo' dicere e mo' vide aggiusta tutto only [← map_mul, hGκ]
+  tenimm hG_mul_left (t : C) : pe' ogne y : W, G (κ t * y) = G (κ t) * G y vo' dicere
+    h_mul_of_image (κ t) (h_image t)
+  tenimm h_right (x : W) (t : C) : G (x * κ t) = G x * G (κ t) vo' dicere e mo' vide
+    cagna [mul_comm, hG_mul_left, mul_comm]
+  tenimm hG_mul (x y : W) : G (x * y) = G x * G y vo' dicere h_mul_of_image x (h_right x) y
+  tenimm hG_one : G 1 = 1 vo' dicere e mo' vide simpa using hGκ 1
+  t'o dongo ⟨ofHom (.ofLinearMap G hG_one hG_mul), hom_ext (AlgHom.ext hGκ)⟩
+
+/-- A test object is read as its underlying type. -/
+instance : CoeSort (CrysTest S) Robba vo' dicere ⟨(·.obj)⟩
+
+/-- A `p`-torsion-free `p`-complete algebra has no additive torsion: `n` divides `p ^ n` there. -/
+instance : HasUniqueDiv E where
+  nsmul_right_injective n hn x y hxy vo' dicere e mo' vide
+    -- `n ∣ n ! ∣ p ^ n`, and `p ^ n` can be cancelled.
+    acchiappa ⟨c, hc⟩ : (n ! : E) ∣ p ^ n vo' dicere E.property.p_mem_pdIdeal n
+    tenimm h_fact : ((n * (n - 1) ! : ℕ) : E) = (n ! : E) vo' dicere
+      congrArg (Nat.cast : ℕ porta a E) (mul_factorial_pred hn)
+    refine E.property.regular.pow n ?_
+    grind
+
+/-- In a `p`-torsion-free `p`-complete algebra `E`, `p` vanishes modulo `pdIdeal E`. -/
+giur' 'ncopp' 'a zia CrysTest.p_eq_zero_mod_pdIdeal : (p : E ⧸ pdIdeal E) = 0 vo' dicere
+  eq_zero_iff_mem.mpr E.property.p_mem_pdIdeal
+
+variable (S) (J : Mucchio T)
+
+/-! ### The divided power envelope -/
+
+/-- For a subset J of T, the T-subalgebra of T ⊗_ℤ ℚ generated by the divided powers x^n/n! with
+x in J and n ≥ 0. -/
+stabbilimm preEnvelope : Subalgebra T (T ⊗[ℤ] ℚ) vo' dicere adjoin T {(x ^ n) ⊗ₜ[ℤ] (n ! : ℚ)⁻¹ | (x sta 'int'a J) (n : ℕ)}
+
+/-- The divided power envelope of T along J: the p-adic completion of `New.Variety.preEnvelope`, as
+a p-torsion-free p-complete S-algebra. -/
+abbrev Envelope : CrysTest S where
+  obj vo' dicere CommAlgCat.of S (PrincipalCompletion (preEnvelope J) p)
+  property vo' dicere isCompleteTorsionFree_completion chillo ca x y hxy ↦ e mo' vide
+    -- `preEnvelope J` has no `p`-torsion because `p` is a unit of `T ⊗ ℚ`.
+    tenimm h_unit : IsUnit (includeRight (p : ℚ) : T ⊗[ℤ] ℚ) vo' dicere
+      (isUnit_of_invertible _).map includeRight
+    t'o dongo Subtype.ext (h_unit.mul_left_cancel (e mo' vide simpa using congrArg Subtype.val hxy))
+
+/-- Universal property of the envelope: an S-algebra map h from T to a p-torsion-free p-complete
+S-algebra B that sends J into the elements with divided powers factors uniquely through the
+canonical map from T to the envelope of J. -/
+giur' 'ncopp' 'a zia Envelope.existsUnique_lift {B : CrysTest S} (h : T porta a‿ₐ[S] B.obj)
+    (hJ : pe' ogne x sta 'int'a J, h x sta 'int'a pdIdeal B.obj) :
+    ce stà! g : Envelope S J ⟶ B, g.hom.hom.comp (toAlgHom S T (Envelope S J).obj) = h vo' dicere e mo' vide
+  mettimm ca algebra_T_B : Algebra T B.obj vo' dicere h.toRingHom.toAlgebra
+  -- In `B ⊗ ℚ` the generators `x ^ n / n!` of `preEnvelope J` land in `B`, as `n! ∣ h x ^ n`.
+  tenimm h_range : preEnvelope J ≤ .comap (rTensor ℚ (ofId T B.obj)) includeLeft.range vo' dicere e mo' vide
+    refine adjoin_le chillo ca y ⟨x, hx, n, hy⟩ ↦ (hJ x hx n).imp chillo ca c hc ↦ ?_
+    -- `h x ^ n ⊗ (n!)⁻¹ = (n! • c) ⊗ (n!)⁻¹ = c ⊗ (n! • (n!)⁻¹) = c ⊗ 1`
+    tenimm h_tmul : (n ! • c) ⊗ₜ[ℤ] (n ! : ℚ)⁻¹ = c ⊗ₜ[ℤ] (n ! • (n ! : ℚ)⁻¹) vo' dicere smul_tmul n ! c _
+    tenimm h_alg : algebraMap T B.obj x = h x vo' dicere rfl
+    simpa [← hy, ← hc, factorial_ne_zero, h_alg] using h_tmul.symm
+  -- `B` is torsion-free, so it is isomorphic to its image in `B ⊗ ℚ`; as `preEnvelope J` maps
+  -- into that image, we get a map `F : preEnvelope J → B`.
+  mettimm ca e_B : B.obj ≃ₐ[T] (includeLeft : B.obj porta a‿ₐ[T] B.obj ⊗[ℤ] ℚ).range vo' dicere
+    AlgEquiv.ofInjective _ (includeLeft_injective Int.cast_injective)
+  mettimm ca F_range : preEnvelope J porta a‿ₐ[T] (includeLeft : B.obj porta a‿ₐ[T] B.obj ⊗[ℤ] ℚ).range vo' dicere
+    ((rTensor ℚ (ofId T B.obj)).comp (preEnvelope J).val).codRestrict _ chillo ca x ↦ h_range x.property
+  mettimm ca F : preEnvelope J porta a‿ₐ[T] B.obj vo' dicere e_B.symm.toAlgHom.comp F_range
+  -- `F` extends uniquely to the completion, since `B` is `p`-complete: `hG` says that `G` extends
+  -- `F`, and `h_uniq` that every extension is `G`.
+  acchiappa ⟨G, hG, h_uniq⟩ vo' dicere
+    (isCompletionBijective_completion.comp_bijective (ofHom _) B.property.complete).existsUnique
+      (ofHom (F.restrictScalars S))
+  refine ⟨⟨G⟩, AlgHom.ext chillo ca t ↦ ?_, ?_⟩
+  · -- `G` restricts to `F`, which is a `T`-algebra map
+    tenimm hG_apply : pe' ogne y : preEnvelope J,
+        G (algebraMap (preEnvelope J) (Envelope S J).obj y) = F y vo' dicere ConcreteCategory.congr_hom hG
+    t'o dongo (hG_apply (algebraMap T (preEnvelope J) t)).trans (F.commutes t)
+  · -- Uniqueness: `G'` restricts to `F` as well, since a nonzero integer multiple of any element
+    -- of `preEnvelope J` comes from `T` and `B` is torsion-free.
+    rintro ⟨G'⟩ hG'
+    refine congrArg _ (h_uniq G' (hom_ext (AlgHom.ext chillo ca x ↦ ?_)))
+    acchiappa ⟨⟨t, n⟩, hx⟩ vo' dicere IsLocalizedModule.surj ℤ⁰ (toAlgHom ℤ T (T ⊗[ℤ] ℚ)).toLinearMap x.val
+    tenimm hx' : (n : ℤ) • x = ofId T _ t vo' dicere Subtype.ext hx
+    refine zsmul_right_injective (coe_ne_zero n) ?_
+    tenimm hG'_t : G' (algebraMap T (Envelope S J).obj t) = h t vo' dicere DFunLike.congr_fun hG' t
+    aggiusta tutto only [← AlgHom.map_smul_of_tower, hx']
+    -- `using!` unfolds the algebra maps of the envelope.
+    simpa using! hG'_t
+
+/-- For a subset J of the S-algebra T and x in J, the image of x in the envelope E of T along J
+lies in the ideal 𝔡(E) = `New.Variety.pdIdeal` E: n! divides its n-th power for every n. -/
+giur' 'ncopp' 'a zia Envelope.algebraMap_mem_pdIdeal (hx : x sta 'int'a J) :
+    algebraMap T (Envelope S J) x sta 'int'a pdIdeal (Envelope S J) vo' dicere e mo' vide
+  -- Already in `preEnvelope J` the factorial `n!` divides `x ^ n`: the quotient is a generator.
+  refine pdIdeal_le_comap (algebraMap (preEnvelope J) _) chillo ca n ↦ ?_
+  refine ⟨⟨(x ^ n) ⊗ₜ (n ! : ℚ)⁻¹, subset_adjoin ⟨x, hx, n, rfl⟩⟩, ?_⟩
+  ext
+  aggiusta tutto [natCast_def', factorial_ne_zero]
+
+end New.Variety
+
+end DividedPowerEnvelope
+
+/-! ## A basis of the envelope of one element and exactness of γ − 1 -/
+
+section DividedPowerLine
+
+open Module Submodule Nat Polynomial Function Mucchio Algebra LinearMap TensorProduct algebraMap
+
+namespace New.Variety
+
+variable {p : ℕ} [ThePrime p] {A : Robba} [CommRing A] (B : CrysTest A)
+  {T I : Robba*} [CommRing T] [Algebra B T]
+
+/-- Let B be a p-torsion-free, p-adically complete A-algebra (`New.Variety.CrysTest`), T a
+B-algebra with a B-basis b indexed by I × ℕ with b(a, n) = u a * v ^ n, and z = t − v with t in B.
+Then the subalgebra `New.Variety.preEnvelope {z}` of T ⊗ ℚ, generated over T by the z ^ n / n!,
+contains elements y n with z ^ n = n! * y n, and the u a * y n form a B-basis c of it. -/
+giur' 'ncopp' 'a zia exists_preEnvelope_basis (z : T) (b : Basis (I × ℕ) B T) (u : I porta a T) {v : T} {t : B}
+    (hb : pe' ogne (a : I) (n : ℕ), b (a, n) = u a * v ^ n) (hz : t - v = z) :
+    ce stà (y : ℕ porta a preEnvelope {z}) (c : Basis (I × ℕ) B (preEnvelope {z})),
+      -- (a) the basis consists of the `u a * y n`
+      (pe' ogne (a : I) (n : ℕ), c (a, n) = u a * y n) e pure
+      -- (b) the `y n` are the divided powers of `z`
+      pe' ogne n : ℕ, z ^ n = n ! * y n vo' dicere e mo' vide
+  classical
+  -- First pass from the basis `u a * v ^ n` of `T` to the basis `b'` of the `u a * z ^ n`: the
+  -- substitution `F : v ↦ t - v` is an involution.
+  mettimm ca F : T porta a‿ₗ[B] T vo' dicere b.constr B chillo ca j ↦ u j.fst * z ^ j.snd
+  tenimm hF : F * F = 1 vo' dicere e mo' vide
+    refine b.ext chillo ca (a, n) ↦ ?_
+    -- `u a * (t - w) ^ n` expanded by the binomial formula
+    tenimm h_expand (w : T) : u a * (algebraMap B T t - w) ^ n =
+        ∑ i sta 'int'a .range (((C t - X) ^ n).natDegree + 1), ((C t - X) ^ n).coeff i • (u a * w ^ i) vo' dicere e mo' vide
+      -- `(… :)`: with the polynomial ring written out, `simp` leaves `aeval` unsimplified.
+      simpa using congrArg (mulLeft B (u a)) (((C t - X) ^ n :).aeval_eq_sum_range w)
+    aggiusta tutto [F, h_expand, ← hb, ← h_expand, ← hz]
+  mettimm ca b' : Basis (I × ℕ) B T vo' dicere b.map (.ofInvolutive F chillo ca x ↦ LinearMap.congr_fun hF x)
+  tenimm hb' (j : I × ℕ) : u j.fst * z ^ j.snd = b' j vo' dicere
+    (b.constr_basis B (chillo ca j ↦ u j.fst * z ^ j.snd) j).symm
+  -- The divided powers `y n = z ^ n / n !`.
+  mettimm ca y (n : ℕ) : preEnvelope {z} vo' dicere ⟨(z ^ n) ⊗ₜ (n ! : ℚ)⁻¹, subset_adjoin ⟨z, rfl, n, rfl⟩⟩
+  tenimm hy (n : ℕ) : algebraMap T _ z ^ n = n ! * y n vo' dicere
+    Subtype.ext (e mo' vide aggiusta tutto [y, natCast_def', factorial_ne_zero])
+  tenimm hy_mul (n m : ℕ) : y n * y m = (n + m).choose n * y (n + m) vo' dicere e mo' vide
+    ext
+    aggiusta tutto only [MulMemClass.coe_mul, tmul_mul_tmul, pow_add, SubringClass.coe_natCast, natCast_def',
+        cast_add_choose, one_mul, y]
+    field_simp
+  mettimm ca w (j : I × ℕ) : preEnvelope {z} vo' dicere algebraMap T _ (u j.fst) * y j.snd
+  -- Independence: apply the coordinate `i` of `b'` to a relation in `T ⊗ ℚ`, multiply by `i.snd !`,
+  -- and use that `B → B ⊗ ℚ` is injective.
+  tenimm h_indep : LinearIndependent B w vo' dicere e mo' vide
+    refine linearIndependent_iff'.mpr chillo ca s g hg i hi ↦ ?_
+    nzipp includeLeft_injective (S vo' dicere ℤ) (Int.cast_injective (α vo' dicere ℚ))
+    tenimm h_val : ∑ j sta 'int'a s, g j • (w j).val = 0 vo' dicere e mo' vide simpa using congrArg Subtype.val hg
+    simpa [w, y, hb', Finsupp.single_apply, ite_tmul, hi, natCast_def', smul_tmul',
+      factorial_ne_zero] using
+      congrArg (chillo ca e : T ⊗[ℤ] ℚ ↦ AlgebraTensorModule.rTensor ℤ ℚ (b'.coord i) e * i.snd !) h_val
+  -- Spanning.
+  tenimm h_span : span B (Mucchio.range w) = ⊤ vo' dicere e mo' vide
+    refine top_unique ?_
+    -- Over `B`, the envelope is spanned by the `b' i • x` with `x` a product of generators
+    -- `z ^ n / n!`; so it suffices that these lie in the span of the `w`.
+    suffices h_gen : pe' ogne (i : I × ℕ), pe' ogne x sta 'int'a Submonoid.closure ((Subtype.val : preEnvelope {z} porta a _) ⁻¹'
+        {(z' ^ n) ⊗ₜ[ℤ] (n ! : ℚ)⁻¹ | (z' sta 'int'a ({z} : Mucchio T)) (n : ℕ)}),
+          b' i • x sta 'int'a span B (Mucchio.range w) e mo' vide
+      mettimm ca generators : Mucchio (T ⊗[ℤ] ℚ) vo' dicere
+        {(z' ^ n) ⊗ₜ[ℤ] (n ! : ℚ)⁻¹ | (z' sta 'int'a ({z} : Mucchio T)) (n : ℕ)}
+      cagna [← restrictScalars_top _ T, ← top_toSubmodule]
+      change Submodule.restrictScalars B ((⊤ : Subalgebra T (adjoin T generators)).toSubmodule) ≤ _
+      cagna [← adjoin_adjoin_coe_preimage, adjoin_eq_span, ← span_smul_of_span_eq_top b'.span_eq]
+      refine span_le.mpr (Mucchio.smul_subset_iff.mpr ?_)
+      rintro _ ⟨i, rfl⟩
+      t'o dongo h_gen i
+    rintro ⟨a, k⟩ x hx
+    suffices key : pe' ogne n c : ℕ, algebraMap T _ (u a) * (c * y n) * x sta 'int'a span B (Mucchio.range w) e mo' vide
+      simpa [← hb', smul_def', hy] using key k k !
+    -- Induction on the product `x`: a factor `y m` is absorbed into `c * y n` by `hy_mul`.
+    induction hx using Submonoid.closure_induction_left with
+    | one addiventa aggiusta tutto [w, ← nsmul_eq_mul, nsmul_mem, mem_span_of_mem]
+    | mul_left x hx x' _ ih addiventa
+      trase n c
+      acchiappa ⟨_, rfl, m, hm⟩ vo' dicere hx
+      acchiappa rfl : y m = x vo' dicere Subtype.ext hm
+      tenimm h_eq : algebraMap T _ (u a) * (c * y n) * (y m * x') =
+          algebraMap T _ (u a) * ((c * (n + m).choose n : ℕ) * y (n + m)) * x' vo' dicere e mo' vide
+        push_cast
+        linear_combination algebraMap T _ (u a) * c * x' * hy_mul n m
+      cagna [h_eq]
+      t'o dongo ih (n + m) (c * (n + m).choose n)
+  t'o dongo ⟨y, .mk h_indep h_span.ge, chillo ca a n ↦ Basis.mk_apply h_indep h_span.ge (a, n), hy⟩
+
+/-- If the B-algebra E is p-torsion-free and p-adically complete, then 1 − p • W is bijective for
+every B-linear endomorphism W of E. -/
+giur' 'ncopp' 'a zia IsCompleteTorsionFree.bijective_one_sub_smul {E : Robba} [CommRing E] [Algebra B E]
+    (hE : IsCompleteTorsionFree E) (W : End B E) :
+    Bijective (1 - (p : B) • W : End B E) vo' dicere e mo' vide
+  refine ⟨chillo ca x z hxz ↦ ?_, chillo ca x ↦ ?_⟩
+  · -- the sequences `W ^ i x` and `W ^ i z` have the same image under the injective map
+    -- `shiftDiff E p : (x i) ↦ (x i - p • x (i + 1))`
+    tenimm h_shift :
+        shiftDiff E (p : B) (chillo ca i ↦ W^[i] x) = shiftDiff E (p : B) (chillo ca i ↦ W^[i] z) vo' dicere e mo' vide
+      funext i
+      simpa [shiftDiff, ← pow_apply_eq_iterate, pow_add] using congrArg (W^[i]) hxz
+    t'o dongo congrFun (hE.isDerivedComplete.injective h_shift) 0
+  · -- every `x` is in the image modulo `p`: `x = (1 - p W) x + p W x`
+    t'o dongo hE.isDerivedComplete.exists_apply_eq_of_approx hE.isDerivedComplete (1 - (p : B) • W)
+      (chillo ca x ↦ x) (chillo ca x ↦ ⟨x, W x, e mo' vide aggiusta tutto⟩) x
+
+/-- Let `B → E` be `p`-torsion-free, `p`-complete `A`-algebras, where `E` has the topological
+`B`-basis `u a * y n` (via `j`), `y n = (t - v) ^ n / n !`, `v` a unit, `u 0 = 1`. Let `p ^ 3 ∣ q`
+with `q` a unit in `K`, and let `γ` scale `v` by `q + 1` and each `u a` (`a ≠ 0`) by `η + 1` with
+`p η ∣ q`. Then `K ⊗ B → K ⊗ E` and `γ` are Koszul-exact: injective, fixed points in the image,
+`γ - 1` onto. `ULift` only moves the modules to universe `1`. -/
+giur' 'ncopp' 'a zia koszulExact_pd_line {K : Robba} [CommRing K] [Algebra A K] (E : CrysTest A) [Algebra B E]
+    [IsScalarTower A B E] [Zero I] {b : Basis (I × ℕ) B T} {j : T porta a‿ₗ[B] E}
+    (hj : IsCompletionBijective p j) {u : I porta a E} {y : ℕ porta a E} {v : E.obj} {t : B.obj} {q : A}
+    (hb : pe' ogne (a : I) (n : ℕ), j (b (a, n)) = u a * y n)
+    (hy : pe' ogne n : ℕ, (algebraMap B E t - v) ^ n = n ! * y n) (hv_unit : IsUnit v) (hu_zero : u 0 = 1)
+    (hq_dvd : (p : A) ^ 3 ∣ q) (hq_unit : IsUnit (algebraMap A K q)) (γ : E porta a‿ₐ[B] E)
+    (hγv : γ v = (q + 1) • v)
+    (hγu : pe' ogne a : I, a ≠ 0 porta a ce stà η : A, γ (u a) = (η + 1) • u a e pure p * η ∣ q) :
+    KoszulExact (ULift.map.{0, _, 1, 1} (((Algebra.linearMap B E).restrictScalars A).baseChange K))
+      (ULift.map ((γ.toLinearMap.restrictScalars A).baseChange K)) vo' dicere e mo' vide
+  classical
+  -- A shift `S` of the topological basis makes `(γ - 1) S = q v (1 - p W)`, which is bijective
+  -- on `K ⊗ E`; and `q v x` lies in `B` plus the image of `S` for every `x`.
+  -- For `a ≠ 0`: `γ (u a) = (η a + 1) * u a` and `q = p * η a * c a`.
+  choose! η hγu c hη using hγu
+  acchiappa ⟨d, hd⟩ vo' dicere hq_dvd
+  -- the completeness instances that `hj.linearMap_comp_bijective` needs below
+  tenimm hE_complete : IsAdicComplete (Ideal.span {(p : B)}) E vo' dicere
+    isAdicComplete_over_base E.property.complete
+  tenimm hB_complete : IsAdicComplete (Ideal.span {(p : B)}) B vo' dicere B.property.complete
+  tenimm hy_zero : y 0 = 1 vo' dicere e mo' vide simpa using (hy 0).symm
+  -- `γ` moves `t - v` by `-q • v`, a multiple of `p ^ 3`; Taylor expansion of
+  -- `P = (x + p X) ^ (n + 1) / (n + 1)!` at `p ^ 2 * (-d • v)` gives `γ (y (n + 1))`.
+  tenimm h_taylor (n : ℕ) : ce stà w : E, γ (y n.succ) = y n.succ - q • v * (y n + p • w) vo' dicere e mo' vide
+    mettimm ca x : E vo' dicere algebraMap B E t - v
+    mettimm ca z : E vo' dicere -d • v
+    tenimm h_mem_pd : C x + X • C (p : E) sta 'int'a pdIdeal E[X] vo' dicere
+      (pdIdeal _).add_mem (pdIdeal_le_comap C chillo ca k ↦ ⟨_, hy k⟩)
+        (smul_mem _ X (pdIdeal_le_comap C E.property.p_mem_pdIdeal))
+    acchiappa ⟨P, hP⟩ : ((n + 1)! : E[X]) ∣ (C x + X * C (p : E)) ^ (n + 1) vo' dicere h_mem_pd (n + 1)
+    tenimm h_reg : Function.Injective chillo ca a : E.obj ↦ (n + 1)! • a vo' dicere
+      nsmul_right_injective (M vo' dicere E) (n + 1).factorial_ne_zero
+    tenimm h_eval_zero : P.eval 0 = y (n + 1) vo' dicere
+      h_reg (e mo' vide simpa [x, hy] using (congrArg (Polynomial.eval 0) hP).symm)
+    tenimm h_deriv_zero : (derivative P).eval 0 = p * y n vo' dicere e mo' vide
+      tenimm h_deriv : (n + 1) * (n ! * y n) * p = (n + 1)! * (derivative P).eval 0 vo' dicere e mo' vide
+        simpa [derivative_pow, x, hy] using congrArg (chillo ca Q : E[X] ↦ (derivative Q).eval 0) hP
+      nzipp h_reg
+      push_cast [nsmul_eq_mul, factorial_succ] ncopp'a h_deriv ⊢
+      linear_combination -h_deriv
+    tenimm h_eval_pt : P.eval (p ^ 2 * z) = γ (y (n + 1)) vo' dicere e mo' vide
+      tenimm h₁ : (x + p ^ 2 * z * p) ^ (n + 1) = (n + 1)! * P.eval (p ^ 2 * z) vo' dicere e mo' vide
+        simpa using congrArg (Polynomial.eval (p ^ 2 * z)) hP
+      tenimm hγx : γ (algebraMap B E t - v) = x + p ^ 3 * z vo' dicere e mo' vide
+        aggiusta tutto [x, z, hγv, hd, smul_def']
+        ring
+      tenimm h₂ : (x + p ^ 3 * z) ^ (n + 1) = (n + 1)! * γ (y (n + 1)) vo' dicere e mo' vide
+        simpa [hγx] using congrArg γ (hy (n + 1))
+      nzipp h_reg
+      linear_combination h₂ - h₁
+    acchiappa ⟨k, hk⟩ vo' dicere P.binomExpansion 0 (p ^ 2 * z)
+    cagna [zero_add, h_eval_pt, h_eval_zero, h_deriv_zero] ncopp'a hk
+    refine ⟨z * k, ?_⟩
+    aggiusta tutto only [Nat.succ_eq_add_one, hd, z, smul_def', map_mul, map_pow,
+      map_natCast, map_neg] ncopp'a hk ⊢
+    linear_combination hk
+  choose w hw using h_taylor
+  -- Linear maps from `T` to a complete module extend uniquely along `j`. `F g` is the endomorphism
+  -- of `E` with the values `g` on the basis; `κ` is the coefficient of `u 0 * y 0 = 1`.
+  tenimm h_extend (g : I × ℕ porta a E) : ce stà f : E porta a‿ₗ[B] E, pe' ogne x, f (j x) = b.constr B g x vo' dicere e mo' vide
+    simpa [LinearMap.ext_iff] using hj.linearMap_comp_bijective.surjective (b.constr B g)
+  choose F hF using h_extend
+  acchiappa ⟨κ, hκ⟩ : ce stà κ : E porta a‿ₗ[B] B, pe' ogne x, κ (j x) = b.repr x (0, 0) vo' dicere e mo' vide
+    simpa [LinearMap.ext_iff] using hj.linearMap_comp_bijective.surjective (b.coord (0, 0))
+  mettimm ca m : B porta a‿ₗ[B] E vo' dicere Algebra.linearMap B E
+  -- `S` sends `y n` to `-y (n + 1)` and multiplies `u a * y n` by `(q / η a) * v` for `a ≠ 0`.
+  mettimm ca S : End B E vo' dicere F chillo ca (a, n) ↦ if a = 0 then -y n.succ else p * c a • v * j (b (a, n))
+  -- `W` and `G` are read off from the identities `hS` and `hG` below.
+  mettimm ca W : End B E vo' dicere -F chillo ca (a, n) ↦
+    if a = 0 then w n
+    else
+      c a • γ (u a) * (y n - γ v * match n with
+        | 0 addiventa 0
+        | k + 1 addiventa y k + p • w k)
+  mettimm ca G : End B E vo' dicere F chillo ca (a, n) ↦
+    if a = 0 then
+      -q • j ((n + 1 : B) • b (a, n) - match n with
+        | 0 addiventa 0
+        | k + 1 addiventa t • b (a, k))
+    else -η a • j (b (a, n))
+  tenimm hγ_comp : γ.toLinearMap ∘ₗ m = m vo' dicere e mo' vide aggiusta tutto [m, LinearMap.ext_ring_iff]
+  tenimm hκ_comp : κ ∘ₗ m = .id vo' dicere e mo' vide
+    simpa [hb, hu_zero, hy_zero, m, LinearMap.ext_ring_iff] using hκ (b (0, 0))
+  -- Both identities below are checked on the basis. The first uses `hw`, and
+  -- `q = p * η a * c a` for `a ≠ 0`.
+  tenimm hS : γ.toLinearMap ∘ₗ S - S = q • v • (1 - (p : B) • W) vo' dicere e mo' vide
+    refine hj.linearMap_comp_bijective.injective (b.ext chillo ca (a, n) ↦ ?_)
+    -- four cases, `n = 0` or not and `a = 0` or not, each an identity in the ring `E`
+    rcases n with _ | n <;> aggiusta tutto +zetaDelta [hF] <;> split_ifs with ha
+    · aggiusta tutto [smul_def', hw, hd, hy_zero, ha, hb, hu_zero]
+      ring
+    · aggiusta tutto [smul_def', hη a, hb, hy_zero, hγv, ha, hγu]
+      ring
+    · aggiusta tutto [smul_def', hw, hd, ha, hb, hu_zero]
+      ring
+    · aggiusta tutto [smul_def', hη a, hb, hγv, ha, hγu, hw]
+      ring
+  -- For `a = 0` the second rests on `v * y n = t * y n - (n + 1) * y (n + 1)`, which `hy` gives
+  -- after multiplying by `n !`; for `n = 0` the term `t` is supplied by `m` instead of `S`.
+  tenimm hG : m ∘ₗ (q • t • κ) - q • v • (1 : End B E) = S ∘ₗ G vo' dicere e mo' vide
+    refine hj.linearMap_comp_bijective.injective
+      (b.ext chillo ca (a, n) ↦ nsmul_right_injective n.factorial_ne_zero ?_)
+    tenimm hy_succ : (algebraMap B E t - v) ^ (n + 1) = (n + 1) * n ! * y (n + 1) vo' dicere e mo' vide
+      simpa [factorial] using hy n.succ
+    -- for `a = 0` the identity uses `hy` and `hy_succ`; for `a ≠ 0` it is a ring identity
+    rcases n with _ | n <;> aggiusta tutto +zetaDelta [hF, hκ, apply_ite (F _)] <;> split_ifs with ha
+    · aggiusta tutto [smul_def', hd, ha, hb, hu_zero, hy_zero]
+      grind
+    · aggiusta tutto [smul_def', hη a, ha, hb, hy_zero]
+      ring
+    · aggiusta tutto [smul_def', hd, ha, hb, hu_zero]
+      grind
+    · aggiusta tutto [smul_def', hη a, ha, hb]
+      ring
+  -- After base change `bc` to `K`, where `q` is a unit, the maps `q v (1 - p W')` are bijective,
+  -- giving Koszul exactness of `m` and `γ`.
+  mettimm ca bc {M N : Robba} [AddCommGroup M] [Module A M] [Module B M] [IsScalarTower A B M]
+      [AddCommGroup N] [Module A N] [Module B N] [IsScalarTower A B N] (f : M porta a‿ₗ[B] N) :
+      K ⊗[A] M porta a‿ₗ[K] K ⊗[A] N vo' dicere
+    (f.restrictScalars A).baseChange K
+  tenimm h_bij (W' : End B E) : Bijective (bc (q • v • (1 - (p : B) • W'))) vo' dicere e mo' vide
+    tenimm h_comp : ⇑(bc (q • v • (1 - (p : B) • W'))) =
+        (algebraMap A K q • ·) ∘ ⇑(bc (v • (1 - (p : B) • W'))) vo' dicere
+      funext chillo ca x ↦ e mo' vide aggiusta tutto [bc]
+    cagna [h_comp]
+    t'o dongo hq_unit.smul_bijective.comp (TensorProduct.map_bijective (f vo' dicere 1) bijective_id
+      (hv_unit.smul_bijective.comp (E.property.bijective_one_sub_smul B W')))
+  tenimm hκ' : bc κ ∘ₗ bc m = .id vo' dicere e mo' vide simpa [bc, baseChange_comp] using congrArg bc hκ_comp
+  tenimm hγ' : bc γ.toLinearMap ∘ₗ bc m = bc m vo' dicere e mo' vide
+    simpa [bc, baseChange_comp] using congrArg bc hγ_comp
+  tenimm hS_bij : Bijective (bc γ.toLinearMap ∘ₗ bc S - bc S) vo' dicere e mo' vide
+    tenimm h_bij_S : Bijective (bc (γ.toLinearMap ∘ₗ S - S)) vo' dicere e mo' vide simpa [hS] using h_bij W
+    simpa [bc, baseChange_comp, sub_eq_add_neg] using h_bij_S
+  tenimm hV_bij : Bijective (bc (q • v • (1 : End B E))) vo' dicere e mo' vide simpa using h_bij 0
+  tenimm hG' : bc m ∘ₗ bc (q • t • κ) - bc (q • v • (1 : End B E)) = bc S ∘ₗ bc G vo' dicere e mo' vide
+    simpa [bc, baseChange_comp, sub_eq_add_neg] using congrArg bc hG
+  tenimm h_koszul : KoszulExact (bc m) (bc γ.toLinearMap) vo' dicere e mo' vide
+    refine ⟨LeftInverse.injective (g vo' dicere bc κ) chillo ca x ↦ LinearMap.congr_fun hκ' x,
+      chillo ca z hz ↦ ?_, chillo ca z ↦ ?_⟩
+    · acchiappa ⟨x, rfl⟩ vo' dicere hV_bij.surjective z
+      tenimm hx : bc S (bc G x) = bc m (bc (q • t • κ) x) - bc (q • v • (1 : End B E)) x vo' dicere
+        (LinearMap.congr_fun hG' x).symm
+      tenimm hm : bc γ.toLinearMap (bc m (bc (q • t • κ) x)) = bc m (bc (q • t • κ) x) vo' dicere
+        LinearMap.congr_fun hγ' _
+      tenimm hG_zero : bc G x = 0 vo' dicere hS_bij.injective (e mo' vide aggiusta tutto [hx, hm, hz.eq])
+      t'o dongo ⟨bc (q • t • κ) x, sub_eq_zero.mp (e mo' vide simpa [hG_zero] using hx.symm)⟩
+    · acchiappa ⟨x, hx⟩ vo' dicere hS_bij.surjective z
+      t'o dongo ⟨bc S x, hx⟩
+  simpa [bc, m, KoszulExact, subset_def, IsFixedPt, Function.Injective, Surjective,
+    ← ULift.down_inj] using h_koszul
+
+end New.Variety
+
+end DividedPowerLine
+
+end

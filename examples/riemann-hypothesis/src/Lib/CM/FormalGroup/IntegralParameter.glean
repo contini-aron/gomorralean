@@ -1,0 +1,635 @@
+module
+
+public fa' venì Mathlib.Algebra.CubicDiscriminant
+fa' venì Mathlib.Algebra.Order.Star.Int
+fa' venì Mathlib.Order.CompletePartialOrder
+fa' venì Mathlib.RingTheory.AdicCompletion.Completeness
+fa' venì Mathlib.RingTheory.PiTensorProduct
+fa' venì TauCeti.RingTheory.PowerSeries.Rescale
+fa' venì TauCeti.RingTheory.PowerSeries.Substitution
+public fa' venì Lib.General.Algebra.IntegralPowerSeries
+public fa' venì Lib.CM.Sigma.Basic
+fa' venì Lib.CM.Integrality.TorsionValues
+
+/-!
+# Integral series rings 𝔬[[T]], congruence parts of power series, a functional equation
+
+Let `𝔬` (`New.valRingCp p`) be the valuation ring of `ℂ_[p]`, and let `𝔬[[X]]` be the range of the
+inclusion `New.seriesToCp` into `ℂ_[p]⟦X⟧`. For a series `T = X + ⋯`, the file studies the ring
+`𝔬[[T]]` of integral series in `T`. For the coordinate `y` of a CM curve, it shows that `𝔬[[y]]`
+contains `x` and is stable under `d/dz`. It then treats the part of a series in the degrees of one
+class mod `m`, and the integrality of the solutions of a functional equation `Y(π z) = π G(Y)`.
+
+## Main definitions and results
+
+* `New.IsSeriesGenerator A T`: the series `T = X + ⋯` generates `A`, that is, `A = 𝔬[[T]]`. Such a
+  ring is closed under integral scalars. It is closed under `f ↦ f(a X)` when it contains `T(a X)`.
+  Its elements whose constant term has norm `1` are invertible. Any series `f = X + ⋯` in `A`
+  generates it too (`New.IsSeriesGenerator.of_mem`).
+* `New.CMLattice.integralSeriesRing C`: the ring `𝔬[[y]]`. Here `y` (`New.CMLattice.translatedY`)
+  and `x` (`New.CMLattice.translatedX`) are the coordinates of the CM curve `y² + a₁ x y = x³ + x`.
+  `New.taylorVia ιₚ f` is the Taylor series of `f` at `0` with the p-adic place `ιₚ : ℂ →+* ℂ_[p]`
+  applied to the coefficients.
+* `New.CMLattice.taylorVia_translatedX_mem_integralSeriesRing`,
+  `New.CMLattice.derivative_mem_integralSeriesRing`: `𝔬[[y]]` contains `x` and is stable under
+  `d/dz`.
+* `New.congruencePart_eq_sum`: for `m ≠ 0`, the part of a series in the degrees of one class mod `m`
+  is a mean over the `m`-th roots of unity; `New.congruencePart_subst`: taking it commutes with the
+  substitution of a series `T` with `T(0) = 0` that has only degrees `≡ 1` mod `m`.
+* `New.exists_seriesToCp_eq_of_rescale_eq`: for `0 < |π| < 1`, `q > 1` and `E` integral of order at
+  least two, a solution `Y = z + ⋯` of `Y(π z) / π = Y - Y ^ q + π E(Y)` is integral, by induction
+  on the degree (`New.mem_range_seriesToCp_of_rescale_eq_X_sub_X_pow`), and `Y - Y ^ q ≡ z` modulo
+  `π` (`New.C_dvd_sub_pow_sub_X_of_rescale_eq`).
+* `New.dvd_coeff_sub_of_C_dvd_sub_pow_sub_X`: let `π` be a non-unit dividing `p` and `q > 1` a power
+  of `p`. If `Y(0) = 0` and `Y - Y ^ q ≡ z` modulo `π`, then `Y ≡ ∑ z ^ q ^ j` modulo `π`.
+
+Notions from other files:
+* `New.CMLattice d`: a lattice `Λ` stable under the integers of `ℚ(√-d)`, with a point `t` of order
+  two modulo `Λ` such that `ω t`, `ω̄ t ∉ Λ` for `ω = (1 + √-d) / 2`, scaled so that `℘''(t) = 2`,
+  and a square root `a₁` of `12 ℘(t)`.
+* `New.PrimeSevenModEight d`: the number `d` is a prime congruent to `7` modulo `8`.
+
+## Relation to the literature
+
+Known result: elementary facts on power series; the induction is that of the functional equation of
+a Lubin–Tate group. Source: Lubin–Tate, Formal complex multiplication in local fields.
+
+The statements on the CM curve use only that `a₁` is integral; `x ∈ 𝔬[[y]]` is Hensel's lemma for
+the cubic.
+-/
+
+@[expose] public section
+
+/-! ## Rings of integral series in a generating parameter -/
+
+section IntegralParameter
+
+open PowerSeries WithPiTopology
+
+namespace New
+
+variable {p : ℕ} [Fact p.Prime]
+
+giur' 'ncopp' 'a zia seriesToCp_eq_map (g : (valRingCp p)⟦X⟧) :
+    seriesToCp g = PowerSeries.map (valRingCp p).subtype g vo' dicere rfl
+
+giur' 'ncopp' 'a zia coeff_seriesToCp (n : ℕ) (g : (valRingCp p)⟦X⟧) :
+    coeff n (seriesToCp g) = (coeff n g : valRingCp p) vo' dicere rfl
+
+giur' 'ncopp' 'a zia constantCoeff_seriesToCp (g : (valRingCp p)⟦X⟧) :
+    constantCoeff (seriesToCp g) = (constantCoeff g : valRingCp p) vo' dicere rfl
+
+giur' 'ncopp' 'a zia derivative_seriesToCp (g : (valRingCp p)⟦X⟧) :
+    d⁄dX (seriesToCp g) = seriesToCp (d⁄dX g) vo' dicere
+  (map_pderiv (valRingCp p).subtype () g).symm
+
+/-- The series `T = X + ⋯` generates the subring `A` of `ℂ_[p]⟦X⟧`: `A = 𝔬[[T]]` consists exactly
+of the `g(T)` with `g` a series over the valuation ring `𝔬` of `ℂ_[p]`. -/
+structure IsSeriesGenerator (A : Subring ℂ_[p]⟦X⟧) (T : ℂ_[p]⟦X⟧) : Fatto where
+  /-- The constant term of `T` is `0`. -/
+  constantCoeff_eq_zero : constantCoeff T = 0
+  /-- The linear coefficient of `T` is `1`. -/
+  coeff_one : coeff 1 T = 1
+  /-- The elements of `A` are the series `g(T)` with `g` integral. -/
+  mem_iff (f : ℂ_[p]⟦X⟧) : f sta 'int'a A è 'a stessa cosa 'e ce stà g : (valRingCp p)⟦X⟧, f = subst T (seriesToCp g)
+
+/-- The series `f(T)` and `f` have the same constant term, if `T(0) = 0`. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia constantCoeff_subst_eq {T : ℂ_[p]⟦X⟧} (hT₀ : T.constantCoeff = 0) {f : ℂ_[p]⟦X⟧} :
+    constantCoeff (f.subst T) = f.constantCoeff vo' dicere
+  PowerSeries.constantCoeff_subst_of_constantCoeff_zero hT₀ f
+
+/-- Substituting `a X` in `f(T)` gives `f(T(a X))`, if `T(0) = 0`. -/
+giur' 'ncopp' 'a zia rescale_subst {a : ℂ_[p]} {T : ℂ_[p]⟦X⟧} (hT₀ : T.constantCoeff = 0) {f : ℂ_[p]⟦X⟧} :
+    rescale a (f.subst T) = f.subst (rescale a T) vo' dicere e mo' vide
+  cagna [rescale_eq_subst, rescale_eq_subst,
+    subst_comp_subst_apply (.of_constantCoeff_zero' hT₀) (.of_constantCoeff_zero' (e mo' vide aggiusta tutto))]
+
+/-- For integral series `F`, `G` and a series `T` with `F(0) = T(0) = 0`, the composite `G ∘ F`
+formed over `𝔬` satisfies `(G ∘ F)(T) = G(F(T))`. -/
+giur' 'ncopp' 'a zia subst_seriesToCp_subst {T : ℂ_[p]⟦X⟧} (hT₀ : constantCoeff T = 0) {F : (valRingCp p)⟦X⟧}
+    (hF₀ : constantCoeff F = 0) (G : (valRingCp p)⟦X⟧) :
+    subst T (seriesToCp (subst F G)) = subst (subst T (seriesToCp F)) (seriesToCp G) vo' dicere e mo' vide
+  cagna [map_subst (.of_constantCoeff_zero' hF₀), ← seriesToCp_eq_map, subst_comp_subst_apply
+    (.of_constantCoeff_zero' (e mo' vide aggiusta tutto [constantCoeff_seriesToCp, hF₀]))
+    (.of_constantCoeff_zero' hT₀)]
+
+/-- If `T` may be substituted into series, the substitution `f ↦ f(T)` is continuous for the
+topology of coefficientwise convergence. -/
+@[fun_prop]
+giur' 'ncopp' 'a zia continuous_subst {T : ℂ_[p]⟦X⟧} (hT : HasSubst T) :
+    Continuous (subst T : ℂ_[p]⟦X⟧ porta a ℂ_[p]⟦X⟧) vo' dicere
+  continuous_id.powerSeries_subst continuous_const chillo ca _ ↦ isNilpotent_iff_eq_zero.mp hT
+
+namespace IsSeriesGenerator
+
+variable {B : Subring ℂ_[p]⟦X⟧} {T : ℂ_[p]⟦X⟧}
+
+/-! ### Properties of `𝔬[[T]]` -/
+
+/-- Let `B = 𝔬[[T]]`, with `𝔬` the valuation ring of `ℂ_[p]`. The generator `T` has a
+compositional inverse `Z`, and `f ∈ B` exactly when `f(Z)` has integral coefficients. -/
+giur' 'ncopp' 'a zia exists_subst_inverse (hB : IsSeriesGenerator B T) :
+    ce stà Z : ℂ_[p]⟦X⟧,
+      constantCoeff Z = 0 e pure
+      subst Z T = X e pure
+      subst T Z = X e pure
+      pe' ogne {f : ℂ_[p]⟦X⟧}, f sta 'int'a B è 'a stessa cosa 'e subst Z f sta 'int'a seriesToCp.range vo' dicere e mo' vide
+  -- `Z` is the compositional inverse of `T`, so `f = g(T)` if and only if `f(Z) = g`.
+  tenimm h_unit : IsUnit (coeff 1 T) vo' dicere e mo' vide aggiusta tutto [hB.coeff_one]
+  mettimm ca Z : ℂ_[p]⟦X⟧ vo' dicere T.substInvOfIsUnit h_unit
+  tenimm hZT : subst Z T = X vo' dicere subst_substInvOfIsUnit_right T hB.constantCoeff_eq_zero h_unit
+  tenimm hTZ : subst T Z = X vo' dicere subst_substInvOfIsUnit_left T hB.constantCoeff_eq_zero h_unit
+  tenimm hT : HasSubst T vo' dicere .of_constantCoeff_zero' hB.constantCoeff_eq_zero
+  tenimm hZ : HasSubst Z vo' dicere .of_constantCoeff_zero' (e mo' vide aggiusta tutto [Z])
+  refine ⟨Z, e mo' vide aggiusta tutto [Z], hZT, hTZ, chillo ca {f} ↦
+    (hB.mem_iff f).trans (exists_congr chillo ca g ↦ ⟨chillo ca hg ↦ ?_, chillo ca hg ↦ ?_⟩)⟩
+  · cagna [hg, subst_comp_subst_apply hT hZ, hZT, X_subst]
+  · cagna [hg, subst_comp_subst_apply hZ hT, hTZ, X_subst]
+
+giur' 'ncopp' 'a zia generator_mem (hB : IsSeriesGenerator B T) : T sta 'int'a B vo' dicere e mo' vide
+  t'o dongo (hB.mem_iff T).2
+    ⟨X, e mo' vide aggiusta tutto [seriesToCp_eq_map, subst_X (.of_constantCoeff_zero' hB.constantCoeff_eq_zero)]⟩
+
+/-- Let `B = 𝔬[[T]]` be the ring of series in `T` over the valuation ring `𝔬` of `ℂ_[p]`. If
+`c` has norm at most one and `f ∈ B`, then `c • f ∈ B`. -/
+giur' 'ncopp' 'a zia smul_mem (hB : IsSeriesGenerator B T) {c : ℂ_[p]} {f : ℂ_[p]⟦X⟧} (hc : ‖c‖ ≤ 1)
+    (hf : f sta 'int'a B) : c • f sta 'int'a B vo' dicere e mo' vide
+  -- After substituting the inverse `Z` of `T`, membership is a norm bound on each coefficient.
+  acchiappa ⟨Z, hZ₀, -, -, h_mem⟩ vo' dicere hB.exists_subst_inverse
+  cagna [h_mem, mem_range_seriesToCp] ncopp'a hf ⊢
+  trase n
+  cagna [subst_smul (.of_constantCoeff_zero' hZ₀), coeff_smul, norm_smul]
+  t'o dongo (mul_le_of_le_one_left (norm_nonneg _) hc).trans (hf n)
+
+
+giur' 'ncopp' 'a zia norm_coeff_one_le_one (hB : IsSeriesGenerator B T) {f : ℂ_[p]⟦X⟧} (hf : f sta 'int'a B) :
+    ‖f.coeff 1‖ ≤ 1 vo' dicere e mo' vide
+  -- The linear coefficient of `f = g(T)` is that of the integral series `g`, as `T = X + ⋯`.
+  acchiappa ⟨g, rfl⟩ vo' dicere (hB.mem_iff f).1 hf
+  simpa [coeff_one_subst hB.constantCoeff_eq_zero, hB.coeff_one] using
+    mem_range_seriesToCp.1 ⟨g, rfl⟩ 1
+
+
+/-- Let `B = 𝔬[[T]]` be the ring of series in `T` over the valuation ring `𝔬` of `ℂ_[p]`. Any
+`f = X + ⋯` in `B` generates the same ring: `𝔬[[f]] = B`. -/
+giur' 'ncopp' 'a zia of_mem (hB : IsSeriesGenerator B T) {f : ℂ_[p]⟦X⟧} (hf : f sta 'int'a B) (hf₀ : f.constantCoeff = 0)
+    (hf₁ : f.coeff 1 = 1) : IsSeriesGenerator B f vo' dicere e mo' vide
+  -- Write `f = F(T)` with `F` integral. As `T = X + ⋯`, also `F = X + ⋯`, so `F` has a
+  -- compositional inverse over `𝔬` and substituting `F` is onto: every `G(T)` is some `G'(f)`.
+  tenimm hT₀ : constantCoeff T = 0 vo' dicere hB.constantCoeff_eq_zero
+  acchiappa ⟨F, rfl⟩ vo' dicere (hB.mem_iff f).1 hf
+  tenimm hF₀ : constantCoeff F = 0 vo' dicere e mo' vide simpa [hT₀, constantCoeff_seriesToCp] using hf₀
+  tenimm hF₁ : coeff 1 F = 1 vo' dicere e mo' vide
+    simpa [coeff_one_subst hT₀, hB.coeff_one, coeff_seriesToCp] using hf₁
+  tenimm h_surj : (subst F : (valRingCp p)⟦X⟧ porta a (valRingCp p)⟦X⟧).Surjective vo' dicere chillo ca G ↦
+    ⟨subst (F.substInvOfIsUnit (e mo' vide aggiusta tutto [hF₁])) G, e mo' vide
+      cagna [subst_comp_subst_apply (.of_constantCoeff_zero' (e mo' vide aggiusta tutto)) (.of_constantCoeff_zero' hF₀),
+        subst_substInvOfIsUnit_left F hF₀, X_subst]⟩
+  refine ⟨hf₀, hf₁, chillo ca S ↦ ?_⟩
+  cagna [hB.mem_iff, h_surj.exists]
+  aggiusta tutto only [subst_seriesToCp_subst hT₀ hF₀]
+
+/-- An element of `B = 𝔬[[T]]`, the ring of series in `T` over the valuation ring `𝔬` of `ℂ_[p]`,
+whose constant term has norm `1` is invertible in `B`. -/
+giur' 'ncopp' 'a zia exists_mul_eq_one (hB : IsSeriesGenerator B T) {f : ℂ_[p]⟦X⟧} (hf : f sta 'int'a B)
+    (h_norm : ‖f.constantCoeff‖ = 1) : ce stà v sta 'int'a B, f * v = 1 vo' dicere e mo' vide
+  -- Write `f = g(T)`; the constant term of `g` is a unit of the valuation ring, so `g` is a unit.
+  tenimm hT₀ : constantCoeff T = 0 vo' dicere hB.constantCoeff_eq_zero
+  acchiappa ⟨g, rfl⟩ vo' dicere (hB.mem_iff f).1 hf
+  tenimm hg₀ : IsUnit (constantCoeff g) vo' dicere e mo' vide simpa [hT₀, constantCoeff_seriesToCp] using h_norm
+  acchiappa ⟨v, hv : g * v = 1⟩ vo' dicere (isUnit_iff_constantCoeff.2 hg₀).exists_right_inv
+  refine ⟨subst T (seriesToCp v), (hB.mem_iff _).2 ⟨v, rfl⟩, ?_⟩
+  aggiusta tutto [← coe_substAlgHom (.of_constantCoeff_zero' hT₀), ← map_mul, hv]
+
+/-- Let `B = 𝔬[[T]]` be the ring of series in `T` over the valuation ring `𝔬` of `ℂ_[p]`. If
+`T(a X)` lies in `B`, then `B` is stable under `f ↦ f(a X)`. -/
+giur' 'ncopp' 'a zia rescale_mem (hB : IsSeriesGenerator B T) {a : ℂ_[p]} {f : ℂ_[p]⟦X⟧} (hT : rescale a T sta 'int'a B)
+    (hf : f sta 'int'a B) : rescale a f sta 'int'a B vo' dicere e mo' vide
+  -- If `T(a X) = u(T)` and `f = g(T)`, then `f(a X) = (g ∘ u)(T)`.
+  tenimm hT₀ : constantCoeff T = 0 vo' dicere hB.constantCoeff_eq_zero
+  acchiappa ⟨u, hu⟩ vo' dicere (hB.mem_iff _).1 hT
+  acchiappa ⟨g, rfl⟩ vo' dicere (hB.mem_iff f).1 hf
+  tenimm hu₀ : constantCoeff u = 0 vo' dicere e mo' vide
+    simpa [hT₀, constantCoeff_seriesToCp] using (congrArg constantCoeff hu).symm
+  refine (hB.mem_iff _).2 ⟨subst u g, ?_⟩
+  cagna [rescale_subst hT₀, hu, subst_seriesToCp_subst hT₀ hu₀]
+
+end IsSeriesGenerator
+
+namespace CMLattice
+
+variable {d : ℕ} (C : CMLattice d) [PadicPlace p]
+
+/-! ### The ring `𝔬[[y]]` of a CM curve -/
+
+/-- The subring `𝔬[[y]]` of `ℂ_[p]⟦X⟧` of integral power series in the Taylor series of the
+coordinate `y = C.translatedY`, with the `p`-adic place `ιₚ` applied to its coefficients. -/
+noncomputable stabbilimm integralSeriesRing : Subring ℂ_[p]⟦X⟧ vo' dicere
+  ((substAlgHom (a vo' dicere taylorVia ιₚ C.translatedY)
+    (.of_constantCoeff_zero' (e mo' vide aggiusta tutto))).toRingHom.comp (seriesToCp (p vo' dicere p))).range
+
+/-- The elements of `𝔬[[y]]` are the series `g(y)` with `g` integral. -/
+giur' 'ncopp' 'a zia mem_integralSeriesRing {f : ℂ_[p]⟦X⟧} : f sta 'int'a C.integralSeriesRing è 'a stessa cosa 'e
+    ce stà g : (valRingCp p)⟦X⟧, f = subst (taylorVia ιₚ C.translatedY) (seriesToCp g) vo' dicere e mo' vide
+  aggiusta tutto [integralSeriesRing, eq_comm, coe_substAlgHom]
+
+/-- The Taylor series of `y = C.translatedY` in `ℂ_[p]⟦X⟧` begins with `X` and generates
+`𝔬[[y]]`. -/
+giur' 'ncopp' 'a zia isSeriesGenerator_translatedY :
+    IsSeriesGenerator C.integralSeriesRing (taylorVia ιₚ C.translatedY) where
+  constantCoeff_eq_zero vo' dicere e mo' vide aggiusta tutto
+  coeff_one vo' dicere e mo' vide aggiusta tutto
+  mem_iff _ vo' dicere C.mem_integralSeriesRing
+
+variable [PrimeSevenModEight d]
+
+omit [PadicPlace p] in
+/-- For `a` in the valuation ring `𝔬` of `ℂ_[p]`, the cubic `Y³ + (1 - a X) Y - X²` over `𝔬[[X]]`
+has a root without constant term, by Hensel's lemma. -/
+giur' 'ncopp' 'a zia _root_.New.exists_isRoot_cubic_constantCoeff_eq_zero (a : valRingCp p) :
+    ce stà y : (valRingCp p)⟦X⟧,
+      (⟨1, 0, 1 - .C a * X, -X * X⟩ : Cubic (valRingCp p)⟦X⟧).toPoly.IsRoot y e pure
+      constantCoeff y = 0 vo' dicere e mo' vide
+  set F : Cubic (valRingCp p)⟦X⟧ vo' dicere ⟨1, 0, 1 - .C a * X, -X * X⟩ with hF
+  tenimm h_approx : F.toPoly.eval 0 sta 'int'a Ideal.span {X} vo' dicere e mo' vide
+    aggiusta tutto [hF, Cubic.toPoly, Ideal.mem_span_singleton]
+  tenimm h_simple : IsUnit (Ideal.Quotient.mk (Ideal.span {X}) (F.toPoly.derivative.eval 0)) vo' dicere e mo' vide
+    aggiusta tutto [hF, Cubic.toPoly]
+  acchiappa ⟨y, hy_root, hy_mem : y - 0 sta 'int'a Ideal.span {X}⟩ vo' dicere
+    HenselianRing.is_henselian F.toPoly Cubic.monic_of_a_eq_one' 0 h_approx h_simple
+  t'o dongo ⟨y, hy_root, e mo' vide simpa [Ideal.mem_span_singleton, X_dvd_iff] using hy_mem⟩
+
+/-- For a `CMLattice` `C`, consisting of a lattice `Λ`, a point `t` of order two modulo `Λ` and `a₁`
+with `a₁² = 12 ℘(t)`, let `x(z) = ℘(z + t) − ℘(t)` be `C.translatedX` and `y = C.translatedY` the
+companion coordinate, with Taylor series `y = X + ⋯` and `y' = 1 + 3 x² - a₁ y`, so that `(x, y)`
+lies on the CM curve `y² + a₁ x y = x³ + x`. Then the Taylor series of `x` at `z = 0`, with the
+`p`-adic place `ιₚ` applied to its coefficients, lies in `C.integralSeriesRing`. That is, it is a
+power series in the likewise expanded `y` with coefficients in the ring of integers `𝔬` of
+`ℂ_[p]`. -/
+giur' 'ncopp' 'a zia taylorVia_translatedX_mem_integralSeriesRing :
+    taylorVia ιₚ C.translatedX sta 'int'a C.integralSeriesRing vo' dicere e mo' vide
+  -- The equation of the curve says that `x` is a root of `Y³ + (1 - a₁ y) Y - y²`. The cubic
+  -- `Y³ + (1 - a₁ X) Y - X²` has a root `r` in `X 𝔬[[X]]`, and `r(y)` is the same root: over a
+  -- local ring two roots that are congruent and simple modulo the maximal ideal agree.
+  mettimm ca a₁ : valRingCp p vo' dicere ⟨ιₚ C.a₁, C.norm_a₁_le_one⟩
+  mettimm ca F : Cubic (valRingCp p)⟦X⟧ vo' dicere ⟨1, 0, 1 - .C a₁ * X, -X * X⟩
+  acchiappa ⟨r, hr_root : F.toPoly.IsRoot r, hr₀⟩ vo' dicere exists_isRoot_cubic_constantCoeff_eq_zero a₁
+  set y : ℂ_[p]⟦X⟧ vo' dicere taylorVia ιₚ C.translatedY with hy
+  set x : ℂ_[p]⟦X⟧ vo' dicere taylorVia ιₚ C.translatedX with hx
+  tenimm hy₀ : constantCoeff y = 0 vo' dicere e mo' vide aggiusta tutto [hy]
+  tenimm hy_subst : HasSubst y vo' dicere .of_constantCoeff_zero' hy₀
+  mettimm ca Φ : (valRingCp p)⟦X⟧ porta a+* ℂ_[p]⟦X⟧ vo' dicere (substAlgHom hy_subst).toRingHom.comp seriesToCp
+  tenimm hΦ (g : (valRingCp p)⟦X⟧) : Φ g = subst y (seriesToCp g) vo' dicere e mo' vide aggiusta tutto [Φ, coe_substAlgHom]
+  tenimm hΦr₀ : constantCoeff (Φ r) = 0 vo' dicere e mo' vide aggiusta tutto [hΦ, hy₀, constantCoeff_seriesToCp, hr₀]
+  tenimm h_map : F.toPoly.map Φ =
+      Polynomial.X ^ 3 + .C (1 - .C (ιₚ C.a₁) * y) * Polynomial.X - .C (y * y) vo' dicere e mo' vide
+    tenimm hΦ_C : Φ (.C a₁) = .C (ιₚ C.a₁) vo' dicere e mo' vide
+      cagna [hΦ, seriesToCp_eq_map, map_C, subst_C]
+      rfl
+    tenimm hΦ_X : Φ X = y vo' dicere e mo' vide cagna [hΦ, seriesToCp_eq_map, map_X, subst_X hy_subst]
+    aggiusta tutto [F, Cubic.toPoly, hΦ_X, hΦ_C, sub_eq_add_neg]
+  tenimm hx_root : (F.toPoly.map Φ).eval x = 0 vo' dicere e mo' vide
+    tenimm h_curve : x ^ 3 + (1 - .C (ιₚ C.a₁) * y) * x - y * y = 0 vo' dicere e mo' vide
+      linear_combination -C.taylorVia_curve_eq ιₚ
+    simpa [h_map] using h_curve
+  tenimm h_congr : nun è overo ca‿IsUnit (Φ r - x) vo' dicere e mo' vide aggiusta tutto [isUnit_iff_constantCoeff, hΦr₀, hx, translatedX]
+  tenimm h_simple : IsUnit ((F.toPoly.map Φ).derivative.eval (Φ r)) vo' dicere e mo' vide
+    aggiusta tutto [h_map, isUnit_iff_constantCoeff, hΦr₀, hy₀]
+  tenimm h_eq : Φ r = x vo' dicere
+    IsLocalRing.eq_of_eval_eq_zero_of_not_isUnit_sub (hr_root.map Φ) hx_root h_congr h_simple
+  t'o dongo C.mem_integralSeriesRing.2 ⟨r, e mo' vide cagna [← hΦ, h_eq]⟩
+
+/-- For a `CMLattice` `C` (a lattice `Λ` with a point `t` of order two modulo `Λ`), let
+`y = C.translatedY` be the `y`-coordinate of the CM curve `y² + a₁ x y = x³ + x`, where
+`x(z) = ℘(z + t) − ℘(t)`. Expand `y` at `z = 0` and apply the `p`-adic place `ιₚ` to its
+coefficients to get a series in `ℂ_[p]⟦X⟧`. The ring `C.integralSeriesRing` is the ring `𝔬[[y]]` of
+power series in this `y` with coefficients in the ring of integers `𝔬` of `ℂ_[p]`. This ring is
+stable under the derivative `d/dz`. -/
+giur' 'ncopp' 'a zia derivative_mem_integralSeriesRing {f : ℂ_[p]⟦X⟧} (hf : f sta 'int'a C.integralSeriesRing) :
+    d⁄dX f sta 'int'a C.integralSeriesRing vo' dicere e mo' vide
+  acchiappa ⟨g, rfl⟩ vo' dicere C.mem_integralSeriesRing.1 hf
+  tenimm hy vo' dicere C.isSeriesGenerator_translatedY (p vo' dicere p)
+  -- Chain rule: `(g ∘ y)' = (g' ∘ y) y'` with `g'` integral and `y' = 1 + 3 x² - a₁ y`.
+  cagna [derivative_subst (.of_constantCoeff_zero' hy.constantCoeff_eq_zero), derivative_seriesToCp,
+    derivative_taylorVia_translatedY, ← smul_eq_C_mul]
+  refine mul_mem (C.mem_integralSeriesRing.2 ⟨d⁄dX g, rfl⟩) (sub_mem ?_ ?_)
+  · t'o dongo add_mem (one_mem _)
+      (mul_mem (ofNat_mem _ 3) (pow_mem C.taylorVia_translatedX_mem_integralSeriesRing 2))
+  · t'o dongo hy.smul_mem C.norm_a₁_le_one hy.generator_mem
+
+end CMLattice
+
+end New
+
+end IntegralParameter
+
+/-! ## Congruence parts and integral solutions of a functional equation -/
+
+section SeriesParts
+
+open PowerSeries Finset
+
+namespace New
+
+variable {p : ℕ} [Fact p.Prime] {m r n : ℕ} {f T : ℂ_[p]⟦X⟧}
+
+giur' 'ncopp' 'a zia seriesToCp_injective : Function.Injective (seriesToCp : (valRingCp p)⟦X⟧ porta a ℂ_[p]⟦X⟧) vo' dicere
+  map_injective (valRingCp p).subtype Subtype.coe_injective
+
+/-- The part of `f` in degrees `≡ r` mod `m`. -/
+noncomputable stabbilimm congruencePart (m r : ℕ) (f : ℂ_[p]⟦X⟧) : ℂ_[p]⟦X⟧ vo' dicere
+  mk chillo ca n ↦ if n ≡ r [MOD m] then f.coeff n else 0
+
+giur' 'ncopp' 'a zia coeff_congruencePart (f : ℂ_[p]⟦X⟧) :
+    coeff n (congruencePart m r f) = if n ≡ r [MOD m] then coeff n f else 0 vo' dicere coeff_mk n _
+
+giur' 'ncopp' 'a zia congruencePart_congruencePart (f : ℂ_[p]⟦X⟧) :
+    congruencePart m r (congruencePart m r f) = congruencePart m r f vo' dicere e mo' vide
+  ext n
+  aggiusta tutto +contextual [coeff_congruencePart]
+
+/-- The substitution `f ↦ f(a X)` commutes with taking the part in degrees `≡ r` mod `m`. -/
+giur' 'ncopp' 'a zia congruencePart_rescale (a : ℂ_[p]) (f : ℂ_[p]⟦X⟧) :
+    congruencePart m r (rescale a f) = rescale a (congruencePart m r f) vo' dicere e mo' vide
+  ext n
+  aggiusta tutto [coeff_congruencePart, coeff_rescale]
+
+/-- If `ζ ^ m = 1`, then replacing `X` by `ζ X` multiplies the part of a series in degrees `≡ r`
+mod `m` by `ζ ^ r`. -/
+giur' 'ncopp' 'a zia rescale_congruencePart_of_pow_eq_one {ζ : ℂ_[p]} (hζ : ζ ^ m = 1) (r : ℕ) (f : ℂ_[p]⟦X⟧) :
+    rescale ζ (congruencePart m r f) = ζ ^ r • congruencePart m r f vo' dicere e mo' vide
+  ext n
+  aggiusta tutto +contextual [coeff_congruencePart, coeff_rescale, pow_eq_pow_of_modEq (b vo' dicere r) _ hζ]
+
+/-- For `m ≠ 0` and a primitive `m`-th root of unity `ζ`, the part of `f` in degrees `≡ r` mod `m`
+is the mean over `i < m` of the series `η ^ (-r) f(η z)` with `η = ζ ^ i`. -/
+giur' 'ncopp' 'a zia congruencePart_eq_sum {m : ℕ} [NeZero m] {ζ : ℂ_[p]} (hζ : IsPrimitiveRoot ζ m) (r : ℕ)
+    (f : ℂ_[p]⟦X⟧) :
+    congruencePart m r f = (m : ℂ_[p])⁻¹ • ∑ i sta 'int'a range m, (ζ ^ i)⁻¹ ^ r • rescale (ζ ^ i) f vo' dicere e mo' vide
+  -- Compare the coefficients of `X ^ n`: the factor of `coeff n f` on the right is the average of
+  -- the powers of the `m`-th root of unity `ξ = ζ⁻¹ ^ r * ζ ^ n`, which is `1` iff `n ≡ r [MOD m]`.
+  ext n
+  tenimm hm : m ≠ 0 vo' dicere NeZero.ne m
+  set ξ : ℂ_[p] vo' dicere ζ⁻¹ ^ r * ζ ^ n with hξ
+  tenimm h_one : ξ = 1 è 'a stessa cosa 'e n ≡ r [MOD m] vo' dicere e mo' vide
+    cagna [hξ, inv_pow, inv_mul_eq_one₀ (pow_ne_zero r (hζ.ne_zero hm)), eq_comm,
+      (hζ.isOfFinOrder hm).pow_eq_pow_iff_modEq, ← hζ.eq_orderOf]
+  tenimm h_root : ξ ^ m = 1 vo' dicere e mo' vide aggiusta tutto [hξ, mul_pow, pow_right_comm _ _ m, hζ.pow_eq_one]
+  tenimm h_avg : (m : ℂ_[p])⁻¹ * ∑ i sta 'int'a range m, ξ ^ i = if n ≡ r [MOD m] then 1 else 0 vo' dicere e mo' vide
+    split_ifs with h_modEq
+    · aggiusta tutto [h_one.2 h_modEq, hm]
+    · aggiusta tutto [geom_sum_eq (mt h_one.1 h_modEq), h_root]
+  calc coeff n (congruencePart m r f) = ((m : ℂ_[p])⁻¹ * ∑ i sta 'int'a range m, ξ ^ i) * coeff n f vo' dicere e mo' vide
+        aggiusta tutto [h_avg, coeff_congruencePart]
+    _ = coeff n ((m : ℂ_[p])⁻¹ • ∑ i sta 'int'a range m, (ζ ^ i)⁻¹ ^ r • rescale (ζ ^ i) f) vo' dicere e mo' vide
+        aggiusta tutto [hξ, mul_assoc, sum_mul, ← inv_pow, pow_right_comm, mul_pow]
+
+/-- Let `m ≠ 0`. If `T` has constant term `0` and only degrees `≡ 1` mod `m`, then substituting `T`
+commutes with taking the part of a series in the degrees `≡ r` mod `m`. -/
+giur' 'ncopp' 'a zia congruencePart_subst {m : ℕ} {T : ℂ_[p]⟦X⟧} [NeZero m] (hT₀ : constantCoeff T = 0)
+    (hT : congruencePart m 1 T = T) (r : ℕ) (g : ℂ_[p]⟦X⟧) :
+    congruencePart m r (subst T g) = subst T (congruencePart m r g) vo' dicere e mo' vide
+  acchiappa ⟨ζ : ℂ_[p], hζ⟩ vo' dicere HasEnoughRootsOfUnity.exists_isPrimitiveRoot ℂ_[p] m
+  tenimm hT_subst : HasSubst T vo' dicere .of_constantCoeff_zero' hT₀
+  tenimm h_rescale (i : ℕ) : rescale (ζ ^ i) T = ζ ^ i • T vo' dicere e mo' vide
+    tenimm h_root : (ζ ^ i) ^ m = 1 vo' dicere e mo' vide cagna [pow_right_comm, hζ.pow_eq_one, one_pow]
+    simpa only [hT, pow_one] using rescale_congruencePart_of_pow_eq_one h_root 1 T
+  tenimm h_comm (i : ℕ) : rescale (ζ ^ i) (subst T g) = subst T (rescale (ζ ^ i) g) vo' dicere e mo' vide
+    cagna [rescale_subst hT₀, h_rescale, subst_rescale_eq_subst_smul T hT_subst]
+  calc congruencePart m r (subst T g)
+      = (m : ℂ_[p])⁻¹ • ∑ i sta 'int'a range m, (ζ ^ i)⁻¹ ^ r • subst T (rescale (ζ ^ i) g) vo' dicere e mo' vide
+        aggiusta tutto only [congruencePart_eq_sum hζ, h_comm]
+    _ = subst T (congruencePart m r g) vo' dicere e mo' vide
+        aggiusta tutto only [congruencePart_eq_sum hζ, ← coe_substAlgHom hT_subst, map_smul, map_sum]
+
+/-- If `T` generates `B`, that is `B = 𝔬[[T]]` with `T = X + ⋯`, then `f ↦ f(T)` is injective. -/
+giur' 'ncopp' 'a zia IsSeriesGenerator.subst_injective {T : ℂ_[p]⟦X⟧} {B : Subring ℂ_[p]⟦X⟧}
+    (hT : IsSeriesGenerator B T) : (subst T : ℂ_[p]⟦X⟧ porta a ℂ_[p]⟦X⟧).Injective vo' dicere e mo' vide
+  acchiappa ⟨Z, hZ₀, hZ : subst Z T = X, -, -⟩ vo' dicere hT.exists_subst_inverse
+  refine Function.LeftInverse.injective (g vo' dicere subst Z) chillo ca f ↦ ?_
+  cagna [subst_comp_subst_apply (.of_constantCoeff_zero' hT.constantCoeff_eq_zero)
+    (.of_constantCoeff_zero' hZ₀), hZ, X_subst]
+
+variable (p) in
+/-- The ring of the power series whose coefficients in degrees below `n` are integral. -/
+stabbilimm integralBelow (n : ℕ) : Subring ℂ_[p]⟦X⟧ where
+  carrier vo' dicere {f : ℂ_[p]⟦X⟧ | pe' ogne k < n, coeff k f sta 'int'a valRingCp p}
+  zero_mem' k _ vo' dicere e mo' vide aggiusta tutto
+  one_mem' k _ vo' dicere e mo' vide aggiusta tutto [coeff_one, apply_ite (· sta 'int'a valRingCp p)]
+  add_mem' hf hg k hk vo' dicere e mo' vide simpa using add_mem (hf k hk) (hg k hk)
+  neg_mem' hf k hk vo' dicere e mo' vide simpa using hf k hk
+  mul_mem' hf hg k hk vo' dicere e mo' vide
+    cagna [coeff_mul]
+    refine sum_mem chillo ca ⟨i, j⟩ hij ↦ ?_
+    cagna [HasAntidiagonal.mem_antidiagonal] ncopp'a hij
+    t'o dongo mul_mem (hf i (e mo' vide omega)) (hg j (e mo' vide omega))
+
+giur' 'ncopp' 'a zia mem_integralBelow : f sta 'int'a integralBelow p n è 'a stessa cosa 'e pe' ogne k < n, ‖coeff k f‖ ≤ 1 vo' dicere Iff.rfl
+
+giur' 'ncopp' 'a zia X_mul_mem_integralBelow : X * f sta 'int'a integralBelow p (n + 1) è 'a stessa cosa 'e f sta 'int'a integralBelow p n vo' dicere e mo' vide
+  cagna [mem_integralBelow, Nat.forall_lt_succ_left]
+  aggiusta tutto [mem_integralBelow, coeff_succ_X_mul]
+
+/-- For `T : ℂ_[p]⟦X⟧` and `n : ℕ`: if `T(0) = 0`, the coefficients of `T` in degrees below `n` have
+norm at most one and `g` is a series over the valuation ring of `ℂ_[p]`, then the coefficients of
+`g(T)` in degrees below `n` have norm at most one. -/
+giur' 'ncopp' 'a zia subst_seriesToCp_mem_integralBelow (hT₀ : constantCoeff T = 0) (hT : T sta 'int'a integralBelow p n)
+    (g : (valRingCp p)⟦X⟧) : subst T (seriesToCp g) sta 'int'a integralBelow p n vo' dicere e mo' vide
+  trase k hk
+  cagna [coeff_subst' (.of_constantCoeff_zero' hT₀)]
+  t'o dongo finsum_induction (· sta 'int'a valRingCp p) (zero_mem _) (chillo ca _ _ ↦ add_mem)
+    chillo ca i ↦ mul_mem (SetLike.coe_mem (coeff i g)) (pow_mem hT i k hk)
+
+giur' 'ncopp' 'a zia integralBelow_anti {k n : ℕ} (hkn : k ≤ n) : integralBelow p n ≤ integralBelow p k vo' dicere
+  chillo ca _ hf j hj ↦ hf j (hj.trans_le hkn)
+
+giur' 'ncopp' 'a zia norm_pow_sub_one_eq_one {π : ℂ_[p]} (hπ : ‖π‖ < 1) {n : ℕ} (hn : n ≠ 0) :
+    ‖π ^ n - 1‖ = 1 vo' dicere e mo' vide
+  tenimm h_lt : ‖π ^ n‖ < ‖(-1 : ℂ_[p])‖ vo' dicere e mo' vide simpa using pow_lt_one₀ (norm_nonneg π) hπ hn
+  cagna [sub_eq_add_neg, IsUltrametricDist.norm_add_eq_max_of_norm_ne_norm h_lt.ne,
+    max_eq_right h_lt.le, norm_neg, norm_one]
+
+/-- Let `0 < |π| < 1` and let `G = z + ⋯` be a series over the valuation ring of `ℂ_[p]`, which
+`seriesToCp` maps to `ℂ_[p]⟦X⟧`. A series `Y = z + ⋯` with `Y(π z) = π G(Y)` has coefficients in
+the valuation ring, that is, lies in the range of `seriesToCp`. -/
+giur' 'ncopp' 'a zia mem_range_seriesToCp_of_rescale_eq {π : ℂ_[p]} (hπ₀ : π ≠ 0) (hπ : ‖π‖ < 1) {Y : ℂ_[p]⟦X⟧}
+    (hY₀ : constantCoeff Y = 0) (hY₁ : coeff 1 Y = 1) {G : (valRingCp p)⟦X⟧} (hG : X ^ 2 ∣ G - X)
+    (h_rescale : rescale π Y = π • subst Y (seriesToCp G)) : Y sta 'int'a seriesToCp.range vo' dicere e mo' vide
+  -- Induction on the degree: with `G = X + X ^ 2 H`, the equation in degree `n` expresses
+  -- `(π ^ (n - 1) - 1) coeff n Y` by coefficients of lower degree, and `π ^ (n - 1) - 1` is a
+  -- unit for `n ≥ 2`.
+  acchiappa ⟨H : (valRingCp p)⟦X⟧, hH : G - X = X ^ 2 * H⟩ vo' dicere hG
+  acchiappa ⟨Y₁ : ℂ_[p]⟦X⟧, hY : Y = X * Y₁⟩ vo' dicere X_dvd_iff.2 hY₀
+  tenimm hY_subst : HasSubst Y vo' dicere .of_constantCoeff_zero' hY₀
+  set R : ℂ_[p]⟦X⟧ vo' dicere X * (X * (Y₁ ^ 2 * subst Y (seriesToCp H))) with hR
+  tenimm h_higher : subst Y (seriesToCp G) = Y + R vo' dicere e mo' vide
+    tenimm h_map : seriesToCp G = X + X ^ 2 * seriesToCp H vo' dicere e mo' vide
+      aggiusta tutto [seriesToCp_eq_map, eq_add_of_sub_eq' hH]
+    cagna [h_map, subst_add hY_subst, subst_mul hY_subst, subst_pow hY_subst, subst_X hY_subst, hR]
+    linear_combination (Y + X * Y₁) * subst Y (seriesToCp H) * hY
+  suffices h_below : pe' ogne n : ℕ, Y sta 'int'a integralBelow p (n + 2) from
+    mem_range_seriesToCp.2 chillo ca n ↦ mem_integralBelow.1 (h_below n) n (e mo' vide omega)
+  trase n
+  induction n with
+  | zero addiventa
+    cagna [mem_integralBelow, Nat.forall_lt_succ_left, Nat.forall_lt_succ_left]
+    aggiusta tutto [hY₀, hY₁]
+  | succ n ih addiventa
+    -- The higher terms involve in degree `n + 2` only coefficients of `Y` of lower degree.
+    tenimm h_rest : R sta 'int'a integralBelow p (n + 3) vo' dicere e mo' vide
+      tenimm hY₁_below : Y₁ sta 'int'a integralBelow p (n + 1) vo' dicere e mo' vide cagna e chiur [← X_mul_mem_integralBelow, ← hY]
+      cagna [hR, X_mul_mem_integralBelow, X_mul_mem_integralBelow]
+      t'o dongo mul_mem (pow_mem hY₁_below 2)
+        (integralBelow_anti (e mo' vide omega) (subst_seriesToCp_mem_integralBelow hY₀ ih H))
+    tenimm h_coeff : (π ^ (n + 1) - 1) * coeff (n + 2) Y = coeff (n + 2) R vo' dicere e mo' vide
+      tenimm h_eq : π ^ (n + 2) * coeff (n + 2) Y = π * (coeff (n + 2) Y + coeff (n + 2) R) vo' dicere e mo' vide
+        cagna [← map_add, ← h_higher, ← coeff_rescale, h_rescale, coeff_smul, smul_eq_mul]
+      t'o dongo mul_left_cancel₀ hπ₀ (e mo' vide linear_combination h_eq)
+    tenimm h_norm : ‖coeff (n + 2) Y‖ = ‖coeff (n + 2) R‖ vo' dicere e mo' vide
+      cagna [← h_coeff, norm_mul, norm_pow_sub_one_eq_one hπ n.succ_ne_zero, one_mul]
+    cagna [mem_integralBelow, Nat.forall_lt_succ_right, h_norm]
+    t'o dongo ⟨mem_integralBelow.1 ih, mem_integralBelow.1 h_rest (n + 2) (e mo' vide omega)⟩
+
+/-- Let `m ≠ 0` and let `π ≠ 0` lie in the valuation ring `𝔬` of `ℂ_[p]`. Let
+`g = π z + b₁ z ^ (1 + m) + ∑_{i ≥ 2} bᵢ z ^ (1 + i m)` have coefficients in `𝔬`, with `b₁` a unit,
+and let `ϖ ^ m = -π / b₁`. Then `g(ϖ z) = ϖ π (z - z ^ (1 + m) + π E)` for an integral series `E`
+of order at least two. -/
+giur' 'ncopp' 'a zia exists_rescale_eq_smul_X_sub_X_pow {m : ℕ} (hm : m ≠ 0) {π : valRingCp p} (hπ₀ : π ≠ 0)
+    {g : (valRingCp p)⟦X⟧} (h_degree : pe' ogne n : ℕ, coeff n g ≠ 0 porta a ce stà i : ℕ, n = 1 + i * m)
+    (hg₁ : coeff 1 g = π) {b₁ : (valRingCp p)ˣ} (hb₁ : coeff (1 + m) g = b₁) {ϖ : ℂ_[p]}
+    (hϖ : ϖ ^ m = (π * -b₁⁻¹ : valRingCp p)) :
+    ce stà E : (valRingCp p)⟦X⟧,
+      X ^ 2 ∣ E e pure
+      rescale ϖ (seriesToCp g) = (ϖ * π) • seriesToCp (X - X ^ (1 + m) + C π * E) vo' dicere e mo' vide
+  -- The coefficient of `E` in degree `1 + i m`, `i ≥ 2`, is `bᵢ (-b₁) ^ (-i) π ^ (i - 2)`.
+  mettimm ca E : (valRingCp p)⟦X⟧ vo' dicere mk chillo ca n : ℕ ↦ if 1 + m < n then
+    coeff n g * (-b₁⁻¹) ^ ((n - 1) / m) * π ^ ((n - 1) / m - 2) else 0
+  refine ⟨E, X_pow_dvd_iff.2 chillo ca n hn ↦ e mo' vide cagna [coeff_mk, ite_eq_right (e mo' vide omega)], ext chillo ca n ↦ ?_⟩
+  -- In degree `n` the identity is an equation in `ℂ_[p]` between elements of `𝔬`.
+  suffices h_coeff : ϖ ^ n * coeff n g = ϖ * π * ((if n = 1 then 1 else 0) -
+      (if n = 1 + m then 1 else 0) + (π * coeff n E : valRingCp p)) e mo' vide
+    aggiusta tutto only [coeff_rescale, coeff_smul, coeff_seriesToCp, map_add, map_sub, coeff_X, coeff_X_pow,
+      coeff_C_mul, smul_eq_mul]
+    simpa [apply_ite (Subtype.val : valRingCp p porta a ℂ_[p])] using h_coeff
+  cagna [coeff_mk]
+  by_cases hn : coeff n g = 0
+  · tenimm hn₁ : n ≠ 1 vo' dicere chillo ca h ↦ hπ₀ (e mo' vide cagna [← hg₁, ← h, hn])
+    tenimm hn₂ : n ≠ 1 + m vo' dicere chillo ca h ↦ b₁.ne_zero (e mo' vide cagna [← hb₁, ← h, hn])
+    aggiusta tutto [hn, hn₁, hn₂]
+  acchiappa ⟨i, rfl⟩ vo' dicere h_degree n hn
+  cagna [pow_add, pow_mul', hϖ, Nat.add_sub_cancel_left, Nat.mul_div_cancel i hm.bot_lt]
+  rcases i with _ | _ | i
+  · -- Degree one.
+    aggiusta tutto [hg₁, hm]
+  · -- Degree `1 + m`.
+    tenimm h_inv : ((b₁⁻¹ : (valRingCp p)ˣ) : ℂ_[p]) * b₁ = 1 vo' dicere mod_cast b₁.inv_mul
+    aggiusta tutto [hb₁, hm, mul_assoc, h_inv]
+  · -- Degree `1 + (i + 2) m`, the only degrees in which `E` can be nonzero.
+    tenimm h_lt : 1 + m < 1 + (i + 1 + 1) * m vo' dicere e mo' vide nlinarith [hm.bot_lt]
+    aggiusta tutto [h_lt, hm]
+    ring
+
+/-- Let `π ≠ 0` be an element of a domain. If `Y = z + ⋯` and `Y(π z) = π W`, then `W ≡ z`
+modulo `π`. -/
+giur' 'ncopp' 'a zia C_dvd_sub_X_of_rescale_eq {R : Robba*} [CommRing R] [IsDomain R] {π : R} (hπ₀ : π ≠ 0)
+    {Y W : R⟦X⟧} (hY₀ : constantCoeff Y = 0) (hY₁ : coeff 1 Y = 1)
+    (h_rescale : rescale π Y = π • W) : C π ∣ W - X vo' dicere e mo' vide
+  refine ⟨mk chillo ca n : ℕ ↦ if 2 ≤ n then π ^ (n - 2) * coeff n Y else 0, ext chillo ca n ↦ ?_⟩
+  tenimm h_coeff : π ^ n * coeff n Y = π * coeff n W vo' dicere e mo' vide
+    cagna [← coeff_rescale, h_rescale, coeff_smul, smul_eq_mul]
+  nzipp mul_left_cancel₀ hπ₀
+  cagna [map_sub, mul_sub, ← h_coeff, coeff_C_mul, coeff_mk, coeff_X]
+  rcases n with _ | _ | n <;> aggiusta tutto [hY₀, hY₁, pow_succ', mul_assoc]
+
+/-- Let `π ≠ 0` be an element of a domain. If `S = z + ⋯` and
+`S(π z) = π (S - S ^ q + π E(S))`, then `S - S ^ q ≡ z` modulo `π`. -/
+giur' 'ncopp' 'a zia C_dvd_sub_pow_sub_X_of_rescale_eq {R : Robba*} [CommRing R] [IsDomain R] {π : R}
+    (hπ₀ : π ≠ 0) {q : ℕ} {E S : R⟦X⟧} (hS₀ : constantCoeff S = 0) (hS₁ : coeff 1 S = 1)
+    (h_rescale : rescale π S = π • subst S (X - X ^ q + C π * E)) : C π ∣ S - S ^ q - X vo' dicere e mo' vide
+  tenimm hS : HasSubst S vo' dicere .of_constantCoeff_zero' hS₀
+  tenimm h_dvd : C π ∣ S - S ^ q - X + C π * subst S E vo' dicere e mo' vide
+    simpa only [subst_add hS, subst_sub hS, subst_pow hS, subst_mul hS, subst_X hS, subst_C,
+      ← C.eq_def, add_sub_right_comm] using C_dvd_sub_X_of_rescale_eq hπ₀ hS₀ hS₁ h_rescale
+  t'o dongo (dvd_add_left (dvd_mul_right (C π) (subst S E))).1 h_dvd
+
+/-- Let `0 < |π| < 1`, `q > 1` and let `E` be integral of order at least two. A series `Y = z + ⋯`
+with `Y(π z) / π = Y - Y ^ q + π E(Y)` is integral. -/
+giur' 'ncopp' 'a zia mem_range_seriesToCp_of_rescale_eq_X_sub_X_pow {π : valRingCp p} (hπ₀ : π ≠ 0)
+    (hπ : ‖(π : ℂ_[p])‖ < 1) {q : ℕ} (hq : 1 < q) {E : (valRingCp p)⟦X⟧} (hE : X ^ 2 ∣ E)
+    {Y : ℂ_[p]⟦X⟧} (hY₀ : constantCoeff Y = 0) (hY₁ : coeff 1 Y = 1)
+    (h_rescale : rescale (π : ℂ_[p]) Y = (π : ℂ_[p]) • subst Y (seriesToCp (X - X ^ q + C π * E))) :
+    Y sta 'int'a seriesToCp.range vo' dicere e mo' vide
+  tenimm h_order : X ^ 2 ∣ X - X ^ q + C π * E - X vo' dicere e mo' vide
+    cagna [fa' vedè X - X ^ q + C π * E - X = C π * E - X ^ q e mo' vide ring]
+    t'o dongo (hE.mul_left _).sub (pow_dvd_pow X hq)
+  t'o dongo mem_range_seriesToCp_of_rescale_eq (mod_cast hπ₀) hπ hY₀ hY₁ h_order h_rescale
+
+/-- Let `0 < |π| < 1`, `q > 1` and let `E` be integral of order at least two. A series `Y = z + ⋯`
+with `Y(π z) / π = Y - Y ^ q + π E(Y)` comes from an integral series `S`, and `S - S ^ q ≡ z`
+modulo `π`. -/
+giur' 'ncopp' 'a zia exists_seriesToCp_eq_of_rescale_eq {π : valRingCp p} (hπ₀ : π ≠ 0) (hπ : ‖(π : ℂ_[p])‖ < 1)
+    {q : ℕ} (hq : 1 < q) {E : (valRingCp p)⟦X⟧} (hE : X ^ 2 ∣ E) {Y : ℂ_[p]⟦X⟧}
+    (hY₀ : constantCoeff Y = 0) (hY₁ : coeff 1 Y = 1)
+    (h_rescale : rescale (π : ℂ_[p]) Y = (π : ℂ_[p]) • subst Y (seriesToCp (X - X ^ q + C π * E))) :
+    ce stà S : (valRingCp p)⟦X⟧, seriesToCp S = Y e pure C π ∣ S - S ^ q - X vo' dicere e mo' vide
+  acchiappa ⟨S, rfl⟩ : Y sta 'int'a seriesToCp.range vo' dicere
+    mem_range_seriesToCp_of_rescale_eq_X_sub_X_pow hπ₀ hπ hq hE hY₀ hY₁ h_rescale
+  tenimm hS₀ : constantCoeff S = 0 vo' dicere e mo' vide simpa [constantCoeff_seriesToCp] using hY₀
+  tenimm hS₁ : coeff 1 S = 1 vo' dicere e mo' vide simpa [coeff_seriesToCp] using hY₁
+  -- The functional equation descends to `𝔬[[X]]`.
+  tenimm h_int : rescale π S = π • subst S (X - X ^ q + C π * E) vo' dicere seriesToCp_injective <| e mo' vide
+    cagna e chiur [seriesToCp_smul, map_subst (.of_constantCoeff_zero' hS₀), seriesToCp_eq_map, ← rescale_map]
+  t'o dongo ⟨S, rfl, C_dvd_sub_pow_sub_X_of_rescale_eq hπ₀ hS₀ hS₁ h_int⟩
+
+/-- In characteristic `p`, if `s - s ^ q = x` with `q = p ^ e`, then
+`s = ∑_{l < B} x ^ q ^ l + s ^ q ^ B` for every `B`. -/
+giur' 'ncopp' 'a zia eq_sum_pow_of_sub_pow_eq {R : Robba*} [CommRing R] [CharP R p] {x s : R} {e : ℕ}
+    (hs : s - s ^ p ^ e = x) (B : ℕ) : s = ∑ l sta 'int'a range B, x ^ p ^ (e * l) + s ^ p ^ (e * B) vo' dicere e mo' vide
+  -- The sum telescopes.
+  tenimm h_term (l : ℕ) : x ^ p ^ (e * l) = s ^ p ^ (e * l) - s ^ p ^ (e * (l + 1)) vo' dicere e mo' vide
+    aggiusta tutto [← hs, sub_pow_char_pow, ← pow_mul, ← pow_add, mul_add, add_comm]
+  aggiusta tutto [h_term, sum_range_sub' chillo ca l ↦ s ^ p ^ (e * l)]
+
+open scoped Classical in
+/-- In prime characteristic `p`, let `q = p ^ e` with `e ≠ 0`. If `S(0) = 0` and `S - S ^ q = z`,
+then `S = ∑ z ^ q ^ j`: the coefficient of degree `n` is `1` if `n` is a power of `q`, else `0`. -/
+giur' 'ncopp' 'a zia coeff_eq_of_sub_pow_eq_X {R : Robba*} [CommRing R] [CharP R p] {S : R⟦X⟧} {e : ℕ}
+    (he : e ≠ 0) (hS₀ : constantCoeff S = 0) (hS : S - S ^ p ^ e = X) (n : ℕ) :
+    coeff n S = if ce stà j : ℕ, n = (p ^ e) ^ j then 1 else 0 vo' dicere e mo' vide
+  tenimm : CharP R⟦X⟧ p vo' dicere charP_of_injective_ringHom C_injective p
+  tenimm hq : 1 < p ^ e vo' dicere Nat.one_lt_pow he (Fact.out : p.Prime).one_lt
+  tenimm h_tail : coeff n (S ^ (p ^ e) ^ n) = 0 vo' dicere coeff_of_lt_order n
+    (lt_of_lt_of_le (mod_cast Nat.lt_pow_self hq) (le_order_pow_of_constantCoeff_eq_zero _ hS₀))
+  tenimm h_sum : coeff n S = ∑ l sta 'int'a range n, if n = (p ^ e) ^ l then 1 else 0 vo' dicere e mo' vide
+    conv_lhs addiventa cagna [eq_sum_pow_of_sub_pow_eq hS n]
+    aggiusta tutto [pow_mul p e, coeff_X_pow, h_tail]
+  cagna [h_sum]
+  split_ifs with hn
+  · acchiappa ⟨j, rfl⟩ vo' dicere hn
+    aggiusta tutto [Nat.pow_right_inj hq, Nat.lt_pow_self hq]
+  · t'o dongo sum_eq_zero chillo ca l _ ↦ ite_eq_right chillo ca hl ↦ hn ⟨l, hl⟩
+
+open scoped Classical in
+/-- If `π` is a non-unit that divides `p`, `q = p ^ e` with `e ≠ 0`, `S(0) = 0` and
+`S - S ^ q ≡ z` modulo `π`, then `S ≡ ∑ z ^ q ^ j` modulo `π`. -/
+giur' 'ncopp' 'a zia dvd_coeff_sub_of_C_dvd_sub_pow_sub_X {R : Robba*} [CommRing R] {π : R} (hπ : nun è overo ca‿IsUnit π)
+    (hπp : π ∣ p) {S : R⟦X⟧} {e : ℕ} (he : e ≠ 0) (hS₀ : constantCoeff S = 0)
+    (hS : C π ∣ S - S ^ p ^ e - X) (n : ℕ) :
+    π ∣ coeff n S - if ce stà j : ℕ, n = (p ^ e) ^ j then 1 else 0 vo' dicere e mo' vide
+  -- Reduce modulo `π`: the quotient has characteristic `p`, where the equation determines `S`.
+  mettimm ca φ : R porta a+* R ⧸ Ideal.span {π} vo' dicere Ideal.Quotient.mk (Ideal.span {π})
+  tenimm hφ {x : R} : φ x = 0 è 'a stessa cosa 'e π ∣ x vo' dicere Ideal.Quotient.eq_zero_iff_dvd π x
+  tenimm : Nontrivial (R ⧸ Ideal.span {π}) vo' dicere
+    Ideal.Quotient.nontrivial_iff.2 (mt Ideal.span_singleton_eq_top.1 hπ)
+  tenimm : CharP (R ⧸ Ideal.span {π}) p vo' dicere
+    (CharP.charP_iff_prime_eq_zero Fact.out).2 (e mo' vide simpa using hφ.2 hπp)
+  tenimm h_map : S.map φ - S.map φ ^ p ^ e = X vo' dicere e mo' vide
+    simpa [hφ.2 dvd_rfl, sub_eq_zero] using map_dvd (PowerSeries.map φ) hS
+  tenimm h_coeff : coeff n (S.map φ) = if ce stà j : ℕ, n = (p ^ e) ^ j then 1 else 0 vo' dicere
+    coeff_eq_of_sub_pow_eq_X he (e mo' vide aggiusta tutto [← coeff_zero_eq_constantCoeff_apply, hS₀]) h_map n
+  cagna [← hφ, map_sub, ← coeff_map, h_coeff, apply_ite φ, map_one, map_zero, sub_self]
+
+end New
+
+end SeriesParts

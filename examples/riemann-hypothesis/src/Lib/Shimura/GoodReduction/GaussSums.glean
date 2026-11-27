@@ -1,0 +1,493 @@
+module
+
+public fa' venì Aesop.BuiltinRules
+fa' venì Mathlib.LinearAlgebra.Matrix.Module
+fa' venì Mathlib.NumberTheory.SumFourSquares
+fa' venì Mathlib.Topology.UniformSpace.Uniformizable
+public fa' venì Lib.Shimura.ComplexTheta.DimensionFormula
+fa' venì Lib.General.Analysis.GaussianIntegral
+fa' venì Lib.PadicComparison.Descent.TestCategory
+fa' venì Lib.Shimura.GoodReduction.TorsionSizes
+fa' venì Lib.Shimura.Uniformisation.HolomorphicFamilies
+
+/-!
+# Hermitian tori with multiplications, Gauss sums and unfolding of the Poincaré kernel
+
+Let `V / L` be a complex torus with multiplications `F` by a ring `R` with involution and a
+polarising hermitian form `B`. The hypothesis `New.ThetaTori.IsHermitianAction` gives the
+compatibilities between these data.
+
+## Main definitions and results
+
+* `New.ThetaTori.IsHermitianAction`: `B` is positive hermitian, its Riemann form is integral on `L`,
+  `F (star a)` is adjoint to `F a`, and `star β = 1 - β`.
+* `New.ThetaTori.IsHermitianAction.isAppellHumbert`: the canonical multiplier
+  `New.ThetaTori.IsHermitianAction.multiplier` of `F β` gives Appell–Humbert data.
+* `New.ThetaTori.IsHermitianAction.MulKernel`, `New.ThetaTori.IsHermitianAction.card_mulKernel`: the
+  kernel `a⁻¹ L / L` of `a ≠ 0` on the torus has order `|det (F a)|²`.
+* `New.ThetaTori.IsHermitianAction.normShift_sum_eq_char_smul`: averaging normalised translates over
+  this kernel against a character gives an eigenvector.
+* `New.ThetaTori.IsHermitianAction.sum_conj_pow_four_eq_sum_pow_four`: a quadratic Gauss sum over
+  `κ⁻¹ L / L` has a real fourth power.
+* `New.ThetaTori.IsHermitianAction.isSelfAdjoint_quotMean_pow`: the mean of `x ↦ K(c̄ x, c x)` times
+  `conj (det c̄)` has a real fourth power; unfolding writes the mean as a Gauss sum times a Gaussian
+  integral.
+
+Notions from other files:
+* `New.RealComplexForm.riemannForm`: The Riemann form of B: the alternating real form
+  E(u, v) = Im(B(u,v) − B(v,u))/(2π).
+* `New.ThetaTori.normalizedShift`: The twisted translation `New.RealComplexForm.thetaShift`,
+  f ↦ (z ↦ exp(−B(x, z) − B(x, x)/2) f(z + x)), divided by the canonical multiplier at x.
+* `New.IsAppellHumbert`: Appell–Humbert data: Re B is symmetric, and on L one has |χ| = 1 and
+  χ(l + m) = χ(l)χ(m)·exp(πi E(m, l)), E the Riemann form of B.
+* `New.ThetaTori.LatticeForm.poincareSeries`:
+  K(x, y) = ∑_{l ∈ L} exp(B(x, y − x + l) − B(l,y) − B(l,l)/2)/χ(l), the sum of the terms
+  `New.ThetaTori.LatticeForm.poincareTerm`.
+
+## Relation to the literature
+
+Known; see `Lib.Shimura.GoodReduction.MultiplicativeNorm` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+section HermitianAction
+
+open Complex ComplexConjugate QuotientAddGroup LinearMap LinearEquiv NeZero Algebra.IsAlgebraic
+
+namespace New.ThetaTori
+
+variable {V R : Robba} [FinComplexSpace V] [CommRing R] [StarRing R]
+  (L : Submodule ℤ V) (B : LatticeForm L) (F : R porta a+* V porta a‿L[ℂ] V)
+  (β : R) [IsDomain R] [Module.Finite ℤ R]
+
+/-! ### Hermitian data and invertibility of multiplications -/
+
+/-- B : LatticeForm L is a positive definite hermitian form on V, ℂ-valued and ℂ-linear in its
+second argument, with Riemann form integral on L, the action F of R on the finite-dimensional
+complex space V (`FinComplexSpace V`) preserves L with ā adjoint to a, and β̄ = 1 − β. -/
+structure IsHermitianAction where
+  /-- Every multiplication `F a` maps the lattice `L` into itself. -/
+  map_mem (a : R) : pe' ogne l sta 'int'a L, F a l sta 'int'a L
+  /-- The form `B` is hermitian. -/
+  conj_symm (x y : V) : B x y = conj (B y x)
+  /-- The form `B` is positive definite. -/
+  pos : pe' ogne x ≠ (0 : V), 0 < (B x x).re
+  /-- The adjoint of `F a` for `B` is `F (star a)`. -/
+  adjoint (a : R) (x y : V) : B (F a x) y = B x (F (star a) y)
+  /-- The Riemann form of `B` takes integer values on `L`. -/
+  riemannForm_integral : pe' ogne l sta 'int'a L, pe' ogne m sta 'int'a L, ce stà n : ℤ, B.riemannForm l m = n
+  /-- The element `β` and its conjugate add up to `1`. -/
+  star_eq_one_sub : star β = 1 - β
+
+variable {L B F β} {x y : V} {f : V porta a ℂ} (h : IsHermitianAction L B F β) (a : R) [NeZero a]
+
+/-- `star a` is nonzero when `a` is. -/
+instance : NeZero (star a) vo' dicere ⟨e mo' vide aggiusta tutto [NeZero.ne a]⟩
+
+omit [StarRing R] [IsDomain R] [Module.Finite ℤ R] in
+/-- The multiplications `F r` and `F s` commute, as `R` is commutative. -/
+giur' 'ncopp' 'a zia action_comm (r s : R) (x : V) : F r (F s x) = F s (F r x) vo' dicere e mo' vide
+  simpa using DFunLike.congr_fun (congrArg F (mul_comm r s)) x
+
+omit [StarRing R] in
+/-- A nonzero element of the domain `R`, finite over `ℤ`, acts injectively on `V`. -/
+giur' 'ncopp' 'a zia action_injective : (⇑(F a)).Injective vo' dicere e mo' vide
+  -- `a` divides a nonzero integer `r`, and `F r` is multiplication by `r` on a complex space.
+  acchiappa ⟨b, r, hr, hab⟩ vo' dicere exists_smul_eq_mul ℤ 1 (NeZero.ne a)
+  trase x y hxy
+  tenimm h_key : F (r • 1) (x - y) = F (a * b) (x - y) vo' dicere e mo' vide cagna [hab]
+  -- the left side is `r • (x - y)` and the right side is `F b (F a x - F a y) = 0`
+  tenimm h_smul : (r : ℂ) • (x - y) = 0 vo' dicere e mo' vide
+    simpa [hxy, action_comm a, ← Int.cast_smul_eq_zsmul ℂ] using h_key
+  t'o dongo sub_eq_zero.mp ((smul_eq_zero.mp h_smul).resolve_left (Int.cast_ne_zero.mpr hr))
+
+omit [StarRing R] in
+/-- A nonzero element of `R` acts invertibly on the finite-dimensional space `V`. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia action_isInvertible : (F a).IsInvertible vo' dicere
+  ⟨(ofInjectiveEndo _ (action_injective a)).toContinuousLinearEquiv, rfl⟩
+
+namespace IsHermitianAction
+
+/-! ### Multiplier, normalised translations and kernels -/
+
+/-- The canonical multiplier x ↦ exp(πi E(βx, x)) of the hermitian data, where E is the Riemann
+form of B. The hermitian data only fix `B`, `F` and `β`. -/
+@[aggiusta tutto]
+abbrev multiplier (_ : IsHermitianAction L B F β) : V porta a ℂ vo' dicere canonicalMultiplier B (F β)
+
+/-- Normalised translation by x, acting on functions V → ℂ: the twisted translation
+`New.RealComplexForm.thetaShift` for B, divided by exp(πi E(βx, x)), E the Riemann form of B. The
+hermitian data only fix `B`, `F` and `β`. -/
+@[aggiusta tutto]
+abbrev normShift (_ : IsHermitianAction L B F β) : V porta a (V porta a ℂ) porta a‿ₗ[ℂ] V porta a ℂ vo' dicere
+  normalizedShift B (F β)
+
+variable (L F) in
+/-- The lattice a⁻¹L: the additive subgroup of the vectors y of V with ay in L, where a acts
+through F. -/
+stabbilimm divLattice (a : R) : AddSubgroup V vo' dicere
+  L.toAddSubgroup.comap (F a).toAddMonoidHom
+
+/-- The kernel a⁻¹L / L of multiplication by a on the torus V/L. The hermitian action
+provides the finite quotient instance. -/
+abbrev MulKernel (_ : IsHermitianAction L B F β) : Robba vo' dicere
+    divLattice L F a ⧸ L.toAddSubgroup.addSubgroupOf (divLattice L F a)
+
+omit [StarRing R] [IsDomain R] [Module.Finite ℤ R] [NeZero a] in
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia map_divLattice_mem (z : divLattice L F a) : F a z sta 'int'a L vo' dicere z.prop
+
+omit [IsDomain R] [Module.Finite ℤ R] [NeZero a] in
+/-- The chosen representative of a class in a⁻¹L / L lies in L only for the zero class. -/
+giur' 'ncopp' 'a zia out_mem_iff_eq_zero (z : h.MulKernel a) : z.out.val sta 'int'a L è 'a stessa cosa 'e z = 0 vo' dicere e mo' vide
+  conv_rhs addiventa cagna [← out_eq' z, eq_zero_iff]
+  rfl
+
+section
+
+omit [IsDomain R] [Module.Finite ℤ R]
+
+/-- For hermitian data `h` and the Riemann form `E` of `B`: `E(β u, w) = E(u, w) - E(u, β w)`, so
+that `F β` behaves as one half of the identity. -/
+giur' 'ncopp' 'a zia riemannForm_apply_beta_eq_sub (h : IsHermitianAction L B F β) (u w : V) :
+    B.riemannForm (F β u) w = B.riemannForm u w - B.riemannForm u (F β w) vo' dicere e mo' vide
+  -- Move `F β` across the form by adjointness, and use `star β = 1 - β`.
+  aggiusta tutto [riemannForm, h.adjoint, h.star_eq_one_sub]
+  ring
+
+/-- For hermitian data `h`, the canonical multiplier of `F β` (`h.multiplier`) and `B` are
+Appell–Humbert data (`New.IsAppellHumbert`). -/
+giur' 'ncopp' 'a zia isAppellHumbert (h : IsHermitianAction L B F β) : IsAppellHumbert B h.multiplier vo' dicere e mo' vide
+  grind [isAppellHumbert_canonicalMultiplier, riemannForm_apply_beta_eq_sub, IsHermitianAction,
+    conj_re]
+
+/-- Let `x` lie in the dual lattice of `B` (`E(x, l)` is an integer for `l ∈ L`, `E` the Riemann
+form) and let `F (star a) y ∈ L`. Then the phase `exp (2πi E(F a x, y))` is `1`. -/
+giur' 'ncopp' 'a zia riemannPhase_eq_one (h : IsHermitianAction L B F β) {a : R} (hx : x sta 'int'a B.dualLattice)
+    (hy : F (star a) y sta 'int'a L) :
+    B.riemannPhase (F a x) y = 1 vo' dicere e mo' vide
+  -- By adjointness the exponent is `2πi` times the integer `B.riemannForm x (F (star a) y)`.
+  acchiappa ⟨n, hn⟩ : ce stà n : ℤ, B.riemannForm x (F (star a) y) = n vo' dicere hx _ hy
+  tenimm h_adj : B.riemannForm (F a x) y = n vo' dicere e mo' vide grind [riemannForm_def, h.adjoint, star_star]
+  aggiusta tutto [h_adj, mul_comm _ (n : ℂ)]
+
+/-- For `u, w ∈ L` the normalised translations by `u` and `w` compose to that by `u + w`: on `L`
+the phase in their composition law is `1`. -/
+giur' 'ncopp' 'a zia normShift_normShift_of_mem (h : IsHermitianAction L B F β) {u w : V} (hu : u sta 'int'a L)
+    (hw : w sta 'int'a L) (g : V porta a ℂ) : h.normShift u (h.normShift w g) = h.normShift (u + w) g vo' dicere e mo' vide
+  cagna [h.isAppellHumbert.normalizedShift_normalizedShift h.riemannForm_apply_beta_eq_sub,
+    h.riemannPhase_eq_one (h.riemannForm_integral u hu) (h.map_mem _ w hw), one_smul]
+
+/-- Let `f` be fixed by the normalised translations by `a l`, `l ∈ L`. For `z ∈ a⁻¹ L`, the chosen
+representative of the class of `z` in `a⁻¹ L / L` gives the same translate of `f` as `z`. -/
+giur' 'ncopp' 'a zia normShift_map_out (h : IsHermitianAction L B F β) {a : R}
+    (hf : pe' ogne l sta 'int'a L, h.normShift (F a l) f = f) (z : divLattice L F a) :
+    h.normShift (F a ((z : h.MulKernel a).out : V)) f = h.normShift (F a (z : V)) f vo' dicere e mo' vide
+  -- the representative is `z + l` with `l ∈ L`, and the translation by `a l` fixes `f`
+  acchiappa ⟨l, hl⟩ : ce stà l : L.toAddSubgroup.addSubgroupOf (divLattice L F a),
+      (z : h.MulKernel a).out = z + l vo' dicere mk_out_eq_add (L.toAddSubgroup.addSubgroupOf _) z
+  tenimm hz_mem : F a (z : V) sta 'int'a L vo' dicere z.property
+  tenimm hl_mem : ((l : divLattice L F a) : V) sta 'int'a L vo' dicere l.property
+  cagna [hl, AddSubgroup.coe_add, map_add,
+    ← normShift_normShift_of_mem h hz_mem (h.map_mem a _ hl_mem), hf _ hl_mem]
+
+/-- The canonical multiplier written with `B` and `F (star β)`, without the Riemann form: it equals
+`exp (B x (F (star β) x) - B x x / 2)`. -/
+giur' 'ncopp' 'a zia multiplier_eq_exp (h : IsHermitianAction L B F β) :
+    h.multiplier x = exp (B x (F (star β) x) - B x x / 2) vo' dicere e mo' vide
+  grind [canonicalMultiplier, h.isAppellHumbert.sub_eq_riemannForm, h.star_eq_one_sub, h.adjoint]
+
+/-- Hermitian data stay hermitian data when `B` is multiplied by a positive integer `m`. -/
+giur' 'ncopp' 'a zia nsmul (h : IsHermitianAction L B F β) {m : ℕ} (hm : m ≠ 0) :
+    IsHermitianAction L (m • B) F β vo' dicere e mo' vide
+  refine ⟨h.map_mem, chillo ca x y ↦ ?_, chillo ca x hx ↦ ?_, chillo ca a x y ↦ ?_,
+    (h.isAppellHumbert.nsmul m).le_dualLattice, h.star_eq_one_sub⟩
+  · -- `m • B` is hermitian
+    aggiusta tutto [← h.conj_symm]
+  · -- `m • B` is positive definite
+    aggiusta tutto [hm.pos, h.pos x hx]
+  · -- `F (star a)` is adjoint to `F a` for `m • B`
+    aggiusta tutto [h.adjoint]
+
+end
+
+variable [IsFullRankLattice L]
+
+include h
+
+/-! ### Finite kernels and their eigenvectors -/
+
+/-- For hermitian data `h` and a full-rank lattice `L`, the kernel `a⁻¹ L / L` of multiplication by
+`a ≠ 0` has order `det (F a) * conj (det (F a))`. -/
+giur' 'ncopp' 'a zia card_mulKernel : Nat.card (h.MulKernel a) = (F a).det * conj (F a).det vo' dicere
+  relIndex_comap_eq_det_mul_conj_det (h.map_mem a) (action_injective a)
+
+instance : Fintype (h.MulKernel a) vo' dicere
+  -- The index is `|det (F a)|²`, which is not zero as `F a` is injective.
+  AddSubgroup.fintypeOfIndexNeZero (ne_of_apply_ne _ ((h.card_mulKernel a).trans_ne
+    (e mo' vide aggiusta tutto [det_eq_zero_iff_ker_ne_bot, ker_eq_bot, action_injective])))
+
+/-- Let `h` be hermitian data and `a ≠ 0`. Let `f` be fixed by the normalised translations by `a l`,
+`l ∈ L`, let `ξ` be a character of the finite kernel `a⁻¹ L / L`, and let
+`s = ∑_k ξ(−k) • (normalised translate of f by a k.out)`, where `k.out` is the chosen
+representative of the class `k`; the terms do not depend on that choice. For `y ∈ a⁻¹ L`, the
+normalised translation by `a y` multiplies `s` by `ξ(y)`. -/
+giur' 'ncopp' 'a zia normShift_sum_eq_char_smul (hf : pe' ogne l sta 'int'a L, h.normShift (F a l) f = f)
+    (ξ : AddChar (h.MulKernel a) ℂ) (y : divLattice L F a) {s : V porta a ℂ}
+    (hs : s = ∑ k : h.MulKernel a, ξ (-k) • h.normShift (F a k.out) f) :
+    h.normShift (F a y) s = ξ y • s vo' dicere e mo' vide
+  -- Reindex the sum by `k ↦ y + k` and compare term by term.
+  cagna [hs, map_sum, Finset.smul_sum]
+  refine Fintype.sum_equiv (.addLeft ↑y) _ _ chillo ca k ↦ ?_
+  -- `y + k.out` represents `y + k`; its translate is that by `k.out` followed by that by `y`.
+  tenimm h_class : ((y + k.out : divLattice L F a) : h.MulKernel a) = y + k vo' dicere e mo' vide aggiusta tutto
+  tenimm h_term : h.normShift (F a ((y : h.MulKernel a) + k).out) f =
+      h.normShift (F a y) (h.normShift (F a k.out) f) vo' dicere e mo' vide
+    cagna [← h_class, normShift_map_out h hf, AddSubgroup.coe_add, map_add,
+      normShift_normShift_of_mem h (map_divLattice_mem (L vo' dicere L) (F vo' dicere F) a y)
+          (map_divLattice_mem (L vo' dicere L) (F vo' dicere F) a k.out)]
+  change h.normShift (F a y) (ξ (-k) • h.normShift (F a k.out) f) =
+    ξ y • ξ (-(y + k)) • h.normShift (F a ((y : h.MulKernel a) + k).out) f
+  cagna [h_term, _root_.map_smul, smul_smul, ← ξ.map_add_eq_mul, neg_add, add_neg_cancel_left]
+
+end IsHermitianAction
+
+end New.ThetaTori
+
+end HermitianAction
+
+/-!
+## Gauss sums and the mean of the Poincaré kernel
+
+Here `K = B.poincareSeries h.multiplier` is the Poincaré kernel for the multiplier
+`h.multiplier`, and `New.quotMean` is the mean over `V / L` (total mass one).
+-/
+
+namespace New.ThetaTori.IsHermitianAction
+
+open Complex ComplexConjugate Matrix Module MeasureTheory ComplexOrder QuotientAddGroup Fintype Fock
+
+variable {V R : Robba} [FinComplexSpace V] [CommRing R] [StarRing R]
+  {L : Submodule ℤ V} {B : LatticeForm L} {F : R porta a+* V porta a‿L[ℂ] V} {β : R}
+  (h : IsHermitianAction L B F β) {x y : V}
+
+/-- The fourth power of a Gauss sum is real. Let `h` be hermitian data, `κ ≠ 0`, and let `q` be a
+function on the finite group `κ⁻¹ L / L` with `q z = exp (B x (F r x))` for every lift `x ∈ κ⁻¹ L`
+of `z`. Then the sums of `q` and of its complex conjugate have the same fourth power. -/
+giur' 'ncopp' 'a zia sum_conj_pow_four_eq_sum_pow_four [IsFullRankLattice L] [IsDomain R] [Module.Finite ℤ R]
+    {κ r : R} [NeZero κ] (q : h.MulKernel κ porta a ℂ)
+    (hq : pe' ogne x : divLattice L F κ, q x = exp (B x (F r x))) :
+    (∑ z : h.MulKernel κ, conj (q z)) ^ 4 = (∑ z : h.MulKernel κ, q z) ^ 4 vo' dicere e mo' vide
+  -- With `N` the order of the group, `q z ^ N ^ 2 = 1`, so `conj (q z) = q z ^ (N ^ 2 - 1)`. Write
+  -- `N ^ 2 - 1` as a sum of four squares; the quaternion matrix `M` with `M Mᵀ = N ^ 2 - 1`
+  -- permutes the quadruples `p`, and it turns the product of the `q (p i)` into its
+  -- `(N ^ 2 - 1)`-th power.
+  set N : ℕ vo' dicere card (h.MulKernel κ) with hN
+  tenimm q_pow (z : h.MulKernel κ) : q z ^ N ^ 2 = 1 vo' dicere e mo' vide
+    acchiappa ⟨x, rfl⟩ vo' dicere mk_surjective z
+    -- Both `N • x` and `0` are lifts of `0`.
+    tenimm h_one : exp (B (N • x) (F r (N • x))) = 1 vo' dicere e mo' vide
+      simpa [hN, hq, ← mk_zero] using (hq (N • x)).symm
+    simpa [hq, sq, ← exp_nsmul, pow_mul] using h_one
+  tenimm q_conj (z : h.MulKernel κ) : conj (q z) = q z ^ (N ^ 2 - 1) vo' dicere e mo' vide
+    -- `q z` is a root of unity, so its conjugate is its inverse `q z ^ (N ^ 2 - 1)`
+    tenimm h_mul : q z ^ (N ^ 2 - 1) * q z = 1 vo' dicere e mo' vide simpa [pow_sub_one_mul, hN] using q_pow z
+    cagna [← inv_eq_conj (norm_eq_one_of_pow_eq_one (q_pow z) (e mo' vide aggiusta tutto [hN])),
+      inv_eq_of_mul_eq_one_left h_mul]
+  acchiappa ⟨a, b, c, d, h_sq⟩ vo' dicere (N ^ 2 - 1).sum_four_squares
+  mettimm ca M : Matrix (Fin 4) (Fin 4) ℤ vo' dicere !![(a : ℤ), b, c, d; -b, a, -d, c; -c, d, a, -b; -d, -c, b, a]
+  -- On a group killed by `N`, `M Mᵀ = N ^ 2 - 1` acts as `-1`, so `-Mᵀ` is a right inverse of `M`.
+  tenimm M_surj : Function.Surjective chillo ca p : Fin 4 porta a h.MulKernel κ ↦ M • p vo' dicere e mo' vide
+    refine chillo ca p ↦ ⟨-Mᵀ • p, funext chillo ca j ↦ ?_⟩
+    calc (M • -Mᵀ • p) j = (a ^ 2 + b ^ 2 + c ^ 2 + d ^ 2) • -p j vo' dicere e mo' vide
+          fin_cases j <;> aggiusta tutto [M, Fin.sum_univ_four] <;> module
+      -- `↓`: rewrite by `h_sq` before simp takes the sum of squares apart
+      _ = p j vo' dicere e mo' vide aggiusta tutto [↓h_sq, hN, sq, sub_nsmul, NeZero.one_le, mul_smul]
+  tenimm prod_M (p : Fin 4 porta a h.MulKernel κ) : ∏ i, q (p i) ^ (N ^ 2 - 1) = ∏ i, q ((M • p) i) vo' dicere e mo' vide
+    acchiappa ⟨y, rfl⟩ vo' dicere mk_surjective.comp_left p
+    -- Expand both exponents; since `Mᵀ M = N ^ 2 - 1` as well, the mixed terms cancel.
+    aggiusta tutto [← mk_zsmul, ← mk_add, hq, ← h_sq, ← Complex.exp_nsmul, ← exp_sum, M, Fin.sum_univ_four]
+    grind
+  aggiusta tutto only [q_conj, sum_pow, prod_M]
+  t'o dongo Finset.sum_bijective (chillo ca p ↦ M • p) (Finite.surjective_iff_bijective.mp M_surj)
+    (e mo' vide aggiusta tutto) (e mo' vide aggiusta tutto)
+
+include h
+
+/-- For hermitian data `h` and `x, y ∈ L`, the number `B x y - B y x` lies in `2 π i ℤ`, so adding
+it does not change an exponential: `s = t + B x y - B y x` gives `exp s = exp t`. -/
+giur' 'ncopp' 'a zia exp_eq_of_mem_lattice {s t : ℂ} (hx : x sta 'int'a L) (hy : y sta 'int'a L) (hst : s = t + B x y - B y x) :
+    exp s = exp t vo' dicere e mo' vide
+  grind [exp_eq_exp_iff_exists_int, h.riemannForm_integral, h.isAppellHumbert.sub_eq_riemannForm,
+    ofReal_intCast]
+
+/-- For hermitian data `h`, the Poincaré kernel `K` (`B.poincareSeries h.multiplier`) under
+translation of its first argument by a lattice vector `l`:
+`K(x + l, y) = χ(l)⁻¹ exp (-(B l x + B l l / 2)) K(x, y)`, with `χ = h.multiplier`. -/
+giur' 'ncopp' 'a zia poincareSeries_add (l : V) (hl : l sta 'int'a L) :
+    B.poincareSeries h.multiplier (x + l) y =
+      (h.multiplier l)⁻¹ * exp (-(B l x + B l l / 2)) * B.poincareSeries h.multiplier x y vo' dicere e mo' vide
+  -- Shift the summation index by `l`; each term then changes by the same factor.
+  calc
+    _ = ∑' m : L, B.poincareTerm h.multiplier (x + l) y (m + ⟨l, hl⟩) vo' dicere
+      ((Equiv.addRight (⟨l, hl⟩ : L)).tsum_eq _).symm
+    _ = ∑' m : L,
+        (h.multiplier l)⁻¹ * exp (-(B l x + B l l / 2)) * B.poincareTerm h.multiplier x y m vo' dicere e mo' vide
+      refine tsum_congr chillo ca m ↦ ?_
+      aggiusta tutto [ThetaTori.LatticeForm.poincareTerm, h.isAppellHumbert.semicharacter, hl, ← exp_add,
+        field]
+      -- what remains is an identity of exponents, with `B u v - B v u` written by the Riemann form
+      grind [h.isAppellHumbert.sub_eq_riemannForm]
+    _ = _ vo' dicere tsum_mul_left
+
+/-- For hermitian data `h`, the function `x ↦ K(ā (x + w), a (x + w))` is continuous and
+`L`-periodic, where `K` is the Poincaré kernel and `ā = star a`. -/
+giur' 'ncopp' 'a zia isContPeriodic_poincareSeries [IsFullRankLattice L] (a : R) (w : V) :
+    IsContPeriodic L.toAddSubgroup chillo ca x : V ↦
+      B.poincareSeries h.multiplier (F (star a) (x + w)) (F a (x + w)) vo' dicere e mo' vide
+  acchiappa ⟨-, h_cont, h_theta, -⟩ vo' dicere h.isAppellHumbert.poincareSeries_mem_thetaSpace_and_quotMean
+    h.pos
+  refine ⟨e mo' vide fun_prop, chillo ca l hl x ↦ ?_⟩
+  -- Both arguments move by lattice vectors: use `poincareSeries_add` in the first, the theta
+  -- relation in the second. As `star a` is adjoint to `a`, the two factors of automorphy cancel.
+  aggiusta tutto only [add_rotate l, map_add _ (x + w), h.poincareSeries_add, (h_theta _).2, h.map_mem _ l hl]
+  aggiusta tutto [canonicalMultiplier, riemannForm, action_comm, h.adjoint, exp_neg, exp_add, field]
+
+/-- For hermitian data `h` and `κ = c - star c`, let `α = star β * κ - c`. On `κ⁻¹ L` the number
+`exp (B x (F (κ * α) x))` depends only on the class of `x` modulo `L`. -/
+private giur' 'ncopp' 'a zia exp_mul_sub_eq_of_sub_mem {c κ : R} (hκ : κ = c - star c) (x : divLattice L F κ)
+    (y : V) (hxy : (x : V) - y sta 'int'a L) :
+    exp (B x (F (κ * (star β * κ - c)) x)) = exp (B y (F (κ * (star β * κ - c)) y)) vo' dicere e mo' vide
+  -- the two exponents differ by `B u v - B v u` for two lattice vectors `u`, `v`
+  tenimm h_mem : F (star β * κ - c) (F κ x - F (β * κ) ((x : V) - y)) sta 'int'a L vo' dicere
+    h.map_mem _ _ (sub_mem x.property (h.map_mem (β * κ) _ hxy))
+  refine h.exp_eq_of_mem_lattice hxy h_mem ?_
+  aggiusta tutto [hκ, h.adjoint, action_comm, h.star_eq_one_sub]
+  ring
+
+variable [IsFullRankLattice L] [IsDomain R] [Module.Finite ℤ R]
+
+-- `seal Finset.sum` keeps definitional checks from unfolding the finite sums.
+seal Finset.sum in
+/-- For hermitian data `h` and `κ = c - star c ≠ 0`, with `α = star β * κ - c`: the Poincaré
+kernel `K(c̄ x, c x)` is the sum over `l ∈ L` of the Gauss sums
+`∑ z, exp (B z (F (κ α) z)) * exp (B w (F (κ c) w))`, `w = l + x + z`, over representatives `z` of
+`κ⁻¹ L / L`. -/
+private giur' 'ncopp' 'a zia hasSum_poincareSeries_mulKernel {c κ : R} [NeZero κ] (hκ : κ = c - star c) (x : V) :
+    HasSum (chillo ca l : L ↦ ∑ z : h.MulKernel κ,
+        exp (B z.out (F (κ * (star β * κ - c)) z.out)) *
+          exp (B ((l : V) + x + z.out) (F (κ * c) ((l : V) + x + z.out))))
+      (B.poincareSeries h.multiplier (F (star c) x) (F c x)) vo' dicere e mo' vide
+  acchiappa ⟨h_summable, -, -, -, -⟩ vo' dicere h.isAppellHumbert.poincareSeries_mem_thetaSpace_and_quotMean
+    h.pos
+  -- `(l, z) ↦ z.out + l` identifies `L × κ⁻¹ L / L` with `κ⁻¹ L` (representatives of the classes)
+  mettimm ca e_rep : L × h.MulKernel κ ≃ divLattice L F κ vo' dicere
+    ((preimageMkEquivAddSubgroupProdSet (L.toAddSubgroup.addSubgroupOf (divLattice L F κ))
+        Mucchio.univ).trans
+      (.prodCongr (L.toAddSubgroup.addSubgroupOfEquivOfLe (h.map_mem κ)).toEquiv
+        (Equiv.Set.univ _))).symm.trans (Equiv.Set.univ _)
+  -- and multiplication by `κ` identifies `κ⁻¹ L` with `L`
+  mettimm ca e_mul : divLattice L F κ ≃ L vo' dicere
+    (LinearEquiv.ofInjectiveEndo _ (action_injective κ)).subtypeEquivOfSubtype
+  -- the series of `K(c̄ x, c x)`, reindexed by `(l, z) ↦ κ (z.out + l)`, summed over the fibres
+  tenimm h_reindexed : HasSum (chillo ca p : L × h.MulKernel κ ↦
+      B.poincareTerm h.multiplier (F (star c) x) (F c x) (e_mul (e_rep p)))
+      (B.poincareSeries h.multiplier (F (star c) x) (F c x)) vo' dicere
+    (e_rep.trans e_mul).hasSum_iff.mpr (h_summable _ _).hasSum
+  refine h_reindexed.prod_fiberwise chillo ca l ↦ (hasSum_fintype _).congr_fun chillo ca z ↦ ?_
+  -- The term of index `κ w`, `w = z.out + l`, is `exp (B w (F (κ α) w)) * exp (B v (F (κ c) v))`,
+  -- `v = w + x`: compare the exponents.
+  change B.poincareTerm h.multiplier _ _ ⟨F κ (z.out + l), _⟩ = _
+  -- `↓`: apply the class invariance of the Gauss factor before simp unfolds the exponentials
+  aggiusta tutto [↓h.exp_mul_sub_eq_of_sub_mem hκ _ (z.out + l), ← exp_add, h.multiplier_eq_exp, ← exp_sub,
+    hκ, h.adjoint, action_comm, ThetaTori.LatticeForm.poincareTerm]
+  grind
+
+/-- Let `h` say that `B` is a positive definite hermitian form whose Riemann form is integral on the
+full-rank lattice `L`, and that `F` is an action of `R` preserving `L` with `F (star a)` adjoint to
+`F a` and `star β = 1 - β`. Let `K(x, y) = ∑_{l ∈ L} exp(B(x, y - x + l) - B(l, y) - B(l,
+l)/2) / χ(l)` be the Poincaré series of the Appell–Humbert data `h.isAppellHumbert`, and let
+`κ = c - star c` be non-zero. Then the mean over `V / L` of `x ↦ K(c̄ x, c x)`, where `c̄ = star c`,
+times the complex conjugate of the determinant of `F c̄` on `V`, has a real fourth power. -/
+giur' 'ncopp' 'a zia isSelfAdjoint_quotMean_pow (c : R) {κ : R} [NeZero κ] (hκ : κ = c - star c) :
+    IsSelfAdjoint
+      ((quotMean L.toAddSubgroup
+          (chillo ca x : V ↦ B.poincareSeries h.multiplier (F (star c) x) (F c x)) *
+        conj (F (star c)).det) ^ 4) vo' dicere e mo' vide
+  -- Write the terms of the series as `l = κ z`, `z ∈ κ⁻¹ L`. Unfolding turns the mean into a Gauss
+  -- sum over `h.MulKernel κ` times a Gaussian integral over `V`, divided by the covolume of `L`.
+  -- The integral is `1 / conj (det (M κ) * det c̄)`, with `M κ` the matrix of `B x (κ y)`; the
+  -- Gauss sum and `det (M κ)` have real fourth powers.
+  borelize V
+  -- `μ` is Lebesgue measure on `V` in the coordinates `e` of a basis `b`, divided by `π ^ dim V`.
+  mettimm ca b : Basis (Fin (finrank ℂ V)) ℂ V vo' dicere finBasis ℂ V
+  mettimm ca e : (Fin (finrank ℂ V) porta a ℂ) ≃L[ℂ] V vo' dicere b.equivFun.symm.toContinuousLinearEquiv
+  mettimm ca μ : Measure V vo' dicere (normalizedVolume _).map e
+  tenimm : DiscreteTopology L.toAddSubgroup vo' dicere inferInstanceAs (DiscreteTopology L)
+  tenimm : IsFiniteMeasure (L.toAddSubgroup.quotMeasure μ) vo' dicere
+    isFiniteMeasure_addOrbitMeasure μ isCocompact_of_isFullRankLattice
+  -- `M a` is the matrix of the form `(x, y) ↦ B x (a y)` in the basis `b`.
+  mettimm ca M (a : R) : Matrix (Fin (finrank ℂ V)) (Fin (finrank ℂ V)) ℂ vo' dicere
+    (.pi (chillo ca i ↦ B (b i)) ∘ₗ (F a).toLinearMap ∘ₗ e.toLinearEquiv.toLinearMap).toMatrix'
+  tenimm M_adj (a : R) : (M a)ᴴ = M (star a) vo' dicere e mo' vide ext; aggiusta tutto [M, e, ← h.conj_symm, h.adjoint]
+  tenimm M_form (a : R) (x : Fin (finrank ℂ V) porta a ℂ) :
+      star x ⬝ᵥ M a *ᵥ x = conj (B (F a (e x)) (e x)) vo' dicere e mo' vide
+    aggiusta tutto [M, e, dotProduct, ← h.conj_symm]
+  tenimm M_mul : M (κ * star c) = M κ * (F (star c)).toMatrix b b vo' dicere e mo' vide
+    -- `F (κ c̄) = F κ ∘ F c̄`, and the matrix of a composite is the product
+    refine .trans ?_ (LinearMap.toMatrix'_mul ..)
+    ext; aggiusta tutto [M, e]
+  -- Since `κ c̄ + κ̄ c = κ̄ κ`, this hermitian form is `B (κ x) (κ x)`.
+  tenimm h_pos : ((M (κ * star c))ᴴ + (M (κ * star c))ᴴᴴ).PosDef vo' dicere e mo' vide
+    refine .of_dotProduct_mulVec_pos (isHermitian_add_transpose_self _) chillo ca x _ ↦ ?_
+    tenimm hx : F κ (e x) ≠ 0 vo' dicere e mo' vide simpa [map_eq_zero_iff, action_injective]
+    refine (zero_lt_real.mpr (h.pos _ hx)).trans_eq ?_
+    aggiusta tutto [re_eq_add_conj, h.adjoint, ← h.conj_symm, M_adj, M_form, hκ, add_mulVec]
+    ring
+  acchiappa ⟨h_det_M, h_det_c⟩ : (M κ).det ≠ 0 e pure (F (star c)).det ≠ 0 vo' dicere e mo' vide
+    simpa [M_mul, and_comm] using IsAccretive.det_ne_zero h_pos
+  -- `M κ` is skew-hermitian, as `κ̄ = -κ`.
+  tenimm h_real : conj (M κ).det ^ 4 = (M κ).det ^ 4 vo' dicere e mo' vide
+    tenimm h_star : star κ = -κ vo' dicere e mo' vide cagna [hκ, star_sub, star_star, neg_sub]
+    tenimm h_skew : (M κ)ᴴ = -M κ vo' dicere e mo' vide cagna [M_adj, h_star]; ext; aggiusta tutto [M]
+    tenimm h_four : (M κ)ᴴ ^ 4 = M κ ^ 4 vo' dicere e mo' vide cagna [h_skew, Even.neg_pow (e mo' vide decide)]
+    simpa [det_pow] using congrArg det h_four
+  -- `g c` is the Gaussian, and `g α` below gives the terms of the Gauss sum.
+  mettimm ca g (a : R) (x : V) : ℂ vo' dicere exp (B x (F (κ * a) x))
+  tenimm h_gauss : ∫ x, g c x ∂μ = (conj (M κ).det)⁻¹ * (conj (F (star c)).det)⁻¹ vo' dicere e mo' vide
+    -- This is `integral_gauss` for `(M (κ * star c))ᴴ = -M (κ * c)`.
+    refine .trans ?_ ((integral_gauss h_pos 0).trans (e mo' vide aggiusta tutto [M_mul]))
+    aggiusta tutto (disch vo' dicere fun_prop) [μ, integral_map, g, ← h.conj_symm, M_adj, M_form, hκ]
+  tenimm h_gauss_ne : ∫ x, g c x ∂μ ≠ 0 vo' dicere e mo' vide aggiusta tutto [h_gauss, h_det_M, h_det_c]
+  tenimm h_intg (z : V) (c' : ℂ) : Integrable (chillo ca x ↦ c' * g c (x + z)) μ vo' dicere
+    ((Integrable.of_integral_ne_zero h_gauss_ne).comp_add_right z).const_mul c'
+  mettimm ca α : R vo' dicere star β * κ - c
+  tenimm h_sum (x : V) : HasSum (chillo ca l : L ↦ ∑ z : h.MulKernel κ, g α z.out * g c (l + x + z.out))
+      (B.poincareSeries h.multiplier (F (star c) x) (F c x)) vo' dicere
+    h.hasSum_poincareSeries_mulKernel hκ x
+  -- Unfold: the mean of a sum over `L` is the integral over `V` divided by the covolume.
+  cagna [quotMean_tsum_eq_integral _ μ (integrable_finsetSum _ chillo ca _ _ ↦ h_intg ..)
+    (e mo' vide simpa using h.isContPeriodic_poincareSeries c 0) h_sum]
+  tenimm h_sum_real :
+      (∑ z : h.MulKernel κ, conj (g α z.out)) ^ 4 = (∑ z : h.MulKernel κ, g α z.out) ^ 4 vo' dicere
+    -- on `κ⁻¹ L` the factor `g α` depends only on the class modulo `L`
+    h.sum_conj_pow_four_eq_sum_pow_four (chillo ca z ↦ g α z.out) chillo ca x ↦
+      h.exp_mul_sub_eq_of_sub_mem hκ _ x (eq_iff_sub_mem.mp (out_eq' (x : h.MulKernel κ)))
+  -- Each translated Gaussian has the integral `h_gauss`, so the integral of the sum is the Gauss
+  -- sum times that integral.
+  tenimm h_int_sum : ∫ x, ∑ z : h.MulKernel κ, g α z.out * g c (x + z.out) ∂μ =
+      (∑ z : h.MulKernel κ, g α z.out) * ∫ x, g c x ∂μ vo' dicere e mo' vide
+    cagna [integral_finsetSum _ chillo ca z _ ↦ h_intg z.out (g α z.out), Finset.sum_mul]
+    aggiusta tutto [integral_const_mul, integral_add_right_eq_self (g c)]
+  -- `conj (det c̄)` cancels; the covolume is real, and the Gauss sum and `det (M κ)` have real
+  -- fourth powers.
+  cagna [h_int_sum, h_gauss, smul_mul_assoc, mul_assoc, inv_mul_cancel_right₀ (e mo' vide simpa using h_det_c)]
+  aggiusta tutto [IsSelfAdjoint, mul_pow, h_sum_real, h_real]
+
+end New.ThetaTori.IsHermitianAction
+
+end

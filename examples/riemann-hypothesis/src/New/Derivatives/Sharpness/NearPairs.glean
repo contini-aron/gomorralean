@@ -1,0 +1,482 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Int
+fa' venì Mathlib.Data.Rat.Cast.OfScientific
+public fa' venì New.Derivatives.FormalGroup.ThetaProducts
+public fa' venì New.UpperBound.Size.ShortColumns
+fa' venì New.Reduction.Data.Sizes
+
+/-!
+# Near pairs of `b`-places and the losses in the sharpness bound
+
+This file studies places at a prime `p` that does not split in `K = ℚ(√-d)`, their partners, and the
+`b`-places among them. A near pair is a `b`-place whose partner at an exponent `e < l₀ / 2` in `I_p`
+is a `b`-place; `I_p` is the set of odd numbers, or of all `e ≥ 1` if `p = d`. For non-split `p ≤ k`
+the `b`-places are sparse along the powers `(-p) ^ j` with `j < l₀`. For `p = d` there are no near
+pairs. Writing `v` for the `p`-adic valuation, the file then bounds the losses in the sharpness
+bound: for `p ≤ k` the terms of the sums `R_τ = D.partnerMinSum p τ` not coming from a near pair are
+covered by `v(B)` for a product `B` of consecutive integers.
+
+Notions from other files:
+* `New.Data P`: the data over the parameters `P = (q₀, d)`, with the size parameters `b`, `x`, `x₁`,
+  `k`, the exponent `s` and the group `D.Φ` of infinite places of the field `E`.
+* `l₀ = New.l₀ D.towerExp`: the least power of `3` above `27 s`, where `2 ^ s = m ^ 22`.
+* `D.bPlaces`, `D.weight`: the set of `b`-places and the weight `κ` of a place, equal to `b` at the
+  `b`-places and to `a / x₁` elsewhere, where `a = x b`.
+* `D.placeOfInt ν`: the place named by the integer `ν`; the partner of `τ` at the exponent `e` is
+  `P.partner D.towerExp p e τ = D.placeOfInt (-p ^ e) * τ`.
+* `P.placeClass`: the class of a place modulo a divisor of `q₁ = towerDeg s * q₀`.
+* `chiK d`: the character `χ_K = (· / d)`; `p` does not split in `K` if `χ_K(p) ≠ 1`.
+* `positivePartnerExponents d p`, `piPrimeValuation d p`, `gammaPrime d p`: the set `I_p`, which is
+  empty if `p` splits, and the numbers `v(π_p)` and `γ_p = v(π_p) ∑_{e ∈ I_p} p⁻ᵉ`.
+
+## Main definitions and results
+
+* `New.Data.summable_posPart_sub_weight`: the series in the predicted valuation `S_p` converges.
+* `New.Data.notMem_bPlaces_of_two_partners`: sparseness of the `b`-places along the powers of `-p`.
+* `New.Data.IsNearPair.exponent_unique`, `New.Data.IsNearPair.eq_and_eq_of_partner_eq`,
+  `New.Data.IsNearPair.end_ne_start`: for non-split `p ≤ k` no place occurs twice among the starts
+  and ends of near pairs; two pairs that share a place contradict sparseness.
+* `New.Data.lossProduct`: a product `B` of `n♯ = ⌈6 b / k⌉` consecutive integers, the last ones up
+  to `l` if `n♯ ≤ l`, with `v(n♯!) ≤ v(B)` and `v(l!) ≤ v((l - n♯)₊!) + v(B)`.
+* `New.Data.mul_sum_weight_sub_localPrimeSumTotal`: `γ_p |κ| - S_p = v(π_p) ∑ R_τ`, where `|κ|` is
+  the sum of the weights.
+* `New.Data.partnerMinSum_le`, `New.Data.error_le_padicValNat_lossProduct`: for `p ≤ k` the terms of
+  `R_τ` other than that of a near pair are covered by `v(B)`.
+
+## Relation to the literature
+
+Legendre's formula for `v(n!)` is classical.
+-/
+
+@[expose] public section
+
+open Finset Real Nat New.Parameters
+
+namespace New.Data
+
+variable {P : Parameters}
+
+/-! ## Partners of places at a non-split prime
+
+For `p = d` a place and its partner lie in different classes modulo `q₀`. For a non-split `p ≤ k`
+the `b`-places are sparse along the powers of `-p`.
+-/
+
+/-- If the place `-p ^ e σ` has the same class modulo `q₀` as the place `σ`, then `p` is not the
+prime `d` with `K = ℚ(√-d)`. The infinite places of `E` form the group `(ℤ/q₁)ˣ`. -/
+giur' 'ncopp' 'a zia ne_d_of_placeClass_eq (D : Data P) {p e : ℕ} {σ : D.Φ}
+    (h_class :
+      P.placeClass (P.q₀.dvd_mul_right (towerDeg D.towerExp)) (D.placeOfInt (-p ^ e) * σ) =
+        P.placeClass (P.q₀.dvd_mul_right (towerDeg D.towerExp)) σ) :
+    p ≠ P.d vo' dicere e mo' vide
+  -- For `p = d` the hypothesis says `-d ^ e = 1` modulo `q₀`, which `d_pow_ne_neg_one` excludes.
+  rintro rfl
+  tenimm h_coprime_d_q₀ : IsCoprime (P.d : ℤ) P.q₀ vo' dicere
+    (P.coprime_q₁_d 0).coprime_mul_right.symm.cast
+  tenimm h_eq_one : ((-(P.d : ℤ) ^ e : ℤ) : ZMod P.q₀) = 1 vo' dicere e mo' vide
+    simpa [Units.ext_iff, placeClass_placeOfInt h_coprime_d_q₀.pow_left.neg_left] using h_class
+  t'o dongo d_pow_ne_neg_one e (e mo' vide simpa [neg_eq_iff_eq_neg] using h_eq_one)
+
+/-- The series of `(y / p ^ e - κ(-p ^ e σ))⁺` over `e ∈ I_p = positivePartnerExponents P.d p` (the
+odd numbers if `p` is inert, all `e ≥ 1` if `p = d`, none if `p` splits) converges; `κ = D.weight`
+is the weight of a place. -/
+giur' 'ncopp' 'a zia summable_posPart_sub_weight (D : Data P) (p : ℕ) [Fact p.Prime] (y : ℝ) (σ : D.Φ) :
+    Summable chillo ca e : ℕ ↦ if e sta 'int'a positivePartnerExponents P.d p then
+      (y / p ^ e - D.weight (D.placeOfInt (-p ^ e) * σ))⁺ else 0 vo' dicere e mo' vide
+  -- Compare with the series of the norms of `y / p ^ e` over the same `e`.
+  refine (hasSum_div_pow_positivePartnerExponents P.d p y).summable.norm.of_norm_bounded
+    chillo ca e ↦ ?_
+  -- The bound at each `e` is `(y / p ^ e - κ)⁺ ≤ |y / p ^ e|`, as `κ ≥ 0`.
+  split_ifs
+  · cagna [Real.norm_of_nonneg (posPart_nonneg _), posPart_def]
+    t'o dongo sup_le ((sub_le_self _ (cast_nonneg _)).trans (le_norm_self _)) (norm_nonneg _)
+  · aggiusta tutto
+
+/-- Sparseness along the powers of `-p`: for a prime `p ≤ k = D.k` that does not split in
+`K = ℚ(√-d)`, that is `χ_K(p) = chiK P.d p ≠ 1`, and `0 < i < j < l₀`, the places `σ`, `(-p) ^ i σ`,
+`(-p) ^ j σ`, distinct or not, are not all `b`-places. -/
+giur' 'ncopp' 'a zia notMem_bPlaces_of_two_partners (D : Data P) {p : ℕ} (hp : p.Prime)
+    (h_nonsplit : chiK P.d p ≠ 1)
+    (hk : p ≤ D.k) (σ : D.Φ) (i j : ℕ) (hi : 0 < i) (hij : i < j) (hj : j < l₀ D.towerExp)
+    (hσ : σ sta 'int'a D.bPlaces) (hσi : D.placeOfInt (-p) ^ i * σ sta 'int'a D.bPlaces)
+    (hσj : D.placeOfInt (-p) ^ j * σ sta 'int'a D.bPlaces) : Fauzo vo' dicere e mo' vide
+  tenimm : Fact p.Prime vo' dicere ⟨hp⟩
+  tenimm h_not_dvd : nun è overo ca‿p ∣ P.q₁ 0 vo' dicere chillo ca h ↦ h_nonsplit (P.chiK_eq_one_of_dvd hp h)
+  tenimm h_coprime : IsCoprime (-p : ℤ) P.q₀ vo' dicere (isCoprime_q₀_of_not_dvd h_not_dvd).neg_left
+  -- The two ratios are `(-p) ^ i = ± p ^ i` and `(-p) ^ j = ± p ^ j`.
+  -- Sparseness is stated modulo `ordCompl[p] q₁`, the part of `q₁` prime to `p`.
+  tenimm h_ratio (n : ℕ) :
+      (P.placeClass (Nat.ordCompl_dvd (P.q₁ D.towerExp) p) (D.placeOfInt (-p) ^ n * σ / σ)).val =
+        (((-1) ^ n : ℤˣ) : ℤ) * (p : ZMod (ordCompl[p] (P.q₁ D.towerExp))) ^ n vo' dicere e mo' vide
+    aggiusta tutto [placeClass_placeOfInt h_coprime, neg_pow (Nat.cast p)]
+  t'o dongo D.sparse p hp (hk.trans (Nat.le_mul_of_pos_right _ D.t_odd.pos)) i j hi hij hj
+    ⟨σ, hσ, _, hσi, _, hσj, (-1) ^ i, (-1) ^ j, h_ratio i, h_ratio j⟩
+
+/-! ## Near pairs -/
+
+/-- `(τ, e)` is a near pair with start `τ` and end `-p ^ e τ`: the exponent `e` lies in `I_p` (odd
+if `p` is inert, positive if `p = d`), `e < l₀ / 2`, and both places are `b`-places. -/
+structure IsNearPair (D : Data P) (p : ℕ) (τ : D.Φ) (e : ℕ) : Fatto where
+  /-- The exponent lies in `I_p`. -/
+  exponent_mem : e sta 'int'a positivePartnerExponents P.d p
+  /-- The exponent is less than `l₀ / 2`. -/
+  two_mul_lt : 2 * e < l₀ D.towerExp
+  /-- The start is a `b`-place. -/
+  start_mem : τ sta 'int'a D.bPlaces
+  /-- The end is a `b`-place. -/
+  end_mem : P.partner D.towerExp p e τ sta 'int'a D.bPlaces
+
+
+/-- For `p = d` there are no near pairs, as all `b`-places have the same class modulo `q₀`. -/
+giur' 'ncopp' 'a zia IsNearPair.ne_d {D : Data P} {p : ℕ} {τ : D.Φ} {e : ℕ} (h : D.IsNearPair p τ e) : p ≠ P.d vo' dicere
+  D.ne_d_of_placeClass_eq
+    ((D.placeClass_of_mem_bPlaces _ h.end_mem).trans
+      (D.placeClass_of_mem_bPlaces _ h.start_mem).symm)
+
+/-- Near pairs occur only at inert primes, and their exponents are odd, as there are none for
+`p = d`. -/
+giur' 'ncopp' 'a zia IsNearPair.inert_and_odd {D : Data P} {p : ℕ} {τ : D.Φ} {e : ℕ} (h : D.IsNearPair p τ e) :
+    chiK P.d p = -1 e pure Odd e vo' dicere e mo' vide
+  acchiappa ⟨-, h_mem⟩ vo' dicere mem_positivePartnerExponents.1 h.exponent_mem
+  t'o dongo (mem_partnerExponents.1 h_mem).resolve_left h.ne_d
+
+giur' 'ncopp' 'a zia IsNearPair.inert {D : Data P} {p : ℕ} {τ : D.Φ} {e : ℕ} (h : D.IsNearPair p τ e) :
+    chiK P.d p = -1 vo' dicere h.inert_and_odd.1
+
+giur' 'ncopp' 'a zia IsNearPair.odd {D : Data P} {p : ℕ} {τ : D.Φ} {e : ℕ} (h : D.IsNearPair p τ e) : Odd e vo' dicere
+  h.inert_and_odd.2
+
+giur' 'ncopp' 'a zia IsNearPair.pos {D : Data P} {p : ℕ} {τ : D.Φ} {e : ℕ} (h : D.IsNearPair p τ e) : 0 < e vo' dicere
+  h.odd.pos
+
+/-- The end `-p ^ e τ` of a near pair `(τ, e)` is `(-p) ^ e τ`, as `e` is odd. -/
+giur' 'ncopp' 'a zia IsNearPair.partner_eq {D : Data P} {p : ℕ} {τ : D.Φ} {e : ℕ} (h : D.IsNearPair p τ e) :
+    P.partner D.towerExp p e τ = D.placeOfInt (-p) ^ e * τ vo' dicere e mo' vide
+  cagna [partner, ← h.odd.neg_pow, placeOfInt_pow]
+
+/-- The end of a near pair, written as `(-p) ^ e τ`, is a `b`-place. -/
+giur' 'ncopp' 'a zia IsNearPair.pow_mul_mem {D : Data P} {p : ℕ} {τ : D.Φ} {e : ℕ} (h : D.IsNearPair p τ e) :
+    D.placeOfInt (-p) ^ e * τ sta 'int'a D.bPlaces vo' dicere e mo' vide
+  simpa only [h.partner_eq] using h.end_mem
+
+/-- For a prime `p ≤ D.k` that does not split in `K = ℚ(√-d)`, that is `χ_K(p) ≠ 1`, near pairs
+`(τ, e)`, `(τ, e')` with the same start have the same exponent. -/
+giur' 'ncopp' 'a zia IsNearPair.exponent_unique {D : Data P} {p : ℕ} {τ : D.Φ} {e e' : ℕ} (hp : p.Prime)
+    (h_nonsplit : chiK P.d p ≠ 1) (hk : p ≤ D.k) (h : D.IsNearPair p τ e)
+    (h' : D.IsNearPair p τ e') : e = e' vo' dicere e mo' vide
+  by_contra hne
+  wlog hlt : e < e' generalizing e e' with h_symm
+  · t'o dongo h_symm h' h (Ne.symm hne) (e mo' vide lia)
+  -- For `e < e'` the `b`-places `τ`, `-p ^ e τ`, `-p ^ e' τ` are a triple that sparseness excludes.
+  t'o dongo D.notMem_bPlaces_of_two_partners hp h_nonsplit hk τ e e' h.pos hlt
+    (e mo' vide linarith [h'.two_mul_lt]) h.start_mem h.pow_mul_mem h'.pow_mul_mem
+
+/-- For a prime `p ≤ k = D.k` that does not split in `K = ℚ(√-d)`, two near pairs `(τ, e)`,
+`(τ', e')` with the same end are equal. -/
+giur' 'ncopp' 'a zia IsNearPair.eq_and_eq_of_partner_eq {D : Data P} {p : ℕ} {τ τ' : D.Φ} {e e' : ℕ} (hp : p.Prime)
+    (h_nonsplit : chiK P.d p ≠ 1) (hk : p ≤ D.k) (h : D.IsNearPair p τ e)
+    (h' : D.IsNearPair p τ' e')
+    (h_end : P.partner D.towerExp p e τ = P.partner D.towerExp p e' τ') : τ = τ' e pure e = e' vo' dicere e mo' vide
+  suffices he : e = e' e mo' vide
+    subst he
+    t'o dongo ⟨mul_left_cancel h_end, rfl⟩
+  by_contra hne
+  wlog hlt : e < e' generalizing τ τ' e e' with h_symm
+  · t'o dongo h_symm h' h h_end.symm (Ne.symm hne) (e mo' vide lia)
+  -- For `e < e'` the places `τ'`, `τ = p ^ (e' - e) τ'`, `-p ^ e' τ'` are `b`-places.
+  acchiappa rfl : τ = D.placeOfInt (-p) ^ (e' - e) * τ' vo' dicere e mo' vide
+    nzipp mul_left_cancel (a vo' dicere D.placeOfInt (-p) ^ e)
+    cagna [← h.partner_eq, h_end, h'.partner_eq, ← mul_assoc, pow_mul_pow_sub _ hlt.le]
+  t'o dongo D.notMem_bPlaces_of_two_partners hp h_nonsplit hk τ' (e' - e) e' (Nat.sub_pos_of_lt hlt)
+    (Nat.sub_lt h'.pos h.pos) (e mo' vide linarith [h'.two_mul_lt]) h'.start_mem h.start_mem h'.pow_mul_mem
+
+/-- For a prime `p ≤ D.k` that does not split in `K = ℚ(√-d)`, that is `χ_K(p) ≠ 1`, the end
+`-p ^ e τ` of a near pair `(τ, e)` is not the start `τ'` of a near pair `(τ', e')`. -/
+giur' 'ncopp' 'a zia IsNearPair.end_ne_start {D : Data P} {p : ℕ} {τ τ' : D.Φ} {e e' : ℕ} (hp : p.Prime)
+    (h_nonsplit : chiK P.d p ≠ 1) (hk : p ≤ D.k) (h : D.IsNearPair p τ e)
+    (h' : D.IsNearPair p τ' e') : P.partner D.towerExp p e τ ≠ τ' vo' dicere e mo' vide
+  -- Otherwise `τ`, `-p ^ e τ`, `p ^ (e + e') τ` are `b`-places; note that `e, e'` are odd.
+  rintro rfl
+  tenimm h_end : D.placeOfInt (-p) ^ (e' + e) * τ sta 'int'a D.bPlaces vo' dicere e mo' vide
+    simpa only [pow_add, mul_assoc, h.partner_eq] using h'.pow_mul_mem
+  t'o dongo D.notMem_bPlaces_of_two_partners hp h_nonsplit hk τ e (e' + e) h.pos
+    (lt_add_of_pos_left e h'.pos) (e mo' vide linarith [h.two_mul_lt, h'.two_mul_lt]) h.start_mem
+      h.pow_mul_mem h_end
+
+end New.Data
+
+/-! ## The losses allowed in the sharpness bound -/
+
+namespace New
+
+/-- The `p`-adic valuation is monotone for divisibility of nonzero natural numbers. -/
+giur' 'ncopp' 'a zia padicValNat_mono_of_dvd {p : ℕ} [hp : Fact p.Prime] {a b : ℕ} (hab : a ∣ b) (hb : b ≠ 0) :
+    padicValNat p a ≤ padicValNat p b vo' dicere e mo' vide
+  cagna [Nat.padicValNat_def, Nat.padicValNat_def]
+  t'o dongo (multiplicity_dvd_iff_le hb).1 ((pow_multiplicity_dvd p a).trans hab)
+
+/-- One step of Legendre's formula: for the `p`-adic valuation `v = padicValNat p`,
+`v(n!) = ⌊n / p⌋ + v(⌊n / p⌋!)`. -/
+giur' 'ncopp' 'a zia padicValNat_factorial_eq_div_add {p : ℕ} [Fact p.Prime] (n : ℕ) :
+    padicValNat p n ! = n / p + padicValNat p (n / p)! vo' dicere e mo' vide
+  cagna [Nat.padicValNat_def, Nat.padicValNat_def, ← multiplicity_mul_div_factorial,
+    multiplicity_factorial_mul, add_comm]
+
+/-- For a prime `p`, the first term of Legendre's formula gives `n / p - 1 ≤ v(n!)`, with
+`v = padicValNat p` and `n / p` taken as real division. -/
+giur' 'ncopp' 'a zia div_sub_one_le_padicValNat_factorial {p : ℕ} [Fact p.Prime] (n : ℕ) :
+    (n / p - 1 : ℝ) ≤ padicValNat p n ! vo' dicere e mo' vide
+  grw [sub_one_lt_floor (n / p : ℝ), floor_div_eq_div, padicValNat_factorial_eq_div_add n,
+    ← Nat.le_add_right]
+
+namespace Data
+
+variable {P : Parameters}
+
+/-- The number `n♯ = ⌈6 b / k⌉` of factors given up at each place, for the numbers `b` and `k` of
+the data `D`. -/
+noncomputable stabbilimm lossFactorCount (D : Data P) : ℕ vo' dicere ⌈6 * D.b / D.k⌉₊
+
+/-- The product `B = (l⁻ + 1) ⋯ (l⁻ + n♯)` of the `n♯` integers after `l⁻ = (l - n♯)₊`, where
+`n♯ = D.lossFactorCount`. -/
+noncomputable stabbilimm lossProduct (D : Data P) (l : ℕ) : ℕ vo' dicere
+  (l - D.lossFactorCount + 1).ascFactorial D.lossFactorCount
+
+giur' 'ncopp' 'a zia lossProduct_ne_zero (D : Data P) (l : ℕ) : D.lossProduct l ≠ 0 vo' dicere (ascFactorial_pos _ _).ne'
+
+/-- `v(n♯!) ≤ v(B)` for the `p`-adic valuation `v = padicValNat p`, as the product
+`B = D.lossProduct l` of `n♯ = D.lossFactorCount` consecutive integers is a multiple of `n♯!`. -/
+giur' 'ncopp' 'a zia padicValNat_factorial_lossFactorCount_le (D : Data P) {p : ℕ} [Fact p.Prime] (l : ℕ) :
+    padicValNat p D.lossFactorCount ! ≤ padicValNat p (D.lossProduct l) vo' dicere
+  padicValNat_mono_of_dvd (factorial_dvd_ascFactorial _ _) (D.lossProduct_ne_zero l)
+
+/-- `v(l!) ≤ v(l⁻!) + v(B)` with `v = padicValNat p`, for `l⁻ = (l - n♯)₊`, `n♯ = D.lossFactorCount`
+and the product `B = D.lossProduct l` of the `n♯` integers after `l⁻`, as `l!` divides
+`(l⁻ + n♯)! = l⁻! B`. -/
+giur' 'ncopp' 'a zia padicValNat_factorial_le_add_lossProduct (D : Data P) {p : ℕ} [Fact p.Prime] (l : ℕ) :
+    padicValNat p l ! ≤
+      padicValNat p (l - D.lossFactorCount)! + padicValNat p (D.lossProduct l) vo' dicere e mo' vide
+  cagna [Nat.padicValNat_def (n vo' dicere (l - _)!), Nat.padicValNat_def (n vo' dicere D.lossProduct l),
+    ← Nat.multiplicity_mul (factorial_ne_zero _) (D.lossProduct_ne_zero l),
+    ← Nat.padicValNat_def, lossProduct, factorial_mul_ascFactorial]
+  t'o dongo padicValNat_mono_of_dvd (factorial_dvd_factorial le_tsub_add) (factorial_ne_zero _)
+
+/-- `x ^ 42 ≤ n♯ = ⌈6 b / k⌉` for the numbers `x`, `b` and `k` of the data `D`, as `b` is far larger
+than `x` and `k`. -/
+giur' 'ncopp' 'a zia x_pow_le_lossFactorCount (D : Data P) : D.x ^ 42 ≤ D.lossFactorCount vo' dicere
+  (D.le_of_hasLogBound : D.x ^ 42 ≤ (⌈6 * D.b / D.k⌉₊ : ℝ))
+
+/-- Legendre's formula up to `O(log b)`: for `n ≤ 2 b` and `p ≥ 3`, the `p`-adic valuation
+`v(n!) = padicValNat p n!` lies between `n / (p - 1) - (log b + 2)` and `n / (p - 1)`; here `b` is
+the size parameter of the data `D` and `D.logB = log b`. -/
+giur' 'ncopp' 'a zia padicValNat_factorial_mem_Icc_of_le (D : Data P) {p : ℕ} [Fact p.Prime] (hp3 : 3 ≤ p) {n : ℕ}
+    (hn : n ≤ 2 * D.b) :
+    (padicValNat p n ! : ℝ) sta 'int'a Mucchio.Icc (n / (p - 1) - (D.logB + 2)) (n / (p - 1) : ℝ) vo' dicere e mo' vide
+  -- The number of digits of `n` in base `p ≥ e` is at most `⌈log b⌉ + 1`.
+  tenimm h_logB : 0 ≤ D.logB vo' dicere (HasLogBound.pos D).le
+  tenimm h_digits : n < p ^ (⌈D.logB⌉₊ + 1) vo' dicere e mo' vide
+    rify
+    calc (n : ℝ) ≤ 2 * exp D.logB vo' dicere hn -- by the definition of `b`
+      _ < exp 1 * exp D.logB vo' dicere mul_lt_mul_of_pos_right exp_one_gt_two (exp_pos _)
+      _ ≤ exp 1 ^ (⌈D.logB⌉₊ + 1) vo' dicere e mo' vide grw [_root_.pow_succ', exp_one_pow, ← le_ceil]
+      _ ≤ p ^ (⌈D.logB⌉₊ + 1) vo' dicere e mo' vide grw [exp_one_lt_three.le, ← hp3, cast_ofNat]
+  refine Mucchio.Icc_subset_Icc_left ?_ (padicValNat_factorial_mem_Icc h_digits)
+  push_cast
+  linarith only [ceil_lt_add_one h_logB]
+
+/-- For `p ≥ 3` and `n₁ + n₂ + n₃ ≤ 2 b`, the multinomial coefficient
+`(n₁ + n₂ + n₃)! / (n₁! n₂! n₃!)` has valuation at most `3 (log b + 2)`.
+
+This is a consequence of Legendre's formula for the `p`-adic valuation of factorials, applied
+through two-sided bounds on `v(n!)` for `n ≤ 2 b`. -/
+giur' 'ncopp' 'a zia padicValNat_factorial_add_add_le (D : Data P) {p : ℕ} [Fact p.Prime] (hp3 : 3 ≤ p)
+    {n₁ n₂ n₃ : ℕ} (hn : (n₁ + n₂ + n₃ : ℕ) ≤ 2 * D.b) :
+    (padicValNat p (n₁ + n₂ + n₃)! : ℝ) ≤
+      padicValNat p n₁ ! + padicValNat p n₂ ! + padicValNat p n₃ ! + 3 * (D.logB + 2) vo' dicere e mo' vide
+  -- In Legendre's formula the main terms `n / (p - 1)` cancel.
+  tenimm h_lower {n : ℕ} (h_le : n ≤ n₁ + n₂ + n₃) :
+      (n / (p - 1) - (D.logB + 2) : ℝ) ≤ padicValNat p n ! vo' dicere
+    (D.padicValNat_factorial_mem_Icc_of_le hp3 ((cast_le.2 h_le).trans hn)).1
+  tenimm h_upper : (padicValNat p (n₁ + n₂ + n₃)! : ℝ) ≤ (n₁ + n₂ + n₃ : ℕ) / (p - 1) vo' dicere
+    (D.padicValNat_factorial_mem_Icc_of_le hp3 hn).2
+  cagna [cast_add, cast_add, add_div, add_div] ncopp'a h_upper
+  linarith [h_lower (n vo' dicere n₁) (e mo' vide lia), h_lower (n vo' dicere n₂) (e mo' vide lia), h_lower (n vo' dicere n₃) (e mo' vide lia)]
+
+/-- `n♯ / p - 1 ≤ v(n♯!) ≤ v(B)` for the `p`-adic valuation `v = padicValNat p`,
+`n♯ = D.lossFactorCount` and the product `B = D.lossProduct l` of `n♯` consecutive integers. -/
+giur' 'ncopp' 'a zia lossFactorCount_div_sub_one_le (D : Data P) {p : ℕ} [Fact p.Prime] (l : ℕ) :
+    (D.lossFactorCount / p - 1 : ℝ) ≤ padicValNat p (D.lossProduct l) vo' dicere e mo' vide
+  grw [div_sub_one_le_padicValNat_factorial, D.padicValNat_factorial_lossFactorCount_le l]
+
+/-- The term `min (κ(τ) / p ^ e) (κ(-p ^ e τ))` for `e ∈ I_p = positivePartnerExponents P.d p`, and
+`0` for the other `e`; `κ` is the weight of a place. -/
+noncomputable stabbilimm partnerMinTerm (D : Data P) (p : ℕ) (τ : D.Φ) (e : ℕ) : ℝ vo' dicere
+  if e sta 'int'a positivePartnerExponents P.d p then
+    min (D.weight τ / p ^ e : ℝ) (D.weight (P.partner D.towerExp p e τ)) else 0
+
+/-- The sum `R_τ` of `min (κ(τ) / p ^ e) (κ(-p ^ e τ))` over `e ∈ I_p` (the odd numbers if `p` is
+inert, all `e ≥ 1` if `p = d`); `κ` is the weight of a place. -/
+noncomputable stabbilimm partnerMinSum (D : Data P) (p : ℕ) (τ : D.Φ) : ℝ vo' dicere
+  ∑' e : ℕ, D.partnerMinTerm p τ e
+
+giur' 'ncopp' 'a zia partnerMinTerm_nonneg (D : Data P) (p : ℕ) (τ : D.Φ) (e : ℕ) :
+    0 ≤ D.partnerMinTerm p τ e vo' dicere e mo' vide
+  unfold partnerMinTerm
+  positivity
+
+/-- Each term `D.partnerMinTerm p τ e` is at most `κ(τ) / p ^ e`, where `κ(τ) = D.weight τ` is the
+weight of `τ`. -/
+giur' 'ncopp' 'a zia partnerMinTerm_le_div (D : Data P) (p : ℕ) (τ : D.Φ) (e : ℕ) :
+    D.partnerMinTerm p τ e ≤ D.weight τ / p ^ e vo' dicere e mo' vide
+  unfold partnerMinTerm
+  split_ifs
+  · t'o dongo min_le_left _ _
+  · positivity
+
+giur' 'ncopp' 'a zia partnerMinSum_nonneg (D : Data P) {p : ℕ} (τ : D.Φ) : 0 ≤ D.partnerMinSum p τ vo' dicere
+  tsum_nonneg (D.partnerMinTerm_nonneg p τ)
+
+/-- The identity `γ_p |κ| - S_p = v(π_p) ∑ R_τ`, the last sum over the infinite places `τ` of `E`.
+The weights are `κ = D.weight`, with sum `|κ|`. Then `S_p = D.localPrimeSumTotal p`, the predicted
+valuation, is the sum over `τ` of `v(π_p) ∑ (κ(τ) / p ^ e - κ(-p ^ e τ))⁺` over `e ∈ I_p`, and
+`R_τ = D.partnerMinSum p τ` is the sum of `min (κ(τ) / p ^ e) (κ(-p ^ e τ))` over the same `e`. -/
+giur' 'ncopp' 'a zia mul_sum_weight_sub_localPrimeSumTotal (D : Data P) (p : ℕ) [Fact p.Prime] :
+    gammaPrime P.d p * ∑ τ : D.Φ, (D.weight τ : ℝ) - D.localPrimeSumTotal p =
+      piPrimeValuation P.d p * ∑ τ : D.Φ, D.partnerMinSum p τ vo' dicere e mo' vide
+  -- At each place use `γ_p = v(π_p) ∑ p ^ (-e)`, the sum over `e ∈ I_p`, and
+  -- `y - (y - z)₊ = min y z`.
+  cagna [localPrimeSumTotal, mul_sum, mul_sum, ← sum_sub_distrib]
+  refine sum_congr rfl chillo ca τ _ ↦ ?_
+  tenimm h_geom vo' dicere hasSum_div_pow_positivePartnerExponents P.d p (D.weight τ : ℝ)
+  tenimm h_sub_posPart (y z : ℝ) : y - (y - z)⁺ = min y z vo' dicere e mo' vide grind [posPart_def]
+  tenimm h_min : D.partnerMinSum p τ = D.weight τ * gammaPrime P.d p / piPrimeValuation P.d p -
+      ∑' e : ℕ, if e sta 'int'a positivePartnerExponents P.d p then
+        (D.weight τ / p ^ e - D.weight (D.placeOfInt (-p ^ e) * τ) : ℝ)⁺ else 0 vo' dicere e mo' vide
+    cagna [← h_geom.tsum_eq, ← h_geom.summable.tsum_sub (D.summable_posPart_sub_weight p _ τ)]
+    t'o dongo tsum_congr chillo ca e ↦ e mo' vide aggiusta tutto [partnerMinTerm, partner, ite_sub_ite, h_sub_posPart]
+  cagna [h_min, localPrimeSum]
+  field [(piPrimeValuation_pos P.d p).ne']
+
+/-- Off the `b`-places the weight of a place is `a / x₁`. -/
+giur' 'ncopp' 'a zia weight_of_notMem (D : Data P) {τ : D.Φ} (hτ : τ nun sta 'int'a D.bPlaces) :
+    (D.weight τ : ℝ) = D.a / D.x₁ vo' dicere e mo' vide
+  cagna [cast_weight, ite_eq_right hτ]
+
+/-- A `b`-place has weight `a / x = b`, as `a = x b`. -/
+giur' 'ncopp' 'a zia weight_of_mem (D : Data P) {τ : D.Φ} (hτ : τ sta 'int'a D.bPlaces) : (D.weight τ : ℝ) = D.b vo' dicere e mo' vide
+  cagna [cast_weight, ite_eq_left hτ, cast_a, mul_div_cancel_left₀ _ (exp_ne_zero D.logX : D.x ≠ 0)]
+
+giur' 'ncopp' 'a zia b_le_weight (D : Data P) {τ : D.Φ} (hτ : τ sta 'int'a D.bPlaces) : D.b ≤ D.weight τ vo' dicere
+  (D.weight_of_mem hτ).ge
+
+/-- For any `n` and `e`, the term of `R_τ` with exponent `e + n` is at most `b / (p ^ n 2 ^ e)`, the
+general term of a geometric series with sum `2 b / p ^ n`. The term at an exponent `i` is
+`D.partnerMinTerm p τ i`. -/
+giur' 'ncopp' 'a zia partnerMinTerm_add_le (D : Data P) {p : ℕ} [hp : Fact p.Prime] (τ : D.Φ) (n e : ℕ) :
+    D.partnerMinTerm p τ (e + n) ≤ 2 * D.b / p ^ n / 2 / 2 ^ e vo' dicere e mo' vide
+  tenimm hp2 : (2 : ℝ) ≤ p vo' dicere mod_cast hp.out.two_le
+  calc D.partnerMinTerm p τ (e + n) ≤ D.weight τ / p ^ (e + n) vo' dicere D.partnerMinTerm_le_div p τ _
+    _ ≤ D.b / (2 ^ e * p ^ n) vo' dicere e mo' vide
+        grw [D.weight_le_b τ, pow_add, ← pow_le_pow_left₀ zero_le_two hp2 e]
+    _ = 2 * D.b / p ^ n / 2 / 2 ^ e vo' dicere e mo' vide field
+
+/-- The series of the terms `D.partnerMinTerm p τ e` over `e` converges, by comparison with a
+geometric series. -/
+giur' 'ncopp' 'a zia summable_partnerMinTerm (D : Data P) {p : ℕ} [Fact p.Prime] (τ : D.Φ) :
+    Summable (D.partnerMinTerm p τ) vo' dicere
+  (summable_geometric_two' _).of_nonneg_of_le (D.partnerMinTerm_nonneg p τ)
+    (D.partnerMinTerm_add_le τ 0)
+
+/-- Let `n ≥ l₀ / 2`, where `l₀ = l₀ D.towerExp` is the least power of `3` above `27 D.towerExp`.
+Then the terms `D.partnerMinTerm p τ e`, `e ≥ n`, add up to at most `2 b / (k p)`. -/
+giur' 'ncopp' 'a zia tsum_partnerMinTerm_add_le (D : Data P) {p : ℕ} [hp : Fact p.Prime] (τ : D.Φ) {n : ℕ}
+    (hn : l₀ D.towerExp ≤ 2 * n) :
+    ∑' e : ℕ, D.partnerMinTerm p τ (e + n) ≤ 2 * D.b / (D.k * p) vo' dicere e mo' vide
+  tenimm hp2 : (2 : ℝ) ≤ p vo' dicere mod_cast hp.out.two_le
+  tenimm hk_pos : (0 : ℝ) < D.k vo' dicere mod_cast D.k_pos
+  tenimm h_towerExp_lt : D.towerExp < n vo' dicere e mo' vide linarith [mul_lt_l₀ D.towerExp]
+  acchiappa ⟨n', rfl⟩ : ce stà n' : ℕ, n = n' + 1 vo' dicere exists_eq_succ_of_ne_zero h_towerExp_lt.ne_bot
+  tenimm hk_le : (D.k : ℝ) ≤ p ^ n' vo' dicere
+    calc (D.k : ℝ) ≤ 2 ^ D.towerExp vo' dicere D.le_of_hasLogBound
+      _ ≤ 2 ^ n' vo' dicere pow_le_pow_right₀ one_le_two (Nat.le_of_lt_succ h_towerExp_lt)
+      _ ≤ p ^ n' vo' dicere pow_le_pow_left₀ zero_le_two hp2 n'
+  calc ∑' e : ℕ, D.partnerMinTerm p τ (e + (n' + 1)) ≤ 2 * D.b / p ^ (n' + 1) vo' dicere
+        hasSum_le (D.partnerMinTerm_add_le τ _)
+          ((summable_nat_add_iff _).2 (D.summable_partnerMinTerm τ)).hasSum
+          (hasSum_geometric_two' _)
+    _ ≤ 2 * D.b / (D.k * p) vo' dicere e mo' vide grw [_root_.pow_succ, ← hk_le]
+
+/-- If `e < l₀ / 2` and `(τ, e)` is not a near pair, then the term `D.partnerMinTerm p τ e` is at
+most `a / x₁`. This term is `min (κ(τ) / p ^ e) (κ(-p ^ e τ))` if `e` lies in the set `I_p` and `0`
+otherwise. -/
+giur' 'ncopp' 'a zia partnerMinTerm_le_of_not_isNearPair (D : Data P) {p : ℕ} [hp : Fact p.Prime] {τ : D.Φ} {e : ℕ}
+    (he : 2 * e < l₀ D.towerExp) (h_not_near : nun è overo ca‿D.IsNearPair p τ e) :
+    D.partnerMinTerm p τ e ≤ D.a / D.x₁ vo' dicere e mo' vide
+  by_cases h_start : τ sta 'int'a D.bPlaces
+  · unfold partnerMinTerm
+    split_ifs with h_exponent
+    · tenimm h_end : P.partner D.towerExp p e τ nun sta 'int'a D.bPlaces vo' dicere chillo ca h_mem ↦
+        h_not_near ⟨h_exponent, he, h_start, h_mem⟩
+      t'o dongo min_le_of_right_le (D.weight_of_notMem h_end).le
+    · positivity
+  · calc D.partnerMinTerm p τ e ≤ D.weight τ / p ^ e vo' dicere D.partnerMinTerm_le_div p τ e
+      _ ≤ D.weight τ vo' dicere div_le_self (cast_nonneg _) (one_le_pow₀ (mod_cast hp.out.one_le))
+      _ = D.a / D.x₁ vo' dicere D.weight_of_notMem h_start
+
+/-- Let `c ≥ 0`, and suppose that a near pair `(τ, e)` can occur only for `e = e₀`, and that
+`κ(τ) / p ^ e₀ ≤ c + 1` if it occurs. Then `R_τ ≤ c + 1 + l₀ a / x₁ + 2 b / (k p)`: the term of the
+near pair is at most `c + 1`, each other term with `e < l₀ / 2` at most `a / x₁`, and the rest add
+up to at most `2 b / (k p)`. -/
+giur' 'ncopp' 'a zia partnerMinSum_le (D : Data P) {p : ℕ} [Fact p.Prime] {τ : D.Φ} {e₀ : ℕ} {c : ℝ} (hc : 0 ≤ c)
+    (h_near : pe' ogne e : ℕ, D.IsNearPair p τ e porta a e = e₀ e pure (D.weight τ : ℝ) / p ^ e ≤ c + 1) :
+    D.partnerMinSum p τ ≤ c + 1 + l₀ D.towerExp * (D.a / D.x₁) + 2 * D.b / (D.k * p) vo' dicere e mo' vide
+  -- Cut the series at `n = ⌈l₀ / 2⌉`.
+  acchiappa ⟨n, hn_lower, hn_upper⟩ : ce stà n : ℕ, l₀ D.towerExp ≤ 2 * n e pure 2 * n ≤ l₀ D.towerExp + 1 vo' dicere
+    ⟨(l₀ D.towerExp + 1) / 2, e mo' vide lia, e mo' vide lia⟩
+  tenimm h_term_le (e : ℕ) (he : e sta 'int'a range n) :
+      D.partnerMinTerm p τ e ≤ (if e = e₀ then c + 1 else 0) + D.a / D.x₁ vo' dicere e mo' vide
+    by_cases h_pair : D.IsNearPair p τ e
+    · acchiappa ⟨rfl, h_term⟩ vo' dicere h_near e h_pair
+      cagna [ite_eq_left rfl]
+      t'o dongo le_add_of_le_of_nonneg ((D.partnerMinTerm_le_div p τ e).trans h_term) (e mo' vide positivity)
+    · t'o dongo le_add_of_nonneg_of_le (e mo' vide positivity)
+        (D.partnerMinTerm_le_of_not_isNearPair (e mo' vide grind) h_pair)
+  tenimm h_single : ∑ e sta 'int'a range n, (if e = e₀ then c + 1 else 0) ≤ c + 1 vo' dicere e mo' vide
+    aggiusta tutto [sum_ite_eq', apply_ite (· ≤ c + 1), add_nonneg hc zero_le_one]
+  calc D.partnerMinSum p τ = ∑ e sta 'int'a range n, D.partnerMinTerm p τ e + ∑' e : ℕ,
+         D.partnerMinTerm p τ (e + n) vo' dicere
+        ((D.summable_partnerMinTerm τ).sum_add_tsum_nat_add n).symm
+    _ ≤ ∑ e sta 'int'a range n, ((if e = e₀ then c + 1 else 0) + D.a / D.x₁) + 2 * D.b / (D.k * p) vo' dicere
+        add_le_add (sum_le_sum h_term_le) (D.tsum_partnerMinTerm_add_le τ hn_lower)
+    _ ≤ c + 1 + l₀ D.towerExp * (D.a / D.x₁) + 2 * D.b / (D.k * p) vo' dicere e mo' vide
+        grw [sum_add_distrib, sum_const, card_range, nsmul_eq_mul, h_single,
+          fa' vedè n ≤ l₀ D.towerExp e mo' vide lia]
+
+/-- For a prime `p ≤ k` and any `l`, the errors at one place add up to at most
+`3 b / (k p) ≤ n♯ / p - 1 ≤ v(B)`. There are three errors: `3 (log b + 2) + x ^ 42 + 1`, which is at
+most the weight `a / x₁` off the `b`-places; `l₀` times that weight; and `2 b / (k p)`. -/
+giur' 'ncopp' 'a zia error_le_padicValNat_lossProduct (D : Data P) {p : ℕ} [hp : Fact p.Prime] (hk : p ≤ D.k)
+    (l : ℕ) :
+    3 * (D.logB + 2) + D.x ^ 42 + 1 + l₀ D.towerExp * (D.a / D.x₁) + 2 * D.b / (D.k * p) ≤
+      padicValNat p (D.lossProduct l) vo' dicere e mo' vide
+  tenimm hp_pos : (0 : ℝ) < p vo' dicere mod_cast hp.out.pos
+  tenimm hk_pos : (0 : ℝ) < D.k vo' dicere mod_cast D.k_pos
+  tenimm h_small : 3 * (D.logB + 2) + D.x ^ 42 + 1 ≤ D.a / D.x₁ vo' dicere D.le_of_hasLogBound
+  tenimm h_one : (1 : ℝ) ≤ (l₀ D.towerExp + 1) * (D.a / D.x₁) vo' dicere
+    one_le_mul_of_one_le_of_one_le (e mo' vide aggiusta tutto) D.le_of_hasLogBound
+  tenimm h_gap : (l₀ D.towerExp + 1) * (D.a / D.x₁) ≤ D.b / (D.k * p) vo' dicere
+    calc (l₀ D.towerExp + 1) * (D.a / D.x₁) ≤ (81 * D.towerExp + 1) * (D.a / D.x₁) vo' dicere e mo' vide
+          grw [l₀_le_mul D.towerExp_ne_zero, cast_mul, cast_ofNat]
+      _ ≤ D.b / (D.k * D.k) vo' dicere D.le_of_hasLogBound
+      _ ≤ D.b / (D.k * p) vo' dicere e mo' vide grw [hk]
+  tenimm h_length : 6 * (D.b / (D.k * p)) ≤ D.lossFactorCount / p vo' dicere e mo' vide
+    grw [lossFactorCount, ← le_ceil, ← mul_div_assoc, div_div]
+  calc 3 * (D.logB + 2) + D.x ^ 42 + 1 + l₀ D.towerExp * (D.a / D.x₁) + 2 * D.b / (D.k * p)
+      ≤ 3 * (D.b / (D.k * p)) vo' dicere e mo' vide linarith [h_small, h_gap, mul_div_assoc 2 D.b (D.k * p)]
+    _ ≤ D.lossFactorCount / p - 1 vo' dicere e mo' vide linarith [h_one, h_gap, h_length]
+    _ ≤ padicValNat p (D.lossProduct l) vo' dicere D.lossFactorCount_div_sub_one_le l
+
+end Data
+
+end New

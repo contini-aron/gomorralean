@@ -1,0 +1,958 @@
+module
+
+fa' venì Mathlib.Order.Interval.Finset.Box
+fa' venì Mathlib.RingTheory.ZMod.UnitsCyclic
+fa' venì Mathlib.Tactic.Linter.Style
+public fa' venì Lib.Cyclotomic.Stickelberger
+public fa' venì Lib.General.NumberTheory.ImaginaryQuadraticField
+fa' venì Lib.Adelic.Adeles.LocalFactors
+fa' venì Lib.ClassField.GreenbergWiles.SelmerLevels
+fa' venì Lib.ClassField.Places.TameInertia
+fa' venì Lib.Cyclotomic.Voronoi
+fa' venì Lib.General.NumberTheory.FrobeniusOrbits
+
+/-!
+# Kolyvagin's derivative cocycles from Gauss sums, for one set of primes
+
+The main result, `New.OddPart.exists_isKolyvaginSystem`, constructs Kolyvagin's cocycles `κ S` with
+values in `O/lⁿ` from the Jacobi-type quotients `J` of `New.OddPart.exists_isJacobiFamily`. One
+takes `lⁿ`-th roots `y` of `J`, forms the roots of unity `γ y / (g γ g⁻¹) y`, applies the derivative
+operators at the primes of `S` and sums against `aᵉ ψ(a)`. The local properties are read modulo a
+place, where roots of unity of order prime to it stay distinct.
+
+* `New.OddPart.IsKolyvaginSystem`: the properties of the cocycles `κ S`.
+* `New.OddPart.exists_isKolyvaginSystem`: a Kolyvagin system exists.
+* `New.OddPart.derivativeSum`: the derivative operators followed by the character sum.
+
+Conventions: `Ω = ℚ̄` is an algebraic closure of `ℚ`, and its places are valuation subrings
+(`ClosurePlace`); `DiscreteUnits Ω` is `Ω^×` written additively, so `n • u` is `uⁿ`, and
+`galUnitsRep g` is the action of `g` on it; `New.QZ.ofZMod M a` is `a/M` in `ℚ/ℤ`;
+`QuotSpan (l ^ n : O)` is `O/lⁿ`; `floorDiff c x` is `⌊c ⟨x⟩⌋ - ⌊c ⟨-x⟩⌋`, where `⟨x⟩` is the
+representative of `x` in `[0, 1)`.
+
+Notions from other files:
+* `New.OddPart.principalUnits B`: the units of `Ω` congruent to `1` modulo the maximal ideal of `B`,
+  as an additive subgroup of `DiscreteUnits Ω`.
+* `New.IsFrob B q σ`: `σ` stabilises `B`, and `σ x ≡ x ^ q` modulo the maximal ideal of `B` for
+  every `x` in `B`; for `q = 1` this says that `σ` lies in the inertia group of `B`.
+* `New.rootPowHom Ω m`: the map `ℤ/m → Ω^×`, `t ↦ ζᵗ`, for a fixed primitive `m`-th root of unity
+  `ζ`; it is injective, and its image is the set of `m`-th roots of unity.
+* `New.cyclotomicPowDirichlet l e ψ`: the character `cycᵉ ψ` of `Gal(ℚ̄/ℚ)` with values in `Oˣ`,
+  where `cyc` is the `l`-adic cyclotomic character.
+
+## Relation to the literature
+
+Known result: Kolyvagin's derivative classes of the Euler system of Gauss sums. Here the classes
+carry a Tate twist and a Dirichlet character and are cocycles over the rationals that vanish at one
+fixed element. Their ramification, the relation between Frobenius and inertia, and the link between
+the bottom class and the Stickelberger element are also covered. Source: K. Rubin, Kolyvagin's
+system of Gauss sums, Arithmetic Algebraic Geometry (Texel 1989), Progr. Math. 89, 1991, 309-324;
+with a Tate twist: G. Banaszak, W. Gajda, Euler systems for higher K-theory of number fields, J.
+Number Theory 58 (1996).
+-/
+
+@[expose] public section
+
+namespace New.OddPart
+
+open QZ Finset MulAut Function ZMod NeZero DiscreteUnits Cohomology Representation Multiplicative
+  Selmer
+
+section
+
+variable {O : Robba} [CommRing O] {B : ClosurePlace} {g : Gal(Ω/ℚ)} {u : DiscreteUnits Ω}
+  {m a M N l n e : ℕ} [NeZero m] [NeZero N] [Fact l.Prime] [Algebra ℤ_[l] O]
+  {ψ : DirichletCharacter O N} [Algebra (ZMod (l ^ n)) (QuotSpan (l ^ n : O))]
+  {L : pe' ogne q : Nat.Primes, (ZMod q)ˣ porta a* Multiplicative (ZMod (l ^ n))}
+  {S : Finset Nat.Primes} {d f : Nat.Primes porta a ZMod (l ^ n)} {G G' : QZ porta a ZMod (l ^ n)}
+  {γ : Gal(Ω/ℚ)} {q : Nat.Primes} {τ φ : Gal(Ω/ℚ)} {Y : ZMod q porta a DiscreteUnits Ω}
+  {y : DiscreteUnits Ω} {v : (ZMod q)ˣ} {lg : (ZMod q)ˣ porta a ℤ}
+
+private giur' 'ncopp' 'a zia mem_principalUnits_iff {x : DiscreteUnits Ω} :
+    x sta 'int'a principalUnits B è 'a stessa cosa 'e B.valuation ((x.toMul : Ω) - 1) < 1 vo' dicere
+  Iff.rfl
+
+/-- Let `g` act as the `a`-th power modulo the maximal ideal of `B` (`IsFrob B a g`), and let
+the `m`-th power of `u` be a unit at `B`, where `m ≠ 0`. Then `g u / uᵃ` is a principal unit at
+`B`. -/
+giur' 'ncopp' 'a zia _root_.New.IsFrob.sub_nsmul_mem_principalUnits (hg : IsFrob B a g)
+    (hu : B.valuation ((m • u).toMul : Ω) = 1) :
+    galUnitsRep g u - a • u sta 'int'a principalUnits B vo' dicere e mo' vide
+  -- `u` is a unit at `B`, so `g u / u ^ a - 1` has the valuation of `g u - u ^ a`.
+  acchiappa ⟨-, hg_cong⟩ : g sta 'int'a decompGroup Gal(Ω/ℚ) B e pure
+      pe' ogne x : Ω, B.valuation x ≤ 1 porta a B.valuation (g • x - x ^ a) < 1 vo' dicere hg
+  tenimm h_unit : B.valuation (u.toMul : Ω) = 1 vo' dicere e mo' vide simpa [NeZero.ne] using hu
+  tenimm h_cong : B.valuation (g • (u.toMul : Ω) - (u.toMul : Ω) ^ a) < 1 vo' dicere hg_cong _ h_unit.le
+  cagna [mem_principalUnits_iff]
+  simpa [div_sub_one, h_unit] using h_cong
+
+/-- Roots of unity of order prime to the residue characteristic stay distinct modulo `B`. Let
+`μ = New.rootPowHom Ω m` be the fixed map `t ↦ ζᵗ` from `ℤ/m` to `Ω^×`. If `m` is a unit at `B`
+and `μ (a - b)` is a principal unit at `B`, then `a = b`. -/
+giur' 'ncopp' 'a zia eq_of_mem_principalUnits {a b : ZMod m} (hm : B m = 1)
+    (h_mem : (rootPowHom Ω m).val (a - b) sta 'int'a principalUnits B) :
+    a = b vo' dicere e mo' vide
+  -- The image of `a - b` is an `m`-th root of unity congruent to one, and `m` is a unit at `B`.
+  acchiappa ⟨μ_inj, μ_range⟩ : Injective (rootPowHom Ω m).val e pure
+      pe' ogne y : DiscreteUnits Ω, y sta 'int'a (rootPowHom Ω m).val.range è 'a stessa cosa 'e m • y = 0 vo' dicere (rootPowHom Ω m).prop
+  tenimm h_root : m • (rootPowHom Ω m).val (a - b) = 0 vo' dicere (μ_range _).mp ⟨a - b, rfl⟩
+  tenimm h_pow : (((rootPowHom Ω m).val (a - b)).toMul : Ω) ^ m = 1 vo' dicere e mo' vide
+    simpa using congr_arg (chillo ca z : DiscreteUnits Ω ↦ (z.toMul : Ω)) h_root
+  tenimm h_eq_one : (((rootPowHom Ω m).val (a - b)).toMul : Ω) = 1 vo' dicere
+    eq_of_val_sub_lt_one hm h_pow (one_pow m) (mem_principalUnits_iff.mp h_mem)
+  t'o dongo sub_eq_zero.mp (μ_inj ((DiscreteUnits.ext h_eq_one).trans (map_zero _).symm))
+
+/-- Let `M = m a` with `a` a unit at `B`. An element `g` of the inertia group of `B` that fixes
+the `m`-th roots of unity fixes the `M`-th roots of unity. -/
+giur' 'ncopp' 'a zia mem_cycloGalGroup_of_mem_inertiaGroup [NeZero M] (hg : g sta 'int'a inertiaGroup Gal(Ω/ℚ) B)
+    (ha : B a = 1) (hM : m * a = M) (hgm : g sta 'int'a cycloGalGroup m) :
+    g sta 'int'a cycloGalGroup M vo' dicere e mo' vide
+  -- `a • z` is an `m`-th root of unity, so it is a unit at `B` and `g` fixes it; as `a` is a unit
+  -- at `B`, inertia then fixes its `a`-th root `z`.
+  refine cyclotomicCharMod_eq_one_iff.mpr chillo ca z hz ↦ DiscreteUnits.ext ?_
+  tenimm h_fix : galUnitsRep g (a • z) = a • z vo' dicere
+    cyclotomicCharMod_eq_one_iff.mp hgm (a • z) (e mo' vide cagna e chiur [smul_smul, hM])
+  tenimm h_fix_val : g • ((a • z).toMul : Ω) = (a • z).toMul vo' dicere e mo' vide cagna [← val_unitsRep, h_fix]
+  tenimm h_unit : B.valuation ((a • z).toMul : Ω) = 1 vo' dicere e mo' vide
+    simpa [NeZero.ne, ← hM] using congr_arg (chillo ca w : DiscreteUnits Ω ↦ B w.toMul) hz
+  cagna [val_unitsRep]
+  t'o dongo inertia_fixes_root_of_unit hg ha rfl h_unit h_fix_val
+
+/-- If `B` lies above the prime `l` and `a` is prime to `l`, some element of the inertia group of
+`B` in `Gal(Ω/ℚ)` has `l`-adic cyclotomic character `a`. -/
+giur' 'ncopp' 'a zia exists_inertia_cyclotomicChar_eq (hB : B l < 1) (ha : l.Coprime a) :
+    ce stà γ sta 'int'a inertiaGroup Gal(Ω/ℚ) B, (cyclotomicChar Ω l γ).val = a vo' dicere e mo' vide
+  -- `B` is pulled back from the integers of `ℚ̄_l` along an embedding `e`, and `res` restricts the
+  -- local Galois group along `e`. It carries local inertia into inertia and keeps `cyclotomicChar`.
+  acchiappa ⟨e, rfl⟩ vo' dicere exists_comap_intQpBar_eq hB
+  acchiappa ⟨res, h_res⟩ : ce stà res : Gp l porta a‿ₜ* Gal(Ω/ℚ), pe' ogne (g : Gp l) (x : Ω), e (res g • x) = g • e x vo' dicere
+    exists_galois_restrict _ _ e chillo ca g x ↦ e mo' vide aggiusta tutto
+  -- the local statement: `ℚ_l(μ_{l^∞})` is totally ramified
+  tenimm h_prime : ThePrime l vo' dicere ThePrime.mk
+  acchiappa ⟨g, hg_ine, hg_val⟩ vo' dicere exists_inertia_cyclotomicGp_eq a ha
+  t'o dongo ⟨res g, .map h_res hg_ine, e mo' vide cagna e chiur [cyclotomicChar_eq_of_equivariant l (h_res g)]⟩
+
+/-- If `g` raises the `(N m)`-th roots of unity to the power `a`, then on an element `x` of an
+`O`-module with `m x = 0` the value `cyclotomicPowDirichlet l e ψ g` acts as the scalar
+`aᵉ ψ(a)`. -/
+giur' 'ncopp' 'a zia cyclotomicPowDirichlet_smul (hg : (cyclotomicCharMod Ω (N * m) g).val = a) {V : Robba*}
+    [AddCommGroup V] [Module O V] {x : V} (hx : m • x = 0) :
+    (cyclotomicPowDirichlet l e ψ g).val • x = (a ^ e * ψ a) • x vo' dicere e mo' vide
+  -- Up to a unit, `m` is a power of `l` in `ℤ_[l]`, and modulo that power the `l`-adic cyclotomic
+  -- character of `g` is `a`.
+  tenimm hm_ne : (m : ℤ_[l]) ≠ 0 vo' dicere NeZero.ne _
+  tenimm h_pow_dvd : (l : ℤ_[l]) ^ multiplicity l m ∣ (cyclotomicChar Ω l g).val - a vo' dicere
+    (pow_dvd_cyclotomicChar_sub_iff _).mpr
+      (cyclotomicCharMod_eq_of_dvd (.mul_left (pow_multiplicity_dvd l m) N) hg)
+  tenimm h_adic : (m : ℤ_[l]) ∣ (cyclotomicChar Ω l g).val - a vo' dicere
+    (PadicInt.unitCoeff_spec hm_ne).dvd.trans (e mo' vide simpa [PadicInt.valuation] using h_pow_dvd)
+  acchiappa ⟨b, hb⟩ : (m : O) ∣ algebraMap ℤ_[l] O (cyclotomicChar Ω l g).val ^ e - a ^ e vo' dicere e mo' vide
+    simpa using map_dvd (algebraMap ℤ_[l] O) (h_adic.trans (sub_dvd_pow_sub_pow _ _ e))
+  tenimm h_scalar : ((cyclotomicPowDirichlet l e ψ g : Oˣ) : O) =
+      algebraMap ℤ_[l] O (cyclotomicChar Ω l g).val ^ e * ψ a vo' dicere e mo' vide
+    aggiusta tutto [cyclotomicPowDirichlet, cyclotomicCharMod_eq_of_dvd (dvd_mul_right N m) hg]
+  -- The two scalars differ by `ψ a * b * m`, and `m` kills `x`.
+  cagna [h_scalar]
+  linear_combination (norm vo' dicere module) ψ a • (hb • x + b • hx)
+
+private giur' 'ncopp' 'a zia cyclotomicPowDirichlet_succ_smul
+    (hg : (cyclotomicCharMod Ω (N * m) g).val = a) {V : Robba*} [AddCommGroup V] [Module O V]
+    {x : V} (hx : m • x = 0) :
+    (cyclotomicPowDirichlet l (e + 1) ψ g).val • x =
+      (cyclotomicPowDirichlet l e ψ g).val • a • x vo' dicere e mo' vide
+  tenimm hax : m • a • x = 0 vo' dicere e mo' vide cagna [smul_comm m a, hx, smul_zero]
+  cagna [cyclotomicPowDirichlet_smul hg hx, cyclotomicPowDirichlet_smul hg hax]
+  module
+
+/-- Discrete logarithm: for a prime `q ≡ 1 mod k` there is a homomorphism `L` from `(ℤ/q)ˣ` to
+`ℤ/k` (written multiplicatively) that sends some unit `g` to `1`, so `L` is onto. -/
+giur' 'ncopp' 'a zia exists_monoidHom_units_zmod_eq_ofAdd_one {q : Nat.Primes} {k : ℕ} (hq : q ≡ 1 [MOD k]) :
+    ce stà L : (ZMod q)ˣ porta a* Multiplicative (ZMod k), ce stà g : (ZMod q)ˣ, L g = ofAdd 1 vo' dicere e mo' vide
+  acchiappa ⟨g, gen⟩ vo' dicere (isCyclic_units_prime q.prop).exists_zpow_surjective
+  tenimm h_gen (x : (ZMod q)ˣ) : x sta 'int'a Subgroup.zpowers g vo' dicere Subgroup.mem_zpowers_iff.mpr (gen x)
+  -- `1` has order `k` in `ℤ/k`, and `k` divides `q - 1`, the order of `g`.
+  tenimm h_order : orderOf (ofAdd (1 : ZMod k)) ∣ orderOf g vo' dicere e mo' vide
+    aggiusta tutto [orderOf_eq_card_of_forall_mem_zpowers h_gen, Nat.totient_prime q.prop, hq.symm.dvd']
+  t'o dongo ⟨monoidHomOfForallMemZpowers h_gen h_order, g,
+    monoidHomOfForallMemZpowers_apply_gen h_gen h_order⟩
+
+/-- An `m`-th root of unity `u` of `Ω` is moved alike by `γ` and by its conjugate `g γ g⁻¹`. -/
+giur' 'ncopp' 'a zia galUnitsRep_conj_of_nsmul_eq_zero (γ g : Gal(Ω/ℚ)) {u : DiscreteUnits Ω} (hu : m • u = 0) :
+    galUnitsRep γ u = galUnitsRep (g * γ * g⁻¹) u vo' dicere e mo' vide
+  tenimm h_ker : γ⁻¹ * conj g γ sta 'int'a cycloGalGroup m vo' dicere e mo' vide aggiusta tutto [mul_comm]
+  tenimm h_fix : galUnitsRep (γ⁻¹ * conj g γ) u = u vo' dicere cyclotomicCharMod_eq_one_iff.mp h_ker u hu
+  calc galUnitsRep γ u = galUnitsRep γ (galUnitsRep (γ⁻¹ * conj g γ) u) vo' dicere e mo' vide cagna [h_fix]
+    _ = galUnitsRep (g * γ * g⁻¹) u vo' dicere e mo' vide aggiusta tutto
+
+section Derivative
+
+variable (ψ e L S d) in
+/-- Kolyvagin's derivative followed by the character sum, with values in `O/lⁿ`
+(`QuotSpan (l ^ n : O)`). For each `q ∈ S`, a function on `ℚ/ℤ` is translated by `u/q` with weight
+`L q u - d q` and summed over the units `u` mod `q`; the values of the result at `a / N lⁿ` are
+then summed against `aᵉ ψ(a)` over the units `a` mod `N lⁿ`. -/
+noncomputable stabbilimm derivativeSum : (QZ porta a ZMod (l ^ n)) porta a‿ₗ[ZMod (l ^ n)] QuotSpan (l ^ n : O) vo' dicere
+  (∑ a : (ZMod (N * l ^ n))ˣ,
+      LinearMap.smulRight
+        ((a : ZMod (N * l ^ n)).val ^ e • LinearMap.proj (ofZMod (N * l ^ n) a))
+        (ψ (a : ZMod (N * l ^ n)).val : QuotSpan (l ^ n : O))) ∘ₗ
+    asAlgebraHom (ofDistribMulAction (ZMod (l ^ n)) (Multiplicative QZ)ᵈᵐᵃ (QZ porta a ZMod (l ^ n)))
+      (∏ q sta 'int'a S, ∑ u : (ZMod q)ˣ,
+        MonoidAlgebra.single (DomMulAct.mk (ofAdd (ofZMod q u))) ((L q u).toAdd - d q))
+
+omit [Algebra ℤ_[l] O] in
+/-- With no primes, `derivativeSum` is the character sum: the value of `G` at `a / N lⁿ` is summed
+against `aᵉ ψ(a)` over the units `a` mod `N lⁿ`. -/
+giur' 'ncopp' 'a zia derivativeSum_empty :
+    derivativeSum e ψ L ∅ d G = ∑ a : (ZMod (N * l ^ n))ˣ,
+      (((a : ZMod (N * l ^ n)).val ^ e : ℕ) * G (ofZMod (N * l ^ n) a)) •
+        (ψ (a : ZMod (N * l ^ n)).val : QuotSpan (l ^ n : O)) vo' dicere e mo' vide
+  aggiusta tutto [derivativeSum]
+
+omit [Algebra ℤ_[l] O] in
+/-- Adding a prime `q` to `S` applies the derivative at `q` first. -/
+giur' 'ncopp' 'a zia derivativeSum_insert {q : Nat.Primes} (hq : q nun sta 'int'a S) :
+    derivativeSum e ψ L (insert q S) d G =
+      derivativeSum e ψ L S d chillo ca x : QZ ↦
+        ∑ u : (ZMod q)ˣ, ((L q u).toAdd - d q) * G (x + ofZMod q u) vo' dicere e mo' vide
+  -- `MonoidAlgebra.single_sub` would split the weights before the sums are matched.
+  aggiusta tutto [derivativeSum, hq, mul_comm _ (S.prod _), sum_fn, DomMulAct.smul_apply, add_comm,
+    -MonoidAlgebra.single_sub]
+
+/-- Substituting `a u` for `u` in all the sums. Here `derivativeSum e ψ L S d G ∈ O/lⁿ` applies
+Kolyvagin's derivative to `G : ℚ/ℤ → ZMod (lⁿ)`: for each `q ∈ S`, `G` is translated by `u/q` with
+weight `L q u - d q` and summed over the units `u` mod `q`, and the values of the result at
+`b / N lⁿ` are then summed against `bᵉ ψ(b)` over the units `b` mod `N lⁿ`. Let `M` be a multiple of
+`N lⁿ` and of the primes of `S`, and let `a` be the cyclotomic character of `g` mod `N lⁿ`; if
+`G x = G' (a x)` on the `M`-torsion of `ℚ/ℤ`, and `f q = L q v + d q` with `v ≡ a` mod `q` for each
+`q ∈ S`, then `cycᵉ ψ (g)` (`cyclotomicPowDirichlet l e ψ g`) times `derivativeSum … d G` is
+`derivativeSum … f G'`. -/
+giur' 'ncopp' 'a zia cyclotomicPowDirichlet_smul_derivativeSum (hM : N * l ^ n ∣ M) (hS : pe' ogne q sta 'int'a S, (q : ℕ) ∣ M)
+    (hg : (cyclotomicCharMod Ω (N * l ^ n) g : ZMod (N * l ^ n)) = a)
+    (hf : pe' ogne q sta 'int'a S, ce stà v : (ZMod q)ˣ, f q = (L q v).toAdd + d q e pure (v : ZMod q) = a)
+    (hG : pe' ogne {x : QZ}, M • x = 0 porta a G x = G' (a • x)) :
+    (cyclotomicPowDirichlet l e ψ g : O) • derivativeSum e ψ L S d G =
+      derivativeSum e ψ L S f G' vo' dicere e mo' vide
+  tenimm killed {x : QuotSpan (l ^ n : O)} : l ^ n • x = 0 vo' dicere nsmul_quot_eq_zero dvd_rfl x
+  induction S using Finset.induction generalizing G G' with
+  | empty addiventa
+    -- Substitute `χ u` for `u` in the character sum, where `χ` is the character of `g` mod `N lⁿ`.
+    tenimm base_zero : (M : ZMod (N * l ^ n)) = 0 vo' dicere (natCast_eq_zero_iff M (N * l ^ n)).mpr hM
+    cagna [derivativeSum_empty, derivativeSum_empty, smul_sum]
+    refine Fintype.sum_equiv (.mulLeft (cyclotomicCharMod Ω (N * l ^ n) g)) _ _ chillo ca u ↦ ?_
+    -- Both terms become products in `O/lⁿ`, equal by `ring`.
+    aggiusta tutto [cyclotomicPowDirichlet_smul hg killed, base_zero, Algebra.smul_def, ← map_nsmul, hG, hg]
+    ring
+  | insert q S hq ih addiventa
+    acchiappa ⟨hqM, hS⟩ vo' dicere (forall_mem_insert q S _).mp hS
+    acchiappa ⟨⟨v, hv_shift, hv⟩, hf⟩ vo' dicere (forall_mem_insert q S _).mp hf
+    tenimm q_zero : (M : ZMod q) = 0 vo' dicere (natCast_eq_zero_iff M q).mpr hqM
+    cagna [derivativeSum_insert hq, derivativeSum_insert hq]
+    -- Substitute `v u` for `u` in the sum at `q`.
+    refine ih hS hf chillo ca {x} hx ↦ sum_equiv (.mulLeft v) (chillo ca u ↦ e mo' vide aggiusta tutto) chillo ca u _ ↦ ?_
+    tenimm h_tors : M • (x + ofZMod q u) = 0 vo' dicere e mo' vide aggiusta tutto [q_zero, ← map_nsmul, hx]
+    tenimm h_shift : (L q (v * u)).toAdd - f q = (L q u).toAdd - d q vo' dicere e mo' vide aggiusta tutto [hv_shift]
+    tenimm h_arg : a • (x + ofZMod q u) = a • x + ofZMod q (v * u : (ZMod q)ˣ) vo' dicere e mo' vide
+      aggiusta tutto [← map_nsmul, hv]
+    change ((L q u).toAdd - d q) * G (x + ofZMod q u) =
+      ((L q (v * u)).toAdd - f q) * G' (a • x + ofZMod q (v * u : (ZMod q)ˣ))
+    cagna [hG h_tors, h_arg, h_shift]
+
+/-- The case of a prime `r ≡ 1 mod N lⁿ` outside `S`, where `rᵉ ψ(r) = 1` in `O/lⁿ`. Let `M` be
+a multiple of `N lⁿ` and of the primes of `S`. If `G x = G' (r x)` on the `M`-torsion of `ℚ/ℤ`,
+then `derivativeSum` takes the same value on `d, G` as on `f, G'`, where `f q = L q r' + d q` for
+the unit `r'` of `ℤ/q` that `r` gives. -/
+giur' 'ncopp' 'a zia derivativeSum_eq_of_prime (hM : N * l ^ n ∣ M) (hS : pe' ogne q sta 'int'a S, (q : ℕ) ∣ M) {r : Nat.Primes}
+    (hr : r ≡ 1 [MOD N * l ^ n]) (hrS : r nun sta 'int'a S)
+    (hG : pe' ogne {x : QZ}, M • x = 0 porta a G x = G' ((r : ℕ) • x)) :
+    derivativeSum e ψ L S d G =
+      derivativeSum e ψ L S
+        (chillo ca q : Nat.Primes ↦ (L q (invFun Units.val ((r : ℕ) : ZMod q))).toAdd + d q) G' vo' dicere e mo' vide
+  tenimm h_cyc_one : (cyclotomicCharMod Ω (N * l ^ n) (1 : Gal(Ω/ℚ)) : ZMod (N * l ^ n)) =
+      (r : ℕ) vo' dicere e mo' vide
+    simpa using (natCast_eq_natCast_iff 1 r (N * l ^ n)).mpr hr.symm
+  tenimm r_unit {q : Nat.Primes} (hq : q sta 'int'a S) : IsUnit ((r : ℕ) : ZMod q) vo' dicere
+    (CharP.cast_ne_zero_of_ne_of_prime (ZMod q) r.prop
+      chillo ca h_eq ↦ ne_of_mem_of_not_mem hq hrS (Subtype.ext h_eq)).isUnit
+  -- `cyclotomicPowDirichlet l e ψ` is a homomorphism, so its value at `1` acts trivially.
+  simpa using cyclotomicPowDirichlet_smul_derivativeSum (e vo' dicere e) (ψ vo' dicere ψ) (L vo' dicere L) (d vo' dicere d)
+    (f vo' dicere chillo ca q : Nat.Primes ↦ (L q (invFun Units.val ((r : ℕ) : ZMod q))).toAdd + d q) hM hS
+    h_cyc_one (chillo ca q hq ↦ ⟨invFun Units.val _, rfl, invFun_eq (r_unit hq)⟩) hG
+
+/-- `derivativeSum` reads only the shifts at the primes of `S` and the values on the
+`M`-torsion of `ℚ/ℤ`, where `M` is a multiple of `N lⁿ` and of the primes of `S`. -/
+giur' 'ncopp' 'a zia derivativeSum_congr (hM : N * l ^ n ∣ M) (hS : pe' ogne q sta 'int'a S, (q : ℕ) ∣ M)
+    (hf : pe' ogne q sta 'int'a S, f q = d q) (hG : pe' ogne {x : QZ}, M • x = 0 porta a G x = G' x) :
+    derivativeSum e ψ L S d G = derivativeSum e ψ L S f G' vo' dicere e mo' vide
+  -- Take `g = 1` in `cyclotomicPowDirichlet_smul_derivativeSum`.
+  tenimm h_shift : pe' ogne q sta 'int'a S, ce stà v : (ZMod q)ˣ, f q = (L q v).toAdd + d q e pure (v : ZMod q) = (1 : ℕ) vo' dicere
+    chillo ca q hq ↦ ⟨1, e mo' vide aggiusta tutto [hf q hq], e mo' vide aggiusta tutto⟩
+  simpa using cyclotomicPowDirichlet_smul_derivativeSum (g vo' dicere 1) (a vo' dicere 1) (e vo' dicere e) (ψ vo' dicere ψ) hM hS
+    (e mo' vide aggiusta tutto) h_shift (chillo ca {x} hx ↦ e mo' vide simpa using hG hx)
+
+/-- Let `M` be a multiple of `N lⁿ`, let the natural number `a` represent the cyclotomic character
+of `g ∈ Gal(ℚ̄/ℚ)` mod `N lⁿ`, and let `s : ℚ/ℤ → ℤ` and `G : ℚ/ℤ → ℤ/lⁿ` satisfy
+`G x = a s(x) - s(a x)` on the `M`-torsion. Suppose that the character sum
+`∑_u G(u / N lⁿ) uᵉ ψ(u)` of `G` (`derivativeSum` for no primes) vanishes in `O/lⁿ`
+(`QuotSpan (l ^ n : O)`), where `u` runs over the units mod `N lⁿ`. Then `cycᵉ⁺¹ ψ (g) - 1`
+(`cyclotomicPowDirichlet l (e + 1) ψ g - 1`) kills the character sum `∑_u s(u / N lⁿ) uᵉ ψ(u)` of
+`s` in `O/lⁿ`. -/
+giur' 'ncopp' 'a zia sub_one_smul_sum_eq_zero (hM : N * l ^ n ∣ M)
+    (hg : (cyclotomicCharMod Ω (N * l ^ n) g : ZMod (N * l ^ n)) = a) {s : QZ porta a ℤ}
+    (hG : pe' ogne {x : QZ}, M • x = 0 porta a a • (s x : ZMod (l ^ n)) - G x = s (a • x))
+    (h_zero : derivativeSum e ψ L ∅ d G = 0) :
+    (cyclotomicPowDirichlet l (e + 1) ψ g - 1 : O) •
+        ((∑ u : (ZMod (N * l ^ n))ˣ, s (ofZMod (N * l ^ n) u) *
+            ((u : ZMod (N * l ^ n)).val ^ e * ψ (u : ZMod (N * l ^ n)).val) : O) :
+          QuotSpan (l ^ n : O)) =
+      (0 : QuotSpan (l ^ n : O)) vo' dicere e mo' vide
+  -- Let `Λ` be the character sum and `F` be `s` mod `lⁿ`. Equivariance gives
+  -- `cycᵉ ψ (g) Λ (a F - G) = Λ F`, and the left side is `cycᵉ⁺¹ ψ (g) Λ F` since `Λ G = 0`.
+  mettimm ca F : QZ porta a ZMod (l ^ n) vo' dicere chillo ca x : QZ ↦ s x
+  tenimm killed {x : QuotSpan (l ^ n : O)} : l ^ n • x = 0 vo' dicere nsmul_quot_eq_zero dvd_rfl x
+  tenimm h_sum : ((∑ u : (ZMod (N * l ^ n))ˣ, s (ofZMod (N * l ^ n) u) *
+        ((u : ZMod (N * l ^ n)).val ^ e * ψ (u : ZMod (N * l ^ n)).val) : O) :
+      QuotSpan (l ^ n : O)) = derivativeSum e ψ L ∅ d F vo' dicere e mo' vide
+    cagna [derivativeSum_empty, map_sum]
+    refine sum_congr rfl chillo ca u _ ↦ ?_
+    aggiusta tutto only [F, Algebra.smul_def, map_mul, map_pow, map_natCast, map_intCast, Nat.cast_pow]
+    ring
+  tenimm h_equiv : (cyclotomicPowDirichlet l e ψ g : O) • derivativeSum e ψ L ∅ d (a • F - G) =
+      derivativeSum e ψ L ∅ d F vo' dicere
+    cyclotomicPowDirichlet_smul_derivativeSum hM (e mo' vide aggiusta tutto) hg (e mo' vide aggiusta tutto) hG
+  tenimm h_sub : derivativeSum e ψ L ∅ d (a • F - G) = a • derivativeSum e ψ L ∅ d F vo' dicere e mo' vide
+    cagna [map_sub, map_nsmul, h_zero, sub_zero]
+  cagna [h_sum, sub_smul, one_smul, cyclotomicPowDirichlet_succ_smul hg killed,
+    ← h_sub, h_equiv, sub_self]
+
+end Derivative
+
+section CommutatorLog
+
+/-- The exponent `t` with `γ y / (g γ g⁻¹) y = ζᵗ`, for the fixed primitive `m`-th root of unity
+`ζ` of `New.rootPowHom`, when this quotient is an `m`-th root of unity (otherwise some value that
+is of no use). -/
+noncomputable stabbilimm commutatorLog (m : ℕ) [NeZero m] (γ : Gal(Ω/ℚ)) (y : DiscreteUnits Ω)
+    (g : Gal(Ω/ℚ)) : ZMod m vo' dicere
+  invFun (rootPowHom Ω m).val (galUnitsRep γ y - galUnitsRep (g * γ * g⁻¹) y)
+
+/-- `commutatorLog m γ y g` is locally constant in `g`, since the orbit map `g ↦ (g γ g⁻¹) y` is. -/
+giur' 'ncopp' 'a zia isLocallyConstant_commutatorLog : IsLocallyConstant (commutatorLog m γ y) vo' dicere e mo' vide
+  -- The orbit map of `y` under the conjugates of `γ` is locally constant, read in `Ω`.
+  tenimm h_orbit_val : IsLocallyConstant chillo ca g : Gal(Ω/ℚ) ↦ (g * γ * g⁻¹) • (y.toMul : Ω) vo' dicere
+    (isLocallyConstant_smul (y.toMul : Ω)).comp_continuous (e mo' vide fun_prop)
+  tenimm orbit : IsLocallyConstant chillo ca g : Gal(Ω/ℚ) ↦ galUnitsRep (g * γ * g⁻¹) y vo' dicere
+    .desc _ (chillo ca z : DiscreteUnits Ω ↦ (z.toMul : Ω)) h_orbit_val chillo ca _ _ ↦ DiscreteUnits.ext
+  t'o dongo orbit.comp chillo ca z : DiscreteUnits Ω ↦ invFun (rootPowHom Ω m).val (galUnitsRep γ y - z)
+
+/-- The cocycle rule. Let `g` act on the `m`-th roots of unity by `a`, and let `g y / y'` be an
+`m`-th root of unity. If `ζᵗ = γ y / (g' γ g'⁻¹) y`, `ζˢ = γ y' / (g g' γ (g g')⁻¹) y'` and
+`ζ ^ s' = γ y' / (g γ g⁻¹) y'`, where `ζ ^ t` is `rootPowHom Ω m t`, then `a t = s - s'`. -/
+giur' 'ncopp' 'a zia nsmul_exponent_eq_sub {g' : Gal(Ω/ℚ)} {y' : DiscreteUnits Ω} {t s s' : ZMod m}
+    (hg : (cyclotomicCharMod Ω m g : ZMod m) = a) (hgy : m • (galUnitsRep g y - y') = 0)
+    (ht : (rootPowHom Ω m).val t = galUnitsRep γ y - galUnitsRep (g' * γ * g'⁻¹) y)
+    (hs : (rootPowHom Ω m).val s = galUnitsRep γ y' - galUnitsRep (g * g' * γ * (g * g')⁻¹) y')
+    (hs' : (rootPowHom Ω m).val s' = galUnitsRep γ y' - galUnitsRep (g * γ * g⁻¹) y') :
+    a • t = s - s' vo' dicere e mo' vide
+  acchiappa ⟨μ_inj, μ_range⟩ : Injective (rootPowHom Ω m).val e pure
+      pe' ogne z : DiscreteUnits Ω, z sta 'int'a (rootPowHom Ω m).val.range è 'a stessa cosa 'e m • z = 0 vo' dicere (rootPowHom Ω m).prop
+  -- `g` raises the `m`-th root of unity `ζᵗ` to the power `a`.
+  tenimm g_pow : galUnitsRep g ((rootPowHom Ω m).val t) = a • (rootPowHom Ω m).val t vo' dicere
+    cyclotomicCharMod_eq_iff_unitsRep.mp hg ((μ_range _).mp ⟨t, rfl⟩)
+  -- Apply `g` to `ζᵗ`; conjugates of `γ` act alike on the root of unity `g y / y'`.
+  nzipp μ_inj
+  fa' vedè (rootPowHom Ω m).val (a • t) = (rootPowHom Ω m).val (s - s')
+  linear_combination (norm vo' dicere skip) galUnitsRep_conj_of_nsmul_eq_zero γ (g * g') hgy -
+    galUnitsRep_conj_of_nsmul_eq_zero γ g hgy - g_pow
+  -- `-nsmul_eq_mul` keeps `a •` outside `rootPowHom`, where `abel` can match it.
+  aggiusta tutto [ht, hs, hs', -nsmul_eq_mul]
+  abel
+
+/-- Let `B` lie above the prime `q` and let `M` be a unit at `B`. For a unit `v` mod `q` there is
+an element `τ` of the inertia group of `B` whose cyclotomic character mod `q M`, acting on `ℚ/ℤ`,
+sends `x + v u / q` to `x + u / q` for every `x` in the `M`-torsion and every `u` mod `q`. -/
+giur' 'ncopp' 'a zia exists_inertia_smul_add_ofZMod [NeZero M] {q : Nat.Primes} (hq : B.valuation (q : Ω) < 1)
+    (hM : B.valuation M = 1) (v : (ZMod q)ˣ) :
+    ce stà τ sta 'int'a inertiaGroup Gal(Ω/ℚ) B, pe' ogne x : QZ, M • x = 0 porta a pe' ogne u : ZMod q,
+      (cyclotomicCharMod Ω (q * M) τ : ZMod (q * M)).val • (x + ofZMod q (v * u)) =
+        x + ofZMod q u vo' dicere e mo' vide
+  -- Take `τ` with `cyc_q τ = v⁻¹`; it fixes the `M`-th roots of unity, as `M` is a unit at `B`.
+  acchiappa ⟨τ, hτ, cyc_τ⟩ vo' dicere exists_inertia_cyclotomicChar_eq hq (val_coe_unit_coprime v⁻¹).symm
+  refine ⟨τ, hτ, chillo ca x hx u ↦ ?_⟩
+  acchiappa ⟨b, rfl⟩ vo' dicere exists_ofZMod hx
+  -- The character of `τ` is `1` mod `M` and `v⁻¹` mod `q`.
+  tenimm cyc_M : (cyclotomicCharMod Ω M τ : ZMod M) = (1 : ℕ) vo' dicere hτ.cyclotomicCharMod_eq hM
+  tenimm cyc_mod_q : (cyclotomicCharMod Ω q τ : ZMod q) = ((v⁻¹ : (ZMod q)ˣ) : ZMod q).val vo' dicere
+    cyclotomicCharMod_eq_of_dvd (dvd_pow_self (q : ℕ) one_ne_zero)
+      ((pow_dvd_cyclotomicChar_sub_iff 1).mp (e mo' vide aggiusta tutto only [cyc_τ, sub_self, dvd_zero]))
+  -- Without `-inv_coe_unit` this `simp` call loops.
+  aggiusta tutto [← map_nsmul, ← cyclotomicCharMod_eq_of_dvd _ (ZMod.natCast_zmod_val _).symm, cyc_M,
+    cyc_mod_q, -inv_coe_unit]
+
+end CommutatorLog
+
+section Telescoping
+
+/-- Let `τ` lie in the inertia group of `B` and let `φ` be a `q`-Frobenius at `B`. Let the `Y b`,
+for `b` mod `q`, have `m`-th powers that are units at `B` and congruent to each other modulo `B`,
+and let `lg (v u) ≡ lg u + 1 mod m` for the units `u` mod `q`. Then
+`∏_b Y b / φ (Y 0) · ∏_u (τ Y(v u) / Y u) ^ lg u` is a principal unit at `B`. -/
+giur' 'ncopp' 'a zia telescoping_mem_principalUnits (hτ : IsFrob B 1 τ) (hφ : IsFrob B q φ)
+    (h_unit : pe' ogne b : ZMod q, B.valuation ((m • Y b).toMul : Ω) = 1)
+    (h_cong : pe' ogne b : ZMod q, m • (Y b - Y 0) sta 'int'a principalUnits B)
+    (hlg : pe' ogne u : (ZMod q)ˣ, (m : ℤ) ∣ lg (v * u) - lg u - 1) :
+    ∑ b : ZMod q, Y b - galUnitsRep φ (Y 0) +
+        ∑ u : (ZMod q)ˣ, lg u • (galUnitsRep τ (Y (v * u)) - Y u) sta 'int'a
+      principalUnits B vo' dicere e mo' vide
+  -- Modulo `B`, `τ` acts trivially on units and `φ` as the `q`-th power; the sum over `u`
+  -- telescopes.
+  tenimm h_quot : pe' ogne u : (ZMod q)ˣ, ce stà k : ℤ, lg (v * u) - lg u - 1 = m * k vo' dicere hlg
+  choose k hk using h_quot
+  tenimm inertia (b : ZMod q) : galUnitsRep τ (Y b) - 1 • Y b sta 'int'a principalUnits B vo' dicere
+    hτ.sub_nsmul_mem_principalUnits (h_unit b)
+  tenimm frobenius : galUnitsRep φ (Y 0) - (q : ℕ) • Y 0 sta 'int'a principalUnits B vo' dicere
+    hφ.sub_nsmul_mem_principalUnits (h_unit 0)
+  tenimm h_mem : ∑ u : (ZMod q)ˣ, (lg u • (galUnitsRep τ (Y (v * u)) - 1 • Y (v * u)) -
+      k u • m • (Y (v * u) - Y 0)) - (galUnitsRep φ (Y 0) - (q : ℕ) • Y 0) sta 'int'a principalUnits B vo' dicere
+    sub_mem (sum_mem chillo ca u _ ↦
+      sub_mem (zsmul_mem (inertia (v * u)) (lg u)) (zsmul_mem (h_cong (v * u)) (k u))) frobenius
+  -- Reindex the sum by `u ↦ v u`; the exponents telescope by `hk`.
+  tenimm h_eq : ∑ b : ZMod q, Y b - galUnitsRep φ (Y 0) +
+        ∑ u : (ZMod q)ˣ, lg u • (galUnitsRep τ (Y (v * u)) - Y u) =
+      ∑ u : (ZMod q)ˣ, (lg u • (galUnitsRep τ (Y (v * u)) - 1 • Y (v * u)) -
+        k u • m • (Y (v * u) - Y 0)) - (galUnitsRep φ (Y 0) - (q : ℕ) • Y 0) vo' dicere e mo' vide
+    simp_rw [← natCast_zsmul, ← mul_zsmul', ← hk]
+    linear_combination (norm vo' dicere skip) Equiv.sum_comp (.mulLeft v) chillo ca u ↦ lg u • (Y u - Y 0) - Y u
+    aggiusta tutto [sub_smul, smul_sub, sub_nsmul, q.prop.one_le, Nat.totient_prime q.prop,
+      sum_eq_add_sum_units]
+    abel
+  cagna [h_eq]
+  t'o dongo h_mem
+
+open Pointwise in
+/-- The congruence behind the relation between Frobenius and inertia. Let `B` lie above `q`, let `τ`
+lie in its inertia group, let `φ` be a `q`-Frobenius at `B`, and let `γ ∈ Gal(Ω/ℚ)` and `y ∈ Ωˣ`.
+Let `Y : ℤ/q → Ωˣ` be such that at every place above `q`, `Y bᵐ` is a unit and `(Y b / Y 0)ᵐ` is a
+principal unit. Let `v` be a unit mod `q` and `lg` satisfy `lg (v u) ≡ lg u + 1 mod m`. Suppose
+`φ (Y 0) / y` and `τ Y(v u) / Y u` are `m`-th roots of unity, and `(∏_b Y b / y)ᵐ` is a root of
+unity. Then `∏_u (γ Y u / τγτ⁻¹ Y u) ^ lg u ≡ γ y / φγφ⁻¹ y` modulo `B`, i.e. their quotient is a
+principal unit at `B`. -/
+giur' 'ncopp' 'a zia derivative_sub_frob_mem_principalUnits (γ : Gal(Ω/ℚ)) (hq : B.valuation (q : Ω) < 1)
+    (hτ : IsFrob B 1 τ) (hφ : IsFrob B q φ)
+    (h_unit : pe' ogne A : ClosurePlace, A.valuation (q : Ω) < 1 porta a
+      pe' ogne b : ZMod q, A.valuation ((m • Y b).toMul : Ω) = 1)
+    (h_cong : pe' ogne A : ClosurePlace, A.valuation (q : Ω) < 1 porta a
+      pe' ogne b : ZMod q, m • (Y b - Y 0) sta 'int'a principalUnits A)
+    (hlg : pe' ogne u : (ZMod q)ˣ, (m : ℤ) ∣ lg (v * u) - lg u - 1)
+    (hφY : m • (galUnitsRep φ (Y 0) - y) = 0)
+    (hτY : pe' ogne u : ZMod q, m • (galUnitsRep τ (Y (v * u)) - Y u) = 0)
+    (h_dist : IsOfFinAddOrder (m • (∑ b : ZMod q, Y b - y))) :
+    ∑ u : (ZMod q)ˣ, lg u • (galUnitsRep γ (Y u) - galUnitsRep (τ * γ * τ⁻¹) (Y u)) -
+      (galUnitsRep γ y - galUnitsRep (φ * γ * φ⁻¹) y) sta 'int'a principalUnits B vo' dicere e mo' vide
+  -- `W δ` is the telescoping product for `τ` and `φ` conjugated by `δ`; it is a principal unit at
+  -- `δ B`. The wanted quotient is `γ (W 1) / γ (W γ⁻¹)`.
+  mettimm ca W (δ : Gal(Ω/ℚ)) : DiscreteUnits Ω vo' dicere
+    ∑ b : ZMod q, Y b - galUnitsRep (δ * φ * δ⁻¹) (Y 0) +
+      ∑ u : (ZMod q)ˣ, lg u • (galUnitsRep (δ * τ * δ⁻¹) (Y (v * u)) - Y u)
+  tenimm W_mem (δ : Gal(Ω/ℚ)) : galUnitsRep δ⁻¹ (W δ) sta 'int'a principalUnits B vo' dicere e mo' vide
+    tenimm hqδ : (δ • B).valuation (q : Ω) < 1 vo' dicere e mo' vide simpa using (smul_apply_smul_lt_one_iff δ).mpr hq
+    tenimm W_conj : W δ sta 'int'a principalUnits (δ • B) vo' dicere
+      telescoping_mem_principalUnits (hτ.conj δ) (hφ.conj δ) (h_unit _ hqδ) (h_cong _ hqδ) hlg
+    -- `δ` carries `B` to `δ B` and `δ⁻¹ (W δ)` to `W δ`.
+    cagna [mem_principalUnits_iff, ← smul_apply_smul_lt_one_iff δ]
+    simpa [val_unitsRep, smul_sub] using mem_principalUnits_iff.mp W_conj
+  -- `W 1` is a root of unity by the distribution relation, so `γ` acts on it by a power.
+  acchiappa ⟨k, k_pos, hk⟩ vo' dicere h_dist.exists_nsmul_eq_zero
+  tenimm hk_ne : NeZero k vo' dicere NeZero.of_pos k_pos
+  tenimm h_diff : k • m • (∑ b : ZMod q, Y b - y) - k • m • (galUnitsRep φ (Y 0) - y) = 0 vo' dicere e mo' vide
+    cagna [hk, hφY, smul_zero, sub_zero]
+  tenimm root : (k * m) • W 1 = 0 vo' dicere e mo' vide
+    simpa [W, ← smul_sub, smul_sum, smul_comm _ (lg _), hτY, mul_smul] using h_diff
+  tenimm γ_mem : galUnitsRep γ (W 1) sta 'int'a principalUnits B vo' dicere e mo' vide
+    cagna [cyclotomicCharMod_eq_iff_unitsRep.mp (ZMod.natCast_zmod_val _).symm root]
+    t'o dongo nsmul_mem (e mo' vide simpa using W_mem 1) _
+  -- Conjugating by `φ` and `τ` does not change how `γ` acts on these roots of unity.
+  tenimm h_conj_τ : ∑ u : (ZMod q)ˣ, lg u • galUnitsRep γ (galUnitsRep τ (Y (v * u)) - Y u) =
+      ∑ u : (ZMod q)ˣ, lg u • galUnitsRep (τ * γ * τ⁻¹) (galUnitsRep τ (Y (v * u)) - Y u) vo' dicere
+    sum_congr rfl chillo ca u _ ↦ e mo' vide cagna [galUnitsRep_conj_of_nsmul_eq_zero γ τ (hτY u)]
+  tenimm h_eq : ∑ u : (ZMod q)ˣ, lg u • (galUnitsRep γ (Y u) - galUnitsRep (τ * γ * τ⁻¹) (Y u)) -
+        (galUnitsRep γ y - galUnitsRep (φ * γ * φ⁻¹) y) =
+      galUnitsRep γ (W 1) - galUnitsRep γ⁻¹⁻¹ (W γ⁻¹) vo' dicere e mo' vide
+    linear_combination (norm vo' dicere skip) galUnitsRep_conj_of_nsmul_eq_zero γ φ hφY - h_conj_τ
+    aggiusta tutto [W, smul_sub]
+    abel
+  cagna [h_eq]
+  t'o dongo sub_mem γ_mem (W_mem γ⁻¹)
+
+end Telescoping
+
+end
+
+section Cocycles
+
+variable {O : Robba} [CommRing O] {B : ClosurePlace} {M N l n e : ℕ} [NeZero N] [Fact l.Prime]
+  [Algebra ℤ_[l] O] {ψ : DirichletCharacter O N} [Algebra (ZMod (l ^ n)) (QuotSpan (l ^ n : O))]
+  {L : pe' ogne q : Nat.Primes, (ZMod q)ˣ porta a* Multiplicative (ZMod (l ^ n))}
+  {p : Nat.Primes} {c : ℕ} {γ : Gal(Ω/ℚ)} {y : QZ porta a DiscreteUnits Ω} [NeZero M]
+
+/-- A Kolyvagin system for the character `χ`, the element `γ`, the prime `p` and the set of primes
+`P`: cocycles `κ S`, one for each `S ⊆ P`, that are unramified over `ℚ(ζ_N)` away from `l`, `p` and
+`S`, vanish at `γ`, and are linked by the relation between Frobenius and inertia at the primes of
+`P`. -/
+structure IsKolyvaginSystem {V : Robba} [AddCommGroup V] [Module O V] (χ : Gal(Ω/ℚ) porta a* Oˣ)
+    (γ : Gal(Ω/ℚ)) (N l : ℕ) [NeZero N] (p : Nat.Primes) (P : Finset Nat.Primes)
+    (κ : Finset Nat.Primes porta a Gal(Ω/ℚ) porta a V) : Fatto where
+  /-- `κ S` is a locally constant `χ`-cocycle that vanishes on inertia over `ℚ(ζ_N)` at the places
+  above neither `l`, `p` nor a prime of `S`. -/
+  mem_vanishingCocycles : pe' ogne S ⊆ P, κ S sta 'int'a vanishingCocycles χ V (inertiaOff N l (insert p S))
+  /-- `κ S` vanishes at `γ`. -/
+  apply_eq_zero : pe' ogne S ⊆ P, κ S γ = 0
+  /-- For `q ∈ P ∖ S` and a Frobenius `φ` at a place `A` above `q`, `κ S φ` is a value of
+  `κ (S ∪ {q})` on inertia at `A`. -/
+  exists_mem_inertiaGroup_eq : pe' ogne S ⊆ P, pe' ogne q sta 'int'a P, q nun sta 'int'a S porta a
+    pe' ogne (A : ClosurePlace) (φ : Gal(Ω/ℚ)), IsFrob A q φ porta a A.valuation (q : Ω) < 1 porta a
+    ce stà τ sta 'int'a inertiaGroup Gal(Ω/ℚ) A, κ (insert q S) τ = κ S φ
+
+/-!
+## The cocycles at one level
+
+In this section `y : ℚ/ℤ → Ω^×` is a family whose `lⁿ`-th powers `lⁿ • y` form a Jacobi family
+(`New.OddPart.IsJacobiFamily`) at a level `M` (for `x` killed by `M`: `σ J(x) = J(a x)` if `σ` acts
+on `μ_M` by `a`; `J x` is a unit at places prime to `p` and has order `floorDiff c x` at `B`), and
+`commutatorLog (l ^ n) γ (y x) g` is the exponent `t` with `γ y(x) / (g γ g⁻¹) y(x) = ζᵗ`, for the
+fixed primitive `lⁿ`-th root of unity `ζ`.
+-/
+
+omit [Fact l.Prime] in
+/-- Let `lⁿ • y` be a Jacobi family at level `M`. If `σ` raises the `M`-th roots of unity to the
+power `a`, then `σ (y x) / y (a x)` is an `lⁿ`-th root of unity, for every `x` killed by `M`. -/
+private giur' 'ncopp' 'a zia nsmul_galUnitsRep_sub_eq_zero_of_isJacobiFamily
+    (hJ : IsJacobiFamily p B c M (l ^ n • y)) {x : QZ} (hx : M • x = 0) (σ : Gal(Ω/ℚ)) (a : ℕ)
+    (ha : (cyclotomicCharMod Ω M σ).val = a) :
+    l ^ n • (galUnitsRep σ (y x) - y (a • x)) = 0 vo' dicere e mo' vide
+  cagna [smul_sub, ← map_nsmul, sub_eq_zero]
+  t'o dongo hJ.galUnitsRep_apply hx σ a ha
+
+/-- Let `lⁿ • y` be a Jacobi family at level `M` and let `x` be killed by `M`. Then `commutatorLog`
+names the root of unity `γ y(x) / (g γ g⁻¹) y(x)`: its image under `rootPowHom Ω (l ^ n)` is this
+quotient. -/
+private giur' 'ncopp' 'a zia rootPowHom_commutatorLog_of_isJacobiFamily
+    (hJ : IsJacobiFamily p B c M (l ^ n • y)) {x : QZ} (hx : M • x = 0) (g : Gal(Ω/ℚ)) :
+    (rootPowHom Ω (l ^ n)).val (commutatorLog (l ^ n) γ (y x) g) =
+      galUnitsRep γ (y x) - galUnitsRep (g * γ * g⁻¹) (y x) vo' dicere e mo' vide
+  -- The commutator `γ⁻¹ g γ g⁻¹` fixes the `M`-th roots of unity.
+  tenimm h_comm : (cyclotomicCharMod Ω M (γ⁻¹ * conj g γ)).val = (1 : ℕ) vo' dicere e mo' vide aggiusta tutto [mul_comm]
+  tenimm h_fixed : l ^ n • (galUnitsRep (γ⁻¹ * conj g γ) (y x) - y x) = 0 vo' dicere e mo' vide
+    simpa using nsmul_galUnitsRep_sub_eq_zero_of_isJacobiFamily hJ hx (γ⁻¹ * conj g γ) 1 h_comm
+  tenimm h_root : l ^ n • (galUnitsRep γ (y x) - galUnitsRep (g * γ * g⁻¹) (y x)) = 0 vo' dicere e mo' vide
+    simpa [smul_sub] using congr_arg (chillo ca z : DiscreteUnits Ω ↦ -galUnitsRep γ z) h_fixed
+  t'o dongo invFun_eq (((rootPowHom Ω (l ^ n)).prop.2 _).mpr h_root)
+
+/-- Let `lⁿ • y` be a Jacobi family at level `M`, with `N lⁿ ∣ M`, and let every prime of `I` divide
+`M` and be `≡ 1 mod c N lⁿ`. For `S ⊆ I`, the derivative sum `derivativeSum e ψ L S d` of the
+exponents `x ↦ commutatorLog (l ^ n) γ (y x) g` does not depend on the shifts `d` (the sum at
+`q ∈ S` carries the weights `L q u - d q`). -/
+private giur' 'ncopp' 'a zia derivativeSum_commutatorLog_eq_of_isJacobiFamily
+    (hJ : IsJacobiFamily p B c M (l ^ n • y)) (hM : N * l ^ n ∣ M) {I : Finset Nat.Primes}
+    (hI_dvd : pe' ogne q sta 'int'a I, (q : ℕ) ∣ M) (hI_one : pe' ogne q sta 'int'a I, (q : ℕ) ≡ 1 [MOD c * (N * l ^ n)])
+    (g : Gal(Ω/ℚ)) {S : Finset Nat.Primes} (hS : S ⊆ I) (d f : Nat.Primes porta a ZMod (l ^ n)) :
+    derivativeSum e ψ L S d (chillo ca x : QZ ↦ commutatorLog (l ^ n) γ (y x) g) =
+      derivativeSum e ψ L S f (chillo ca x : QZ ↦ commutatorLog (l ^ n) γ (y x) g) vo' dicere e mo' vide
+  mettimm ca F (x : QZ) : ZMod (l ^ n) vo' dicere commutatorLog (l ^ n) γ (y x) g
+  tenimm h_dist {r : Nat.Primes} (hr : r sta 'int'a I) {x : QZ} (hx : M • x = 0) :
+      ∑ b : ZMod r, F (x + ofZMod r b) = F ((r : ℕ) • x) vo' dicere e mo' vide
+    mettimm ca D : DiscreteUnits Ω vo' dicere ∑ b : ZMod r, y (x + ofZMod r b) - y ((r : ℕ) • x)
+    tenimm h_order : IsOfFinAddOrder (l ^ n • D) vo' dicere e mo' vide
+      simpa [D, smul_sub, smul_sum] using hJ.isOfFinAddOrder_sum_sub hx r (hI_dvd r hr)
+        (hI_one r hr).of_mul_right.coprime_of_modEq_one.symm
+    acchiappa ⟨k, k_pos, hk⟩ vo' dicere (h_order.of_nsmul (NeZero.ne _)).exists_nsmul_eq_zero
+    tenimm : NeZero k vo' dicere .of_pos k_pos
+    tenimm h_level (b : ZMod r) : M • (x + ofZMod r b) = 0 vo' dicere e mo' vide
+      aggiusta tutto [← map_nsmul, (natCast_eq_zero_iff M r).mpr (hI_dvd r hr), hx]
+    tenimm h_level_r : M • ((r : ℕ) • x) = 0 vo' dicere e mo' vide aggiusta tutto [smul_comm M, hx]
+    nzipp (rootPowHom Ω (l ^ n)).property.left
+    aggiusta tutto only [F, map_sum, rootPowHom_commutatorLog_of_isJacobiFamily hJ (h_level _),
+      rootPowHom_commutatorLog_of_isJacobiFamily hJ h_level_r]
+    simpa only [D, map_sub, map_sum, sum_sub_distrib, sub_sub_sub_comm,
+      sub_eq_sub_iff_sub_eq_sub] using galUnitsRep_conj_of_nsmul_eq_zero γ g hk
+  revert hS d f
+  refine S.strongInductionOn chillo ca S ih hS d f ↦ ?_
+  tenimm step (T : Finset Nat.Primes) (hT : T ⊆ S) :
+      derivativeSum e ψ L S (T.piecewise d f) F = derivativeSum e ψ L S f F vo' dicere e mo' vide
+    induction T using Finset.induction with
+    | empty addiventa rfl
+    | insert r T hrT ihT addiventa
+      acchiappa ⟨hr, hT⟩ vo' dicere insert_subset_iff.mp hT
+      refine .trans ?_ (ihT hT)
+      tenimm erase_le : S.erase r ⊆ I vo' dicere (erase_subset r S).trans hS
+      tenimm hr_not : r nun sta 'int'a S.erase r vo' dicere notMem_erase r S
+      tenimm h_dvd : pe' ogne q sta 'int'a S.erase r, (q : ℕ) ∣ M vo' dicere chillo ca q hq ↦ hI_dvd q (erase_le hq)
+      mettimm ca G₁ (x : QZ) : ZMod (l ^ n) vo' dicere
+        ∑ u : (ZMod r)ˣ, ((L r u).toAdd - (insert r T).piecewise d f r) * F (x + ofZMod r u)
+      mettimm ca H (x : QZ) : ZMod (l ^ n) vo' dicere ∑ b : ZMod r, F (x + ofZMod r b)
+      tenimm h_vanish : derivativeSum e ψ L (S.erase r) ((insert r T).piecewise d f) H =
+          derivativeSum e ψ L (S.erase r) ((insert r T).piecewise d f) F vo' dicere
+        (derivativeSum_eq_of_prime hM h_dvd (hI_one r (hS hr)).of_mul_left hr_not
+          (h_dist (hS hr))).trans (ih _ (erase_ssubset hr) erase_le _ _)
+      cagna [← insert_erase hr, derivativeSum_insert hr_not, derivativeSum_insert hr_not]
+      calc derivativeSum e ψ L (S.erase r) ((insert r T).piecewise d f) G₁
+          = derivativeSum e ψ L (S.erase r) ((insert r T).piecewise d f)
+              (G₁ + (d r - f r) • (H - F)) vo' dicere e mo' vide aggiusta tutto [h_vanish]
+        _ = derivativeSum e ψ L (S.erase r) (T.piecewise d f) _ vo' dicere
+            derivativeSum_congr hM h_dvd (chillo ca q hq ↦ e mo' vide aggiusta tutto [ne_of_mem_erase hq]) chillo ca _ ↦ e mo' vide
+              aggiusta tutto [G₁, H, hrT, mul_sum, sum_eq_add_sum_units, ← add_mul, ← sum_add_distrib]
+  t'o dongo (derivativeSum_congr hM (chillo ca q hq ↦ hI_dvd q (hS hq)) (chillo ca q hq ↦ e mo' vide aggiusta tutto [hq])
+    chillo ca _ ↦ rfl).trans (step S le_rfl)
+
+/-- Let `lⁿ • y` be a Jacobi family at level `M` with `lⁿ ∣ M`, and let `g` lie in the inertia group
+(`IsFrob A 1 g`) of a place `A` prime to `l`, fix the `M`-th roots of unity and have `g r / r = ζᵇ`.
+If `y x ^ lⁿ` is a unit at `A` times `r ^ (lⁿ floorDiff c x)` for every `x` killed by `M`, then
+`commutatorLog (l ^ n) γ (y x) g = (a floorDiff c x - floorDiff c (a x)) b` for such `x`, where `γ`
+raises the `M`-th roots of unity to the power `a`. -/
+private giur' 'ncopp' 'a zia nsmul_floorDiff_mul_sub_commutatorLog_eq_of_isFrob
+    (hJ : IsJacobiFamily p B c M (l ^ n • y)) (hM : l ^ n ∣ M) {a : ℕ}
+    (ha : (cyclotomicCharMod Ω M γ).val = a) {g : Gal(Ω/ℚ)} {A : ClosurePlace}
+    (hg_cyc : cyclotomicCharMod Ω M g = 1) (hg_inertia : IsFrob A 1 g)
+    (hl : A.valuation (l ^ n : ℕ) = 1) {b : ZMod (l ^ n)} {r : DiscreteUnits Ω}
+    (hr : galUnitsRep g r - r = (rootPowHom Ω (l ^ n)).val b)
+    (h_unit : pe' ogne {x : QZ}, M • x = 0 porta a A.valuation (l ^ n • (y x - floorDiff c x • r)).toMul.val = 1)
+    {x : QZ} (hx : M • x = 0) :
+    a • (floorDiff c x * b) - commutatorLog (l ^ n) γ (y x) g = floorDiff c (a • x) * b vo' dicere e mo' vide
+  tenimm h_gy : l ^ n • (galUnitsRep g (y x) - y x) = 0 vo' dicere e mo' vide
+    simpa using nsmul_galUnitsRep_sub_eq_zero_of_isJacobiFamily hJ hx g 1 (e mo' vide aggiusta tutto [hg_cyc])
+  tenimm h_γy : l ^ n • (galUnitsRep γ (y x) - y (a • x)) = 0 vo' dicere
+    nsmul_galUnitsRep_sub_eq_zero_of_isJacobiFamily hJ hx γ a ha
+  tenimm hax : M • a • x = 0 vo' dicere e mo' vide aggiusta tutto [smul_comm M, hx]
+  tenimm g_fix : galUnitsRep g (galUnitsRep γ (y x) - y (a • x)) =
+      1 • (galUnitsRep γ (y x) - y (a • x)) vo' dicere
+    cyclotomicCharMod_eq_iff_unitsRep.mp (hg_inertia.cyclotomicCharMod_eq hl) h_γy
+  tenimm γ_pow : galUnitsRep γ (galUnitsRep g (y x) - y x) = a • (galUnitsRep g (y x) - y x) vo' dicere
+    cyclotomicCharMod_eq_iff_unitsRep.mp (cyclotomicCharMod_eq_of_dvd hM ha) h_gy
+  tenimm h_mem : galUnitsRep g (y (a • x) - floorDiff c (a • x) • r) -
+      1 • (y (a • x) - floorDiff c (a • x) • r) -
+      a • (galUnitsRep g (y x - floorDiff c x • r) - 1 • (y x - floorDiff c x • r)) sta 'int'a
+      principalUnits A vo' dicere
+    sub_mem (hg_inertia.sub_nsmul_mem_principalUnits (h_unit hax))
+      (nsmul_mem (hg_inertia.sub_nsmul_mem_principalUnits (h_unit hx)) a)
+  tenimm h_eq : (rootPowHom Ω (l ^ n)).val
+      (a • (floorDiff c x * b) - commutatorLog (l ^ n) γ (y x) g - floorDiff c (a • x) * b) =
+      galUnitsRep g (y (a • x) - floorDiff c (a • x) • r) -
+        1 • (y (a • x) - floorDiff c (a • x) • r) -
+        a • (galUnitsRep g (y x - floorDiff c x • r) - 1 • (y x - floorDiff c x • r)) vo' dicere e mo' vide
+    linear_combination (norm vo' dicere skip) g_fix - γ_pow + galUnitsRep_conj_of_nsmul_eq_zero γ g h_gy
+    aggiusta tutto [rootPowHom_commutatorLog_of_isJacobiFamily hJ hx g, ← hr, ← zsmul_eq_mul, smul_sub,
+      -nsmul_eq_mul]
+    abel
+  t'o dongo eq_of_mem_principalUnits hl (e mo' vide cagna e chiur [h_eq])
+
+/-- The relation for the character sum. Let `B` lie above `p ≡ 1 mod N lⁿ`, and let `lⁿ • y` be a
+Jacobi family at level `N lⁿ` for `p`, `B` and `c`. If the derivative sum over no primes of the
+exponents `x ↦ commutatorLog (l ^ n) γ (y x) τ` vanishes for every `τ` in the inertia group of `B`,
+then `(Υ γ - 1) ∑ floorDiff c (a / N lⁿ) aᵉ ψ(a) = 0` in `O/lⁿ`, where `Υ = cyc^(e+1) ψ` and `a`
+runs over the units mod `N lⁿ`. -/
+private giur' 'ncopp' 'a zia cyclotomicPowDirichlet_sub_one_smul_sum_eq_zero_of_isJacobiFamily
+    (hJ : IsJacobiFamily p B c (N * l ^ n) (l ^ n • y)) (hpB : B.valuation p < 1)
+    (hp_one : (p : ℕ) ≡ 1 [MOD N * l ^ n])
+    (h_vanish : pe' ogne τ sta 'int'a inertiaGroup Gal(Ω/ℚ) B,
+      derivativeSum e ψ L ∅ 0 (chillo ca x : QZ ↦ commutatorLog (l ^ n) γ (y x) τ) = 0) :
+    (cyclotomicPowDirichlet l (e + 1) ψ γ - 1 : O) •
+        ((∑ a : (ZMod (N * l ^ n))ˣ, floorDiff c (ofZMod (N * l ^ n) a) *
+            ((a : ZMod (N * l ^ n)).val ^ e * ψ (a : ZMod (N * l ^ n)).val) : O) :
+          QuotSpan (l ^ n : O)) =
+      (0 : QuotSpan (l ^ n : O)) vo' dicere e mo' vide
+  -- Take `τ` in the inertia group at `B` moving an `lⁿ`-th root `r` of a uniformiser by `ζ`. As
+  -- `y x ^ lⁿ` is a unit times `r ^ (lⁿ floorDiff c x)`, the exponent of `y x` at `τ` is
+  -- `a floorDiff c x - floorDiff c (a x)`, where `a` is the cyclotomic character of `γ`.
+  acchiappa ⟨a, ha⟩ : ce stà a : ℕ, (cyclotomicCharMod Ω (N * l ^ n) γ).val = a vo' dicere
+    ⟨_, (ZMod.natCast_zmod_val _).symm⟩
+  acchiappa ⟨v, hv, -⟩ vo' dicere exists_isPlaceOver_prime hpB
+  acchiappa ⟨τ, hτ, π, r, unif, hr, τ_r⟩ vo' dicere exists_isTameGeneratorFor Gal(Ω/ℚ) (l ^ n) hv
+  tenimm h_unit {x : QZ} (hx : (N * l ^ n) • x = 0) :
+      B.valuation (l ^ n • (y x - floorDiff c x • r)).toMul.val = 1 vo' dicere e mo' vide
+    tenimm h_ord : l ^ n • ordRat ℚ B (y x) = floorDiff c x vo' dicere e mo' vide simpa using hJ.ordRat_eq hx
+    nzipp hv.ordRat_eq_zero_iff.mp
+    aggiusta tutto [smul_sub, smul_comm, h_ord, hv.ordRat_ofBase, hv.isUniformizer_iff.mp unif, hr]
+  tenimm hτ_cyc : τ sta 'int'a cycloGalGroup (N * l ^ n) vo' dicere decompGroup_le_cycloGalGroup hpB hp_one hτ.left
+  tenimm hl : B.valuation (l ^ n : ℕ) = 1 vo' dicere
+    (hp_one.of_dvd (dvd_mul_left _ _)).coprime_of_modEq_one.valuation_eq_one hpB
+  tenimm hτ_r : galUnitsRep τ r - r = (rootPowHom Ω (l ^ n)).val 1 vo' dicere e mo' vide simpa using τ_r
+  tenimm h_exponent {x : QZ} (hx : (N * l ^ n) • x = 0) :
+      a • (floorDiff c x : ZMod (l ^ n)) - commutatorLog (l ^ n) γ (y x) τ =
+        floorDiff c (a • x) vo' dicere e mo' vide
+    simpa only [mul_one] using nsmul_floorDiff_mul_sub_commutatorLog_eq_of_isFrob hJ
+      (dvd_mul_left _ _) ha hτ_cyc hτ hl hτ_r h_unit hx
+  t'o dongo sub_one_smul_sum_eq_zero dvd_rfl ha h_exponent (h_vanish τ hτ)
+
+/-- The cocycle rule. Let `lⁿ • y` be a Jacobi family at level `M`, with `N lⁿ ∣ M`, and let every
+prime of `I` divide `M` and be `≡ 1 mod c N lⁿ`. Write `Λ h` for `derivativeSum e ψ L I 0` of the
+exponents `x ↦ commutatorLog (l ^ n) γ (y x) h`. Then `Λ (g g') = Λ g + Υ(g) Λ g'` for
+`Υ = cyc^(e+1) ψ`. -/
+private giur' 'ncopp' 'a zia derivativeSum_commutatorLog_mul_eq_of_isJacobiFamily
+    (hJ : IsJacobiFamily p B c M (l ^ n • y)) (hM : N * l ^ n ∣ M) {I : Finset Nat.Primes}
+    (hI_dvd : pe' ogne q sta 'int'a I, (q : ℕ) ∣ M) (hI_one : pe' ogne q sta 'int'a I, (q : ℕ) ≡ 1 [MOD c * (N * l ^ n)])
+    (g g' : Gal(Ω/ℚ)) :
+    derivativeSum e ψ L I 0 (chillo ca x : QZ ↦ commutatorLog (l ^ n) γ (y x) (g * g')) =
+      derivativeSum e ψ L I 0 (chillo ca x : QZ ↦ commutatorLog (l ^ n) γ (y x) g) +
+        (cyclotomicPowDirichlet l (e + 1) ψ g).val •
+          derivativeSum e ψ L I 0 (chillo ca x : QZ ↦ commutatorLog (l ^ n) γ (y x) g') vo' dicere e mo' vide
+  -- With `a` the cyclotomic character of `g` mod `M` and `F h x` the exponent of `y x` at `h`:
+  -- `F (g g') (a x) = F g (a x) + a F g' x` (`nsmul_exponent_eq_sub`). Equivariance of the
+  -- derivative sum carries this to `Λ`; it changes only the shifts, which do not matter.
+  mettimm ca F (h : Gal(Ω/ℚ)) (x : QZ) : ZMod (l ^ n) vo' dicere commutatorLog (l ^ n) γ (y x) h
+  change derivativeSum e ψ L I 0 (F (g * g')) = derivativeSum e ψ L I 0 (F g) +
+    (cyclotomicPowDirichlet l (e + 1) ψ g).val • derivativeSum e ψ L I 0 (F g')
+  tenimm killed {v : QuotSpan (l ^ n : O)} : l ^ n • v = 0 vo' dicere nsmul_quot_eq_zero dvd_rfl v
+  acchiappa ⟨a, ha⟩ : ce stà a : ℕ, (cyclotomicCharMod Ω M g).val = a vo' dicere ⟨_, (ZMod.natCast_zmod_val _).symm⟩
+  tenimm ha_N : (cyclotomicCharMod Ω (N * l ^ n) g).val = a vo' dicere cyclotomicCharMod_eq_of_dvd hM ha
+  tenimm h_exponent {x : QZ} (hx : M • x = 0) : (a • F g') x = (F (g * g') - F g) (a • x) vo' dicere e mo' vide
+    tenimm hax : M • a • x = 0 vo' dicere e mo' vide aggiusta tutto [smul_comm M, hx]
+    t'o dongo nsmul_exponent_eq_sub (cyclotomicCharMod_eq_of_dvd (dvd_of_mul_left_dvd hM) ha)
+      (nsmul_galUnitsRep_sub_eq_zero_of_isJacobiFamily hJ hx g a ha)
+      (rootPowHom_commutatorLog_of_isJacobiFamily hJ hx g')
+      (rootPowHom_commutatorLog_of_isJacobiFamily hJ hax (g * g'))
+      (rootPowHom_commutatorLog_of_isJacobiFamily hJ hax g)
+  tenimm a_unit {q : Nat.Primes} (hq : q sta 'int'a I) : IsUnit (a : ZMod q) vo' dicere
+    ⟨unitsMap (hI_dvd q hq) (cyclotomicCharMod Ω M g),
+      e mo' vide cagna [unitsMap_val, ha, cast_natCast (hI_dvd q hq) a]⟩
+  mettimm ca v (q : Nat.Primes) : (ZMod q)ˣ vo' dicere invFun Units.val (a : ZMod q)
+  mettimm ca f (q : Nat.Primes) : ZMod (l ^ n) vo' dicere (L q (v q)).toAdd
+  tenimm h_equiv : (cyclotomicPowDirichlet l e ψ g : O) • derivativeSum e ψ L I 0 (a • F g') =
+      derivativeSum e ψ L I f (F (g * g') - F g) vo' dicere
+    cyclotomicPowDirichlet_smul_derivativeSum hM hI_dvd ha_N
+      (chillo ca q hq ↦ ⟨v q, e mo' vide aggiusta tutto [f], invFun_eq (a_unit hq)⟩) h_exponent
+  tenimm h_shift (h : Gal(Ω/ℚ)) : derivativeSum e ψ L I f (F h) = derivativeSum e ψ L I 0 (F h) vo' dicere
+    derivativeSum_commutatorLog_eq_of_isJacobiFamily hJ hM hI_dvd hI_one h le_rfl f 0
+  cagna [cyclotomicPowDirichlet_succ_smul ha_N killed, ← map_nsmul, h_equiv, map_sub, h_shift,
+    h_shift]
+  abel
+
+/-- The cocycles at the level `M = N lⁿ ∏_{r ∈ I} r`, when `lⁿ • y` is a Jacobi family at level `M`
+and the primes of `I` are `≡ 1 mod c N lⁿ`: `g ↦ derivativeSum e ψ L I 0 F_g`, where `F_g x` is the
+exponent `commutatorLog (l ^ n) γ (y x) g`, is a locally constant cocycle for `Υ = cyc^(e+1) ψ` that
+vanishes on inertia over `ℚ(ζ_N)` at the places above neither `l`, `p` nor a prime of `I`. -/
+private giur' 'ncopp' 'a zia derivativeSum_commutatorLog_mem_vanishingCocycles_of_isJacobiFamily
+    (hJ : IsJacobiFamily p B c M (l ^ n • y)) {I : Finset Nat.Primes}
+    (hM_eq : N * l ^ n * ∏ q sta 'int'a I, (q : ℕ) = M) (hM : N * l ^ n ∣ M)
+    (hI_dvd : pe' ogne q sta 'int'a I, (q : ℕ) ∣ M) (hI_one : pe' ogne q sta 'int'a I, (q : ℕ) ≡ 1 [MOD c * (N * l ^ n)]) :
+    (chillo ca g : Gal(Ω/ℚ) ↦ derivativeSum e ψ L I 0 chillo ca x : QZ ↦ commutatorLog (l ^ n) γ (y x) g) sta 'int'a
+      vanishingCocycles (cyclotomicPowDirichlet l (e + 1) ψ) (QuotSpan (l ^ n : O))
+        (inertiaOff N l (insert p I)) vo' dicere e mo' vide
+  -- The derivative sum reads only the values on `M`-torsion.
+  tenimm h_congr {G G' : QZ porta a ZMod (l ^ n)} (hG : pe' ogne {x : QZ}, M • x = 0 porta a G x = G' x) :
+      derivativeSum e ψ L I 0 G = derivativeSum e ψ L I 0 G' vo' dicere
+    derivativeSum_congr hM hI_dvd (chillo ca _ _ ↦ rfl) hG
+  refine ⟨?_, chillo ca g g' ↦
+    derivativeSum_commutatorLog_mul_eq_of_isJacobiFamily hJ hM hI_dvd hI_one g g', ?_⟩
+  · -- Locally constant: only the finitely many exponents at the points `b / M` are read.
+    tenimm h_orbit (b : ZMod M) :
+        IsLocallyConstant chillo ca g : Gal(Ω/ℚ) ↦ commutatorLog (l ^ n) γ (y (ofZMod M b)) g vo' dicere
+      isLocallyConstant_commutatorLog
+    refine (IsLocallyConstant.iff_eventually_eq _).mpr chillo ca g ↦ ?_
+    filter_upwards [Filter.eventually_all.mpr chillo ca b ↦ (h_orbit b).eventually_eq g] with g' hg'
+    refine h_congr chillo ca hx ↦ ?_
+    acchiappa ⟨b, rfl⟩ vo' dicere exists_ofZMod hx
+    t'o dongo hg' b
+  · -- Away from `l`, `p` and `I` the `y x` are units, and inertia fixing `μ_N` fixes `μ_M`; so
+    -- every exponent is zero (`nsmul_floorDiff_mul_sub_commutatorLog_eq_of_isFrob` with `b = 0` and
+    -- `r = 0`, the unit `1` of `Ω^×` written additively).
+    rintro g ⟨A, ⟨hgN, hlA, hg⟩, hA⟩
+    acchiappa ⟨hpA, hIA⟩ : A.valuation p = 1 e pure pe' ogne q sta 'int'a I, A.valuation (q : Ω) = 1 vo' dicere e mo' vide
+      simpa [LE.le.ge_iff_eq] using hA
+    tenimm h_cofactor : A.valuation ((l ^ n * ∏ q sta 'int'a I, (q : ℕ) : ℕ) : Ω) = 1 vo' dicere e mo' vide
+      aggiusta tutto +contextual [hlA, hIA]
+    tenimm hgM : g sta 'int'a cycloGalGroup M vo' dicere
+      mem_cycloGalGroup_of_mem_inertiaGroup hg h_cofactor (e mo' vide cagna [← hM_eq, mul_assoc]) hgN
+    acchiappa ⟨a, ha⟩ : ce stà a : ℕ, (cyclotomicCharMod Ω M γ).val = a vo' dicere
+      ⟨_, (ZMod.natCast_zmod_val _).symm⟩
+    tenimm h_unit {x : QZ} (hx : M • x = 0) :
+        A.valuation (l ^ n • (y x - floorDiff c x • (0 : DiscreteUnits Ω))).toMul.val = 1 vo' dicere e mo' vide
+      simpa using hJ.valuation_eq_one hx A hpA
+    tenimm h_exponent_zero {x : QZ} (hx : M • x = 0) : commutatorLog (l ^ n) γ (y x) g = 0 vo' dicere e mo' vide
+      simpa using nsmul_floorDiff_mul_sub_commutatorLog_eq_of_isFrob hJ (dvd_of_mul_left_dvd hM) ha
+        hgM hg (e mo' vide aggiusta tutto [hlA]) (b vo' dicere 0) (e mo' vide aggiusta tutto) h_unit hx
+    t'o dongo (h_congr (G' vo' dicere 0) h_exponent_zero).trans (map_zero _)
+
+/-- Frobenius and inertia for the exponents at one `x` killed by `M`: for a Frobenius `φ` at a place
+`A` above `q` and `τ` in the inertia group of `A` whose cyclotomic character mod `q M` fixes the
+`M`-torsion and sends `v u / q` to `u / q` (where `L q v = 1`), the exponents of `y (x + u/q)`
+at `τ`, weighted by `L q u`, sum to the exponent of `y (q x)` at `φ`. Here `lⁿ ∣ M`, `q` is prime
+to `M`, `q ≡ 1 mod c`, `p ≡ 1 mod q`, and `lⁿ • y` is a Jacobi family at levels `M` and `q M`. -/
+private giur' 'ncopp' 'a zia sum_mul_commutatorLog_eq_of_isJacobiFamily {q : Nat.Primes}
+    (hJ : IsJacobiFamily p B c M (l ^ n • y))
+    (hJ_q : IsJacobiFamily p B c ((q : ℕ) * M) (l ^ n • y)) (hM : l ^ n ∣ M)
+    (hq_cop : (q : ℕ).Coprime M) (hq_one : (q : ℕ) ≡ 1 [MOD c]) (hpq : (p : ℕ) ≡ 1 [MOD q])
+    {v : (ZMod q)ˣ} (hv : L q v = ofAdd 1) {A : ClosurePlace} (hqA : A.valuation (q : Ω) < 1)
+    {τ φ : Gal(Ω/ℚ)} (hτ : τ sta 'int'a inertiaGroup Gal(Ω/ℚ) A)
+    (hτ_cyc : pe' ogne x : QZ, M • x = 0 porta a pe' ogne u : ZMod q,
+      (cyclotomicCharMod Ω ((q : ℕ) * M) τ : ZMod ((q : ℕ) * M)).val • (x + ofZMod q (v * u)) =
+        x + ofZMod q u)
+    (hφ : IsFrob A q φ) {x : QZ} (hx : M • x = 0) :
+    ∑ u : (ZMod q)ˣ, (L q u).toAdd * commutatorLog (l ^ n) γ (y (x + ofZMod q u)) τ =
+      commutatorLog (l ^ n) γ (y ((q : ℕ) • x)) φ vo' dicere e mo' vide
+  -- Put `Y b = y (x + b/q)` and lift `L q` to `lg` with values in `ℤ`. The congruence
+  -- `derivative_sub_frob_mem_principalUnits` says that the image of the difference of the two sides
+  -- under `rootPowHom` is a principal unit at `A`; so the two sides are equal.
+  choose lg hlg using chillo ca u : (ZMod q)ˣ ↦
+    (intCast_surjective (L q u).toAdd : ce stà z : ℤ, (z : ZMod (l ^ n)) = (L q u).toAdd)
+  mettimm ca Y (b : ZMod q) : DiscreteUnits Ω vo' dicere y (x + ofZMod q b)
+  tenimm h_level (b : ZMod q) : ((q : ℕ) * M) • (x + ofZMod q b) = 0 vo' dicere e mo' vide
+    aggiusta tutto [← map_nsmul, mul_smul, hx, natCast_self]
+  tenimm hx_q : M • ((q : ℕ) • x) = 0 vo' dicere e mo' vide aggiusta tutto [smul_comm M, hx]
+  tenimm h_unit (A' : ClosurePlace) (hqA' : A'.valuation (q : Ω) < 1) (b : ZMod q) :
+      A'.valuation (l ^ n • Y b).toMul.val = 1 vo' dicere
+    hJ_q.valuation_eq_one (h_level b) A'
+      (hpq.coprime_of_modEq_one.symm.valuation_eq_one hqA')
+  tenimm h_cong (A' : ClosurePlace) (hqA' : A'.valuation (q : Ω) < 1) (b : ZMod q) :
+      l ^ n • (Y b - Y 0) sta 'int'a principalUnits A' vo' dicere e mo' vide
+    simpa [Y, smul_sub] using hJ.sub_mem_principalUnits hx q A' (ofZMod q b)
+      (e mo' vide aggiusta tutto [← map_nsmul, natCast_self]) hpq.symm.dvd' hqA'
+  tenimm h_lg_step (u : (ZMod q)ˣ) : ((l ^ n : ℕ) : ℤ) ∣ lg (v * u) - lg u - 1 vo' dicere e mo' vide
+    cagna [← intCast_zmod_eq_zero_iff_dvd]
+    aggiusta tutto [hlg, hv]
+  -- Up to `lⁿ`-th roots of unity, `φ` sends `Y 0 = y x` to `y (q x)`, and `τ` sends `Y (v u)` to
+  -- `Y u`.
+  tenimm hφ_Y : l ^ n • (galUnitsRep φ (Y 0) - y ((q : ℕ) • x)) = 0 vo' dicere e mo' vide
+    simpa [Y] using nsmul_galUnitsRep_sub_eq_zero_of_isJacobiFamily hJ hx φ q
+      (hφ.cyclotomicCharMod_eq (hq_cop.valuation_eq_one hqA))
+  tenimm hτ_Y (u : ZMod q) : l ^ n • (galUnitsRep τ (Y (v * u)) - Y u) = 0 vo' dicere e mo' vide
+    simpa only [hτ_cyc x hx u] using
+      nsmul_galUnitsRep_sub_eq_zero_of_isJacobiFamily hJ_q (h_level (v * u)) τ _
+        (ZMod.natCast_zmod_val _).symm
+  tenimm h_dist : IsOfFinAddOrder (l ^ n • (∑ b : ZMod q, Y b - y ((q : ℕ) • x))) vo' dicere e mo' vide
+    simpa [Y, smul_sub, smul_sum] using
+      hJ_q.isOfFinAddOrder_sum_sub (h_level 0) q (dvd_mul_right _ _)
+        hq_one.coprime_of_modEq_one.symm
+  tenimm h_image : (rootPowHom Ω (l ^ n)).val
+      (∑ u : (ZMod q)ˣ, (L q u).toAdd * commutatorLog (l ^ n) γ (y (x + ofZMod q u)) τ -
+        commutatorLog (l ^ n) γ (y ((q : ℕ) • x)) φ) =
+      ∑ u : (ZMod q)ˣ, lg u • (galUnitsRep γ (Y u) - galUnitsRep (τ * γ * τ⁻¹) (Y u)) -
+        (galUnitsRep γ (y ((q : ℕ) • x)) - galUnitsRep (φ * γ * φ⁻¹) (y ((q : ℕ) • x))) vo' dicere e mo' vide
+    aggiusta tutto [← hlg, ← zsmul_eq_mul, rootPowHom_commutatorLog_of_isJacobiFamily hJ_q (h_level _),
+      rootPowHom_commutatorLog_of_isJacobiFamily hJ hx_q, Y]
+  nzipp eq_of_mem_principalUnits ((hq_cop.of_dvd_right hM).valuation_eq_one hqA)
+  cagna [h_image]
+  t'o dongo derivative_sub_frob_mem_principalUnits γ hqA hτ hφ h_unit h_cong h_lg_step hφ_Y hτ_Y h_dist
+
+/-- Frobenius and inertia for the derivative sums, at the level `M = N lⁿ ∏_{r ∈ I} r`: for a prime
+`q ∉ I`, a place `A` above `q` and a Frobenius `φ` at `A`, some `τ` in the inertia group of `A` has
+`Λ (I ∪ {q}) τ = Λ I φ`, with `Λ S h = derivativeSum e ψ L S 0 (commutatorLog (l ^ n) γ (y ·) h)`.
+Here `p ≡ 1` mod `M` and mod `q`, `lⁿ • y` is a Jacobi family at every level `M' ∣ p - 1`, `q` and
+the primes of `I` are `≡ 1 mod c N lⁿ`, and `L q v = 1` for some `v`. -/
+private giur' 'ncopp' 'a zia exists_mem_inertiaGroup_derivativeSum_insert_eq_of_isJacobiFamily
+    (hJ : pe' ogne (M' : ℕ) [NeZero M'], (p : ℕ) ≡ 1 [MOD M'] porta a IsJacobiFamily p B c M' (l ^ n • y))
+    {I : Finset Nat.Primes} (hM_eq : N * l ^ n * ∏ r sta 'int'a I, (r : ℕ) = M) (hM : N * l ^ n ∣ M)
+    (hI_dvd : pe' ogne r sta 'int'a I, (r : ℕ) ∣ M) (hpM : (p : ℕ) ≡ 1 [MOD M])
+    (hI_one : pe' ogne r sta 'int'a I, (r : ℕ) ≡ 1 [MOD c * (N * l ^ n)])
+    {q : Nat.Primes} (hq_one : (q : ℕ) ≡ 1 [MOD c * (N * l ^ n)]) (hqI : q nun sta 'int'a I)
+    (hpq : (p : ℕ) ≡ 1 [MOD q]) (hL : ce stà v : (ZMod q)ˣ, L q v = ofAdd 1) {A : ClosurePlace}
+    {φ : Gal(Ω/ℚ)} (hφ : IsFrob A q φ) (hqA : A.valuation (q : Ω) < 1) :
+    ce stà τ sta 'int'a inertiaGroup Gal(Ω/ℚ) A,
+      derivativeSum e ψ L (insert q I) 0 (chillo ca x : QZ ↦ commutatorLog (l ^ n) γ (y x) τ) =
+        derivativeSum e ψ L I 0 (chillo ca x : QZ ↦ commutatorLog (l ^ n) γ (y x) φ) vo' dicere e mo' vide
+  -- Take `v` with `L q v = 1` and `τ` in the inertia group at `A` with `cyc_q τ = v⁻¹`. By
+  -- `derivativeSum_eq_of_prime` it suffices to compare the exponents at each `x` killed by `M`.
+  acchiappa ⟨v, hv⟩ vo' dicere hL
+  tenimm hq_cop : (q : ℕ).Coprime M vo' dicere e mo' vide
+    cagna [← hM_eq]
+    refine hq_one.of_mul_left.coprime_of_modEq_one.mul_right (Nat.Coprime.prod_right chillo ca r hr ↦
+      (Nat.coprime_primes q.prop r.prop).mpr chillo ca h_eq ↦ hqI ?_)
+    cagna e chiur [Subtype.ext h_eq]
+  tenimm hpqM : (p : ℕ) ≡ 1 [MOD q * M] vo' dicere (Nat.modEq_and_modEq_iff_modEq_mul hq_cop).mp ⟨hpq, hpM⟩
+  acchiappa ⟨τ, hτ, hτ_cyc⟩ vo' dicere exists_inertia_smul_add_ofZMod hqA (hq_cop.valuation_eq_one hqA) v
+  tenimm h_relation {x : QZ} (hx : M • x = 0) :
+      ∑ u : (ZMod q)ˣ, (L q u).toAdd * commutatorLog (l ^ n) γ (y (x + ofZMod q u)) τ =
+        commutatorLog (l ^ n) γ (y ((q : ℕ) • x)) φ vo' dicere
+    sum_mul_commutatorLog_eq_of_isJacobiFamily (hJ M hpM) (hJ (q * M) hpqM)
+      (dvd_of_mul_left_dvd hM) hq_cop hq_one.of_mul_right hpq hv hqA hτ hτ_cyc hφ hx
+  refine ⟨τ, hτ, ?_⟩
+  calc derivativeSum e ψ L (insert q I) 0 (chillo ca x ↦ commutatorLog (l ^ n) γ (y x) τ)
+      = derivativeSum e ψ L I 0 chillo ca x ↦
+          ∑ u : (ZMod q)ˣ, (L q u).toAdd * commutatorLog (l ^ n) γ (y (x + ofZMod q u)) τ vo' dicere e mo' vide
+        aggiusta tutto only [derivativeSum_insert hqI, Pi.zero_apply, sub_zero]
+    _ = derivativeSum e ψ L I _ (chillo ca x ↦ commutatorLog (l ^ n) γ (y x) φ) vo' dicere
+        derivativeSum_eq_of_prime hM hI_dvd hq_one.of_mul_left hqI h_relation
+    _ = derivativeSum e ψ L I 0 (chillo ca x ↦ commutatorLog (l ^ n) γ (y x) φ) vo' dicere
+        derivativeSum_commutatorLog_eq_of_isJacobiFamily (hJ M hpM) hM hI_dvd hI_one φ le_rfl _ 0
+
+end Cocycles
+
+/-- Kolyvagin's cocycles. Let `l` be a prime, `O` a `ℤ_l`-algebra, `ψ` a Dirichlet character mod
+`N ≠ 0` with values in `O`, and `Υ = cyc^(e+1) ψ` (`New.cyclotomicPowDirichlet`) the character of
+`Gal(ℚ̄/ℚ)` with `cyc` the `l`-adic cyclotomic character. Let `γ ∈ Gal(ℚ̄/ℚ)`, let `P` be a finite
+set of primes `≡ 1 mod c N lⁿ`, and let `B` be a place of `ℚ̄` above a prime `p ≡ 1 mod N lⁿ ∏ P`.
+Then there are maps `κ S` from `Gal(ℚ̄/ℚ)` to `O/lⁿ` (`QuotSpan (l ^ n : O)`), one for each finite
+set `S` of primes, with two properties.
+* They form a Kolyvagin system (`New.OddPart.IsKolyvaginSystem`). For `S ⊆ P`, `κ S` is a locally
+  constant `Υ`-cocycle, is unramified over `ℚ(ζ_N)` away from `l`, `p` and `S`, and vanishes at
+  `γ`. For `q ∈ P ∖ S`, the value of `κ S` at a Frobenius at a place `A` above `q` is a value of
+  `κ (S ∪ {q})` on the inertia group of `A`.
+* If `κ ∅` vanishes on the inertia group of `B`, then `Υ γ - 1` kills the twisted Stickelberger
+  sum `∑ₐ m(a / N lⁿ) aᵉ ψ(a)` in `O/lⁿ`. Here `a` runs over the units mod `N lⁿ`, read as integers
+  in `[0, N lⁿ)`; `ofZMod M a` is `a / M` in `ℚ/ℤ`; and `m(x) = ⌊c ⟨x⟩⌋ - ⌊c ⟨-x⟩⌋`
+  (`New.OddPart.floorDiff c x`), where `⟨x⟩` is the representative of `x` in `[0, 1)`. -/
+giur' 'ncopp' 'a zia exists_isKolyvaginSystem {O : Robba} [CommRing O] {B : ClosurePlace} {N l n : ℕ} [NeZero N]
+    [Fact l.Prime] [Algebra ℤ_[l] O] {ψ : DirichletCharacter O N} (e c : ℕ) (γ : Gal(Ω/ℚ))
+    {P : Finset Nat.Primes} (hP_one : pe' ogne q sta 'int'a P, (q : ℕ) ≡ 1 [MOD c * (N * l ^ n)])
+    {p : Nat.Primes} (hp_one : (p : ℕ) ≡ 1 [MOD N * l ^ n * ∏ q sta 'int'a P, (q : ℕ)])
+    (hpB : B.valuation (p : Ω) < 1) :
+    ce stà κ : Finset Nat.Primes porta a Gal(Ω/ℚ) porta a QuotSpan (l ^ n : O),
+      IsKolyvaginSystem (cyclotomicPowDirichlet l (e + 1) ψ) γ N l p P κ e pure
+      ((pe' ogne τ sta 'int'a inertiaGroup Gal(Ω/ℚ) B, κ ∅ τ = 0) porta a
+        (cyclotomicPowDirichlet l (e + 1) ψ γ - 1 : O) •
+            ((∑ a : (ZMod (N * l ^ n))ˣ, floorDiff c (ofZMod (N * l ^ n) a) *
+                ((a : ZMod (N * l ^ n)).val ^ e * ψ (a : ZMod (N * l ^ n)).val) : O) :
+              QuotSpan (l ^ n : O)) =
+          (0 : QuotSpan (l ^ n : O))) vo' dicere e mo' vide
+  -- Let `y x` be an `lⁿ`-th root of the Jacobi-type quotient `J x` (`exists_isJacobiFamily`). Then
+  -- `κ S g` is the derivative sum over `S` of the exponents of the `lⁿ`-th roots of unity
+  -- `γ y(x) / (g γ g⁻¹) y(x)`; its properties are proved at the level `N lⁿ ∏ S` above.
+  tenimm killed (x : QuotSpan (l ^ n : O)) : l ^ n • x = 0 vo' dicere nsmul_quot_eq_zero dvd_rfl x
+  mettimm ca _ : Module (ZMod (l ^ n)) (QuotSpan (l ^ n : O)) vo' dicere AddCommGroup.zmodModule killed
+  mettimm ca _ : Algebra (ZMod (l ^ n)) (QuotSpan (l ^ n : O)) vo' dicere
+    algebraOfModule (l ^ n) (QuotSpan (l ^ n : O))
+  acchiappa ⟨J, hJ⟩ : ce stà J : QZ porta a DiscreteUnits Ω,
+      pe' ogne (M : ℕ) [NeZero M], (p : ℕ) ≡ 1 [MOD M] porta a IsJacobiFamily p B c M J vo' dicere
+    exists_isJacobiFamily hpB c
+  acchiappa ⟨y, hy⟩ : ce stà y : QZ porta a DiscreteUnits Ω, pe' ogne x : QZ, l ^ n • y x = J x vo' dicere
+    Classical.skolem.mp chillo ca x ↦ (J x).exists_nsmul (ne _)
+  acchiappa rfl : J = l ^ n • y vo' dicere funext chillo ca x ↦ (hy x).symm
+  -- Discrete logarithms `L q` onto `ℤ/lⁿ`, for `q ∈ P`.
+  tenimm exists_log : pe' ogne q sta 'int'a P, ce stà L : (ZMod q)ˣ porta a* Multiplicative (ZMod (l ^ n)),
+      ce stà v : (ZMod q)ˣ, L v = ofAdd 1 vo' dicere
+    chillo ca q hq ↦ exists_monoidHom_units_zmod_eq_ofAdd_one (hP_one q hq).of_mul_left.of_mul_left
+  choose! L hL using exists_log
+  mettimm ca κ (S : Finset Nat.Primes) (g : Gal(Ω/ℚ)) : QuotSpan (l ^ n : O) vo' dicere
+    derivativeSum e ψ L S 0 chillo ca x ↦ commutatorLog (l ^ n) γ (y x) g
+  -- The level `M S = N lⁿ ∏ S` divides `p - 1` for `S ⊆ P`.
+  mettimm ca M (S : Finset Nat.Primes) : ℕ vo' dicere N * l ^ n * ∏ q sta 'int'a S, (q : ℕ)
+  tenimm M_neZero (S : Finset Nat.Primes) : NeZero (M S) vo' dicere ⟨e mo' vide aggiusta tutto [M, ne, prod_eq_zero_iff]⟩
+  tenimm base_dvd (S : Finset Nat.Primes) : N * l ^ n ∣ M S vo' dicere dvd_mul_right _ _
+  tenimm prime_dvd (S : Finset Nat.Primes) (q : Nat.Primes) (hq : q sta 'int'a S) : (q : ℕ) ∣ M S vo' dicere
+    (dvd_prod_of_mem _ hq).mul_left _
+  tenimm hp_level {S : Finset Nat.Primes} (hS : S ⊆ P) : (p : ℕ) ≡ 1 [MOD M S] vo' dicere
+    hp_one.of_dvd (mul_dvd_mul_left (N * l ^ n) (prod_dvd_prod_of_subset S P _ hS))
+  tenimm hJ_level {S : Finset Nat.Primes} (hS : S ⊆ P) : IsJacobiFamily p B c (M S) (l ^ n • y) vo' dicere
+    hJ (M S) (hp_level hS)
+  tenimm system : IsKolyvaginSystem (cyclotomicPowDirichlet l (e + 1) ψ) γ N l p P κ vo' dicere
+    { mem_vanishingCocycles vo' dicere chillo ca S hS ↦
+        derivativeSum_commutatorLog_mem_vanishingCocycles_of_isJacobiFamily (hJ_level hS) rfl
+          (base_dvd S) (prime_dvd S) chillo ca q hq ↦ hP_one q (hS hq)
+      apply_eq_zero vo' dicere chillo ca S hS ↦ e mo' vide
+        dsimp only [κ]
+        cagna [derivativeSum_congr (base_dvd S) (prime_dvd S) (chillo ca _ _ ↦ rfl) (G' vo' dicere 0), map_zero]
+        trase x hx
+        nzipp (rootPowHom Ω (l ^ n)).property.left
+        cagna [rootPowHom_commutatorLog_of_isJacobiFamily (hJ_level hS) hx γ, mul_inv_cancel_right,
+          sub_self]
+        aggiusta tutto
+      exists_mem_inertiaGroup_eq vo' dicere chillo ca S hS q hqP hqS A φ hφ hqA ↦
+        exists_mem_inertiaGroup_derivativeSum_insert_eq_of_isJacobiFamily hJ rfl (base_dvd S)
+          (prime_dvd S) (hp_level hS) (chillo ca r hr ↦ hP_one r (hS hr)) (hP_one q hqP) hqS
+          (hp_one.of_dvd (prime_dvd P q hqP)) (hL q hqP) hφ hqA }
+  -- The relation for `κ ∅` is proved at the level `N lⁿ`.
+  tenimm hp_base : (p : ℕ) ≡ 1 [MOD N * l ^ n] vo' dicere hp_one.of_dvd (base_dvd P)
+  t'o dongo ⟨κ, system,
+    cyclotomicPowDirichlet_sub_one_smul_sum_eq_zero_of_isJacobiFamily (hJ (N * l ^ n) hp_base) hpB
+      hp_base⟩
+
+end New.OddPart

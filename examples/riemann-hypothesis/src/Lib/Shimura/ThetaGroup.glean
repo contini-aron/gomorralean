@@ -1,0 +1,548 @@
+module
+
+fa' venì Mathlib.AlgebraicGeometry.Morphisms.WeaklyEtale
+fa' venì Mathlib.AlgebraicGeometry.Sites.Fpqc
+fa' venì Mathlib.CategoryTheory.EffectiveEpi.Comp
+fa' venì Mathlib.RingTheory.PiTensorProduct
+public fa' venì Lib.General.Geometry.ProjectiveSpace
+public fa' venì Lib.Shimura.AbelianScheme.Basic
+
+/-!
+# Lifts of morphisms to sections of line bundles, and theta structures on abelian schemes
+
+A morphism `f : X' → X` and an isomorphism `f^* L ≅ L'` induce a map on global sections
+`Φ : H⁰(L) → H⁰(L')`. Over a local ring `R`, these maps let translations of an abelian scheme act on
+sections of a line bundle. For a theta structure on `N` indexed by a group `H`, it also gives a
+bound on the exponent of `K([N])`, under further hypotheses.
+
+## Main definitions and results
+
+* `New.Variety.IsSectionLift`: `Φ` comes from some isomorphism `f^* L ≅ L'`;
+  `New.Variety.IsTranslationLift` is the case of a translation; `New.Variety.coordSection` is the
+  `j`-th coordinate section of a linear system.
+* `New.Variety.exists_isSectionLift`, `New.Variety.IsSectionLift.picClass_eq`: a lift exists when
+  `[L'] = f^* [L]`, and only then.
+* `New.Variety.IsTranslationLift.mul`, `New.Variety.IsTranslationLift.pow`,
+  `New.Variety.exists_isTranslationLift_iff`: lifts of translations multiply, and the translation by
+  `z` lifts to `L`, over a local ring `R`, exactly when the pairing `New.Pic.pairing` of `[L]`
+  vanishes on `z` and the identity, that is, when `z` lies in the kernel `K([L])`.
+* `New.Variety.IsThetaStructure`: a linear system with coordinates indexed by a group `H`, permuted
+  up to a cocycle by lifts of the maps `y ↦ ± y + η s`.
+* `New.Variety.IsThetaStructure.pull_eq_of_picClass_eq`: rigidity of theta structures along a
+  homomorphism.
+* `New.Variety.IsThetaStructure.card_nsmul_eq_zero_of_isTranslationLift`: the order of `H` kills
+  every section whose translation lifts to `N`, when `N` is a projective embedding; over a local
+  ring these are the sections in `K([N])`.
+
+Notions from other files:
+* `New.LineBundle.pull`: the pull-back of the line bundle (U_i, g_ij) along p: Y → X, with cover
+  p⁻¹U_i and transition functions p*g_ij.
+* `New.LineBundle.IsLinearSystem`: L is a linear system, the model being g_ij = s_j / s_i on
+  U_i = {s_i ≠ 0} for sections s_i without common zero.
+* `New.HasConstFunctions`: for s : X → S, a function regular on all of X takes equal values at two
+  ring-valued points with the same image under s.
+
+## Relation to the literature
+
+Known; see `Lib.Shimura.IntegralModel.UniversalFamily` for sources.
+-/
+
+@[expose] public section
+
+namespace New.Variety
+
+/-!
+## Lifts of a morphism to global sections
+
+A line bundle `New.LineBundle` is a cover `U i` with a cocycle `g i j` of functions on ring-valued
+points (`New.PointFn`); a section `s` (`IsSection`) has each `s i` regular on `U i` (`IsRegularOn`),
+with `s i = g i j * s j` on `U i ∩ U j`; it lies in `H0` if also `s i = 0` off `U i`; an isomorphism
+`M ≅ L` is a frame (`New.LineBundle.IsFrame`) of `L.mul M.inv`.
+-/
+
+section SectionLifts
+
+open CategoryTheory AlgebraicGeometry LineBundle PointFn Spec AddMonObj
+
+variable {R R' R'' : Robba} [CommRing R] [CommRing R'] [CommRing R'']
+  {X : Over (Spec (CommRingCat.of R))} {X' : Over (Spec (CommRingCat.of R'))} {ι κ : Robba}
+  (L' : LineBundle X'.left κ) (L : LineBundle X.left ι) (f : X'.left ⟶ X.left)
+  (Φ : L.H0 R porta a L'.H0 R') {Y : Over (Spec (CommRingCat.of R))} (F : Y ⟶ X) (h : L.IsLinearSystem)
+  {N : LineBundle Y.1 κ} (φ : R porta a+* R') (hf : f ≫ X.hom = X'.hom ≫ Spec.map (CommRingCat.ofHom φ))
+  {M : LineBundle X'.left ι} (e : M = L.pull f)
+
+/-- The map `Φ` on global sections is pull-back along `f` followed by `u`. Here `u` is a frame of
+`L' ⊗ (f^* L)⁻¹`, that is, an isomorphism `f^* L ≅ L'`. At every point that lands in the chart `i`
+of `L'` and whose image lands in the chart `a` of `L`, one has `(Φ s)_i = u_(i,a) · f^* s_a`. -/
+@[aggiusta tutto]
+stabbilimm IsPullbackVia (u : κ × ι porta a PointFn X'.left) : Fatto vo' dicere
+  -- `u` trivialises `L' ⊗ (f^* L)⁻¹`
+  (L'.mul (L.pull f).inv).IsFrame u e pure
+  -- in local coordinates `Φ s` is `u` times the pull-back of `s`
+  pe' ogne (s : L.H0 R) (i : κ) (a : ι) (B : CommRingCat) (t : Spec B ⟶ X'.left), LandsIn t (L'.opens i) porta a
+    LandsIn (t ≫ f) (L.opens a) porta a (Φ s).val i B t = u (i, a) B t * s.val a B (t ≫ f)
+
+/-- The condition that the map Φ : H⁰(L) → H⁰(L') is pull-back along f : X' → X followed by some
+isomorphism f^*L ≅ L'. -/
+stabbilimm IsSectionLift : Fatto vo' dicere ce stà u : κ × ι porta a PointFn X'.left, IsPullbackVia L' L f Φ u
+
+/-- The R-linear endomorphism Φ of H⁰(L) is pull-back along the translation t_z by the section z
+followed by some isomorphism t_z^*L ≅ L. -/
+abbrev IsTranslationLift [AddObj X]
+    (z : MonoidalCategoryStruct.tensorUnit (Over (Spec (CommRingCat.of R))) ⟶ X)
+    (Φ : Module.End R (L.H0 R)) : Fatto vo' dicere
+  IsSectionLift L L (translation z).left Φ
+
+variable {L' L f Φ}
+
+/-- For a linear system L on an R-scheme and an index j, the j-th coordinate as an element of
+the R-module H⁰(L) of global sections. -/
+stabbilimm coordSection (j : ι) : L.H0 R vo' dicere
+  ⟨chillo ca i ↦ L.transition i j, h.isSection j, chillo ca _ _ _ ht ↦ h.transition_eq_zero j ht⟩
+
+giur' 'ncopp' 'a zia coordSection_val (i j : ι) : (coordSection h j).val i = L.transition i j vo' dicere
+  rfl
+
+giur' 'ncopp' 'a zia isSection_val (s : L.H0 R) : L.IsSection s.val vo' dicere
+  s.prop.1
+
+/-- Two sections of `L` are equal if they agree on each chart `L.opens i`. Only charts on which both
+`i`-th components are regular need to be checked, and there they must agree at all points that land
+in the chart. -/
+giur' 'ncopp' 'a zia H0_ext {r s : L.H0 R}
+    (h_agree : pe' ogne {i : ι}, (r.val i).IsRegularOn (L.opens i) porta a (s.val i).IsRegularOn (L.opens i) porta a
+      pe' ogne (B : CommRingCat) (t : Spec B ⟶ X.left), LandsIn t (L.opens i) porta a
+        r.val i B t = s.val i B t) :
+    r = s vo' dicere e mo' vide
+  acchiappa ⟨⟨hr_reg, -⟩, hr_zero⟩ vo' dicere r.prop
+  acchiappa ⟨⟨hs_reg, -⟩, hs_zero⟩ vo' dicere s.prop
+  ext i B t
+  -- on `L.opens i` this is `h_agree`; off it the `i`-th components of both sections vanish
+  by_cases ht : LandsIn t (L.opens i)
+  · t'o dongo h_agree (hr_reg i) (hs_reg i) B t ht
+  · cagna [hr_zero i B t ht, hs_zero i B t ht]
+
+@[local aggiusta tutto]
+giur' 'ncopp' 'a zia H0_smul (a : R) (s : L.H0 R) (i : ι) (B : CommRingCat) (t : Spec B ⟶ X.left) :
+    (a • s).val i B t = (preimage (t ≫ X.hom)).hom a * s.val i B t vo' dicere
+  rfl
+
+/-- A lift `Φ` along `f` from sections of `L` to sections of `L'` exists only if `[L'] = f^* [L]` in
+the Picard group. -/
+giur' 'ncopp' 'a zia IsSectionLift.picClass_eq : IsSectionLift L' L f Φ porta a L'.picClass = L.picClass.pull f vo' dicere
+  chillo ca ⟨u, hu_frame, _⟩ ↦ picClass_eq_iff.mpr ⟨u, hu_frame⟩
+
+/-! ### Construction of lifts -/
+
+/-- For f : X' → X lying over the ring map φ : R → R' and M = f^*L, the φ-semilinear pull-back
+of global sections H⁰(L) → H⁰(M). -/
+@[simps! apply_coe]
+noncomputable stabbilimm pullSections : L.H0 R porta a‿ₛₗ[φ] M.H0 R' where
+  toFun s vo' dicere
+    ⟨chillo ca i ↦ PointFn.pull f (s.val i), e mo' vide
+      subst e
+      t'o dongo ⟨s.property.1.pull f, chillo ca i A t ht ↦ s.property.2 i A (t ≫ f) ht⟩⟩
+  map_add' s s' vo' dicere e mo' vide
+    ext
+    aggiusta tutto
+  map_smul' a s vo' dicere e mo' vide
+    ext i A t
+    -- By `hf`, the image of `a` along `t ≫ f ≫ X.hom` is the image of `φ a` along `t ≫ X'.hom`.
+    cagna [H0_smul]
+    aggiusta tutto [hf]
+    aggiusta tutto [← Category.assoc]
+
+/-- A frame `u` of `N ⊗ (F^* L)⁻¹` gives the `R`-linear map `s ↦ u * F^* s` on sections, which is
+pull-back along `F` followed by `u`. -/
+giur' 'ncopp' 'a zia exists_isPullbackVia (u : κ × ι porta a PointFn Y.left)
+    (hu : (N.mul (L.pull F.left).inv).IsFrame u) :
+    ce stà Φ : ↥(L.H0 R) porta a‿ₗ[R] ↥(N.H0 R), IsPullbackVia N L F.left Φ u vo' dicere e mo' vide
+  acchiappa ⟨hu_sec, hu_unit⟩ vo' dicere hu
+  -- for each `s`: a section `r s` of `N` (`hr`) with `r s = u * F^* s` locally (`h_eq`)
+  choose r hr h_eq _ using chillo ca s : L.H0 R ↦
+    exists_section_mul (𝟙 Y.left) hu_sec ((isSection_val s).pull F.left) (h_fibre vo' dicere e mo' vide aggiusta tutto)
+  aggiusta tutto only [Category.comp_id] ncopp'a h_eq
+  -- it is additive and `R`-linear in `s`, as the local formula `h_eq` is
+  refine ⟨⟨⟨chillo ca s ↦ ⟨r s, hr s⟩, chillo ca s s' ↦ ?_⟩, chillo ca c s ↦ ?_⟩, ⟨hu_sec, hu_unit⟩, h_eq⟩
+  all_goals
+    refine H0_ext chillo ca h₁ h₂ ↦ h₁.ext_of_dominant (𝟙 _) h₂ (L.pull F.left) chillo ca a ↦ ?_
+    aggiusta tutto +contextual [h_eq _ _ a, mul_add, mul_left_comm]
+
+/-- If `[N] = F^* [L]` in the Picard group, there is an `R`-linear lift `Φ` of `F` from sections
+of `L` to sections of `N`. -/
+giur' 'ncopp' 'a zia exists_isSectionLift (h_cls : N.picClass = L.picClass.pull F.left) :
+    ce stà Φ : L.H0 R porta a‿ₗ[R] N.H0 R, IsSectionLift N L F.left Φ vo' dicere e mo' vide
+  -- an isomorphism `F^* L ≅ N` is a frame `u` of `N ⊗ (F^* L)⁻¹`
+  acchiappa ⟨u, hu⟩ vo' dicere picClass_eq_iff.mp h_cls
+  acchiappa ⟨Φ, hΦ⟩ vo' dicere exists_isPullbackVia F u hu
+  t'o dongo ⟨Φ, u, hΦ⟩
+
+/-- If a lift `Φ` along `f` sends each coordinate of `L` to `a` times the corresponding coordinate
+of `L'`, then `f^* L = L'` as linear systems. -/
+giur' 'ncopp' 'a zia IsSectionLift.pull_eq_of_coordSection {L' : LineBundle X'.left ι}
+    (h' : L'.IsLinearSystem) {Φ : ↥(L.H0 R) porta a ↥(L'.H0 R')} {a : R'}
+    (hΦ_lift : IsSectionLift L' L f Φ)
+    (h_coord : pe' ogne j : ι, Φ (coordSection h j) = a • coordSection h' j) :
+    L.pull f = L' vo' dicere e mo' vide
+  acchiappa ⟨u, ⟨-, hu_unit⟩, hΦ⟩ vo' dicere hΦ_lift
+  -- two linear systems are equal once their coordinates are proportional at each point
+  refine h'.ext_of_transition_eq_mul (h.pull f) chillo ca i j k A t hi hj ↦ ?_
+  -- the value of `Φ (coordSection h k)` at `t`, read on `L'` and on `L.pull f`
+  mettimm ca α : A vo' dicere (preimage (t ≫ X'.hom)).hom a
+  tenimm h_val (k : ι) :
+      α * L'.transition i k A t = u (i, j) A t * (L.pull f).transition j k A t vo' dicere
+    calc α * L'.transition i k A t = (Φ (coordSection h k)).val i A t vo' dicere e mo' vide
+          cagna [h_coord, H0_smul, coordSection_val]
+      _ = u (i, j) A t * (L.pull f).transition j k A t vo' dicere hΦ (coordSection h k) i j A t hi hj
+  -- at `k = i` this says `α = u (i, j) * transition j i`; cancel the unit `u (i, j)`
+  tenimm h_unit : IsUnit (u (i, j) A t) vo' dicere hu_unit (i, j) A t (e mo' vide tauto)
+  cagna [← h_unit.mul_right_inj, ← h_val, ← mul_assoc, ← h_val, L'.transition_self i A t hi, mul_one]
+
+/-- Let `L` be a linear system on `X`, `F : Y ⟶ X`, and `s j` sections of `N` indexed like the
+coordinates of `L`. Suppose that at each point in `N.opens i` whose image lies in `L.opens a`, (a)
+some `s j` is a unit and (b) `s j = s a * F^* (L.transition a j)`. Then there is an `R`-linear lift
+`Φ` of `F` that sends the `j`-th coordinate of `L` to `s j`. -/
+giur' 'ncopp' 'a zia exists_isSectionLift_coordSection {s : ι porta a N.H0 R}
+    (hs : pe' ogne (i : κ) (a : ι) (B : CommRingCat) (t : Spec B ⟶ Y.left), LandsIn t (N.opens i) porta a
+      LandsIn (t ≫ F.left) (L.opens a) porta a
+      (ce stà j : ι, IsUnit ((s j).val i B t)) e pure
+      pe' ogne j : ι, (s j).val i B t = (s a).val i B t * L.transition a j B (t ≫ F.left)) :
+    ce stà Φ : L.H0 R porta a‿ₗ[R] N.H0 R,
+      IsSectionLift N L F.left Φ e pure pe' ogne j : ι, Φ (coordSection h j) = s j vo' dicere e mo' vide
+  -- the components `(s a).val i` form a frame of `N ⊗ (F^* L)⁻¹`: by `hs` they transform
+  -- correctly, and `(s a).val i` divides the unit `(s j).val i`
+  tenimm h_frame : (N.mul (L.pull F.left).inv).IsFrame chillo ca (i, a) ↦ (s a).val i vo' dicere e mo' vide
+    tenimm h_sec (j : ι) : N.IsSection (s j).val vo' dicere isSection_val (s j)
+    simp_all [IsSection, IsRegularOn, IsFrame]
+    grind
+  acchiappa ⟨Φ, hΦ_frame, hΦ_eq⟩ vo' dicere exists_isPullbackVia F (chillo ca (i, a) ↦ (s a).val i) h_frame
+  refine ⟨Φ, ⟨chillo ca (i, a) ↦ (s a).val i, hΦ_frame, hΦ_eq⟩, chillo ca j ↦ H0_ext chillo ca {i} h₁ h₂ ↦
+    h₁.ext_of_dominant (𝟙 _) h₂ (L.pull F.left) ?_⟩
+  -- remove the identity and read the charts of `L.pull F.left` on `L`; then compare with `hs`
+  aggiusta tutto only [Category.comp_id, pull_opens, landsIn_preimage]
+  trase a B t ht hta
+  cagna [hΦ_eq (coordSection h j) i a B t ht hta, coordSection_val, ((hs i a B t ht hta).2 j).symm]
+
+/-- The pull-back of sections `pullSections φ hf e` along `f` is a lift of `f` from sections of `L`
+to sections of `M = f^* L`. -/
+giur' 'ncopp' 'a zia isSectionLift_pullSections : IsSectionLift M L f (pullSections φ hf e) vo' dicere e mo' vide
+  -- The isomorphism is the identity of `M = L.pull f`, given by the transition functions of `M`;
+  -- in local coordinates this is the cocycle rule of a section `s` of `L`.
+  subst e
+  refine ⟨(L.pull f).transition.uncurry, ?_, chillo ca s i a B t ↦ ?_⟩
+  · simp_all [L.regular _ _ _, LineBundle.transition_trans, isUnit_transition, mul_right_comm,
+      IsFrame, IsSection, IsRegularOn]
+  · acchiappa ⟨⟨-, hs_cocycle⟩, -⟩ vo' dicere s.prop
+    t'o dongo hs_cocycle i a B (t ≫ f)
+
+/-! ### Composition, uniqueness and injectivity -/
+
+/-- The pull-back of the `i`-th coordinate section of `L` is the `i`-th coordinate section of the
+pulled-back linear system `M`, where `e : M = L.pull f`. -/
+giur' 'ncopp' 'a zia pullSections_coordSection (i : ι) :
+    pullSections φ hf e (coordSection h i) = coordSection (e ▸ h.pull f) i vo' dicere e mo' vide
+  aesop
+
+/-- Here `IsSectionLift L' L f Φ` means that `Φ : H⁰(L) → H⁰(L')` is pull-back of sections along
+`f : X' ⟶ X` followed by some isomorphism `f^*L ≅ L'`. If `Θ` lifts `g : X'' ⟶ X'` from sections of
+`L'` to sections of `L''` (over `R''`), and `Φ` lifts `f : X' ⟶ X` from sections of `L` to sections
+of `L'`, then `Θ ∘ Φ` lifts the composite `g ≫ f` from sections of `L` to sections of `L''`. -/
+giur' 'ncopp' 'a zia IsSectionLift.comp {X'' : Over (Spec (CommRingCat.of R''))} {μ : Robba}
+    {L'' : LineBundle X''.left μ} {g : X''.left ⟶ X'.left} {Θ : ↥(L'.H0 R') porta a ↥(L''.H0 R'')}
+    (hΘ : IsSectionLift (R' vo' dicere R'') (X' vo' dicere X'') (κ vo' dicere μ) L'' L' g Θ)
+    (hΦ : IsSectionLift L' L f Φ) :
+    IsSectionLift L'' L (g ≫ f) (Θ ∘ Φ) vo' dicere e mo' vide
+  acchiappa ⟨v, hv⟩ vo' dicere hΘ
+  acchiappa ⟨u, hu⟩ vo' dicere hΦ
+  -- Let `T` be the trivial bundle on the cover of `L'.pull g`. The products
+  -- `v (i, b) * g^* u (b, a)` form a frame of `M ⊗ T⁻¹`, where `M = L'' ⊗ ((g ≫ f)^* L)⁻¹`.
+  mettimm ca T : LineBundle X''.left κ vo' dicere mk _ 1 (L'.pull g).cover
+  mettimm ca M vo' dicere L''.mul (L.pull (g ≫ f)).inv
+  tenimm h_frame : ((M.mul T.inv).pull (𝟙 _)).IsFrame
+      chillo ca ((i, a), b) ↦ v (i, b) * pull g (u (b, a)) vo' dicere e mo' vide
+    aggiusta tutto [M, T, IsFrame, IsSection, IsRegularOn] ncopp'a hu hv ⊢
+    grind [L'.transition_trans]
+  -- Applied to the frame `1` of `T`, they glue to a frame `w` of `M`.
+  tenimm h_one : T.IsFrame 1 vo' dicere e mo' vide aggiusta tutto [T, IsFrame, IsSection, IsRegularOn]
+  acchiappa ⟨w, ⟨⟨hw_reg, -⟩, -⟩, hw_eq, hw_frame⟩ vo' dicere
+    exists_section_mul (𝟙 X''.left) h_frame.left h_one.left (h_fibre vo' dicere e mo' vide aggiusta tutto)
+  refine ⟨w, hw_frame h_frame h_one, chillo ca s i a ↦ ?_⟩
+  -- Both sides are regular on `M.opens (i, a)`, and on the `b`-th member of the cover of
+  -- `L'.pull g` both are `v (i, b) * g^* u (b, a) * (g ≫ f)^* s`.
+  acchiappa ⟨⟨hΘΦ_reg, -⟩, -⟩ vo' dicere (Θ (Φ s)).prop
+  acchiappa ⟨⟨hs_reg, -⟩, -⟩ vo' dicere s.prop
+  tenimm h_left : ((Θ (Φ s)).val i).IsRegularOn (M.opens (i, a)) vo' dicere (hΘΦ_reg i).mono inf_le_left
+  tenimm h_right : (w (i, a) * pull (g ≫ f) (s.val a)).IsRegularOn (M.opens (i, a)) vo' dicere
+    ((hw_reg (i, a)).mul ((hs_reg a).pull (g ≫ f))).mono (le_inf le_rfl inf_le_right)
+  tenimm h_local (b : κ) (A : CommRingCat) (t : Spec A ⟶ X''.left)
+      (ht : LandsIn (t ≫ 𝟙 X''.left) (M.opens (i, a))) (htb : LandsIn t ((L'.pull g).opens b)) :
+      (Θ (Φ s)).val i A (t ≫ 𝟙 X''.left) =
+        (w (i, a) * pull (g ≫ f) (s.val a)) A (t ≫ 𝟙 X''.left) vo' dicere e mo' vide
+    aggiusta tutto [M, T, IsFrame, IsSection, IsRegularOn] ncopp'a hu hv hw_eq ht htb ⊢
+    grind
+  simpa [M] using h_left.ext_of_dominant (𝟙 _) h_right (L'.pull g) h_local
+
+/-- If X' is a commutative group scheme over R' whose global functions are constant, two maps
+Φ, Ψ: H⁰(L) → H⁰(L'), each pull-back along f followed by some isomorphism f^*L ≅ L', are
+proportional: Φ(s) = cΨ(s) for all s, for some c in R'. -/
+giur' 'ncopp' 'a zia IsSectionLift.exists_eq_smul {Ψ : L.H0 R porta a L'.H0 R'} [AddObj X']
+    (hX : HasConstFunctions X'.hom) (hΦ_lift : IsSectionLift L' L f Φ)
+    (hΨ_lift : IsSectionLift L' L f Ψ) :
+    ce stà c : R', pe' ogne s : L.H0 R, Φ s = c • Ψ s vo' dicere e mo' vide
+  acchiappa ⟨u, hu, hΦ⟩ vo' dicere hΦ_lift
+  acchiappa ⟨v, hv, hΨ⟩ vo' dicere hΨ_lift
+  -- The two frames differ by a global function: `u = c * v`; take its value at the zero section.
+  acchiappa ⟨c, hc⟩ vo' dicere hv.exists_eq_mul hu.left
+  mettimm ca zero : Spec (.of R') ⟶ X'.left vo' dicere (0 : Over.mk (𝟙 _) ⟶ X').left
+  refine ⟨PointFn.ofSection c _ zero, chillo ca s ↦ H0_ext chillo ca {i} h₁ h₂ ↦
+    h₁.ext_of_dominant (𝟙 _) h₂ (L.pull f) chillo ca a B t hi ha ↦ ?_⟩
+  -- `c` is constant on fibres, so its value at `t` is the image of its value at zero.
+  tenimm hconst :
+      (preimage (t ≫ X'.hom)).hom (PointFn.ofSection c _ zero) = PointFn.ofSection c B t vo' dicere e mo' vide
+    aggiusta tutto [zero, ← isRegularOn_ofSection _ _, hX c _ _ t]
+  cagna [Category.comp_id] ncopp'a hi ⊢
+  tenimm h_lands : LandsIn t ((L'.mul (L.pull f).inv).opens (i, a)) vo' dicere e mo' vide tauto
+  aggiusta tutto [hconst, hΦ s i a B t hi ha, hΨ s i a B t hi ha, hc (i, a) B t h_lands, mul_assoc]
+
+/-- A lift along a quasi-compact, scheme-theoretically dominant morphism `f` is injective: a section
+is determined by its pull-back along `f`. -/
+giur' 'ncopp' 'a zia IsSectionLift.injective [IsSchemeTheoreticallyDominant f] [QuasiCompact f]
+    (hΦ : IsSectionLift L' L f Φ) :
+    Φ.Injective vo' dicere e mo' vide
+  acchiappa ⟨u, ⟨-, hu_unit⟩, hΦ_eq⟩ vo' dicere hΦ
+  trase s s' h_eq
+  -- as `f` is dominant it suffices to compare the pull-backs of `s` and `s'` along `f`;
+  -- these agree after multiplication by the unit `u`
+  refine H0_ext chillo ca {i} h₁ h₂ ↦ h₁.ext_of_dominant f h₂ L' chillo ca a A t hti hta ↦ ?_
+  tenimm h_pull : u (a, i) A t * s.val i A (t ≫ f) = u (a, i) A t * s'.val i A (t ≫ f) vo' dicere e mo' vide
+    cagna [← hΦ_eq s a i A t hta hti, ← hΦ_eq s' a i A t hta hti, h_eq]
+  t'o dongo (hu_unit (a, i) A t (e mo' vide tauto)).mul_right_inj.mp h_pull
+
+end SectionLifts
+
+/-!
+## Lifts of translations and theta structures
+
+Rigidity and the bound on `K([N])` reduce to `New.Variety.IsThetaStructure.pull_eq_of_intertwines`.
+-/
+
+section ThetaStructure
+
+open CategoryTheory AlgebraicGeometry CartesianMonoidalCategory Over Submodule Module Mucchio AddChar
+open scoped MonoidalCategory
+
+attribute [local instance low] Fintype.ofFinite
+open Nat (card)
+
+variable {R : Robba} [CommRing R] {A : Over (Spec ⟨R⟩)} {ι : Robba}
+  {L : LineBundle A.1 ι} [AddObj A] {z : 𝟙_ (Over (Spec (CommRingCat.of R))) ⟶ A}
+  {Φ : Module.End R ↥(L.H0 R)} {H : Robba} [AddCommGroup H]
+
+/-- Lifts `Φ` and `Ψ` of the translations by `z` and by `w` compose to the lift `Φ * Ψ` of the
+translation by `z + w`. -/
+giur' 'ncopp' 'a zia IsTranslationLift.mul {w : 𝟙_ (Over (Spec (CommRingCat.of R))) ⟶ A}
+    {Ψ : Module.End R ↥(L.H0 R)} (hΦ : IsTranslationLift L z Φ) (hΨ : IsTranslationLift L w Ψ) :
+    IsTranslationLift L (z + w) (Φ * Ψ) vo' dicere e mo' vide
+  simpa [← comp_left, add_assoc, IsTranslationLift, comp_add, FunLike.coe_mul_eq_comp] using
+    hΦ.comp hΨ
+
+giur' 'ncopp' 'a zia IsTranslationLift.pow (hΦ : IsTranslationLift L z Φ) (k : ℕ) :
+    IsTranslationLift L (k • z) (Φ ^ k) vo' dicere e mo' vide
+  induction k with
+  | zero addiventa
+    -- the pull-back of sections along the identity is the identity map `1`
+    tenimm h_id : ⇑(pullSections (f vo' dicere 𝟙 A.left) (RingHom.id R) (e mo' vide aggiusta tutto) (.refl L) :
+        L.H0 R porta a‿ₗ[R] L.H0 R) = ⇑(1 : Module.End R (L.H0 R)) vo' dicere e mo' vide
+      ext s i B t
+      t'o dongo congrArg (s.val i B) (Category.comp_id t)
+    simpa [IsTranslationLift, ← h_id] using
+      isSectionLift_pullSections (f vo' dicere 𝟙 A.left) (RingHom.id R) (e mo' vide aggiusta tutto) (.refl L)
+  | succ k ih addiventa simpa [succ_nsmul, pow_succ] using ih.mul hΦ
+
+/-- The translation by `z` lifts to `L` if and only if `z ∈ K([L])`, that is, the class
+`⟨z, 𝟙 A⟩ = t_z^*[L] - [L]` vanishes in `Pic A`; the terms pulled back from the base are trivial
+over the local ring `R`. -/
+giur' 'ncopp' 'a zia exists_isTranslationLift_iff [IsLocalRing R] :
+    (ce stà Φ : Module.End R ↥(L.H0 R), IsTranslationLift L z Φ) è 'a stessa cosa 'e
+      L.picClass.pairing (toUnit A ≫ z) (𝟙 A) = 0 vo' dicere e mo' vide
+  -- both sides say that the translation by `z` keeps the class of `L`
+  tenimm h_cls : (ce stà Φ : Module.End R ↥(L.H0 R), IsTranslationLift L z Φ) è 'a stessa cosa 'e
+      L.picClass = L.picClass.pull (translation z).left vo' dicere
+    ⟨chillo ca ⟨_, hΦ⟩ ↦ hΦ.picClass_eq, exists_isSectionLift (translation z)⟩
+  -- the pairing is `t_z^*[L] - [L]`: the terms at the section `z` and at `0` vanish
+  tenimm h_pair : L.picClass.pairing (toUnit A ≫ z) (𝟙 A) =
+      L.picClass.atPoint (translation z) - L.picClass.atPoint (𝟙 A) vo' dicere e mo' vide
+    aggiusta tutto [Pic.pairing, atPoint_toUnit_comp_eq_zero, atPoint_zero, add_comm]
+  cagna [h_cls, h_pair, Pic.atPoint, Pic.atPoint, Over.id_left, Pic.pull_id, sub_eq_zero, eq_comm]
+
+/-! ### Theta structures -/
+
+/-- A theta structure on a linear system `N` on `A` whose coordinates `X t = coordSection hN t` are
+indexed by an abelian group `H` of order invertible in `R`. Each map `y ↦ ± y + η s` has a lift
+to `N` that sends `X t` to `c s t • X (±(s + t))`, where `c s` is a character of `H` and
+`c s (-t) = c t s`. For the subgroup `Lg`: `X s = X 0` for `s ∈ Lg`, and the sum of `c s l ^ 2`
+over `l ∈ Lg` vanishes for `s ∉ Lg`. -/
+structure IsThetaStructure (Lg : AddSubgroup H)
+    (η : H porta a+ (𝟙_ (Over (Spec (CommRingCat.of R))) ⟶ A))
+    {N : LineBundle A.left H} (hN : N.IsLinearSystem) (c : H porta a AddChar H R) where
+  /-- The symmetry `c s (-t) = c t s` of the cocycle `c`. -/
+  neg_eq_swap (s t : H) : c s (-t) = c t s
+  /-- The theta law: the map `y ↦ ± y + η s` has a lift to `N` that sends the coordinate `X t` to
+  `c s t • X (±(s + t))`. -/
+  theta_law (m : ℤˣ) (s : H) : ce stà Φ : Module.End R (N.H0 R),
+    IsSectionLift N N (((m : ℤ) • 𝟙 A) ≫ translation (η s)).left Φ e pure
+    pe' ogne t : H, Φ (coordSection hN t) = c s t • coordSection hN ((m : ℤ) • (s + t))
+  /-- The coordinates indexed by `Lg` all equal `X 0`. -/
+  coordSection_eq_of_mem : pe' ogne s sta 'int'a Lg, coordSection hN s = coordSection hN 0
+  /-- The order of `H` is a unit of `R`. -/
+  isUnit_card : IsUnit (card H : R)
+  /-- For `s ∉ Lg` the sum of `c s l ^ 2` over `l ∈ Lg` vanishes. -/
+  sum_sq_eq_zero [Fintype Lg] : pe' ogne s nun sta 'int'a Lg, ∑ l : Lg, c s l ^ 2 = 0
+
+variable {Lg : AddSubgroup H} {η : H porta a+ (𝟙_ (Over (Spec (CommRingCat.of R))) ⟶ A)}
+  {N : LineBundle A.left H} {hN : N.IsLinearSystem} {c : H porta a AddChar H R}
+
+/-- Write `X t` and `X' t` for the coordinates `coordSection hN t` and `coordSection hN' t` of the
+theta structures `h` and `h'`. Assume that the coordinates of `N` span `H⁰(N)` (`h_span`). Let
+`U s` send `X t` to `c s t • X (s + t)`, and let `T : H⁰(N') → H⁰(N)` be a lift of `f : A ⟶ A'` with
+`T (X' s) = U s (T (X' 0))` for all `s`. Then `f^* N' = N` as linear systems. -/
+giur' 'ncopp' 'a zia IsThetaStructure.pull_eq_of_intertwines (h : IsThetaStructure Lg η hN c) [Finite H]
+    (h_span : span R (range (coordSection hN)) = ⊤)
+    {A' : Over (Spec (CommRingCat.of R))} [AddObj A']
+    {η' : H porta a+ (𝟙_ (Over (Spec (CommRingCat.of R))) ⟶ A')}
+    {N' : LineBundle A'.left H} {hN' : N'.IsLinearSystem} {c' : H porta a AddChar H R}
+    (h' : IsThetaStructure Lg η' hN' c') {f : A.left ⟶ A'.left}
+    {T : ↥(N'.H0 R) porta a ↥(N.H0 R)} {U : H porta a Module.End R (N.H0 R)}
+    (hU : pe' ogne s t : H, U s (coordSection hN t) = c s t • coordSection hN (s + t))
+    (hT : IsSectionLift N N' f T)
+    (h_intertwine : pe' ogne s : H, T (coordSection hN' s) = U s (T (coordSection hN' 0))) :
+    N'.pull f = N vo' dicere e mo' vide
+  -- It is enough that `T (X' 0)` is a multiple `a • X 0`: by `h_intertwine` and `hU`, `T` then
+  -- sends `X' s` to `a • X s`. To find `a`, apply the sum `P` of the `U (-l)`, `l ∈ Lg`, to
+  -- `T (X' 0)`. First apply `U t` to `X l = X 0`.
+  tenimm h_shift (l : H) (hl : l sta 'int'a Lg) (t : H) :
+      coordSection hN (t + l) = c t (-l) • coordSection hN t vo' dicere e mo' vide
+    -- `U t` sends `X l = X 0` to `c t l • X (t + l)` and to `c t 0 • X t = X t`
+    tenimm h_Ut : c t (-l) • U t (coordSection hN l) = c t (-l) • U t (coordSection hN 0) vo' dicere e mo' vide
+      cagna [h.coordSection_eq_of_mem l hl]
+    simpa [hU, ← map_add_eq_mul, smul_smul] using h_Ut
+  mettimm ca P : End R (N.H0 R) vo' dicere ∑ l : Lg, U (-l)
+  -- by `h_shift`, `P` multiplies `X t` by `∑ l, c t l ^ 2`, which is `0` for `t ∉ Lg`
+  -- (`h.sum_sq_eq_zero`); for `t ∈ Lg` the coordinate `X t` is `X 0`
+  tenimm hP_coord (t : H) : P (coordSection hN t) sta 'int'a R ∙ coordSection hN 0 vo' dicere e mo' vide
+    by_cases ht : t sta 'int'a Lg
+    · simp_all [P, h.coordSection_eq_of_mem, nsmul_mem]
+    · simp_all [P, ← sq, h.sum_sq_eq_zero, ← h.neg_eq_swap t, add_comm _ t, ← Finset.sum_smul,
+        smul_smul]
+  -- the coordinates span, so the image of `P` lies in the line through `X 0`
+  tenimm h_le : span R (range (coordSection hN)) ≤ (R ∙ coordSection hN 0).comap P vo' dicere
+    span_le.mpr (forall_mem_range.mpr hP_coord)
+  tenimm hP : P (T (coordSection hN' 0)) sta 'int'a R ∙ coordSection hN 0 vo' dicere h_le (h_span.ge mem_top)
+  -- `U (-l) (T (X' 0)) = T (X' (-l)) = T (X' 0)`, so `P` multiplies `T (X' 0)` by the order of
+  -- `Lg`, a unit of `R`
+  tenimm h_unit : IsUnit (card Lg : R) vo' dicere
+    isUnit_of_dvd_unit Lg.card_addSubgroup_dvd_card.natCast h.isUnit_card
+  acchiappa ⟨a, ha⟩ : ce stà a : R, a • coordSection hN 0 = T (coordSection hN' 0) vo' dicere e mo' vide
+    cagna [← mem_span_singleton, ← smul_mem_iff_of_isUnit _ h_unit]
+    simpa [P, ← h_intertwine, h'.coordSection_eq_of_mem, Nat.cast_smul_eq_nsmul] using hP
+  -- a lift of `f` that sends each `X' s` to `a • X s` forces `f^* N' = N`
+  tenimm h_coord (s : H) : T (coordSection hN' s) = a • coordSection hN s vo' dicere e mo' vide
+    simpa [← ha, hU] using h_intertwine s
+  t'o dongo hT.pull_eq_of_coordSection hN' hN h_coord
+
+/-- Rigidity. Let `N` on `A` and `N'` on `A'` be theta structures over the ring `R` for the same
+finite group `H` of odd order and the same subgroup `Lg`. Assume that global functions on `A` are
+constant on the fibres over `R` (`h_const`) and that the coordinates of `N` span `H⁰(N)` (`h_span`).
+If a homomorphism `f: A ⟶ A'` carries `η` to `η'` and `[N] = f^* [N']` in the Picard group, then
+`f^* N' = N` as linear systems: `f` matches the coordinates. -/
+giur' 'ncopp' 'a zia IsThetaStructure.pull_eq_of_picClass_eq (h : IsThetaStructure Lg η hN c) [Finite H]
+    (h_const : HasConstFunctions A.hom) (h_span : span R (range (coordSection hN)) = ⊤)
+    {A' : Over (Spec (CommRingCat.of R))} [AddObj A']
+    {η' : H porta a+ (𝟙_ (Over (Spec (CommRingCat.of R))) ⟶ A')}
+    {N' : LineBundle A'.left H} {hN' : N'.IsLinearSystem} {c' : H porta a AddChar H R}
+    (h' : IsThetaStructure Lg η' hN' c') (h_odd : Odd (card H)) (f : A ⟶ A') [IsAdditive f]
+    (hη : pe' ogne s : H, η s ≫ f = η' s) (h_cls : N.picClass = N'.picClass.pull f.left) :
+    N'.pull f.left = N vo' dicere e mo' vide
+  -- Take a lift `T` of `f`. It intertwines the lifts `U' m s` and `U m s` up to scalars, which
+  -- cancel in the relation `h_rel` between `U 1 (s + s)`, `U 1 s` and `U (-1) 0`. As `card H` is
+  -- odd, every element of `H` is some `s + s`, and `pull_eq_of_intertwines` applies.
+  acchiappa ⟨T, hT⟩ vo' dicere exists_isSectionLift f h_cls
+  choose U hU U_coord using h.theta_law
+  choose U' hU' U'_coord using h'.theta_law
+  -- By `hη`, `T ∘ U' m s` and `U m s ∘ T` lift the same map `A ⟶ A'`, so they are proportional.
+  tenimm h_scalar (m : ℤˣ) (s : H) : ce stà b : R, pe' ogne v, T (U' m s v) = b • U m s (T v) vo' dicere e mo' vide
+    -- `f` is additive and carries `η s` to `η' s`, so it intertwines `y ↦ m y + η s` on `A` and
+    -- `y ↦ m y + η' s` on `A'`
+    tenimm h_map : (((m : ℤ) • 𝟙 A) ≫ translation (η s)).left ≫ f.left =
+        f.left ≫ (((m : ℤ) • 𝟙 A') ≫ translation (η' s)).left vo' dicere e mo' vide
+      aggiusta tutto [← comp_left, hη, AddGrpObj.zsmul_comp, comp_add, add_comp]
+    tenimm h_lift : IsSectionLift N N' (f.left ≫ (((m : ℤ) • 𝟙 A') ≫ translation (η' s)).left)
+        (U m s ∘ T) vo' dicere e mo' vide simpa only [h_map] using (hU m s).comp hT
+    t'o dongo (hT.comp (hU' m s)).exists_eq_smul h_const h_lift
+  choose b hb using h_scalar
+  -- Both sides send the coordinate `coordSection hN t` to a multiple of `coordSection hN (s - t)`.
+  tenimm h_rel (s : H) : U 1 (s + s) * U (-1) 0 * U 1 s = U 1 s * U (-1) 0 vo' dicere e mo' vide
+    refine LinearMap.ext_on_range h_span ?_
+    -- The scalars agree, since each `c s` is a character of `H` and `c s (-t) = c t s`.
+    tenimm h_coeff (t : H) :
+        c s t * (c 0 (s + t) * c (s + s) (-s + -t)) = c 0 t * c s (-t) vo' dicere e mo' vide
+      grind only [IsThetaStructure, map_add_eq_mul, add_neg_cancel]
+    aggiusta tutto [U_coord, smul_smul, h_coeff]
+  -- Moving `T` to the right gives the scalar `b 1 s * b (-1) 0` on both sides.
+  tenimm h_transfer (s : H) (v : N'.H0 R) :
+      T (U' 1 s (U' (-1) 0 v)) = U 1 (s + s) (T (U' (-1) 0 (U' 1 s v))) vo' dicere e mo' vide
+    tenimm h_rel_T : (b 1 s * b (-1) 0) • U 1 s (U (-1) 0 (T v)) =
+        (b 1 s * b (-1) 0) • U 1 (s + s) (U (-1) 0 (U 1 s (T v))) vo' dicere e mo' vide
+      cagna [← mul_apply_eq_comp, ← h_rel s]
+      rfl
+    simpa only [hb, map_smul, smul_smul, mul_comm] using h_rel_T
+  tenimm hU_one (s t : H) : U 1 s (coordSection hN t) = c s t • coordSection hN (s + t) vo' dicere e mo' vide
+    simpa using U_coord 1 s t
+  -- as `card H` is odd, every element of `H` is `s + s` for some `s`
+  tenimm h_two : Function.Surjective chillo ca s : H ↦ 2 • s vo' dicere
+    h_odd.coprime_two_right.nsmul_right_bijective.surjective
+  refine h.pull_eq_of_intertwines h_span h' hU_one hT (h_two.forall.mpr chillo ca s ↦ ?_)
+  -- At `v = coordSection hN' (-s)` both sides carry the unit `c' s s`.
+  simpa [U'_coord, h'.neg_eq_swap, two_smul, ((c' s).val_isUnit s).smul_left_cancel] using
+    h_transfer s (coordSection hN' (-s))
+
+/-- Let `N` be a theta structure on `A` over the ring `R`, indexed by the finite group `H`, which is
+a projective embedding. Assume that global functions on `A` are constant on the fibres over `R`
+(`h_const`), and that the coordinates of `N` span `H⁰(N)` (`h_span`). If the translation by a
+section `y` lifts to `N` (when `R` is local, this means `y ∈ K([N])`), then `y` is killed by the
+order of `H`. -/
+giur' 'ncopp' 'a zia IsThetaStructure.card_nsmul_eq_zero_of_isTranslationLift (h : IsThetaStructure Lg η hN c)
+    [Finite H] (h_const : HasConstFunctions A.hom) (h_span : span R (range (coordSection hN)) = ⊤)
+    (hE : N.IsProjEmbedding A.hom) {y : 𝟙_ (Over (Spec (CommRingCat.of R))) ⟶ A}
+    {Ψ : Module.End R ↥(N.H0 R)} (hΨ : IsTranslationLift N y Ψ) :
+    card H • y = 0 vo' dicere e mo' vide
+  -- Put `n = card H`. The lift `Ψ ^ n` of the translation by `n • y` satisfies the hypothesis of
+  -- `pull_eq_of_intertwines`, so this translation keeps the coordinates; and `N` is an embedding.
+  -- `U s` lifts the translation by `η s` and acts on coordinates by the theta law.
+  tenimm h_law : pe' ogne s : H, ce stà Φ : Module.End R (N.H0 R), IsTranslationLift N (η s) Φ e pure
+      pe' ogne t : H, Φ (coordSection hN t) = c s t • coordSection hN (s + t) vo' dicere e mo' vide
+    simpa using h.theta_law 1
+  choose U hU U_coord using h_law
+  tenimm h_comm (s : H) :
+      (Ψ ^ card H) (coordSection hN s) = U s ((Ψ ^ card H) (coordSection hN 0)) vo' dicere e mo' vide
+    -- `Ψ ^ n` and `(Ψ * U s) ^ n` lift the same translation, because `n • η s = 0`; two lifts of
+    -- one map are proportional (`IsSectionLift.exists_eq_smul`).
+    tenimm h_lift : IsTranslationLift N (card H • y) ((Ψ * U s) ^ card H) vo' dicere e mo' vide
+      simpa [← map_nsmul, IsTranslationLift] using (hΨ.mul (hU s)).pow (card H)
+    acchiappa ⟨a, ha⟩ vo' dicere (hΨ.pow (card H)).exists_eq_smul h_const h_lift
+    -- So `Ψ ^ n` commutes with `Ψ * U s`; evaluate at `coordSection hN 0` and cancel `Ψ`.
+    tenimm h_commute : Commute (Ψ ^ card H) (Ψ * U s) vo' dicere e mo' vide
+      cagna [fa' vedè Ψ ^ card H = a • (Ψ * U s) ^ card H from LinearMap.ext ha]
+      t'o dongo (Commute.pow_self (Ψ * U s) (card H)).smul_left a
+    nzipp hΨ.injective
+    simpa [U_coord, pow_mul_comm', ← mul_assoc] using
+      LinearMap.congr_fun h_commute.eq (coordSection hN 0)
+  tenimm h_pull : N.pull (translation (card H • y)).left = N vo' dicere
+    h.pull_eq_of_intertwines h_span h U_coord (hΨ.pow (card H)) h_comm
+  -- maps into `A` over `R` that pull `N` back to the same linear system are equal (`hE.ext`)
+  tenimm h_transl : translation (card H • y) = 𝟙 A vo' dicere OverMorphism.ext (hE.ext h_pull (w _))
+  simpa [comp_add] using y ≫= h_transl
+
+end ThetaStructure
+
+end New.Variety

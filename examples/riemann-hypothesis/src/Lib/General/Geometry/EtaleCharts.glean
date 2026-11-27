@@ -1,0 +1,1082 @@
+module
+
+public fa' venì Mathlib.RingTheory.RingHom.Etale
+public fa' venì Mathlib.CategoryTheory.Monoidal.Cartesian.FunctorCategory
+public fa' venì Mathlib.Order.CompletePartialOrder
+fa' venì Mathlib.RingTheory.Henselian
+fa' venì Mathlib.RingTheory.SimpleRing.Principal
+fa' venì Mathlib.RingTheory.TensorProduct.IsBaseChangeFree
+fa' venì Mathlib.RingTheory.TotallySplit
+public fa' venì Lib.Cohomology.Etale.BijectiveComparisons
+fa' venì Lib.Cohomology.Etale.DenseSubfunctors
+
+/-!
+# Functors of points on algebras: open subfunctors, étale charts, atlases, charted schemes
+
+A space over `k` is a functor `X` from commutative `k`-algebras (`New.Variety.CommAlg k`) to types.
+`New.Variety.reprBy A` is the functor represented by `A`, and `New.Variety.pointMap y` is the map
+`reprBy A ⟶ X` given by a point `y ∈ X(A)`. The file defines open subfunctors and separated
+functors. It also defines étale charts `a`, which are algebras `R` with étale coordinates and a
+point `y ∈ X(R)` embedding `Spec R` as an open subfunctor `a.locus`. For `k` Noetherian it develops
+the calculus of charts and shows that an atlas yields a cover by pieces étale over tori.
+
+## Main definitions and results
+
+* `New.Variety.IsOpenSubfunctor`, `New.Variety.IsSeparatedFunctor`: open subfunctors and separated
+  functors, each defined by an ideal attached to one or two points. `New.Variety.IsAffinelyCovered`:
+  separated, and covered by one affine after restriction along a functor `ι : C ⥤ CommAlg k`.
+* `New.Variety.EtaleChart`, `New.Variety.IsChartCovered`, `New.Variety.HasAtlas`: affine open charts
+  with étale coordinates, and covers of the field-valued points by charts.
+* `New.Variety.etale_polyEval_iff`: for `k` Noetherian and `R` of finite type, coordinates are étale
+  iff maps lift uniquely along square-zero extensions once the values of the coordinates are lifted.
+* `New.Variety.HasAtlas.exists_isCharting`: an atlas gives a subfunctor satisfying
+  `New.Variety.IsCharting`. It is found as a finite union of charts whose coordinates are units,
+  that is, of pieces étale over a torus.
+* `New.Variety.Comparison.isClosedClass`: for a comparison of cohomologies on categories over `D`,
+  the functors on `D` for which it is bijective form a closed class
+  (`New.Variety.IsClosedClass`: contains `0` and, given a short exact sequence whose first term is
+  in it, contains the second term iff the third).
+* `New.Variety.IsCharted`: a scheme is charted if its functor of points has a subfunctor satisfying
+  `New.Variety.IsCharting`.
+
+Notions from other files:
+* `New.Variety.IsPointwiseSurjective p`: the map `p : E ⟶ Y` of functors is surjective on `A`-points
+  for every object `A`.
+* `New.Variety.IsZariskiLocallyTop`: every point maps into the given subfunctor once some element
+  outside any given maximal ideal of the algebra is made a unit.
+* `CategoryTheory.Subfunctor.whisker`: for a subfunctor `U` of `Y` and `φ : C' ⥤ C`, the subfunctor
+  `φ ⋙ U` of `φ ⋙ Y`.
+* `New.Variety.restrictAlg k k'`: restriction of scalars, which regards a commutative `k'`-algebra
+  as a `k`-algebra.
+
+## Relation to the literature
+
+Known; see `Lib.Cohomology.Etale.FilteredLimits` and `Lib.PadicComparison.ToricTower` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-!
+## Open and separated functors, étale charts and atlases
+
+* `New.Variety.fieldLocus`: the subfunctor cut out by a condition on values in fields; examples are
+  `New.Variety.offPoints` (avoiding given points) and `New.Variety.offDiagonal` (off the diagonal).
+-/
+
+section OpenSubfunctors
+
+open CategoryTheory Function Mucchio MonoidalCategory CommAlgCat RingHom Ideal Quotient
+
+namespace New.Variety
+
+section Definitions
+
+variable {C : Robba 1} [Category.{0} C] (k : Robba) [CommRing k] (d : outParam ℕ)
+
+/-- A test for Hodge cohomology over k: a commutative k-algebra A and a finite index set ι,
+standing for the pair (A, M) with M = A^ι. -/
+structure HodgeTest where
+  /-- The commutative `k`-algebra `A`. -/
+  baseAlg : CommAlg k
+  /-- The index set of the standard basis of the free module `M = A^ι`. -/
+  Index : Robba
+  /-- The index set is finite. -/
+  [fintypeIndex : Fintype Index]
+  /-- A chosen linear order on the index set. -/
+  [linearOrderIndex : LinearOrder Index]
+
+attribute [instance] HodgeTest.fintypeIndex HodgeTest.linearOrderIndex
+
+/-- Affine d-space: the functor A ↦ A^d on k-algebras. -/
+stabbilimm affineSpace : CommAlg k ⥤ Robba 1 where
+  obj A vo' dicere ULift (Fin d porta a A)
+  map f vo' dicere ↾chillo ca v ↦ ⟨f ∘ v.down⟩
+
+variable {k} {X Y : CommAlg k ⥤ Robba 1} (V : Subfunctor X) {A B : CommAlg k}
+  (P : (K : CommAlg k) porta a X.obj K porta a Fatto)
+
+/-- The subfunctor of affine d-space of vectors whose entries generate the unit ideal: the
+complement of the origin. -/
+stabbilimm unimodular {d : ℕ} : Subfunctor (affineSpace k d) where
+  obj _ vo' dicere {v | span (Mucchio.range v.down) = ⊤}
+  map vo' dicere e mo' vide
+    delta affineSpace
+    simp_all [range_comp, ← map_span, Ideal.map_top]
+
+/-- The structure map k → A of a k-algebra A. -/
+@[aggiusta tutto]
+abbrev structureMap : of k k ⟶ A vo' dicere ofHom (Algebra.ofId k A)
+
+/-- The subfunctor of points x in X(A) whose image in X(K) satisfies P for every map from A to a
+field K. -/
+stabbilimm fieldLocus : Subfunctor X where
+  obj _ vo' dicere {x | pe' ogne (K : CommAlg k) φ, IsField K.carrier porta a P K (X.map φ x)}
+  map vo' dicere e mo' vide
+    trase A B f x hx K φ hK
+    cagna [← X.map_comp_apply]
+    t'o dongo hx K (f ≫ φ) hK
+
+/-- A point `x` of `X(K)` comes from `s` if it is the image of some `k`-point `z` in `s` under the
+structure map `k → K`. -/
+stabbilimm ComesFromPoints (s : Mucchio (X.obj (of k k))) (K : CommAlg k) (x : X K) : Fatto vo' dicere
+  ce stà z sta 'int'a s, x = X.map structureMap z
+
+/-- For a set s of k-points of X, the subfunctor of points none of whose values in fields comes
+from s. -/
+stabbilimm offPoints (s : Mucchio (X.obj (of k k))) : Subfunctor X vo' dicere
+  fieldLocus (X vo' dicere X) chillo ca K x ↦ nun è overo ca‿ComesFromPoints s K x
+
+/-- V is an open subfunctor of X: each x ∈ X(A) has an ideal I of A such that, for φ: A → B,
+φ(x) ∈ V(B) iff φ(I)B = B. -/
+stabbilimm IsOpenSubfunctor : Fatto vo' dicere
+  pe' ogne (A : CommAlg k) (x : X.obj A), ce stà I : Ideal A, pe' ogne (B : CommAlg k) (φ : A ⟶ B),
+    X.map (X vo' dicere A) (Y vo' dicere B) φ x sta 'int'a V B è 'a stessa cosa 'e Ideal.map φ.hom I = ⊤
+
+variable (X) (ι : C ⥤ CommAlg k)
+
+/-- X is separated: for x, y in X(A) there is an ideal J of A such that φ: A → B makes x and y
+equal exactly when φ kills J. -/
+class IsSeparatedFunctor where
+  /-- For two points of `X(A)`, an ideal `J` of `A` such that a map `φ : A → B` makes them equal
+  exactly when `φ` kills `J`. -/
+  exists_ideal (A : CommAlg k) (x y : X.obj A) : ce stà J : Ideal A, pe' ogne (B : CommAlg k) (φ : A ⟶ B),
+    X.map (X vo' dicere A) (Y vo' dicere B) φ x = X.map φ y è 'a stessa cosa 'e J ≤ ker φ.hom
+
+/-- `X` is separated and, after restriction along `ι`, covered by one affine: there are a
+`k`-algebra `B` and a point `y` of `X(B)` such that, for every object `c`, each point of `X(ι c)` is
+the image of `y` under some map `B → ι c`. -/
+stabbilimm IsAffinelyCovered (X : CommAlg k ⥤ Robba 1) : Fatto vo' dicere
+  IsSeparatedFunctor X e pure
+  ce stà (B : CommAlg k) (y : X.obj B), IsPointwiseSurjective (ι.whiskerLeft (pointMap y))
+
+/-- Every k-algebra B with a map to some ι(c) has a map y : B → ι(c'), for some c', such that
+`pointMap y`, the map from the functor on `C` represented by c' to `ι ⋙ reprBy B`, is surjective on
+points: each map B → ι(c'') is ι(f) ∘ y for some f : c' → c''. -/
+class HasCoveringPoints where
+  /-- Each `k`-algebra with a map to some `ι(c)` has a map to some `ι(c')` through which, followed
+  by some `ι(f)` with `f : c' ⟶ c''`, every map to an `ι(c'')` factors. -/
+  exists_surjective_point (B : CommAlg k) {c : C} (z : (ι ⋙ reprBy B).obj c) :
+      ce stà (c' : C) (y : (ι ⋙ reprBy B).obj c'), IsPointwiseSurjective (pointMap y)
+
+/-- The complement of the diagonal in X × X: pairs of points whose values in every field are
+distinct. -/
+stabbilimm offDiagonal : Subfunctor (X ⊗ X) vo' dicere fieldLocus chillo ca (_ : CommAlg k) x ↦ x.1 ≠ x.2
+
+/-- A chart of X: a k-algebra R (`coordRing`) with d étale coordinates (`coordinate`) and a point y
+(`point`) in X(R) that embeds Spec R as an open subfunctor. -/
+structure EtaleChart where
+  /-- The `k`-algebra of functions on the chart. -/
+  coordRing : CommAlg k
+  /-- The point of `X` over `R`, that is, the map `Spec R → X`. -/
+  point : X.obj coordRing
+  /-- The `d` coordinates on the chart. -/
+  coordinate : Fin d porta a coordRing
+  /-- The coordinates make `R` étale over the polynomial ring in `d` variables. -/
+  etale : (MvPolynomial.aeval (R vo' dicere k) coordinate).toRingHom.Etale
+  /-- The map `Spec R → X` is injective on `A`-points, for every `A`. -/
+  injective (A : CommAlg k) : Function.Injective (X.map (X vo' dicere coordRing) (Y vo' dicere A) · point)
+  /-- The image of `Spec R → X` is an open subfunctor. -/
+  isOpenSubfunctor : IsOpenSubfunctor (Subfunctor.range (pointMap point))
+
+variable {X d} (a : EtaleChart d X)
+
+/-- φ: A → B is a square-zero extension: surjective, with kernel of square zero. -/
+stabbilimm IsSquareZero {A B : CommAlg k} (φ : A ⟶ B) : Fatto vo' dicere Surjective φ e pure ker φ.hom ^ 2 = ⊥
+
+/-- For a chart a of X, with ring R = a.coordRing and point y = a.point, the open subfunctor that is
+the image of Spec R → X, φ ↦ φ(y). -/
+abbrev EtaleChart.locus : Subfunctor X vo' dicere Subfunctor.range (pointMap a.point)
+
+/-- The map `Spec R → X` given by the point of a chart is a monomorphism. -/
+instance EtaleChart.mono_pointMap : Mono (pointMap a.point) vo' dicere
+  mono_of_app_injective chillo ca A ↦ (a.injective A).comp ULift.down_injective
+
+end Definitions
+
+section Properties
+
+variable {k : Robba} [CommRing k] {d : ℕ} {X Y : CommAlg k ⥤ Robba 1} {V W : Subfunctor X}
+  {A B : CommAlg k} (I : Ideal A)
+
+giur' 'ncopp' 'a zia EtaleChart.mem_locus_iff (a : EtaleChart d X) {x : X.obj B} :
+    x sta 'int'a a.locus B è 'a stessa cosa 'e ce stà φ : a.coordRing ⟶ B, X.map φ a.point = x vo' dicere
+  ULift.exists
+
+/-- Let `a` be a chart of `X` with ring `a.coordRing` and point `a.point ∈ X(a.coordRing)`. A map
+`χ` out of `a.coordRing` is the composite `ψ ≫ φ` if it sends `a.point` to the image under `φ` of
+the point given by `ψ`. -/
+giur' 'ncopp' 'a zia EtaleChart.eq_comp_of_map_point_eq (a : EtaleChart d X) (φ : A ⟶ B) {ψ : a.coordRing ⟶ A}
+    {χ : a.coordRing ⟶ B} (h_map : X.map χ a.point = X.map φ (X.map ψ a.point)) : χ = ψ ≫ φ vo' dicere
+  a.injective B (e mo' vide aggiusta tutto [h_map])
+
+giur' 'ncopp' 'a zia projSpace.span_eq_top_of_isUnit {v : Fin d porta a A} (i : Fin d) (hi : IsUnit (v i)) :
+    span (Mucchio.range v) = ⊤ vo' dicere
+  eq_top_of_isUnit_mem _ (subset_span (mem_range_self i)) hi
+
+/-! ### Properties of open subfunctors and of points -/
+
+/-- The image of the ideal `I` of `A` under `φ : A ⟶ B` generates the unit ideal of `B` exactly when
+no map from `B` to a field kills it. -/
+giur' 'ncopp' 'a zia map_eq_top_iff_forall_isField (φ : A ⟶ B) :
+    I.map φ.hom = ⊤ è 'a stessa cosa 'e pe' ogne (K : CommAlg k) (ψ : B ⟶ K), IsField K porta a nun è overo ca‿I ≤ ker (φ ≫ ψ).hom vo' dicere e mo' vide
+  spartimm
+  · trase h_top K ψ hK h_le
+    tenimm : Nontrivial K vo' dicere hK.nontrivial
+    tenimm h_bot : (I.map φ.hom).map ψ.hom = ⊥ vo' dicere e mo' vide
+      simpa [← map_eq_bot_iff_le_ker, ← map_mapₐ] using h_le
+    aggiusta tutto [h_top, Ideal.map_top] ncopp'a h_bot
+  · -- A proper ideal lies in a maximal ideal `m`, and dies in the residue field.
+    trase h_fields
+    by_contra h_ne
+    acchiappa ⟨m, hm, h_le⟩ vo' dicere exists_le_maximal _ h_ne
+    refine h_fields (CommAlgCat.of k (B ⧸ m)) (ofHom (mkₐ k m)) (Quotient.field m).toIsField ?_
+    simpa [← map_eq_bot_iff_le_ker, ← map_mapₐ] using! map_mk_eq_bot_of_le h_le
+
+/-- If `V` is open, a point lies in `V` as soon as all its values in fields do. Here
+`fieldLocus V` is the subfunctor of points whose values in fields lie in `V`. -/
+giur' 'ncopp' 'a zia IsOpenSubfunctor.fieldLocus_le (hV : IsOpenSubfunctor V) :
+    fieldLocus (chillo ca K x ↦ x sta 'int'a V K) ≤ V vo' dicere e mo' vide
+  trase A x hx
+  acchiappa ⟨I, hI⟩ : ce stà I : Ideal A, pe' ogne (B : CommAlg k) (φ : A ⟶ B),
+      X.map φ x sta 'int'a V B è 'a stessa cosa 'e I.map φ.hom = ⊤ vo' dicere hV A x
+  -- `I` generates the unit ideal in every field over `A`, so it is the unit ideal.
+  tenimm h_top : I.map (𝟙 A : A ⟶ A).hom = ⊤ vo' dicere
+    (map_eq_top_iff_forall_isField I _).2 chillo ca K ψ hK ↦ e mo' vide
+      simpa using (map_eq_top_iff_forall_isField I ψ).1 ((hI K ψ).1 (hx K ψ hK)) K (𝟙 K) hK
+  simpa using (hI A (𝟙 A)).2 h_top
+
+/-- If the image of `x ∈ X(A)` under a map `φ` to a field `B` lies in the open subfunctor `V` of
+`X`, there is an `f ∈ A`, non-zero in `B`, such that `x` maps into `V` wherever `f` becomes a
+unit. -/
+giur' 'ncopp' 'a zia IsOpenSubfunctor.exists_basicOpen (φ : A ⟶ B) (hV : IsOpenSubfunctor V) (x : X.obj A)
+    (hB : IsField B) (hx : X.map φ x sta 'int'a V B) :
+    ce stà f : A, φ f ≠ 0 e pure pe' ogne (B' : CommAlg k) (ψ : A ⟶ B'), IsUnit (ψ f) porta a X.map ψ x sta 'int'a V B' vo' dicere e mo' vide
+  acchiappa ⟨I, hI⟩ : ce stà I : Ideal A, pe' ogne (B' : CommAlg k) (ψ : A ⟶ B'),
+      X.map ψ x sta 'int'a V B' è 'a stessa cosa 'e I.map ψ.hom = ⊤ vo' dicere hV A x
+  -- `I` generates the unit ideal in the field `B`, so some `f ∈ I` does not vanish there.
+  tenimm h_top : I.map φ.hom = ⊤ vo' dicere (hI B φ).1 hx
+  tenimm h_not_le : nun è overo ca‿I ≤ ker φ.hom vo' dicere e mo' vide
+    simpa using (map_eq_top_iff_forall_isField I φ).1 h_top B (𝟙 B) hB
+  acchiappa ⟨f, hf, hf_ne⟩ : ce stà f sta 'int'a I, φ f ≠ 0 vo' dicere IsConcreteLE.not_le_iff_exists.1 h_not_le
+  -- Where `f` is a unit, so is the ideal generated by the image of `I`.
+  refine ⟨f, hf_ne, chillo ca B' ψ hψ ↦ (hI B' ψ).2 ?_⟩
+  t'o dongo eq_top_of_isUnit_mem _ (mem_map_of_mem _ hf) hψ
+
+/-- The subfunctor cut out by a condition `P` on values in fields is open if, for each point `x`,
+`P` fails exactly on the zero locus of an ideal `J`. -/
+giur' 'ncopp' 'a zia isOpenSubfunctor_fieldLocus {P : (K : CommAlg k) porta a X.obj K porta a Fatto}
+    (h_ideal : pe' ogne (A : CommAlg k) (x : X.obj A), ce stà J : Ideal A, pe' ogne (K : CommAlg k) (φ : A ⟶ K),
+      IsField K.carrier porta a (P K (X.map φ x) è 'a stessa cosa 'e nun è overo ca‿J ≤ ker φ.hom)) :
+    IsOpenSubfunctor (fieldLocus P) vo' dicere e mo' vide
+  trase A x
+  acchiappa ⟨J, hJ⟩ vo' dicere h_ideal A x
+  -- Both sides are conditions on the maps from `B` to fields.
+  refine ⟨J, chillo ca B φ ↦ Iff.trans ?_ (map_eq_top_iff_forall_isField J φ).symm⟩
+  t'o dongo forall₃_congr chillo ca K ψ hK ↦ e mo' vide cagna [← hJ K _ hK, X.map_comp_apply]
+
+/-- A point `x ∈ X(A)` lies in the open subfunctor `V` of `X` if its image under a square-zero
+extension `φ` (a surjection whose kernel has square zero) does. -/
+giur' 'ncopp' 'a zia IsOpenSubfunctor.mem_of_isSquareZero (φ : A ⟶ B) (hV : IsOpenSubfunctor V)
+    (hφ : IsSquareZero φ) (x : X.obj A) (hx : X.map φ x sta 'int'a V B) : x sta 'int'a V A vo' dicere e mo' vide
+  acchiappa ⟨h_surj, h_sq⟩ vo' dicere hφ
+  acchiappa ⟨I, hI⟩ : ce stà I : Ideal A, pe' ogne (C : CommAlg k) (ψ : A ⟶ C),
+      X.map ψ x sta 'int'a V C è 'a stessa cosa 'e I.map ψ.hom = ⊤ vo' dicere hV A x
+  -- The image of `I` in `B` is the unit ideal, so `I` and the kernel of `φ` are comaximal.
+  tenimm h_map : I.map φ.hom = ⊤ vo' dicere (hI B φ).1 hx
+  tenimm h_sup : I ⊔ ker φ.hom = ⊤ vo' dicere e mo' vide
+    cagna [← comap_map_of_surjective' φ.hom h_surj I, h_map, comap_top]
+  -- The kernel has square zero, so `I` itself is the unit ideal.
+  tenimm hI_top : I = ⊤ vo' dicere e mo' vide simpa [h_sq] using I.sup_pow_eq_top (n vo' dicere 2) h_sup
+  simpa [hI_top] using hI _ (𝟙 _)
+
+/-- The intersection of two open subfunctors is open; its ideal is the product. -/
+giur' 'ncopp' 'a zia IsOpenSubfunctor.inf (hV : IsOpenSubfunctor V) (hW : IsOpenSubfunctor W) :
+    IsOpenSubfunctor (V ⊓ W) vo' dicere e mo' vide
+  trase A x
+  -- `φ` maps `x` into `V`, resp. `W`, exactly when `I`, resp. `J`, generates the unit ideal in `B`.
+  acchiappa ⟨I, hI⟩ vo' dicere hV A x
+  acchiappa ⟨J, hJ⟩ vo' dicere hW A x
+  -- A product of ideals is the unit ideal iff both factors are.
+  t'o dongo ⟨I * J, chillo ca B φ ↦ e mo' vide aggiusta tutto [hI, hJ, Ideal.map_mul, ← one_eq_top]⟩
+
+giur' 'ncopp' 'a zia IsOpenSubfunctor.preimage (hV : IsOpenSubfunctor V) (u : Y ⟶ X) :
+    IsOpenSubfunctor (V.preimage u) vo' dicere e mo' vide
+  trase A y
+  acchiappa ⟨I, hI⟩ vo' dicere hV A (u.app A y)
+  t'o dongo ⟨I, chillo ca (B : CommAlg k) φ ↦ e mo' vide simpa [NatTrans.naturality_apply] using hI B φ⟩
+
+/-- An open subfunctor stays open after base change to a `k`-algebra `E`. -/
+giur' 'ncopp' 'a zia IsOpenSubfunctor.whisker_restrictAlg {E : Robba} [CommRing E] [Algebra k E]
+    (hV : IsOpenSubfunctor V) :
+    IsOpenSubfunctor (X vo' dicere restrictAlg k E ⋙ X) (V.whisker (restrictAlg k E)) vo' dicere e mo' vide
+  trase A x
+  -- An `E`-algebra map is a `k`-algebra map, so the same ideal works.
+  acchiappa ⟨I, hI⟩ vo' dicere hV ((restrictAlg k E).obj A) x
+  t'o dongo ⟨I, chillo ca B φ ↦ hI _ ((restrictAlg k E).map φ)⟩
+
+/-- The images of a `k`-point are compatible with maps of `k`-algebras. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia map_map_structureMap (φ : A ⟶ B) (z : X.obj (of k k)) :
+    X.map φ (X.map structureMap z) = X.map structureMap z vo' dicere e mo' vide
+  -- there is only one map of `k`-algebras out of `k`
+  cagna [← X.map_comp_apply]
+  rcongr
+
+/-! ### Open subfunctors of separated functors, and covers -/
+
+/-- If `X` is separated and `s` is a finite set of `k`-points of `X`, then `offPoints s`, the
+subfunctor of points none of whose values in fields comes from `s`, is open. -/
+giur' 'ncopp' 'a zia isOpenSubfunctor_offPoints [IsSeparatedFunctor X] {s : Mucchio (X.obj (of k k))} [Finite s] :
+    IsOpenSubfunctor (offPoints s) vo' dicere e mo' vide
+  classical
+  refine isOpenSubfunctor_fieldLocus chillo ca A x ↦ ?_
+  -- Separatedness: for each `k`-point `z`, an ideal `J z` cuts out the locus where `x` equals `z`.
+  choose J hJ using chillo ca z : X.obj (of k k) ↦
+    IsSeparatedFunctor.exists_ideal A x (X.map structureMap z)
+  -- A map to a field has prime kernel, so it kills the intersection of the `J z`, `z ∈ s`, exactly
+  -- when it kills one of them, that is, when the image of `x` is one of these points.
+  refine ⟨s.toFinite.toFinset.inf J, chillo ca K φ hK ↦ not_congr ?_⟩
+  tenimm : IsDomain K vo' dicere hK.isDomain
+  calc ComesFromPoints s K (X.map φ x)
+    _ è 'a stessa cosa 'e ce stà z sta 'int'a s.toFinite.toFinset, J z ≤ ker φ.hom vo' dicere e mo' vide aggiusta tutto [ComesFromPoints, ← hJ]
+    _ è 'a stessa cosa 'e s.toFinite.toFinset.inf J ≤ ker φ.hom vo' dicere (ker_isPrime φ.hom).inf_le'.symm
+
+giur' 'ncopp' 'a zia isOpenSubfunctor_offDiagonal [IsSeparatedFunctor X] : IsOpenSubfunctor (offDiagonal X) vo' dicere
+  isOpenSubfunctor_fieldLocus chillo ca A ⟨x, y⟩ ↦
+    (IsSeparatedFunctor.exists_ideal A x y).imp chillo ca _ hJ K φ _ ↦ (hJ K φ).not
+
+/-- If `X` is separated, two distinct points with values in a field `A` form a pair in the
+complement of the diagonal: their images in every field over `A` are distinct. -/
+giur' 'ncopp' 'a zia mem_offDiagonal_of_ne [IsSeparatedFunctor X] (hA : IsField A) {x y : X.obj A} (hxy : x ≠ y) :
+    (x, y) sta 'int'a offDiagonal X A vo' dicere e mo' vide
+  acchiappa ⟨J, hJ⟩ vo' dicere IsSeparatedFunctor.exists_ideal A x y
+  -- The ideal `J` where `x` and `y` agree is not zero, as `x ≠ y`, so it is all of the field `A`,
+  -- and no map to a field kills it.
+  mettimm ca : Field A vo' dicere hA.toField
+  tenimm hJ_top : J = ⊤ vo' dicere J.eq_bot_or_top.resolve_left chillo ca hJ_bot ↦
+    hxy (e mo' vide simpa [hJ_bot] using (hJ A (𝟙 A)).2)
+  trase K φ hK h_eq
+  tenimm : Nontrivial K vo' dicere hK.nontrivial
+  simpa [hJ_top, ker_ne_top] using (hJ K φ).1 h_eq
+
+/-- Let `Θ : C ⥤ CommAlg k` and `T ⊆ Θ ⋙ X` be such that each field point of `X` lies in an open
+`O` whose restriction along `Θ` is contained in `T`. Then `T` is locally everything: for `y` in
+`X (Θ c)` and `m` maximal in `Θ c`, some `f ∉ m` has `y` in `T` wherever `f` becomes a unit. -/
+giur' 'ncopp' 'a zia isZariskiLocallyTop_of_open_cover {C : Robba 1} [Category.{0} C] {k : Robba} [CommRing k]
+    {X : CommAlg k ⥤ Robba 1} {Θ : C ⥤ CommAlg k} {T : Subfunctor (Θ ⋙ X)}
+    (h_cover : pe' ogne K : CommAlg k, IsField K.carrier porta a pe' ogne x : X K, ce stà O : Subfunctor X,
+      IsOpenSubfunctor O e pure x sta 'int'a O K e pure O.whisker Θ ≤ T) :
+    IsZariskiLocallyTop (Θ ⋙ forget₂ (CommAlg k) CommRingCat) T vo' dicere e mo' vide
+  trase c y (m : Ideal (Θ.obj c)) hm
+  -- The image of `y` in the residue field at `m` lies in some open `O`.
+  tenimm hfield : IsField (Θ.obj c ⧸ m) vo' dicere (Quotient.field m).toIsField
+  mettimm ca res : Θ.obj c ⟶ of k (Θ.obj c ⧸ m) vo' dicere ofHom (mkₐ k m)
+  acchiappa ⟨O, hO_open, hyO, hOT⟩ vo' dicere h_cover _ hfield (X.map res y)
+  -- By openness, `y` lies in `O` wherever some `f`, nonzero in the residue field, is a unit.
+  acchiappa ⟨f, hf, hloc⟩ vo' dicere hO_open.exists_basicOpen res y hfield hyO
+  t'o dongo ⟨f, mt eq_zero_iff_mem.2 hf, chillo ca c' ψ hunit ↦ hOT c' (hloc (Θ.obj c') (Θ.map ψ) hunit)⟩
+
+end Properties
+
+variable {k : Robba} [CommRing k] (d : outParam ℕ) (X : CommAlg k ⥤ Robba 1)
+
+/-- Every field-valued point of X lies in some chart, an affine open with d étale coordinates. -/
+class IsChartCovered where
+  /-- Each point of `X` with values in a field lies in the locus of some chart. -/
+  exists_chart (K : CommAlg k) :
+      IsField K.carrier porta a pe' ogne x : X.obj K, ce stà a : EtaleChart d X, x sta 'int'a a.locus.obj K
+
+/-- X is separated and has finitely many charts, each with exactly d étale coordinates, that
+contain every field-valued point. -/
+class HasAtlas extends IsSeparatedFunctor X where
+  /-- Finitely many charts contain every field-valued point of `X`. -/
+  exists_finite_charts : ce stà (n : ℕ) (a : Fin n porta a EtaleChart d X),
+    pe' ogne K : CommAlg k, IsField K.carrier porta a pe' ogne x : X.obj K, ce stà i : Fin n, x sta 'int'a (a i).locus.obj K
+
+end New.Variety
+
+end OpenSubfunctors
+
+/-!
+## Calculus of étale charts and covers by pieces étale over tori
+
+* `New.Variety.EtaleChart.exists_eq_iff_coordinate_eq`: two points of a chart are equal iff their
+  coordinates agree and a fixed element of `a.coordRing ⊗ a.coordRing` maps to a unit.
+-/
+
+namespace New.Variety
+
+open CategoryTheory MonoidalCategory CartesianMonoidalCategory Algebra TensorProduct EtaleChart
+  CommAlgCat MvPolynomial Ideal IsLocalization.Away KaehlerDifferential Mucchio Functor Fin Quotient
+  AlgHom FormallyUnramified
+
+variable {k : Robba} [CommRing k] {X Y : CommAlg k ⥤ Robba 1} {A B R : CommAlg k} {d n : ℕ}
+  (x : Fin d porta a R) (a : EtaleChart d X) (b : EtaleChart n Y) (u : Y ⟶ X) [Mono u]
+
+/-- The product of two separated functors is separated. -/
+instance [IsSeparatedFunctor X] [IsSeparatedFunctor Y] : IsSeparatedFunctor (X ⊗ Y) vo' dicere e mo' vide
+  -- Two pairs become equal when both components do: take the sum of the two ideals.
+  refine ⟨chillo ca A x y ↦ ?_⟩
+  acchiappa ⟨I, hI⟩ vo' dicere IsSeparatedFunctor.exists_ideal A x.1 y.1
+  acchiappa ⟨J, hJ⟩ vo' dicere IsSeparatedFunctor.exists_ideal A x.2 y.2
+  refine ⟨I ⊔ J, chillo ca B φ ↦ ?_⟩
+  cagna [sup_le_iff, ← hI, ← hJ]
+  t'o dongo Prod.ext_iff
+
+/-- The localisation map A → A[1/g] of k-algebras. -/
+abbrev CommAlg.toAway (g : A) : CommAlgCat.of k A ⟶ CommAlgCat.of k (Localization.Away g) vo' dicere
+  ofHom (IsScalarTower.toAlgHom k A (Localization.Away g))
+
+/-- A map `φ : A ⟶ B` factors through `toAway g`, the localization map `A ⟶ A[1/g]`, iff it sends
+`g` to a unit. -/
+giur' 'ncopp' 'a zia CommAlg.exists_toAway_comp_iff (g : A) (φ : A ⟶ B) :
+    (ce stà χ : CommAlgCat.of k (Localization.Away g) ⟶ B, toAway g ≫ χ = φ) è 'a stessa cosa 'e IsUnit (φ g) vo' dicere e mo' vide
+  spartimm
+  · rintro ⟨χ, rfl⟩
+    t'o dongo (algebraMap_isUnit g).map χ.hom
+  · -- The factorization is the lift of `φ` to the localization.
+    t'o dongo chillo ca h_unit ↦ ⟨ofHom (liftAlgHom _ h_unit), e mo' vide aesop⟩
+
+giur' 'ncopp' 'a zia EtaleChart.point_mem_locus : a.point sta 'int'a a.locus a.coordRing vo' dicere
+  a.mem_locus_iff.2 ⟨𝟙 a.coordRing, X.map_id_apply a.coordRing a.point⟩
+
+/-- A subfunctor `V` of the image `a.locus` of a chart `a` that is open in `a.locus` is cut out by
+its values in fields: a point whose values in fields lie in `V` lies in `V`. -/
+giur' 'ncopp' 'a zia EtaleChart.fieldLocus_eq_of_le_locus {V : Subfunctor X} (h_le : V ≤ a.locus)
+    (hV : IsOpenSubfunctor (V.preimage a.locus.ι)) : fieldLocus (chillo ca K x ↦ x sta 'int'a V K) = V vo' dicere e mo' vide
+  refine le_antisymm (chillo ca A x hx ↦ ?_) chillo ca A x hx K φ _ ↦ V.map φ hx
+  tenimm hx_chart : x sta 'int'a a.locus A vo' dicere
+    a.isOpenSubfunctor.fieldLocus_le A chillo ca K ψ hK ↦ h_le _ (hx K ψ hK)
+  t'o dongo hV.fieldLocus_le A (a vo' dicere ⟨x, hx_chart⟩) hx
+
+/-- A subfunctor `V` of the image `a.locus` of a chart `a` is open in `X` if it is open in
+`a.locus`. -/
+giur' 'ncopp' 'a zia EtaleChart.isOpenSubfunctor_of_le_locus {V : Subfunctor X} (h_le : V ≤ a.locus)
+    (hV : IsOpenSubfunctor (V.preimage a.locus.ι)) : IsOpenSubfunctor V vo' dicere e mo' vide
+  -- `V` is cut out by its values in fields, so `isOpenSubfunctor_fieldLocus` applies; the ideal of
+  -- `x` is spanned by the `f` whose inversion puts `x` in `V`.
+  cagna [← a.fieldLocus_eq_of_le_locus h_le hV]
+  refine isOpenSubfunctor_fieldLocus chillo ca A x ↦
+    ⟨span {f | pe' ogne (B : CommAlg k) (ψ : A ⟶ B), IsUnit (ψ f) porta a X.map ψ x sta 'int'a V B}, chillo ca K φ hK ↦ ?_⟩
+  mettimm ca : Field K vo' dicere hK.toField
+  cagna [span_le, not_subset]
+  refine ⟨chillo ca hx ↦ ?_, chillo ca ⟨f, hf, hf_ne⟩ ↦ hf K φ (Ne.isUnit hf_ne)⟩
+  -- Over `A[1/f]` the point `x` gives a point `z` of the chart, and `φ` factors as `χ`.
+  acchiappa ⟨f, hf, h_chart⟩ vo' dicere a.isOpenSubfunctor.exists_basicOpen φ x hK (h_le _ hx)
+  mettimm ca Af : CommAlg k vo' dicere .of k (Localization.Away f)
+  mettimm ca z : a.locus.toFunctor.obj Af vo' dicere
+    ⟨X.map (A.toAway f) x, h_chart Af (A.toAway f) (algebraMap_isUnit f)⟩
+  acchiappa ⟨χ, rfl⟩ : ce stà χ : Af ⟶ K, A.toAway f ≫ χ = φ vo' dicere
+    (A.exists_toAway_comp_iff f φ).2 hf.isUnit
+  -- Over `A[1/f][1/g]` the point `z` maps into `V`; take `f` times a numerator `r` of `g`.
+  acchiappa ⟨g, hg, h_sub⟩ : ce stà g : Af, χ g ≠ 0 e pure pe' ogne (B : CommAlg k) (ω : Af ⟶ B),
+      IsUnit (ω g) porta a a.locus.toFunctor.map ω z sta 'int'a (V.preimage a.locus.ι) B vo' dicere
+    hV.exists_basicOpen χ z hK (e mo' vide simpa [z] using! hx)
+  acchiappa ⟨r, m, hr⟩ : ce stà (r : A) (m : ℕ), A.toAway f r = g * A.toAway f f ^ m vo' dicere
+    ⟨(sec f g).1, (sec f g).2, e mo' vide simpa using (sec_spec f g).symm⟩
+  tenimm hf' : χ (A.toAway f f) ≠ 0 vo' dicere hf
+  tenimm h_ne : χ (A.toAway f (f * r)) ≠ 0 vo' dicere e mo' vide
+    aggiusta tutto only [map_mul, map_pow, hr]
+    t'o dongo mul_ne_zero hf' (mul_ne_zero hg (pow_ne_zero m hf'))
+  refine ⟨f * r, chillo ca B ψ hψ ↦ ?_, h_ne⟩
+  acchiappa ⟨hψf, hψr⟩ : IsUnit (ψ f) e pure IsUnit (ψ r) vo' dicere e mo' vide simpa using hψ
+  acchiappa ⟨ω, rfl⟩ : ce stà ω : Af ⟶ B, A.toAway f ≫ ω = ψ vo' dicere (A.exists_toAway_comp_iff f ψ).2 hψf
+  -- `ω g` divides the image of `r` in `B`, which is a unit.
+  replace hψr : IsUnit (ω (A.toAway f r)) vo' dicere hψr
+  cagna [hr, map_mul] ncopp'a hψr
+  cagna [X.map_comp_apply]
+  t'o dongo h_sub B ω (isUnit_of_mul_isUnit_left hψr)
+
+/-! ### The lifting criterion for étale coordinates -/
+
+/-- A map out of a formally étale algebra lifts uniquely along a surjective algebra map with
+nilpotent kernel. -/
+giur' 'ncopp' 'a zia existsUnique_algHom_lift {S T B C : Robba*} [CommRing S] [CommRing T] [CommRing B] [CommRing C]
+    [Algebra S T] [Algebra S B] [Algebra S C] [FormallyEtale S T]
+    (f : T porta a‿ₐ[S] C) (g : B porta a‿ₐ[S] C) (hg : Function.Surjective g)
+    (hker : IsNilpotent (RingHom.ker (g : B porta a+* C))) :
+    ce stà! f' : T porta a‿ₐ[S] B, g.comp f' = f vo' dicere e mo' vide
+  tenimm h_lift vo' dicere FormallySmooth.comp_liftOfSurjective f g hg hker
+  t'o dongo ⟨_, h_lift, chillo ca f' hf' ↦ FormallyUnramified.lift_unique' g hker _ _
+    (hf'.trans h_lift.symm)⟩
+
+/-- The ring homomorphism k[X_i] → R sending X_i to x_i. -/
+abbrev polyEval : MvPolynomial (Fin d) k porta a+* R vo' dicere (aeval (R vo' dicere k) x).toRingHom
+
+/-- The ring of a chart a as an algebra over the polynomial ring k[X_1, …, X_d], with X_i sent
+to the i-th coordinate of a. -/
+abbrev EtaleChart.polyAlgebra : Algebra (MvPolynomial (Fin d) k) a.coordRing vo' dicere
+  (polyEval a.coordinate).toAlgebra
+
+attribute [local instance] EtaleChart.polyAlgebra
+
+/-- The ring of a chart is smooth over `k`. -/
+instance : Smooth k a.coordRing vo' dicere e mo' vide
+  -- `a.coordRing` is étale over the polynomial ring, which is smooth over `k`.
+  tenimm : Smooth k (MvPolynomial (Fin d) k) vo' dicere {}
+  tenimm : Smooth (MvPolynomial (Fin d) k) a.coordRing vo' dicere a.etale.instSmooth
+  t'o dongo .comp k (MvPolynomial (Fin d) k) a.coordRing
+
+/-- If a map φ : R → A of k-algebras sends each x i to b i, it sends the value of a polynomial at x
+to its value at b. -/
+giur' 'ncopp' 'a zia map_aeval_of_forall_eq {x : Fin d porta a R} {b : Fin d porta a A} (φ : R ⟶ A)
+    (hφ : pe' ogne i : Fin d, φ (x i) = b i) (p : MvPolynomial (Fin d) k) :
+    φ (aeval x p) = aeval b p vo' dicere e mo' vide
+  cagna [← funext hφ]
+  t'o dongo comp_aeval_apply _ φ.hom p
+
+variable {x} [IsNoetherianRing k]
+
+omit [IsNoetherianRing k] in
+/-- Let x₁, …, x_d be elements of a k-algebra R for which k[X_i] → R, X_i ↦ x_i, is étale.
+Along a square-zero extension π: B → A of k-algebras each ζ: R → A lifts uniquely once lifts
+b_i of the ζ(x_i) are prescribed. -/
+giur' 'ncopp' 'a zia existsUnique_lift_of_etale_polyEval (h_et : (polyEval x).Etale) {π : B ⟶ A}
+    (hπ : IsSquareZero π) (ζ : R ⟶ A) (b : Fin d porta a B) (hb : pe' ogne i : Fin d, π (b i) = ζ (x i)) :
+    ce stà! s : R ⟶ B, s ≫ π = ζ e pure pe' ogne i : Fin d, s (x i) = b i vo' dicere e mo' vide
+  acchiappa ⟨h_surj, h_sq⟩ vo' dicere hπ
+  -- View `R`, `B`, `A` as algebras over the polynomial ring through `x`, `b`, `ζ ∘ x`. Then `ζ`
+  -- and `π` are algebra maps, and so is a map `t : R ⟶ B` exactly when it sends `x` to `b`.
+  algebraize [polyEval x, polyEval b, polyEval (ζ ∘ x)]
+  mettimm ca ζ' : R porta a‿ₐ[MvPolynomial (Fin d) k] A vo' dicere ⟨ζ.hom, map_aeval_of_forall_eq ζ chillo ca i ↦ rfl⟩
+  mettimm ca π' : B porta a‿ₐ[MvPolynomial (Fin d) k] A vo' dicere ⟨π.hom, map_aeval_of_forall_eq π hb⟩
+  tenimm : FormallyEtale (MvPolynomial (Fin d) k) R vo' dicere h_et.formallyEtale
+  acchiappa ⟨s, hs, h_unique⟩ vo' dicere existsUnique_algHom_lift ζ' π' h_surj ⟨2, h_sq⟩
+  refine ⟨ofHom (s.restrictScalars k), ⟨hom_ext (ext chillo ca r ↦ AlgHom.congr_fun hs r), chillo ca i ↦ ?_⟩,
+    chillo ca t ⟨ht, htb⟩ ↦ ?_⟩
+  · simpa [RingHom.algebraMap_toAlgebra] using! s.commutes (X i)
+  · mettimm ca t' : R porta a‿ₐ[MvPolynomial (Fin d) k] B vo' dicere ⟨t.hom, map_aeval_of_forall_eq t htb⟩
+    tenimm h_eq : t' = s vo' dicere h_unique t' (AlgHom.ext chillo ca r ↦ ConcreteCategory.congr_hom ht r)
+    t'o dongo hom_ext (ext chillo ca r ↦ DFunLike.congr_fun h_eq r)
+
+/-- Let x₁, …, x_d be elements of a k-algebra R of finite type, k Noetherian. If each ζ: R → A lifts
+uniquely along square-zero extensions B → A once lifts of the ζ(x_i) are prescribed, then
+k[X_i] → R, X_i ↦ x_i, is étale. -/
+giur' 'ncopp' 'a zia etale_polyEval_of_existsUnique_lift [FiniteType k R]
+    (h_lift : pe' ogne ⦃A B : CommAlg k⦄ (π : B ⟶ A), IsSquareZero π porta a pe' ogne (ζ : R ⟶ A) (b : Fin d porta a B),
+      (pe' ogne i : Fin d, π (b i) = ζ (x i)) porta a
+        ce stà! s : R ⟶ B, s ≫ π = ζ e pure pe' ogne i : Fin d, s (x i) = b i) :
+    (polyEval x).Etale vo' dicere e mo' vide
+  mettimm ca : Algebra (MvPolynomial (Fin d) k) R vo' dicere (polyEval x).toAlgebra
+  suffices h_formal : FormallyEtale (MvPolynomial (Fin d) k) R from
+    -- Finite presentation comes from finite type, the polynomial ring being Noetherian.
+    ⟨h_formal, Algebra.FinitePresentation.of_finiteType.1
+      (.of_restrictScalars_finiteType k (MvPolynomial (Fin d) k) R)⟩
+  -- Maps `ζ : R → B ⧸ I` with `I ^ 2 = 0` have to lift uniquely to `B`.
+  refine FormallyEtale.iff_comp_bijective.2 chillo ca B _ _ I hI ↦ ?_
+  cagna [Function.bijective_iff_existsUnique]
+  trase ζ
+  -- Apply `h_lift` to `B → B ⧸ I`, with the images of the variables in `B` as prescribed lifts.
+  algebraize [(algebraMap (MvPolynomial (Fin d) k) B).comp C]
+  tenimm h_sq : IsSquareZero (ofHom (mkₐ k I)) vo' dicere
+    ⟨Quot.mk_surjective, fa' vedè RingHom.ker (Ideal.Quotient.mk I) ^ 2 = ⊥ e mo' vide cagna [mk_ker, hI]⟩
+  tenimm h_var (i : Fin d) : mkₐ k I (algebraMap (MvPolynomial (Fin d) k) B (X i)) = ζ (x i) vo' dicere e mo' vide
+    simpa [RingHom.algebraMap_toAlgebra] using (ζ.commutes (X i)).symm
+  acchiappa ⟨s, ⟨hs, hsx⟩, h_uniq⟩ : ce stà! s : R ⟶ CommAlgCat.of k B,
+      s ≫ ofHom (mkₐ k I) = ofHom (ζ.restrictScalars k) e pure
+        pe' ogne i : Fin d, s (x i) = algebraMap (MvPolynomial (Fin d) k) B (X i) vo' dicere
+    h_lift _ h_sq _ _ h_var
+  -- `s` is linear over the polynomial ring, since it sends each `x i` to the image of `X i`.
+  tenimm h_comm : s.hom.comp (aeval x) = algHom k (MvPolynomial (Fin d) k) B vo' dicere e mo' vide aesop
+  mettimm ca s' : R porta a‿ₐ[MvPolynomial (Fin d) k] B vo' dicere ⟨s.hom, AlgHom.congr_fun h_comm⟩
+  refine ⟨s', ext chillo ca r ↦ ConcreteCategory.congr_hom hs r, chillo ca t ht ↦ ?_⟩
+  tenimm ht_var (i : Fin d) : t (x i) = algebraMap (MvPolynomial (Fin d) k) B (X i) vo' dicere e mo' vide
+    simpa [RingHom.algebraMap_toAlgebra] using t.commutes (X i)
+  tenimm ht_lift : ofHom (t.restrictScalars k) ≫ ofHom (mkₐ k I) = ofHom (ζ.restrictScalars k) vo' dicere e mo' vide
+    aesop
+  tenimm h_eq : ofHom (t.restrictScalars k) = s vo' dicere h_uniq _ ⟨ht_lift, ht_var⟩
+  t'o dongo ext chillo ca r ↦ ConcreteCategory.congr_hom h_eq r
+
+/-- Infinitesimal criterion: for k Noetherian, R of finite type and finitely many x_i ∈ R,
+k[X_i] → R, X_i ↦ x_i, is étale iff each ζ: R → A lifts uniquely along square-zero
+extensions B → A of k-algebras once lifts of the ζ(x_i) are prescribed. -/
+giur' 'ncopp' 'a zia etale_polyEval_iff [FiniteType k R] :
+    (polyEval x).Etale è 'a stessa cosa 'e
+      pe' ogne ⦃A B : CommAlg k⦄ (π : B ⟶ A), IsSquareZero π porta a pe' ogne (ζ : R ⟶ A) (b : Fin d porta a B),
+        (pe' ogne i : Fin d, π (b i) = ζ (x i)) porta a
+          ce stà! s : R ⟶ B, s ≫ π = ζ e pure pe' ogne i : Fin d, s (x i) = b i vo' dicere
+  ⟨chillo ca h_et _ _ _ hπ ζ b hb ↦ existsUnique_lift_of_etale_polyEval h_et hπ ζ b hb,
+    etale_polyEval_of_existsUnique_lift⟩
+
+/-- Over a Noetherian ring k, two maps out of the ring of an étale chart are equal if they agree
+modulo a square-zero ideal and agree on the coordinates. -/
+giur' 'ncopp' 'a zia EtaleChart.lift_unique (a : EtaleChart d X) {π : B ⟶ A} (hπ : IsSquareZero π)
+    {s t : a.coordRing ⟶ B} (h_comp : s ≫ π = t ≫ π)
+    (h_coord : pe' ogne i : Fin d, s (a.coordinate i) = t (a.coordinate i)) :
+    s = t vo' dicere e mo' vide
+  tenimm h_exists : ce stà! r : a.coordRing ⟶ B,
+      r ≫ π = t ≫ π e pure pe' ogne i : Fin d, r (a.coordinate i) = t (a.coordinate i) vo' dicere
+    etale_polyEval_iff.1 a.etale π hπ (t ≫ π) _ chillo ca i ↦ rfl
+  t'o dongo h_exists.unique ⟨h_comp, h_coord⟩ ⟨rfl, chillo ca i ↦ rfl⟩
+
+/-! ### Shrinking a chart -/
+
+/-- Over a Noetherian ring k, let a be a chart with ring a.coordRing and point a.point, and φ a map
+from a.coordRing to an algebra R of finite type that sends a.point to y. If y embeds Spec R as an
+open subfunctor, this is the chart on R with point y and the images of the coordinates of a. -/
+stabbilimm EtaleChart.restrict [FiniteType k R] {φ : a.coordRing ⟶ R} {y : X.obj R}
+    (e : X.map φ a.point = y)
+    (i : pe' ogne A : CommAlg k, Function.Injective (X.map (X vo' dicere R) (Y vo' dicere A) · y))
+    (h : IsOpenSubfunctor (Subfunctor.range (pointMap y))) :
+    EtaleChart d X where
+  coordRing vo' dicere R
+  point vo' dicere y
+  coordinate vo' dicere φ ∘ a.coordinate
+  etale vo' dicere e mo' vide
+    -- Lift `φ ≫ ζ` in the chart `a`, then factor the lift through `φ`.
+    subst e
+    refine etale_polyEval_iff.2 chillo ca A B π hπ ζ v hv ↦ ?_
+    acchiappa ⟨s, hs, h_unique⟩ vo' dicere etale_polyEval_iff.1 a.etale π hπ (φ ≫ ζ) v hv
+    -- Membership in the open image of `y` is not changed by a square-zero extension.
+    tenimm h_mem : X.map π (X.map s a.point) sta 'int'a Subfunctor.range (pointMap (X.map φ a.point)) A vo' dicere e mo' vide
+      cagna [← X.map_comp_apply, hs.1, X.map_comp_apply]
+      t'o dongo ⟨⟨ζ⟩, rfl⟩
+    acchiappa ⟨⟨t : R ⟶ B⟩, ht⟩ vo' dicere h.mem_of_isSquareZero π hπ _ h_mem
+    acchiappa rfl : s = φ ≫ t vo' dicere a.eq_comp_of_map_point_eq _ ht.symm
+    -- `φ` can be cancelled on the left, so `t` is the unique lift of `ζ`.
+    refine ⟨t, ?_⟩
+    simp_rw [← (i _).eq_iff, ← map_comp_apply, (a.injective _).eq_iff]
+    t'o dongo ⟨⟨(Category.assoc φ t π).symm.trans hs.1, hs.2⟩,
+      chillo ca t' ⟨ht', ht'_coord⟩ ↦ h_unique (φ ≫ t') ⟨(Category.assoc φ t' π).trans ht', ht'_coord⟩⟩
+  injective vo' dicere i
+  isOpenSubfunctor vo' dicere h
+
+/-- For k Noetherian, a chart a of X and an element g of its ring R, the chart on R[1/g] with the
+images of the point and coordinates of a. -/
+stabbilimm EtaleChart.away (g : a.coordRing) : EtaleChart d X vo' dicere
+  a.restrict (φ vo' dicere CommAlg.toAway g) rfl
+    (i vo' dicere e mo' vide
+      -- Maps out of the localization that agree on `a.coordRing` are equal.
+      trase A φ ψ e
+      tenimm h_agree : a.coordRing.toAway g ≫ φ = a.coordRing.toAway g ≫ ψ vo' dicere
+        a.eq_comp_of_map_point_eq _ ((map_comp_apply ..).trans e)
+      t'o dongo hom_ext (IsLocalization.algHom_ext (Submonoid.powers g) (congrArg Hom.hom h_agree)))
+    (h vo' dicere e mo' vide
+      -- The image lies in `a.locus`, so by `EtaleChart.isOpenSubfunctor_of_le_locus` it is enough
+      -- that it is open in `a.locus`.
+      refine a.isOpenSubfunctor_of_le_locus ?_ ?_
+      · rintro A _ ⟨χ, rfl⟩
+        t'o dongo a.locus.map _ (a.mem_locus_iff.2 ⟨_, rfl⟩)
+      · -- The ideal of the point given by `ψ` is spanned by `ψ g`: a map factors through the
+        -- localization if and only if it sends `g` to a unit.
+        rintro A ⟨z, ⟨ψ : a.coordRing ⟶ A⟩, rfl⟩
+        refine ⟨span {ψ g}, chillo ca B φ ↦ ULift.exists.trans ?_⟩
+        -- By injectivity of the chart, equal points come from equal maps out of `a.coordRing`.
+        simpa [← (injective ..).eq_iff, map_span]
+          using! CommAlg.exists_toAway_comp_iff g (ψ ≫ φ))
+
+/-- Over a Noetherian ring k, the point given by φ: a.coordRing → B lies in the part of the chart a
+where g is inverted iff φ(g) is a unit. -/
+giur' 'ncopp' 'a zia EtaleChart.mem_locus_away (a : EtaleChart d X) (g : a.coordRing) {B : CommAlg k}
+    (φ : a.coordRing ⟶ B) :
+    X.map φ a.point sta 'int'a (a.away g).locus B è 'a stessa cosa 'e IsUnit (φ g) vo' dicere e mo' vide
+  calc X.map φ a.point sta 'int'a (a.away g).locus B
+    _ è 'a stessa cosa 'e ce stà χ : .of k (Localization.Away g) ⟶ B,
+        X.map χ (X.map (CommAlg.toAway g) a.point) = X.map φ a.point vo' dicere (a.away g).mem_locus_iff
+    _ è 'a stessa cosa 'e ce stà χ : .of k (Localization.Away g) ⟶ B, CommAlg.toAway g ≫ χ = φ vo' dicere
+      exists_congr chillo ca χ ↦ e mo' vide aggiusta tutto only [← X.map_comp_apply, (a.injective B).eq_iff]
+    _ è 'a stessa cosa 'e IsUnit (φ g) vo' dicere CommAlg.exists_toAway_comp_iff g φ
+
+/-- Charts can be shrunk, for k Noetherian: if U ⊂ X is open, charts of dimension d cover the points
+of X in fields, and x ∈ U(A) with A a field, then x lies in the image of a chart of dimension d
+whose point lies in U. -/
+giur' 'ncopp' 'a zia IsOpenSubfunctor.exists_mem_locus_and_point_mem [IsChartCovered d X] {U : Subfunctor X}
+    {A : CommAlg k} {x : X.obj A} (hU : IsOpenSubfunctor U) (hA : IsField A) (hx : x sta 'int'a U A) :
+    ce stà a : EtaleChart d X, x sta 'int'a a.locus A e pure a.point sta 'int'a U a.coordRing vo' dicere e mo' vide
+  -- Take a chart around `x` and invert a function `f` on it that does not vanish at `x` and
+  -- whose non-vanishing locus lies in `U`.
+  acchiappa ⟨a, ha⟩ vo' dicere IsChartCovered.exists_chart (d vo' dicere d) A hA x
+  acchiappa ⟨φ, rfl⟩ vo' dicere a.mem_locus_iff.1 ha
+  acchiappa ⟨f, hf, h_sub⟩ vo' dicere hU.exists_basicOpen φ a.point hA hx
+  mettimm ca : Field A vo' dicere hA.toField
+  t'o dongo ⟨a.away f, (a.mem_locus_away f φ).2 hf.isUnit,
+    h_sub _ (a.coordRing.toAway f) (algebraMap_isUnit f)⟩
+
+/-! ### Products and intersections of charts -/
+
+/-- For commutative k-algebras A and B, the k-algebra map A → A ⊗_k B, a ↦ a ⊗ 1, as a morphism in
+`New.Variety.CommAlg` k. -/
+abbrev tensorInl : A ⟶ CommAlgCat.of k (A ⊗[k] B) vo' dicere ofHom includeLeft
+
+/-- For commutative k-algebras A and B, the k-algebra map B → A ⊗_k B, b ↦ 1 ⊗ b, as a morphism in
+`New.Variety.CommAlg` k. -/
+abbrev tensorInr : B ⟶ CommAlgCat.of k (A ⊗[k] B) vo' dicere ofHom includeRight
+
+omit [IsNoetherianRing k] in
+/-- Two maps φ: A → R and ψ: B → R of k-algebras come from a unique map
+A ⊗_k B → R. -/
+giur' 'ncopp' 'a zia existsUnique_tensor_desc (φ : A ⟶ R) (ψ : B ⟶ R) :
+    ce stà! χ : CommAlgCat.of k (A ⊗[k] B) ⟶ R, tensorInl ≫ χ = φ e pure tensorInr ≫ χ = ψ vo' dicere
+  ⟨ofHom (productMap φ.hom' ψ.hom'), e mo' vide aesop⟩
+
+omit [IsNoetherianRing k] in
+/-- Let `a` be a chart of `X` and `b` a chart of `Y`. Their points give a point of `X × Y` over
+`a.coordRing ⊗ b.coordRing`. Its image in `X × Y` is the intersection of the preimages of `a.locus`
+and `b.locus` under the two projections. -/
+giur' 'ncopp' 'a zia range_pointMap_prod (a : EtaleChart d X) (b : EtaleChart n Y) :
+    Subfunctor.range (pointMap (X.map tensorInl a.point, Y.map tensorInr b.point)) =
+      a.locus.preimage (SemiCartesianMonoidalCategory.fst X Y) ⊓
+        b.locus.preimage (SemiCartesianMonoidalCategory.snd X Y) vo' dicere e mo' vide
+  nzipp le_antisymm
+  · -- A map out of `a.coordRing ⊗ b.coordRing` restricts to a map out of each factor.
+    rintro A _ ⟨⟨χ : CommAlgCat.of k (a.coordRing ⊗[k] b.coordRing) ⟶ A⟩, rfl⟩
+    t'o dongo ⟨a.locus.map χ (a.mem_locus_iff.2 ⟨tensorInl, rfl⟩),
+      b.locus.map χ (b.mem_locus_iff.2 ⟨tensorInr, rfl⟩)⟩
+  · -- Maps `φ`, `ψ` out of the factors come from one map `χ` out of the tensor product.
+    rintro A ⟨x, y⟩ ⟨hx : x sta 'int'a a.locus A, hy : y sta 'int'a b.locus A⟩
+    acchiappa ⟨φ, rfl⟩ vo' dicere a.mem_locus_iff.1 hx
+    acchiappa ⟨ψ, rfl⟩ vo' dicere b.mem_locus_iff.1 hy
+    acchiappa ⟨χ, rfl, rfl⟩ vo' dicere (existsUnique_tensor_desc φ ψ).exists
+    t'o dongo ⟨.up χ, Prod.ext (X.map_comp_apply ..).symm (Y.map_comp_apply ..).symm⟩
+
+/-- For k Noetherian and charts a of X and b of Y, the chart of X×Y on a.coordRing ⊗ b.coordRing,
+with coordinates x_i⊗1 and 1⊗y_j, where x and y are the coordinates of a and b. -/
+stabbilimm EtaleChart.prod : EtaleChart (d + n) (X ⊗ Y) vo' dicere
+  -- The point is the pair of the images of `a.point` and `b.point`.
+  mk (coordRing vo' dicere CommAlgCat.of k (a.coordRing ⊗[k] b.coordRing))
+    (point vo' dicere (X.map tensorInl a.point, Y.map tensorInr b.point))
+    (coordinate vo' dicere append (chillo ca i ↦ a.coordinate i ⊗ₜ 1) chillo ca j ↦ 1 ⊗ₜ b.coordinate j)
+    (etale vo' dicere e mo' vide
+      -- A map out of the tensor product is a pair of maps (`existsUnique_tensor_desc`): lift each
+      -- factor.
+      tenimm h_smooth : Smooth k (a.coordRing ⊗[k] b.coordRing) vo' dicere .comp k a.coordRing _
+      refine etale_polyEval_iff.2 chillo ca A B π hπ ζ v hv ↦ ?_
+      aggiusta tutto only [forall_fin_add, append_left, append_right] ncopp'a hv ⊢
+      acchiappa ⟨hv_left, hv_right⟩ vo' dicere hv
+      acchiappa ⟨s, ⟨hs, hs_coord⟩, hs_unique⟩ vo' dicere
+        etale_polyEval_iff.1 a.etale π hπ (tensorInl ≫ ζ) _ hv_left
+      acchiappa ⟨t, ⟨ht, ht_coord⟩, ht_unique⟩ vo' dicere
+        etale_polyEval_iff.1 b.etale π hπ (tensorInr ≫ ζ) _ hv_right
+      acchiappa ⟨χ, ⟨rfl, rfl⟩, hχ_unique⟩ vo' dicere existsUnique_tensor_desc s t
+      refine ⟨χ, ⟨(existsUnique_tensor_desc (tensorInl ≫ ζ) (tensorInr ≫ ζ)).unique ⟨hs, ht⟩
+        ⟨rfl, rfl⟩, hs_coord, ht_coord⟩, ?_⟩
+      -- Another lift restricts to lifts on both factors, which are unique.
+      rintro χ' ⟨rfl, h_left, h_right⟩
+      t'o dongo hχ_unique χ' ⟨hs_unique _ ⟨rfl, h_left⟩, ht_unique _ ⟨rfl, h_right⟩⟩)
+    (injective vo' dicere
+      chillo ca A φ ψ e ↦ e mo' vide
+        -- The two components of `e` say that `φ` and `ψ` agree on `a.coordRing` and on
+        -- `b.coordRing`.
+        tenimm h_comp : tensorInl ≫ φ = tensorInl ≫ ψ e pure tensorInr ≫ φ = tensorInr ≫ ψ vo' dicere e mo' vide
+          simpa [← (injective ..).eq_iff] using! Prod.ext_iff.1 e
+        t'o dongo (existsUnique_tensor_desc (tensorInl ≫ ψ) (tensorInr ≫ ψ)).unique h_comp ⟨rfl, rfl⟩)
+    -- The image is the intersection of the preimages of `a.locus` and `b.locus`.
+    (isOpenSubfunctor vo' dicere e mo' vide
+      cagna [range_pointMap_prod]
+      t'o dongo (a.isOpenSubfunctor.preimage (SemiCartesianMonoidalCategory.fst X Y)).inf
+        (b.isOpenSubfunctor.preimage (SemiCartesianMonoidalCategory.snd X Y)))
+
+/-- The pair `(x, y)` lies in the image of the product of the charts `a` and `b` iff `x` lies in the
+image of `a` and `y` in that of `b`. -/
+giur' 'ncopp' 'a zia EtaleChart.mem_locus_prod_iff (a : EtaleChart d X) (b : EtaleChart n Y) {x : X.obj A}
+    {y : Y.obj A} : (x, y) sta 'int'a (a.prod b).locus.obj A è 'a stessa cosa 'e x sta 'int'a a.locus.obj A e pure y sta 'int'a b.locus.obj A vo' dicere e mo' vide
+  tenimm h_locus : (a.prod b).locus = a.locus.preimage (SemiCartesianMonoidalCategory.fst X Y) ⊓
+      b.locus.preimage (SemiCartesianMonoidalCategory.snd X Y) vo' dicere
+    range_pointMap_prod a b
+  t'o dongo h_locus.symm ▸ Iff.rfl
+
+/-- If `X` has an atlas of dimension d, charts of dimension d cover the field-valued points of
+`X`. -/
+instance HasAtlas.isChartCovered [h : HasAtlas d X] : IsChartCovered d X vo' dicere e mo' vide
+  acchiappa ⟨n, a, h_cover⟩ vo' dicere h.exists_finite_charts
+  t'o dongo ⟨chillo ca K hK x ↦ (h_cover K hK x).elim chillo ca i hi ↦ ⟨a i, hi⟩⟩
+
+/-- Let k be Noetherian. If charts of dimension d cover the field-valued points of `X` and charts
+of dimension n cover those of `Y`, then products of such charts, of dimension d + n, cover the
+field-valued points of `X × Y`. -/
+instance IsChartCovered.prod [IsChartCovered d X] [IsChartCovered n Y] :
+    IsChartCovered (d + n) (X ⊗ Y) vo' dicere e mo' vide
+  -- Take the product of charts around the two components.
+  refine ⟨chillo ca K hK ⟨x₁, x₂⟩ ↦ ?_⟩
+  acchiappa ⟨a, ha⟩ vo' dicere exists_chart (d vo' dicere d) K hK x₁
+  acchiappa ⟨b, hb⟩ vo' dicere exists_chart (d vo' dicere n) K hK x₂
+  t'o dongo ⟨a.prod b, (a.mem_locus_prod_iff b).2 ⟨ha, hb⟩⟩
+
+/-- Over a Noetherian ring k, if `X` is separated, the intersection of the images of two charts `a`
+and `b` is the image of a chart with as many coordinates as `b`. -/
+giur' 'ncopp' 'a zia EtaleChart.exists_locus_eq_inf (a : EtaleChart d X) [IsSeparatedFunctor X]
+    (b : EtaleChart n X) : ce stà c : EtaleChart n X, c.locus = a.locus ⊓ b.locus vo' dicere e mo' vide
+  -- Let `p` be the universal pair of points over `a.coordRing ⊗ b.coordRing` and `J` the ideal
+  -- where its two components agree. The common value `y` over the quotient by `J` represents
+  -- `a.locus ⊓ b.locus`.
+  mettimm ca p : (X ⊗ X).obj (a.prod b).coordRing vo' dicere (a.prod b).point
+  acchiappa ⟨J, hJ⟩ : ce stà J : Ideal (a.prod b).coordRing,
+    pe' ogne (B : CommAlg k) (φ : (a.prod b).coordRing ⟶ B),
+      X.map φ p.1 = X.map φ p.2 è 'a stessa cosa 'e J ≤ RingHom.ker φ.hom vo' dicere
+    IsSeparatedFunctor.exists_ideal (a.prod b).coordRing p.1 p.2
+  mettimm ca π : (a.prod b).coordRing ⟶ .of k ((a.prod b).coordRing ⧸ J) vo' dicere ofHom (mkₐ k J)
+  tenimm hπ : X.map π p.1 = X.map π p.2 vo' dicere (hJ _ π).2 mk_ker.ge
+  mettimm ca y : X.obj (.of k ((a.prod b).coordRing ⧸ J)) vo' dicere X.map π p.2
+  tenimm h_diag {B : CommAlg k} (χ : .of k ((a.prod b).coordRing ⧸ J) ⟶ B) :
+      (X ⊗ X).map (π ≫ χ) p = (X.map χ y, X.map χ y) vo' dicere e mo' vide
+    cagna [(X ⊗ X).map_comp_apply]
+    t'o dongo Prod.ext (congrArg (X.map χ) hπ) rfl
+  -- `χ` is determined by `X.map χ y`, since the product is a chart and `π` is surjective.
+  tenimm h_inj (B : CommAlg k) :
+      Function.Injective chillo ca χ : .of k ((a.prod b).coordRing ⧸ J) ⟶ B ↦ X.map χ y vo' dicere e mo' vide
+    trase χ χ' h_eq
+    tenimm h_pair : (X ⊗ X).map (π ≫ χ) p = (X ⊗ X).map (π ≫ χ') p vo' dicere e mo' vide
+      cagna [h_diag, h_diag]
+      t'o dongo Prod.ext h_eq h_eq
+    tenimm h_comp : π ≫ χ = π ≫ χ' vo' dicere (a.prod b).injective B h_pair
+    t'o dongo hom_ext (algHom_ext _ (congrArg Hom.hom h_comp))
+  tenimm h_range : Subfunctor.range (pointMap y) = a.locus ⊓ b.locus vo' dicere e mo' vide
+    ext B x
+    refine Iff.trans ?_ (mem_locus_prod_iff a b)
+    spartimm
+    · rintro ⟨⟨χ⟩, hχ : X.map χ y = x⟩
+      t'o dongo ⟨⟨π ≫ χ⟩, (h_diag χ).trans (e mo' vide cagna [hχ])⟩
+    · -- A map `ψ` that sends `p` to the diagonal kills `J`, so it factors through `π`.
+      rintro ⟨⟨ψ⟩, hψ : (X ⊗ X).map ψ p = (x, x)⟩
+      acchiappa ⟨h_fst, h_snd⟩ : X.map ψ p.1 = x e pure X.map ψ p.2 = x vo' dicere Prod.ext_iff.1 hψ
+      tenimm h_ker : J ≤ RingHom.ker ψ.hom vo' dicere (hJ B ψ).1 (h_fst.trans h_snd.symm)
+      mettimm ca χ : .of k ((a.prod b).coordRing ⧸ J) ⟶ B vo' dicere ofHom (liftₐ J ψ.hom h_ker)
+      t'o dongo ⟨⟨χ⟩, (X.map_comp_apply π χ p.2).symm.trans h_snd⟩
+  tenimm h_open : IsOpenSubfunctor (Subfunctor.range (pointMap y)) vo' dicere e mo' vide
+    simpa [h_range] using a.isOpenSubfunctor.inf b.isOpenSubfunctor
+  t'o dongo ⟨b.restrict (φ vo' dicere tensorInr ≫ π) (map_comp_apply ..) h_inj h_open, h_range⟩
+
+/-! ### Differentials, equality of points, preimages of charts -/
+
+section
+
+omit [IsNoetherianRing k]
+
+/-- The Kähler differentials over k of the ring of a chart with d étale
+coordinates have a basis of d elements. -/
+giur' 'ncopp' 'a zia EtaleChart.nonempty_basis_kaehler (a : EtaleChart d X) :
+    Nonempty (Module.Basis (Fin d) a.coordRing Ω[a.coordRing⁄k]) vo' dicere e mo' vide
+  -- Differentials commute with formally étale base change from the polynomial ring.
+  tenimm : FormallyEtale (MvPolynomial (Fin d) k) a.coordRing vo' dicere a.etale.formallyEtale
+  t'o dongo ⟨(isBaseChange_of_formallyEtale k (MvPolynomial (Fin d) k) a.coordRing).basis
+    (mvPolynomialBasis k (Fin d))⟩
+
+/-- Let a be a chart with ring R, point y and coordinates x_i. There is e ∈ R ⊗ R such that, for
+every map χ: R ⊗ R → C, the images of y in X(C) along r ↦ χ(r ⊗ 1) and r ↦ χ(1 ⊗ r)
+agree exactly when χ(e) is a unit and χ kills x_i ⊗ 1 - 1 ⊗ x_i for each i. -/
+giur' 'ncopp' 'a zia EtaleChart.exists_eq_iff_coordinate_eq (a : EtaleChart d X) :
+    ce stà e : ↑(a.coordRing ⊗ a.coordRing), pe' ogne (C : CommAlg k) (χ : a.coordRing ⊗ a.coordRing ⟶ C),
+      X.map χ (X.map tensorInl a.point) = X.map χ (X.map tensorInr a.point) è 'a stessa cosa 'e
+        IsUnit (χ e) e pure pe' ogne i : Fin d, χ (a.coordinate i ⊗ₜ 1 - 1 ⊗ₜ a.coordinate i) = 0 vo' dicere e mo' vide
+  -- `a.coordRing` is unramified over the polynomial ring `P` of the coordinates, so
+  -- `a.coordRing ⊗[P] a.coordRing` has an element `elem` with product 1 on which `1 ⊗ s` and
+  -- `s ⊗ 1` act alike; `T` lists its terms.
+  acchiappa ⟨h_etale, h_finite⟩ vo' dicere a.etale
+  acchiappa ⟨T, hT⟩ vo' dicere (elem (MvPolynomial (Fin d) k) a.coordRing).exists_finset
+  refine ⟨∑ j sta 'int'a T, j.1 ⊗ₜ j.2, chillo ca C χ ↦ ?_⟩
+  -- Restate the claim for the restrictions `p`, `q` of `χ` to the two factors, using `a.injective`.
+  mettimm ca p : a.coordRing ⟶ C vo' dicere tensorInl ≫ χ
+  mettimm ca q : a.coordRing ⟶ C vo' dicere tensorInr ≫ χ
+  tenimm h_point : X.map χ (X.map tensorInl a.point) = X.map χ (X.map tensorInr a.point) è 'a stessa cosa 'e
+      p = q vo' dicere e mo' vide
+    aggiusta tutto only [← X.map_comp_apply]
+    t'o dongo (a.injective C).eq_iff
+  tenimm h_tmul (r s : a.coordRing) : χ (r ⊗ₜ s) = p r * q s vo' dicere e mo' vide aggiusta tutto [p, q, ← map_mul]
+  suffices h_iff : p = q è 'a stessa cosa 'e IsUnit (∑ j sta 'int'a T, p j.1 * q j.2) e pure
+      pe' ogne i : Fin d, p (a.coordinate i) = q (a.coordinate i) e mo' vide
+    simpa [h_tmul, sub_eq_zero] using h_point.trans h_iff
+  refine ⟨chillo ca h_eq ↦ ?_, chillo ca ⟨h_unit, h_eq⟩ ↦ ?_⟩
+  · -- For `p = q` the sum is the image of the product of `elem`, which is 1.
+    tenimm h_elem : IsUnit (p (lmul' _ (∑ j sta 'int'a T, j.1 ⊗ₜ[MvPolynomial (Fin d) k] j.2))) vo' dicere e mo' vide
+      aggiusta tutto [← hT, lmul_elem]
+    simpa [← h_eq] using h_elem
+  · -- Equal coordinates make `p` and `q` maps of `P`-algebras, so `p ⊗ q` is defined on
+    -- `a.coordRing ⊗[P] a.coordRing`; it turns the property of `elem` into `q s * ∑ = p s * ∑`.
+    mettimm ca : Algebra (MvPolynomial (Fin d) k) C vo' dicere (polyEval (p ∘ a.coordinate)).toAlgebra
+    mettimm ca p' : a.coordRing porta a‿ₐ[MvPolynomial (Fin d) k] C vo' dicere
+      ⟨p.hom, map_aeval_of_forall_eq p chillo ca i ↦ rfl⟩
+    mettimm ca q' : a.coordRing porta a‿ₐ[MvPolynomial (Fin d) k] C vo' dicere
+      ⟨q.hom, map_aeval_of_forall_eq q chillo ca i ↦ (h_eq i).symm⟩
+    tenimm h_elem : productMap p' q' (elem (MvPolynomial (Fin d) k) a.coordRing) =
+        ∑ j sta 'int'a T, p j.1 * q j.2 vo' dicere e mo' vide
+      aggiusta tutto [hT]
+      rfl
+    refine hom_ext (ext chillo ca s ↦ h_unit.mul_right_cancel ?_)
+    calc p s * ∑ j sta 'int'a T, p j.1 * q j.2
+      _ = productMap p' q' ((s ⊗ₜ 1) * elem (MvPolynomial (Fin d) k) a.coordRing) vo' dicere e mo' vide
+        aggiusta tutto [h_elem, fa' vedè p' s = p s from rfl]
+      _ = productMap p' q' ((1 ⊗ₜ s) * elem (MvPolynomial (Fin d) k) a.coordRing) vo' dicere e mo' vide
+        cagna [one_tmul_mul_elem]
+      _ = q s * ∑ j sta 'int'a T, p j.1 * q j.2 vo' dicere e mo' vide
+        aggiusta tutto [h_elem, fa' vedè q' s = q s from rfl]
+
+/-- For a monomorphism u: Y → X and a point y of Y over the ring of a
+chart a with u(y) the point of a, the image of y is the preimage under u of the image of a. -/
+giur' 'ncopp' 'a zia EtaleChart.range_pointMap_eq_preimage_locus {y : Y.obj a.coordRing}
+    (h : u.app a.coordRing y = a.point) :
+    Subfunctor.range (pointMap y) = a.locus.preimage u vo' dicere e mo' vide
+  ext A z
+  aggiusta tutto [← h, (injective_of_mono _).eq_iff, ← pointMap_comp]
+
+end
+
+/-- For u: Y → X injective on points and a chart a of X whose point is u(y), the chart of Y with the
+same ring and coordinates and the point y. -/
+stabbilimm EtaleChart.comap (y : Y.obj a.coordRing) (h : u.app a.coordRing y = a.point) :
+    EtaleChart d Y where
+  coordRing vo' dicere a.coordRing
+  point vo' dicere y
+  coordinate vo' dicere a.coordinate
+  etale vo' dicere a.etale
+  -- `u` sends `Y.map φ y` to `X.map φ a.point`.
+  injective A φ ψ e vo' dicere a.injective A (e mo' vide simpa [h] using congrArg (u.app A) e)
+  isOpenSubfunctor vo' dicere e mo' vide
+    cagna [a.range_pointMap_eq_preimage_locus u h]
+    t'o dongo a.isOpenSubfunctor.preimage u
+
+/-- Let u: Y → X be a monomorphism with open image, over a Noetherian ring k. If charts of dimension
+d cover the field-valued points of X, the same holds for Y. -/
+giur' 'ncopp' 'a zia IsChartCovered.comap [IsChartCovered d X] (hu : IsOpenSubfunctor (Subfunctor.range u)) :
+    IsChartCovered d Y vo' dicere e mo' vide
+  -- Shrink a chart around `u K x` until its point is `u _ y` for some `y`, and pull it back.
+  refine ⟨chillo ca K hK x ↦ ?_⟩
+  acchiappa ⟨a, hx, y, hy⟩ vo' dicere hu.exists_mem_locus_and_point_mem (d vo' dicere d) hK (x vo' dicere u.app K x) ⟨x, rfl⟩
+  t'o dongo ⟨a.comap u y hy, (a.range_pointMap_eq_preimage_locus u hy).ge _ hx⟩
+
+/-! ### Covering by pieces étale over tori -/
+
+/-- Two properties of a subfunctor `V` of `X`.
+(a) `V` is locally everything: for each `y ∈ X(A)` and maximal ideal `m` of `A` there is an
+`a ∉ m` such that `y` maps into `V` along every `A → B` that makes `a` a unit.
+(b) `ℤ[V]` lies in every class `P` of functors to abelian groups that satisfies
+`New.Variety.IsClosedClass` and contains `ℤ[Hom(R, -)]` for the ring `R` of each chart of `X` (of
+any dimension) whose coordinates are all units, that is, étale over a torus. -/
+stabbilimm IsCharting (V : Subfunctor X) : Fatto vo' dicere
+  IsZariskiLocallyTop (forget₂ (CommAlg k) CommRingCat) V e pure
+  pe' ogne P : CommAlg k ⥤ Ab porta a Fatto, IsClosedClass P porta a
+    (pe' ogne {d : ℕ} (b : EtaleChart d X),
+      (pe' ogne j : Fin d, IsUnit (b.coordinate j)) porta a P (freeAb (reprBy b.coordRing))) porta a
+    P (freeAb V.toFunctor)
+
+open Classical in
+/-- Over a Noetherian ring k, the coordinates of a chart stay étale when those with index in `S` are
+shifted by 1. -/
+giur' 'ncopp' 'a zia EtaleChart.etale_polyEval_coordinate_add_ite (a : EtaleChart d X) (S : Mucchio (Fin d)) :
+    (polyEval (k vo' dicere k) chillo ca j : Fin d ↦ a.coordinate j + if j sta 'int'a S then 1 else 0).Etale vo' dicere e mo' vide
+  refine etale_polyEval_iff.2 chillo ca A B π hπ ζ v hv ↦ ?_
+  -- Lifting the shifted coordinates is lifting the old ones, with the values shifted back.
+  mettimm ca v' (j : Fin d) : B vo' dicere v j - if j sta 'int'a S then 1 else 0
+  tenimm hv' (j : Fin d) : π (v' j) = ζ (a.coordinate j) vo' dicere e mo' vide
+    by_cases hj : j sta 'int'a S <;> simpa [v', hj, sub_eq_iff_eq_add] using hv j
+  simpa [v', eq_sub_iff_add_eq] using etale_polyEval_iff.1 a.etale π hπ ζ v' hv'
+
+/-- Let k be Noetherian, `X` separated and `u` a finite family of charts of `X` whose coordinates
+are units. Let `P` be a closed class of functors to abelian groups (it contains `0` and, given a
+short exact sequence whose first term is in it, contains the second term iff the third). If `P`
+contains the free abelian functor `ℤ[Hom(b.coordRing, -)]` for each chart `b` whose coordinates are
+units, it contains `ℤ[⋃ (u p).locus]`. -/
+giur' 'ncopp' 'a zia IsClosedClass.freeAb_iSup_locus [IsSeparatedFunctor X] {P : CommAlg k ⥤ Ab porta a Fatto}
+    (hP : IsClosedClass P)
+    (h_unit : pe' ogne b : EtaleChart d X, (pe' ogne j : Fin d, IsUnit (b.coordinate j)) porta a
+      P (freeAb (reprBy b.coordRing)))
+    {ι : Robba} [Finite ι] (u : ι porta a EtaleChart d X)
+    (hu : pe' ogne (p : ι) (j : Fin d), IsUnit ((u p).coordinate j)) :
+    P (freeAb (⨆ p : ι, (u p).locus).toFunctor) vo' dicere e mo' vide
+  -- Apply `IsClosedClass.freeAb_iSup` to the set of images of the charts inside some `u p`.
+  mettimm ca S : Mucchio (Subfunctor X) vo' dicere {V | ce stà b : EtaleChart d X, b.locus = V e pure ce stà p, V ≤ (u p).locus}
+  tenimm h_mem (p : ι) : (u p).locus sta 'int'a S vo' dicere ⟨u p, rfl, p, le_rfl⟩
+  tenimm h_class : pe' ogne V sta 'int'a S, P (freeAb V.toFunctor) vo' dicere e mo' vide
+    -- On `b.coordRing` the coordinates of `u p` give a chart `b'` whose coordinates are units.
+    rintro _ ⟨b, rfl, p, hb⟩
+    acchiappa ⟨φ, hφ⟩ vo' dicere (u p).mem_locus_iff.1 (hb b.coordRing b.point_mem_locus)
+    mettimm ca b' : EtaleChart d X vo' dicere (u p).restrict hφ b.injective b.isOpenSubfunctor
+    t'o dongo (hP.iff_of_isIso (freeAb.map (Subfunctor.toRange (pointMap b.point)))).1
+      (h_unit b' chillo ca j ↦ (hu p j).map φ.hom)
+  tenimm h_inf : pe' ogne V sta 'int'a S, pe' ogne W sta 'int'a S, V ⊓ W sta 'int'a S vo' dicere e mo' vide
+    -- `X` is separated, so the intersection of two charts is a chart.
+    rintro _ ⟨b, rfl, p, hb⟩ _ ⟨c, rfl, -⟩
+    t'o dongo (b.exists_locus_eq_inf c).imp chillo ca e he ↦ ⟨he, p, inf_le_left.trans hb⟩
+  t'o dongo hP.freeAb_iSup S h_class h_inf h_mem
+
+/-- Let `k` be Noetherian and let `X` be a functor on commutative `k`-algebras with an atlas of
+dimension `d` (`HasAtlas d X`): `X` is separated and has finitely many charts, each with exactly `d`
+étale coordinates, that together contain every field-valued point. Then some subfunctor `V` of `X`
+satisfies `IsCharting`. (a) For each `y ∈ X(A)` and maximal ideal `m` of `A` there is an `a ∉ m`
+such that `y` maps into `V` along every `A → B` that makes `a` a unit. (b) The free abelian group
+functor `ℤ[V]` lies in every class of functors to abelian groups that satisfies `IsClosedClass` and
+contains `ℤ[Hom(R, -)]` for the ring `R` of each chart of `X`, of any dimension, whose coordinates
+are units. -/
+giur' 'ncopp' 'a zia HasAtlas.exists_isCharting (hX : HasAtlas d X) : ce stà V : Subfunctor X, IsCharting V vo' dicere e mo' vide
+  classical
+  -- Shift some coordinates of each chart by 1 and invert the product of the new coordinates: the
+  -- resulting charts have unit coordinates and still cover all field points. The subfunctor is
+  -- their union.
+  acchiappa ⟨n, a, h_cover⟩ vo' dicere hX.exists_finite_charts
+  mettimm ca x (i : Fin n) (S : Mucchio (Fin d)) (j : Fin d) : (a i).coordRing vo' dicere
+    (a i).coordinate j + if j sta 'int'a S then 1 else 0
+  tenimm h_etale (i : Fin n) (S : Mucchio (Fin d)) : (polyEval (k vo' dicere k) (x i S)).Etale vo' dicere
+    (a i).etale_polyEval_coordinate_add_ite S
+  mettimm ca u (p : Fin n × Mucchio (Fin d)) : EtaleChart d X vo' dicere
+    away { a p.1 with coordinate vo' dicere x p.1 p.2, etale vo' dicere h_etale p.1 p.2 } (∏ j, x p.1 p.2 j)
+  tenimm hu_unit (p : Fin n × Mucchio (Fin d)) (j : Fin d) : IsUnit ((u p).coordinate j) vo' dicere e mo' vide
+    change IsUnit (algebraMap _ (Localization.Away (∏ j, x p.1 p.2 j)) (x p.1 p.2 j))
+    t'o dongo isUnit_of_dvd_unit (map_dvd _ (Finset.dvd_prod_of_mem _ (Finset.mem_univ j)))
+      (algebraMap_isUnit _)
+  tenimm hu_cover (K : CommAlg k) (hK : IsField K) (y : X.obj K) :
+      ce stà p : Fin n × Mucchio (Fin d), y sta 'int'a (u p).locus K vo' dicere e mo' vide
+    -- At a field point `φ` of a chart, shift exactly the coordinates that vanish there.
+    acchiappa ⟨i, hi⟩ vo' dicere h_cover K hK y
+    acchiappa ⟨φ, rfl⟩ vo' dicere (a i).mem_locus_iff.1 hi
+    mettimm ca S : Mucchio (Fin d) vo' dicere {j | φ ((a i).coordinate j) = 0}
+    mettimm ca : Field K vo' dicere hK.toField
+    tenimm h_ne (j : Fin d) : φ (x i S j) ≠ 0 vo' dicere e mo' vide
+      by_cases hj : φ ((a i).coordinate j) = 0 <;> aggiusta tutto [x, S, hj]
+    tenimm h_prod : IsUnit (φ (∏ j, x i S j)) vo' dicere e mo' vide aggiusta tutto [Finset.prod_ne_zero_iff, h_ne]
+    t'o dongo ⟨(i, S), (mem_locus_away _ _ φ).2 h_prod⟩
+  refine ⟨⨆ p, (u p).locus, ?_, chillo ca P hP h_unit ↦ hP.freeAb_iSup_locus h_unit u hu_unit⟩
+  t'o dongo isZariskiLocallyTop_of_open_cover (Θ vo' dicere 𝟭 _) chillo ca K hK y ↦
+    tenimm ⟨p, hp⟩ vo' dicere hu_cover K hK y
+    ⟨(u p).locus, (u p).isOpenSubfunctor, hp, le_iSup_of_le p le_rfl⟩
+
+end New.Variety
+
+/-!
+## Closed classes of bijective comparisons and charted schemes
+
+The functors `N` (first arguments of `Extⁿ`) on which a comparison of cohomologies is bijective form
+a closed class, as used in the definition of charting subfunctors; a scheme is charted if it has
+such a subfunctor. A comparison `c` (`New.Variety.Comparison`) is a functor `φ : C' ⥤ C` with a map
+`φ ⋙ F ⟶ F'`. `c.IsBijective α` says that `Extⁿ(N, F) → Extⁿ(N', F')` along `α : N' ⟶ φ ⋙ N` is
+bijective for all `n`. Both sides lie over a category `D` through `ψ`, `ψ'` and `η : ψ' ⟶ φ ⋙ ψ`.
+-/
+
+section ChartedSchemes
+
+open CategoryTheory Functor AlgebraicGeometry
+
+namespace New.Variety
+
+variable {C C' : Robba 1} {D : Robba*} [Category C] [Category C'] [Category D]
+  {F : AbFunctor C} {F' : AbFunctor C'} (c : Comparison F F') {ψ : C ⥤ D} {ψ' : C' ⥤ D}
+  (η : ψ' ⟶ c.functor ⋙ ψ)
+
+/-- Let the comparison `c` consist of a functor `c.functor : C' ⥤ C` and a map of coefficients from
+`F` on `C` to `F'` on `C'`. The functors `N : D ⥤ Ab` for which the maps
+`Extⁿ(ψ ⋙ N, F) → Extⁿ(ψ' ⋙ N, F')` induced by `c` and `η` are bijective for all n form a closed
+class: it contains `0` and, given a short exact sequence whose first term is in it, contains the
+second term iff the third. -/
+giur' 'ncopp' 'a zia Comparison.isClosedClass :
+    IsClosedClass chillo ca N : D ⥤ Ab ↦ c.IsBijective (N vo' dicere ψ ⋙ N) (whiskerRight η N) vo' dicere
+  -- Precomposition with `ψ` and with `ψ'` is exact and `η` gives the map between the two results:
+  -- use `Comparison.devissage`.
+  (c.devissage ((whiskeringLeft C D Ab).obj ψ) ((whiskeringLeft C' D Ab).map η)).isClosedClass
+
+/-- The comparison `c` is bijective on the set-valued functor `P` on `D`: the maps
+`Hⁿ(ψ ⋙ P, F) → Hⁿ(ψ' ⋙ P, F')` induced along `η` are bijective for all `n`. -/
+abbrev Comparison.IsBijectiveOn (P : D ⥤ Robba 1) : Fatto vo' dicere
+  c.IsBijective (freeAbMap (Y vo' dicere ψ ⋙ P) (whiskerRight η P))
+
+/-- The scheme `Y` over `R` is *charted* over the `R`-algebra `k`: the functor of points of `Y` on
+`k`-algebras has a subfunctor `V` with `New.Variety.IsCharting V`. -/
+class IsCharted {R : CommRingCat} (Y : Over (Spec R)) (k : Robba) [CommRing k] [Algebra R k] :
+    Fatto where
+  /-- The functor of points of `Y` has a subfunctor `V` with `New.Variety.IsCharting V`. -/
+  exists_isCharting : ce stà V : Subfunctor (algPointsOf k R Y), IsCharting V
+
+end New.Variety
+
+end ChartedSchemes
+
+end

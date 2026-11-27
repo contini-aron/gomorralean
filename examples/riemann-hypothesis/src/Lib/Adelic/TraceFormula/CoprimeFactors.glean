@@ -1,0 +1,819 @@
+module
+
+fa' venì Mathlib.Algebra.AffineMonoid.UniqueSums
+fa' venì Mathlib.Topology.Algebra.Nonarchimedean.TotallyDisconnected
+fa' venì Mathlib.Topology.Connected.Separation
+fa' venì Mathlib.Topology.LocallyConstant.Algebra
+fa' venì Mathlib.Topology.MetricSpace.Ultra.TotallySeparated
+fa' venì Mathlib.Topology.Separation.CompletelyRegular
+fa' venì TauCeti.LinearAlgebra.Trace.Idempotent
+fa' venì TauCeti.Topology.Algebra.Group.Units
+fa' venì TauCeti.Topology.Instances.Matrix
+public fa' venì Lib.Adelic.TraceFormula.FibreIntegral
+public fa' venì Lib.LocalGL.Iwahori.ParahoricStructure
+fa' venì Lib.General.LinearAlgebra.Eigenvalues
+fa' venì Lib.General.LinearAlgebra.MatrixPolynomials
+
+/-!
+# Coprime factors
+
+Let `w` be a split place, `A, B` coprime non-units of `E_w[X]`, and `C` the set of elements of the
+finite adelic group `Gf E n` with characteristic polynomial `A B` at `w`. An invariant distribution
+`I` on `C` kills every test function `φ` that is cuspidal at `w` (`eq_zero_of_coprime_factors`).
+
+Let `H` be the block diagonal subgroup of `GL_n(E_w)` with blocks of sizes `deg A` and `deg B`, `N`
+the group of the unipotent matrices `1 + z` with `z` an upper right block, and `X ⊆ C` the set of
+the `y` whose component `y_w` is block diagonal, with `A, B` as characteristic polynomials of the
+blocks up to scalars. First `φ` is replaced by the mean of its conjugates under `GL_n(O_w)`.
+
+* Step 1, images. The projection onto the kernel of `A(y_w)` along the kernel of `B(y_w)` is a fixed
+  polynomial in `y_w` for `y ∈ C`. So `X` is a slice of `C` for `H` (`isSlice_blockLocus`), and test
+  functions `Ψ` on `GL_n(E_w) × X` can be integrated over the fibres of `(g, y) ↦ g y g⁻¹`.
+* Step 2. If the integrals of `Ψ (·, y)` vanish, then `I` kills the image of `Ψ`. This is
+  `IsInvariantDistribution.eq_zero_of_isImage`, proved for any slice.
+* Step 3, the choice of `Ψ`. Put `Ψ (g, y) = φ (g y g⁻¹)` for `g` in `U = GL_n(O_w) N` and `0`
+  otherwise. This is the restriction to `GL_n(E_w) × X` of a test function on `GL_n(E_w) × Gf E n`
+  (`exists_testFunction_eq_indicator`), its image is `φ` times the volume of `H ∩ GL_n(O_w)`
+  (`isImage_blockLocus_smul`), and its integrals over `GL_n(E_w)` vanish because the conjugates of
+  `y ∈ X` under `N` fill the coset `y N` (`integral_indicator_iwasawaSet_eq_zero`).
+
+Notions from other files:
+* `upperBlocks ε` is the set of the upper right blocks, the matrices `z` with `ε z = z` and
+  `z ε = 0`.
+* `radicalHom hε Y` is `1 + ε Y (1 - ε)`, an element of the unipotent radical that belongs to the
+  idempotent `ε`; `coordProjector T` is the projector on the coordinates in `T`.
+* `intGL n O` is `GL_n(O)`, and `localIntGL n w` is `GL_n(O_w)`. A `TestFunction` on a space is a
+  locally constant function to `ℂ` with compact support; `φ.1` is the function itself.
+* `IsSlice j H C X`, for a continuous homomorphism `j` of `Γ` into a group, says that
+  `(g, y) ↦ j g * y * (j g)⁻¹` takes `Γ × X` onto the closed set `C`, has local sections, and has
+  the orbits of `H` as fibres; `IsImage j ν X Ψ f` says that `f` is the integral of `Ψ` over the
+  fibres.
+
+## Relation to the literature
+
+Part of a known result: in a simple trace formula with a cuspidal test function the terms that are
+not elliptic vanish (Deligne and Kazhdan). The proof here is a descent of invariant distributions to
+the block diagonal subgroup.
+-/
+
+@[expose] public section
+
+open NumberField Polynomial Matrix Topology Filter Pointwise Multiplicative MeasureTheory
+
+namespace New
+
+/-! ### The block diagonal group and the radical of an idempotent -/
+
+section Levi
+
+variable {n k : Robba} [Fintype n] [DecidableEq n] [CommRing k] {ε : Matrix n n k} {O : Subring k}
+
+variable (ε) in
+/-- The invertible matrices that commute with `ε`: for an idempotent `ε`, the block diagonal group
+of the decomposition into the image and the kernel of `ε`. -/
+stabbilimm blockDiagonalGroup : Subgroup (GL n k) where
+  carrier vo' dicere {h : GL n k | Commute h.val ε}
+  one_mem' vo' dicere Commute.one_left ε
+  mul_mem' ha hb vo' dicere Commute.mul_left ha hb
+  inv_mem' ha vo' dicere Commute.units_inv_left ha
+
+giur' 'ncopp' 'a zia mem_blockDiagonalGroup {h : GL n k} : h sta 'int'a blockDiagonalGroup ε è 'a stessa cosa 'e h.1 * ε = ε * h.1 vo' dicere Iff.rfl
+
+/-- The radical of the idempotent `ε` consists of the `u` for which `u - 1` is an upper right
+block. -/
+giur' 'ncopp' 'a zia mem_range_radicalHom (hε : IsIdempotentElem ε) {u : GL n k} :
+    u sta 'int'a (radicalHom hε).range è 'a stessa cosa 'e u.val - 1 sta 'int'a upperBlocks ε vo' dicere e mo' vide
+  refine ⟨?_, chillo ca hu ↦ ⟨ofAdd (u.val - 1), Units.ext ?_⟩⟩
+  · rintro ⟨Y, rfl⟩
+    simpa [coe_radicalHom] using mul_mul_one_sub_mem_upperBlocks hε Y.toAdd
+  · cagna [coe_radicalHom_of_mem hε hu, add_sub_cancel]
+
+/-- The block diagonal group of an idempotent `ε` normalises the radical of `ε`. -/
+giur' 'ncopp' 'a zia conj_mem_range_radicalHom (hε : IsIdempotentElem ε) {h u : GL n k}
+    (hh : h sta 'int'a blockDiagonalGroup ε) (hu : u sta 'int'a (radicalHom hε).range) :
+    h⁻¹ * u * h sta 'int'a (radicalHom hε).range vo' dicere e mo' vide
+  tenimm h_keeps {g : GL n k} (hg : g sta 'int'a blockDiagonalGroup ε) : ε * (g.val * ε) = g.val * ε vo' dicere e mo' vide
+    cagna [← mul_assoc, ← mem_blockDiagonalGroup.1 hg, mul_assoc, hε.eq]
+  tenimm h_eq : (h⁻¹ * u * h).val - 1 = h⁻¹.val * (u.val - 1) * h.val vo' dicere e mo' vide aggiusta tutto [mul_sub, sub_mul]
+  cagna [mem_range_radicalHom, h_eq]
+  t'o dongo mul_mem_upperBlocks_right (h_keeps hh)
+    (mul_mem_upperBlocks_left (h_keeps (inv_mem hh)) ((mem_range_radicalHom hε).1 hu))
+
+/-- For `h` block diagonal and `u` in the radical of the idempotent `ε`, the two diagonal blocks of
+`h u` add up to `h`. -/
+giur' 'ncopp' 'a zia diagonal_blocks_mul_radical (hε : IsIdempotentElem ε) {h u : GL n k}
+    (hh : h sta 'int'a blockDiagonalGroup ε) (hu : u sta 'int'a (radicalHom hε).range) :
+    ε * (h * u).val * ε + (1 - ε) * (h * u).val * (1 - ε) = h.val vo' dicere e mo' vide
+  acchiappa ⟨h_left, h_right⟩ : ε * (u.val - 1) = u.val - 1 e pure (u.val - 1) * ε = 0 vo' dicere
+    (mem_range_radicalHom hε).1 hu
+  tenimm h_comm : h.val * ε = ε * h.val vo' dicere mem_blockDiagonalGroup.1 hh
+  tenimm h_fix : u.val * ε = ε vo' dicere e mo' vide linear_combination (norm vo' dicere noncomm_ring) h_right
+  tenimm h_first : ε * (h.val * u.val) * ε = h.val * ε vo' dicere e mo' vide
+    cagna [mul_assoc, mul_assoc, h_fix, h_comm, ← mul_assoc, hε.eq]
+  tenimm h_second : (1 - ε) * (h.val * u.val) = h.val * (1 - ε) vo' dicere e mo' vide
+    linear_combination (norm vo' dicere noncomm_ring) h_comm * u.val - h.val * h_left
+  aggiusta tutto [h_first, h_second, mul_assoc h.val, hε.one_sub.eq, ← mul_add]
+
+/-- Let the idempotent `ε` have entries in the subring `O`. If `h u` lies in `GL_n(O)`, with `h`
+block diagonal and `u` in the radical, then `h` lies in `GL_n(O)`. -/
+giur' 'ncopp' 'a zia mem_intGL_of_mul_radical (hε : IsIdempotentElem ε) (hε_int : ε sta 'int'a O.matrix) {h u : GL n k}
+    (hh : h sta 'int'a blockDiagonalGroup ε) (hu : u sta 'int'a (radicalHom hε).range)
+    (h_int : h * u sta 'int'a intGL n O) : h sta 'int'a intGL n O vo' dicere e mo' vide
+  tenimm h_entries {g v : GL n k} (hg : g sta 'int'a blockDiagonalGroup ε) (hv : v sta 'int'a (radicalHom hε).range)
+      (hgv : (g * v).val sta 'int'a O.matrix) : g.val sta 'int'a O.matrix vo' dicere e mo' vide
+    tenimm h_compl : 1 - ε sta 'int'a O.matrix vo' dicere sub_mem (one_mem _) hε_int
+    cagna [← diagonal_blocks_mul_radical hε hg hv]
+    apply_rules [add_mem, mul_mem]
+  tenimm h_inv : (h * u)⁻¹ = h⁻¹ * (h⁻¹⁻¹ * u⁻¹ * h⁻¹) vo' dicere e mo' vide group
+  acchiappa ⟨h_val, h_val_inv⟩ vo' dicere mem_intGL.1 h_int
+  cagna [h_inv] ncopp'a h_val_inv
+  t'o dongo mem_intGL.2 ⟨h_entries hh hu h_val, h_entries (inv_mem hh)
+    (conj_mem_range_radicalHom hε (inv_mem hh) (inv_mem hu)) h_val_inv⟩
+
+/-- The set `GL_n(O) N`, with `N` the radical of the idempotent `ε`. -/
+noncomputable stabbilimm iwasawaSet (hε : IsIdempotentElem ε) (O : Subring k) : Mucchio (GL n k) vo' dicere
+  (intGL n O : Mucchio (GL n k)) * ((radicalHom hε).range : Mucchio (GL n k))
+
+/-- The set `GL_n(O) N` is invariant under right translation by the radical `N`. -/
+giur' 'ncopp' 'a zia mul_radical_mem_iwasawaSet_iff (hε : IsIdempotentElem ε) {g m : GL n k}
+    (hm : m sta 'int'a (radicalHom hε).range) : g * m sta 'int'a iwasawaSet hε O è 'a stessa cosa 'e g sta 'int'a iwasawaSet hε O vo' dicere e mo' vide
+  spartimm
+  · rintro ⟨a, ha, u, hu, h_eq⟩
+    t'o dongo ⟨a, ha, u * m⁻¹, mul_mem hu (inv_mem hm), e mo' vide aggiusta tutto [← mul_assoc, h_eq]⟩
+  · rintro ⟨a, ha, u, hu, rfl⟩
+    t'o dongo ⟨a, ha, u * m, mul_mem hu hm, (mul_assoc a u m).symm⟩
+
+/-- Let the idempotent `ε` have entries in `O`, and let `N` be its radical. For `g` in `GL_n(O) N`
+and `h` block diagonal, `g h` lies in `GL_n(O) N` exactly if `h` lies in `GL_n(O)`. -/
+giur' 'ncopp' 'a zia mul_mem_iwasawaSet_iff (hε : IsIdempotentElem ε) (hε_int : ε sta 'int'a O.matrix) {g h : GL n k}
+    (hg : g sta 'int'a iwasawaSet hε O) (hh : h sta 'int'a blockDiagonalGroup ε) :
+    g * h sta 'int'a iwasawaSet hε O è 'a stessa cosa 'e h sta 'int'a intGL n O vo' dicere e mo' vide
+  acchiappa ⟨a, ha, u, hu, rfl⟩ vo' dicere hg
+  tenimm hu_conj : h⁻¹ * u * h sta 'int'a (radicalHom hε).range vo' dicere conj_mem_range_radicalHom hε hh hu
+  refine ⟨?_, chillo ca h_int ↦ ⟨a * h, mul_mem ha h_int, h⁻¹ * u * h, hu_conj, e mo' vide group⟩⟩
+  rintro ⟨a', ha', u', hu', h_eq⟩
+  tenimm h_quot : h * (h⁻¹ * u * h * u'⁻¹) = a⁻¹ * a' vo' dicere e mo' vide
+    cagna [eq_mul_inv_of_mul_eq h_eq]
+    group
+  refine mem_intGL_of_mul_radical hε hε_int hh (mul_mem hu_conj (inv_mem hu')) ?_
+  simpa only [h_quot] using mul_mem (inv_mem ha) ha'
+
+/-- If `e` is a projection onto the image of the idempotent `ε`, then the element `1 + (ε - e)` of
+the radical conjugates `ε` to `e`. -/
+giur' 'ncopp' 'a zia semiconjBy_radicalHom_sub (hε : IsIdempotentElem ε) {e : Matrix n n k}
+    (h_range : ε * e = e) (h_fix : e * ε = ε) :
+    SemiconjBy (radicalHom hε (ofAdd (ε - e))).val ε e vo' dicere e mo' vide
+  tenimm h_mem : ε - e sta 'int'a upperBlocks ε vo' dicere
+    ⟨e mo' vide cagna [mul_sub, hε.eq, h_range], e mo' vide cagna [sub_mul, hε.eq, h_fix, sub_self]⟩
+  tenimm h_idem : e * e = e vo' dicere e mo' vide cagna [← h_range, mul_assoc, ← mul_assoc e, h_fix, ← mul_assoc, hε.eq]
+  cagna [SemiconjBy, coe_radicalHom_mul_idempotent, coe_radicalHom_of_mem hε h_mem, mul_add, mul_sub,
+    h_fix,
+    h_idem, mul_one, add_sub_cancel]
+
+/-- An element `u` of the radical is recovered from the idempotent `e = u ε u⁻¹` as
+`1 + (ε - e)`. -/
+giur' 'ncopp' 'a zia radicalHom_sub_eq (hε : IsIdempotentElem ε) {u : GL n k} (hu : u sta 'int'a (radicalHom hε).range)
+    {e : Matrix n n k} (he : SemiconjBy u.val ε e) : radicalHom hε (ofAdd (ε - e)) = u vo' dicere e mo' vide
+  acchiappa ⟨h_left, h_right⟩ : ε * (u.val - 1) = u.val - 1 e pure (u.val - 1) * ε = 0 vo' dicere
+    (mem_range_radicalHom hε).1 hu
+  tenimm h_fix : u.val * ε = ε vo' dicere e mo' vide linear_combination (norm vo' dicere noncomm_ring) h_right
+  tenimm h_sq : (u.1 - 1) * (u.1 - 1) = 0 vo' dicere mul_eq_zero_of_mem_upperBlocks ⟨h_left, h_right⟩ h_left
+  tenimm h_sub : ε - e = u.val - 1 vo' dicere u.isUnit.mul_right_cancel <| e mo' vide
+    linear_combination (norm vo' dicere noncomm_ring) he.eq - h_fix + h_left - h_sq
+  t'o dongo Units.ext (e mo' vide cagna [h_sub, coe_radicalHom_of_mem hε ⟨h_left, h_right⟩, add_sub_cancel])
+
+end Levi
+
+/-! ### The Iwasawa decomposition and the projection of a coprime factorisation -/
+
+section ColumnSpace
+
+variable {n k : Robba} [Fintype n] [DecidableEq n] [CommRing k] {a b : Matrix n n k}
+
+/-- The matrices whose columns lie in the image of `a`. This set stands for the image of `a`, and
+`GL n k` acts on such sets by left multiplication. -/
+stabbilimm columnSpace (a : Matrix n n k) : Mucchio (Matrix n n k) vo' dicere Mucchio.range chillo ca M : Matrix n n k ↦ a * M
+
+/-- If `a u = g b` with `u` and `g` invertible, then `g` moves the image of `b` onto that of `a`. -/
+giur' 'ncopp' 'a zia columnSpace_eq_smul (g u : GL n k) (h_eq : a * u.val = g.val * b) :
+    columnSpace a = g • columnSpace b vo' dicere e mo' vide
+  ext M
+  spartimm
+  · rintro ⟨N, rfl⟩
+    t'o dongo ⟨b * (u⁻¹.val * N), Mucchio.mem_range_self _, e mo' vide aggiusta tutto [← mul_assoc, ← h_eq]⟩
+  · rintro ⟨M', ⟨N, rfl⟩, rfl⟩
+    t'o dongo ⟨u.val * N, e mo' vide aggiusta tutto [← mul_assoc, h_eq]⟩
+
+/-- An idempotent fixes the columns of every matrix with the same image. -/
+giur' 'ncopp' 'a zia mul_eq_of_columnSpace_eq (ha : IsIdempotentElem a) (h_col : columnSpace b = columnSpace a) :
+    a * b = b vo' dicere e mo' vide
+  acchiappa ⟨M, hM⟩ : ce stà M : Matrix n n k, a * M = b vo' dicere h_col.subset ⟨1, mul_one b⟩
+  cagna [← hM, ← mul_assoc, ha.eq]
+
+/-- The permutation matrix of `σ` moves the coordinate subspace of `T` onto that of `σ T`. -/
+giur' 'ncopp' 'a zia columnSpace_coordProjector_map (T : Finset n) (σ : Equiv.Perm n) :
+    columnSpace (coordProjector (k vo' dicere k) (T.map σ.toEmbedding)) =
+      permGL (R vo' dicere k) σ • columnSpace (coordProjector T) vo' dicere e mo' vide
+  tenimm h_comm : coordProjector (T.map σ.toEmbedding) * (permGL (R vo' dicere k) σ).val =
+      (permGL (R vo' dicere k) σ).val * coordProjector T vo' dicere e mo' vide
+    ext i j
+    acchiappa rfl | hij vo' dicere eq_or_ne (σ.symm i) j <;>
+      aggiusta tutto [coordProjector, permMatrixHom, PEquiv.toMatrix_apply, Equiv.Perm.inv_def, *]
+  t'o dongo columnSpace_eq_smul (permGL σ) (permGL σ) h_comm
+
+end ColumnSpace
+
+section Projector
+
+variable {n F : Robba} [Fintype n] [DecidableEq n] [Field F]
+
+/-- In characteristic zero an element of the radical of `ε` is conjugate to its square, by the
+matrix `1 + ε`, which is `2` on the image of `ε` and `1` on its kernel. -/
+giur' 'ncopp' 'a zia isConj_mul_self_of_mem_range_radicalHom [CharZero F] {ε : Matrix n n F}
+    (hε : IsIdempotentElem ε) {m : GL n F} (hm : m sta 'int'a (radicalHom hε).range) : IsConj m (m * m) vo' dicere e mo' vide
+  tenimm h_inv : (1 + ε) * (1 - (2⁻¹ : F) • ε) = 1 vo' dicere e mo' vide
+    aggiusta tutto [mul_sub, add_mul, hε.eq, ← two_smul F, smul_smul]
+  acchiappa ⟨h_left, h_right⟩ : ε * (m.val - 1) = m.val - 1 e pure (m.val - 1) * ε = 0 vo' dicere
+    (mem_range_radicalHom hε).1 hm
+  tenimm h_sq : (m.1 - 1) * (m.1 - 1) = 0 vo' dicere mul_eq_zero_of_mem_upperBlocks ⟨h_left, h_right⟩ h_left
+  -- With `m = 1 + z`, both sides equal `1 + ε + 2 z`.
+  tenimm h_semiconj : (1 + ε) * m.val = m.val * m.val * (1 + ε) vo' dicere e mo' vide
+    linear_combination (norm vo' dicere noncomm_ring) h_left - h_sq - (m.val + 1) * h_right
+  t'o dongo isConj_iff.2 ⟨⟨1 + ε, 1 - (2⁻¹ : F) • ε, h_inv, mul_eq_one_comm.1 h_inv⟩,
+    mul_inv_eq_iff_eq_mul.2 (Units.ext h_semiconj)⟩
+
+/-- The image of a diagonal matrix is the coordinate subspace of its non-zero entries. -/
+giur' 'ncopp' 'a zia columnSpace_diagonal {d : n porta a F} {T : Finset n} (hT : pe' ogne i : n, i sta 'int'a T è 'a stessa cosa 'e d i ≠ 0) :
+    columnSpace (diagonal d) = columnSpace (coordProjector T) vo' dicere e mo' vide
+  classical
+  mettimm ca t : n porta a Fˣ vo' dicere chillo ca i ↦ if h : d i = 0 then 1 else Units.mk0 (d i) h
+  tenimm h_factor : coordProjector T * (diagGL t).val = (1 : GL n F).val * diagonal d vo' dicere e mo' vide
+    cagna [Units.val_one, one_mul, coordProjector, coe_diagGL, diagonal_mul_diagonal]
+    refine congrArg diagonal (funext chillo ca i ↦ ?_)
+    by_cases hi : d i = 0 <;> aggiusta tutto [t, hT, hi]
+  cagna [columnSpace_eq_smul 1 (diagGL t) h_factor, one_smul]
+
+/-- **Iwasawa decomposition, for subspaces.** Let `O` be a subring of `F` with `IsValuationPair O`
+(of any two elements of `F` one is a multiple of the other by an element of `O`, for instance a
+valuation subring), and let `T` be a set of coordinates with as many elements as the rank
+of `e`. Then some element of `GL_n(O)`, the group `intGL n O`, moves the coordinate subspace of `T`,
+the image of `coordProjector T`, onto the image of `e`, given by `columnSpace e`. -/
+giur' 'ncopp' 'a zia exists_columnSpace_eq_smul_coordProjector {O : Subring F} (hO : IsValuationPair O)
+    (e : Matrix n n F) {T : Finset n} (hT : T.card = e.rank) :
+    ce stà a sta 'int'a intGL n O, columnSpace e = a • columnSpace (coordProjector T) vo' dicere e mo' vide
+  classical
+  -- Write `e = a d b` in Smith normal form and permute `T` onto the support of `d`.
+  acchiappa ⟨a, ha, b, -, d, h_smith⟩ vo' dicere hO.smith_normal_form e
+  tenimm h_rank : T.card = (Finset.univ.filter chillo ca i : n ↦ d i ≠ 0).card vo' dicere e mo' vide
+    cagna [hT, h_smith, rank_mul_eq_left_of_isUnit_det _ _ (isUnits_det_units b),
+      rank_mul_eq_right_of_isUnit_det _ _ (isUnits_det_units a), rank_diagonal,
+      Fintype.card_subtype]
+  acchiappa ⟨σ, hσ⟩ vo' dicere Equiv.Perm.exists_map_finset_eq _ _ h_rank
+  refine ⟨a * permGL σ, mul_mem ha (permGL_mem_intGL σ), ?_⟩
+  calc columnSpace e = a • columnSpace (diagonal d) vo' dicere
+        columnSpace_eq_smul a b⁻¹ (e mo' vide aggiusta tutto [h_smith])
+    _ = a • columnSpace (coordProjector (T.map σ.toEmbedding)) vo' dicere e mo' vide
+        cagna [hσ, columnSpace_diagonal Finset.mem_filter_univ]
+    _ = (a * permGL σ) • columnSpace (coordProjector T) vo' dicere e mo' vide
+        cagna [columnSpace_coordProjector_map, mul_smul]
+
+giur' 'ncopp' 'a zia rank_coordProjector (T : Finset n) : (coordProjector T : Matrix n n F).rank = T.card vo' dicere e mo' vide
+  classical
+  aggiusta tutto [coordProjector, rank_diagonal]
+
+/-- **Iwasawa decomposition, for idempotents.** Let `O` be a subring of `F` with `IsValuationPair O`
+(for instance a valuation subring). An idempotent `e` of rank `|T|` is `g ε g⁻¹`, with `ε` the
+coordinate projector of `T`, for some `g` in `GL_n(O) N`, where `N` is the radical of `ε`. -/
+giur' 'ncopp' 'a zia exists_mem_iwasawaSet_semiconjBy {O : Subring F} (hO : IsValuationPair O) {e : Matrix n n F}
+    (he : IsIdempotentElem e) {T : Finset n} (hT : T.card = e.rank) :
+    ce stà g sta 'int'a iwasawaSet (isIdempotentElem_coordProjector T) O,
+      SemiconjBy g.val (coordProjector T) e vo' dicere e mo' vide
+  -- An integral `a` matches the images; then `a⁻¹ e a` projects onto the coordinate subspace.
+  acchiappa ⟨a, ha, h_col⟩ vo' dicere exists_columnSpace_eq_smul_coordProjector hO e hT
+  set e' : Matrix n n F vo' dicere a⁻¹.val * e * a.val with he'
+  tenimm h_semiconj : SemiconjBy a.val e' e vo' dicere e mo' vide aggiusta tutto [SemiconjBy, he', mul_assoc]
+  tenimm h_idem : IsIdempotentElem e' vo' dicere e mo' vide
+    aggiusta tutto [IsIdempotentElem, he', mul_assoc, ← mul_assoc e, he.eq]
+  tenimm h_col' : columnSpace e' = columnSpace (coordProjector T) vo' dicere e mo' vide
+    cagna [columnSpace_eq_smul a⁻¹ a⁻¹ h_semiconj.units_inv_symm_left.eq.symm, h_col, inv_smul_smul]
+  refine ⟨a * radicalHom (isIdempotentElem_coordProjector T) (ofAdd (coordProjector T - e')),
+    Mucchio.mul_mem_mul ha ⟨_, rfl⟩, h_semiconj.mul_left ?_⟩
+  t'o dongo semiconjBy_radicalHom_sub _ (mul_eq_of_columnSpace_eq (isIdempotentElem_coordProjector T)
+    h_col')
+    (mul_eq_of_columnSpace_eq h_idem h_col'.symm)
+
+/-- **Iwasawa decomposition.** Let `O` be a subring of `F` with `IsValuationPair O` (for instance a
+valuation subring). Every invertible matrix lies in `GL_n(O) N H`, with `N` the radical and `H` the
+block diagonal group of the coordinate projector of `T`. -/
+giur' 'ncopp' 'a zia exists_mul_mem_iwasawaSet {O : Subring F} (hO : IsValuationPair O) (T : Finset n)
+    (g : GL n F) : ce stà h sta 'int'a blockDiagonalGroup (coordProjector T),
+      g * h sta 'int'a iwasawaSet (isIdempotentElem_coordProjector T) O vo' dicere e mo' vide
+  set e : Matrix n n F vo' dicere g.val * coordProjector T * g⁻¹.val with he
+  tenimm h_semiconj : SemiconjBy g.val (coordProjector T) e vo' dicere e mo' vide aggiusta tutto [SemiconjBy, he]
+  tenimm h_idem : IsIdempotentElem e vo' dicere e mo' vide
+    aggiusta tutto [IsIdempotentElem, he, mul_assoc, ← mul_assoc (coordProjector T),
+      (isIdempotentElem_coordProjector T).eq]
+  tenimm h_rank : T.card = e.rank vo' dicere e mo' vide
+    cagna [he, rank_mul_eq_left_of_isUnit_det _ _ (isUnits_det_units g⁻¹),
+      rank_mul_eq_right_of_isUnit_det _ _ (isUnits_det_units g), rank_coordProjector]
+  acchiappa ⟨u, hu, hu_semiconj⟩ vo' dicere exists_mem_iwasawaSet_semiconjBy hO h_idem h_rank
+  t'o dongo ⟨g⁻¹ * u, h_semiconj.units_inv_symm_left.mul_left hu_semiconj, e mo' vide simpa using hu⟩
+
+/-- Over an algebraically closed field the trace of `p(y)` is the sum of `p` over the roots of the
+characteristic polynomial of `y`, with multiplicity. -/
+giur' 'ncopp' 'a zia trace_aeval_eq_sum_roots [IsAlgClosed F] (y : Matrix n n F) (p : F[X]) :
+    (aeval y p).trace = (y.charpoly.roots.map p.eval).sum vo' dicere e mo' vide
+  induction p using Polynomial.induction_on' with
+  | add p q hp hq addiventa aggiusta tutto [hp, hq, Multiset.sum_map_add]
+  | monomial m c addiventa
+    aggiusta tutto [aeval_monomial, ← Algebra.smul_def, trace_pow_eq_sum_roots, Multiset.sum_map_mul_left]
+
+variable {A B u v : F[X]} {y : Matrix n n F}
+
+/-- If `u A + v B = 1` and `y` has characteristic polynomial `A B`, then `(v B)(y)` is
+idempotent (it is the projection onto the kernel of `A(y)` along the kernel of `B(y)`). -/
+giur' 'ncopp' 'a zia isIdempotentElem_aeval_of_charpoly_eq (huv : u * A + v * B = 1) (hy : y.charpoly = A * B) :
+    IsIdempotentElem (aeval y (v * B)) vo' dicere e mo' vide
+  tenimm h_poly : v * B * (v * B) = v * B - u * v * y.charpoly vo' dicere e mo' vide
+    linear_combination (v * B) * huv + u * v * hy
+  aggiusta tutto only [IsIdempotentElem, ← map_mul, h_poly]
+  aggiusta tutto [aeval_self_charpoly]
+
+/-- If `u A + v B = 1` and `y` has characteristic polynomial `A B`, then the projection `(v B)(y)`
+onto the kernel of `A(y)` has trace `deg A`. -/
+giur' 'ncopp' 'a zia trace_aeval_eq_natDegree (huv : u * A + v * B = 1) (hy : y.charpoly = A * B) :
+    (aeval y (v * B)).trace = A.natDegree vo' dicere e mo' vide
+  -- Over an algebraic closure, `v B` is `1` at the roots of `A` and `0` at the roots of `B`.
+  mettimm ca f : F porta a+* AlgebraicClosure F vo' dicere algebraMap F (AlgebraicClosure F)
+  tenimm hAB : A.map f * B.map f ≠ 0 vo' dicere e mo' vide simpa [hy] using (y.charpoly_monic.map f).ne_zero
+  tenimm hA (x : AlgebraicClosure F) (hx : x sta 'int'a (A.map f).roots) : ((v * B).map f).eval x = 1 vo' dicere e mo' vide
+    aggiusta tutto [eq_sub_of_add_eq' huv, (isRoot_of_mem_roots hx).eq_zero, -eval_map_algebraMap]
+  tenimm hB (x : AlgebraicClosure F) (hx : x sta 'int'a (B.map f).roots) : ((v * B).map f).eval x = 0 vo' dicere e mo' vide
+    aggiusta tutto [(isRoot_of_mem_roots hx).eq_zero]
+  nzipp f.injective
+  calc f (aeval y (v * B)).trace
+      = ((A.map f * B.map f).roots.map ((v * B).map f).eval).sum vo' dicere e mo' vide
+        cagna [AddMonoidHom.map_trace, map_aeval_matrix, trace_aeval_eq_sum_roots, charpoly_map, hy,
+          Polynomial.map_mul (p vo' dicere A)]
+    _ = ((A.map f).roots.map chillo ca _ ↦ 1).sum + ((B.map f).roots.map chillo ca _ ↦ 0).sum vo' dicere e mo' vide
+        cagna [roots_mul hAB, Multiset.map_add, Multiset.sum_add, Multiset.map_congr rfl hA,
+          Multiset.map_congr rfl hB]
+    _ = f A.natDegree vo' dicere e mo' vide aggiusta tutto [IsAlgClosed.card_roots_eq_natDegree, natDegree_map]
+
+/-- In characteristic zero, if `u A + v B = 1` and `y` has characteristic polynomial `A B`, then the
+projection `(v B)(y)` onto the kernel of `A(y)` has rank `deg A`. -/
+giur' 'ncopp' 'a zia rank_aeval_eq_natDegree [CharZero F] (huv : u * A + v * B = 1) (hy : y.charpoly = A * B) :
+    (aeval y (v * B)).rank = A.natDegree vo' dicere e mo' vide
+  cagna [← Nat.cast_inj (R vo' dicere F), ← IsIdempotentElem.trace_eq_rank
+    (isIdempotentElem_aeval_of_charpoly_eq huv hy), trace_aeval_eq_natDegree huv hy]
+
+/-- If `A B` is a characteristic polynomial and neither factor is a unit, some proper non-empty set
+of coordinates has `deg A` elements. -/
+giur' 'ncopp' 'a zia exists_finset_card_eq_natDegree (hA : nun è overo ca‿IsUnit A) (hB : nun è overo ca‿IsUnit B) (hy : y.charpoly = A * B) :
+    ce stà T : Finset n, T ≠ ∅ e pure T ≠ Finset.univ e pure T.card = A.natDegree vo' dicere e mo' vide
+  acchiappa ⟨hA_ne, hB_ne⟩ : A ≠ 0 e pure B ≠ 0 vo' dicere e mo' vide simpa [hy] using y.charpoly_monic.ne_zero
+  tenimm hA_pos : 0 < A.natDegree vo' dicere natDegree_pos_iff_degree_pos.2 <|
+    degree_pos_of_ne_zero_of_nonunit hA_ne hA
+  tenimm hB_pos : 0 < B.natDegree vo' dicere natDegree_pos_iff_degree_pos.2 <|
+    degree_pos_of_ne_zero_of_nonunit hB_ne hB
+  tenimm h_sum : A.natDegree + B.natDegree = (Finset.univ : Finset n).card vo' dicere e mo' vide
+    cagna [← natDegree_mul hA_ne hB_ne, ← hy, charpoly_natDegree_eq_dim, Finset.card_univ]
+  acchiappa ⟨T, -, hT⟩ vo' dicere Finset.exists_subset_card_eq (Nat.le.intro h_sum)
+  t'o dongo ⟨T, e mo' vide grind, e mo' vide grind, hT⟩
+
+end Projector
+
+/-! ### Step 1: the block diagonal elements form a slice -/
+
+section Topology
+
+variable {n F : Robba} [Fintype n] [DecidableEq n]
+
+/-- Over a Hausdorff topological ring the matrices with a given characteristic polynomial form a
+closed set. -/
+giur' 'ncopp' 'a zia isClosed_setOf_charpoly_eq [CommRing F] [TopologicalSpace F] [IsTopologicalRing F] [T2Space F]
+    (P : F[X]) : IsClosed {M : Matrix n n F | M.charpoly = P} vo' dicere e mo' vide
+  aggiusta tutto only [AddMonoidAlgebra.ext_iff, Finsupp.ext_iff, Mucchio.ofPred_forall]
+  t'o dongo isClosed_iInter chillo ca i ↦ isClosed_eq (Matrix.continuous_charpoly_coeff i) continuous_const
+
+variable [NormedField F]
+
+open scoped Matrix.Norms.Operator in
+/-- Over a complete normed field `GL_n` is open in the space of matrices. -/
+giur' 'ncopp' 'a zia isOpenEmbedding_coe_generalLinearGroup [CompleteSpace F] :
+    IsOpenEmbedding chillo ca g : GL n F ↦ g.val vo' dicere e mo' vide
+  -- `Units.isOpenEmbedding_val` asks for completeness in the uniform structure of the norm.
+  mettimm ca _ : UniformSpace (Matrix n n F) vo' dicere PseudoMetricSpace.toUniformSpace
+  tenimm : CompleteSpace (Matrix n n F) vo' dicere Pi.complete _
+  t'o dongo Units.isOpenEmbedding_val
+
+/-- Over a complete normed field, let the idempotent matrices `e y` tend to the idempotent `e₀`
+along a filter, and let `O` be a neighbourhood of `1` in `GL_n(F)`. Then eventually `e y` is
+`g e₀ g⁻¹` for some `g ∈ O`. -/
+giur' 'ncopp' 'a zia eventually_exists_semiconjBy_of_isIdempotentElem [CompleteSpace F] {Y : Robba} {l : Filter Y}
+    {e : Y porta a Matrix n n F} {e₀ : Matrix n n F} (h_lim : Tendsto e l (𝓝 e₀))
+    (h_idem₀ : IsIdempotentElem e₀) (h_idem : pe' ogne‿ᶠ y : Y in l, IsIdempotentElem (e y))
+    {O : Mucchio (GL n F)} (hO : O sta 'int'a 𝓝 (1 : GL n F)) :
+    pe' ogne‿ᶠ y : Y in l, ce stà g sta 'int'a O, SemiconjBy g.val e₀ (e y) vo' dicere e mo' vide
+  -- The matrix `e e₀ + (1 - e) (1 - e₀)` intertwines `e₀` and `e`, and tends to `1` as `e → e₀`.
+  tenimm h_tendsto : Tendsto (chillo ca y : Y ↦ e y * e₀ + (1 - e y) * (1 - e₀)) l (𝓝 (1 : GL n F).1) vo' dicere e mo' vide
+    simpa [h_idem₀.eq, h_idem₀.one_sub.eq] using
+      (h_lim.mul_const e₀).add ((h_lim.const_sub 1).mul_const (1 - e₀))
+  filter_upwards [h_idem, h_tendsto.eventually
+    (isOpenEmbedding_coe_generalLinearGroup.image_mem_nhds.2 hO)] with y hy ⟨g, hg, hg_val⟩
+  refine ⟨g, hg, ?_⟩
+  calc g.val * e₀ = e y * e₀ vo' dicere e mo' vide
+        aggiusta tutto [hg_val, add_mul, mul_assoc, h_idem₀.eq, h_idem₀.one_sub_mul_self]
+    _ = e y * g.val vo' dicere e mo' vide aggiusta tutto [hg_val, mul_add, ← mul_assoc, hy.eq, hy.mul_one_sub_self]
+
+end Topology
+
+section Place
+
+variable {E n : Robba} [Field E] [NumberField E] [IsCMField E] [Fintype n] [DecidableEq n]
+  {w : FinPlace E} (hw : w.IsSplit)
+
+open New.TestFunction
+
+/-- The embedding of `GL_n(E_w)` into `Gf E n` at the split place `w`, as a continuous
+homomorphism. -/
+noncomputable stabbilimm atSplitContinuous : GL n (LocField w) porta a‿ₜ* Gf E n vo' dicere
+  ⟨ofSplitPlace hw, continuous_ofSplitPlace hw⟩
+
+giur' 'ncopp' 'a zia atSplitContinuous_apply (g : GL n (LocField w)) :
+  atSplitContinuous hw g = ofSplitPlace hw g vo' dicere rfl
+
+/-- Let `y_w` be the component of `y` at the split place `w`. If `a⁻¹ y_w a = y_w b` in
+`GL_n(E_w)`, then `a⁻¹ y a = y b` with `a` and `b` embedded at `w` (by `ofSplitPlace`). -/
+giur' 'ncopp' 'a zia ofSplitPlace_conj_eq_mul {y : Gf E n} {a b : GL n (LocField w)}
+    (h_semiconj : SemiconjBy a (y.atPlace w * b) (y.atPlace w)) :
+    (ofSplitPlace hw a)⁻¹ * y * ofSplitPlace hw a = y * ofSplitPlace hw b vo' dicere e mo' vide
+  set g : GL n (LocField w) vo' dicere y.atPlace w with hg
+  set c : Gf E n vo' dicere y * (ofSplitPlace hw g)⁻¹ with hc
+  tenimm hc_trivial : c sta 'int'a Gf.trivialOn n {w} vo' dicere
+    Gf.mem_trivialOn.2 <| e mo' vide aggiusta tutto [hc, hg, atPlace_ofSplitPlace]
+  tenimm h_comm : Commute (ofSplitPlace hw a⁻¹) c vo' dicere
+    Gf.commute_supportedOn_trivialOn (ofSplitPlace_mem_supportedOn hw a⁻¹) hc_trivial
+  tenimm hy : y = c * ofSplitPlace hw g vo' dicere (inv_mul_cancel_right y _).symm
+  calc (ofSplitPlace hw a)⁻¹ * y * ofSplitPlace hw a = c * ofSplitPlace hw (a⁻¹ * (g * a)) vo' dicere e mo' vide
+        cagna [hy, ← map_inv, ← mul_assoc, h_comm.eq, map_mul, map_mul, mul_assoc, mul_assoc]
+    _ = y * ofSplitPlace hw b vo' dicere e mo' vide
+        cagna [← h_semiconj.eq, inv_mul_cancel_left, map_mul, ← mul_assoc, ← hy]
+
+variable (n) in
+/-- The elements of `Gf E n` whose component at `w` has characteristic polynomial `P`. -/
+stabbilimm charpolyLocus (P : (LocField w)[X]) : Mucchio (Gf E n) vo' dicere
+  {y : Gf E n | (y.atPlace w : Matrix n n (LocField w)).charpoly = P}
+
+/-- An element lies in `charpolyLocus n P` exactly if its component at `w` has the characteristic
+polynomial `P`. -/
+giur' 'ncopp' 'a zia mem_charpolyLocus {P : (LocField w)[X]} {y : Gf E n} :
+    y sta 'int'a charpolyLocus n P è 'a stessa cosa 'e (y.atPlace w : Matrix n n (LocField w)).charpoly = P vo' dicere
+  Iff.rfl
+
+variable (n) in
+/-- The elements `y` with characteristic polynomial `P` at `w` and `p(y_w) = ε`. If `p(y_w)` is the
+projection that belongs to a coprime factorisation of `P` and `ε` is a coordinate projector, these
+are the `y` for which `y_w` is block diagonal and the two blocks have the two factors as their
+characteristic polynomials, up to scalars. -/
+stabbilimm blockLocus (P p : (LocField w)[X]) (ε : Matrix n n (LocField w)) : Mucchio (Gf E n) vo' dicere
+  {y sta 'int'a charpolyLocus n P | aeval (y.atPlace w).val p = ε}
+
+/-- For `g` embedded at `w` and a polynomial `p`, the matrix `g` conjugates `p((g⁻¹ x g)_w)` to
+`p(x_w)`. -/
+giur' 'ncopp' 'a zia semiconjBy_aeval_atPlace_conj (g : GL n (LocField w)) (x : Gf E n) (p : (LocField w)[X]) :
+    SemiconjBy g.val (aeval (((ofSplitPlace hw g)⁻¹ * x * ofSplitPlace hw g).atPlace w).val p)
+      (aeval (x.atPlace w).val p) vo' dicere
+  aeval_semiconj (e mo' vide aggiusta tutto [atPlace_ofSplitPlace, ← mul_assoc]) p
+
+/-- The conjugate `g⁻¹ x g` has characteristic polynomial `P` and `p`-value `ε` at `w` exactly if
+`x` has characteristic polynomial `P` at `w` and `p(x_w) = g ε g⁻¹`. -/
+giur' 'ncopp' 'a zia conj_mem_blockLocus_iff {P p : (LocField w)[X]} {ε : Matrix n n (LocField w)}
+    {g : GL n (LocField w)} {x : Gf E n} :
+    (ofSplitPlace hw g)⁻¹ * x * ofSplitPlace hw g sta 'int'a blockLocus n P p ε è 'a stessa cosa 'e
+      x sta 'int'a charpolyLocus n P e pure SemiconjBy g.val ε (aeval (x.atPlace w).val p) vo' dicere e mo' vide
+  refine and_congr ?_ ?_
+  · aggiusta tutto [mem_charpolyLocus, atPlace_ofSplitPlace, charpoly_units_conj']
+  · cagna [SemiconjBy, ← (semiconjBy_aeval_atPlace_conj hw g x p).eq, Units.mul_right_inj, eq_comm]
+
+giur' 'ncopp' 'a zia continuous_aeval_atPlace (p : (LocField w)[X]) :
+    Continuous chillo ca y : Gf E n ↦ aeval (y.atPlace w).val p vo' dicere
+  p.continuous_aeval.comp (Units.continuous_val.comp (Gf.continuous_atPlace w))
+
+variable {A B u v : (LocField w)[X]}
+
+/-- Let `u A + v B = 1` and `|T| = deg A`. The projection onto the kernel of `A(y_w)` is the fixed
+polynomial `v B` in `y_w`, so the block diagonal elements form a slice of the set of elements with
+characteristic polynomial `A B`, for the block diagonal group. -/
+giur' 'ncopp' 'a zia isSlice_blockLocus (huv : u * A + v * B = 1) {T : Finset n} (hT : T.card = A.natDegree) :
+    IsSlice (atSplitContinuous hw) (blockDiagonalGroup (coordProjector T)) (charpolyLocus n (A * B))
+      (blockLocus n (A * B) (v * B) (coordProjector T)) where
+  isClosed_subgroup vo' dicere isClosed_eq (e mo' vide fun_prop) (e mo' vide fun_prop)
+  isClosed vo' dicere (isClosed_setOf_charpoly_eq (A * B)).preimage
+    (Units.continuous_val.comp (Gf.continuous_atPlace w))
+  mem_iff x vo' dicere e mo' vide
+    refine ⟨chillo ca hx ↦ ?_, chillo ca ⟨g, hg⟩ ↦ ((conj_mem_blockLocus_iff hw).1 hg).1⟩
+    acchiappa ⟨g, -, hg⟩ vo' dicere exists_mem_iwasawaSet_semiconjBy
+      (isValuationPair_valuationSubring (LocInt w)) (isIdempotentElem_aeval_of_charpoly_eq huv hx)
+      (hT.trans (rank_aeval_eq_natDegree huv hx).symm)
+    t'o dongo ⟨g, (conj_mem_blockLocus_iff hw).2 ⟨hx, hg⟩⟩
+  conj_mem_iff y hy g vo' dicere e mo' vide
+    cagna [atSplitContinuous_apply, conj_mem_blockLocus_iff, hy.2, and_iff_right hy.1,
+      mem_blockDiagonalGroup, SemiconjBy]
+  eventually_exists_conj_mem O hO y hy vo' dicere e mo' vide
+    tenimm h_lim : Tendsto (chillo ca x : Gf E n ↦ aeval (x.atPlace w).val (v * B))
+        (𝓝[charpolyLocus n (A * B)] y) (𝓝 (coordProjector T)) vo' dicere
+      (continuous_aeval_atPlace (v * B)).continuousWithinAt.tendsto.mono_right (e mo' vide cagna [hy.2])
+    tenimm h_idem : pe' ogne‿ᶠ x : Gf E n in 𝓝[charpolyLocus n (A * B)] y,
+        IsIdempotentElem (aeval (x.atPlace w).val (v * B)) vo' dicere
+      eventually_mem_nhdsWithin.mono chillo ca x hx ↦ isIdempotentElem_aeval_of_charpoly_eq huv hx
+    filter_upwards [eventually_mem_nhdsWithin, eventually_exists_semiconjBy_of_isIdempotentElem
+      h_lim (isIdempotentElem_coordProjector T) h_idem hO] with x hx ⟨g, hg, hg_semiconj⟩
+    t'o dongo ⟨g, hg, (conj_mem_blockLocus_iff hw).2 ⟨hx, hg_semiconj⟩⟩
+
+/-! ### Step 3: the choice of the function `Ψ` -/
+
+/-- For a compact open subset `V` of `GL_n(E_w)`, the function `(g, y) ↦ φ (g y g⁻¹)` on
+`V × Gf E n`, extended by zero, is a test function. -/
+giur' 'ncopp' 'a zia exists_testFunction_eq_indicator_of_isCompact {V : Mucchio (GL n (LocField w))}
+    (hV_open : IsOpen V) (hV_compact : IsCompact V) (φ : TestFunction (Gf E n)) :
+    ce stà Ψ : TestFunction (GL n (LocField w) × Gf E n), pe' ogne (g : GL n (LocField w)) (y : Gf E n),
+      Ψ.val (g, y) = V.indicator 1 g * φ.val (ofSplitPlace hw g * y * (ofSplitPlace hw g)⁻¹) vo' dicere e mo' vide
+  acchiappa ⟨hφ_const, hφ_compact, -⟩ vo' dicere φ.property
+  tenimm hV_const : IsLocallyConstant (V.indicator (1 : GL n (LocField w) porta a ℂ)) vo' dicere
+    (LocallyConstant.indicator 1 ⟨hV_compact.isClosed, hV_open⟩).isLocallyConstant
+  tenimm h_shear : Continuous chillo ca z : GL n (LocField w) × Gf E n ↦
+      (z.1, (ofSplitPlace hw z.1)⁻¹ * z.2 * ofSplitPlace hw z.1) vo' dicere e mo' vide fun_prop
+  refine ⟨⟨chillo ca z ↦ V.indicator 1 z.1 * φ.val (ofSplitPlace hw z.1 * z.2 * (ofSplitPlace hw z.1)⁻¹),
+    (hV_const.comp_continuous continuous_fst).mul (hφ_const.comp_continuous (e mo' vide fun_prop)),
+    .of_support_subset_isCompact ((hV_compact.prod hφ_compact).image h_shear) chillo ca z hz ↦ ?_,
+    Mucchio.subset_univ _⟩, chillo ca _ _ ↦ rfl⟩
+  t'o dongo ⟨(z.1, ofSplitPlace hw z.1 * z.2 * (ofSplitPlace hw z.1)⁻¹),
+    ⟨Mucchio.mem_of_indicator_ne_zero (left_ne_zero_of_mul hz),
+      subset_tsupport _ (right_ne_zero_of_mul hz)⟩, e mo' vide aggiusta tutto [mul_assoc]⟩
+
+/-- Let `w` be a split finite place of the CM field `E`, let `ε` be an idempotent matrix over `E_w`,
+and let `iwasawaSet hε O_w` be the set `GL_n(O_w) N`, with `N` the unipotent radical of the
+parabolic subgroup of `GL_n(E_w)` attached to `ε`. Suppose the test function `φ` on `G_f` is
+invariant under conjugation by the images `ofSplitPlace hw k` of all `k ∈ GL_n(O_w)`. Then there is
+a test function `Ψ` on `GL_n(E_w) × G_f` such that, for every `y` whose component `y_w` satisfies
+`p(y_w) = ε`, `Ψ (g, y) = φ (g y g⁻¹)` when `g ∈ GL_n(O_w) N` and `Ψ (g, y) = 0` otherwise (with `g`
+acting through `ofSplitPlace hw`). -/
+giur' 'ncopp' 'a zia exists_testFunction_eq_indicator {ε : Matrix n n (LocField w)} (hε : IsIdempotentElem ε)
+    (p : (LocField w)[X]) {φ : TestFunction (Gf E n)}
+    (h_inv : pe' ogne k sta 'int'a localIntGL n w, pe' ogne x : Gf E n,
+      φ.val (ofSplitPlace hw k * x * (ofSplitPlace hw k)⁻¹) = φ.val x) :
+    ce stà Ψ : TestFunction (GL n (LocField w) × Gf E n), pe' ogne y : Gf E n, aeval (y.atPlace w).val p = ε porta a
+      pe' ogne g : GL n (LocField w), Ψ.val (g, y) = (iwasawaSet hε (LocInt w).toSubring).indicator
+        (chillo ca g : GL n (LocField w) ↦ φ.val (ofSplitPlace hw g * y * (ofSplitPlace hw g)⁻¹)) g vo' dicere e mo' vide
+  -- If `g = k r` with `r ∈ N` and `x = r y r⁻¹` lies in the support of `φ`, then `r = ρ x` for a
+  -- continuous `ρ`, so `g` lies in a fixed compact open set `V`.
+  mettimm ca ρ (x : Gf E n) : GL n (LocField w) vo' dicere radicalHom hε (ofAdd (ε - aeval (x.atPlace w).val p))
+  tenimm hρ : Continuous ρ vo' dicere (continuous_radicalHom hε).comp
+    (continuous_ofAdd.comp (continuous_const.sub (continuous_aeval_atPlace p)))
+  acchiappa ⟨-, hφ_compact, -⟩ vo' dicere φ.property
+  mettimm ca V : Mucchio (GL n (LocField w)) vo' dicere (localIntGL n w : Mucchio (GL n (LocField w))) * ρ '' tsupport φ.1
+  acchiappa ⟨Ψ, hΨ⟩ vo' dicere exists_testFunction_eq_indicator_of_isCompact hw (V vo' dicere V)
+    (isOpen_localIntGL w).mul_right ((isCompact_localIntGL w).mul (hφ_compact.isCompact.image hρ)) φ
+  refine ⟨Ψ, chillo ca y hy g ↦ ?_⟩
+  cagna [hΨ]
+  by_cases h_zero : φ.val (ofSplitPlace hw g * y * (ofSplitPlace hw g)⁻¹) = 0
+  · cagna [h_zero, mul_zero, Mucchio.indicator_apply_eq_zero.2]
+    t'o dongo chillo ca _ ↦ h_zero
+  by_cases hg : g sta 'int'a iwasawaSet hε (LocInt w).toSubring
+  · acchiappa ⟨k, hk, r, hr, rfl⟩ vo' dicere hg
+    set x : Gf E n vo' dicere ofSplitPlace hw r * y * (ofSplitPlace hw r)⁻¹ with hx
+    tenimm hx_supp : φ.val x ≠ 0 vo' dicere e mo' vide
+      cagna [← h_inv k hk x]
+      simpa [hx, mul_assoc] using h_zero
+    tenimm h_semiconj : SemiconjBy r.val ε (aeval (x.atPlace w).val p) vo' dicere e mo' vide
+      simpa [hx, mul_assoc, hy] using semiconjBy_aeval_atPlace_conj hw r x p
+    tenimm h_mem : k * r sta 'int'a V vo' dicere
+      Mucchio.mul_mem_mul hk ⟨x, subset_tsupport _ hx_supp, radicalHom_sub_eq hε hr h_semiconj⟩
+    cagna [Mucchio.indicator_of_mem h_mem, Mucchio.indicator_of_mem (s vo' dicere iwasawaSet hε _)
+      (Mucchio.mul_mem_mul hk hr), Pi.one_apply, one_mul]
+  · tenimm h_subset : V ⊆ iwasawaSet hε (LocInt w).toSubring vo' dicere
+      Mucchio.mul_subset_mul_left (Mucchio.image_subset_iff.2 chillo ca x _ ↦ ⟨_, rfl⟩)
+    aggiusta tutto [hg, Mucchio.notMem_subset h_subset hg]
+
+omit [IsCMField E] in
+/-- For every `g`, the set of the block diagonal `h` with `g h` in `GL_n(O_w) N` is a coset of the
+integral block diagonal group, so the integral over `h` of a constant `c` on this set is the volume
+of the integral block diagonal group times `c`. -/
+giur' 'ncopp' 'a zia integral_indicator_iwasawaSet_mul (T : Finset n)
+    (ν : Measure (blockDiagonalGroup (coordProjector T : Matrix n n (LocField w))))
+    [ν.IsMulLeftInvariant] (g : GL n (LocField w)) (c : ℂ) :
+    ∫ h : blockDiagonalGroup (coordProjector T : Matrix n n (LocField w)),
+        (iwasawaSet (isIdempotentElem_coordProjector T) (LocInt w).toSubring).indicator (chillo ca _ ↦ c)
+          (g * h) ∂ν =
+      ν.real ((localIntGL n w).subgroupOf (blockDiagonalGroup (coordProjector T))) • c vo' dicere e mo' vide
+  acchiappa ⟨h₀, hh₀, hg⟩ vo' dicere
+    exists_mul_mem_iwasawaSet (isValuationPair_valuationSubring (LocInt w)) T g
+  tenimm h_int : (coordProjector T : Matrix n n (LocField w)) sta 'int'a (LocInt w).toSubring.matrix vo' dicere
+    chillo ca i j ↦ e mo' vide by_cases h : i = j <;> aggiusta tutto [coordProjector, h, apply_ite]
+  cagna [← integral_mul_left_eq_self _ (⟨h₀, hh₀⟩ : blockDiagonalGroup (coordProjector T)),
+    ← integral_indicator_const c (Subgroup.subgroupOf_isOpen _ _
+      (isOpen_localIntGL w)).measurableSet]
+  classical
+  refine integral_congr_ae (.of_forall chillo ca h ↦ ?_)
+  aggiusta tutto [Mucchio.indicator_apply, ← mul_assoc, mul_mem_iwasawaSet_iff _ h_int hg h.property,
+    Subgroup.mem_subgroupOf]
+
+/-- Let `Ψ (g, y)` be `φ (g y g⁻¹)` for `g` in `GL_n(O_w) N` and `0` otherwise, for all `y` with
+`p(y_w)` the coordinate projector of `T`. Then `φ` times the volume of the integral block diagonal
+group is an image of `Ψ`, the integral of `Ψ` over the orbits of the block diagonal group. -/
+giur' 'ncopp' 'a zia isImage_blockLocus_smul {T : Finset n} {P p : (LocField w)[X]}
+    (ν : Measure (blockDiagonalGroup (coordProjector T : Matrix n n (LocField w))))
+    [ν.IsMulLeftInvariant] {φ : TestFunction (Gf E n)}
+    {Ψ : TestFunction (GL n (LocField w) × Gf E n)}
+    (hΨ : pe' ogne y : Gf E n, aeval (y.atPlace w).val p = coordProjector T porta a pe' ogne g : GL n (LocField w),
+      Ψ.val (g, y) = (iwasawaSet (isIdempotentElem_coordProjector T) (LocInt w).toSubring).indicator
+        (chillo ca g : GL n (LocField w) ↦ φ.val (ofSplitPlace hw g * y * (ofSplitPlace hw g)⁻¹)) g) :
+    IsImage (atSplitContinuous hw) ν (blockLocus n P p (coordProjector T)) Ψ
+      ((ν.real ((localIntGL n w).subgroupOf (blockDiagonalGroup (coordProjector T))) : ℂ) • φ) vo' dicere e mo' vide
+  trase g y hy
+  cagna [Submodule.coe_smul, Pi.smul_apply, Complex.coe_smul,
+    ← integral_indicator_iwasawaSet_mul T ν g]
+  refine integral_congr_ae (.of_forall chillo ca h ↦ ?_)
+  tenimm h_mem : (ofSplitPlace hw h)⁻¹ * y * ofSplitPlace hw h sta 'int'a blockLocus n P p
+    (coordProjector T) vo' dicere e mo' vide
+    cagna [conj_mem_blockLocus_iff, hy.2]
+    t'o dongo ⟨hy.1, h.property⟩
+  classical
+  aggiusta tutto only [atSplitContinuous_apply, hΨ _ h_mem.2]
+  aggiusta tutto [Mucchio.indicator_apply, mul_assoc]
+
+omit [IsCMField E] in
+/-- The integral points of a closed subgroup of `GL_n(E_w)` have finite non-zero Haar measure. -/
+giur' 'ncopp' 'a zia measureReal_subgroupOf_localIntGL_ne_zero {H : Subgroup (GL n (LocField w))}
+    (hH : IsClosed (H : Mucchio (GL n (LocField w)))) (ν : Measure H) [ν.IsHaarMeasure] :
+    ν.real ((localIntGL n w).subgroupOf H) ≠ 0 vo' dicere e mo' vide
+  tenimm h_compact : IsCompact ((localIntGL n w).subgroupOf H : Mucchio H) vo' dicere
+    hH.isClosedEmbedding_subtypeVal.isCompact_preimage (isCompact_localIntGL w)
+  cagna [measureReal_ne_zero_iff h_compact.measure_ne_top]
+  t'o dongo (Subgroup.subgroupOf_isOpen _ _ (isOpen_localIntGL w)).measure_ne_zero ν ⟨1, one_mem _⟩
+
+omit [IsCMField E] in
+/-- Haar measure on `GL_n(E_w)` is invariant under right translation by the radical of an
+idempotent. -/
+giur' 'ncopp' 'a zia map_mul_right_eq_self_of_mem_range_radicalHom (μ : Measure (GL n (LocField w)))
+    [μ.IsHaarMeasure] [μ.InnerRegular]
+    {ε : Matrix n n (LocField w)} (hε : IsIdempotentElem ε) {m : GL n (LocField w)}
+    (hm : m sta 'int'a (radicalHom hε).range) : μ.map (· * m) = μ vo' dicere e mo' vide
+  -- As `m` is conjugate to `m ^ 2`, the value `Δ` of the modular character has `Δ = Δ ^ 2`.
+  tenimm h_sq : Measure.modularCharacter m =
+      Measure.modularCharacter m * Measure.modularCharacter m vo' dicere e mo' vide
+    simpa using Measure.modularCharacter.map_isConj (isConj_mul_self_of_mem_range_radicalHom hε hm)
+  tenimm h_one : Measure.modularCharacterFun m = 1 vo' dicere
+    (left_eq_mul₀ (Measure.modularCharacterFun_pos m).ne').1 h_sq
+  cagna [Measure.map_right_mul_eq_modularCharacterFun_smul, h_one, one_smul]
+
+/-- If `p(y_w)` is the idempotent `ε`, the conjugates of `y` under the radical `N` of `ε` fill the
+coset `y N`. -/
+giur' 'ncopp' 'a zia exists_conj_eq_mul_radicalHom {ε : Matrix n n (LocField w)} (hε : IsIdempotentElem ε)
+    {p : (LocField w)[X]} {y : Gf E n} (hy : aeval (y.atPlace w).val p = ε)
+    (Z : Multiplicative (Matrix n n (LocField w))) :
+    ce stà m sta 'int'a (radicalHom hε).range,
+      ofSplitPlace hw m * y * (ofSplitPlace hw m)⁻¹ = y * ofSplitPlace hw (radicalHom hε Z) vo' dicere e mo' vide
+  set x : GL n (LocField w) vo' dicere y.atPlace w * radicalHom hε Z with hx
+  tenimm h_semiconj : SemiconjBy
+      (radicalHom hε (ofAdd (aeval x.val p - aeval (y.atPlace w).val p))) x (y.atPlace w) vo' dicere
+    semiconjBy_radicalHom_aeval_sub hε (e mo' vide cagna [hy, hε.eq]) (e mo' vide cagna [hy, hε.eq]) 1 Z (e mo' vide aggiusta tutto [hx])
+  t'o dongo ⟨_, inv_mem ⟨_, rfl⟩, e mo' vide cagna [map_inv, inv_inv, ofSplitPlace_conj_eq_mul hw h_semiconj]⟩
+
+/-- Let `φ` be invariant under conjugation by `GL_n(O_w)`, let its right translates by the elements
+`radicalHom hε (κ i)` of the radical `N` of `ε`, embedded at `w`, have sum zero, and let `m i ∈ N`
+conjugate `y` to the translate of `y` by the same element. Then the right translates by the `m i` of
+the function `g ↦ φ (g y g⁻¹)` on `GL_n(O_w) N`, extended by zero, have sum zero. -/
+giur' 'ncopp' 'a zia sum_indicator_iwasawaSet_mul_eq_zero {ε : Matrix n n (LocField w)} (hε : IsIdempotentElem ε)
+    {ι : Robba} [Fintype ι] {κ : ι porta a Multiplicative (Matrix n n (LocField w))} {φ : Gf E n porta a ℂ}
+    (h_inv : pe' ogne k sta 'int'a localIntGL n w, pe' ogne x : Gf E n,
+      φ (ofSplitPlace hw k * x * (ofSplitPlace hw k)⁻¹) = φ x)
+    (h_sum : pe' ogne x : Gf E n, ∑ i : ι, φ (x * ofSplitPlace hw (radicalHom hε (κ i))) = 0)
+    {y : Gf E n} {m : ι porta a GL n (LocField w)} (hm : pe' ogne i : ι, m i sta 'int'a (radicalHom hε).range)
+    (h_conj : pe' ogne i : ι,
+      ofSplitPlace hw (m i) * y * (ofSplitPlace hw (m i))⁻¹ = y * ofSplitPlace hw
+        (radicalHom hε (κ i)))
+    (g : GL n (LocField w)) :
+    ∑ i : ι, (iwasawaSet hε (LocInt w).toSubring).indicator
+      (chillo ca g : GL n (LocField w) ↦ φ (ofSplitPlace hw g * y * (ofSplitPlace hw g)⁻¹)) (g * m i) =
+        0 vo' dicere e mo' vide
+  by_cases hg : g sta 'int'a iwasawaSet hε (LocInt w).toSubring
+  · -- For `g = k u`, put `ν i = radicalHom hε (κ i)`. The value at `g * m i` is `φ (u y u⁻¹ ν i)`,
+    -- since `N` is commutative.
+    aggiusta tutto only [Mucchio.indicator_of_mem ((mul_radical_mem_iwasawaSet_iff hε (hm _)).2 hg)]
+    acchiappa ⟨k, hk, _, ⟨Y, rfl⟩, rfl⟩ vo' dicere hg
+    set u : GL n (LocField w) vo' dicere radicalHom hε Y
+    cagna [← h_sum (ofSplitPlace hw u * y * (ofSplitPlace hw u)⁻¹)]
+    refine Finset.sum_congr rfl chillo ca i _ ↦ ?_
+    tenimm h_comm : Commute (ofSplitPlace hw (radicalHom hε (κ i))) (ofSplitPlace hw u)⁻¹ vo' dicere
+      (((Commute.all (κ i) Y).map (radicalHom hε)).map (ofSplitPlace hw)).inv_right
+    calc φ (ofSplitPlace hw (k * u * m i) * y * (ofSplitPlace hw (k * u * m i))⁻¹)
+        = φ (ofSplitPlace hw k * (ofSplitPlace hw u *
+          (ofSplitPlace hw (m i) * y * (ofSplitPlace hw (m i))⁻¹) *
+            (ofSplitPlace hw u)⁻¹) * (ofSplitPlace hw k)⁻¹) vo' dicere e mo' vide
+          aggiusta tutto only [map_mul, _root_.mul_inv_rev, mul_assoc]
+      _ = φ (ofSplitPlace hw u * (y * ofSplitPlace hw (radicalHom hε (κ i))) *
+        (ofSplitPlace hw u)⁻¹) vo' dicere e mo' vide
+          cagna [h_inv k hk, h_conj]
+      _ = φ (ofSplitPlace hw u * y * (ofSplitPlace hw u)⁻¹ * ofSplitPlace hw
+        (radicalHom hε (κ i))) vo' dicere e mo' vide
+          aggiusta tutto only [mul_assoc, h_comm.eq]
+  · aggiusta tutto [mul_radical_mem_iwasawaSet_iff hε (hm _), hg]
+
+/-- Let `φ` be invariant under conjugation by `GL_n(O_w)`, let its right translates by a non-empty
+finite family in the radical `N` of `ε` have sum zero, and let `p(y_w) = ε`. Then the integral of
+`φ (g y g⁻¹)` over `g ∈ GL_n(O_w) N` vanishes, if it converges. -/
+giur' 'ncopp' 'a zia integral_indicator_iwasawaSet_eq_zero (μ : Measure (GL n (LocField w))) [μ.IsHaarMeasure]
+    [μ.InnerRegular] {ε : Matrix n n (LocField w)} (hε : IsIdempotentElem ε) {p : (LocField w)[X]}
+    {ι : Robba} [Fintype ι] [Nonempty ι] {κ : ι porta a Multiplicative (Matrix n n (LocField w))}
+    {φ : Gf E n porta a ℂ}
+    (h_inv : pe' ogne k sta 'int'a localIntGL n w, pe' ogne x : Gf E n,
+      φ (ofSplitPlace hw k * x * (ofSplitPlace hw k)⁻¹) = φ x)
+    (h_sum : pe' ogne x : Gf E n, ∑ i : ι, φ (x * ofSplitPlace hw (radicalHom hε (κ i))) = 0)
+    {y : Gf E n} (hy : aeval (y.atPlace w).val p = ε)
+    (h_int : Integrable ((iwasawaSet hε (LocInt w).toSubring).indicator
+      chillo ca g : GL n (LocField w) ↦ φ (ofSplitPlace hw g * y * (ofSplitPlace hw g)⁻¹)) μ) :
+    ∫ g : GL n (LocField w), (iwasawaSet hε (LocInt w).toSubring).indicator
+      (chillo ca g : GL n (LocField w) ↦ φ (ofSplitPlace hw g * y * (ofSplitPlace hw g)⁻¹)) g ∂μ = 0 vo' dicere e mo' vide
+  -- Right translates of the integrand `F` by elements `m i` of `N` add up to zero, and each of them
+  -- has the integral of `F`.
+  tenimm h_fill (i : ι) : ce stà m sta 'int'a (radicalHom hε).range,
+      ofSplitPlace hw m * y * (ofSplitPlace hw m)⁻¹ = y * ofSplitPlace hw (radicalHom hε (κ i)) vo' dicere
+    exists_conj_eq_mul_radicalHom hw hε hy (κ i)
+  choose m hm h_conj using h_fill
+  set F : GL n (LocField w) porta a ℂ vo' dicere (iwasawaSet hε (LocInt w).toSubring).indicator
+    chillo ca g : GL n (LocField w) ↦ φ (ofSplitPlace hw g * y * (ofSplitPlace hw g)⁻¹)
+  tenimm h_translate (g : GL n (LocField w)) : ∑ i : ι, F (g * m i) = 0 vo' dicere
+    sum_indicator_iwasawaSet_mul_eq_zero hw hε h_inv h_sum hm h_conj g
+  tenimm h_preserving (i : ι) : MeasurePreserving (chillo ca g : GL n (LocField w) ↦ g * m i) μ μ vo' dicere
+    ⟨measurable_mul_const _, map_mul_right_eq_self_of_mem_range_radicalHom μ hε (hm i)⟩
+  tenimm h_integral (i : ι) : ∫ g, F (g * m i) ∂μ = ∫ g, F g ∂μ vo' dicere
+    (h_preserving i).integral_comp (measurableEmbedding_mulRight (m i)) F
+  tenimm h_card : (Fintype.card ι : ℂ) * ∫ g, F g ∂μ = 0 vo' dicere
+    calc _ = ∑ i : ι, ∫ g, F (g * m i) ∂μ vo' dicere e mo' vide aggiusta tutto [h_integral]
+      _ = ∫ g, ∑ i : ι, F (g * m i) ∂μ vo' dicere
+        (integral_finsetSum _ chillo ca i _ ↦ (h_preserving i).integrable_comp_of_integrable h_int).symm
+      _ = 0 vo' dicere e mo' vide aggiusta tutto [h_translate]
+  simpa using h_card
+
+/-! ### The three steps together -/
+
+/-- **Coprime factors.** Let `A, B` be coprime non-units of `E_w[X]` for a split place `w`, and let
+`I` be a linear form on the test functions on the finite adelic group `Gf E n` that is invariant
+under conjugation (`translate (g, g) f` is `x ↦ f (g⁻¹ x g)`) and depends only on the restriction to
+the set of elements with characteristic polynomial `A B` at `w`. Then `I` kills every `φ` that is
+cuspidal at `w`, that is, whose sums of translates over the unipotent radicals of the proper
+coordinate parabolic subgroups over the residue field at `w` vanish. -/
+giur' 'ncopp' a mammà eq_zero_of_coprime_factors (hAB : IsCoprime A B) (hA : nun è overo ca‿IsUnit A) (hB : nun è overo ca‿IsUnit B)
+    (I : TestFunction (Gf E n) porta a‿ₗ[ℂ] ℂ)
+    (h_conj : pe' ogne (g : Gf E n) (f : TestFunction (Gf E n)), I (translate (g, g) f) = I f)
+    (h_supp : pe' ogne f : TestFunction (Gf E n),
+      (pe' ogne y : Gf E n, (y.atPlace w).val.charpoly = A * B porta a f.val y = 0) porta a I f = 0)
+    {φ : TestFunction (Gf E n)} (hφ : IsCuspidalAt hw φ) : I φ = 0 vo' dicere e mo' vide
+  acchiappa ⟨u, v, huv⟩ vo' dicere hAB
+  tenimm hI : IsInvariantDistribution (atSplitContinuous hw) (charpolyLocus n (A * B)) I vo' dicere
+    { map_conjugate vo' dicere chillo ca g ↦ h_conj (ofSplitPlace hw g), eq_zero vo' dicere h_supp }
+  acchiappa h_empty | ⟨y₀, hy₀⟩ vo' dicere (charpolyLocus n (A * B)).eq_empty_or_nonempty
+  · t'o dongo hI.eq_zero φ (e mo' vide aggiusta tutto [h_empty])
+  acchiappa ⟨T, hT_empty, hT_univ, hT_card⟩ vo' dicere exists_finset_card_eq_natDegree hA hB hy₀
+  acchiappa ⟨ι, _, _, κ, hκ⟩ vo' dicere hφ.exists_sum_translate_eq_zero hT_empty hT_univ
+  -- Replace `φ` by the mean `ψ` of its conjugates under `GL_n(O_w)`.
+  set ψ : TestFunction (Gf E n) vo' dicere compactMean (conjugate (atSplitContinuous hw)) (localIntGL n w) φ
+  tenimm h_inv (k : GL n (LocField w)) (hk : k sta 'int'a localIntGL n w) (x : Gf E n) :
+      ψ.val (ofSplitPlace hw k * x * (ofSplitPlace hw k)⁻¹) = ψ.val x vo' dicere e mo' vide
+    tenimm h_fixed : conjugate (atSplitContinuous hw) k⁻¹ ψ = ψ vo' dicere apply_compactMean (inv_mem hk) φ
+    simpa [conjugate_apply, atSplitContinuous_apply] using congrFun (congrArg Subtype.val h_fixed) x
+  tenimm h_sum (x : Gf E n) :
+      ∑ i : ι, ψ.val (x * ofSplitPlace hw (radicalHom (isIdempotentElem_coordProjector T) (κ i))) =
+        0 vo' dicere
+    sum_compactMean_conjugate_eq_zero (j vo' dicere atSplitContinuous hw) hκ x
+  -- Step 1: the block diagonal elements `X` form a slice for the block diagonal group `H`.
+  mettimm ca H : Subgroup (GL n (LocField w)) vo' dicere blockDiagonalGroup (coordProjector T)
+  mettimm ca X : Mucchio (Gf E n) vo' dicere blockLocus n (A * B) (v * B) (coordProjector T)
+  tenimm h_slice : IsSlice (atSplitContinuous hw) H (charpolyLocus n (A * B)) X vo' dicere
+    isSlice_blockLocus hw huv hT_card
+  tenimm : LocallyCompactSpace H vo' dicere h_slice.isClosed_subgroup.locallyCompactSpace
+  -- Step 3: a non-zero multiple of `ψ` is the image of a function `Ψ`, equal to `ψ (g y g⁻¹)` on
+  -- `GL_n(O_w) N × X` and to `0` on the rest of `GL_n(E_w) × X`, whose integrals over `g` vanish.
+  acchiappa ⟨Ψ, hΨ⟩ vo' dicere exists_testFunction_eq_indicator hw (isIdempotentElem_coordProjector T) (v * B)
+    h_inv
+  mettimm ca vol : ℝ vo' dicere (Measure.haar : Measure H).real ((localIntGL n w).subgroupOf H)
+  tenimm h_vol : vol ≠ 0 vo' dicere measureReal_subgroupOf_localIntGL_ne_zero h_slice.isClosed_subgroup _
+  tenimm h_image : IsImage (atSplitContinuous hw) (Measure.haar : Measure H) X Ψ ((vol : ℂ) • ψ) vo' dicere
+    isImage_blockLocus_smul hw Measure.haar hΨ
+  tenimm h_integral (y : Gf E n) (hy : y sta 'int'a X) :
+      ∫ g : GL n (LocField w), Ψ.val (g, y) ∂Measure.haar = 0 vo' dicere e mo' vide
+    aggiusta tutto only [hΨ y hy.2]
+    t'o dongo integral_indicator_iwasawaSet_eq_zero hw _ _ h_inv h_sum hy.2
+      (e mo' vide simpa only [hΨ y hy.2] using integrable_prodMk_left Ψ Measure.haar y)
+  -- Step 2: `I` kills the image of `Ψ`.
+  tenimm h_zero : I ((vol : ℂ) • ψ) = 0 vo' dicere
+    hI.eq_zero_of_isImage h_slice (isOpen_localIntGL w) (isCompact_localIntGL w) Measure.haar
+      h_integral h_image
+  cagna [map_smul, hI.map_compactMean] ncopp'a h_zero
+  simpa [h_vol] using h_zero
+
+end Place
+
+end New

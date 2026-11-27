@@ -1,0 +1,997 @@
+module
+
+public fa' venì Mathlib.CategoryTheory.MorphismProperty.Representable
+fa' venì Mathlib.Algebra.Category.Grp.AB
+fa' venì Mathlib.Algebra.Category.Grp.Zero
+fa' venì Mathlib.CategoryTheory.Abelian.GrothendieckAxioms.Colim
+fa' venì Mathlib.CategoryTheory.Limits.Constructions.Over.Connected
+fa' venì Mathlib.CategoryTheory.Limits.FunctorCategory.Shapes.Images
+fa' venì Mathlib.CategoryTheory.Limits.Preserves.Over
+fa' venì Mathlib.CategoryTheory.Limits.Preserves.Shapes.Over
+fa' venì Mathlib.CategoryTheory.Subfunctor.Subobject
+fa' venì Mathlib.CategoryTheory.WithTerminal.Lemmas
+fa' venì Mathlib.Order.CompletePartialOrder
+fa' venì Mathlib.Tactic.Linter.HaveILetI
+public fa' venì Lib.Cohomology.Etale.BijectiveComparisons
+fa' venì Lib.Cohomology.Etale.DenseSubfunctors
+
+/-!
+# Continuity of cohomology along filtered limits, via test rings and relatively affine maps
+
+The cohomology of a set-valued functor `Y` on rings is Hⁿ(Y) = Extⁿ(ℤ[Y], F). Here ℤ[Y] is the free
+abelian group functor, and h_A = Hom(A, −) is the functor represented by `A`. The question is when
+Hⁿ turns a cofiltered limit of functors into a filtered colimit of groups. Cohomology is computed on
+test rings, with coefficients the locally constant functions to an abelian group Λ. Test rings have
+no higher cohomology, and their cohomology commutes with filtered colimits. Relatively affine maps
+are maps whose pull-backs to representable functors are representable.
+
+## Main definitions and results
+
+* `New.Variety.ContinuousUpTo`: for a cone `c` over a cofiltered diagram `D` of set-valued functors,
+  the maps colim_j Hⁿ(D j) → Hⁿ(c.pt) satisfy the first `r` conditions of
+  `New.Variety.BijectiveUpTo`.
+* `New.Variety.ContinuousUpTo.of_cech`: the property descends along covers, by
+  `New.Variety.cech_descent_step`.
+* `New.Variety.continuousUpTo_locConstCoeff`: the cohomology of test rings, with locally constant
+  coefficients, commutes with filtered colimits.
+* `New.Variety.Envelope.exists_natTrans_isTest_and_factors`: a functorial map θ : A → E(A) to a test
+  ring through which, for A in a given family, every map to a test ring factors.
+* `New.Variety.IsCohomContinuous`: continuity over X, for coefficients Λ. On a filtered inverse
+  system of functors affine over X, the cohomology of the limit is the colimit of the cohomologies.
+  `New.Variety.IsCohomContinuous.of_isRelAffine` passes it to functors affine over X.
+* `New.Variety.IsCohomContinuous.of_hasCohomDenseImage`: continuity holds over Y if a representable
+  functor h_T maps to Y by a map that is affine and has dense image.
+
+Notions from other files:
+* `New.Variety.IsTest`: A is a test ring: reduced, absolutely integrally closed, and any a, b admit
+  an idempotent e with a ∣ eb and b ∣ (1 − e)a. `New.Variety.TestRing` is their category.
+* `New.Variety.IsCover`: p: E → Y is a cover for F: the inclusion of the image of p in Y induces
+  bijections on Ext^n(Z[−],F) for all n.
+* `New.Variety.locConstCoeff`: For an abelian group Λ, the coefficient functor on test rings sending
+  A to the group of locally constant functions Spec A → Λ.
+* `New.Variety.BijectiveUpTo`: for maps f_n : A_n → B_n, the first r of the conditions f₀
+  injective, f₀ surjective, f₁ injective, f₁ surjective, and so on.
+
+## Relation to the literature
+
+Known result: Descent of torsion étale cohomology along v-covers, with excision, transfer and
+limits. Here cohomology is defined as Ext of presheaves on test rings. The local rings of a test
+ring are valuation rings of algebraically closed fields. Descent, excision, transfer and limits are
+proved from this definition, while equality with étale cohomology is neither proved nor used.
+Source: Scholze, Berkovich Motives, arXiv 2412.03382 (2024), Thm 4.1 and Lemmas 4.7, 4.8 (descent
+and limits from finitary functors on test rings); Bhatt, Mathew, The arc-topology, Duke Math. J. 170
+(2021), Prop 5.2, Thm 5.4; Stacks project, Tag 09YQ; Scholze, Étale cohomology of diamonds,
+7.15-7.16.
+
+See also `Lib.Cohomology.ProperBaseChange.Theorem`.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New.Variety
+
+/-!
+## The colimit condition for cohomology along cofiltered systems
+
+* `New.Variety.IsFilteredColimit`: a cocone of abelian groups is a filtered colimit, stated on
+  elements; by `New.Variety.isFilteredColimit_iff_bijective` this holds exactly when the map from
+  the colimit to the vertex is bijective.
+* `New.Variety.ContinuousUpTo` and `New.Variety.ContinuousUpTo.of_cech`: continuity of
+  cohomology up to a level, and its descent along covers.
+-/
+
+section FilteredColimits
+
+open CategoryTheory Limits Function Functor AddCommGrpCat MorphismProperty colimit Arrow
+  LongExactSeq H Comparison
+
+variable {C : Robba 1} [Category C] {F : AbFunctor C}
+  {J : Robba} [SmallCategory.{0} J] [IsFiltered J] {D : Jᵒᵖ ⥤ C ⥤ Robba 1} {T : Robba*} [Category* T]
+
+/-- A cocone of abelian groups is a filtered colimit elementwise: an element mapping to 0 in the
+vertex dies at a later stage, and every element of the vertex comes from some stage. -/
+stabbilimm IsFilteredColimit {X : J ⥤ Ab} (c : Cocone X) : Fatto vo' dicere
+  (pe' ogne (j : J) (x : X.obj j), c.ι j x = 0 porta a ce stà i : J, ce stà f : j ⟶ i, X.map f x = 0) e pure
+  pe' ogne y : c.pt, ce stà (j : J) (x : X.obj j), c.ι j x = y
+
+-- Built by hand rather than from Mathlib's `extFunctor`, with which the kernel check of
+-- `ContinuousUpTo.of_cech` is much heavier.
+/-- The contravariant functor sending Φ: T → (functors from C to abelian groups) to the
+contravariant functor t ↦ Ext^n(Φ(t),F) from T to abelian groups. For Φ = `freeAb` its value
+`(cohomologyFunctor F n).obj ⟨freeAb⟩` is Y ↦ Hⁿ(Y) = Ext^n(ℤ[Y],F). -/
+abbrev cohomologyFunctor (F : AbFunctor C) (n : ℕ) : (T ⥤ AbFunctor C)ᵒᵖ ⥤ Tᵒᵖ ⥤ AddCommGrpCat vo' dicere
+  opHom T (AbFunctor C) ⋙ (whiskeringRight (Tᵒᵖ) ((AbFunctor C)ᵒᵖ) AddCommGrpCat).obj
+    { obj N vo' dicere .of (H N.unop F n)
+      map α vo' dicere ofHom (map F α.unop n)
+      map_id _ vo' dicere ext H.map_id
+      map_comp _ _ vo' dicere ext (map_comp _ _) }
+
+/-- Continuity of cohomology up to a level. For a cone `c` over a cofiltered system `D j` of
+set-valued functors, `ContinuousUpTo F c : ℕ → Prop` is a predicate on the level `r`:
+`ContinuousUpTo F c r` says that the canonical maps colim_j Extⁿ(ℤ[D j], F) → Extⁿ(ℤ[c.pt], F)
+satisfy the first `r` of the conditions of `New.Variety.BijectiveUpTo` (injective in degree 0,
+surjective in degree 0, injective in degree 1, …). -/
+stabbilimm ContinuousUpTo (F : AbFunctor C) (c : Cone D) : ℕ porta a Fatto vo' dicere
+  BijectiveUpTo chillo ca n : ℕ ↦
+    desc _ (((cohomologyFunctor F n).obj ⟨freeAb⟩).mapCocone (coconeRightOpOfCone c))
+
+attribute [local instance] preservesSmallestFilteredColimits_of_preservesFilteredColimits
+
+/-- A cocone `c` of abelian groups over a filtered diagram `X` is a filtered colimit in the sense of
+`New.Variety.IsFilteredColimit` if and only if the canonical map from the colimit of `X` to the
+vertex of `c` is bijective. -/
+giur' 'ncopp' 'a zia isFilteredColimit_iff_bijective {X : J ⥤ Ab.{2}} {c : Cocone X} :
+    IsFilteredColimit c è 'a stessa cosa 'e Bijective (desc X c) vo' dicere e mo' vide
+  -- Every element of a filtered colimit comes from some stage, and an element of a stage dies in
+  -- the colimit exactly when it dies at a later stage.
+  tenimm h_surj : Surjective chillo ca a : Σ j : J, X j ↦ ι X a.fst a.snd vo' dicere
+    Concrete.from_union_surjective_of_isColimit _ (isColimit X)
+  tenimm h_zero (j : J) (x : X j) : ι X j x = 0 è 'a stessa cosa 'e ce stà (i : J) (f : j ⟶ i), X.map f x = 0 vo' dicere e mo' vide
+    simpa only [map_zero, colimit.cocone_ι] using (isColimit X).eq_iff' x 0
+  aggiusta tutto only [IsFilteredColimit, Bijective, injective_iff_map_eq_zero]
+  refine and_congr ?_ ?_
+  · -- injectivity, tested on the representatives `ι X j x`
+    aggiusta tutto only [h_surj.forall, Sigma.forall, h_zero, colimit.ι_desc_apply]
+  · -- surjectivity: both sides say that every element of `c.pt` comes from some stage
+    aggiusta tutto only [Surjective, h_surj.exists, Sigma.exists, colimit.ι_desc_apply]
+
+/-- Cover lemma for continuity. Let `a` be a cone over a cofiltered system `A` of maps `E j ⟶ Y j`
+of set-valued functors, each a cover for the coefficients `F` (`hp`), whose vertex `E ⟶ Y` is a
+cover too (`hq`). If `New.Variety.ContinuousUpTo` holds at level `r` for the sources `E j`
+(`leftFunc`) and at level `r - 1` for each of their fibre powers over the `Y j` (`cechFunctor m`),
+then it holds at level `r` for the targets `Y j` (`rightFunc`). For a cone over a system `X j`,
+level `r` means that the maps colim_j Extⁿ(ℤ[X j], F) → Extⁿ(ℤ[vertex], F) meet the first `r`
+conditions: injective in degree 0, surjective in degree 0, injective in degree 1, and so on. -/
+giur' 'ncopp' 'a zia ContinuousUpTo.of_cech {A : Jᵒᵖ ⥤ Arrow (C ⥤ Robba 1)} (a : Cone A)
+    (hp : pe' ogne j : Jᵒᵖ, IsCover F (A j).hom) (hq : IsCover F a.pt.hom) {r : ℕ}
+    (h_src : ContinuousUpTo F (leftFunc.mapCone a) r)
+    (h_cech : pe' ogne m : ℕ, ContinuousUpTo F ((cechFunctor m).mapCone a) (r - 1)) :
+    ContinuousUpTo F (rightFunc.mapCone a) r vo' dicere e mo' vide
+  -- A functor N from arrows of sets to groups, read on a map p : E ⟶ Y pointwise, gives a
+  -- functor N(p) on C; `(k n).obj ⟨N⟩` is p ↦ Extⁿ(N(p), F). With p_j the maps of the system and
+  -- p the vertex, both N ↦ colim_j Extⁿ(N(p_j), F) and N ↦ Extⁿ(N(p), F) are δ-functors, so
+  -- `cech_descent_step` applies to the canonical map `η` between them, for the universal arrow
+  -- `leftToRight` (which read on p is p itself).
+  mettimm ca k (n : ℕ) : (Arrow (Robba 1) ⥤ Ab.{1})ᵒᵖ ⥤ (Arrow (C ⥤ Robba 1))ᵒᵖ ⥤ Ab.{2} vo' dicere
+    (toArrowFunctor ⋙ whiskeringLeft C (Arrow (Robba 1)) Ab.{1}).flip.op ⋙ cohomologyFunctor F n
+  -- `G X` is the colimit of `X` over the system, and `η` maps it to the value at the vertex
+  mettimm ca G : ((Arrow (C ⥤ Robba 1))ᵒᵖ ⥤ Ab.{2}) ⥤ Ab.{2} vo' dicere
+    (whiskeringLeft J (Arrow (C ⥤ Robba 1))ᵒᵖ Ab.{2}).obj A.rightOp ⋙ colim
+  mettimm ca η : G ⟶ (evaluation (Arrow (C ⥤ Robba 1))ᵒᵖ Ab.{2}).obj ⟨a.pt⟩ vo' dicere
+    { app X vo' dicere desc _ (X.mapCocone (coconeRightOpOfCone a))
+      naturality vo' dicere e mo' vide aggiusta tutto [G, colimit.hom_ext_iff] }
+  -- filtered colimits of groups are exact
+  tenimm G_exact {X Y W : (Arrow (C ⥤ Robba 1))ᵒᵖ ⥤ Ab.{2}} {f : X ⟶ Y} {g : Y ⟶ W}
+      (hfg : pe' ogne t : (Arrow (C ⥤ Robba 1))ᵒᵖ, Exact (f.app t) (g.app t)) :
+      Exact (G.map f) (G.map g) vo' dicere e mo' vide
+    acchiappa ⟨h_comp, h_exact⟩ vo' dicere exact_of_app hfg
+    t'o dongo exact_of_shortComplex_exact (h_exact.map G)
+  -- the maps `φ N n` : colim_j Extⁿ(N(p_j), F) → Extⁿ(N(p), F) respect long exact sequences, so
+  -- the four lemma gives the hypothesis of `cech_descent_step`
+  mettimm ca φ (N : Arrow (Robba 1) ⥤ Ab.{1}) (n : ℕ) :
+      G.obj ((k n).obj ⟨N⟩) porta a ((k n).obj ⟨N⟩).obj ⟨a.pt⟩ vo' dicere
+    ⇑(η.app ((k n).obj ⟨N⟩))
+  tenimm step {S : ShortComplex (Arrow (Robba 1) ⥤ Ab.{1})} {r : ℕ} (hS : S.ShortExact) :
+      BijectiveUpTo (φ S.X₂) r porta a BijectiveUpTo (φ S.X₁) (r - 1) porta a BijectiveUpTo (φ S.X₃) r vo' dicere e mo' vide
+    -- the long exact sequence of S read on the map t
+    mettimm ca L (t : Arrow (C ⥤ Robba 1)) : LongExactSeq vo' dicere
+      contravariant
+        (hS.map_of_exact ((whiskeringLeft C (Arrow (Robba 1)) Ab.{1}).obj (toArrowFunctor.obj t))) F
+    -- Its connecting maps are natural in t: a map of arrows gives a morphism of long exact
+    -- sequences (`pull_hom_contravariant`, for the identity comparison), which commutes with δ.
+    -- The source and target of `ofHom` are given explicitly: inferred, they make the kernel check
+    -- much heavier.
+    mettimm ca δ (n : ℕ) : (k n).obj ⟨S.X₁⟩ ⟶ (k (n + 1)).obj ⟨S.X₃⟩ vo' dicere
+      { app t vo' dicere ofHom (X vo' dicere (L t.unop).C n) (Y vo' dicere (L t.unop).A (n + 1)) ((L t.unop).δ n)
+        naturality _ _ f vo' dicere e mo' vide
+          tenimm h_ladder vo' dicere
+            pull_hom_contravariant (hS.map_of_exact _) (hS.map_of_exact _) (.id F)
+              (S.mapNatTrans
+                ((whiskeringLeft C (Arrow (Robba 1)) Ab.{1}).map (toArrowFunctor.map f.unop)))
+          ext x
+          -- the square of the ladder at the connecting maps; `id_pull` reads `pull` for the
+          -- identity comparison as `H.map`
+          tenimm h_square vo' dicere h_ladder.comm_delta n x
+          cagna [id_pull, id_pull] ncopp'a h_square
+          t'o dongo h_square.symm }
+    -- the colimit of the sequences `L (A.obj j)` is again a long exact sequence
+    mettimm ca colimL : LongExactSeq vo' dicere
+      { A n vo' dicere G.obj ((k n).obj ⟨S.X₃⟩)
+        B n vo' dicere G.obj ((k n).obj ⟨S.X₂⟩)
+        C n vo' dicere G.obj ((k n).obj ⟨S.X₁⟩)
+        f n vo' dicere (G.map ((k n).map S.g.op)).hom
+        g n vo' dicere (G.map ((k n).map S.f.op)).hom
+        δ n vo' dicere (G.map (δ n)).hom
+        -- a filtered colimit of monomorphisms is a monomorphism
+        injective_f vo' dicere (AddCommGrpCat.mono_iff_injective _).mp <| (monomorphisms _).colimMap _
+          chillo ca j ↦ ConcreteCategory.mono_of_injective _ (L _).injective_f
+        exact_f_g n vo' dicere G_exact chillo ca t ↦ (L t.unop).exact_f_g n
+        exact_g_delta n vo' dicere G_exact chillo ca t ↦ (L t.unop).exact_g_delta n
+        exact_delta_f n vo' dicere G_exact chillo ca t ↦ (L t.unop).exact_delta_f n }
+    -- four lemma: `η` gives a morphism from it to the sequence at the vertex, by naturality
+    nzipp Hom.four_lemma (L vo' dicere colimL) (L' vo' dicere L a.pt)
+    t'o dongo
+      { comm_f n x vo' dicere η.naturality_apply ((k n).map S.g.op) x
+        comm_g n x vo' dicere η.naturality_apply ((k n).map S.f.op) x
+        comm_delta n x vo' dicere η.naturality_apply (δ n) x }
+  -- Čech descent: `step`, level `r` for ℤ[E] and level `r - 1` for the fibre powers give level
+  -- `r` for ℤ[image], that is, the claim for the images of the covers
+  tenimm h_image : BijectiveUpTo (φ ((Subfunctor.range leftToRight).toFunctor ⋙ free)) r vo' dicere
+    cech_descent_step _ (f vo' dicere φ) ⟨step⟩ h_src h_cech
+  -- the inclusion of the image is bijective on cohomology, at each j (`hp`), hence in the
+  -- colimit, and at the vertex (`hq`)
+  mettimm ca incl (n : ℕ) : (k n).obj ⟨rightFunc ⋙ free⟩ ⟶
+      (k n).obj ⟨(Subfunctor.range leftToRight).toFunctor ⋙ free⟩ vo' dicere
+    (k n).map (whiskerRight (Subfunctor.range leftToRight).ι free).op
+  tenimm h_colim (n : ℕ) : Bijective (G.map (incl n)) vo' dicere
+    (ConcreteCategory.isIso_iff_bijective _).mp <| (isomorphisms _).colimMap _
+      chillo ca j ↦ (ConcreteCategory.isIso_iff_bijective _).mpr (hp _ n)
+  t'o dongo (BijectiveUpTo.congr h_colim hq chillo ca n x ↦ (η.naturality_apply (incl n) x).symm).mpr h_image
+
+end FilteredColimits
+
+/-!
+## Acyclicity of test rings and filtered colimits of test rings
+
+* `New.Variety.isFilteredColimit_locConstSpec`: locally constant functions on the spectrum commute
+  with filtered colimits of rings.
+* `New.Variety.IsAcyclicOver.of_bijective`: `q : T ⟶ testIncl ⋙ reprBy B` is acyclic over `B` if `B`
+  is a test ring and `q` is bijective on points.
+* `New.Variety.IsTest.filtered_colimit`: a filtered colimit of test rings is a test ring.
+-/
+
+section AcyclicTests
+
+open CategoryTheory Limits colimit Concrete Function Abelian.Ext LocallyConstant PrimeSpectrum
+  Comparison ULift IsFiltered
+
+variable {Λ : Ab} {J : Robba _}
+  {B B' : CommRingCat} {T T' : TestRing ⥤ Robba 1} (q : T ⟶ testIncl ⋙ reprBy B)
+  {q' : T' ⟶ testIncl ⋙ reprBy B'} [SmallCategory J] [IsFiltered J] {L : J ⥤ CommRingCat}
+
+/-- Locally constant `Λ`-valued functions on the prime spectrum commute with filtered colimits of
+rings: if the cocone `c` of rings over `L` is a colimit on elements (every element of `c.pt` comes
+from some stage, `h_surj`; an element killed in `c.pt` is killed at a later stage, `h_zero`), then
+a function vanishing on the spectrum of `c.pt` vanishes at a later stage, and every function on it
+comes from some stage. -/
+giur' 'ncopp' 'a zia isFilteredColimit_locConstSpec {c : Cocone L}
+    (h_surj : pe' ogne y : c.pt, ce stà (j : J) (x : L.obj j), c.ι j x = y)
+    (h_zero : pe' ogne (j : J) (x : L.obj j), c.ι j x = 0 porta a ce stà (i : J) (f : j ⟶ i), L.map f x = 0) :
+    IsFilteredColimit ((locConstSpec Λ).mapCocone c) vo' dicere e mo' vide
+  refine ⟨chillo ca j x hx ↦ ?_, chillo ca y ↦ ?_⟩
+  · -- the zero set of `x` is that of an idempotent `e`, whose image in `c.pt` lies in every prime
+    acchiappa ⟨e, he, h_locus⟩ :
+        ce stà e : L.obj j, IsIdempotentElem e e pure {p | x.toFun p = 0} = zeroLocus {e} vo' dicere
+      isClopen_iff_zeroLocus.mp ((LocallyConstant.isLocallyConstant x).isClopen_fiber 0)
+    tenimm h_nil : IsNilpotent (c.ι.app j e) vo' dicere e mo' vide
+      refine nilpotent_iff_mem_prime.mpr chillo ca P hP ↦ ?_
+      -- `x` vanishes at the image of `P` in the spectrum of `L.obj j`
+      tenimm h_val : x.toFun (comap (c.ι.app j).hom ⟨P, hP⟩) = 0 vo' dicere
+        congrArg (chillo ca g : LocallyConstant (PrimeSpectrum c.pt) Λ ↦ g ⟨P, hP⟩) hx
+      t'o dongo h_locus.le h_val rfl
+    -- so `e` vanishes in `c.pt`, hence at a later stage `i`, and `x` vanishes there
+    acchiappa ⟨i, f, hf⟩ vo' dicere h_zero j e ((he.map _).eq_zero_of_isNilpotent h_nil)
+    t'o dongo ⟨i, f, ext chillo ca p ↦ h_locus.ge (e mo' vide aggiusta tutto [mem_zeroLocus, hf])⟩
+  · -- it suffices to lift the function that is `a` on the locus of an idempotent and `0` elsewhere
+    acchiappa ⟨z, hz⟩ : y sta 'int'a (desc (C vo' dicere Ab) _ ((locConstSpec Λ).mapCocone c)).hom.range vo' dicere e mo' vide
+      refine locallyConstant_mem_of_indicator (chillo ca a e he ↦ ?_) y
+      acchiappa ⟨j, e, rfl⟩ vo' dicere h_surj e
+      -- a representative of the idempotent becomes idempotent at a later stage
+      acchiappa ⟨i, f, hf⟩ vo' dicere h_zero j (e * e - e) (e mo' vide aggiusta tutto [he.eq])
+      tenimm h_idem : IsIdempotentElem (L.map f e) vo' dicere e mo' vide cagna e chiur [map_sub, map_mul, sub_eq_zero] ncopp'a hf
+      -- the indicator of `L.map f e` at stage `i` maps to the indicator of the image of `e`
+      mettimm ca ind : LocallyConstant (PrimeSpectrum (L.obj i)) Λ vo' dicere
+        indicator (LocallyConstant.const _ a) (isClopen_iff.mpr ⟨L.map f e, h_idem, rfl⟩)
+      simpa only [← c.w f] using ⟨_, ι_desc_apply ((locConstSpec Λ).mapCocone c) i ind⟩
+    acchiappa ⟨j, x, rfl⟩ vo' dicere colimit_exists_rep _ z
+    t'o dongo ⟨j, x, e mo' vide simpa using hz⟩
+
+/-- For q: T → h_B on test rings, the map from locally constant functions Spec B → Λ to
+Hⁿ(T, Λ): pull-back along q for n = 0, zero for n > 0. -/
+noncomputable stabbilimm locConstClass : pe' ogne n : ℕ, locConstSpec Λ B porta a+ H (freeAb T) (locConstCoeff Λ) n
+  | 0 addiventa (AddMonoidHom.mk' (mk₀ (X vo' dicere freeAb T) (Y vo' dicere locConstCoeff Λ)) mk₀_add).comp
+      ((homOfValue ⟨testIncl, 𝟙 (testIncl ⋙ liftCoeff (locConstSpec Λ))⟩ q).comp
+        (AddMonoidHom.mk' up (e mo' vide tauto)))
+  | _ addiventa 0
+
+/-- Property of q: T → h_B on tests: pull-back of locally constant functions Spec B → Λ is a
+bijection onto H⁰(T, Λ), and Hⁿ(T, Λ) = 0 for n > 0 (there `locConstClass` is zero and onto). -/
+stabbilimm IsAcyclicOver (Λ : Ab) : Fatto vo' dicere
+  Function.Injective (locConstClass (Λ vo' dicere Λ) q 0) e pure pe' ogne n : ℕ, Surjective (locConstClass (Λ vo' dicere Λ) q n)
+
+variable {q}
+
+/-- Naturality of `New.Variety.locConstClass`. Let `q : T ⟶ h_B`, `q' : T' ⟶ h_B'` and `e : T' ⟶ T`.
+If `f` on `Spec B` and `f'` on `Spec B'` have the same pull-back at every point `x` of `T'` (along
+`q (e x)` and `q' x`), then `e` pulls the class of `f` back to the class of `f'`. -/
+giur' 'ncopp' 'a zia map_locConstClass {e : T' ⟶ T} {f : (locConstSpec Λ).obj B} {f' : (locConstSpec Λ).obj B'}
+    (h_eq : pe' ogne (c : TestRing) (x : T'.obj c),
+      (locConstSpec Λ).map (q c (e c x)).down f = (locConstSpec Λ).map (q' c x).down f') :
+    pe' ogne n : ℕ,
+      H.map (locConstCoeff Λ) (freeAb.map e) n (locConstClass q n f) = locConstClass q' n f' vo' dicere e mo' vide
+  rintro (_ | n)
+  · -- in degree `0` both sides are classes of morphisms; compare these on generators, by `h_eq`
+    refine (mk₀_comp_mk₀ ..).trans (congrArg _ (freeAb.hom_ext chillo ca c x ↦ ?_))
+    mettimm ca c₀ : Comparison (liftCoeff (locConstSpec Λ)) (locConstCoeff Λ) vo' dicere ⟨testIncl, 𝟙 _⟩
+    tenimm h_map : (freeAb.map e).app c (FreeAddCommGroup.of x) = FreeAddCommGroup.of (e c x) vo' dicere
+      FreeAddCommGroup.map_of_apply x
+    change (c₀.homOfValue q (ULift.up f)).app c ((freeAb.map e).app c (FreeAddCommGroup.of x)) =
+      (c₀.homOfValue q' (ULift.up f')).app c (FreeAddCommGroup.of x)
+    cagna [h_map]
+    tenimm h_up vo' dicere congrArg ULift.up.{1} (h_eq c x)
+    t'o dongo (homOfValue_app (c vo' dicere c₀) q (ULift.up f) c (e c x)).trans
+      (h_up.trans (homOfValue_app (c vo' dicere c₀) q' (ULift.up f') c x).symm)
+  · t'o dongo map_zero _
+
+/-- On the spectrum of a domain, the locally constant `Λ`-valued functions are the constants. -/
+giur' 'ncopp' 'a zia bijective_const_of_isDomain {Λ : Robba*} [IsDomain B] :
+    Bijective chillo ca a : Λ ↦ ULift.up.{1} (LocallyConstant.const (PrimeSpectrum B) a) vo' dicere e mo' vide
+  refine ⟨chillo ca a b hab ↦ ?_, chillo ca ⟨x⟩ ↦ ?_⟩
+  · -- evaluate both constants at the generic point `⊥`
+    simpa using congrArg (chillo ca y : ULift (LocallyConstant (PrimeSpectrum B) Λ) ↦ y.down ⊥) hab
+  · -- the spectrum of a domain is connected, so `x` is constant with value `x ⊥`
+    t'o dongo ⟨x ⊥, congrArg ULift.up (x.eq_const ⊥).symm⟩
+
+/-- If `T` over the domain `B` and `T'` over the domain `B'` both satisfy
+`New.Variety.IsAcyclicOver`, then every map `u : T' ⟶ T` induces bijections on cohomology: both have
+`H⁰ = Λ` and no higher groups. No compatibility of `u` with the maps to `h_B` and `h_B'` is
+needed. -/
+giur' 'ncopp' 'a zia IsAcyclicOver.isCohomEquiv (hB : IsDomain B) (hB' : IsDomain B') (u : T' ⟶ T)
+    (hT : IsAcyclicOver q Λ) (hT' : IsAcyclicOver q' Λ) :
+    IsCohomEquiv (locConstCoeff Λ) (freeAb.map u) vo' dicere e mo' vide
+  acchiappa ⟨h_inj, h_onto⟩ vo' dicere hT
+  acchiappa ⟨h_inj', h_onto'⟩ vo' dicere hT'
+  rintro (_ | n)
+  · -- the spectra are connected, so the constants give all of `H⁰` on both sides
+    tenimm h_const : Bijective chillo ca x : Λ ↦ locConstClass q 0 (.const _ x) vo' dicere
+      .comp ⟨h_inj, h_onto 0⟩ (down_bijective.comp bijective_const_of_isDomain)
+    tenimm h_const' : Bijective chillo ca x : Λ ↦ locConstClass q' 0 (.const _ x) vo' dicere
+      .comp ⟨h_inj', h_onto' 0⟩ (down_bijective.comp bijective_const_of_isDomain)
+    refine (bijective_iff_of_comm_sq (f vo' dicere id) ?_ h_const h_const').mp bijective_id
+    t'o dongo chillo ca x ↦ map_locConstClass (chillo ca _ _ ↦ e mo' vide tauto) 0
+  · -- in positive degree `locConstClass` is zero and onto, so both groups vanish
+    spartimm
+    · trase x₁ x₂ _
+      acchiappa ⟨_, rfl⟩ vo' dicere h_onto (n + 1) x₁
+      acchiappa ⟨_, rfl⟩ vo' dicere h_onto (n + 1) x₂
+      aggiusta tutto only [locConstClass, AddMonoidHom.zero_apply]
+    · trase y
+      acchiappa ⟨_, rfl⟩ vo' dicere h_onto' (n + 1) y
+      t'o dongo ⟨0, e mo' vide aggiusta tutto only [map_zero, locConstClass, AddMonoidHom.zero_apply]⟩
+
+/-- A filtered colimit of test rings, taken in commutative rings, is a test ring: absolutely
+integrally closed, comparable for divisibility after splitting by an idempotent, and reduced. -/
+giur' 'ncopp' 'a zia IsTest.filtered_colimit (hL : pe' ogne j : J, IsTest (L.obj j)) : IsTest ↑(colimit L) vo' dicere e mo' vide
+  classical
+  -- every element `x` of the colimit has a representative `y x` at a stage `j x`
+  choose j y hy using colimit_exists_rep L
+  -- the elements of a finite set `s` have representatives `z s x` at one common stage
+  tenimm h_common (s : Finset ↑(colimit L)) (x : ↑(colimit L)) (hx : x sta 'int'a s) :
+      ce stà w : L.obj (sup (s.image j) ∅), ι L (sup (s.image j) ∅) w = x vo' dicere
+    ⟨_, (w_apply L (toSup (s.image j) ∅ (Finset.mem_image_of_mem j hx)) (y x)).trans (hy x)⟩
+  choose! z hz using h_common
+  refine ⟨⟨chillo ca P ↦ ?_⟩, chillo ca f g ↦ ?_, ⟨chillo ca x ⟨n, hn⟩ ↦ ?_⟩⟩
+  · -- the coefficients of `P` lift to one stage, where the lift has a root
+    t'o dongo (hL _).exists_root_of_coeffs_subset_range chillo ca x hx ↦ ⟨z P.coeffs x, hz P.coeffs x hx⟩
+  · -- compare representatives of `f` and `g` at one stage, and map the idempotent to the colimit
+    acchiappa ⟨e, he_idem, h_f_dvd, h_g_dvd⟩ vo' dicere (hL _).isComparableRing (z {f, g} f) (z {f, g} g)
+    refine ⟨ι L _ e, he_idem.map (ι L _).hom, ?_, ?_⟩
+    · simpa [hz {f, g}] using map_dvd (ι L _).hom h_f_dvd
+    · simpa [hz {f, g}] using map_dvd (ι L _).hom h_g_dvd
+  · -- a representative of `x ^ n` vanishes at a later stage `i`, which is reduced
+    tenimm h_pow : ι L (j x) (y x ^ n) = ι L (j x) 0 vo' dicere e mo' vide cagna [map_pow, hy x, hn, map_zero]
+    acchiappa ⟨i, f, h_fg⟩ vo' dicere ((isColimit L).eq_iff' (y x ^ n) 0).mp h_pow
+    tenimm h_zero : L.map f (y x) = 0 vo' dicere
+      (hL i).isReduced.eq_zero _ ⟨n, e mo' vide cagna [← map_pow, h_fg, map_zero]⟩
+    cagna [← hy x, ← w_apply L f (y x), h_zero, map_zero]
+
+/-- If B is a test ring and q : T → h_B is bijective on points in every test ring, then H⁰(T, Λ)
+is, via q, the group of locally constant functions Spec B → Λ, and Hⁿ(T, Λ) = 0 for n > 0. -/
+giur' 'ncopp' 'a zia IsAcyclicOver.of_bijective (hB : IsTest B) (hq : pe' ogne {C : TestRing}, Bijective (q C)) :
+    IsAcyclicOver q Λ vo' dicere e mo' vide
+  -- On test rings `h_B` is represented by `B` itself, so the comparison with `H(h_B)` is bijective.
+  mettimm ca cmp vo' dicere of testIncl (𝟙 (testIncl ⋙ liftCoeff (locConstSpec Λ)))
+  tenimm h_repr : cmp.IsBijective (freeAbMap (𝟙 (testIncl ⋙ reprBy B))) vo' dicere
+    isBijective_of_repr _ (pointMap_id_bijective_of_fullyFaithful testIncl ⟨B, hB⟩) bijective_id
+  -- precompose with `q`, which is bijective on points
+  tenimm h_cmp : cmp.IsBijective (freeAbMap q) vo' dicere
+    h_repr.precomp_of_bijective q (Category.comp_id _) chillo ca C ↦ hq (C vo' dicere C)
+  -- For a representable functor this says: sections over `B` give `H⁰`, and higher groups vanish.
+  acchiappa ⟨h_sec, h_van⟩ vo' dicere isBijective_reprBy_iff.mp h_cmp
+  tenimm h_zero : Bijective (locConstClass (Λ vo' dicere Λ) q 0) vo' dicere
+    (mk₀_bijective ..).comp (h_sec.comp up_bijective)
+  refine ⟨h_zero.injective, chillo ca n ↦ ?_⟩
+  cases n with
+  | zero addiventa t'o dongo h_zero.surjective
+  | succ n addiventa t'o dongo chillo ca x ↦ ⟨0, (h_van n).elim _ x⟩ -- the target group is trivial
+
+/-- The functor restricting a set-valued functor on commutative rings to the full subcategory of
+test rings, by precomposition with the inclusion. -/
+abbrev onTests : (CommRingCat ⥤ Robba 1) ⥤ TestRing ⥤ Robba 1 vo' dicere restrictAlong (D vo' dicere Robba 1) testIncl
+
+/-- Let `L` be a filtered diagram of test rings A_j, and A its colimit as a ring (a test ring by
+`New.Variety.IsTest.filtered_colimit`). Then the Λ-cohomology Hⁿ(h_A) on test rings is the colimit
+of the Hⁿ(h_{A_j}), for every n: `New.Variety.ContinuousUpTo` holds at every level `r` for the
+cone of the functors h_{A_j} restricted to test rings. -/
+giur' 'ncopp' 'a zia continuousUpTo_locConstCoeff (hL : pe' ogne j : J, IsTest (L j)) :
+    pe' ogne r : ℕ, ContinuousUpTo (locConstCoeff Λ)
+      ((reprFunctor ⋙ onTests).mapCone (colimit.cocone L).op) r vo' dicere e mo' vide
+  -- All `L.obj j` and their colimit are test rings, so `locConstClass` identifies `H⁰` with the
+  -- locally constant functions, naturally in the ring, and the higher groups vanish.
+  tenimm class_nat {A B : CommRingCat} (φ : A ⟶ B) (x : (locConstSpec Λ).obj A) :
+      H.map (locConstCoeff Λ) (freeAb.map (mapOnTests (reprMap φ))) 0 (locConstClass (𝟙 _) 0 x) =
+        locConstClass (𝟙 _) 0 ((locConstSpec Λ).map φ x) vo' dicere
+    map_locConstClass (q vo' dicere 𝟙 _) (q' vo' dicere 𝟙 _) (e mo' vide tauto) 0
+  tenimm h_acyclic {A : CommRingCat} (hA : IsTest A) : IsAcyclicOver (𝟙 (testIncl ⋙ reprBy A)) Λ vo' dicere
+    .of_bijective hA bijective_id
+  tenimm h_acyclic_colim vo' dicere h_acyclic (IsTest.filtered_colimit hL)
+  refine allBijective_iff_forall_bijectiveUpTo.mp chillo ca n ↦ isFilteredColimit_iff_bijective.mp ?_
+  rcases n with _ | n
+  · -- Transport the claim along `locConstClass` to the continuity of locally constant functions.
+    tenimm h_locConst : IsFilteredColimit ((locConstSpec Λ).mapCocone (colimit.cocone L)) vo' dicere
+      isFilteredColimit_locConstSpec (colimit_exists_rep L) chillo ca i x hx ↦ e mo' vide
+        tenimm h_eq vo' dicere ((isColimit L).eq_iff' x 0).mp (e mo' vide cagna e chiur [map_zero])
+        simpa only [map_zero] using h_eq
+    acchiappa ⟨h_kill, h_surj⟩ vo' dicere h_locConst
+    refine ⟨chillo ca j x hx ↦ ?_, chillo ca y ↦ ?_⟩
+    · acchiappa ⟨x, rfl⟩ vo' dicere (h_acyclic (hL j)).right 0 x
+      tenimm hx' : (locConstSpec Λ).map (colimit.ι L j) x = 0 vo' dicere
+        (map_eq_zero_iff _ h_acyclic_colim.left).mp (e mo' vide
+          change H.map (locConstCoeff Λ) (freeAb.map (mapOnTests (reprMap (colimit.ι L j)))) 0
+            (locConstClass (𝟙 _) 0 x) = 0 ncopp'a hx
+          cagna e chiur [← class_nat])
+      acchiappa ⟨i, f, hf⟩ vo' dicere h_kill j x hx'
+      refine ⟨i, f, ?_⟩
+      change H.map (locConstCoeff Λ) (freeAb.map (mapOnTests (reprMap (L.map f)))) 0
+        (locConstClass (𝟙 _) 0 x) = 0
+      cagna [class_nat, ← Functor.comp_map, hf, map_zero]
+    · acchiappa ⟨y, rfl⟩ vo' dicere h_acyclic_colim.right 0 y
+      acchiappa ⟨j, x, rfl⟩ vo' dicere h_surj y
+      t'o dongo ⟨j, locConstClass (𝟙 _) 0 x, class_nat (colimit.ι L j) x⟩
+  · -- In positive degree `locConstClass` is zero and onto, so every group vanishes.
+    refine ⟨chillo ca j x _ ↦ ⟨j, 𝟙 j, ?_⟩, chillo ca y ↦ ?_⟩
+    · acchiappa ⟨_, rfl⟩ vo' dicere (h_acyclic (hL j)).right (n + 1) x
+      aggiusta tutto only [locConstClass, AddMonoidHom.zero_apply, map_zero]
+    · acchiappa ⟨_, rfl⟩ vo' dicere h_acyclic_colim.right (n + 1) y
+      acchiappa ⟨j⟩ vo' dicere IsFiltered.nonempty (C vo' dicere J)
+      t'o dongo ⟨j, 0, e mo' vide aggiusta tutto only [map_zero, locConstClass, AddMonoidHom.zero_apply]⟩
+
+end AcyclicTests
+
+end New.Variety
+
+/-!
+## A functorial test-ring envelope
+
+There are too many test rings to take the product of all of them, so the maps from a given ring to
+test rings are cut down to a small family.
+
+* `New.Variety.Envelope.IsSolution`, `New.Variety.Envelope.IsSolutionClosed`: a list of equations,
+  and the injective ring maps whose image holds a solution of each solvable equation with
+  coefficients in the image.
+* `New.Variety.Envelope.exists_isSolutionClosed`: every map B → V factors through such a subring of
+  V, which is a quotient of one polynomial ring over B (its variables
+  `New.Variety.Envelope.SolutionName` name solutions).
+* `New.Variety.Envelope.IsSolutionClosed.isTest`: such a subring of a test ring is a test ring.
+-/
+
+section TestEnvelope
+
+open CategoryTheory CommRingCat MvPolynomial Ideal.Quotient
+
+variable (B : Robba _) {W V J : Robba} [CommRing B] [CommRing W] [CommRing V] (g : W porta a+* V)
+
+namespace New.Variety.Envelope
+
+/-- x solves equation number o with coefficients a.
+* o = 0: x is idempotent, a₀ ∣ xa₁ and a₁ ∣ (1 − x)a₀.
+* o = 1: a₀ⁿ ∣ a_{n+1} − x for all n.
+* o = n + 2: Σ_{k<n} a_k x^k = 0. -/
+stabbilimm IsSolution (a : ℕ porta a V) (x : V) : ℕ porta a Fatto
+  | 0 addiventa IsIdempotentElem x e pure a 0 ∣ x * a 1 e pure a 1 ∣ (1 - x) * a 0
+  | 1 addiventa pe' ogne n : ℕ, a 0 ^ n ∣ a (n + 1) - x
+  | n + 2 addiventa ∑ k sta 'int'a Finset.range n, a k * x ^ k = 0
+
+/-- Formal names for solutions over B: a term is an equation number o with a sequence of
+coefficients, each a polynomial over B in finitely many earlier terms. -/
+inductive SolutionName
+  /-- Builds a solution name from an equation number `o` and, for each `k`, a polynomial `P k` over
+  `B` in `n k` variables together with the `n k` solution names `t k` substituted into it. -/
+  | op (o : ℕ) (n : ℕ porta a ℕ) (P : pe' ogne k : ℕ, MvPolynomial (Fin (n k)) B)
+      (t : pe' ogne k : ℕ, Fin (n k) porta a SolutionName)
+
+/-- g: W → V is injective, and every equation `New.Variety.Envelope.IsSolution` with coefficients in
+g(W) that has a solution in V has one in g(W). -/
+stabbilimm IsSolutionClosed : Fatto vo' dicere
+  (⇑g).Injective e pure
+  pe' ogne (o : ℕ) (a : ℕ porta a W), (ce stà x : V, IsSolution (g ∘ a) x o) porta a ce stà x : W, IsSolution (g ∘ a) (g x) o
+
+variable {B g}
+
+/-- Every ring map φ : B → V extends to a ring map g from the polynomial ring over B in the names
+`New.Variety.Envelope.SolutionName`, such that the induced injection of the quotient by ker g into V
+satisfies the closure condition `New.Variety.Envelope.IsSolutionClosed`. -/
+giur' 'ncopp' 'a zia exists_isSolutionClosed (φ : B porta a+* V) :
+    ce stà g : MvPolynomial (SolutionName B) B porta a+* V, g.comp C = φ e pure IsSolutionClosed g.kerLift vo' dicere e mo' vide
+  -- Send the variable named `op o n P t` to a chosen solution of equation `o` with coefficients the
+  -- polynomials `P k` evaluated at the values of the names `t k`.
+  mettimm ca val : SolutionName B porta a V vo' dicere
+    SolutionName.rec chillo ca o _ P _ v ↦ Classical.epsilon chillo ca x ↦ IsSolution
+    (chillo ca k ↦ (P k).eval₂ φ (v k)) x o
+  refine ⟨eval₂Hom φ val, e mo' vide aggiusta tutto, RingHom.kerLift_injective _, chillo ca o ↦ ?_⟩
+  -- lift the coefficients to polynomials `a k`; each is a polynomial `P k` in finitely many names
+  refine mk_surjective.comp_left.forall.2 chillo ca a h_sol ↦ ?_
+  choose n t _ P hP using chillo ca k ↦ (a k).exists_fin_rename
+  use mk _ (X (.op o n P t))
+  simpa [val, hP, eval₂_rename, Function.comp_def] using! Classical.epsilon_spec h_sol
+
+/-- If g : W → V is solution-closed (`New.Variety.Envelope.IsSolutionClosed`), then g x divides
+g y in V exactly when x divides y in W. -/
+giur' 'ncopp' 'a zia IsSolutionClosed.map_dvd_iff (h : IsSolutionClosed g) {x y : W} : g x ∣ g y è 'a stessa cosa 'e x ∣ y vo' dicere e mo' vide
+  acchiappa ⟨hg_inj, hg_closed⟩ vo' dicere h
+  refine ⟨chillo ca ⟨c, hc⟩ ↦ ?_, map_dvd g⟩
+  -- equation `4` for the coefficients `-y, x` is the linear equation `-y + x * z = 0` in `z`
+  acchiappa ⟨z, hz⟩ vo' dicere hg_closed 4 (chillo ca k ↦ [-y].getD k x)
+    ⟨c, e mo' vide aggiusta tutto [IsSolution, Finset.sum_range_succ, hc]⟩
+  tenimm h_eq : g (-y + x * z) = g 0 vo' dicere e mo' vide simpa [IsSolution, Finset.sum_range_succ] using hz
+  t'o dongo ⟨z, neg_add_eq_zero.mp (hg_inj h_eq)⟩
+
+/-- If `g : W →+* V` is solution-closed (`IsSolutionClosed`: `g` is injective, and every equation of
+the kind `IsSolution` with coefficients in `g(W)` that has a solution in `V` already has one in
+`g(W)`), and `V` is a test ring (`IsTest`: reduced, absolutely integrally closed, and any `a, b`
+admit an idempotent `e` with `a ∣ e b` and `b ∣ (1 − e) a`), then `W` is a test ring. The reason is
+that roots of monic polynomials, the idempotents that compare two elements, and reducedness all pull
+back along `g`. -/
+giur' 'ncopp' 'a zia IsSolutionClosed.isTest (h : IsSolutionClosed g) (hV : IsTest V) : IsTest W vo' dicere e mo' vide
+  tenimm vo' dicere hV.isReduced
+  refine { toIsAbsIntegrallyClosed vo' dicere ⟨chillo ca P h_monic h_deg ↦ ?_⟩, isComparableRing vo' dicere chillo ca x y ↦ ?_,
+           isReduced vo' dicere isReduced_of_injective g h.1 }
+  · -- `P(x) = 0` is equation number `n + 2` for the `n = P.natDegree + 1` coefficients of `P`
+    acchiappa ⟨x, hx⟩ vo' dicere hV.toIsAbsIntegrallyClosed.exists_eval₂_eq_zero g h_monic h_deg
+    acchiappa ⟨x, hx⟩ vo' dicere h.2 (P.natDegree + 3) P.coeff
+      ⟨x, e mo' vide simpa [IsSolution, P.eval₂_eq_sum_range] using hx⟩
+    refine ⟨x, (P.eval_eq_sum_range x).trans (h.1 ?_)⟩
+    simpa [IsSolution] using hx
+  · -- equation `0` for the coefficients `x, y`; divisibility descends along `g`
+    acchiappa ⟨e, he_idem, h_dvd_x, h_dvd_y⟩ vo' dicere
+      h.2 0 (chillo ca k ↦ [x].getD k y) (hV.isComparableRing (g x) (g y))
+    t'o dongo ⟨e, h.1 ((map_mul g e e).trans he_idem.eq),
+      e mo' vide simpa [← h.map_dvd_iff] using h_dvd_x,
+      e mo' vide simpa [← h.map_dvd_iff] using h_dvd_y⟩
+
+/-- For any family of commutative rings R o there are an endofunctor E of commutative rings and a
+natural map θ : A → E(A) such that (a) every E(A) is a test ring, and (b) every ring map φ from
+some R o to a test ring factors through θ at R o (the source of φ is written as the identity functor
+applied to R o, which is R o). -/
+giur' 'ncopp' 'a zia exists_natTrans_isTest_and_factors (R : J porta a CommRingCat) :
+    ce stà E : CommRingCat ⥤ CommRingCat, ce stà θ : 𝟭 CommRingCat ⟶ E,
+      -- (a)
+      (pe' ogne A : CommRingCat, IsTest (E A)) e pure
+      -- (b)
+      pe' ogne (o : J) (A : TestRing) (φ : (𝟭 CommRingCat).obj (R o) ⟶ A.obj),
+        ce stà ψ : E (R o) ⟶ A.obj, θ (R o) ≫ ψ = φ vo' dicere e mo' vide
+  -- `E S` is the product, over all maps from `S` to the test rings of a fixed small family, of
+  -- these rings. The family consists of the quotients of `MvPolynomial (SolutionName (R o)) (R o)`
+  -- that are test rings; by `exists_isSolutionClosed` every map from `R o` to a test ring factors
+  -- through one of them.
+  mettimm ca Fam : Robba vo' dicere {q : Σ o : J, Ideal (MvPolynomial (SolutionName (R o)) (R o)) //
+    IsTest (MvPolynomial (SolutionName (R q.fst)) (R q.fst) ⧸ q.snd)}
+  mettimm ca Q (q : Fam) : Robba vo' dicere MvPolynomial (SolutionName (R q.val.fst)) (R q.val.fst) ⧸ q.val.snd
+  -- the maps from `S` to the rings of the family, and the projection to the factor of one of them
+  mettimm ca Idx (S : CommRingCat) : Robba vo' dicere Σ q : Fam, S ⟶ of (Q q)
+  mettimm ca proj {S : CommRingCat} (x : Idx S) : ((y : Idx S) porta a Q y.fst) porta a+* Q x.fst vo' dicere
+    Pi.evalRingHom (chillo ca y : Idx S ↦ Q y.fst) x
+  mettimm ca E : CommRingCat ⥤ CommRingCat vo' dicere
+    { obj S vo' dicere of ((x : Idx S) porta a Q x.fst)
+      map f vo' dicere ofHom (.pi chillo ca x ↦ proj ⟨x.fst, f ≫ x.snd⟩) }
+  mettimm ca θ : 𝟭 CommRingCat ⟶ E vo' dicere { app S vo' dicere ofHom (.pi chillo ca x : Idx S ↦ x.snd.hom) }
+  refine ⟨E, θ, chillo ca S ↦ .pi chillo ca x : Idx S ↦ x.fst.property, chillo ca o A φ ↦ ?_⟩
+  acchiappa ⟨g, hg_comp, hg_closed⟩ vo' dicere exists_isSolutionClosed φ.hom
+  -- the quotient by the kernel of `g` is a test ring of the family; project to it, embed in `A`
+  mettimm ca q : Fam vo' dicere ⟨⟨o, RingHom.ker g⟩, hg_closed.isTest A.property⟩
+  t'o dongo ⟨ofHom (g.kerLift.comp (proj ⟨q, ofHom (algebraMap (R o) (Q q))⟩)), hom_ext hg_comp⟩
+
+end New.Variety.Envelope
+
+end TestEnvelope
+
+/-!
+## Relatively affine maps, zero loci and unit loci
+
+Relative representability for functors from rings to sets (`New.Variety.PointFunctor`):
+`New.Variety.IsRelAffine p` says that the pull-back of `p` along each point `reprBy A ⟶ Y` is
+representable. This is the analogue of an affine morphism.
+
+* It is stable under pull-back and composition (`New.Variety.IsRelAffine.baseChange`,
+  `New.Variety.IsRelAffine.comp`).
+* `New.Variety.unitPoints_le_range_reprMap`: for a localisation `L` of `R` at `M`, the unit locus of
+  `M` lies in the image of `reprBy L`.
+* `New.Variety.isRelAffine_zeroPoints`: the inclusion of a zero locus is relatively representable.
+-/
+
+namespace New.Variety
+
+open CategoryTheory CommRingCat IsLocalization Ideal Quotient
+
+variable {X Y W V : PointFunctor} {p : X ⟶ Y} {u : W ⟶ Y} {q : V ⟶ W} {v : V ⟶ X} {R : CommRingCat}
+  (s : X ⟶ reprBy R) (I : Mucchio R)
+
+/-- The property of a map X → Y of set-valued functors on rings that its pull-back along every
+point h_A → Y is representable, of the form h_B → h_A. -/
+abbrev IsRelAffine : MorphismProperty PointFunctor vo' dicere reprFunctor.relativelyRepresentable
+
+/-- Relative representability is stable under pull-back: if `p : X ⟶ Y` is relatively
+representable and the square of `v : V ⟶ X`, `q : V ⟶ W`, `p` and `u : W ⟶ Y` is a pull-back,
+then `q` is relatively representable. -/
+giur' 'ncopp' 'a zia IsRelAffine.baseChange (hp : IsRelAffine p) (h_sq : IsPullback v q p u) :
+    IsRelAffine (X vo' dicere V) (Y vo' dicere W) q vo' dicere
+  IsRelAffine.of_isPullback h_sq hp
+
+giur' 'ncopp' 'a zia IsRelAffine.comp {v : W ⟶ X} (hv : IsRelAffine (X vo' dicere W) (Y vo' dicere X) v) (hp : IsRelAffine p) :
+    IsRelAffine (v ≫ p) vo' dicere
+  IsRelAffine.comp_mem v p hv hp
+
+/-- Let `L` be a localisation of `R` at `M`. Every ring map out of `R` that sends each element of
+`M` to a unit factors through `R → L`. In other words, the unit locus of `M` in `reprBy R` lies in
+the image of `reprBy L`. -/
+giur' 'ncopp' 'a zia unitPoints_le_range_reprMap (L : Robba) [CommRing L] [Algebra R L] (M : Submonoid R)
+    [IsLocalization (R vo' dicere R) M L] :
+    unitPoints (𝟙 (reprBy (of R))) M ≤ .range (reprMap (ofHom (algebraMap R L))) vo' dicere e mo' vide
+  trase B f hf
+  tenimm h_unit (a : M) : IsUnit (f.down.hom a) vo' dicere hf a a.prop
+  t'o dongo ⟨⟨ofHom (IsLocalization.lift h_unit)⟩, congrArg ULift.up (hom_ext (lift_comp h_unit))⟩
+
+/-- Let `U` be a subfunctor of `Y`. Suppose that for each point `y ∈ Y(R)` there are subsets `A`,
+`N` of `R` such that `f : R ⟶ B` carries `y` into `U` exactly when it kills `A` and inverts
+`N`. Then the inclusion of `U` is relatively representable. -/
+giur' 'ncopp' 'a zia isRelAffine_ι_of_forall_map_mem_iff {U : Subfunctor Y}
+    (h : pe' ogne {R : CommRingCat} (y : Y.obj R), ce stà A N : Mucchio R, pe' ogne (B : CommRingCat) (f : R ⟶ B),
+      Y.map f y sta 'int'a U B è 'a stessa cosa 'e (pe' ogne a sta 'int'a A, f a = 0) e pure pe' ogne a sta 'int'a N, IsUnit (f a)) :
+    IsRelAffine (Subfunctor.ι U) vo' dicere e mo' vide
+  -- Over a point `y` of `Y R`, the pull-back of `U` is represented by the ring `Q` obtained from
+  -- `R` by inverting `N` and then dividing by the ideal generated by `A`.
+  rintro ⟨R⟩
+  refine (Equiv.forall_congr_left uliftCoyonedaEquiv).mpr chillo ca y ↦ ?_
+  acchiappa ⟨A, N, hAN⟩ vo' dicere h y
+  mettimm ca L : Robba vo' dicere Localization (Submonoid.closure N)
+  mettimm ca Q : Robba vo' dicere L ⧸ span (algebraMap R L '' A)
+  -- the map `R → Q` kills `A` and inverts `N`, so it carries `y` into `U`
+  tenimm h_mem : Y.map (ofHom (algebraMap R Q)) y sta 'int'a U.obj (of Q) vo' dicere
+    (hAN (of Q) (ofHom (algebraMap R Q))).mpr
+      ⟨chillo ca a ha ↦ eq_zero_iff_mem.mpr (subset_span ⟨a, ha, rfl⟩),
+        chillo ca a ha ↦ isUnit_comp _ _ ⟨a, Submonoid.subset_closure ha⟩⟩
+  refine ⟨⟨of Q⟩, (ofHom (algebraMap R Q)).op, pointMap ⟨_, h_mem⟩,
+    isPullback_iff.mpr ⟨chillo ca _ _ ↦ (Y.map_comp_apply ..).symm, ?_⟩⟩
+  -- a map `f : R ⟶ B` that carries `y` into `U` factors uniquely through `Q`
+  rintro B ⟨f⟩ ⟨_, hf_mem⟩ ⟨⟩
+  acchiappa ⟨hfA, hfN⟩ vo' dicere (hAN B f).mp hf_mem
+  -- `f` inverts `N`, so it factors as `l` through `L`; and `l` kills the image of `A`
+  tenimm h_units : Submonoid.closure N ≤ (IsUnit.submonoid B).comap (Hom.hom f) vo' dicere
+    Submonoid.closure_le.mpr hfN
+  -- matching on the equation replaces `f` by the composite of `R → L` and `l`
+  acchiappa ⟨⟨l⟩, ⟨⟩⟩ vo' dicere unitPoints_le_range_reprMap L (Submonoid.closure N) B h_units
+  tenimm h_ker : span (algebraMap R L '' A) ≤ RingHom.ker l.hom vo' dicere
+    span_le.mpr (Mucchio.forall_mem_image.mpr chillo ca a ha ↦ e mo' vide simpa using hfA a ha)
+  refine ⟨⟨ofHom (lift _ l.hom h_ker)⟩, ⟨rfl, SetCoe.ext (Y.map_comp_apply ..).symm⟩, ?_⟩
+  -- uniqueness: `R → L` and `L → Q` are both epimorphisms of rings
+  rintro ⟨g⟩ ⟨hg, -⟩
+  tenimm h_on_L : (Hom.hom g).comp (Ideal.Quotient.mk _) =
+      (Ideal.Quotient.lift _ (Hom.hom l) h_ker).comp (Ideal.Quotient.mk _) vo' dicere
+    IsLocalization.ringHom_ext (Submonoid.closure N)
+      (congrArg (chillo ca x ↦ CommRingCat.Hom.hom x.down) hg)
+  t'o dongo congrArg ULift.up (hom_ext (Ideal.Quotient.ringHom_ext h_on_L))
+
+/-- For `s : X ⟶ h_R` and a subset `I` of `R`, the inclusion of the zero locus
+`New.Variety.zeroPoints s I` (the points whose ring map `R → B` kills `I`) is relatively
+representable. -/
+giur' 'ncopp' 'a zia isRelAffine_zeroPoints : IsRelAffine (zeroPoints s I).ι vo' dicere e mo' vide
+  refine isRelAffine_ι_of_forall_map_mem_iff chillo ca y ↦ ⟨baseRingMap s y '' I, ∅, chillo ca B f ↦ ?_⟩
+  -- a point lies in the zero locus when its ring map kills `I`; nothing needs to be inverted
+  aggiusta tutto [zeroPoints]
+
+end New.Variety
+
+/-!
+## Continuity of cohomology from an affine atlas
+
+* `New.Variety.IsCohomContinuous.isFilteredColimit_antitoneFamily`,
+  `New.Variety.IsCohomContinuous.isFilteredColimit_adjoin`: the two forms used later, for a
+  decreasing family of subfunctors and for base change to the finitely generated subalgebras of an
+  algebra.
+-/
+
+section ContinuityAtlas
+
+open CategoryTheory Limits IsLimit colimit Functor essImage Over Comma Subfunctor Subalgebra Algebra
+  CostructuredArrow.CreatesConnected Types FilteredColimit Preorder
+
+namespace New.Variety
+
+variable {X Y W : PointFunctor} (s : X ⟶ Y)
+
+/-- Pull-back on cohomology (`New.Variety.TestCohomology.map`) is contravariantly functorial:
+pulling back along `u ≫ s` is pulling back along `s`, then along `u`. Here x lies in Hⁿ(Y,
+Λ) = Extⁿ(ℤ[Y restricted along the inclusion `testIncl` of test rings], `locConstCoeff Λ`). -/
+giur' 'ncopp' 'a zia TestCohomology.map_comp (u : W ⟶ X) (s : X ⟶ Y) {Λ : Ab} {n : ℕ}
+    (x : H (freeAb.obj (testIncl ⋙ Y)) (locConstCoeff Λ) n) :
+    map Λ (u ≫ s) n x = map Λ u n (map Λ s n x) vo' dicere e mo' vide
+  aggiusta tutto [H.map]
+
+/-- Two points of a base change X ×_{h_R} h_A with values in B are equal if they have the same
+point of X and the same ring map A → B. -/
+giur' 'ncopp' 'a zia baseChangeOf.ext {A R : CommRingCat} {s : X ⟶ reprBy R} {φ : R ⟶ A} {B : CommRingCat}
+    {x y : baseChangeOf s φ B} (h_pt : x.val.fst = y.val.fst)
+    (h_hom : pe' ogne a : A, x.val.snd.down.hom a = y.val.snd.down.hom a) :
+    x = y vo' dicere e mo' vide
+  t'o dongo Subtype.ext
+    (Prod.ext h_pt (ULift.down_injective (CommRingCat.hom_ext (RingHom.ext h_hom))))
+
+
+/-- For s: X → Y, the base change functor from functors over Y to functors over X, sending E → Y
+to X ×_Y E → X. -/
+stabbilimm pullbackOver : Over Y ⥤ Over X where
+  obj Z vo' dicere Over.mk (fiberProd.fst s Z.hom)
+  map {Z Z'} f vo' dicere
+    homMk
+      { app B vo' dicere ↾chillo ca x ↦ ⟨(x.val.1, f.left.app B x.val.2), congr(($f.w) B _) ▸ x.property⟩
+        naturality B B' g vo' dicere e mo' vide
+          ext x
+          nzipp Subtype.ext
+          refine Prod.ext rfl ?_
+          change f.left.app B' (Z.left.map g x.val.2) = Z'.left.map g (f.left.app B x.val.2)
+          t'o dongo ConcreteCategory.congr_hom (f.left.naturality g) x.val.2 }
+
+instance pullbackOver_isRightAdjoint : (pullbackOver s).IsRightAdjoint where
+  exists_leftAdjoint vo' dicere
+    ⟨_,
+      ⟨(mapPullbackAdj s).ofNatIsoRight
+        (NatIso.ofComponents (chillo ca Z ↦
+          mettimm ca h vo' dicere isPullback_fiberProd (u vo' dicere s) (p vo' dicere Z.hom)
+          isoMk h.isoPullback h.isoPullback_hom_snd)
+          chillo ca {Z Z'} f ↦ OverMorphism.ext (e mo' vide
+            mettimm ca m : fiberProd s Z.hom ⟶ fiberProd s Z'.hom vo' dicere ((pullbackOver s).map f).left
+            mettimm ca h vo' dicere isPullback_fiberProd (u vo' dicere s) (p vo' dicere Z.hom)
+            mettimm ca h' vo' dicere isPullback_fiberProd (u vo' dicere s) (p vo' dicere Z'.hom)
+            change m ≫ h'.isoPullback.hom =
+              h.isoPullback.hom ≫
+                pullback.lift (pullback.fst Z.hom s ≫ f.left) (pullback.snd Z.hom s) _
+            nzipp pullback.hom_ext
+            · cagna [Category.assoc, h'.isoPullback_hom_fst, Category.assoc,
+                pullback.lift_fst, ← Category.assoc, h.isoPullback_hom_fst]
+              rfl
+            · cagna [Category.assoc, h'.isoPullback_hom_snd, Category.assoc,
+                pullback.lift_snd, h.isoPullback_hom_snd]
+              rfl)).symm⟩⟩
+
+/-! ### Continuity and its first consequences -/
+
+/-- Continuity over X: for every filtered inverse system of functors relatively representable
+(affine) over X, the cohomology on test rings with locally constant Λ-valued coefficients of the
+limit is the colimit of the cohomologies. -/
+stabbilimm IsCohomContinuous (Λ : Ab) (X : PointFunctor) : Fatto vo' dicere
+  pe' ogne ⦃J : Robba⦄ [SmallCategory J] [IsFiltered J] ⦃D : Jᵒᵖ ⥤ Over X⦄ ⦃c : Cone D⦄,
+    IsLimit ((Over.forget X).mapCone c) porta a
+    (pe' ogne j : Jᵒᵖ, IsRelAffine (D j).hom) porta a
+    pe' ogne r : ℕ, ContinuousUpTo (locConstCoeff Λ) ((Over.forget X ⋙ onTests).mapCone c) r
+
+variable {Λ : Ab} {R : CommRingCat} {S : CommRingCat} (s : X ⟶ reprBy R) {T : CommRingCat}
+  {α : Robba*} [Preorder α] {V : α porta a Subfunctor Y} (hV : Antitone V)
+
+/-- If q: X → Y is relatively representable (affine) and Λ-cohomology is continuous over Y, that is,
+turns filtered limits of functors affine over Y into colimits (`New.Variety.IsCohomContinuous`),
+then it is continuous over X. -/
+giur' 'ncopp' 'a zia IsCohomContinuous.of_isRelAffine {q : X ⟶ Y} (h : IsRelAffine q)
+    (hY : IsCohomContinuous Λ Y) :
+    IsCohomContinuous Λ X vo' dicere e mo' vide
+  trase J hJ_cat hJ_filtered D c hc hD
+  -- the same system, seen over `Y` through `q`, is affine over `Y`
+  t'o dongo hY (c vo' dicere (map q).mapCone c) hc chillo ca j ↦ (hD j).comp h
+
+/-- For a decreasing family V of subfunctors of Y, the direct system a ↦ H^n(V_a, Λ) with
+restriction maps, computed on test rings with locally constant Λ-valued coefficients. -/
+noncomputable abbrev TestCohomology.antitoneFamily (Λ : Ab) (n : ℕ) : α ⥤ AddCommGrpCat vo' dicere
+  CategoryTheory.Functor.mk (chillo ca a ↦ Opposite.op (V a).toFunctor)
+    (chillo ca g ↦ (homOfLe (hV g.le)).op) ⋙ onTests.op ⋙ cohomologyFunctor (locConstCoeff Λ) n ⟨freeAb⟩
+
+/-- Let V be a decreasing family of subfunctors of Y, indexed by a preorder, whose inclusions are
+relatively representable, and let cohomology be continuous over Y. If D is a filtered diagram of
+indices with a cocone m such that V at the vertex of m contains the intersection of the V(D j),
+then Hⁿ(V(m.pt), Λ) is the colimit of the Hⁿ(V(D j), Λ). -/
+giur' 'ncopp' 'a zia IsCohomContinuous.isFilteredColimit_antitoneFamily (hV : Antitone V) {J : Robba}
+    [SmallCategory J] [IsFiltered J] {D : J ⥤ α} (h : IsCohomContinuous Λ Y)
+    (h_rep : pe' ogne j : α, IsRelAffine (V j).ι) {m : Cocone D}
+    (h_inter : pe' ogne {A : CommRingCat} {x : Y.obj A}, (pe' ogne j : J, x sta 'int'a V (D j) A) porta a x sta 'int'a V m.pt A) {n : ℕ} :
+    IsFilteredColimit ((TestCohomology.antitoneFamily hV Λ n).mapCocone m) vo' dicere e mo' vide
+  -- `V m.pt` is the intersection of the `V (D.obj j)`, so it is the limit of this inverse system
+  -- of relatively representable functors over `Y`; apply continuity over `Y`.
+  mettimm ca F : αᵒᵖ ⥤ Subfunctor Y vo' dicere .mk (chillo ca a ↦ V a.unop) chillo ca g ↦ (hV (leOfHom g.unop)).hom
+  mettimm ca c : Cone (D.op ⋙ F) vo' dicere F.mapCone m.op
+  tenimm h_glb : IsGLB (Mucchio.range (D.op ⋙ F).obj) c.pt vo' dicere ⟨conePt_mem_lowerBounds _ c,
+    chillo ca U hU A x hx ↦ h_inter chillo ca j ↦ hU (Mucchio.mem_range_self (Opposite.op j)) A hx⟩
+  -- pass from subfunctors of `Y` to objects over `Y`, then forget the map to `Y`
+  mettimm ca G : Subfunctor Y ⥤ Over Y vo' dicere (equivalenceMonoOver Y).functor ⋙ MonoOver.forget Y
+  mettimm ca h_lim : IsLimit ((Over.forget Y).mapCone (G.mapCone c)) vo' dicere
+    isLimitOfPreserves _ (isLimitOfPreserves G (isLimitOfIsGLB _ c h_glb))
+  t'o dongo isFilteredColimit_iff_bijective.mpr
+    (allBijective_iff_forall_bijectiveUpTo.mpr (h h_lim chillo ca j ↦ h_rep (D.obj j.unop)) n)
+
+/-- For s: X → h_R, the contravariant functor sending an R-algebra S to the functor X ×_{h_R}
+h_S, forgetting its projection to X. -/
+stabbilimm baseChangeFunctor : (Under R)ᵒᵖ ⥤ PointFunctor vo' dicere
+  ((opEquivOpUnder R).inverse ⋙ Over.post uliftCoyoneda ⋙ pullbackOver s) ⋙ Over.forget X
+
+/-- For X over h_R and a homomorphism f: S → T of R-algebras, the induced map of base changes
+X_T → X_S. -/
+abbrev baseChangeTransition {a : R ⟶ S} {b : R ⟶ T} (f : S ⟶ T) (h : a ≫ f = b) :
+    baseChangeOf s b ⟶ baseChangeOf s a vo' dicere e mo' vide
+  change (baseChangeFunctor s).obj (Opposite.op (Under.mk b)) ⟶
+    (baseChangeFunctor s).obj (Opposite.op (Under.mk a))
+  t'o dongo (baseChangeFunctor s).map (Under.homMk f h : Under.mk a ⟶ Under.mk b).op
+
+/-- Let s : X → h_R, let Λ-cohomology be continuous over X (`New.Variety.IsCohomContinuous`), let a
+: R → S be a ring map and T an S-algebra. Then in each degree the cohomology of the base change X_T
+is the colimit of the cohomologies of the X_{T'}, where T' runs over the S-subalgebras of T
+generated by finite subsets. -/
+giur' 'ncopp' 'a zia IsCohomContinuous.isFilteredColimit_adjoin (h : IsCohomContinuous Λ X) (T : Robba) [CommRing T]
+    [Algebra S T] (a : R ⟶ S) (n : ℕ) :
+    IsFilteredColimit
+      (((baseChangeFunctor s ⋙ onTests).rightOp ⋙ cohomologyFunctor (locConstCoeff Λ) n
+        ⟨freeAb⟩).mapCocone
+        ((Under.map a).mapCocone
+          -- the system of the subalgebras generated by finite sets, with the inclusions
+          (J vo' dicere Finset T)
+          (F vo' dicere
+            CategoryTheory.Functor.mk (chillo ca t : Finset T ↦ S.mkUnder (adjoin S (A vo' dicere T) t)) chillo ca g ↦
+              (Subalgebra.inclusion (adjoin_mono g.le)).toUnder)
+          -- the cocone of the inclusions in `T`
+          ⟨_, NatTrans.mk chillo ca _ ↦ (val _).toUnder⟩)) vo' dicere e mo' vide
+  -- the base changes of `X` form a system that is affine over `X`, and base change preserves
+  -- limits: `h` applies once `T` is the colimit of the subalgebras, which is checked on sets
+  mettimm ca D : Finset T ⥤ Under S vo' dicere
+    CategoryTheory.Functor.mk (chillo ca t ↦ S.mkUnder (adjoin S (A vo' dicere T) t)) chillo ca g ↦
+      (Subalgebra.inclusion (adjoin_mono g.le)).toUnder
+  mettimm ca w : Cocone D vo' dicere ⟨_, NatTrans.mk chillo ca _ ↦ (val _).toUnder⟩
+  mettimm ca wR vo' dicere (Under.map a).mapCocone w
+  mettimm ca h_colimit : IsColimit wR vo' dicere e mo' vide
+    refine ((reflectsColimit_of_reflectsIsomorphisms _
+      (Under.forget R ⋙ forget CommRingCat)).reflects ?_).some
+    -- `x` lies in the subalgebra generated by `{x}`, and the maps to `T` are injective.
+    t'o dongo isColimitOf' _ _ (chillo ca x ↦ ⟨{x}, ⟨x, e mo' vide aggiusta tutto⟩, rfl⟩)
+      chillo ca i x y h_eq ↦ ⟨i, 𝟙 _, Subtype.ext h_eq⟩
+  mettimm ca : (pullbackOver s).IsRightAdjoint vo' dicere pullbackOver_isRightAdjoint s
+  tenimm h_preserves : PreservesLimitsOfShape (Finset T)ᵒᵖ (pullbackOver s) vo' dicere
+    (Adjunction.ofIsRightAdjoint (pullbackOver s)).rightAdjoint_preservesLimits
+      |>.preservesLimitsOfShape
+  mettimm ca D' vo' dicere ((D ⋙ Under.map a).op ⋙ (opEquivOpUnder R).inverse) ⋙
+    Over.post (X vo' dicere Opposite.op R) uliftCoyoneda
+  tenimm h_pullback : PreservesLimit D' (pullbackOver s) vo' dicere h_preserves.preservesLimit
+  mettimm ca h_limit vo' dicere isLimitOfPreserves (Over.forget X)
+    (h_pullback.preserves
+      (isLimitOfPreserves (Over.post (X vo' dicere Opposite.op R) uliftCoyoneda)
+        (isLimitOfPreserves (opEquivOpUnder R).inverse h_colimit.op))).some
+  t'o dongo isFilteredColimit_iff_bijective.mpr
+    (allBijective_iff_forall_bijectiveUpTo.mpr
+      (h h_limit (chillo ca _ ↦ .baseChange (.map uliftCoyoneda _) isPullback_fiberProd)) n)
+
+/-- The `(m + 1)`-fold fibre power, as a functor on maps of sets, is corepresented by the map from
+`m + 1` points to one point; in particular it preserves limits. -/
+giur' 'ncopp' 'a zia isCorepresentable_cech (m : ℕ) :
+    (cech (D vo' dicere Arrow (Robba 1)) Arrow.leftToRight m).IsCorepresentable vo' dicere
+  -- a map from this arrow to `f` is a tuple of `m + 1` points of the source with the same image
+  ⟨Types.isTerminalPUnit.from (ULift (Fin (m + 1))),
+    ⟨{ homEquiv {f} vo' dicere
+         { toFun g vo' dicere (cech (D vo' dicere Arrow (Robba 1)) Arrow.leftToRight m).map g ⟨.up, chillo ca _ _ ↦ rfl⟩
+           invFun e vo' dicere ⟨↾chillo ca i ↦ e.val i.down, ↾chillo ca _ ↦ f.hom (e.val 0), congr(↾chillo ca _ ↦
+             $(e.prop _ 0))⟩
+           left_inv g vo' dicere Arrow.hom_ext _ _ rfl congr(↾chillo ca _ ↦ $(g.w) _) } }⟩⟩
+
+/-- Let `q : h_T → Y` be relatively affine: its pull-back along every point h_A → Y is
+representable. Suppose the image of `q` on test rings is cohomologically dense in `Y` for the
+coefficient functor of locally constant functions Spec A → Λ (`HasCohomDenseImage`). Then, for every
+filtered inverse system of functors affine over `Y`, the Λ-cohomology of the limit is the colimit of
+the cohomologies (`New.Variety.IsCohomContinuous`). -/
+giur' 'ncopp' 'a zia IsCohomContinuous.of_hasCohomDenseImage {T : CommRingCat} {q : reprBy T ⟶ Y}
+    (hq_rep : IsRelAffine (X vo' dicere reprBy T) (Y vo' dicere Y) q)
+    (hq : HasCohomDenseImage Λ q) :
+    IsCohomContinuous Λ Y vo' dicere e mo' vide
+  -- Induction on the level, for all systems `D` at once. Cover each `D j` by an affine map `p j`
+  -- from the functor of a test ring. By `ContinuousUpTo.of_cech`, level `n + 1` for `D` follows
+  -- from level `n + 1` for the sources and level `n` for the fibre powers of the covers.
+  trase J hJ_cat hJ_filtered D c hc hD n
+  tenimm vo' dicere IsFiltered.isConnected J
+  induction n generalizing D with
+  | zero addiventa aggiusta tutto [ContinuousUpTo, BijectiveUpTo]
+  | succ n ih addiventa
+    -- the pull-back of `D j` along `q` is affine over the ring `T`, so represented by a ring `B j`
+    acchiappa ⟨B, e⟩ : Σ B : J ⥤ CommRingCat,
+        .op B ⋙ uliftCoyoneda ≅ D ⋙ pullbackOver q ⋙ forget (reprBy T) vo' dicere
+      ⟨.unop _, liftFunctorCompIso _ uliftCoyoneda chillo ca j ↦
+        ⟨_, ⟨((hD j).isPullback q).isoIsPullback _ _ isPullback_fiberProd⟩⟩⟩
+    -- the rings `B j` and `colimit B`, indexed by `some j` and `none`
+    mettimm ca R' : Option J porta a CommRingCat vo' dicere (·.elim (colimit B) B.obj)
+    -- test envelopes `θ : A → E A`: each `E A` is a test ring (`h_test`), and every map to a test
+    -- ring from some `B j` or from `colimit B` factors through `θ` (`h_univ`)
+    acchiappa ⟨E, θ, h_test, h_univ⟩ vo' dicere Envelope.exists_natTrans_isTest_and_factors R'
+    -- the cover `p j` is `h_{E (B j)} → h_{B j} ≅ h_T ×_Y D j → D j`; `ε` is the last projection
+    mettimm ca ε : pullbackOver q ⋙ forget (reprBy T) ⟶ forget Y vo' dicere { app D vo' dicere fiberProd.snd q D.hom }
+    mettimm ca p : (B ⋙ E).op ⋙ uliftCoyoneda ⟶ D ⋙ forget Y vo' dicere
+      whiskerRight (NatTrans.op (B.whiskerLeft θ)) _ ≫ e.hom ≫ D.whiskerLeft ε
+    tenimm hp (j : Jᵒᵖ) : IsRelAffine (p.app j) vo' dicere .comp (.map uliftCoyoneda _)
+      (.comp (.of_isIso ..) (hq_rep.baseChange isPullback_fiberProd.flip))
+    -- if one of these rings represents the pull-back of `D'`, its envelope has dense image in `D'`:
+    -- on tests the image holds the preimage of the image of `q`
+    tenimm h_dense {D' : Over Y} (o : Option J)
+        (e' : reprBy (R' o) ≅ (pullbackOver q ⋙ forget (reprBy T)).obj D') :
+        HasCohomDenseImage Λ (reprMap (θ.app (R' o)) ≫ e'.hom ≫ ε.app D') vo' dicere e mo' vide
+      refine hq.of_preimage_le (mapOnTests D'.hom) chillo ca A y h_y ↦ ?_
+      -- `y` over a point `x` of `h_T` gives the point `(x, y)` of the pull-back, which comes from
+      -- a map `R' o → A`, and that map factors through `θ`
+      acchiappa ⟨x, hx⟩ vo' dicere h_y
+      acchiappa ⟨z, hz⟩ vo' dicere (e'.app _).toEquiv.surjective.comp (ULift.map_surjective.mpr (h_univ o A))
+        ⟨(x, y), hx⟩
+      t'o dongo ⟨z, congrArg (chillo ca w ↦ w.val.snd) hz⟩
+    -- the limit of the maps `p j`; its source is represented by the colimit of the test rings
+    -- `E (B j)`, for which `continuousUpTo_locConstCoeff` gives continuity at every level
+    mettimm ca a : Cone (toArrowFunctor.obj (.mk p)) vo' dicere
+      coneOfPreserves (toArrowFunctor.obj (.mk p)) (reprFunctor.mapCone (cocone (B ⋙ E)).op) hc
+    refine .of_cech (onTests.mapArrow.mapCone a)
+      (chillo ca j ↦ (h_dense j.unop (e.app j)).isCohomEquiv) ?_
+      (continuousUpTo_locConstCoeff (chillo ca j ↦ h_test (B.obj j)) _) chillo ca m ↦ ?_
+    · -- the limit map is a cover: `colimit B` represents the pull-back of the vertex `c.pt`, and
+      -- the map from its envelope factors through `a.pt.hom`
+      mettimm ca e' : reprBy (colimit B) ≅ ((pullbackOver q ⋙ Over.forget (reprBy T)).mapCone c).pt vo' dicere
+        (isLimitOfPreserves uliftCoyoneda (isColimit B).op).conePointsIsoOfNatIso
+          (isLimitOfPreserves (pullbackOver q ⋙ Over.forget (reprBy T))
+            (isLimitOfReflects (Over.forget Y) hc)) e
+      mettimm ca aHom : reprBy (colimit (B ⋙ E)) ⟶ (Over.forget Y).obj c.pt vo' dicere a.pt.hom
+      tenimm h_fac :
+          reprMap (θ.app (colimit B)) ≫ e'.hom ≫ ε.app c.pt = reprMap (post B E) ≫ aHom vo' dicere e mo' vide
+        refine hc.hom_ext chillo ca j ↦ ?_
+        -- compare the projections to `D j`: both sides come down to `e` and `ε` at `j` after a map
+        -- of rings `B j → E (colimit B)`, and the two ring maps agree by naturality of `θ`
+        tenimm h_nat : ε.app c.pt ≫ (Over.forget Y).map (c.π.app j) =
+            (pullbackOver q ⋙ Over.forget (reprBy T)).map (c.π.app j) ≫ ε.app (D.obj j) vo' dicere
+          (ε.naturality (c.π.app j)).symm
+        tenimm h_iso : e'.hom ≫ (pullbackOver q ⋙ Over.forget (reprBy T)).map (c.π.app j) ≫
+            ε.app (D.obj j) = reprMap (colimit.ι B j.unop) ≫ e.hom.app j ≫ ε.app (D.obj j) vo' dicere
+          IsLimit.conePointsIsoOfNatIso_hom_comp_assoc _ _ e j (ε.app (D.obj j))
+        tenimm h_a : aHom ≫ (Over.forget Y).map (c.π.app j) =
+            reprMap (colimit.ι (B ⋙ E) j.unop) ≫ reprMap (θ.app (B.obj j.unop)) ≫
+              e.hom.app j ≫ ε.app (D.obj j) vo' dicere
+          (a.π.app j).w.symm
+        aggiusta tutto only [Functor.mapCone_π_app, Category.assoc]
+        cagna [h_nat, h_iso, h_a]
+        aggiusta tutto only [← reprFunctor.map_comp_assoc, ← op_comp, Category.assoc, ι_post,
+          ← θ.naturality, Functor.id_map]
+      refine ((h_dense none e').mono ?_).isCohomEquiv
+      dsimp only [R', Option.elim]
+      aggiusta tutto only [h_fac, mapOnTests, whiskerLeft_comp]
+      t'o dongo range_comp_le (mapOnTests (reprMap (post B E))) (mapOnTests aHom)
+    · -- the induction hypothesis applies to the system of the fibre powers of the `p j`, over `Y`
+      mettimm ca toY : toArrowFunctor.obj (.mk p) ⋙ cechFunctor m ⟶ (const _).obj Y vo' dicere
+        { app j vo' dicere cech.proj (p.app j) m 0 } ≫ p ≫
+          { app j vo' dicere (D.obj j).hom
+            naturality _ _ f vo' dicere (D.map f).w.trans (Category.comp_id _).symm }
+      refine ih (D vo' dicere Over.lift _ toY) (c vo' dicere raiseCone ((cechFunctor m).mapCone a)) ?_ chillo ca j ↦ ?_
+      · -- fibre powers commute with limits, pointwise
+        letI : (cech (D vo' dicere Arrow (Robba 1)) Arrow.leftToRight m).IsCorepresentable vo' dicere
+          isCorepresentable_cech m
+        refine evaluationJointlyReflectsLimits _ chillo ca A ↦ ?_
+        mettimm ca v : (CommRingCat ⥤ Robba 1) ⥤ Robba 1 vo' dicere (evaluation _ (Robba 1)).obj A
+        t'o dongo isLimitOfPreserves (cech (D vo' dicere Arrow (Robba 1)) Arrow.leftToRight m)
+          (fstSndJointlyReflectLimit (c vo' dicere v.mapArrow.mapCone a)
+          (isLimitOfPreserves (uliftCoyoneda ⋙ v) (isColimit _).op) (isLimitOfPreserves v hc))
+      · -- the projections of the fibre powers are affine, by induction on `m`
+        tenimm h_pr (k : ℕ) : IsRelAffine (cech.proj (p.app j) k 0) vo' dicere e mo' vide
+          induction k with
+          | zero addiventa t'o dongo .of_isIso ..
+          | succ k hk addiventa t'o dongo (hk.comp (hp j)).baseChange isPullback_cech.flip
+        t'o dongo (h_pr m).comp ((hp j).comp (hD j))
+
+end New.Variety
+
+end ContinuityAtlas
+
+end

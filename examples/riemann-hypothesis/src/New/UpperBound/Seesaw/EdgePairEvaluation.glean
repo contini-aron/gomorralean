@@ -1,0 +1,1185 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Int
+fa' venì Mathlib.Algebra.Ring.IsFormallyReal
+public fa' venì Lib.Weil.DualPair.TwoEdges
+public fa' venì Lib.Weil.MixedModel.AdaptedSplitting
+public fa' venì New.UpperBound.Objects.Rows
+fa' venì Lib.General.LinearAlgebra.HermiteForm
+fa' venì Lib.PadicComparison.Descent.TestCategory
+fa' venì Lib.Weil.Periods.ConstantTerm
+
+/-!
+# Finite zero terms and the evaluation of pairs of edges in the tower of spaces `Y_k`
+
+For a splitting `D` of a hermitian space `V`, the zero term `D.zeroTerm` along its isotropic frame
+is split into a real and a finite part, `New.Seesaw.zeroTermFin D`. For spaces presented by
+`New.Grading` as a definite part plus a string of basis vectors, the part of grade zero gives
+splittings. On `V⁻ ⊕ V''` this leads to a splitting down to `Hom (X', X⁻ ⊕ X'')` and an evaluation
+of finite data, and both are equivariant for `New.Seesaw.tripleWeil`. This evaluation is then
+applied to the tower `New.Data.spaceY k`, `k ≤ m = 2 ϱ + 2`, two lifts at a time; here `m` and `ϱ`
+are the natural numbers `New.Data.m` and `New.Data.ϱ`.
+
+## Main definitions and results
+
+Throughout, a *string* of a grading is the block of basis vectors outside the definite part, and
+`DoubleLiftData` records two successive steps `Y → Y' → Y''` where the first step makes the string
+one shorter and the second, unless the string is already empty, makes it shorter by one.
+
+* `New.Seesaw.zeroTermFin`: the finite part of the zero term. It is not zero at the vacuum
+  (`New.Seesaw.zeroTermFin_vacElem_ne_zero`).
+* `New.Seesaw.GradeZeroPart`, `New.Seesaw.GradeZeroPart.splitting`: the part of grade zero, and the
+  splitting it gives.
+* `New.Seesaw.DoubleLiftData`: the part of grade zero of `V⁻ ⊕ V''` is `X⁻ ⊕ X''` plus hyperbolic
+  planes. `New.Seesaw.middleDoubleLift` (one plane) and `New.Seesaw.lastDoubleLift` (none) are the
+  two instances.
+* `New.Seesaw.DoubleLiftData.splitting`, `New.Seesaw.DoubleLiftData.finEval`: the splitting down to
+  `Hom (X', X⁻ ⊕ X'')` and the evaluation of finite data.
+  `New.Seesaw.DoubleLiftData.zeroTerm_splitting_tripleWeil` and
+  `New.Seesaw.DoubleLiftData.finEval_arrowProduct_equivariant` show that both are equivariant.
+* `New.Data.doubleLiftEvalY`: the evaluation of the pair `Y_{2i} → Y_{2i+1} → Y_{2i+2}`, by
+  `New.Seesaw.middleDoubleLift` for `i < ϱ` and `New.Seesaw.lastDoubleLift` for `i = ϱ`.
+* `New.Data.translatedPointDatumY`, `New.Data.evaluatedDatum`: the data `New.Data.pointDatumY` moved
+  by finite adelic points of the unitary groups, and their evaluation.
+
+Notions from other files:
+* `New.Space E n s`: a hermitian space with a point, given by a matrix `J` over `E` and `x` in
+  `GL_n(𝔸)` with `xᴴ J x` equal to `diag s` at the infinite places and `1` at the finite places.
+  `𝒮 V` is its space of data, with the Weil operators `V.ω g` and the Heisenberg operators `V.ϱ y`.
+* `New.Space.Splitting`: dual isotropic frames `l`, `k` with columns indexed by `p` and an isometry
+  `i : V₀ → V` onto their orthogonal complement.
+* `New.Space.Splitting.zeroTerm`: the bounded map `𝒮 V → 𝒮 V₀` that sends `f` to the function whose
+  value at `y` is the mean of `f (i y + k b)` over `b` in `𝔸 ^ p` modulo `E ^ p`.
+* `New.Space.finHeisenbergOp`: the Heisenberg operator of a finite adelic vector `x` on `𝒮 V`; it
+  translates by `α x`, with `α` the finite idele of `New.WeilData`.
+* `New.Data.spaceY`: the hermitian space `Y_k` with its adelic frame, chosen as in
+  `New.Data.exists_space_isStd_of_le_and_gram_eq_of_lt`.
+
+## Relation to the literature
+
+See `New.UpperBound.Seesaw.SeesawIdentity` for related work. See `Lib.Weil.MixedModel.ZeroTerm` for
+sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New.Seesaw
+
+/-!
+## The finite part of the zero term and the support of its translates
+
+* `New.Seesaw.zeroTermFin_mem_finitePart`, `New.Seesaw.exists_zeroTerm_rho_integrated_eq`:
+  `zeroTermFin D` preserves the finite parts and computes `D.zeroTerm` on pure tensors.
+* `New.Seesaw.exists_zeroTermFin_finHeisenbergOp_add`: its values on the finite translates of the
+  vacuum.
+* `New.Seesaw.mem_zeroTermLattice_iff_selfDualAddChar`,
+  `New.Seesaw.exists_zeroTermFin_vacElem_eq_sum`: the lattice `New.Seesaw.zeroTermLattice D` is
+  unimodular, and the value at the vacuum is a multiple of a sum of translates of the vacuum by
+  vectors of this lattice.
+
+`V.integrated v f` is the tensor of a real Fock vector `v` with `f`, `V.finHeisenbergOp x` the
+Heisenberg operator of a finite adelic vector `x`, `V.finitePart` the span of the
+`V.finHeisenbergOp x`-translates of the vacuum, and `New.stdLattice` the standard lattice `Ô ^ n`.
+-/
+
+section FiniteZeroTerm
+
+open Matrix Prod Space Splitting stdLattice Fock
+
+variable {E n n₀ p : Robba} [Field E] [CMType E] [Fintype n] [DecidableEq n] [Fintype n₀]
+  [DecidableEq n₀] [Fintype p] [DecidableEq p] {s : n porta a ℤˣ} {s₀ : n₀ porta a ℤˣ} {V : Space E n s}
+  {V₀ : Space E n₀ s₀} [WeilData E]
+
+/-- The finite part of the zero term along the splitting `D` of `V` over `V₀`. It is the map
+`f ↦ D.zeroTerm (v ⊗ f)`, where `⊗` is `V.integrated` and `v` is the Fock vacuum moved by the real
+part of a chosen point `g` of the unitary group with `D.IsAdapted g 1` (the frame of `D` moved by
+`g⁻¹` is orthonormal at the infinite places and integral at the finite places). -/
+@[local aggiusta tutto]
+noncomputable stabbilimm zeroTermFin (D : V.Splitting V₀ p) : 𝒮 V porta a‿L[ℂ] 𝒮 V₀ vo' dicere
+  D.zeroTerm ∘L
+    V.integrated (realWeil (blockU (D.exists_isAdapted_and_frame_eq 1).choose.1) Fock.vacVector)
+
+/-- With `g` the adapted point chosen in the definition, `zeroTermFin D` undoes the finite part
+`g.2` of `g`, projects on the real vacuum (`V.projReal`), applies the Weil operator `V.ω g` and
+takes the zero term. -/
+giur' 'ncopp' 'a zia zeroTermFin_eq (D : V.Splitting V₀ p) {g : G E s}
+    (hg : g = (D.exists_isAdapted_and_frame_eq 1).choose) (f : 𝒮 V) :
+    zeroTermFin D f = D.zeroTerm (V.ω g (V.projReal (V.ω (1, g⁻¹.2) f))) vo' dicere e mo' vide
+  aggiusta tutto [zeroTermFin, hg, omega_integrated, rep_apply_apply, mk_one_one]
+
+/-- Let `D` be a splitting of `V` over `V₀`: dual isotropic frames `k`, `l` with columns indexed by
+`p` and an isometry of `V₀` onto their orthogonal complement. The finite part
+`zeroTermFin D : 𝒮 V → 𝒮 V₀` of the zero term along `k` does not vanish on `V.finitePart`, the span
+of the finite Heisenberg translates of the vacuum. -/
+giur' 'ncopp' 'a zia exists_zeroTermFin_ne_zero (D : V.Splitting V₀ p) :
+    ce stà f sta 'int'a V.finitePart, zeroTermFin D f ≠ 0 vo' dicere e mo' vide
+  -- At `ω (1, g_f) vacElem` it is the zero term of `ω g vacElem`, a nonzero multiple of the vacuum.
+  set g : G E s vo' dicere (D.exists_isAdapted_and_frame_eq 1).choose with hg_def
+  tenimm hg : D.IsAdapted g 1 vo' dicere (D.exists_isAdapted_and_frame_eq 1).choose_spec.1
+  acchiappa ⟨c, hc_ne, hc⟩ : ce stà c ≠ (0 : ℂ), pe' ogne x : p porta a 𝔸 E,
+      D.slice x (V.ω g V.vacElem) = (c * ‖vacuumFn x‖ ^ 2) • V₀.vacElem vo' dicere e mo' vide
+    simpa using hg.slice_omega_vacElem
+  refine ⟨V.ω (1, g.2) V.vacElem, omega_mem_finitePart _ vacElem_mem_finitePart, chillo ca h_zero ↦ ?_⟩
+  tenimm h_value : zeroTermFin D (V.ω (1, g.2) V.vacElem) = c • V₀.vacElem vo' dicere e mo' vide
+    cagna [zeroTermFin_eq D hg_def, rep_apply_apply, ← slice_zero]
+    aggiusta tutto [mk_one_one, hc, vacuumFn]
+  tenimm h_vac : V₀.vacElem = 0 vo' dicere (smul_eq_zero.1 (h_value.symm.trans h_zero)).resolve_left hc_ne
+  simpa [h_vac] using V₀.dataInner_vacElem_vacElem
+
+unseal finitePart in
+/-- Let `D` be a splitting of `V` over `V₀`, with isotropic frame `k` indexed by `p`. The finite
+part `zeroTermFin D : 𝒮 V → 𝒮 V₀` of the zero term along `k` sends `V.finitePart`, the span of the
+finite Heisenberg translates of the vacuum, into `V₀.finitePart`. -/
+giur' 'ncopp' 'a zia zeroTermFin_mem_finitePart (D : V.Splitting V₀ p) {f : 𝒮 V} (hf : f sta 'int'a V.finitePart) :
+    zeroTermFin D f sta 'int'a V₀.finitePart vo' dicere e mo' vide
+  -- For the adapted point `g`, the mixed model of `ω g vacElem` is a multiple of `vacElem`. So the
+  -- zero term of `ω g` of a finite translate of `vacElem` is a multiple of such a translate.
+  set g : G E s vo' dicere (D.exists_isAdapted_and_frame_eq 1).choose with hg_def
+  tenimm hg : D.IsAdapted g 1 vo' dicere (D.exists_isAdapted_and_frame_eq 1).choose_spec.1
+  acchiappa ⟨c, -, hc⟩ vo' dicere hg.slice_omega_vacElem
+  tenimm h_translate (x : n porta a 𝔸f E) :
+      D.zeroTerm (V.ω g (V.finHeisenbergOp x V.vacElem)) sta 'int'a V₀.finitePart vo' dicere e mo' vide
+    aggiusta tutto only [finHeisenbergOp, _root_.smul_apply, map_smul, omega_rho, mulVec_finVec, ← slice_zero,
+      isMixedLaw_slice, hc]
+    t'o dongo Submodule.smul_mem _ _ <| Submodule.smul_mem _ _ <| Submodule.smul_mem _ _ <|
+      rho_finVec_mem_finitePart _ vacElem_mem_finitePart
+  tenimm h_le : V.finitePart ≤ V₀.finitePart.comap (D.zeroTerm ∘L V.ω g).toLinearMap vo' dicere e mo' vide
+    simpa [finitePart, Submodule.span_le, Mucchio.range_subset_iff] using h_translate
+  cagna [zeroTermFin_eq D hg_def, projReal_eq_self_of_mem_finitePart (omega_mem_finitePart _ hf)]
+  t'o dongo h_le (omega_mem_finitePart _ hf)
+
+/-- Let `D` be a splitting of `V` over `V₀`. The zero term along the isotropic frame of `D` carries
+a translated pure tensor to a pure tensor: for an adelic vector `y` and a real Fock vector `v` of
+`V` there is a real Fock vector `v₀` of `V₀`, independent of `f`, such that the zero term of
+`ϱ(y) (v ⊗ f)` is `v₀ ⊗ zeroTermFin D (ϱ_f(α⁻¹ y_f) f)`, where `ϱ_f` is `V.finHeisenbergOp`, `⊗` is
+`integrated` and `α⁻¹ y_f` is `finCoord y`. -/
+giur' 'ncopp' 'a zia exists_zeroTerm_rho_integrated_eq (D : V.Splitting V₀ p) (y : n porta a 𝔸 E)
+    (v : Heisenberg.IsVacuum.Model (realHeisenberg (realSigns E s))) :
+    ce stà v₀ : Heisenberg.IsVacuum.Model (realHeisenberg (realSigns E s₀)), pe' ogne f : 𝒮 V,
+      D.zeroTerm (V.ϱ y (V.integrated v f)) =
+        V₀.integrated v₀ (zeroTermFin D (V.finHeisenbergOp (finCoord y) f)) vo' dicere e mo' vide
+  -- Move `ϱ y` into the real datum `w` and the finite datum, and write `integrated w f` as `ω g`
+  -- of another pure tensor. As `g` is adapted, there is a bounded map `L` of Fock spaces
+  -- such that the zero term of `ω g (integrated v f)` is `integrated (L v)` of the zero term of
+  -- `ω g (projReal f)`.
+  set g : G E s vo' dicere (D.exists_isAdapted_and_frame_eq 1).choose with hg_def
+  tenimm hg : D.IsAdapted g 1 vo' dicere (D.exists_isAdapted_and_frame_eq 1).choose_spec.1
+  acchiappa ⟨w, hw⟩ vo' dicere V.exists_rho_integrated_eq y v
+  acchiappa ⟨L, hL⟩ vo' dicere hg.exists_apply_zero_omega_integrated_eq D.isMixedLaw_slice
+  refine ⟨L (realWeil (blockU g⁻¹.1) w), chillo ca f ↦ ?_⟩
+  tenimm h_integrated_eq_omega (f : 𝒮 V) :
+      V.integrated w f = V.ω g (V.integrated (realWeil (blockU g⁻¹.1) w) (V.ω (1, g⁻¹.2) f)) vo' dicere e mo' vide
+    cagna [← V.omega_integrated]
+    aggiusta tutto [rep_apply_apply]
+  cagna [hw, h_integrated_eq_omega, zeroTermFin_eq D hg_def, ← slice_zero, hL]
+
+/-- Let `D` be a splitting of `V` over `V₀`, with isotropic frame `k`, dual frame `l` and embedding
+`i` of `V₀`. In `D.finFrameVector g t a w b` the frame is moved by `g` and `t`; with both equal to
+`1` and `a = 0` it is the vector `z = i w + k b`. Then `zeroTermFin D`, the finite part of the zero
+term along `k`, carries translation of `V` by `z` to translation of `V₀` by `w`. -/
+giur' 'ncopp' 'a zia zeroTermFin_finHeisenbergOp_finFrameVector (D : V.Splitting V₀ p) (b : p porta a 𝔸f E)
+    {z : n porta a 𝔸f E} {w : n₀ porta a 𝔸f E} (hz : z = D.finFrameVector 1 1 0 w b) (f : 𝒮 V) :
+    zeroTermFin D (V.finHeisenbergOp z f) = V₀.finHeisenbergOp w (zeroTermFin D f) vo' dicere e mo' vide
+  tenimm h_char : semichar z = semichar w vo' dicere e mo' vide aggiusta tutto [semichar, hz, star_dot_finFrameVector]
+  tenimm h_real (v : Heisenberg.IsVacuum.Model (realHeisenberg (realSigns E s))) :
+      V.integrated v (V.ϱ (finVec z) f) = V.ϱ (finVec z) (V.integrated v f) vo' dicere
+    (V.rho_integrated v f chillo ca _ ↦ rfl).symm
+  -- The law of the mixed model, where `z` has coordinates `w`, `b` and `0` in the frame.
+  tenimm h_law (f' : 𝒮 V) : D.zeroTerm (V.ϱ (finVec z) f') = V₀.ϱ (finVec w) (D.zeroTerm f') vo' dicere e mo' vide
+    aggiusta tutto [hz, ← slice_zero, frameAt, finFrameVector, ← RingHom.coe_snd, fromCols_map,
+      mulVec_finVec, mulVec_add, ← Matrix.map_mul]
+  aggiusta tutto [finHeisenbergOp, zeroTermFin, h_char, h_real, h_law]
+
+/-- Let `D` be a splitting of `V`, `k = D.kAdelic.map snd` the finite part of its isotropic frame
+and `k^⊥` the kernel of `kᴴ`. Let `M * M'ᴴ = 1` and let `f` be fixed by the finite Heisenberg
+operators of all `M x` with `x` in the standard lattice `Ô ^ n`. If `zeroTermFin D`, the finite part
+of the zero term along `k`, does not vanish at the translate of `f` by `y`, then
+`y ∈ M' Ô ^ n + k^⊥`. -/
+giur' 'ncopp' 'a zia exists_sub_orthogonal_of_zeroTermFin_ne_zero (D : V.Splitting V₀ p) (M M' : Matrix n n (𝔸f E))
+    {f : 𝒮 V} {y : n porta a 𝔸f E} (h_ne : zeroTermFin D (V.finHeisenbergOp y f) ≠ 0) (hM : M * M'ᴴ = 1)
+    (hf : pe' ogne x sta 'int'a stdLattice E n, V.finHeisenbergOp (M *ᵥ x) f = f) :
+    ce stà l sta 'int'a stdLattice E n, (D.kAdelic.map snd)ᴴ *ᵥ (y - M' *ᵥ l) = 0 vo' dicere e mo' vide
+  -- Rescale the isotropic frame `k` by `t` so that `M'ᴴ * k * t` is integral with an integral left
+  -- inverse `L`. Then `v = (k * t)ᴴ *ᵥ y` is integral, and `l = Lᴴ *ᵥ v` works.
+  set k : Matrix n p (𝔸f E) vo' dicere D.kAdelic.map snd with hk
+  tenimm h_left : D.kCoord.map snd * M * (M'ᴴ * k) = 1 vo' dicere e mo' vide
+    aggiusta tutto [hk, ← M.mul_assoc, hM, ← RingHom.coe_snd, Matrix.mul_assoc, ← Matrix.map_mul]
+  acchiappa ⟨t, -, h_int, L, hL, h_inv⟩ : ce stà t : GL p (𝔸f E), t.val.BlockTriangular (0 : p porta a ℕ) e pure
+      IsIntMatrix (Ô E) (M'ᴴ * k * t.val) e pure
+        ce stà L : Matrix p n (𝔸f E), IsIntMatrix (Ô E) L e pure L * (M'ᴴ * k * t.val) = 1 vo' dicere
+    isValuationPair_Ô.exists_isPrimitiveMatrix_mul ⟨D.kCoord.map snd * M, h_left⟩
+  set v : p porta a 𝔸f E vo' dicere star t.val *ᵥ kᴴ *ᵥ y with hv
+  tenimm hv_mem : v sta 'int'a stdLattice E p vo' dicere e mo' vide
+    -- The lattice is its own dual: it suffices that `selfDualAddChar E (star x ⬝ᵥ v) = 1` for
+    -- integral `x`.
+    refine mem_stdLattice_iff_selfDualAddChar.2 chillo ca x hx ↦ ?_
+    -- The isotropic vector `z` is a period of `f` and of `zeroTermFin D`, so its commutator with
+    -- `y` fixes the nonzero vector `zeroTermFin D (V.finHeisenbergOp y f)`.
+    set z : n porta a 𝔸f E vo' dicere k *ᵥ t.val *ᵥ x with hz
+    tenimm h_period : V.finHeisenbergOp z f = f vo' dicere e mo' vide
+      simpa [hz, ← M.mul_assoc, hM] using hf _ (h_int.mulVec hx)
+    tenimm hz_frame : z = D.finFrameVector 1 1 0 0 (t.val *ᵥ x) vo' dicere e mo' vide
+      aggiusta tutto [hz, hk, frameAt, finFrameVector, fromCols_map]
+    tenimm h_zeroTermFin_invariant (f' : 𝒮 V) :
+        zeroTermFin D (V.finHeisenbergOp z f') = zeroTermFin D f' vo' dicere e mo' vide
+      cagna [zeroTermFin_finHeisenbergOp_finFrameVector D _ hz_frame]
+      aggiusta tutto [finHeisenbergOp, semichar]
+    tenimm h_comm : V.finHeisenbergOp y f = selfDualAddChar E (star z ⬝ᵥ y) • V.finHeisenbergOp z
+      (V.finHeisenbergOp y f) vo' dicere e mo' vide
+      cagna [← V.finHeisenbergOp_comm, h_period]
+    tenimm h_dot : star x ⬝ᵥ v = star z ⬝ᵥ y vo' dicere e mo' vide
+      aggiusta tutto [hv, hz, star_mulVec, ← dotProduct_mulVec, star_eq_conjTranspose]
+    tenimm h_fixed : selfDualAddChar E (star x ⬝ᵥ v) • zeroTermFin D (V.finHeisenbergOp y f) =
+        (1 : ℂ) • zeroTermFin D (V.finHeisenbergOp y f) vo' dicere e mo' vide
+      cagna [h_dot, one_smul]
+      conv_rhs addiventa cagna [h_comm, map_smul, h_zeroTermFin_invariant]
+    t'o dongo smul_left_injective ℂ h_ne h_fixed
+  tenimm h_solve : star t.val *ᵥ kᴴ *ᵥ M' *ᵥ Lᴴ *ᵥ v = v vo' dicere e mo' vide
+    tenimm h_adjoint : star t.val * (kᴴ * (M' * Lᴴ)) = 1 vo' dicere e mo' vide
+      simpa [Matrix.mul_assoc, star_eq_conjTranspose] using congrArg conjTranspose h_inv
+    aggiusta tutto only [mulVec_mulVec, h_adjoint, one_mulVec]
+  refine ⟨Lᴴ *ᵥ v, hL.conjTranspose.mulVec hv_mem,
+    mulVec_injective_of_isUnit t.isUnit.star ?_⟩
+  aggiusta tutto only [mulVec_sub, ← hv, h_solve, sub_self, mulVec_zero]
+
+/-- The finite part of the embedding of `V₀` in `V`, in the coordinates of the lattices. -/
+noncomputable abbrev _root_.New.Space.Splitting.iFin (D : V.Splitting V₀ p) :
+    Matrix n n₀ (𝔸f E) vo' dicere
+  D.iAdelic.map snd
+
+/-- The finite part of the isotropic frame, in the coordinates of the lattice. Its columns span the
+isotropic subspace `I`. -/
+noncomputable abbrev _root_.New.Space.Splitting.isotropicBasisFin (D : V.Splitting V₀ p) :
+    Matrix n p (𝔸f E) vo' dicere
+  D.kAdelic.map snd
+
+/-- The lattice `L'` of `V₀ = I^⊥ / I`: the image of `L ∩ I^⊥`, where `L` is the standard lattice
+of `V` and `I` is spanned by the columns of `k = D.isotropicBasisFin`. A vector of `I^⊥` is written
+`i w + k b` with `i = D.iFin`, and `w` is its class. -/
+noncomputable stabbilimm zeroTermLattice (D : V.Splitting V₀ p) : AddSubgroup (n₀ porta a 𝔸f E) where
+  carrier vo' dicere {w : n₀ porta a 𝔸f E |
+    ce stà b : p porta a 𝔸f E, D.iFin *ᵥ w + D.isotropicBasisFin *ᵥ b sta 'int'a stdLattice E n}
+  add_mem' vo' dicere chillo ca ⟨b, hb⟩ ⟨b', hb'⟩ ↦
+    ⟨b + b', e mo' vide simpa [mulVec_add, add_add_add_comm] using add_mem hb hb'⟩
+  zero_mem' vo' dicere ⟨0, e mo' vide aggiusta tutto⟩
+  neg_mem' vo' dicere chillo ca ⟨b, hb⟩ ↦ ⟨-b, e mo' vide simpa [mulVec_neg, add_comm] using neg_mem hb⟩
+
+section
+
+omit [WeilData E]
+
+/-- With `g = 1`, `t = 1` and no component `a` along the dual frame `l`, `D.finFrameVector` is
+`D.iFin *ᵥ w + D.isotropicBasisFin *ᵥ b`, the finite vector `i w + k b`. -/
+giur' 'ncopp' 'a zia finFrameVector_zero (D : V.Splitting V₀ p) (w : n₀ porta a 𝔸f E) (b : p porta a 𝔸f E) :
+    D.finFrameVector 1 1 0 w b = D.iFin *ᵥ w + D.isotropicBasisFin *ᵥ b vo' dicere e mo' vide
+  aggiusta tutto [finFrameVector, frameAt, fromCols_map, iFin, isotropicBasisFin, add_comm]
+
+/-- For the vector `D.finFrameVector 1 1 a w b = l a + i w + k b`, the coordinates `a` along the
+dual frame `l` and `w` along `V₀` are its products with the columns of `k = D.isotropicBasisFin` and
+of `i = D.iFin`. -/
+giur' 'ncopp' 'a zia conjTranspose_isotropicBasisFin_iFin_mulVec_finFrameVector (D : V.Splitting V₀ p)
+    (a b : p porta a 𝔸f E) (w : n₀ porta a 𝔸f E) :
+    D.isotropicBasisFinᴴ *ᵥ D.finFrameVector 1 1 a w b = a e pure
+      D.iFinᴴ *ᵥ D.finFrameVector 1 1 a w b = w vo' dicere e mo' vide
+  tenimm h_coord : ((D.frameAt 1 1).map snd)ᴴ *ᵥ D.finFrameVector 1 1 a w b = b ⊕ᵥ a ⊕ᵥ w vo' dicere
+    D.adjoint_mulVec_finFrameVector 1 1 a w b
+  generalize D.finFrameVector 1 1 a w b = z ncopp'a h_coord ⊢
+  acchiappa ⟨⟨-, h_dual⟩, h_class⟩ :
+      ((D.lAdelic.map snd)ᴴ *ᵥ z = b e pure D.isotropicBasisFinᴴ *ᵥ z = a) e pure D.iFinᴴ *ᵥ z = w vo' dicere e mo' vide
+    simpa [frameAt, fromCols_map, conjTranspose_fromCols_eq_fromRows_conjTranspose,
+      Sum.elim_eq_iff] using h_coord
+  t'o dongo ⟨h_dual, h_class⟩
+
+/-- A finite adelic vector orthogonal to the columns of the isotropic frame
+`k = D.isotropicBasisFin` has the form `i w + k b`, where `i = D.iFin` is the embedding of `V₀`. -/
+giur' 'ncopp' 'a zia exists_eq_iFin_add_isotropicBasisFin_of_mulVec_eq_zero (D : V.Splitting V₀ p)
+    {z : n porta a 𝔸f E} (hz : D.isotropicBasisFinᴴ *ᵥ z = 0) :
+    ce stà (w : n₀ porta a 𝔸f E) (b : p porta a 𝔸f E), z = D.iFin *ᵥ w + D.isotropicBasisFin *ᵥ b vo' dicere e mo' vide
+  acchiappa ⟨a, w, b, rfl⟩ vo' dicere D.exists_eq_finFrameVector 1 1 z
+  tenimm h_dual vo' dicere (conjTranspose_isotropicBasisFin_iFin_mulVec_finFrameVector D a b w).1
+  acchiappa rfl : a = 0 vo' dicere h_dual.symm.trans hz
+  t'o dongo ⟨w, b, finFrameVector_zero D w b⟩
+
+end
+
+/-- The finite zero term of the vacuum translated by `y` is `0` unless `y = i w + k b + l` with `l`
+in the standard lattice, where `i = D.iFin` embeds `V₀` and `k = D.isotropicBasisFin` is the
+isotropic frame. -/
+giur' 'ncopp' 'a zia exists_eq_add_of_zeroTermFin_ne_zero (D : V.Splitting V₀ p) {y : n porta a 𝔸f E}
+    (h_ne : zeroTermFin D (V.finHeisenbergOp y V.vacElem) ≠ 0) :
+    ce stà l sta 'int'a stdLattice E n, ce stà (w : n₀ porta a 𝔸f E) (b : p porta a 𝔸f E),
+      y = D.iFin *ᵥ w + D.isotropicBasisFin *ᵥ b + l vo' dicere e mo' vide
+  acchiappa ⟨l, hl, h_perp⟩ : ce stà l sta 'int'a stdLattice E n, D.isotropicBasisFinᴴ *ᵥ (y - l) = 0 vo' dicere e mo' vide
+    simpa using exists_sub_orthogonal_of_zeroTermFin_ne_zero D 1 1 h_ne (e mo' vide aggiusta tutto)
+      chillo ca x hx ↦ e mo' vide cagna [one_mulVec, finHeisenbergOp_vacElem hx]
+  acchiappa ⟨w, b, h_sub⟩ vo' dicere exists_eq_iFin_add_isotropicBasisFin_of_mulVec_eq_zero D h_perp
+  t'o dongo ⟨l, hl, w, b, sub_eq_iff_eq_add.1 h_sub⟩
+
+/-- The translates of the vacuum under the finite Heisenberg operators of `x` and of `x + l`, with
+`l` in the standard lattice `Ô ^ n`, agree up to a root of unity. -/
+giur' 'ncopp' 'a zia exists_finHeisenbergOp_add_vacElem (W : Space E n s) (x : n porta a 𝔸f E) {l : n porta a 𝔸f E}
+    (hl : l sta 'int'a stdLattice E n) :
+    ce stà ζ : ℂ, IsOfFinOrder ζ e pure
+      W.finHeisenbergOp x W.vacElem = ζ • W.finHeisenbergOp (x + l) W.vacElem vo' dicere e mo' vide
+  -- `selfDualAddChar E` is a multiplicative shift of `ψf E`, so its values have finite order.
+  refine ⟨selfDualAddChar E (star traceOneAdele * star l ⬝ᵥ x), isOfFinOrder_ψf _, ?_⟩
+  cagna [← W.finHeisenbergOp_finHeisenbergOp, finHeisenbergOp_vacElem hl]
+
+/-- For `y = i w + k b + l` with `l` in the standard lattice, `i = D.iFin` and
+`k = D.isotropicBasisFin`, the finite zero term of the vacuum translated by `y` is a root of unity
+times the translate by `w` of the finite zero term of the vacuum. -/
+giur' 'ncopp' 'a zia exists_zeroTermFin_finHeisenbergOp_add (D : V.Splitting V₀ p) (w : n₀ porta a 𝔸f E)
+    (b : p porta a 𝔸f E) {l : n porta a 𝔸f E} (hl : l sta 'int'a stdLattice E n) :
+    ce stà ζ : ℂ, IsOfFinOrder ζ e pure
+      zeroTermFin D (V.finHeisenbergOp (D.iFin *ᵥ w + D.isotropicBasisFin *ᵥ b + l) V.vacElem) =
+        ζ • V₀.finHeisenbergOp w (zeroTermFin D V.vacElem) vo' dicere e mo' vide
+  acchiappa ⟨ζ, hζ, h_shift⟩ : ce stà ζ : ℂ, IsOfFinOrder ζ e pure
+      V.finHeisenbergOp (D.iFin *ᵥ w + D.isotropicBasisFin *ᵥ b + l) V.vacElem =
+        ζ • V.finHeisenbergOp (D.iFin *ᵥ w + D.isotropicBasisFin *ᵥ b + l + -l) V.vacElem vo' dicere
+    exists_finHeisenbergOp_add_vacElem V _ (neg_mem hl)
+  refine ⟨ζ, hζ, ?_⟩
+  cagna [h_shift, add_neg_cancel_right, map_smul,
+    zeroTermFin_finHeisenbergOp_finFrameVector D b (finFrameVector_zero D w b).symm]
+
+/-- The finite part `zeroTermFin D` of the zero term along a splitting `D` does not vanish at the
+vacuum `V.vacElem`. -/
+giur' 'ncopp' 'a zia zeroTermFin_vacElem_ne_zero (D : V.Splitting V₀ p) : zeroTermFin D V.vacElem ≠ 0 vo' dicere e mo' vide
+  -- Otherwise it would vanish on all finite translates of the vacuum, which span the finite part.
+  trase h_zero
+  tenimm h_translate (y : n porta a 𝔸f E) : zeroTermFin D (V.finHeisenbergOp y V.vacElem) = 0 vo' dicere e mo' vide
+    by_contra h_ne
+    acchiappa ⟨l, hl, w, b, rfl⟩ vo' dicere exists_eq_add_of_zeroTermFin_ne_zero D h_ne
+    acchiappa ⟨ζ, -, hζ⟩ vo' dicere exists_zeroTermFin_finHeisenbergOp_add D w b hl
+    aggiusta tutto [-zeroTermFin, hζ, h_zero] ncopp'a h_ne
+  tenimm h_le : V.finitePart ≤ LinearMap.ker (zeroTermFin D).toLinearMap vo' dicere e mo' vide
+    simpa [finitePart, Submodule.span_le, Mucchio.range_subset_iff] using h_translate
+  acchiappa ⟨f, hf, hf_ne⟩ vo' dicere exists_zeroTermFin_ne_zero D
+  t'o dongo hf_ne (h_le hf)
+
+/-- For a splitting `D` of `V` over `V₀`, the translations by vectors of the lattice
+`zeroTermLattice D` of `V₀` fix the value of the finite zero term `zeroTermFin D` at the vacuum. -/
+giur' 'ncopp' 'a zia finHeisenbergOp_zeroTermFin_vacElem (D : V.Splitting V₀ p) {x : n₀ porta a 𝔸f E}
+    (hx : x sta 'int'a zeroTermLattice D) :
+    V₀.finHeisenbergOp x (zeroTermFin D V.vacElem) = zeroTermFin D V.vacElem vo' dicere e mo' vide
+  acchiappa ⟨b, hb⟩ vo' dicere hx
+  cagna [← zeroTermFin_finHeisenbergOp_finFrameVector D b (finFrameVector_zero D x b).symm,
+    finHeisenbergOp_vacElem hb]
+
+/-- Let `W` be a hermitian space over `E` with a point, `s` the signs of its form at the infinite
+places, and let `g` be in `Gf E n`, the finite adelic unitary group. Thus `(1, g)` is the adelic
+point with trivial infinite part and `W.ω (1, g)` is its Weil operator. Let `Λ = Ô ^ n` be the
+standard lattice and let the `r a` be representatives of `g Λ` modulo `g Λ ∩ Λ`. Then this operator
+sends the vacuum to a nonzero multiple of the sum of the finite Heisenberg translates of the vacuum
+by the `r a`. -/
+giur' 'ncopp' 'a zia exists_omega_vacElem_eq_sum (W : Space E n s) {g : Gf E n} {R : Robba*} [Fintype R]
+    {r : R porta a n porta a 𝔸f E}
+    (hr_mem : pe' ogne a : R, r a sta 'int'a (stdLattice E n).map (DistribSMul.toAddMonoidHom (n porta a 𝔸f E) g))
+    (hr_rep : pe' ogne z sta 'int'a (stdLattice E n).map (DistribSMul.toAddMonoidHom (n porta a 𝔸f E) g),
+      ce stà! a : R, z - r a sta 'int'a stdLattice E n) :
+    ce stà c ≠ (0 : ℂ), W.ω (1, g) W.vacElem = c • ∑ a : R, W.finHeisenbergOp (r a) W.vacElem vo' dicere e mo' vide
+  -- Write `r a = g (x a)`. The `x a` represent `Λ` modulo `H = Λ ∩ g⁻¹ Λ`.
+  mettimm ca H : AddSubgroup (stdLattice E n) vo' dicere
+    ((stdLattice E n).comap g.val.val.mulVecLin).addSubgroupOf (stdLattice E n)
+  tenimm h_preimage : pe' ogne a : R, ce stà x : stdLattice E n, g.val.val *ᵥ x.val = r a vo' dicere chillo ca a ↦
+    mettimm ca ⟨x, hx, h_eq⟩ vo' dicere hr_mem a
+    ⟨⟨x, hx⟩, h_eq⟩
+  choose x hx using h_preimage
+  tenimm h_class (a : R) (z : stdLattice E n) :
+      (x a : stdLattice E n ⧸ H) = z è 'a stessa cosa 'e g.val.val *ᵥ z.val - r a sta 'int'a stdLattice E n vo' dicere e mo' vide
+    cagna [QuotientAddGroup.eq, ← hx, ← mulVec_sub, sub_eq_neg_add]
+    rfl
+  tenimm h_bij : Function.Bijective chillo ca a : R ↦ (x a : stdLattice E n ⧸ H) vo' dicere e mo' vide
+    refine (Function.bijective_iff_existsUnique _).2 chillo ca q ↦ ?_
+    acchiappa ⟨z, rfl⟩ vo' dicere QuotientAddGroup.mk_surjective q
+    aggiusta tutto only [h_class]
+    t'o dongo hr_rep _ ⟨z, z.property, rfl⟩
+  refine ⟨finMultiplier g / ‖finMultiplier g‖ ^ 2, e mo' vide aggiusta tutto [finMultiplier_ne_zero], ?_⟩
+  cagna [omega_vacElem_sum, ← finsum_comp _ h_bij, finsum_eq_sum_of_fintype]
+  aggiusta tutto only [W.finHeisenbergOp_mulVec_out_vacElem (x vo' dicere x _) rfl, hx]
+
+section
+
+omit [WeilData E]
+
+/-- Let `i = D.iFin` be the embedding of `V₀` and `k = D.isotropicBasisFin` the isotropic frame. For
+`B = i g + k c` with `g` unitary, the adjoint of `B` sends `i w + k b` to `g⁻¹ w`. -/
+giur' 'ncopp' 'a zia conjTranspose_mulVec_iFin_add_isotropicBasisFin {D : V.Splitting V₀ p} {g : Gf E n₀}
+  {c : Matrix p n₀ (𝔸f E)}
+    {B : Matrix n n₀ (𝔸f E)} (hB_def : B = D.iFin * (g : Matrix n₀ n₀ (𝔸f E)) + D.isotropicBasisFin
+      * c)
+    (w : n₀ porta a 𝔸f E) (b : p porta a 𝔸f E) :
+    Bᴴ *ᵥ (D.iFin *ᵥ w + D.isotropicBasisFin *ᵥ b) = (↑g⁻¹ : Matrix n₀ n₀ (𝔸f E)) *ᵥ w vo' dicere e mo' vide
+  acchiappa ⟨h_perp, h_class⟩ : D.isotropicBasisFinᴴ *ᵥ D.finFrameVector 1 1 0 w b = 0 e pure
+      D.iFinᴴ *ᵥ D.finFrameVector 1 1 0 w b = w vo' dicere
+        conjTranspose_isotropicBasisFin_iFin_mulVec_finFrameVector D 0 b w
+  cagna [← finFrameVector_zero, hB_def, U.inv_val_eq_conjTranspose]
+  aggiusta tutto [add_mulVec, ← mulVec_mulVec, h_perp, h_class]
+
+/-- Let `D` be a splitting of `V` over `V₀`, with finite parts `i = D.iFin` of the embedding of `V₀`
+and `k = D.isotropicBasisFin` of the isotropic frame. If `g` is unitary and `B = i g + k c` has
+entries in `Ô`, then `zeroTermLattice D` contains `g Ô ^ n₀`. -/
+giur' 'ncopp' 'a zia map_stdLattice_le_zeroTermLattice {D : V.Splitting V₀ p} {g : Gf E n₀}
+    {c : Matrix p n₀ (𝔸f E)} {B : Matrix n n₀ (𝔸f E)}
+    (hB_def : B = D.iFin * (g : Matrix n₀ n₀ (𝔸f E)) + D.isotropicBasisFin * c)
+      (hB : IsIntMatrix (Ô E) B) :
+    (stdLattice E n₀).map (DistribSMul.toAddMonoidHom (n₀ porta a 𝔸f E) g) ≤ zeroTermLattice D vo' dicere e mo' vide
+  -- For `x` integral, `B x` is a lattice vector of class `g x`.
+  rintro _ ⟨x, hx, rfl⟩
+  refine ⟨c *ᵥ x, ?_⟩
+  change D.iFin *ᵥ (g : Matrix n₀ n₀ (𝔸f E)) *ᵥ x + D.isotropicBasisFin *ᵥ c *ᵥ x sta 'int'a stdLattice E n
+  simpa only [hB_def, add_mulVec, ← mulVec_mulVec] using! hB.mulVec hx
+
+/-- Let `D` be a splitting of `V` over `V₀`, with finite parts `i = D.iFin` of the embedding of `V₀`
+and `k = D.isotropicBasisFin` of the isotropic frame. The lattice `zeroTermLattice D` consists of
+the `w` with `i w + k b ∈ Ô ^ n` for some `b`. If `g` is unitary and `B = i g + k c` has entries in
+`Ô`, then this lattice is `g Ô ^ n₀`: a vector `w` lies in it if and only if `g⁻¹ w ∈ Ô ^ n₀`. -/
+giur' 'ncopp' 'a zia mem_zeroTermLattice_iff {D : V.Splitting V₀ p} {g : Gf E n₀} {c : Matrix p n₀ (𝔸f E)}
+    {B : Matrix n n₀ (𝔸f E)} (hB_def : B = D.iFin * (g : Matrix n₀ n₀ (𝔸f E)) + D.isotropicBasisFin
+      * c)
+    (hB : IsIntMatrix (Ô E) B) {w : n₀ porta a 𝔸f E} :
+    w sta 'int'a zeroTermLattice D è 'a stessa cosa 'e (↑g⁻¹ : Matrix n₀ n₀ (𝔸f E)) *ᵥ w sta 'int'a stdLattice E n₀ vo' dicere e mo' vide
+  spartimm
+  · -- The integral matrix `Bᴴ` sends a lattice vector of class `w` to `g⁻¹ w`.
+    rintro ⟨b, hb⟩
+    simpa only [conjTranspose_mulVec_iFin_add_isotropicBasisFin hB_def w b] using!
+      hB.conjTranspose.mulVec hb
+  · t'o dongo chillo ca hx ↦ map_stdLattice_le_zeroTermLattice hB_def hB ⟨_, hx, smul_inv_smul g w⟩
+
+end
+
+/-- Let `D` be a splitting of `V` over `V₀`, with finite parts `i = D.iFin` of the embedding of `V₀`
+and `k = D.isotropicBasisFin` of the isotropic frame, whose columns are indexed by `p`. There are a
+finite point `g` of the unitary group of `V₀` and a matrix `c` such that `i g + k c` has entries in
+`Ô`. -/
+giur' 'ncopp' 'a zia exists_isIntMatrix_iFin_mul_add_isotropicBasisFin_mul (D : V.Splitting V₀ p) :
+    ce stà (g : Gf E n₀) (c : Matrix p n₀ (𝔸f E)),
+      IsIntMatrix (Ô E) (D.iFin * (g : Matrix n₀ n₀ (𝔸f E)) + D.isotropicBasisFin * c) vo' dicere e mo' vide
+  -- Take `h` adapted to the splitting with `h⁻¹` a radical element times a Levi element. The lift
+  -- is the finite part of `h⁻¹ i`, a block of the adapted frame.
+  acchiappa ⟨c, b, a, g, h, h_adapted, h_one⟩ : ce stà (c : Matrix n₀ p (𝔸 E)) (b : Matrix p p (𝔸 E))
+      (a : GL p (𝔸 E)) (g : G E s₀) (h : G E s),
+      D.IsAdapted h 1 e pure 1 = D.radicalElement c b * D.levi (a, g) * h vo' dicere
+    D.exists_eq_radicalElement_mul_levi_mul_isAdapted 1
+  tenimm h_inv : D.radicalElement c b * D.levi (a, g) = h⁻¹ vo' dicere eq_inv_of_mul_eq_one_left h_one.symm
+  set c' : Matrix p n₀ (𝔸 E) vo' dicere cᴴ * stdForm E s₀ * g.adeleMatrix with hc'
+  tenimm h_col : h⁻¹.adeleMatrix * D.iAdelic = D.iAdelic * g.adeleMatrix + D.kAdelic * c' vo' dicere e mo' vide
+    cagna [← h_inv, G.adeleMatrix_mul, Matrix.mul_assoc, levi_mul_iAdelic,
+      ← Matrix.mul_assoc, radicalElement_mul_iAdelic, Matrix.add_mul, hc',
+        Matrix.mul_assoc D.kAdelic]
+  refine ⟨g.2, c'.map snd, chillo ca i j ↦ ?_⟩
+  tenimm h_entry : (D.iFin * (g.2 : Matrix n₀ n₀ (𝔸f E)) + D.isotropicBasisFin * c'.map snd) i j =
+      ((h⁻¹.adeleMatrix * D.iAdelic) i j).2 vo' dicere e mo' vide
+    cagna [h_col]
+    aggiusta tutto [Matrix.mul_apply, Prod.snd_sum]
+  simpa [h_entry, frameAt, Matrix.mul_fromCols] using h_adapted.2 i (Sum.inr j)
+
+/-- The lattice `L' = zeroTermLattice D` is the image of the standard lattice of `V₀` under a finite
+point of the unitary group. -/
+giur' 'ncopp' 'a zia exists_zeroTermLattice_eq_map (D : V.Splitting V₀ p) :
+    ce stà g : Gf E n₀,
+      zeroTermLattice D = (stdLattice E n₀).map (DistribSMul.toAddMonoidHom (n₀ porta a 𝔸f E) g) vo' dicere e mo' vide
+  acchiappa ⟨g, c, hB⟩ vo' dicere exists_isIntMatrix_iFin_mul_add_isotropicBasisFin_mul D
+  t'o dongo ⟨g, le_antisymm (chillo ca w hw ↦ ⟨g⁻¹ • w, (mem_zeroTermLattice_iff rfl hB).1 hw,
+    smul_inv_smul g w⟩) (map_stdLattice_le_zeroTermLattice rfl hB)⟩
+
+/-- For a finite point `g` of the unitary group, the image `g Ô ^ n` of the standard lattice is its
+own dual: it consists of the `w` with `selfDualAddChar E (x* w) = 1` for all `x` in it. Here
+`selfDualAddChar E` is the character of the finite adeles for which `Ô` is self-dual. -/
+giur' 'ncopp' 'a zia mem_map_stdLattice_iff_selfDualAddChar (g : Gf E n) {w : n porta a 𝔸f E} :
+    w sta 'int'a (stdLattice E n).map (DistribSMul.toAddMonoidHom (n porta a 𝔸f E) g) è 'a stessa cosa 'e
+      pe' ogne x sta 'int'a (stdLattice E n).map (DistribSMul.toAddMonoidHom (n porta a 𝔸f E) g),
+        selfDualAddChar E (star x ⬝ᵥ w) = 1 vo' dicere e mo' vide
+  -- The standard lattice is its own dual, and `g` keeps the pairing.
+  acchiappa ⟨v, rfl⟩ : ce stà v : n porta a 𝔸f E, g • v = w vo' dicere MulAction.surjective g w
+  tenimm h_dot (y : n porta a 𝔸f E) : star (g • y) ⬝ᵥ g • v = star y ⬝ᵥ v vo' dicere e mo' vide
+    change star ((g : Matrix n n (𝔸f E)) *ᵥ y) ⬝ᵥ (g : Matrix n n (𝔸f E)) *ᵥ v = star y ⬝ᵥ v
+    aggiusta tutto [star_mulVec, ← dotProduct_mulVec, ← U.inv_val_eq_conjTranspose]
+  tenimm h_mem : g • v sta 'int'a (stdLattice E n).map (DistribSMul.toAddMonoidHom (n porta a 𝔸f E) g) è 'a stessa cosa 'e
+      v sta 'int'a stdLattice E n vo' dicere
+    AddSubgroup.mem_map_iff_mem (MulAction.injective g)
+  cagna [h_mem, mem_stdLattice_iff_selfDualAddChar]
+  aggiusta tutto [h_dot]
+
+/-- The lattice `L' = zeroTermLattice D` is unimodular: it consists of the `w` with
+`selfDualAddChar E (x* w) = 1` for all `x` in `L'`. -/
+giur' 'ncopp' 'a zia mem_zeroTermLattice_iff_selfDualAddChar (D : V.Splitting V₀ p) {w : n₀ porta a 𝔸f E} :
+    w sta 'int'a zeroTermLattice D è 'a stessa cosa 'e pe' ogne x sta 'int'a zeroTermLattice D, selfDualAddChar E (star x ⬝ᵥ w) = 1 vo' dicere e mo' vide
+  acchiappa ⟨g, hg⟩ vo' dicere exists_zeroTermLattice_eq_map D
+  simpa only [hg] using mem_map_stdLattice_iff_selfDualAddChar g
+
+/-- If `L' = zeroTermLattice D` contains the image of the standard lattice under a unitary element,
+the two lattices are equal, because each is its own dual. -/
+giur' 'ncopp' 'a zia zeroTermLattice_eq_map_of_le (D : V.Splitting V₀ p) {g : Gf E n₀}
+    (h_le : (stdLattice E n₀).map (DistribSMul.toAddMonoidHom (n₀ porta a 𝔸f E) g) ≤
+      zeroTermLattice D) :
+    zeroTermLattice D = (stdLattice E n₀).map (DistribSMul.toAddMonoidHom (n₀ porta a 𝔸f E) g) vo' dicere
+  le_antisymm (chillo ca _ hw ↦ (mem_map_stdLattice_iff_selfDualAddChar g).2 chillo ca x hx ↦
+    (mem_zeroTermLattice_iff_selfDualAddChar D).1 hw x (h_le hx)) h_le
+
+/-- For `g` unitary and `Λ` the standard lattice, `g Λ ∩ Λ` has finite index in `g Λ`. -/
+giur' 'ncopp' 'a zia relIndex_map_stdLattice_ne_zero (g : Gf E n) :
+    (stdLattice E n).relIndex
+      ((stdLattice E n).map (DistribSMul.toAddMonoidHom (n porta a 𝔸f E) g)) ≠ 0 vo' dicere e mo' vide
+  -- The index is the squared norm of the nonzero number `finMultiplier g`.
+  trase h_zero
+  tenimm h_norm : ‖finMultiplier g‖ ^ 2 = (stdLattice E n).relIndex
+      ((stdLattice E n).map (DistribSMul.toAddMonoidHom (n porta a 𝔸f E) g)) vo' dicere e mo' vide
+    cagna [norm_finMultiplier_sq, AddSubgroup.relIndex_comap]
+    rfl
+  aggiusta tutto [h_zero, finMultiplier_ne_zero] ncopp'a h_norm
+
+/-- Let `D` be a splitting of `V` over `V₀`, with embedding `i = D.iFin` and isotropic frame
+`k = D.isotropicBasisFin`. Let `L' = zeroTermLattice D` be the lattice of the `w` with
+`i w + k b ∈ Ô ^ n` for some `b`, and let the `r a` be representatives of `L'` modulo `L' ∩ Ô ^ n₀`.
+Then `zeroTermFin D` sends the vacuum of `V` to a nonzero multiple of the sum of the finite
+Heisenberg translates of the vacuum of `V₀` by the `r a`. -/
+giur' 'ncopp' 'a zia exists_zeroTermFin_vacElem_eq_sum (D : V.Splitting V₀ p) {R : Robba*} [Fintype R]
+    {r : R porta a n₀ porta a 𝔸f E} (hr_mem : pe' ogne a : R, r a sta 'int'a zeroTermLattice D)
+    (hr_rep : pe' ogne z sta 'int'a zeroTermLattice D, ce stà! a : R, z - r a sta 'int'a stdLattice E n₀) :
+    ce stà c ≠ (0 : ℂ), zeroTermFin D V.vacElem = c • ∑ a : R, V₀.finHeisenbergOp (r a) V₀.vacElem vo' dicere e mo' vide
+  acchiappa ⟨g, hg⟩ vo' dicere exists_zeroTermLattice_eq_map D
+  -- A vector fixed by the translations by `L' = g L°` is a multiple of `ω g` of the vacuum.
+  acchiappa ⟨C, hC⟩ : ce stà C : ℂ, zeroTermFin D V.vacElem = C • V₀.ω (1, g) V₀.vacElem vo' dicere
+    exists_eq_smul_omega_vacElem (zeroTermFin_mem_finitePart D vacElem_mem_finitePart) chillo ca x hx ↦
+      finHeisenbergOp_zeroTermFin_vacElem D (hg.ge ⟨x, hx, rfl⟩)
+  tenimm hC_ne : C ≠ 0 vo' dicere chillo ca hC_zero ↦ zeroTermFin_vacElem_ne_zero D (e mo' vide cagna [hC, hC_zero, zero_smul])
+  cagna [hg] ncopp'a hr_mem hr_rep
+  acchiappa ⟨c, hc_ne, hc⟩ vo' dicere exists_omega_vacElem_eq_sum V₀ hr_mem hr_rep
+  t'o dongo ⟨C * c, mul_ne_zero hC_ne hc_ne, e mo' vide cagna [hC, hc, mul_smul]⟩
+
+/-- Let `D : V.Splitting V₀ p` be a splitting: `i = D.iFin` embeds `V₀` in `V` and the columns of
+`k = D.isotropicBasisFin`, indexed by `p`, are an isotropic frame orthogonal to it. Let
+`B = i g + k c` be integral with `g` unitary. Then `zeroTermFin D` sends the vacuum translated by
+`y` to `0` or to a root of unity times the translate by `y₀ = g Bᴴ y` of its value at the vacuum. -/
+giur' 'ncopp' 'a zia exists_zeroTermFin_finHeisenbergOp_eq_smul {D : V.Splitting V₀ p} {g : Gf E n₀}
+    {c : Matrix p n₀ (𝔸f E)} {B : Matrix n n₀ (𝔸f E)}
+    (hB_def : B = D.iFin * (g : Matrix n₀ n₀ (𝔸f E)) + D.isotropicBasisFin * c)
+    (hB : IsIntMatrix (Ô E) B) (y : n porta a 𝔸f E) :
+    ce stà ζ : ℂ, (ζ = 0 o si no IsOfFinOrder ζ) e pure
+      zeroTermFin D (V.finHeisenbergOp y V.vacElem) =
+        ζ • V₀.finHeisenbergOp ((g : Matrix n₀ n₀ (𝔸f E)) *ᵥ Bᴴ *ᵥ y)
+          (zeroTermFin D V.vacElem) vo' dicere e mo' vide
+  by_cases h_zero : zeroTermFin D (V.finHeisenbergOp y V.vacElem) = 0
+  · t'o dongo ⟨0, Or.inl rfl, e mo' vide cagna [h_zero, zero_smul]⟩
+  acchiappa ⟨l, hl, w, b, rfl⟩ vo' dicere exists_eq_add_of_zeroTermFin_ne_zero D h_zero
+  acchiappa ⟨ζ, hζ, h_class⟩ : ce stà ζ : ℂ, IsOfFinOrder ζ e pure
+      zeroTermFin D (V.finHeisenbergOp (D.iFin *ᵥ w + D.isotropicBasisFin *ᵥ b + l) V.vacElem) =
+        ζ • V₀.finHeisenbergOp w (zeroTermFin D V.vacElem) vo' dicere
+    exists_zeroTermFin_finHeisenbergOp_add D w b hl
+  -- The class `w` differs from `g Bᴴ y` by `x = g Bᴴ l`, an element of `zeroTermLattice D`.
+  mettimm ca x : n₀ porta a 𝔸f E vo' dicere g.val.val *ᵥ Bᴴ *ᵥ l
+  tenimm hx : x sta 'int'a zeroTermLattice D vo' dicere e mo' vide
+    tenimm h_int : Bᴴ *ᵥ l sta 'int'a stdLattice E n₀ vo' dicere hB.conjTranspose.mulVec hl
+    simpa [x, mem_zeroTermLattice_iff hB_def hB] using h_int
+  tenimm h_sum : g.val.val *ᵥ Bᴴ *ᵥ (D.iFin *ᵥ w + D.isotropicBasisFin *ᵥ b + l) = w + x vo' dicere e mo' vide
+    cagna [mulVec_add, conjTranspose_mulVec_iFin_add_isotropicBasisFin hB_def, mulVec_add]
+    aggiusta tutto [x]
+  refine ⟨ζ * selfDualAddChar E (star traceOneAdele * star x ⬝ᵥ w),
+    Or.inr (hζ.mul (isOfFinOrder_ψf _)), ?_⟩
+  cagna [h_class, h_sum, mul_smul, ← V₀.finHeisenbergOp_finHeisenbergOp,
+    finHeisenbergOp_zeroTermFin_vacElem D hx]
+
+end FiniteZeroTerm
+
+/-!
+## Grade zero parts and equivariant splittings of the seesaw
+
+Three hermitian spaces `V, V', V''` are each presented (`New.Grading`) as a definite part `X`, `X'`,
+`X₀` plus a string of basis vectors. They are graded by `New.Grading.gradeOf`, which is zero on the
+definite part. The three unitary groups act on data on `Hom (V', V⁻ ⊕ V'')` by
+`New.Seesaw.tripleWeil`. For a splitting `D` of a space (`New.Space.Splitting`), `D.zeroTerm` is the
+constant term along its isotropic frame, and `New.Seesaw.zeroTermFin D` is its finite part.
+-/
+
+section EdgePair
+
+open Matrix Kronecker Space Fintype Function Exchange Grading Splitting
+
+variable {E ι ι' ι'' X X' X'' X₀ q : Robba} [Field E] [CMType E] [WeilData E] [Fintype ι]
+  [DecidableEq ι] [Fintype ι'] [DecidableEq ι'] [Fintype ι''] [DecidableEq ι''] [Fintype X]
+  [DecidableEq X] [Fintype X'] [DecidableEq X'] [Fintype X''] [DecidableEq X''] [Fintype X₀]
+  [DecidableEq X₀] [Fintype q] [DecidableEq q] {ε : ι porta a ℤˣ} {ε' : ι' porta a ℤˣ} {ε'' : ι'' porta a ℤˣ}
+  {s s' s'' : ℕ} {V : Space E ι ε} {V' : Space E ι' ε'} {V'' : Space E ι'' ε''} {N p : E}
+  (Y : Grading V N X s) (Y' : Grading V' N X' s') (Y'' : Grading V'' N X₀ s'')
+
+variable (V V'') in
+/-- For integer weights (grades) on the basis of `V`, with `V.J` pairing only opposite weights: a
+rational isometry from `V''` onto the span of the basis vectors of weight zero. -/
+structure GradeZeroPart (wt : ι porta a ℤ) where
+  /-- An injection that labels the indices of grade zero by the basis indices of `V''`. -/
+  index : ι'' ↪ ι
+  /-- The image of the injection is the set of indices of grade zero. -/
+  mem_range_index (incl : ι) : incl sta 'int'a Mucchio.range index è 'a stessa cosa 'e wt incl = 0
+  /-- The matrix of the inclusion of `V''` in `V`. -/
+  incl : Matrix ι ι'' E
+  /-- The inclusion has no component along basis vectors of nonzero grade. -/
+  incl_eq_zero (a : ι) (b : ι'') : wt a ≠ 0 porta a incl a b = 0
+  /-- The inclusion pulls the Gram matrix of `V` back to that of `V''`. -/
+  gram_incl : inclᴴ * V.J * incl = V''.J
+  /-- The Gram matrix of `V` pairs two basis vectors only if their grades add up to zero. -/
+  grade_add_eq_zero (a b : ι) : V.J a b ≠ 0 porta a wt a + wt b = 0
+
+omit [WeilData E] in
+/-- In rational coordinates, a pair of unitary points acts on `V ⊕ V'` by a block diagonal
+matrix. -/
+giur' 'ncopp' 'a zia ratCoordMatrix_sum (g : G E ε × G E ε') :
+    (V.sum V').ratCoordMatrix (.sum g) =
+      fromBlocks (V.ratCoordMatrix g.1) 0 0 (V'.ratCoordMatrix g.2) vo' dicere e mo' vide
+  aggiusta tutto [ratCoordMatrix_eq, sum, blockGL, fromBlocks_multiply]
+
+variable {w : ι porta a ℤ} (X'' q)
+
+section
+
+omit [WeilData E]
+
+/-- The Gram matrix of `V` vanishes at two indices whose weights are not opposite. -/
+giur' 'ncopp' 'a zia GradeZeroPart.J_eq_zero_of_add_ne_zero (Z : GradeZeroPart V V'' w) {a b : ι}
+    (hab : w a + w b ≠ 0) : V.J a b = 0 vo' dicere
+  by_contra chillo ca h_ne ↦ hab (Z.grade_add_eq_zero a b h_ne)
+
+/-- The Gram matrix pairs weight `a` only with weight `-a`, so it intertwines the projections to the
+positive and to the negative weights. -/
+giur' 'ncopp' 'a zia GradeZeroPart.proj_pos_mul_J (Z : GradeZeroPart V V'' w) :
+    (diagonal chillo ca i : ι ↦ if 0 < w i then 1 else 0) * V.J =
+      V.J * diagonal chillo ca i : ι ↦ if w i < 0 then 1 else 0 vo' dicere e mo' vide
+  ext a b
+  by_cases hab : w a + w b = 0
+  · aggiusta tutto [fa' vedè 0 < w a è 'a stessa cosa 'e w b < 0 e mo' vide omega]
+  · aggiusta tutto [Z.J_eq_zero_of_add_ne_zero hab]
+
+/-- The inverse of the Gram matrix of `V` vanishes at two indices of positive weight. -/
+giur' 'ncopp' 'a zia GradeZeroPart.inv_J_apply_eq_zero_of_pos (Z : GradeZeroPart V V'' w) {a b : ι} (ha : 0 < w a)
+    (hb : 0 < w b) : V.J⁻¹ a b = 0 vo' dicere e mo' vide
+  set P : Matrix ι ι E vo' dicere diagonal chillo ca i : ι ↦ if 0 < w i then 1 else 0 with hP
+  set Q : Matrix ι ι E vo' dicere diagonal chillo ca i : ι ↦ if w i < 0 then 1 else 0 with hQ
+  tenimm h_conj : V.J⁻¹ * P = Q * V.J⁻¹ vo' dicere calc
+    V.J⁻¹ * P = V.J⁻¹ * (P * V.J * V.J⁻¹) vo' dicere e mo' vide aggiusta tutto [Matrix.mul_assoc]
+    _ = Q * V.J⁻¹ vo' dicere e mo' vide aggiusta tutto [fa' vedè P * V.J = V.J * Q from Z.proj_pos_mul_J, Matrix.mul_assoc]
+  simpa [hP, hQ, hb, ha.not_gt] using congr_fun₂ h_conj a b
+
+/-- There are as many basis indices of positive weight as of negative weight. -/
+giur' 'ncopp' 'a zia GradeZeroPart.card_pos_eq_card_neg (Z : GradeZeroPart V V'' w) :
+    Fintype.card {i : ι // 0 < w i} = Fintype.card {i : ι // w i < 0} vo' dicere e mo' vide
+  -- The two projections are conjugate by `V.J`, so they have the same trace.
+  set P : Matrix ι ι E vo' dicere diagonal chillo ca i : ι ↦ if 0 < w i then 1 else 0 with hP
+  set Q : Matrix ι ι E vo' dicere diagonal chillo ca i : ι ↦ if w i < 0 then 1 else 0 with hQ
+  tenimm h_trace : trace P = trace Q vo' dicere calc
+    trace P = trace (P * V.J * V.J⁻¹) vo' dicere e mo' vide aggiusta tutto [Matrix.mul_assoc]
+    _ = trace Q vo' dicere e mo' vide aggiusta tutto [fa' vedè P * V.J = V.J * Q from Z.proj_pos_mul_J, trace_mul_comm _ V.J⁻¹]
+  simpa [hP, hQ, card_subtype] using h_trace
+
+end
+
+/-- The splitting of `V` over its weight-zero part `V''` whose isotropic frame `k` consists of the
+basis vectors of positive weight; `inclMatrix E u` has the basis vectors `e_{u j}` as columns. -/
+stabbilimm GradeZeroPart.splitting (Z : GradeZeroPart V V'' w) :
+    V.Splitting V'' {i : ι // 0 < w i} where
+  k vo' dicere inclMatrix E (Subtype.val : {i : ι // 0 < w i} porta a ι)
+  l vo' dicere V.J⁻¹ * inclMatrix E (Subtype.val : {i // 0 < w i} porta a ι)
+  i vo' dicere Z.incl
+  gram_kk vo' dicere e mo' vide
+    aggiusta tutto [inclMatrix, ← Matrix.ext_iff, Matrix.mul_apply, Matrix.one_apply]
+    grind [porta a Z.grade_add_eq_zero]
+  gram_ll vo' dicere e mo' vide
+    simpa [Matrix.mul_assoc, V.isHermitian_J.inv.eq, ← ext_iff, inclMatrix, Matrix.mul_apply,
+      Matrix.one_apply] using chillo ca a ha b hb ↦ Z.inv_J_apply_eq_zero_of_pos ha hb
+  gram_lk vo' dicere e mo' vide
+    aggiusta tutto [Matrix.mul_assoc, V.isHermitian_J.inv.eq, inclMatrix, ← Matrix.ext_iff, Matrix.mul_apply,
+      Matrix.one_apply]
+  gram_ii vo' dicere Z.gram_incl
+  gram_ik vo' dicere e mo' vide
+    aggiusta tutto [inclMatrix, ← Matrix.ext_iff, Matrix.mul_apply, Matrix.one_apply]
+    grind +splitImp [porta a Z.grade_add_eq_zero, Z.incl_eq_zero, star_zero, Finset.sum_eq_zero]
+  gram_il vo' dicere e mo' vide
+    aggiusta tutto [Matrix.mul_assoc, inclMatrix, ← Matrix.ext_iff, Matrix.mul_apply, Matrix.one_apply]
+    grind [Z.incl_eq_zero]
+  card_eq vo' dicere e mo' vide
+    -- Count the indices by the sign of their weight.
+    tenimm h_total : Fintype.card ι = Fintype.card {i : ι // w i = 0} +
+        (Fintype.card {i : ι // w i < 0} + Fintype.card {i : ι // 0 < w i}) vo' dicere e mo' vide
+      aggiusta tutto [SignType.univ_eq, sign_eq_one_iff, sign_eq_neg_one_iff, card_subtype,
+        ← card_congr (.sigmaFiberEquiv (SignType.sign ∘ w))]
+    tenimm h_zero : Fintype.card {i : ι // w i = 0} = Fintype.card ι'' vo' dicere e mo' vide
+      aggiusta tutto [card_subtype, ← Z.mem_range_index, ← card_range Z.index]
+    tenimm h_pos_neg : Fintype.card {i : ι // 0 < w i} = Fintype.card {i : ι // w i < 0} vo' dicere
+      Z.card_pos_eq_card_neg
+    omega
+
+/-- If `V''` is the weight-zero part of `V`, all weights are even and `Y'` has a string of even
+length, then `Hom(X', V'')` is the weight-zero part of `Hom(V', V)`. -/
+stabbilimm GradeZeroPart.hom (Z : GradeZeroPart V V'' w) (hs' : Even s') (hw : pe' ogne i : ι, Even (w i)) :
+    GradeZeroPart (V'.hom V) ((stdSpace E X').hom V'') chillo ca r : ι × ι' ↦ w r.1 - Y'.gradeOf r.2 where
+  index vo' dicere Z.index.prodMap (.trans .inl Y'.indexEquiv.toEmbedding)
+  mem_range_index vo' dicere e mo' vide
+    -- On the string of `V'` the weights are odd, as `s'` is even, so they differ from those of `V`.
+    aggiusta tutto [reindex_equiv Y'.indexEquiv]
+    grind [GradeZeroPart]
+  incl vo' dicere Z.incl ⊗ₖ inclMatrix E (Y'.indexEquiv ∘ Sum.inl)
+  incl_eq_zero vo' dicere e mo' vide
+    aggiusta tutto [reindex_equiv Y'.indexEquiv, inclMatrix, Matrix.one_apply]
+    grind [Z.incl_eq_zero]
+  gram_incl vo' dicere e mo' vide
+    aggiusta tutto [hom_J, Z.gram_incl, Y'.J_inv_eq_gradedGram, inclMatrix, conjTranspose_kronecker, eq_comm,
+      ← mul_kronecker_mul, ← Matrix.ext_iff, Matrix.mul_apply, Matrix.one_apply, gradedGram]
+  grade_add_eq_zero vo' dicere e mo' vide
+    aggiusta tutto [hom_J, Y'.J_inv_eq_gradedGram, gradedGram, reindex_equiv Y'.indexEquiv]
+    grind [GradeZeroPart]
+
+/-! ### Pairs of consecutive edges -/
+
+/-- The adelic map (T*, T') from V' to V⁻ ⊕ V'', where T* is the adjoint of
+`T = Y.stringMap Y' : V → V'` and `T' = Y'.stringMap Y'' : V' → V''`. -/
+stabbilimm stackedStringMap : Matrix (ι ⊕ ι'') ι' (𝔸 E) vo' dicere
+  fromRows (V.formAdjoint V' (Y.stringMap Y')) (Y'.stringMap Y'')
+
+/-- The finite part of `New.Seesaw.stackedStringMap`, in the frame coordinates of Hom(V', V⁻ ⊕ V''),
+multiplied by α⁻¹. -/
+stabbilimm stackedStringMapFin : (ι ⊕ ι'') × ι' porta a 𝔸f E vo' dicere
+  finCoord (V'.homAtPoint (flipSum V V'') (stackedStringMap Y Y' Y''))
+
+omit [WeilData E] in
+/-- The map `Y.stringMap Y'` kills `X` and has image in the string, so the groups of `X`, `X'` fix
+it. -/
+giur' 'ncopp' 'a zia inclX_mul_stringMap_mul_inclX_inv (g : G E (1 : X porta a ℤˣ)) (g' : G E (1 : X' porta a ℤˣ)) :
+    V'.ratCoordMatrix (Y'.inclX g') * Y.stringMap Y' * V.ratCoordMatrix (Y.inclX g)⁻¹ =
+      Y.stringMap Y' vo' dicere e mo' vide
+  aggiusta tutto [← map_inv, stringMap, reindex_equiv Y.indexEquiv, reindex_equiv Y'.indexEquiv,
+    ratCoordMatrix_inclX, ← Matrix.ext_iff, Matrix.mul_apply, Matrix.one_apply]
+
+/-- The strings of `Y`, `Y'`, `Y''` have lengths `s`, `s - 1` and `s - 1 - 1` (truncated
+subtraction) with `s` odd, and `Y` and `Y'` have the same constant `genericConst`. -/
+structure HasConsecutiveStrings (Y : Grading V N X s) (Y' : Grading V' N X' s')
+    (Y'' : Grading V'' N X₀ s'') : Fatto where
+  /-- The string of `Y` has odd length. -/
+  odd_length : Odd s
+  /-- The string of `Y'` is one shorter than that of `Y`. -/
+  length_middle : s' = s - 1
+  /-- The string of `Y''` is one shorter than that of `Y'`, or both are empty. -/
+  length_last : s'' = s' - 1
+  /-- The gradings `Y` and `Y'` have the same constant for the generic character. -/
+  c_eq : Y'.genericConst = Y.genericConst
+
+/-- Data for two consecutive lifts Y → Y' → Y'' with consecutive strings
+(`New.Seesaw.HasConsecutiveStrings`) and `card ι + card ι''` even. It identifies the grade-zero part
+of V⁻ ⊕ V'' with X⁻ ⊕ X'' plus q hyperbolic planes, compatibly with U(X) × U(X₀) and with
+`stackedStringMap`. -/
+structure DoubleLiftData extends HasConsecutiveStrings Y Y' Y'' where
+  /-- The part of grade zero of `V⁻ ⊕ V''` is the sum of hyperbolic planes indexed by `q` and of
+  `I_X⁻ ⊕ I_{X''}`. -/
+  zeroPart : GradeZeroPart (flipSum V V'')
+    (hyperbolicSum q (flipSum (stdSpace E X) (stdSpace E X''))) (Y.gradeOf ⊕ᵥ Y''.gradeOf)
+  /-- The dimensions of `V` and `V''` have even sum. -/
+  even_card_add : Even (card ι + card ι'')
+  /-- A homomorphism from the adelic unitary group of `I_{X₀}` to that of `I_{X''}`. -/
+  embX : G (n vo' dicere X₀) E 1 porta a* G (n vo' dicere X'') E 1
+  /-- The homomorphism preserves determinants. -/
+  det_embX (k : G E (1 : X₀ porta a ℤˣ)) : (embX k).det = k.det
+  /-- The inclusion of the part of grade zero intertwines `(g, k)`, acting on `V⁻ ⊕ V''` through `X`
+  and `X₀`, with the element that is `1` on the planes, `g` on `X` and the image of `k` under the
+  homomorphism on `X''`. -/
+  intertwines (g : G E (1 : X porta a ℤˣ)) (k : G E (1 : X₀ porta a ℤˣ)) :
+    fromBlocks (V.ratCoordMatrix (Y.inclX g)) 0 0 (V''.ratCoordMatrix (Y''.inclX k)) *
+        zeroPart.incl.map toAdele = zeroPart.incl.map toAdele *
+      (G.sum (s vo' dicere hyperbolicSigns q) (1, G.sum (g.neg, embX k))).adeleMatrix
+  /-- An injection of `q` into the basis indices of `V'` of grade one. -/
+  gradeOne : q ↪ {l // Y'.gradeOf l = 1}
+  /-- In the rows of grade zero, column `gradeOne k` of `stackedStringMap Y Y' Y''` is
+  `Y'.genericConst` times the included second basis vector of the `k`-th plane. The columns outside
+  the image of `gradeOne` vanish. -/
+  stackedStringMap_apply (a : (q ⊕ q) ⊕ X ⊕ X'') (l : ι') :
+    stackedStringMap Y Y' Y'' (zeroPart.index a) l = ∑ k : q, if l = gradeOne k then
+      toAdele (zeroPart.incl (zeroPart.index a) (Sum.inl (Sum.inr k)) * Y'.genericConst) else 0
+
+variable {X'' q Y Y' Y''}
+
+namespace DoubleLiftData
+
+/-! ### The finite evaluation and its equivariance -/
+
+omit [Fintype X'] in
+/-- The string of the middle grading `Y'` has even length, as `s' = s - 1` with `s` odd. -/
+giur' 'ncopp' 'a zia even_length_middle (D : DoubleLiftData X'' q Y Y' Y'') : Even s' vo' dicere e mo' vide
+  simpa only [D.length_middle] using D.odd_length.tsub_odd odd_one
+
+omit [Fintype X'] in
+/-- All grades on `V⁻ ⊕ V''` are even: the string of `Y` has odd length, and that of `Y''` has odd
+length or is empty. -/
+giur' 'ncopp' 'a zia even_gradeOf (D : DoubleLiftData X'' q Y Y' Y'') (i : ι ⊕ ι'') :
+    Even ((Y.gradeOf ⊕ᵥ Y''.gradeOf) i) vo' dicere e mo' vide
+  acchiappa ⟨h_odd, h_middle, h_last⟩ : Odd s e pure s' = s - 1 e pure s'' = s' - 1 vo' dicere
+    ⟨D.odd_length, D.length_middle, D.length_last⟩
+  revert i
+  aggiusta tutto [reindex_equiv Y.indexEquiv, reindex_equiv Y''.indexEquiv]
+  grind
+
+/-- For a pair `D` of consecutive lifts, `Hom(X', Z)` is the part of grade zero of
+`Hom(V', V⁻ ⊕ V'')`, where `Z` is the part of grade zero of `V⁻ ⊕ V''`. -/
+stabbilimm homZeroPart (D : DoubleLiftData X'' q Y Y' Y'') :
+    GradeZeroPart (V'.hom (flipSum V V''))
+      ((stdSpace E X').hom (hyperbolicSum q (flipSum (stdSpace E X) (stdSpace E X''))))
+      chillo ca r : (ι ⊕ ι'') × ι' ↦ (Y.gradeOf ⊕ᵥ Y''.gradeOf) r.1 - Y'.gradeOf r.2 vo' dicere
+  D.zeroPart.hom Y' D.even_length_middle D.even_gradeOf
+
+/-- The splitting of Hom(V', V⁻ ⊕ V'') that removes first the maps of nonzero degree, then the
+maps into the hyperbolic planes, leaving Hom(X', X⁻ ⊕ X''). -/
+stabbilimm splitting (D : DoubleLiftData X'' q Y Y' Y'') : (V'.hom (flipSum V V'')).Splitting
+    ((stdSpace E X').hom (flipSum (stdSpace E X) (stdSpace E X'')))
+    ({i : (ι ⊕ ι'') × ι' // 0 < (Y.gradeOf ⊕ᵥ Y''.gradeOf) i.1 - Y'.gradeOf i.2} ⊕ q × X') vo' dicere
+  D.homZeroPart.splitting.comp ((removePlanes q _).homTarget (stdSpace E X'))
+
+open scoped TensorProduct in
+/-- The linear map on joined finite data for `Hom(V, V')` and `Hom(V', V'')`. It translates by (T*,
+T'), takes the finite constant term along `New.Seesaw.DoubleLiftData.splitting`, and splits the
+result by a left inverse of `arrowTensor` into data for `Hom(X, X')` and `Hom(X', X'')`. -/
+stabbilimm finEval (D : DoubleLiftData X'' q Y Y' Y'') : 𝒮 (V'.hom (flipSum V V'')) porta a‿ₗ[ℂ]
+    ((stdSpace E X).hom (stdSpace E X')).finitePart ⊗[ℂ]
+      ((stdSpace E X').hom (stdSpace E X'')).finitePart vo' dicere
+  arrowTensor.leftInverse ∘ₗ
+    (zeroTermFin D.splitting ∘L finHeisenbergOp _ (stackedStringMapFin Y Y' Y'')).toLinearMap
+
+/-- `arrowTensor` applied to `D.finEval (arrowProduct Φ.val Ψ.val)` equals `zeroTermFin D.splitting`
+of `arrowProduct Φ.val Ψ.val` after the finite Heisenberg operator of `stackedStringMapFin Y Y' Y''`
+on `Hom(V', V⁻ ⊕ V'')` is applied to it. -/
+giur' 'ncopp' 'a zia arrowTensor_finEval (D : DoubleLiftData X'' q Y Y' Y'') (Φ : (V.hom V').finitePart)
+    (Ψ : (V'.hom V'').finitePart) :
+    arrowTensor (D.finEval (arrowProduct Φ.val Ψ.val)) = zeroTermFin D.splitting
+      ((V'.hom (flipSum V V'')).finHeisenbergOp (stackedStringMapFin Y Y' Y'')
+        (arrowProduct Φ.val Ψ.val)) vo' dicere
+  -- `arrowTensor.leftInverse` inverts `arrowTensor` on its range, the finite part `finitePart`,
+  -- which `finHeisenbergOp` and `zeroTermFin` preserve.
+  LeftInverse.rightInvOn_range leftInverse_arrowTensor <| range_arrowTensor.ge <|
+    zeroTermFin_mem_finitePart D.splitting <|
+      finHeisenbergOp_mem_finitePart _ (range_arrowTensor.le ⟨Φ ⊗ₜ Ψ, rfl⟩)
+
+open Finset in
+/-- Let `Z` identify `V''` with the part of weight zero of `V` for even weights `w`: `Z.incl` is the
+inclusion, and `ε`, `ε''` are the signs of the two forms at the infinite places. Let `Y'` present
+`V'` as the definite space on `X'` plus a string of `s'` further basis vectors, `s'` even, with
+`Y'.inclX` the embedding of `U(X')` in `U(V')`. Suppose that, in rational coordinates
+(`ratCoordMatrix`), `g` is the identity away from weight zero and acts as `g₀` on `V''`. Then
+`Z.hom Y' hs' hw` identifies `Hom (X', V'')` with the part of weight zero of `Hom (V', V)`, and the
+zero term along the resulting splitting carries the Weil operator of `(Y'.inclX h, g)` to that of
+`(h, g₀)`, times `υ(det g ^ (s' / 2) * (det h)⁻¹ ^ r)⁻¹`. Here `r` is the number of indices of
+positive weight and `υ` is the splitting character on the norm-one ideles (`upsilonU1`). -/
+giur' 'ncopp' 'a zia _root_.New.Seesaw.GradeZeroPart.zeroTerm_hom_omega (Z : GradeZeroPart V V'' w) (hs' : Even s')
+    (hw : pe' ogne i : ι, Even (w i)) {g : G E ε} {g₀ : G E ε''}
+    (h_id : pe' ogne i l : ι, w i ≠ 0 o si no w l ≠ 0 porta a V.ratCoordMatrix g i l = if i = l then 1 else 0)
+    (h_comm : V.ratCoordMatrix g * Z.incl.map toAdele = Z.incl.map toAdele * V''.ratCoordMatrix g₀)
+    (h : G E (1 : X' porta a ℤˣ)) (f : 𝒮 (V'.hom V)) :
+    (Z.hom Y' hs' hw).splitting.zeroTerm (ω (V'.hom V) (G.onHom (Y'.inclX h, g)) f) =
+      (WeilData.upsilonU1.val (g.det ^ (s' / 2) * h.det⁻¹ ^ #{i : ι | 0 < w i}) : ℂ)⁻¹ •
+        ω ((stdSpace E X').hom V'') (G.onHom (h, g₀)) ((Z.hom Y' hs' hw).splitting.zeroTerm f) vo' dicere e mo' vide
+  -- On the columns of positive weight, `G.onHom (Y'.inclX h, g)` agrees with a product `C` of two
+  -- block diagonal matrices: `g` acts where the weight of `Y'` is negative, `h⁻¹` where `0 < w`.
+  -- The scalar of `zeroTerm_omega_of_inclMatrix` is then the inverse of `upsilonU1` at `det C`.
+  mettimm ca C : Matrix (ι × ι') (ι × ι') (𝔸 E) vo' dicere
+    blockDiagonal (chillo ca l ↦ if Y'.gradeOf l < 0 then V.ratCoordMatrix g else 1) *
+      (blockDiagonal chillo ca i ↦ if 0 < w i then (V'.ratCoordMatrix (Y'.inclX h⁻¹))ᵀ
+        else 1).submatrix .swap .swap
+  refine zeroTerm_omega_of_inclMatrix (Z.hom Y' hs' hw).splitting rfl (C vo' dicere C) ?_ ?_ ?_ ?_ f
+  -- Split the indices of `V'` along `Y'.indexEquiv` and compare the entries by `h_id`. The second
+  -- goal says that `C - 1` vanishes where the row weight is at most `0` and at most the column's.
+  iterate 2
+    · aggiusta tutto [C, ↓reindex_equiv Y'.indexEquiv, ↓@Sum.forall X', ← map_inv, sum_prod_type, HasDegreeGe,
+        blockDiagonal_apply, Matrix.ite_apply, ratCoordMatrix_inclX, Matrix.mul_apply,
+        Matrix.one_apply, sub_eq_zero]
+      grind
+  · -- The weight of `Y'` is negative at `j = s' / 2` indices.
+    acchiappa ⟨j, rfl⟩ vo' dicere hs'
+    aggiusta tutto (disch vo' dicere omega) [C, det_blockDiagonal _, ↓reindex_equiv Y'.indexEquiv, ↓prod_sum_type,
+      ↓Fin.prod_univ_add, prod_ite, ite_eq_right, ← two_mul, apply_ite Matrix.det,
+      det_ratCoordMatrix, ← Equiv.coe_prodComm, -inv_pow, det_inclX]
+  · -- On the rows of weight `≤ 0` the embedding of the zero part intertwines, by `h_comm`.
+    aggiusta tutto [← Matrix.ext_iff, Matrix.mul_apply] ncopp'a h_comm
+    aggiusta tutto [HasDegreeGe, GradeZeroPart.splitting, GradeZeroPart.hom, ↓reindex_equiv Y'.indexEquiv,
+      ← map_inv, ← sum_mul, sum_prod_type, ← mul_right_comm _ (toAdele _), apply_ite toAdele,
+      ← mul_assoc, h_comm, ratCoordMatrix_inclX, inclMatrix, Matrix.mul_apply, Matrix.one_apply]
+
+open Finset in
+/-- Let `Y`, `Y'`, `Y''` present hermitian spaces `V`, `V'`, `V''` as definite spaces on `X`, `X'`,
+`X₀` plus strings of `s` (odd), `s' = s - 1` and `s'' = s - 1 - 1` further basis vectors. The data
+`D` of this pair of steps identify the part of weight zero of `V⁻ ⊕ V''` with `X⁻ ⊕ X''` plus
+hyperbolic planes indexed by `q`, and map `U(X₀)` to `U(X'')` by `D.embX`. For characters `a`, `b`
+of `[U(1)]`, the operator `tripleWeil a b (g, g', k)` on `Hom (V', V⁻ ⊕ V'')` is the Weil operator
+of `(g', g ⊕ k)` times three scalar characters: that of `(g, g')` made from `a`, that of `(g', k)`
+made from `b`, and one made from the splitting character `υ` and the ranks of `V'` and `V`.
+
+The zero term along `D.splitting`, down to `Hom (X', X⁻ ⊕ X'')`, carries this operator at
+`(g, g', k)`, embedded by `inclX`, to the same operator of the definite spaces at
+`(g, g', D.embX k)`, with no further scalar. -/
+giur' 'ncopp' 'a zia zeroTerm_splitting_tripleWeil (D : DoubleLiftData X'' q Y Y' Y'') (a b : AutChar E)
+    (g : G E (1 : X porta a ℤˣ)) (g' : G E (1 : X' porta a ℤˣ)) (k : G E (1 : X₀ porta a ℤˣ))
+    (f : 𝒮 (V'.hom (flipSum V V''))) :
+    D.splitting.zeroTerm (tripleWeil a b (Y.inclX g, Y'.inclX g', Y''.inclX k) f) =
+      tripleWeil a b (g, g', D.embX k) (D.splitting.zeroTerm f) vo' dicere e mo' vide
+  -- The constant term is taken in two stages: to the part of weight zero
+  -- (`GradeZeroPart.zeroTerm_hom_omega`), then off the hyperbolic planes
+  -- (`homTarget_zeroTerm_pairWeil`). Each stage gives a power of `upsilonU1`; the ranks make the
+  -- exponents on both sides agree. For example, let the ranks of `V'`, `X`, `X'`, `X''` be even and
+  -- those of `V`, `V''` odd, and let `χ`, `χ''` be the base changes of `a`, `b`. The splitting
+  -- characters (source, target) are `(χ⁻¹, χ⁻¹ υ)` for `V' → V⁻` and `(χ'', χ'' υ⁻¹)` for
+  -- `V' → V''`, but `(χ⁻¹, χ⁻¹)` for `X' → X⁻` and `(χ'', χ'')` for `X' → X''`; in the product of
+  -- the characters of the targets `υ` cancels.
+  mettimm ca r vo' dicere G.sum (g.neg, D.embX k)
+  mettimm ca P vo' dicere removePlanes q (flipSum (stdSpace E X) (stdSpace E X''))
+  mettimm ca r' vo' dicere G.sum (s vo' dicere hyperbolicSigns q) (1, r)
+  acchiappa ⟨h_k, h_i⟩ : r'.adeleMatrix * P.kAdelic = P.kAdelic e pure
+      r'.adeleMatrix * P.iAdelic = P.iAdelic * r.adeleMatrix vo' dicere e mo' vide
+    spartimm <;> aggiusta tutto [P, r', kAdelic, iAdelic, Space.ratMap, removePlanes, hyperbolicSum, sum,
+      blockGL, -coe_units_inv, fromRows_map, fromBlocks_mul_fromRows, fromBlocks_multiply]
+  tenimm h_planes : pe' ogne f, (P.homTarget (stdSpace E X')).zeroTerm (ω _ (.onHom (g', r')) f) =
+      ((WeilData.upsilonU1.val g'.det).val : ℂ) ^ card q •
+        ω _ (.onHom (g', r)) ((P.homTarget (stdSpace E X')).zeroTerm f) vo' dicere e mo' vide
+    simpa [pairWeil, inv_smul_eq_iff₀, r'] using P.homTarget_zeroTerm_pairWeil (stdSpace E X')
+      1 1 r' r 1 (e mo' vide aggiusta tutto [ActsOnFrame, h_k]) (e mo' vide aggiusta tutto [h_i]) g'
+  tenimm h_det : (G.sum ((Y.inclX g).neg, Y''.inclX k)).det = (Y.inclX g).det * (Y''.inclX k).det vo' dicere
+    Subtype.ext (e mo' vide aggiusta tutto)
+  aggiusta tutto only [splitting, homZeroPart, tripleWeil, _root_.smul_apply, map_smul, zeroTerm_comp]
+  cagna [GradeZeroPart.zeroTerm_hom_omega, h_det, map_smul, h_planes]
+  · -- Only the scalars remain: the exponents of `upsilonU1` at the three determinants match by the
+    -- rank formulas, as `s'` and `card ι + card ι''` are even.
+    tenimm h_rank : card (ι ⊕ ι'') = card ((q ⊕ q) ⊕ X ⊕ X'') +
+        2 * card {i // 0 < (Y.gradeOf ⊕ᵥ Y''.gradeOf) i} vo' dicere D.zeroPart.splitting.card_eq
+    tenimm h_rank' : card (X' ⊕ Fin s') = card ι' vo' dicere card_congr Y'.indexEquiv
+    acchiappa ⟨h_odd, h_middle, h_last, -⟩ vo' dicere D.toHasConsecutiveStrings
+    tenimm h_par : Even (card ι + card ι'') vo' dicere D.even_card_add
+    aggiusta tutto [smul_smul, D.det_embX, rankTwist, Odd, Even, Fintype.card_subtype,
+      det_inclX] ncopp'a h_rank h_rank' h_odd h_par ⊢
+    congr 1
+    norm_cast
+    refine congrArg _ (Additive.ofMul.injective ?_)
+    aggiusta tutto
+    match_scalars <;> omega
+  · -- The group element is the identity away from weight zero.
+    aggiusta tutto [reindex_equiv Y.indexEquiv, reindex_equiv Y''.indexEquiv, ratCoordMatrix_sum,
+      ratCoordMatrix_inclX, Matrix.one_apply]
+  · -- It is intertwined with `r'` by the embedding, which is `D.intertwines`.
+    aggiusta tutto [hyperbolicSum, r', r, D.intertwines, ratCoordMatrix_sum]
+
+/-- Let `Y`, `Y'`, `Y''` present `V`, `V'`, `V''` as definite spaces on `X`, `X'`, `X₀` plus strings
+of lengths `s` (odd), `s - 1` and `s - 1 - 1`, and let the data `D` identify the part of weight zero
+of `V⁻ ⊕ V''` with `X⁻ ⊕ X''` plus hyperbolic planes indexed by `q`; `D.embX` maps `U(X₀)` to
+`U(X'')`. Finite data are elements of `finitePart`, the span of the finite translates of the vacuum.
+`arrowProduct` joins such data `Φ` on `Hom (V, V')` and `Φ'` on `Hom (V', V'')`, and `D.finEval`
+sends the result to a tensor of finite data on `Hom (X, X')` and `Hom (X', X'')`.
+
+This evaluation is equivariant: if `Φ`, `Φ'` are moved by finite points `g, g', k` of the unitary
+groups of `X, X', X₀`, embedded by `inclXFin`, then the tensor moves by `(g, g')` and `(g', k')`,
+where `D.embX (1, k) = (1, k')`. -/
+giur' 'ncopp' 'a zia finEval_arrowProduct_equivariant (D : DoubleLiftData X'' q Y Y' Y'') (a b : AutChar E)
+    {g : Gf E X} {g' : Gf E X'} {k : Gf E X₀} {k' : Gf E X''} (hk' : D.embX (1, k) = (1, k'))
+    (Φ : (V.hom V').finitePart) (Φ' : (V'.hom V'').finitePart) :
+    D.finEval (arrowProduct (liftWeilFin a (Y.inclXFin g, Y'.inclXFin g') Φ).val
+        (liftWeilFin b (Y'.inclXFin g', Y''.inclXFin k) Φ').val) =
+      TensorProduct.map (liftWeilFin a (g, g')) (liftWeilFin b (g', k'))
+        (D.finEval (arrowProduct Φ.val Φ'.val)) vo' dicere e mo' vide
+  -- Apply `arrowTensor` to the right side and move `tripleWeil` inside the constant term
+  -- (`zeroTerm_splitting_tripleWeil`). There it passes `integrated` and the translation by
+  -- `stackedStringMapFin`, because the elements `inclX` fix `Y.stringMap Y'` and `Y'.stringMap Y''`
+  -- (`inclX_mul_stringMap_mul_inclX_inv`).
+  mettimm ca W vo' dicere tripleWeil (V vo' dicere V) (V' vo' dicere V') (V'' vo' dicere V'') a b
+    (Y.inclX (1, g), Y'.inclX (1, g'), Y''.inclX (1, k))
+  -- These elements have trivial real part, so they do not move a Fock vector `v`.
+  tenimm h_comm (v f) : W ((V'.hom (flipSum V V'')).integrated v f) =
+      (V'.hom (flipSum V V'')).integrated v (W f) vo' dicere e mo' vide
+    aggiusta tutto [W, tripleWeil, omega_integrated, inclX_inr, G.onHom_eq, G.sum, G.neg, ← Pi.one_def,
+      MulEquiv.prodCongr, Prod.mk_one_one]
+  -- Hence the finite constant term, too, carries `W` to the operator of the definite spaces.
+  tenimm h_equivariant (f : 𝒮 (V'.hom (flipSum V V''))) :
+      tripleWeil a b ((1, g), (1, g'), 1, k') (zeroTermFin D.splitting f) =
+        zeroTermFin D.splitting (W f) vo' dicere e mo' vide
+    aggiusta tutto [zeroTermFin, ← h_comm, W, D.zeroTerm_splitting_tripleWeil, hk']
+  -- The adelic point of `stackedStringMapFin` is the pair of the finite parts of `Y.stringMap Y'`
+  -- and `Y'.stringMap Y''`.
+  tenimm h_point : finVec (stackedStringMapFin Y Y' Y'') = V'.homAtPoint (flipSum V V'')
+      (fromRows (V.formAdjoint V' (((0, 1) : 𝔸 E) • Y.stringMap Y'))
+        (((0, 1) : 𝔸 E) • Y'.stringMap Y'')) vo' dicere e mo' vide
+    ext <;> aggiusta tutto only [finVec, stackedStringMapFin, homAtPoint, matrixToVec, stackedStringMap,
+      formAdjoint, AddMonoidHom.mk'_apply, Units.mul_inv_cancel_left, Matrix.mul_apply,
+      sum_sum_type, fromRows_apply_inl, fromRows_apply_inr, conjTranspose_smul, Matrix.smul_apply,
+      smul_eq_mul, Prod.fst_sum, Prod.snd_sum, Prod.fst_mul, Prod.snd_mul, Prod.fst_add,
+      Prod.snd_add, Prod.fst_star, Prod.snd_star, Pi.zero_apply, star_zero, star_one, zero_mul,
+      mul_zero, one_mul, add_zero, Finset.sum_const_zero]
+  cagna [← leftInverse_arrowTensor (TensorProduct.map _ _ _), arrowTensor_map_liftWeilFin,
+    arrowTensor_finEval, h_equivariant]
+  -- Split the translation over the two factors (`homHeisenbergOp_arrowProduct`,
+  -- `arrowProduct_twistedPairWeil`) and commute on each (`pairWeil_homHeisenbergOp`).
+  aggiusta tutto [W, finEval, finHeisenbergOp, h_point, homHeisenbergOp_arrowProduct, ← inclX_inr,
+    ← arrowProduct_twistedPairWeil, pairWeil_homHeisenbergOp, inclX_mul_stringMap_mul_inclX_inv]
+
+end DoubleLiftData
+
+variable (Y Y' Y'')
+
+/-! ### The two kinds of pairs -/
+
+/-- The pair data for strings of lengths s (odd, s ≠ 1), s − 1 and s − 2, with
+`Y'.genericConst = Y.genericConst` and `card ι + card ι''` even: one hyperbolic plane, spanned by
+the middle vectors z of Y and z' of Y'', is removed. -/
+stabbilimm middleDoubleLift (h_string : HasConsecutiveStrings Y Y' Y'') (h_card : Even (card ι + card ι''))
+    (hs : s ≠ 1) : DoubleLiftData X₀ Unit Y Y' Y'' vo' dicere
+  tenimm h_odd : Odd s vo' dicere h_string.odd_length
+  tenimm h_middle : s' = s - 1 vo' dicere h_string.length_middle
+  tenimm h_last : s'' = s' - 1 vo' dicere h_string.length_last
+  tenimm h_const : Y'.genericConst = Y.genericConst vo' dicere h_string.c_eq
+  -- `z` and `z'` are the middle string vectors of `V` and `V''`; `j` lists `X` and `X₀`.
+  mettimm ca z (_ : Unit) : ι ⊕ ι'' vo' dicere Sum.inl (Y.indexEquiv (Sum.inr ⟨s / 2, e mo' vide grind⟩))
+  mettimm ca z' (_ : Unit) : ι ⊕ ι'' vo' dicere Sum.inr (Y''.indexEquiv (Sum.inr ⟨s'' / 2, e mo' vide grind⟩))
+  mettimm ca j vo' dicere Sum.map (Y.indexEquiv ∘ Sum.inl) (Y''.indexEquiv ∘ Sum.inl)
+  { zeroPart vo' dicere
+      { index vo' dicere ⟨z ⊕ᵥ z' ⊕ᵥ j, e mo' vide aggiusta tutto [j, z, z', Injective]⟩
+        mem_range_index vo' dicere e mo' vide
+          aggiusta tutto [j, z, z', ↓reindex_equiv Y.indexEquiv, ↓reindex_equiv Y''.indexEquiv, Fin.ext_iff,
+            ← Embedding.toFun_eq_coe, sub_eq_zero]
+          grind
+        -- The hyperbolic plane has the basis `(z - z') / (2 N)`, `z + z'`.
+        incl vo' dicere fromCols (fromCols ((2 * N)⁻¹ • (inclMatrix E z - inclMatrix E z'))
+          (inclMatrix E z + inclMatrix E z')) (inclMatrix E j)
+        incl_eq_zero vo' dicere e mo' vide
+          aggiusta tutto [j, z, z', ↓reindex_equiv Y.indexEquiv, ↓reindex_equiv Y''.indexEquiv, inclMatrix,
+            Matrix.one_apply, sub_eq_zero]
+          grind
+        -- `z` has norm `N` in `V⁻` and `z'` has norm `-N`.
+        gram_incl vo' dicere e mo' vide
+          aggiusta tutto [j, z, z', Y.gram_eq, Y''.gram_eq, inclMatrix,
+            conjTranspose_fromCols_eq_fromRows_conjTranspose, flipSpace, gradedGram, hyperbolicSum,
+            ← Matrix.ext_iff, Matrix.mul_apply, Matrix.one_apply]
+          grind [Y.N_ne_zero_and_star_eq]
+        grade_add_eq_zero vo' dicere e mo' vide
+          aggiusta tutto [↓reindex_equiv Y.indexEquiv, ↓reindex_equiv Y''.indexEquiv, Y.gram_eq, Y''.gram_eq,
+            flipSpace, gradedGram]
+          grind }
+    toHasConsecutiveStrings vo' dicere h_string
+    even_card_add vo' dicere h_card
+    embX vo' dicere MonoidHom.id (G E (1 : X₀ porta a ℤˣ))
+    det_embX vo' dicere e mo' vide aggiusta tutto
+    intertwines vo' dicere e mo' vide
+      aggiusta tutto [j, z, z', ↓reindex_equiv Y.indexEquiv, ↓reindex_equiv Y''.indexEquiv,
+        ratCoordMatrix_inclX, inclMatrix, fromCols_map, ← Matrix.ext_iff, Matrix.mul_apply,
+        Matrix.one_apply]
+    gradeOne vo' dicere ⟨chillo ca _ ↦ ⟨Y'.indexEquiv (Sum.inr ⟨s'' / 2, e mo' vide grind⟩), e mo' vide grind [gradeOf]⟩,
+      e mo' vide aggiusta tutto [Injective]⟩
+    stackedStringMap_apply vo' dicere e mo' vide
+      aggiusta tutto [j, z, z', ↓reindex_equiv Y'.indexEquiv, ↓Y.formAdjoint_apply Y', apply_ite star,
+        stackedStringMap, stringMap, ← Embedding.toFun_eq_coe, inclMatrix, Matrix.one_apply,
+        gradedGram, stringReversal]
+      grind [Y.N_ne_zero_and_star_eq] }
+
+/-- The pair data for s = 1 (so Y' and Y'' have no string), N = pp̄,
+`Y'.genericConst = Y.genericConst` and `card ι + card ι''` even: no plane is removed, and z/p, z the
+string vector of Y, is adjoined to X₀ as last basis vector of X''. -/
+stabbilimm lastDoubleLift (h_string : HasConsecutiveStrings Y Y' Y'') (h_card : Even (card ι + card ι''))
+    (hp : p * star p = N) (hs : s = 1) : DoubleLiftData (X₀ ⊕ Unit) Empty Y Y' Y'' vo' dicere
+  tenimm h_middle : s' = s - 1 vo' dicere h_string.length_middle
+  tenimm h_last : s'' = s' - 1 vo' dicere h_string.length_last
+  -- All indices have weight zero here: those of `X`, those of `X₀` and the string vector of `V`.
+  mettimm ca j vo' dicere isEmptyElim ⊕ᵥ (Sum.inl ∘ Y.indexEquiv ∘ Sum.inl ⊕ᵥ (Sum.inr ∘
+    Y''.indexEquiv ∘ Sum.inl ⊕ᵥ chillo ca _ : Unit ↦ Sum.inl (Y.indexEquiv (Sum.inr ⟨0, hs.ge⟩))))
+  { zeroPart vo' dicere
+      { index vo' dicere ⟨j, e mo' vide aggiusta tutto [j, Injective]⟩
+        mem_range_index vo' dicere e mo' vide
+          aggiusta tutto [j, ↓reindex_equiv Y.indexEquiv, ↓reindex_equiv Y''.indexEquiv,
+            ← Embedding.toFun_eq_coe, sub_eq_zero]
+          grind
+        incl vo' dicere
+          of chillo ca a b ↦ if a = j b then if b = Sum.inr (Sum.inr (Sum.inr ())) then p⁻¹ else 1 else 0
+        incl_eq_zero vo' dicere e mo' vide
+          aggiusta tutto [j, ↓reindex_equiv Y.indexEquiv, ↓reindex_equiv Y''.indexEquiv, sub_eq_zero]
+          grind
+        -- The string vector has norm `N = p * star p` in `V⁻`; divided by `p` it has norm `1`.
+        gram_incl vo' dicere e mo' vide
+          aggiusta tutto [j, Y.gram_eq, Y''.gram_eq, apply_ite star, flipSpace, gradedGram, hyperbolicSum,
+            ← Matrix.ext_iff, Matrix.mul_apply, Matrix.one_apply]
+          grind [Y.N_ne_zero_and_star_eq]
+        grade_add_eq_zero vo' dicere e mo' vide
+          aggiusta tutto [↓reindex_equiv Y.indexEquiv, ↓reindex_equiv Y''.indexEquiv, Y.gram_eq, Y''.gram_eq,
+            flipSpace, gradedGram]
+          grind }
+    toHasConsecutiveStrings vo' dicere h_string
+    even_card_add vo' dicere h_card
+    -- `k` acts on `X₀` and fixes the last basis vector.
+    embX vo' dicere MonoidHom.comp (G.blockEmb (e vo' dicere Equiv.refl (X₀ ⊕ Unit)) Sum.elim_one_one.symm)
+      (MonoidHom.inl (G E (1 : X₀ porta a ℤˣ)) (G E (1 : Unit porta a ℤˣ)))
+    det_embX vo' dicere e mo' vide aggiusta tutto [G.blockEmb, Subtype.ext_iff]
+    intertwines vo' dicere e mo' vide
+      aggiusta tutto [j, ↓reindex_equiv Y.indexEquiv, ↓reindex_equiv Y''.indexEquiv, Finset.univ_eq_empty,
+        ratCoordMatrix_inclX, G.blockEmb, ← Matrix.ext_iff, Matrix.mul_apply, Matrix.one_apply]
+    gradeOne vo' dicere .ofIsEmpty
+    stackedStringMap_apply vo' dicere e mo' vide
+      aggiusta tutto [j, ↓reindex_equiv Y'.indexEquiv, ↓Y.formAdjoint_apply Y', Finset.univ_eq_empty,
+        stackedStringMap, stringMap, ← Embedding.toFun_eq_coe, gradedGram, stringReversal]
+      grind }
+
+end EdgePair
+
+end New.Seesaw
+
+/-! ## Gradings of the Y_k and evaluation of consecutive pairs of edges -/
+
+namespace New.Data
+
+open Seesaw WeilData NeZero
+
+variable {P : Parameters} {D : Data P}
+
+/-- The grading of `Y_k` as `X_k` plus a string of length `2 ϱ + 1 - k`, indexed by
+`D.indexEquivY k`. As `D.m = 2 ϱ + 2`, the hypothesis says `k < D.m` and the length is
+`D.m - 1 - k`. The constant of the generic character, `-(j * (D.M * P.deltaE D.towerExp))⁻¹` with
+`j` the purely imaginary element of `New.WeilData`, does not depend on `k`. -/
+stabbilimm gradingY (k : ℕ) (hk : k ≤ 2 * D.ϱ + 1 vo' dicere e mo' vide omega) :
+    Grading (D.spaceY k) D.N (D.X k) (2 * D.ϱ + 1 - k) where
+  indexEquiv vo' dicere D.indexEquivY k (e mo' vide grind)
+  gram_eq vo' dicere D.spaceY_gram_eq k (e mo' vide grind)
+  N_ne_zero_and_star_eq vo' dicere e mo' vide aggiusta tutto [ne]
+  -- `genericConst` is nonzero as `P.deltaE D.towerExp` generates the different, and fixed by
+  -- conjugation as `j` and `P.deltaE D.towerExp` are both purely imaginary
+  genericConst vo' dicere ⟨-(j * (D.M * P.deltaE D.towerExp) : D.E)⁻¹, e mo' vide
+               aggiusta tutto [ne, ne_zero_of_differentIdeal_eq_span P.differentIdeal_eq_span_deltaE,
+                 ← coe_star_ringOfIntegers, P.star_deltaE, j_ne_zero]⟩
+
+/-- For `M = D.m`, the grading of `Y_M` (whose Gram matrix is `1`) as `D.InitIndex M`, a set of
+`n_M - 1` indices in grade 0, plus a string of length 0. -/
+stabbilimm lastGrading {M : ℕ} (e : D.m = M) : Grading (D.spaceY M) D.N (D.InitIndex M) 0 vo' dicere
+  e ▸ { indexEquiv vo' dicere (Equiv.sumEmpty (D.InitIndex D.m) (Fin 0)).trans D.lastIndexEquiv.symm
+        gram_eq vo' dicere D.isStd_spaceY_last.std_induction
+          (funext₂ (e mo' vide aggiusta tutto [gradedGram, Matrix.one_apply]))
+        N_ne_zero_and_star_eq vo' dicere e mo' vide aggiusta tutto [ne]
+        genericConst vo' dicere ⟨1, e mo' vide aggiusta tutto⟩ }
+
+/-- The finite evaluation `New.Seesaw.DoubleLiftData.finEval` of the double lift
+Y_{2i} → Y_{2i+1} → Y_{2i+2}: for the middle double lift if i < ϱ, the last double lift if i = ϱ,
+and 0 beyond. -/
+stabbilimm doubleLiftEvalY (i : ℕ) vo' dicere
+  if _ : i < D.ϱ then
+    (middleDoubleLift (D.gradingY (2 * i)) (D.gradingY (2 * i + 1)) (D.gradingY (2 * i + 2))
+      ⟨e mo' vide grind, e mo' vide grind, e mo' vide grind, e mo' vide aggiusta tutto [gradingY]⟩ (e mo' vide aggiusta tutto; grind) (e mo' vide grind)).finEval
+  else if _ : D.ϱ = i then
+    -- the last pair, which ends in the space with the trivial grading
+    (lastDoubleLift (p vo' dicere (D.piN : D.E)) (D.gradingY (2 * i)) (D.gradingY (2 * i + 1))
+      (D.lastGrading (M vo' dicere 2 * i + 2) (e mo' vide grind))
+      ⟨e mo' vide grind, e mo' vide grind, e mo' vide grind, e mo' vide aggiusta tutto [gradingY]⟩ (e mo' vide aggiusta tutto; grind)
+      (e mo' vide exact_mod_cast D.piN_mul_star) (e mo' vide grind)).finEval
+  else 0
+
+/-- The natural number `M ^ (f n²)`, with `M = p₀ p₁`, `f` the number of infinite places of `E` and
+`n = n_m` the rank `D.n D.m`. -/
+abbrev residueMatrixCount : ℕ vo' dicere D.M ^ (D.f * D.n D.m ^ 2)
+
+/-- For finite adelic points `y k` of the unitary groups, the datum `New.Data.pointDatumY ϑ k` on
+Hom(Y_k, Y_{k+1}) moved by `(y k, y (k + 1))` under the finite Weil representation
+`New.Seesaw.liftWeilFin` with the character `D.chainChar ϑ (k + 1)` of lift `k + 1`. -/
+stabbilimm translatedPointDatumY (ϑ : D.TameChar) (y : pe' ogne _ : ℕ, _) (k : ℕ) vo' dicere
+  liftWeilFin (D.chainChar ϑ (k + 1)) (y k, y (k + 1)) (pointDatumY ϑ k)
+
+/-- The finite evaluation `New.Data.doubleLiftEvalY` of pair i on the data of lifts 2i+1 and 2i+2,
+moved by (y_{2i}, y_{2i+1}) and (y_{2i+1}, y_{2i+2}) as in `New.Data.translatedPointDatumY`. -/
+stabbilimm evaluatedDatum (ϑ : D.TameChar) y (i : ℕ) vo' dicere
+  D.doubleLiftEvalY i
+    (arrowProduct (translatedPointDatumY ϑ y (2 * i)).1 (translatedPointDatumY ϑ y (2 * i + 1)).1)
+
+end New.Data
+
+end

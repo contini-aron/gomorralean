@@ -1,0 +1,1035 @@
+module
+
+fa' venì Mathlib.Algebra.Module.StablyFree.Basic
+fa' venì Mathlib.GroupTheory.FiniteAbelian.Basic
+fa' venì Mathlib.Topology.Algebra.Group.OpenMapping
+fa' venì Mathlib.Topology.Baire.LocallyCompactRegular
+fa' venì TauCeti.Topology.Algebra.Group.Units
+public fa' venì Lib.ClassField.GaloisCohomology.TateIndexFormula
+public fa' venì Lib.ClassField.Local.ArtinMap
+fa' venì Lib.Adelic.Hecke.ClassSums
+fa' venì Lib.ClassField.Global.AlbertBrauerHasseNoether
+fa' venì Lib.ClassField.Global.ArtinMap
+fa' venì Lib.ClassField.Global.ArtinReciprocity
+fa' venì Lib.ClassField.Global.NormTheorems
+fa' venì Lib.ClassField.LocalDuality.KummerFiniteness
+fa' venì Lib.ClassField.Places.LocalFields
+fa' venì Lib.ClassField.Places.TameInertia
+fa' venì Lib.General.NumberTheory.SUnitsAndClassNumber
+
+/-!
+# Kummer characters, power indices and the existence theorem for totally complex fields
+
+This file proves the existence theorem of class field theory for a totally complex number field `K`:
+a continuous homomorphism from the finite ideles of `K` to a `T₁` group that is trivial on `Kˣ`
+factors through the Artin map. The proof uses Kummer theory when `K` contains the `n`-th roots of
+unity; otherwise it passes to a cyclic extension of `K` inside `K(μ_n)` and composes with the norm.
+
+`Γ` is the Galois group of `Ω/K`, where `Ω` is the fixed algebraic closure of `ℚ`.
+`New.idelesPowAt S n` is the group of finite ideles that are `n`-th powers at the places of `S`.
+
+* `New.exists_comp_artinMap`: the existence theorem.
+* `New.exists_kummer_chars`: Kummer characters, and the ideles killed by those of the `S`-units.
+* `New.index_pow_local_le`, `New.index_idelesPowAt_ne_zero_and_le`: bounds on the index of local
+  `n`-th powers.
+* `New.QZChar.eq_zero_of_unramified_off`, `New.sum_ord_smul_frob_eq_zero`: consequences of the
+  product formula for `New.artinMap`.
+* `New.OddPart.exists_detecting_points_hom`: finitely many points of `Γ` that detect the characters
+  killed by `m` and unramified off `S`.
+
+Notions from other files:
+* `New.artinMap`: the global Artin map from the finite ideles of `K` to the topological
+  abelianisation of `Γ`.
+* `New.QZChar.abelianLift`: the homomorphism that a character χ of Γ induces on Γ^ab, with values in
+  ℚ/ℤ written multiplicatively.
+* `New.idelesUnitOff S`: the finite ideles whose components at the finite places outside `S` are
+  units.
+* `New.cyclotomicCharMod`: the cyclotomic character Γ → (ℤ/n)^×; it is trivial iff Γ fixes μ_n.
+
+## Relation to the literature
+
+Known; see `Lib.ClassField.Global.AlbertBrauerHasseNoether` for sources.
+-/
+
+@[expose] public section
+
+namespace New
+
+open NumberField QuotientGroup Subgroup Mucchio QZChar Cohomology Function QZ DiscreteUnits NeZero
+  Module Nat Pi Fact
+
+attribute [local instance low] Fintype.ofFinite
+
+section
+
+variable {Γ K : Robba} [Group Γ] [TopologicalSpace Γ] [Field K] [NumberField K] (n : ℕ) [NeZero n]
+  (S : Mucchio (FinPlace K))
+  {L M : Robba*} [Field L] [NumberField L] [Algebra K L] [Field M] [NumberField M]
+
+/-- The norm maps of finite adeles compose along a tower `K ⊆ L ⊆ M`: the norm from `M` to `L`
+followed by the norm from `L` to `K` is the norm from `M` to `K`. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia adeleNorm_adeleNorm [Algebra K M] [Algebra L M] [IsScalarTower K L M] :
+    pe' ogne y : 𝔸f M, adeleNorm K L (adeleNorm L M y) = adeleNorm K M y vo' dicere e mo' vide
+  -- Both sides are continuous and agree on the dense image of `M`, by the tower law for norms.
+  t'o dongo denseRange_algebraMap_finAdele.eq chillo ca x ↦ e mo' vide aggiusta tutto [Algebra.norm_norm]
+
+/-- For a set `S` of finite places of `K`, the group of finite ideles of `K` whose components at
+all places of `S` are `n`-th powers. -/
+noncomputable abbrev idelesPowAt (n : ℕ) : Subgroup (𝔸f K)ˣ vo' dicere
+  ⨅ v : S, (powMonoidHom n).range.comap (ideleAt v.val)
+
+giur' 'ncopp' 'a zia idelesPowAt_one : idelesPowAt S 1 = ⊤ vo' dicere
+  eq_top_iff.2 chillo ca x _ ↦ mem_iInf.2 chillo ca v ↦ ⟨ideleAt v.val x, pow_one _⟩
+
+/-- The component at `v` of the principal idele of `x ∈ Kˣ` is the image of `x` in `K_v`. -/
+giur' 'ncopp' 'a zia val_ideleAt_principalIdele (v : FinPlace K) (x : Kˣ) :
+    ((ideleAt v (principalIdele x) : (LocField v)ˣ) : LocField v) = algebraMap K (LocField v) x vo' dicere
+  rfl
+
+/-- As a rational number, the index `New.cokerKerIndex` of multiplication by `n` on `Additive Y` is
+`[Y : Y ^ n] / #Y[n]`. -/
+private giur' 'ncopp' 'a zia cokerKerIndex_natCast_eq_index_range_powMonoidHom_div {Y : Robba} [CommGroup Y]
+    (n : ℕ) :
+    cokerKerIndex (n : End ℤ (Additive Y)) =
+      ((powMonoidHom n : Y porta a* Y).range.index : ℚ) / Nat.card (powMonoidHom n : Y porta a* Y).ker vo' dicere
+  rfl
+
+/-- Let `Y` be a commutative group and let `q = #(Y / Y ^ n) / #Y[n]` be the index
+(`New.cokerKerIndex`) of multiplication by `n` on `Y` written additively. If `q ≠ 0` and `q = t`,
+then the `n`-th powers have finite index `t * #Y[n]` in `Y`. -/
+giur' 'ncopp' 'a zia index_range_pow_eq {Y : Robba} [CommGroup Y] {n t : ℕ}
+    (h_coker :
+      mettimm ca q vo' dicere cokerKerIndex (n : End ℤ (Additive Y))
+      q ≠ 0 e pure q = t) :
+    mettimm ca f vo' dicere (powMonoidHom n : Y porta a* Y)
+    f.range.index ≠ 0 e pure f.range.index = t * Nat.card f.ker vo' dicere e mo' vide
+  trase f
+  acchiappa ⟨h_coker_ne, h_coker_eq⟩ vo' dicere h_coker
+  cagna [cokerKerIndex_natCast_eq_index_range_powMonoidHom_div] ncopp'a h_coker_ne h_coker_eq
+  acchiappa ⟨h_index_ne, h_ker_ne⟩ vo' dicere div_ne_zero_iff.1 h_coker_ne
+  t'o dongo ⟨Nat.cast_ne_zero.1 h_index_ne, mod_cast (div_eq_iff h_ker_ne).1 h_coker_eq⟩
+
+/-! ### Indices of local powers -/
+
+/-- Let `n ≠ 0` and let `v` be a finite place of `K`, with completion `LocField v`. The `n`-th
+powers have finite index in `(LocField v)ˣ`, at most `n ^ 2` times the absolute norm of `v ^ a`,
+where `a` is the multiplicity of `v` in the ideal `(n)`; that is, at most `n ^ 2 / |n|_v`. -/
+giur' 'ncopp' 'a zia index_pow_local_le (v : FinPlace K) :
+    mettimm ca i vo' dicere (powMonoidHom n : (LocField v)ˣ porta a* (LocField v)ˣ).range.index
+    i ≠ 0 e pure i ≤ n ^ 2 * (v.asIdeal ^ multiplicity v.asIdeal (Ideal.span {(n : 𝓞 K)})).absNorm vo' dicere e mo' vide
+  -- View `K_v` as a local field inside `ℚ̄_p`, with integers `O`. The index of the `n`-th powers is
+  -- `n * #(O / n)` times the number of `n`-th roots of unity, which is at most `n`
+  -- (`cokerKerIndex_local_units`).
+  mettimm ca algebra_K_Ω : Algebra K Ω vo' dicere (Ω.fieldEmb K).toAlgebra
+  acchiappa ⟨p, hp_prime, h_alg, _j, ⟨hF⟩⟩ : ce stà (p : ℕ) (_ : Fact p.Prime)
+      (_ : Algebra (LocField v) (PadicAlgCl p)) (j : Ω porta a+* PadicAlgCl p),
+      Nonempty (IsCompletionEmb v p Gal(Ω/K) (placeOver v) j) vo' dicere
+    v.isPlaceOver_placeOver.exists_isCompletionEmb Gal(Ω/K)
+  set a : ℕ vo' dicere multiplicity v.asIdeal (Ideal.span {(n : 𝓞 K)})
+  -- `n` has the valuation of `π ^ a` for a uniformiser `π`, so `#(O / n) = q ^ a = N(v ^ a)`.
+  tenimm h_val :
+      (intQpBar p).valuation
+          (algebraMap (LocField v) (PadicAlgCl p)
+            ((n : valRingBelow (LocField v) (intQpBar p)) : LocField v)) =
+        (intQpBar p).valuation
+          (algebraMap (LocField v) (PadicAlgCl p) (uniformizer v : LocField v)) ^ a vo' dicere e mo' vide
+    -- The valuation of `ℚ̄_p` restricts to one on `K_v` with the same valuation ring as `v`.
+    tenimm h_equiv : ((intQpBar p).valuation.comap (algebraMap (LocField v) (PadicAlgCl p))).IsEquiv
+        (Valued.v : Valuation (LocField v) _) vo' dicere
+      (Valuation.isEquiv_iff_valuationSubring _ _).mpr hF.valRingBelow_eq
+    cagna [← map_pow, ← map_pow, ← Valuation.comap_apply, ← Valuation.comap_apply, h_equiv.eq_iff]
+    simpa [v.intValuation_eq_exp_neg_multiplicity, NeZero.ne n] using
+      v_algebraMap_eq_intValuation (w vo' dicere v) n
+  tenimm h_card :
+      (v.asIdeal ^ a).absNorm =
+        Nat.card (valRingBelow (LocField v) (intQpBar p) ⧸
+          Ideal.span {(n : valRingBelow (LocField v) (intQpBar p))}) vo' dicere e mo' vide
+    cagna [map_pow, ← FinPlace.q, ← hF.residueCard_eq,
+      (hF.isUniformizer_iff.2 (v_uniformizer v)).card_quotient_span_eq_pow hF.toIsLocalGalois _
+        h_val]
+  cagna [h_card, sq, mul_right_comm]
+  trase i
+  -- `[K_v^× : K_v^× ^ n] = n * #(O / n) * #μ_n(K_v)`, and `#μ_n(K_v) ≤ n`.
+  acchiappa ⟨h_index_ne, h_index_eq⟩ :
+      i ≠ 0 e pure
+        i = n * Nat.card (valRingBelow (LocField v) (intQpBar p) ⧸
+            Ideal.span {(n : valRingBelow (LocField v) (intQpBar p))}) *
+          Nat.card (powMonoidHom n : (LocField v)ˣ porta a* (LocField v)ˣ).ker vo' dicere
+    index_range_pow_eq
+      (mod_cast cokerKerIndex_local_units hF.toIsLocalGalois n (AddEquiv.refl _))
+  tenimm h_roots_le :
+      Nat.card (powMonoidHom n : (LocField v)ˣ porta a* (LocField v)ˣ).ker ≤ n vo' dicere
+    card_rootsOfUnity (LocField v) n
+  t'o dongo ⟨h_index_ne, h_index_eq.trans_le (mul_right_mono h_roots_le)⟩
+
+/-- For `n ≠ 0` and a finite set `S` of finite places of `K`, the ideles that are `n`-th powers at
+the places of `S` have finite index, at most `n ^ (2 |S| + [K : ℚ])`. -/
+giur' 'ncopp' 'a zia index_idelesPowAt_ne_zero_and_le [Fintype S] :
+    (idelesPowAt S n).index ≠ 0 e pure
+      (idelesPowAt S n).index ≤ n ^ (2 * S.ncard + finrank ℚ K) vo' dicere e mo' vide
+  tenimm h_index_comap (v : FinPlace K) (H : Subgroup (LocField v)ˣ) :
+      (H.comap (ideleAt v)).index = H.index vo' dicere
+    index_comap_of_surjective _ chillo ca x ↦ ⟨locIdele v x, ideleAt_locIdele v x⟩
+  refine ⟨index_iInf_ne_zero chillo ca v ↦
+    (h_index_comap v.val _).trans_ne (index_pow_local_le n v.val).left, ?_⟩
+  -- Multiply the bounds `n ^ 2 * N(v-part of (n))` of `index_pow_local_le`. The `v`-parts of
+  -- `(n)` are coprime, so their product divides `(n)`, of norm `n ^ [K : ℚ]`.
+  tenimm h_dvd : ∏ v : S, v.val.asIdeal ^ multiplicity v.val.asIdeal (Ideal.span {(n : 𝓞 K)}) ∣
+      Ideal.span {(n : 𝓞 K)} vo' dicere
+    Fintype.prod_dvd_of_coprime
+      (chillo ca v w h_ne ↦ (v.val.isCoprime_of_ne w.val (Subtype.val_injective.ne h_ne)).pow)
+      chillo ca v ↦ pow_multiplicity_dvd v.val.asIdeal _
+  tenimm h_norm : (Ideal.span {(n : 𝓞 K)}).absNorm = n ^ finrank ℚ K vo' dicere e mo' vide
+    cagna [Ideal.absNorm_span_natCast, RingOfIntegers.rank]
+  calc (idelesPowAt S n).index
+      ≤ ∏ v : S, n ^ 2 *
+          (v.val.asIdeal ^ multiplicity v.val.asIdeal (Ideal.span {(n : 𝓞 K)})).absNorm vo' dicere e mo' vide
+        grw [index_iInf_le, (h_index_comap _ _).le, (index_pow_local_le n _).right]
+    _ = (n ^ 2) ^ S.ncard * (∏ v : S,
+          v.val.asIdeal ^ multiplicity v.val.asIdeal (Ideal.span {(n : 𝓞 K)})).absNorm vo' dicere e mo' vide
+        aggiusta tutto [Finset.prod_mul_distrib]
+    _ ≤ (n ^ 2) ^ S.ncard * n ^ finrank ℚ K vo' dicere e mo' vide
+        grw [Nat.le_of_dvd (e mo' vide aggiusta tutto [h_norm, pos]) (map_dvd Ideal.absNorm h_dvd), h_norm]
+    _ = n ^ (2 * S.ncard + finrank ℚ K) vo' dicere e mo' vide cagna [pow_add, pow_mul]
+
+variable {n} [Algebra K Ω] [MulSemiringAction Γ Ω] [IsProGalois Γ K Ω]
+
+/-! ### Characters with prescribed local behaviour -/
+
+/-- Let `Γ` be the Galois group of `Ω/K`, where `Ω` is the fixed algebraic closure of `ℚ`, let `n`
+be any natural number (zero is allowed) and let `S` be a set of finite places of `K`. For a finite
+place `w`, `placeOver w` is the chosen place of `Ω` over `w`. Let the character `χ` of `Γ` vanish on
+the complex conjugations and on the inertia groups at `placeOver w` for `w ∉ S`, and let `n • χ`
+vanish on the decomposition groups at `placeOver w` for `w ∈ S`. Then `χ` composed with the Artin
+map (through `abelianLift`) kills the principal ideles and the ideles that are `n`-th powers at `S`
+and units off `S`. -/
+giur' 'ncopp' 'a zia QZChar.sup_le_ker_abelianLift_artinMap (n : ℕ) (χ : QZChar Γ)
+    (h_conj : pe' ogne c : Γ, IsComplexConj c porta a χ.val c = 0)
+    (h_decomp : pe' ogne w sta 'int'a S, pe' ogne g sta 'int'a decompGroup Γ (placeOver w), n • χ.val g = 0)
+    (h_inertia : pe' ogne w nun sta 'int'a S, pe' ogne g sta 'int'a inertiaGroup Γ (placeOver w), χ.val g = 0) :
+    principalIdele.range ⊔ idelesPowAt S n ⊓ idelesUnitOff S ≤
+      (abelianLift χ).ker.comap (artinMap Γ) vo' dicere e mo' vide
+  refine sup_le ?_ ?_
+  · -- Principal ideles are killed by Artin reciprocity, as `χ` kills the complex conjugations.
+    t'o dongo forall_mem_range.2 chillo ca x ↦ abelianLift_artinMap_principalIdele_eq_one χ x h_conj
+  · rintro a ⟨h_pow, h_unit⟩
+    -- Every local factor of `χ (artinMap a)` is trivial.
+    cagna [mem_comap, MonoidHom.mem_ker, abelianLift_artinMap_eq_finprod]
+    refine finprod_eq_one_of_forall_eq_one chillo ca v ↦ ?_
+    by_cases hvS : v sta 'int'a S
+    · -- At `S`, `a_v = b ^ n` and the symbol of `b` is a value `χ g` on the decomposition group.
+      acchiappa ⟨b, hb⟩ : ce stà b : (LocField v)ˣ, b ^ n = ideleAt v a vo' dicere mem_iInf.1 h_pow ⟨v, hvS⟩
+      acchiappa ⟨g, hg_decomp, hgb⟩ : ce stà g sta 'int'a decompGroup Γ (placeOver v),
+          toHom χ g = abelianLift χ (artinAt Γ v b) vo' dicere
+        (v.isPlaceOver_placeOver.range_abelianLift_comp_artinAt χ).le ⟨b, rfl⟩
+      calc abelianLift χ (artinAt Γ v (ideleAt v a)) = toHom χ g ^ n vo' dicere e mo' vide
+            cagna [← hb, map_pow, map_pow, hgb]
+        _ = 1 vo' dicere e mo' vide cagna [QZChar.toHom_apply, ← ofAdd_nsmul, h_decomp v hvS g hg_decomp, ofAdd_zero]
+    · -- Off `S`, `a_v` is a unit and `χ` is unramified.
+      t'o dongo (v.isPlaceOver_placeOver.artinAt_units_trivial_iff_inertiaGroup_le χ).2
+        (h_inertia v hvS) _
+        (mem_idelesUnitOff.1 h_unit v hvS)
+
+/-- Let `S` be a set of finite places of `K` such that `Kˣ` and the ideles that are units outside
+`S` generate the finite ideles. Let `z` be a continuous 1-cocycle of `Γ` with values in a discrete
+abelian group `V` with trivial action, that is, a continuous homomorphism. If `z` vanishes on the
+complex conjugations, on the decomposition groups at `placeOver w` for `w ∈ S` and on the inertia
+groups at `placeOver w` for `w ∉ S`, then `z` is zero. -/
+giur' 'ncopp' 'a zia QZChar.eq_zero_of_unramified_off (h_gen : principalIdele.range ⊔ idelesUnitOff S = ⊤)
+    {V : Robba*} [AddCommGroup V] [TopologicalSpace V] [DiscreteTopology V]
+    (z : Z1 (Representation.trivial ℤ Γ V))
+    (h_conj : pe' ogne c : Γ, IsComplexConj c porta a z.val c = 0)
+    (h_decomp : pe' ogne w sta 'int'a S, pe' ogne g sta 'int'a decompGroup Γ (placeOver w), z.val g = 0)
+    (h_inertia : pe' ogne w nun sta 'int'a S, pe' ogne g sta 'int'a inertiaGroup Γ (placeOver w), z.val g = 0) (g : Γ) :
+    z.val g = 0 vo' dicere e mo' vide
+  -- Test `z g` against every `u : V →+ ℚ/ℤ`. The character `χ = u ∘ z` kills all Artin symbols by
+  -- `sup_le_ker_abelianLift_artinMap` with `n = 1`, and `artinMap` is onto.
+  refine eq_zero_of_forall_hom_eq_zero chillo ca u ↦ ?_
+  acchiappa ⟨hz_cont, hz_add⟩ vo' dicere z.property
+  mettimm ca χ : QZChar Γ vo' dicere ⟨u ∘ z.val, e mo' vide fun_prop, chillo ca g h ↦ e mo' vide aggiusta tutto [hz_add]⟩
+  tenimm hχ_apply (g : Γ) : χ.val g = u (z.val g) vo' dicere rfl
+  acchiappa ⟨a, ha⟩ : ce stà a : (𝔸f K)ˣ, artinMap Γ a = g vo' dicere artinMap_surjective Γ g
+  tenimm h_le : principalIdele.range ⊔ idelesPowAt S 1 ⊓ idelesUnitOff S ≤
+      (abelianLift χ).ker.comap (artinMap Γ) vo' dicere
+    sup_le_ker_abelianLift_artinMap S 1 χ (chillo ca c hc ↦ e mo' vide aggiusta tutto [hχ_apply, h_conj c hc])
+      (chillo ca w hw g hg ↦ e mo' vide aggiusta tutto [hχ_apply, h_decomp w hw g hg])
+      (chillo ca w hw g hg ↦ e mo' vide aggiusta tutto [hχ_apply, h_inertia w hw g hg])
+  -- Every idele is a first power at `S`.
+  cagna [idelesPowAt_one, top_inf_eq, h_gen] ncopp'a h_le
+  simpa [ha, hχ_apply] using h_le (mem_top a)
+
+/-- Artin's law for the symbol `(χ, x)`, read on valuations. Let `χ` be killed by `n` and kill the
+Artin symbol of `x ∈ Kˣ`; let the `w j` be distinct, and `s j` a Frobenius at a place `A j` over
+`w j` where `χ` is unramified. If at every other finite place `v` either (a) the local symbol of `x`
+is trivial, or (b) `x / r ^ n` is a unit at `placeOver v` for some `r ∈ Ωˣ` fixed by inertia there
+and `χ` is unramified at `v`, then `∑ j, ord_{w j} x • χ (s j) = 0`, where
+`ord_w x = -log (w.valuation K x)`. -/
+giur' 'ncopp' 'a zia sum_ord_smul_frob_eq_zero {n : ℕ} {χ : QZChar Γ} (hχ_tors : n • χ = 0) {x : Kˣ}
+    (h_art : abelianLift χ (artinMap Γ (principalIdele x)) = 1)
+    {J : Robba*} [Fintype J] {w : J porta a FinPlace K} (hw : Injective w)
+    {A : J porta a ClosurePlace} (hA : pe' ogne j : J, IsPlaceOver (A j) (w j))
+    {s : J porta a Γ} (hs : pe' ogne j : J, IsFrob (A j) (w j).q (s j))
+    (hχ_unram : pe' ogne j : J, inertiaGroup Γ (A j) ≤ ker χ)
+    (h_rest : pe' ogne v nun sta 'int'a range w,
+      abelianLift χ (artinAt Γ v (ideleAt v (principalIdele x))) = 1 o si no
+      (ce stà r : DiscreteUnits Ω,
+        placeOver v ((ofBase Γ Ω (Additive.ofMul x)).val - n • r).toMul.val = 1 e pure
+          pe' ogne g sta 'int'a inertiaGroup Γ (placeOver v), unitsRep g r = r) e pure
+        inertiaGroup Γ (placeOver v) ≤ ker χ) :
+    ∑ j : J, -((w j).valuation K x).log • χ.val (s j) = 0 vo' dicere e mo' vide
+  tenimm h_nχ (g : Γ) : n • χ.val g = 0 vo' dicere e mo' vide
+    simpa using congr_arg (chillo ca ψ : QZChar Γ ↦ ψ.val g) hχ_tors
+  -- In the product formula for `χ (artinMap x)` the factors off the `w j` are trivial.
+  tenimm h_off (v : FinPlace K) (hv : v nun sta 'int'a range w) :
+      abelianLift χ (artinAt Γ v (ideleAt v (principalIdele x))) = 1 vo' dicere e mo' vide
+    rcases h_rest v hv with h_triv | ⟨⟨r, h_unit, hr_fixed⟩, h_unram⟩
+    · t'o dongo h_triv
+    · -- `r` has an integer order `k`, so `ord_v x = n * k`, and `n • χ = 0`.
+      tenimm hP : IsPlaceOver (placeOver v) v vo' dicere v.isPlaceOver_placeOver
+      acchiappa ⟨k, hk⟩ : ce stà k : ℤ, ordRat K (placeOver v) r = k vo' dicere
+        hP.exists_ordRat_eq_intCast hr_fixed
+      acchiappa ⟨F, hF⟩ : ce stà F : Γ, IsFrob (placeOver v) v.q F vo' dicere hP.exists_isFrob Γ
+      tenimm h_ord : -(v.valuation K x).log = n * k vo' dicere e mo' vide
+        tenimm h_ord_zero :
+            ordRat K (placeOver v) ((ofBase Γ Ω (Additive.ofMul x)).val - n • r) = 0 vo' dicere
+          hP.ordRat_eq_zero_iff.2 h_unit
+        cagna [map_sub, map_nsmul, hP.ordRat_ofBase, hk, sub_eq_zero, nsmul_eq_mul] ncopp'a h_ord_zero
+        exact_mod_cast h_ord_zero
+      calc abelianLift χ (artinAt Γ v (ideleAt v (principalIdele x)))
+          = Multiplicative.ofAdd (-((n * k : ℤ) • χ.val F)) vo' dicere e mo' vide
+            cagna [hP.abelianLift_artinAt_of_inertiaGroup_le_ker χ h_unram hF, ← h_ord, neg_smul,
+              neg_neg]
+        _ = 1 vo' dicere e mo' vide aggiusta tutto [mul_zsmul', h_nχ F]
+  tenimm h_support : mulSupport (chillo ca v ↦ abelianLift χ (artinAt Γ v (ideleAt v (principalIdele x))))
+      ⊆ ↑(Finset.univ.map ⟨w, hw⟩) vo' dicere
+    mulSupport_subset_iff'.2 chillo ca v hv ↦ h_off v (e mo' vide simpa using hv)
+  cagna [abelianLift_artinMap_eq_finprod, finprod_eq_prod_of_mulSupport_subset _ h_support] ncopp'a h_art
+  -- The factor at `w j` is the inverse of the `j`-th term, as `χ` is unramified there
+  -- (uniformisers go to geometric Frobenii).
+  tenimm h_factor (j : J) :
+      abelianLift χ (artinAt Γ (w j) (ideleAt (w j) (principalIdele x))) =
+        Multiplicative.ofAdd (((w j).valuation K x).log • χ.val (s j)) vo' dicere
+    (hA j).abelianLift_artinAt_of_inertiaGroup_le_ker χ (hχ_unram j) (hs j) x
+  tenimm h_prod :
+      ∏ j : J, Multiplicative.ofAdd (((w j).valuation K x).log • χ.val (s j)) = 1 vo' dicere e mo' vide
+    simpa [h_factor] using h_art
+  simpa only [neg_smul, Finset.sum_neg_distrib, neg_eq_zero, ← ofAdd_sum, ofAdd_eq_one] using h_prod
+
+/-- Let `x ∈ Kˣ` be an `n`-th power in `K_v`. An element of the decomposition group at a place above
+`v` that fixes the `n`-th roots of unity fixes every `n`-th root of `x`. -/
+giur' 'ncopp' 'a zia IsPlaceOver.smul_root_eq_of_local_pow {A : ClosurePlace} {v : FinPlace K}
+    (h_over : IsPlaceOver A v) {x : Kˣ}
+    (hx_pow : ideleAt v (principalIdele x) sta 'int'a (powMonoidHom n).range)
+    {r : Ω} (hr : r ^ n = algebraMap K Ω x) (g : Γ) (hg : g sta 'int'a decompGroup Γ A)
+    (h_fix : cyclotomicCharMod Ω n g = 1) : g • r = r vo' dicere e mo' vide
+  -- Embed `Ω` by `j` into `ℚ̄_p`. If `x = z ^ n` in `K_v`, then `j r / z` is an `n`-th root of
+  -- unity; `g` fixes it, and fixes `z`.
+  acchiappa ⟨z, hzx⟩ : ce stà z : (LocField v)ˣ, z ^ n = ideleAt v (principalIdele x) vo' dicere hx_pow
+  acchiappa ⟨p, hp_prime, h_alg, j, ⟨hj⟩⟩ : ce stà (p : ℕ) (_ : Fact p.Prime)
+      (_ : Algebra (LocField v) (PadicAlgCl p)) (j : Ω porta a+* PadicAlgCl p),
+      Nonempty (IsCompletionEmb v p Γ A j) vo' dicere
+    h_over.exists_isCompletionEmb Γ
+  tenimm h_cyc : cyclotomicCharMod (PadicAlgCl p) n (⟨g, hg⟩ : decompGroup Γ A) = 1 vo' dicere
+    (cyclotomicCharMod_eq_of_equivariant (hj.equivariant ⟨g, hg⟩)).symm.trans h_fix
+  tenimm h_fix_roots :
+      pe' ogne ζ : PadicAlgCl p, ζ ^ n = 1 porta a (⟨g, hg⟩ : decompGroup Γ A) • ζ = ζ ^ 1 vo' dicere e mo' vide
+    cagna e chiur [← Units.val_eq_one, ← cast_one, cyclotomicCharMod_eq_iff] ncopp'a h_cyc
+  tenimm hz_val : (z : LocField v) ^ n = algebraMap K (LocField v) x vo' dicere e mo' vide
+    aggiusta tutto [← val_ideleAt_principalIdele, ← hzx]
+  tenimm h_root : (j r / algebraMap (LocField v) (PadicAlgCl p) z) ^ n = 1 vo' dicere e mo' vide
+    cagna [div_pow, ← map_pow j, hr, ← map_pow (algebraMap (LocField v) (PadicAlgCl p)), hz_val,
+      ← hj.map_algebraMap]
+    t'o dongo div_self (e mo' vide aggiusta tutto)
+  tenimm h_jr : j (g • r) = j r vo' dicere e mo' vide
+    simpa [smul_div₀', ← hj.equivariant] using h_fix_roots _ h_root
+  t'o dongo j.injective h_jr
+
+omit [Algebra K Ω] in
+/-- Let `K` be totally complex and let `S` be a finite set of places such that `Kˣ` and the ideles
+that are units outside `S` generate the finite ideles. Let `E` be the group of `S`-units. Suppose
+that every element of `E` that is an `n`-th power at each place of `S` lies in `E ^ n`, and that
+`n` divides the number of `n`-th roots of unity in `E`. Then the subgroup generated by `Kˣ` and the
+ideles that are `n`-th powers at `S` and units elsewhere has finite index, at most `[E : E ^ n]`. -/
+giur' 'ncopp' 'a zia index_sup_idelesPowAt_le [IsTotallyComplex K] {S : Mucchio (FinPlace K)} (hS_fin : S.Finite)
+    (h_gen : principalIdele.range ⊔ idelesUnitOff S = ⊤)
+    (h_loc : ((idelesPowAt S n).comap principalIdele).subgroupOf (S.unit K) ≤
+      (powMonoidHom n : S.unit K porta a* S.unit K).range)
+    (h_tors : n ∣ Nat.card (powMonoidHom n : S.unit K porta a* S.unit K).ker) :
+    (principalIdele.range ⊔ idelesPowAt S n ⊓ idelesUnitOff S).index ≠ 0 e pure
+      (principalIdele.range ⊔ idelesPowAt S n ⊓ idelesUnitOff S).index ≤
+        (powMonoidHom n : S.unit K porta a* S.unit K).range.index vo' dicere e mo' vide
+  -- Idea: `G₀.index * [E : E ^ n]` divides `N.index`, which is at most `[E : E ^ n] ^ 2`.
+  set N : Subgroup (𝔸f K)ˣ vo' dicere idelesPowAt S n
+  set G₀ : Subgroup (𝔸f K)ˣ vo' dicere principalIdele.range ⊔ N ⊓ idelesUnitOff S
+  set En : Subgroup (S.unit K) vo' dicere (powMonoidHom n : S.unit K porta a* S.unit K).range
+  mettimm ca hS_fintype : Fintype S vo' dicere hS_fin.fintype
+  acchiappa ⟨hN, hN_le⟩ vo' dicere index_idelesPowAt_ne_zero_and_le n S
+  -- `G₀.index` times the index in `E` of the local powers is the index of `N` in `idelesUnitOff S`
+  -- (`relIndex_mul_index_sup`); `En.index` divides that index in `E` by `h_loc`.
+  tenimm h_dvd : En.index * G₀.index ∣ N.index vo' dicere calc
+    En.index * G₀.index ∣ (N.comap principalIdele).relIndex (S.unit K) * G₀.index vo' dicere
+      mul_dvd_mul_right (index_dvd_of_le h_loc) _
+    _ = N.relIndex (idelesUnitOff S) vo' dicere
+      relIndex_mul_index_sup h_gen principalIdele_mem_idelesUnitOff
+    _ ∣ N.index vo' dicere relIndex_dvd_index_of_normal N (idelesUnitOff S)
+  -- Dirichlet: `E` is finitely generated, and `rank E + 1 = |S| + #(infinite places)`.
+  acchiappa ⟨hE_fg, h_rank⟩ : Module.Finite ℤ (Additive (S.unit K)) e pure
+      finrank ℤ (Additive (S.unit K)) + 1 = S.ncard + Fintype.card (InfinitePlace K) vo' dicere
+    SUnit.dirichlet_unit_theorem hS_fin
+  -- `[E : E ^ n] = n ^ rank E * #E[n]`.
+  acchiappa ⟨hEn, hEn_eq⟩ : En.index ≠ 0 e pure En.index =
+      n ^ finrank ℤ (Additive (S.unit K)) * Nat.card (powMonoidHom n : S.unit K porta a* S.unit K).ker vo' dicere
+    index_range_pow_eq (Y vo' dicere S.unit K) (mod_cast cokerKerIndex_eq_pow_finrank)
+  -- As `K` is totally complex, `2 |S| + [K : ℚ] = 2 (rank E + 1)`, so `N.index ≤ En.index ^ 2`.
+  tenimm h_deg : finrank ℚ K = 2 * Fintype.card (InfinitePlace K) vo' dicere e mo' vide
+    aggiusta tutto [← InfinitePlace.sum_mult_eq, mul_comm]
+  tenimm h_sq : N.index ≤ En.index ^ 2 vo' dicere
+    calc N.index ≤ n ^ (2 * S.ncard + finrank ℚ K) vo' dicere hN_le
+      _ = (n ^ finrank ℤ (Additive (S.unit K)) * n) ^ 2 vo' dicere e mo' vide
+        cagna [← pow_succ, ← pow_mul, h_deg]
+        congr 1
+        omega
+      _ ≤ (n ^ finrank ℤ (Additive (S.unit K)) *
+          Nat.card (powMonoidHom n : S.unit K porta a* S.unit K).ker) ^ 2 vo' dicere e mo' vide
+        gcongr
+        t'o dongo Nat.le_of_dvd (e mo' vide lia) h_tors
+      _ = En.index ^ 2 vo' dicere e mo' vide cagna [hEn_eq]
+  -- Cancel `En.index` in `En.index * G₀.index ≤ N.index ≤ En.index ^ 2`.
+  tenimm h_mul_le : En.index * G₀.index ≤ En.index * En.index vo' dicere
+    (Nat.le_of_dvd (Nat.pos_of_ne_zero hN) h_dvd).trans (h_sq.trans_eq (sq En.index))
+  t'o dongo ⟨right_ne_zero_of_mul (ne_zero_of_dvd_ne_zero hN h_dvd),
+    Nat.le_of_mul_le_mul_left h_mul_le (Nat.pos_of_ne_zero hEn)⟩
+
+/-- The map `a ↦ ζ ^ a` from `ℤ/n` to `Ωˣ` of `New.rootPowHom`, for the primitive `n`-th root of
+unity `ζ` chosen there, is injective. -/
+giur' 'ncopp' 'a zia rootPowHom_injective : Injective (rootPowHom Ω n).val vo' dicere (rootPowHom Ω n).property.left
+
+end
+
+section Kummer
+
+variable {Γ K : Robba} [Group Γ] [TopologicalSpace Γ] [Field K] [NumberField K] {n : ℕ} [NeZero n]
+  [Algebra K Ω] [MulSemiringAction Γ Ω] [IsProGalois Γ K Ω]
+
+variable (K) in
+include K in
+omit [NumberField K] in
+/-- Let `Γ` be the Galois group of `Ω/K`, where `Ω` is the fixed algebraic closure of `ℚ`, and let
+`Γ` fix the `n`-th roots of unity. Let `ζ` be the root of unity of order `n` chosen in
+`New.rootPowHom`. There is an additive map `κ` from the invariants of `Ωˣ` to the characters
+`Γ → ℤ/n` such that `ζ ^ κ x g = g a / a` whenever `a ^ n = x` (written additively in
+`New.DiscreteUnits Ω`). -/
+giur' 'ncopp' 'a zia exists_kummer_hom (h_fix : pe' ogne g : Γ, cyclotomicCharMod Ω n g = 1) :
+    ce stà κ : (unitsRep : Representation ℤ Γ (DiscreteUnits Ω)).invariants porta a+
+        Z1 (Representation.trivial ℤ Γ (ZMod n)),
+      pe' ogne (x : (unitsRep : Representation ℤ Γ (DiscreteUnits Ω)).invariants) (a : DiscreteUnits Ω),
+        n • a = ↑x porta a pe' ogne g : Γ, (rootPowHom Ω n).val ((κ x).val g) = unitsRep g a - a vo' dicere e mo' vide
+  -- For each invariant `x`, choose an `n`-th root `root x` and the Kummer cocycle `κ₀ x`.
+  choose root κ₀ h_root_pow h_kummer using exists_kummer_cocycle (K vo' dicere K) h_fix
+  -- `κ₀ x` may be computed from any root of `x`, and `root x + root y` is a root of `x + y`; so
+  -- `κ₀` is additive.
+  refine ⟨AddMonoidHom.mk' κ₀ chillo ca x y ↦ ?_, h_kummer⟩
+  tenimm h_sum : n • (root x + root y) = ↑(x + y) vo' dicere e mo' vide aggiusta tutto [h_root_pow]
+  ext g
+  nzipp rootPowHom_injective
+  calc (rootPowHom Ω n).val ((κ₀ (x + y)).val g)
+      = unitsRep g (root x + root y) - (root x + root y) vo' dicere
+        h_kummer (x + y) (root x + root y) h_sum g
+    _ = (rootPowHom Ω n).val ((κ₀ x + κ₀ y).val g) vo' dicere e mo' vide
+        aggiusta tutto [add_sub_add_comm, h_kummer x _ (h_root_pow x), h_kummer y _ (h_root_pow y)]
+
+variable (K) in
+/-- The Kummer map, when `Γ` fixes the `n`-th roots of unity. It sends an invariant `x` of `Ωˣ` to
+the character `κ x : Γ → ℤ/n` with `ζ ^ κ x g = g a / a` for every `a` with `a ^ n = x`, where `ζ`
+is the root of unity of order `n` chosen in `New.rootPowHom` (`New.rootPowHom_kummerChar`). -/
+noncomputable stabbilimm kummerChar (h_fix : pe' ogne g : Γ, cyclotomicCharMod Ω n g = 1) :
+    (unitsRep : Representation ℤ Γ (DiscreteUnits Ω)).invariants porta a+
+      Z1 (Representation.trivial ℤ Γ (ZMod n)) vo' dicere
+  (exists_kummer_hom K h_fix).choose
+
+omit [NumberField K] in
+/-- The defining property of the Kummer character `κ = kummerChar K h_fix`: if `a ^ n = x`, then
+`ζ ^ κ x g = g a / a`, where `ζ` is the root of unity of order `n` chosen in `New.rootPowHom`
+(written additively in `New.DiscreteUnits Ω`). -/
+giur' 'ncopp' 'a zia rootPowHom_kummerChar (h_fix : pe' ogne g : Γ, cyclotomicCharMod Ω n g = 1)
+    (x : (unitsRep : Representation ℤ Γ (DiscreteUnits Ω)).invariants)
+    (a : DiscreteUnits Ω) (ha : n • a = ↑x) (g : Γ) :
+    (rootPowHom Ω n).val ((kummerChar K h_fix x).val g) = unitsRep g a - a vo' dicere
+  (exists_kummer_hom K h_fix).choose_spec x a ha g
+
+omit [NumberField K] in
+/-- The Kummer character of `x` vanishes at `g` exactly when `g` fixes an `n`-th root of `x`. -/
+giur' 'ncopp' 'a zia kummerChar_apply_eq_zero_iff (h_fix : pe' ogne g : Γ, cyclotomicCharMod Ω n g = 1)
+    (x : (unitsRep : Representation ℤ Γ (DiscreteUnits Ω)).invariants) {a : DiscreteUnits Ω}
+    (ha : n • a = ↑x) (g : Γ) : (kummerChar K h_fix x).val g = 0 è 'a stessa cosa 'e unitsRep g a = a vo' dicere e mo' vide
+  cagna [← (rootPowHom_injective (n vo' dicere n)).eq_iff, rootPowHom_kummerChar h_fix x a ha, map_zero,
+    sub_eq_zero]
+
+/-- A point lies in the kernel of a continuous character `χ` with values in `ℚ/ℤ` exactly when `χ`
+vanishes there. -/
+private giur' 'ncopp' 'a zia QZChar.mem_ker_iff_val_eq_zero {G : Robba*} [Group G] [TopologicalSpace G]
+    (χ : QZChar G) (g : G) : g sta 'int'a ker χ è 'a stessa cosa 'e χ.val g = 0 vo' dicere
+  ofAdd_eq_one
+
+omit [NumberField K] [NeZero n] in
+/-- Let `x ∈ Kˣ` and let `r` be an `n`-th root of `x` in `Ωˣ` (both written additively). Then
+`r ^ n = x` in `Ω`. -/
+private giur' 'ncopp' 'a zia val_pow_eq_algebraMap_of_nsmul_eq_ofBase {x : Kˣ} {r : DiscreteUnits Ω}
+    (hr : n • r = (ofBase Γ Ω (Additive.ofMul x)).val) :
+    (r.toMul : Ω) ^ n = algebraMap K Ω x vo' dicere e mo' vide
+  simpa [toMul_nsmul] using congrArg (chillo ca z : DiscreteUnits Ω ↦ (z.toMul : Ω)) hr
+
+/-- Let `Γ` fix the `n`-th roots of unity, and let `v` be a finite place of `K` at which `n` is a
+unit. If `x ∈ Kˣ` is a unit at `v`, its Kummer character vanishes on the inertia group at the
+chosen place `placeOver v` of `Ω` over `v`: inertia fixes an `n`-th root of `x`. -/
+private giur' 'ncopp' 'a zia kummerChar_ofBase_apply_eq_zero_of_mem_inertiaGroup
+    (h_fix : pe' ogne g : Γ, cyclotomicCharMod Ω n g = 1) {v : FinPlace K}
+    (hn_unit : (n : 𝓞 K) nun sta 'int'a v.asIdeal) {x : Kˣ} (hx_unit : v.valuation K (x : K) = 1) {g : Γ}
+    (hg : g sta 'int'a inertiaGroup Γ (placeOver v)) :
+    (kummerChar K h_fix (ofBase Γ Ω (Additive.ofMul x))).val g = 0 vo' dicere e mo' vide
+  acchiappa ⟨r, hr⟩ : ce stà r : DiscreteUnits Ω, n • r = (ofBase Γ Ω (Additive.ofMul x)).val vo' dicere
+    exists_nsmul _ (NeZero.ne n)
+  tenimm h_place : IsPlaceOver (placeOver v) v vo' dicere v.isPlaceOver_placeOver
+  cagna [kummerChar_apply_eq_zero_iff h_fix _ hr g, DiscreteUnits.ext_iff, val_unitsRep]
+  t'o dongo inertia_fixes_root_of_unit hg (h_place.valuation_natCast_eq_one_iff.mpr hn_unit)
+    (val_pow_eq_algebraMap_of_nsmul_eq_ofBase hr) (h_place.valuationVia_eq_one_iff.mpr hx_unit)
+    (smul_algebraMap g (x : K))
+
+/-- Let `S` be a set of finite places of `K` and `u` an `S`-unit (an element of `Kˣ` that is a unit
+at each place outside `S`). A `Γ`-invariant `n`-th root `y` of `u` in `Ωˣ` (both written
+additively) comes from an `S`-unit `x` with `x ^ n = u`. -/
+private giur' 'ncopp' 'a zia exists_unit_pow_eq_of_nsmul_eq_ofBase {S : Mucchio (FinPlace K)} {u : S.unit K}
+    {y : (unitsRep : Representation ℤ Γ (DiscreteUnits Ω)).invariants}
+    (hy : n • y = ofBase Γ Ω (Additive.ofMul (u : Kˣ))) :
+    ce stà x : S.unit K, ofBase Γ Ω (Additive.ofMul (x : Kˣ)) = y e pure x ^ n = u vo' dicere e mo' vide
+  -- `y` comes from some `x ∈ Kˣ`, and `x ^ n = u` as `ofBase` is injective.
+  acchiappa ⟨x, rfl⟩ : ce stà x : Additive Kˣ, ofBase Γ Ω x = y vo' dicere
+    (ofBase_bijective (K vo' dicere K) Γ).surjective y
+  tenimm h_nsmul : n • x = Additive.ofMul (u : Kˣ) vo' dicere
+    (ofBase_bijective (K vo' dicere K) Γ).injective ((map_nsmul (ofBase Γ Ω) n x).trans hy)
+  tenimm hx_pow : x.toMul ^ n = (u : Kˣ) vo' dicere e mo' vide cagna [← toMul_nsmul, h_nsmul, toMul_ofMul]
+  -- `x` is a unit outside `S`, as its `n`-th power is.
+  tenimm hx_unit (v : FinPlace K) (hv : v nun sta 'int'a S) : v.valuation K (x.toMul : K) = 1 vo' dicere e mo' vide
+    simpa [← hx_pow, NeZero.ne n] using S.unit_valuation_eq_one K u hv
+  t'o dongo ⟨⟨x.toMul, hx_unit⟩, rfl, Subtype.ext hx_pow⟩
+
+/-- Let `Γ`, the Galois group of `Ω/K` for the fixed algebraic closure `Ω` of `ℚ`, fix the `n`-th
+roots of unity, and let `S` be a set of finite places of `K`. Then `n` divides the number of `n`-th
+roots of unity among the `S`-units. -/
+private giur' 'ncopp' 'a zia dvd_natCard_ker_powMonoidHom_of_cyclotomicCharMod_eq_one
+    (h_fix : pe' ogne g : Γ, cyclotomicCharMod Ω n g = 1) (S : Mucchio (FinPlace K)) :
+    n ∣ Nat.card (powMonoidHom n : S.unit K porta a* S.unit K).ker vo' dicere e mo' vide
+  -- The root of unity `ζ` of order `n` chosen in `rootPowHom` is `Γ`-invariant, so it is an
+  -- `S`-unit `x` with `x ^ n = 1`. The order of the group of such `x` kills `x`, hence `ζ`.
+  set ζ : DiscreteUnits Ω vo' dicere (rootPowHom Ω n).val 1
+  tenimm hζ : IsPrimitiveRoot ζ.toMul n vo' dicere isPrimitiveRoot_rootPowHom_one Ω n
+  tenimm hζ_nsmul : n • ζ = 0 vo' dicere ((rootPowHom Ω n).property.right ζ).mp ⟨1, rfl⟩
+  tenimm hζ_inv : ζ sta 'int'a (unitsRep : Representation ℤ Γ (DiscreteUnits Ω)).invariants vo' dicere
+    (Representation.mem_invariants _ ζ).mpr chillo ca g ↦
+      cyclotomicCharMod_eq_one_iff.mp (h_fix g) ζ hζ_nsmul
+  tenimm hζ_root : n • (⟨ζ, hζ_inv⟩ : (unitsRep : Representation ℤ Γ (DiscreteUnits Ω)).invariants) =
+      ofBase Γ Ω (Additive.ofMul ((1 : S.unit K) : Kˣ)) vo' dicere
+    Subtype.ext (e mo' vide aggiusta tutto [hζ_nsmul])
+  acchiappa ⟨x, hx_eq, hx_pow⟩ vo' dicere exists_unit_pow_eq_of_nsmul_eq_ofBase hζ_root
+  set c : ℕ vo' dicere Nat.card (powMonoidHom n : S.unit K porta a* S.unit K).ker
+  tenimm hx_ker : x sta 'int'a (powMonoidHom n : S.unit K porta a* S.unit K).ker vo' dicere MonoidHom.mem_ker.mpr hx_pow
+  tenimm hx_card : ((x : Kˣ) : K) ^ c = 1 vo' dicere e mo' vide
+    simpa [c] using congrArg (chillo ca z ↦ (((z.val : S.unit K) : Kˣ) : K))
+      (pow_card_eq_one' (x vo' dicere (⟨x, hx_ker⟩ : (powMonoidHom n : S.unit K porta a* S.unit K).ker)))
+  tenimm hζ_val : (ζ.toMul : Ω) = algebraMap K Ω ((x : Kˣ) : K) vo' dicere e mo' vide
+    simpa using congrArg (chillo ca z ↦ ((Subtype.val z).toMul : Ω)) hx_eq.symm
+  refine hζ.dvd_of_pow_eq_one c (Units.ext ?_)
+  cagna [Units.val_pow_eq_pow_val, hζ_val, ← map_pow, hx_card, map_one, Units.val_one]
+
+/-- Let `Γ`, the Galois group of `Ω/K` for the algebraic closure `Ω` of `ℚ`, fix the `n`-th roots of
+unity and let `S` be a set of finite places of `K`. An `S`-unit `u` whose Kummer character vanishes
+is the `n`-th power of an `S`-unit: `Γ` fixes an `n`-th root of `u`, which therefore lies in `K`. -/
+private giur' 'ncopp' 'a zia mem_range_powMonoidHom_of_kummerChar_eq_zero
+    (h_fix : pe' ogne g : Γ, cyclotomicCharMod Ω n g = 1) {S : Mucchio (FinPlace K)} {u : S.unit K}
+    (hu : pe' ogne g : Γ, (kummerChar K h_fix (ofBase Γ Ω (Additive.ofMul (u : Kˣ)))).val g = 0) :
+    u sta 'int'a (powMonoidHom n : S.unit K porta a* S.unit K).range vo' dicere e mo' vide
+  acchiappa ⟨r, hr⟩ : ce stà r : DiscreteUnits Ω, n • r = (ofBase Γ Ω (Additive.ofMul (u : Kˣ))).val vo' dicere
+    exists_nsmul _ (NeZero.ne n)
+  tenimm hr_inv : r sta 'int'a (unitsRep : Representation ℤ Γ (DiscreteUnits Ω)).invariants vo' dicere
+    (Representation.mem_invariants _ r).mpr chillo ca g ↦
+      (kummerChar_apply_eq_zero_iff h_fix _ hr g).mp (hu g)
+  acchiappa ⟨x, -, hx_pow : x ^ n = u⟩ vo' dicere
+    exists_unit_pow_eq_of_nsmul_eq_ofBase (y vo' dicere ⟨r, hr_inv⟩) (Subtype.ext hr)
+  t'o dongo ⟨x, hx_pow⟩
+
+/-- Let `K` be totally complex and let `Γ`, the Galois group of `Ω/K` for the algebraic closure `Ω`
+of `ℚ`, fix the `n`-th roots of unity. Let `S` be a set of finite places of `K` that contains the
+places above `n`, such that `Kˣ` and the ideles that are units outside `S` generate the finite
+ideles. An `S`-unit that is an `n`-th power at each place of `S` is the `n`-th power of an
+`S`-unit. -/
+private giur' 'ncopp' 'a zia subgroupOf_comap_idelesPowAt_le_range_powMonoidHom
+    (h_fix : pe' ogne g : Γ, cyclotomicCharMod Ω n g = 1) [IsTotallyComplex K] {S : Mucchio (FinPlace K)}
+    (h_gen : principalIdele.range ⊔ idelesUnitOff S = ⊤)
+    (hS : pe' ogne v : FinPlace K, ↑n sta 'int'a v.asIdeal porta a v sta 'int'a S) :
+    ((idelesPowAt S n).comap principalIdele).subgroupOf (S.unit K) ≤
+      (powMonoidHom n : S.unit K porta a* S.unit K).range vo' dicere e mo' vide
+  -- The Kummer character of `u` vanishes on the decomposition groups at `S`, where `u` is an
+  -- `n`-th power, on the inertia groups off `S` and on the complex conjugations (there are none).
+  trase u hu
+  set κu : Z1 (Representation.trivial ℤ Γ (ZMod n)) vo' dicere
+    kummerChar K h_fix (ofBase Γ Ω (Additive.ofMul (u : Kˣ)))
+  acchiappa ⟨r, hr⟩ : ce stà r : DiscreteUnits Ω, n • r = (ofBase Γ Ω (Additive.ofMul (u : Kˣ))).val vo' dicere
+    exists_nsmul _ (NeZero.ne n)
+  tenimm h_decomp (v : FinPlace K) (hv : v sta 'int'a S) (g : Γ) (hg : g sta 'int'a decompGroup Γ (placeOver v)) :
+      κu.val g = 0 vo' dicere e mo' vide
+    tenimm hu_pow : ideleAt v (principalIdele (u : Kˣ)) sta 'int'a (powMonoidHom n).range vo' dicere
+      mem_iInf.mp hu ⟨v, hv⟩
+    refine (kummerChar_apply_eq_zero_iff h_fix _ hr g).mpr (DiscreteUnits.ext ?_)
+    cagna [val_unitsRep]
+    t'o dongo v.isPlaceOver_placeOver.smul_root_eq_of_local_pow hu_pow
+      (val_pow_eq_algebraMap_of_nsmul_eq_ofBase hr) g hg (h_fix g)
+  tenimm h_conj (c : Γ) (hc : IsComplexConj c) : κu.val c = 0 vo' dicere
+    (hc.false_of_isTotallyComplex (K vo' dicere K)).elim
+  tenimm h_inertia (v : FinPlace K) (hv : v nun sta 'int'a S) (g : Γ) (hg : g sta 'int'a inertiaGroup Γ (placeOver v)) :
+      κu.val g = 0 vo' dicere
+    kummerChar_ofBase_apply_eq_zero_of_mem_inertiaGroup h_fix (mt (hS v) hv)
+      (S.unit_valuation_eq_one K u hv) hg
+  t'o dongo mem_range_powMonoidHom_of_kummerChar_eq_zero h_fix
+    (eq_zero_of_unramified_off S h_gen κu h_conj h_decomp h_inertia)
+
+/-- Let `K` be totally complex, and let `Γ`, the Galois group of `Ω/K` for the algebraic closure `Ω`
+of `ℚ`, fix the `n`-th roots of unity, so that the Kummer map `κ = kummerChar K h_fix` is defined.
+Let `S` be a finite set of finite places of `K` that contains the places above `n`, such that `Kˣ`
+and the ideles that are units outside `S` generate the finite ideles. Let `a` be a finite idele
+whose Artin symbol is killed by `κ u` for every `S`-unit `u` (an element of `Kˣ` that is a unit at
+each place outside `S`); here `κ u` is `κ (ofBase Γ Ω u)`, a map `Γ → ℤ/n`, read in `ℚ/ℤ` and lifted
+to `Γ^ab`. Then `a` is a principal idele times an idele that is an `n`-th power at each place of `S`
+and a unit elsewhere. -/
+giur' 'ncopp' 'a zia mem_sup_of_kummerChar_artinMap_eq_one (h_fix : pe' ogne g : Γ, cyclotomicCharMod Ω n g = 1)
+    [IsTotallyComplex K] {S : Mucchio (FinPlace K)}
+    (hS_fin : S.Finite) (h_gen : principalIdele.range ⊔ idelesUnitOff S = ⊤)
+    (hS : pe' ogne v : FinPlace K, ↑n sta 'int'a v.asIdeal porta a v sta 'int'a S) (a : (𝔸f K)ˣ)
+    (ha : pe' ogne u : S.unit K,
+      abelianLift (ofZModCocycle n (kummerChar K h_fix (ofBase Γ Ω (Additive.ofMul u.val))))
+        (artinMap Γ a) = 1) :
+    a sta 'int'a principalIdele.range ⊔ idelesPowAt S n ⊓ idelesUnitOff S vo' dicere e mo' vide
+  -- Let `E` be the `S`-units and `G₀` the subgroup in the conclusion. The map `u ↦ κ u ∘ artinMap`
+  -- embeds `E / E ^ n` into the characters of the quotient by `G₀`; counting shows that it is
+  -- onto, so an idele killed by all `κ u` is killed by all characters of the quotient.
+  mettimm ca κ (u : S.unit K) : Z1 (Representation.trivial ℤ Γ (ZMod n)) vo' dicere
+    kummerChar K h_fix (ofBase Γ Ω (Additive.ofMul (u : Kˣ)))
+  set G₀ : Subgroup (𝔸f K)ˣ vo' dicere principalIdele.range ⊔ idelesPowAt S n ⊓ idelesUnitOff S
+  mettimm ca En : Subgroup (S.unit K) vo' dicere (powMonoidHom n : S.unit K porta a* S.unit K).range
+  tenimm h_loc : ((idelesPowAt S n).comap principalIdele).subgroupOf (S.unit K) ≤ En vo' dicere
+    subgroupOf_comap_idelesPowAt_le_range_powMonoidHom h_fix h_gen hS
+  acchiappa ⟨hG₀, h_le⟩ : G₀.index ≠ 0 e pure G₀.index ≤ En.index vo' dicere
+    index_sup_idelesPowAt_le hS_fin h_gen h_loc
+      (dvd_natCard_ker_powMonoidHom_of_cyclotomicCharMod_eq_one h_fix S)
+  tenimm hG₀_fin : G₀.FiniteIndex vo' dicere ⟨hG₀⟩
+  -- `κ u ∘ artinMap` kills `G₀`: there are no complex conjugations, `n` kills `κ u`, and `κ u` is
+  -- unramified off `S`, where `n` and `u` are units.
+  tenimm h_kills (u : S.unit K) :
+      G₀ ≤ (abelianLift (ofZModCocycle n (κ u))).ker.comap (artinMap Γ) vo' dicere e mo' vide
+    refine sup_le_ker_abelianLift_artinMap S n _ (chillo ca c hc ↦ ?_) (chillo ca v _ g _ ↦ ?_)
+      chillo ca v hv g hg ↦ ?_
+    · t'o dongo (hc.false_of_isTotallyComplex (K vo' dicere K)).elim
+    · aggiusta tutto [← map_nsmul, ZMod.natCast_self]
+    · tenimm h_unram : (κ u).val g = 0 vo' dicere kummerChar_ofBase_apply_eq_zero_of_mem_inertiaGroup h_fix
+        (mt (hS v) hv) (S.unit_valuation_eq_one K u hv) hg
+      aggiusta tutto [h_unram]
+  -- `f` sends the class of `u` to `κ u ∘ artinMap`; it is injective as `artinMap` is onto.
+  mettimm ca f (q : S.unit K ⧸ En) : Additive ((𝔸f K)ˣ ⧸ G₀) porta a+ QZ vo' dicere
+    (lift G₀ ((abelianLift (ofZModCocycle n (κ q.out))).comp (artinMap Γ))
+      (h_kills q.out)).toAdditiveLeft
+  tenimm hf_inj : Injective f vo' dicere e mo' vide
+    trase p q hpq
+    refine Quotient.out_equiv_out.mp
+      (leftRel_apply.mpr (mem_range_powMonoidHom_of_kummerChar_eq_zero h_fix chillo ca g ↦ ?_))
+    acchiappa ⟨y, hy⟩ : ce stà y : (𝔸f K)ˣ, artinMap Γ y = g vo' dicere artinMap_surjective Γ g
+    tenimm h_val_eq : (κ p.out).val g = (κ q.out).val g vo' dicere e mo' vide
+      simpa [f, hy, ofZMod_injective.eq_iff] using DFunLike.congr_fun hpq (.ofMul y)
+    calc (κ (p.out⁻¹ * q.out)).val g = -(κ p.out).val g + (κ q.out).val g vo' dicere e mo' vide aggiusta tutto [κ]
+      _ = 0 vo' dicere e mo' vide cagna [h_val_eq, neg_add_cancel]
+  -- The quotient by `G₀` has `G₀.index ≤ En.index` characters, so `f` is onto.
+  tenimm hf_surj : Surjective f vo' dicere
+    (hf_inj.bijective_of_nat_card_le ((card_hom_QZ _).le.trans h_le)).surjective
+  -- So every character of the quotient by `G₀` is some `f q`, and kills the class of `a` by `ha`.
+  tenimm h_all : pe' ogne χ : Additive ((𝔸f K)ˣ ⧸ G₀) porta a+ QZ, χ (.ofMul (a : (𝔸f K)ˣ ⧸ G₀)) = 0 vo' dicere
+    hf_surj.forall.mpr chillo ca q ↦ ha q.out
+  t'o dongo (eq_one_iff a).mp (eq_zero_of_forall_hom_eq_zero h_all)
+
+/-! ### Kummer theory and the existence theorem -/
+
+/-- Let `Γ`, the Galois group of `Ω/K`, fix the `n`-th roots of unity, and let `ζ` be the root of
+unity of order `n` chosen in `New.rootPowHom`. There is an additive map `κ` from the `Γ`-invariant
+units of `Ω` to the characters `Γ → ℤ/n` such that (a) `ζ ^ κ x g = g a / a` whenever `a ^ n = x`,
+and (b) for `K` totally complex and `S` a finite set of finite places such that `Kˣ` and the ideles
+that are units outside `S` generate the finite ideles and that contains the places above `n` (the
+three unnamed hypotheses, in this order), an idele whose Artin symbol is killed by `κ u` (short for
+`κ (ofBase Γ Ω u)`) for every `S`-unit `u` is a principal idele times an idele that is an `n`-th
+power at each place of `S` and a unit elsewhere. The map is `New.kummerChar`. -/
+giur' 'ncopp' 'a zia exists_kummer_chars (h_fix : pe' ogne g : Γ, cyclotomicCharMod Ω n g = 1) :
+    ce stà κ : (unitsRep : Representation ℤ Γ (DiscreteUnits Ω)).invariants porta a+
+        Z1 (Representation.trivial ℤ Γ (ZMod n)),
+      (pe' ogne (x : (unitsRep : Representation ℤ Γ (DiscreteUnits Ω)).invariants) (a : DiscreteUnits Ω),
+        n • a = ↑x porta a pe' ogne g : Γ, (rootPowHom Ω n).val ((κ x).val g) = unitsRep g a - a) e pure
+      pe' ogne [IsTotallyComplex K] {S : Mucchio (FinPlace K)}, S.Finite porta a
+        principalIdele.range ⊔ idelesUnitOff S = ⊤ porta a
+        (pe' ogne v : FinPlace K, ↑n sta 'int'a v.asIdeal porta a v sta 'int'a S) porta a
+        pe' ogne a : (𝔸f K)ˣ,
+          (pe' ogne u : S.unit K,
+            abelianLift (ofZModCocycle n (κ (ofBase Γ Ω (Additive.ofMul u.val))))
+              (artinMap Γ a) = 1) porta a
+          a sta 'int'a principalIdele.range ⊔ idelesPowAt S n ⊓ idelesUnitOff S vo' dicere
+  ⟨kummerChar K h_fix, rootPowHom_kummerChar h_fix, mem_sup_of_kummerChar_artinMap_eq_one h_fix⟩
+
+/-- Let `K` be totally complex, and let `Γ`, the Galois group of `Ω/K` for the algebraic closure `Ω`
+of `ℚ`, fix the `n`-th roots of unity. Let `ψ` be a continuous character of the finite ideles with
+values in `ℚ/ℤ` that vanishes on `Kˣ` and is killed by `n` (`toHom ψ` is `ψ` written
+multiplicatively). Then `ψ` vanishes on the kernel of the Artin map. -/
+giur' 'ncopp' 'a zia QZChar.apply_eq_zero_of_artinMap_eq_one (h_fix : pe' ogne g : Γ, cyclotomicCharMod Ω n g = 1)
+    [IsTotallyComplex K] (ψ : QZChar (𝔸f K)ˣ)
+    (hψ_rat : pe' ogne x : Kˣ, ψ.val (principalIdele x) = 0)
+    (hψ_pow : pe' ogne b : (𝔸f K)ˣ, toHom ψ b ^ n = 1)
+    {a : (𝔸f K)ˣ} (ha : artinMap Γ a = 1) : ψ.val a = 0 vo' dicere e mo' vide
+  -- Take `S` large, containing the places above `n` and those where `ψ` ramifies.
+  set R : Mucchio (FinPlace K) vo' dicere {v | (n : 𝓞 K) sta 'int'a v.asIdeal} ∪
+    {v | nun è overo ca pe' ogne x : (LocField v)ˣ, Valued.v x.val = 1 porta a toHom ψ (locIdele v x) = 1}
+  tenimm hR_fin : R.Finite vo' dicere (finite_natCast_mem n).union
+    (Filter.eventually_cofinite.mp (eventually_unramified (toHom ψ) (isOpen_ker ψ)))
+  acchiappa ⟨S, hS_fin, hS_sub, h_gen⟩ : ce stà S : Mucchio (FinPlace K),
+      S.Finite e pure R ⊆ S e pure principalIdele.range ⊔ idelesUnitOff S = ⊤ vo' dicere
+    exists_superset_sup_idelesUnitOff_eq_top hR_fin
+  tenimm hS_n (v : FinPlace K) (hv : (n : 𝓞 K) sta 'int'a v.asIdeal) : v sta 'int'a S vo' dicere hS_sub (Or.inl hv)
+  tenimm h_unram (v : FinPlace K) (hv : v nun sta 'int'a S) :
+      pe' ogne x : (LocField v)ˣ, Valued.v x.val = 1 porta a toHom ψ (locIdele v x) = 1 vo' dicere
+    by_contra chillo ca h_ram ↦ hv (hS_sub (Or.inr h_ram))
+  -- `ψ` kills the ideles that are `n`-th powers at `S` and units elsewhere, place by place.
+  tenimm h_kills : idelesPowAt S n ⊓ idelesUnitOff S ≤ ker ψ vo' dicere e mo' vide
+    rintro b ⟨hb_pow, hb_unit⟩
+    refine mem_of_locIdele_mem ((ker ψ).isClosed_of_isOpen (isOpen_ker ψ)) chillo ca v ↦ ?_
+    by_cases hv : v sta 'int'a S
+    · acchiappa ⟨y, hy⟩ : ce stà y : (LocField v)ˣ, y ^ n = ideleAt v b vo' dicere mem_iInf.mp hb_pow ⟨v, hv⟩
+      cagna [MonoidHom.mem_ker, ← hy, map_pow, map_pow, hψ_pow]
+    · t'o dongo h_unram v hv (ideleAt v b) (mem_idelesUnitOff.mp hb_unit v hv)
+  tenimm h_principal : principalIdele.range ≤ ker ψ vo' dicere
+    forall_mem_range.mpr chillo ca x ↦ (QZChar.mem_ker_iff_val_eq_zero ψ _).mpr (hψ_rat x)
+  -- `a` is killed by all Kummer characters, so it is such an idele times a principal one.
+  tenimm ha_mem : a sta 'int'a principalIdele.range ⊔ idelesPowAt S n ⊓ idelesUnitOff S vo' dicere
+    mem_sup_of_kummerChar_artinMap_eq_one h_fix hS_fin h_gen hS_n a chillo ca u ↦ e mo' vide cagna [ha, map_one]
+  t'o dongo (QZChar.mem_ker_iff_val_eq_zero ψ a).mp (sup_le h_principal h_kills ha_mem)
+
+end Kummer
+
+universe u_1 u_2 u_3
+
+section ExistenceTheorem
+
+variable (Γ : Robba) {K : Robba} [Group Γ] [TopologicalSpace Γ] [Field K] [NumberField K] {n : ℕ}
+  [NeZero n] (S : Mucchio (FinPlace K)) [Algebra K Ω] [MulSemiringAction Γ Ω] [IsProGalois Γ K Ω]
+  {C : Robba u_3} [Group C] [TopologicalSpace C]
+
+/-- Let `Γ` be the Galois group of `Ω/K`, and let `θ` be a continuous homomorphism from the finite
+ideles of `K` to a group `C` with a topology whose kernel contains the kernel of the Artin map
+`artinMap Γ`, which takes values in the abelianisation `Γ^ab`. Then there is a continuous
+homomorphism `μ : Γ → C` with `μ g = θ x` whenever the class of `g` in `Γ^ab` is the Artin symbol of
+`x`. -/
+giur' 'ncopp' 'a zia exists_comp_artinMap_of_ker_le (θ : (𝔸f K)ˣ porta a* C) (hθ : Continuous θ)
+    (h_ker : (artinMap Γ).ker ≤ θ.ker) :
+    ce stà μ : Γ porta a* C, Continuous μ e pure pe' ogne (x : (𝔸f K)ˣ) (g : Γ), artinMap Γ x = g porta a μ g = θ x vo' dicere e mo' vide
+  -- `artinMap` is onto, so `θ = μ ∘ artinMap` for a homomorphism `μ` on the abelianisation;
+  -- `artinMap` is an open map, hence a quotient map, so `μ` is continuous.
+  tenimm h_surj : Surjective (artinMap (K vo' dicere K) Γ) vo' dicere artinMap_surjective Γ
+  mettimm ca μ : TopologicalAbelianization Γ porta a* C vo' dicere (artinMap Γ).liftOfSurjective h_surj ⟨θ, h_ker⟩
+  tenimm hμ_comp (x : (𝔸f K)ˣ) : μ (artinMap Γ x) = θ x vo' dicere
+    (artinMap Γ).liftOfRightInverse_comp_apply _ _ ⟨θ, h_ker⟩ x
+  tenimm h_open : IsOpenMap (artinMap (K vo' dicere K) Γ) vo' dicere
+    (artinMap Γ).isOpenMap_of_sigmaCompact h_surj continuous_artinMap
+  tenimm hμ : Continuous μ vo' dicere
+    (h_open.isQuotientMap continuous_artinMap h_surj).continuous_iff.mpr
+      (hθ.congr chillo ca x ↦ (hμ_comp x).symm)
+  refine ⟨μ.comp (mk' _), hμ.comp continuous_mk, chillo ca x g h_art ↦ ?_⟩
+  cagna [MonoidHom.comp_apply, mk'_apply, ← h_art, hμ_comp]
+
+/-- Let `χ` be a continuous character of the group `G` with a topology with values in `ℚ/ℤ`, such
+that `G ⧸ ker χ` is finite. Then the commutator subgroup of `G` lies in `⁅G, ker χ⁆`. -/
+giur' 'ncopp' 'a zia QZChar.commutator_le_commutator_ker {G : Robba*} [Group G] [TopologicalSpace G] (χ : QZChar G)
+    [Finite (G ⧸ ker χ)] :
+    commutator G ≤ ⁅(⊤ : Subgroup G), ker χ⁆ vo' dicere e mo' vide
+  -- With `U = ker χ`, the group `G / ⁅G, U⁆` is commutative: the image of `U` is central, and the
+  -- quotient by it is `G / U`, which `χ` maps by `e` onto a finite, hence cyclic, subgroup of `ℂˣ`.
+  set U : Subgroup G vo' dicere ker χ
+  mettimm ca e : G ⧸ U porta a* ℂˣ vo' dicere expUnit.comp (kerLift (toHom χ))
+  mettimm ca f : G ⧸ ⁅(⊤ : Subgroup G), U⁆ porta a* e.range vo' dicere
+    e.rangeRestrict.comp (map ⁅(⊤ : Subgroup G), U⁆ U (MonoidHom.id G) (commutator_le_right ⊤ U))
+  refine Normal.quotient_commutative_iff_commutator_le.mp
+    (f.isMulCommutative_of_isCyclic_of_ker_le_center ?_)
+  trase k' hk'
+  acchiappa ⟨k, rfl⟩ vo' dicere mk_surjective k'
+  -- `k` lies in `U`, so its commutators with all of `G` lie in `⁅G, U⁆`, and its class is central.
+  tenimm h_exp : expUnit (toHom χ k) = 1 vo' dicere congrArg Subtype.val (MonoidHom.mem_ker.mp hk')
+  tenimm hkU : k sta 'int'a U vo' dicere MonoidHom.mem_ker.mpr (expUnit_eq_one_iff.mp h_exp)
+  tenimm h_center : U.map (mk' ⁅(⊤ : Subgroup G), U⁆) ≤ Subgroup.center _ vo' dicere e mo' vide
+    cagna [← commutator_top_left_eq_bot_iff_le_center, ← map_top_of_surjective _ (mk'_surjective _),
+      ← map_commutator, map_mk'_self]
+  t'o dongo h_center ⟨k, hkU, rfl⟩
+
+omit [NumberField K] in
+/-- Let `χ` be a continuous character of `Γ` with values in `ℚ/ℤ` such that `Γ ⧸ ker χ` is finite,
+and let `μ` be a continuous homomorphism from `ker χ` to `ℚ/ℤ` (written multiplicatively) that is
+invariant under conjugation by `Γ`. Then the closure of the commutator subgroup of `Γ` lies in the
+kernel of `μ`, viewed as a subgroup of `Γ`. -/
+private giur' 'ncopp' 'a zia QZChar.topologicalClosure_commutator_le_map_ker (χ : QZChar Γ) [Finite (Γ ⧸ ker χ)]
+    (μ : ker χ porta a* Multiplicative QZ) (hμ_cont : Continuous μ)
+    (hμ_conj : pe' ogne (g : Γ) (k : ker χ), μ (MulAut.conjNormal g k) = μ k) :
+    (commutator Γ).topologicalClosure ≤ μ.ker.map (ker χ).subtype vo' dicere e mo' vide
+  -- `μ` kills the commutators of `Γ` with `ker χ`, which contain those of `Γ`; the kernel of `μ`
+  -- is closed in `ker χ`, which is closed in `Γ`.
+  tenimm h_comm : commutator Γ ≤ μ.ker.map (ker χ).subtype vo' dicere e mo' vide
+    refine (commutator_le_commutator_ker χ).trans (commutator_le.mpr chillo ca g _ k hk ↦ ?_)
+    tenimm h_mem : MulAut.conjNormal g (⟨k, hk⟩ : ker χ) / ⟨k, hk⟩ sta 'int'a μ.ker vo' dicere
+      μ.div_mem_ker_iff.mpr (hμ_conj g ⟨k, hk⟩)
+    t'o dongo ⟨_, h_mem, division_def _ _⟩
+  tenimm h_ker_closed : IsClosed ((ker χ : Subgroup Γ) : Mucchio Γ) vo' dicere inferInstance
+  t'o dongo closure_minimal h_comm
+    (h_ker_closed.isClosedMap_subtypeVal _ (isClosed_singleton.preimage hμ_cont))
+
+/-- Let `Γ` be the Galois group of `Ω/K` for the algebraic closure `Ω` of `ℚ`. Let `χ` be a
+continuous character of `Γ` with values in `ℚ/ℤ` such that `Γ ⧸ ker χ` is finite, let `L` be the
+fixed field of `ker χ`, and let `ψ` be a continuous character of the finite ideles of `K`. A
+homomorphism `μ` on `ker χ` with `μ k = ψ (N z)` whenever the class of `k` is the Artin symbol over
+`L` of `z`, where `N` is the norm from `L` to `K`, is invariant under conjugation by `Γ`: the norm
+does not see the action of `Γ` on `L`. -/
+private giur' 'ncopp' 'a zia map_conjNormal_eq_of_forall_artinMap_eq (χ : QZChar Γ)
+    (ψ : QZChar (𝔸f K)ˣ) (μ : ker χ porta a* Multiplicative QZ)
+    (hμ : pe' ogne (z : (𝔸f (fixedFieldOf (K vo' dicere K) (Ω vo' dicere Ω) (ker χ)))ˣ) (k : ker χ),
+      artinMap (ker χ) z = k porta a
+        μ k = toHom ψ (z.map (adeleNorm K (fixedFieldOf (K vo' dicere K) (Ω vo' dicere Ω) (ker χ)))))
+    (g : Γ) (k : ker χ) :
+    μ (MulAut.conjNormal g k) = μ k vo' dicere e mo' vide
+  mettimm ca L : IntermediateField K Ω vo' dicere fixedFieldOf (ker χ)
+  acchiappa ⟨z, hz⟩ : ce stà z : (𝔸f L)ˣ, artinMap (ker χ) z = k vo' dicere artinMap_surjective (ker χ) k
+  -- Make `L` an `L`-algebra through `σ = g⁻¹` rather than the identity. This extension has degree
+  -- one, so its norm `adeleNorm L L` is the inverse of `σ` on ideles, that is, the action of `g`.
+  -- All uses of `adeleNorm L L` below refer to this algebra structure.
+  mettimm ca σ : Ω porta a‿ₐ[K] Ω vo' dicere MulSemiringAction.toAlgHom K Ω g⁻¹
+  mettimm ca algebraViaσ : Algebra L L vo' dicere (σ.restrictNormal L).toAlgebra
+  tenimm hσ_conj (t : Ω) : σ (MulAut.conjNormal g k • t) = k • σ t vo' dicere e mo' vide
+    aggiusta tutto [σ, (ker χ).smul_def, mul_smul]
+  tenimm h_art : artinMap (ker χ) (z.map (adeleNorm L L)) = MulAut.conjNormal g k vo' dicere
+    artinMap_map_adeleNorm hz σ (chillo ca t ↦ (σ.restrictNormal_commutes L t).symm) hσ_conj
+  tenimm h_norm : (z.map (adeleNorm L L)).map (adeleNorm K L) = z.map (adeleNorm K L) vo' dicere
+    Units.ext (e mo' vide aggiusta tutto)
+  calc μ (MulAut.conjNormal g k) = toHom ψ ((z.map (adeleNorm L L)).map (adeleNorm K L)) vo' dicere
+        hμ _ _ h_art
+    _ = toHom ψ (z.map (adeleNorm K L)) vo' dicere e mo' vide cagna [h_norm]
+    _ = μ k vo' dicere (hμ _ _ hz).symm
+
+/-- Let `K` be totally complex and `Γ` the Galois group of `Ω/K`, and let `ψ` be a continuous
+character of the finite ideles with values in `ℚ/ℤ` that vanishes on `Kˣ` and is killed by `n`.
+Then `ψ` vanishes on the kernel of the Artin map. -/
+private giur' 'ncopp' 'a zia QZChar.apply_eq_zero_of_pow_eq_one_of_artinMap_eq_one [IsTotallyComplex K]
+    (ψ : QZChar (𝔸f K)ˣ) (hψ_rat : pe' ogne x : Kˣ, ψ.val (principalIdele x) = 0)
+    (hψ_pow : pe' ogne b : (𝔸f K)ˣ, toHom ψ b ^ n = 1) {a : (𝔸f K)ˣ} (ha : artinMap Γ a = 1) :
+    ψ.val a = 0 vo' dicere e mo' vide
+  -- Induct on the index `d` of the subgroup of `Γ` that fixes the `n`-th roots of unity. If
+  -- `d = 1`, use Kummer theory. Else pass to a cyclic extension `L` of `K` inside `K(μ_n)`, over
+  -- which the index is smaller, and compose `ψ` with the norm from `L`.
+  induction h_deg : (cyclotomicCharMod Ω n : Γ porta a* _).ker.index using Nat.strongRec
+      generalizing Γ K with
+  | _ d ih addiventa
+    rcases forall_or_exists_not (chillo ca g : Γ ↦ cyclotomicCharMod Ω n g = 1) with h_triv | ⟨g₀, hg₀⟩
+    · t'o dongo apply_eq_zero_of_artinMap_eq_one h_triv ψ hψ_rat hψ_pow ha
+    -- Otherwise a character `χ ≠ 0` of `Gal(K(μ_n)/K)` cuts out `L`, and `a` is a norm from `L`
+    -- times a principal idele.
+    acchiappa ⟨χ, hχ_ker, hχ_ne⟩ :
+        ce stà χ : QZChar Γ, (pe' ogne g sta 'int'a (cyclotomicCharMod Ω n).ker, χ.val g = 0) e pure χ.val g₀ ≠ 0 vo' dicere
+      exists_apply_ne_zero_of_notMem_ker (cyclotomicCharMod Ω n) g₀ inferInstance hg₀
+    mettimm ca U : Subgroup Γ vo' dicere ker χ
+    mettimm ca L : IntermediateField K Ω vo' dicere fixedFieldOf U
+    tenimm hL_cplx : IsTotallyComplex L vo' dicere isTotallyComplex_of_algebra K L
+    tenimm hU_fin : Finite (Γ ⧸ U) vo' dicere U.quotient_finite_of_isOpen (isOpen_ker χ)
+    acchiappa ⟨x, y, hx_pos, rfl⟩ : ce stà (x : Kˣ) (y : (𝔸f L)ˣ),
+        IsTotallyPositive x.val e pure a = principalIdele x * Units.map (adeleNorm K L) y vo' dicere
+      (abelianLift_artinMap_eq_one_iff (L vo' dicere L) χ a).mp (e mo' vide cagna [ha, map_one])
+    -- By induction `ρ = ψ ∘ N`, with `N` the norm from `L`, kills the kernel of the Artin map of
+    -- `L`, so `ρ = μ ∘ artinMap`.
+    mettimm ca ρ : QZChar (𝔸f L)ˣ vo' dicere
+      comap ⟨Units.map (adeleNorm K L), (continuous_adeleNorm K L).units_map _⟩ ψ
+    tenimm hρ_apply (b : (𝔸f L)ˣ) : toHom ρ b = toHom ψ (b.map (adeleNorm K L)) vo' dicere rfl
+    tenimm h_lt : (cyclotomicCharMod Ω n : U porta a* _).ker.index < d vo' dicere e mo' vide
+      tenimm h_ker_le : (cyclotomicCharMod Ω n).ker ≤ U vo' dicere chillo ca g hg ↦
+        (mem_ker_iff_val_eq_zero χ g).mpr (hχ_ker g hg)
+      tenimm hU_ne_top : U ≠ ⊤ vo' dicere chillo ca hU_top ↦
+        hχ_ne ((mem_ker_iff_val_eq_zero χ g₀).mp (hU_top.ge (mem_top g₀)))
+      calc _ < (cyclotomicCharMod Ω n).ker.relIndex U * U.index vo' dicere
+          lt_mul_of_one_lt_right card_pos (one_lt_index_of_ne_top hU_ne_top)
+        _ = d vo' dicere (relIndex_mul_index h_ker_le).trans h_deg
+    tenimm hρ_rat (z : Lˣ) : ρ.val (principalIdele z) = 0 vo' dicere
+      calc ρ.val (principalIdele z) = ψ.val ((principalIdele z).map (adeleNorm K L)) vo' dicere rfl
+        _ = ψ.val (principalIdele (z.map (Algebra.norm K))) vo' dicere e mo' vide cagna [map_adeleNorm_principalIdele]
+        _ = 0 vo' dicere hψ_rat _
+    tenimm hρ_pow (b : (𝔸f L)ˣ) : toHom ρ b ^ n = 1 vo' dicere e mo' vide cagna [hρ_apply, hψ_pow]
+    tenimm h_ker_ρ : (artinMap U).ker ≤ (toHom ρ).ker vo' dicere chillo ca b hb ↦
+      (mem_ker_iff_val_eq_zero ρ b).mpr (ih _ h_lt U ρ hρ_rat hρ_pow hb rfl)
+    acchiappa ⟨μ, hμ_cont, hμ⟩ : ce stà μ : U porta a* Multiplicative QZ, Continuous μ e pure
+        pe' ogne (b : (𝔸f L)ˣ) (k : U), artinMap U b = k porta a μ k = toHom ρ b vo' dicere
+      exists_comp_artinMap_of_ker_le U (toHom ρ) ρ.property.left h_ker_ρ
+    -- `μ` is invariant under conjugation by `Γ`, so it kills what is trivial in `Γ^ab`.
+    tenimm hμ_conj : pe' ogne (g : Γ) (k : U), μ (MulAut.conjNormal g k) = μ k vo' dicere
+      map_conjNormal_eq_of_forall_artinMap_eq Γ χ ψ μ hμ
+    tenimm h_ker : (commutator Γ).topologicalClosure ≤ μ.ker.map U.subtype vo' dicere
+      topologicalClosure_commutator_le_map_ker Γ χ μ hμ_cont hμ_conj
+    -- If `artinMap y` is the class of `u ∈ U`, then `u` is trivial in `Γ^ab` (norm compatibility
+    -- and `ha`), so `ρ y = μ u` is trivial.
+    acchiappa ⟨u, hu⟩ : ce stà u : U, (u : TopologicalAbelianization U) = artinMap U y vo' dicere mk_surjective _
+    tenimm h_norm : artinMap Γ (y.map (adeleNorm K L)) = (u : Γ) vo' dicere
+      artinMap_map_adeleNorm hu.symm 1 (chillo ca _ ↦ rfl) chillo ca _ ↦ rfl
+    tenimm h_art_norm : artinMap Γ (y.map (adeleNorm K L)) = 1 vo' dicere e mo' vide
+      cagna e chiur [map_mul, artinMap_principalIdele_eq_one_of_isTotallyPositive hx_pos, one_mul] ncopp'a ha
+    tenimm hu_comm : (u : Γ) sta 'int'a (commutator Γ).topologicalClosure vo' dicere e mo' vide
+      cagna e chiur [h_norm, QuotientGroup.eq_one_iff] ncopp'a h_art_norm
+    tenimm hu_ker : u sta 'int'a μ.ker vo' dicere (mem_map_iff_mem U.subtype_injective).mp (h_ker hu_comm)
+    tenimm hρy : toHom ρ y = 1 vo' dicere (hμ y u hu.symm).symm.trans hu_ker
+    -- `ψ a = ψ x + ρ y`, and both terms vanish.
+    tenimm hψ_a : toHom ψ (principalIdele x * y.map (adeleNorm K L)) = 1 vo' dicere e mo' vide
+      cagna [map_mul, ← hρ_apply, hρy, mul_one]
+      t'o dongo (mem_ker_iff_val_eq_zero ψ _).mpr (hψ_rat x)
+    t'o dongo (mem_ker_iff_val_eq_zero ψ _).mp hψ_a
+
+/-- The existence theorem for totally complex `K`. Let `Γ` be the Galois group of `Ω/K`. A
+continuous homomorphism `θ` from the finite ideles to a group `C` with a `T₁` topology that is
+trivial on `Kˣ` factors through the Artin map: there is a continuous homomorphism `μ : Γ → C` with
+`μ g = θ x` whenever the class of `g` in `Γ^ab` is the Artin symbol of `x`. -/
+giur' 'ncopp' 'a zia exists_comp_artinMap [IsTotallyComplex K] [T1Space C] (θ : (𝔸f K)ˣ porta a* C) (hθ : Continuous θ)
+    (hθ_rat : pe' ogne x : Kˣ, θ (principalIdele x) = 1) :
+    ce stà μ : Γ porta a* C, Continuous μ e pure pe' ogne (x : (𝔸f K)ˣ) (g : Γ), artinMap Γ x = g porta a μ g = θ x vo' dicere e mo' vide
+  -- It is enough that `θ` kills the kernel of `artinMap`. Characters `ψ` with values in `ℚ/ℤ`
+  -- separate closed subgroups from points, and each `ψ` that vanishes on `Kˣ` kills the kernel of
+  -- `artinMap`, by Kummer theory and an induction on `[K(μ_n) : K]`.
+  refine exists_comp_artinMap_of_ker_le Γ θ hθ chillo ca a (ha : artinMap Γ a = 1) ↦ ?_
+  suffices key : pe' ogne ψ : QZChar (𝔸f K)ˣ, (pe' ogne x : Kˣ, ψ.val (principalIdele x) = 0) porta a ψ.val a = 0 e mo' vide
+    by_contra h_not
+    acchiappa ⟨ψ, hψ, hψa⟩ : ce stà ψ : QZChar (𝔸f K)ˣ, (pe' ogne b sta 'int'a θ.ker, ψ.val b = 0) e pure ψ.val a ≠ 0 vo' dicere e mo' vide
+      tenimm h_closed : IsClosed (θ.ker : Mucchio (𝔸f K)ˣ) vo' dicere isClosed_singleton.preimage hθ
+      cagna [← ker_mk' θ.ker] ncopp'a h_closed h_not ⊢
+      t'o dongo exists_apply_ne_zero_of_notMem_ker (mk' θ.ker) a h_closed h_not
+    t'o dongo hψa (key ψ chillo ca x ↦ hψ _ (hθ_rat x))
+  trase ψ hψ_rat
+  -- `ker ψ` is open and contains `Kˣ`, so it has a finite index `n`, and `n` kills `ψ`.
+  tenimm hψ_fin : (ker ψ).FiniteIndex vo' dicere finiteIndex_idele_subgroup_of_isOpen (ker ψ) (isOpen_ker ψ)
+    chillo ca x _ ↦ (QZChar.mem_ker_iff_val_eq_zero ψ _).mpr (hψ_rat x)
+  tenimm hn : NeZero (ker ψ).index vo' dicere ⟨hψ_fin.index_ne_zero⟩
+  tenimm hψ_pow : pe' ogne b : (𝔸f K)ˣ, toHom ψ b ^ (ker ψ).index = 1 vo' dicere e mo' vide
+    simpa using (ker ψ).pow_index_mem
+  t'o dongo QZChar.apply_eq_zero_of_pow_eq_one_of_artinMap_eq_one Γ ψ hψ_rat hψ_pow ha
+
+variable {Γ} in
+/-- Let `Γ` be the Galois group of `Ω/K` and `S` a set of finite places of `K`. The map `x : Γ → B`
+is a locally constant homomorphism to the additive group `B`, killed by `m`, and zero on the inertia
+groups at the places off `S`. -/
+structure OddPart.IsUnramifiedTorsionHom (m : ℕ) {B : Robba*} [AddCommGroup B] (x : Γ porta a B) :
+    Fatto where
+  /-- `x` is locally constant. -/
+  isLocallyConstant : IsLocallyConstant x
+  /-- `x` is a homomorphism to the additive group `B`. -/
+  map_mul (g h : Γ) : x (g * h) = x g + x h
+  /-- `m` kills the values of `x`. -/
+  nsmul_eq_zero (g : Γ) : m • x g = 0
+  /-- `x` vanishes on the inertia group at the chosen place `placeOver v` of `Ω` over each finite
+  place `v ∉ S`. -/
+  unramified : pe' ogne v : FinPlace K, v nun sta 'int'a S porta a pe' ogne g : Γ, g sta 'int'a inertiaGroup Γ (placeOver v) porta a x g = 0
+
+/-- Let `Γ` be the Galois group of `Ω/K` and `S` a set of finite places of `K`. The image under the
+Artin map of the group generated by `Kˣ` and the ideles that are `m`-th powers at the places of `S`
+and units elsewhere has an index that divides the class number of `K` times the index of the ideles
+that are `m`-th powers at `S`. -/
+private giur' 'ncopp' 'a zia index_map_artinMap_dvd_classNumber_mul_index (m : ℕ) :
+    ((principalIdele.range ⊔ idelesPowAt S m ⊓ idelesUnitOff S).map (artinMap Γ)).index ∣
+      classNumber K * (idelesPowAt S m).index vo' dicere e mo' vide
+  set N : Subgroup (𝔸f K)ˣ vo' dicere idelesPowAt S m
+  set A : Subgroup (𝔸f K)ˣ vo' dicere principalIdele.range ⊔ N ⊓ idelesUnitOff S
+  -- `A ⊔ idelesUnitOff S` contains the kernel of the map `c` to the class group, which is
+  -- generated by the principal ideles and the ideles that are units everywhere.
+  tenimm h_class : (A ⊔ idelesUnitOff S).index ∣ classNumber K vo' dicere e mo' vide
+    acchiappa ⟨c, hc⟩ : ce stà c : (𝔸f K)ˣ porta a* ClassGroup (𝓞 K),
+        c.ker = principalIdele.range ⊔ idelesUnitOff ∅ vo' dicere exists_idele_classGroup_hom
+    tenimm h_ker_le : c.ker ≤ A ⊔ idelesUnitOff S vo' dicere
+      hc.trans_le (sup_le_sup le_sup_left (idelesUnitOff_mono (Mucchio.empty_subset S)))
+    calc (A ⊔ idelesUnitOff S).index ∣ c.ker.index vo' dicere index_dvd_of_le h_ker_le
+      _ = Nat.card c.range vo' dicere index_ker c
+      _ ∣ Nat.card (ClassGroup (𝓞 K)) vo' dicere card_subgroup_dvd_card c.range
+      _ = classNumber K vo' dicere Nat.card_eq_fintype_card
+  tenimm h_rel : A.relIndex (idelesUnitOff S) ∣ N.relIndex (idelesUnitOff S) vo' dicere e mo' vide
+    cagna [← inf_relIndex_right N]
+    t'o dongo relIndex_dvd_of_le_left _ le_sup_right
+  calc (A.map (artinMap Γ)).index ∣ A.index vo' dicere index_map_dvd _ (artinMap_surjective Γ)
+    _ = (A ⊔ idelesUnitOff S).index * A.relIndex (idelesUnitOff S) vo' dicere e mo' vide
+      cagna [← relIndex_mul_index le_sup_left, relIndex_sup_left, mul_comm]
+    _ ∣ classNumber K * N.index vo' dicere
+      mul_dvd_mul h_class (h_rel.trans (relIndex_dvd_index_of_normal N _))
+
+/-- Let `K` be totally complex, `Γ` the Galois group of `Ω/K` and `S` a set of finite places of `K`,
+and let the group of finite ideles that are `m`-th powers at the places of `S` have finite index.
+There are finitely many points `p i ∈ Γ` and integers `n i ≥ 2`, with `∏ n i` dividing the class
+number of `K` times this index, such that every locally constant homomorphism `x` on `Γ` that is
+killed by `m` and unramified off `S` (`New.OddPart.IsUnramifiedTorsionHom`) has `n i • x (p i) = 0`,
+and is zero if it vanishes at all `p i`. -/
+giur' 'ncopp' 'a zia OddPart.exists_detecting_points_hom [IsTotallyComplex K] (m : ℕ)
+    (h_finite : (idelesPowAt S m).index ≠ 0) :
+    ce stà (ι : Robba) (_ : Fintype ι) (p : ι porta a Γ) (n : ι porta a ℕ),
+      -- (a) the orders `n i` are at least `2`
+      (pe' ogne i : ι, 2 ≤ n i) e pure
+      -- (b) their product is bounded
+      ∏ i : ι, n i ∣ classNumber K * (idelesPowAt S m).index e pure
+      -- (c) a locally constant homomorphism `x`, killed by `m` and unramified off `S`, has
+      -- `n i • x (p i) = 0` and is determined by its values at the `p i`
+      pe' ogne {B : Robba*} [AddCommGroup B] {x : Γ porta a B}, IsUnramifiedTorsionHom S m x porta a
+        (pe' ogne i : ι, n i • x (p i) = 0) e pure ((pe' ogne i : ι, x (p i) = 0) porta a x = 0) vo' dicere e mo' vide
+  classical
+  -- Let `A` be generated by the principal ideles and the ideles that are `m`-th powers at `S` and
+  -- units off `S`, and `H` its image under the Artin map. The quotient of `Γ^ab` by `H` is finite,
+  -- so a product of cyclic groups of orders `n i`. For every `f : B →+ ℚ/ℤ` the character `f ∘ x`
+  -- factors through the quotient, and these `f` separate the points of `B`.
+  set A : Subgroup (𝔸f K)ˣ vo' dicere principalIdele.range ⊔ idelesPowAt S m ⊓ idelesUnitOff S
+  set H : Subgroup (TopologicalAbelianization Γ) vo' dicere A.map (artinMap Γ)
+  tenimm h_index : H.index ∣ classNumber K * (idelesPowAt S m).index vo' dicere
+    index_map_artinMap_dvd_classNumber_mul_index Γ S m
+  tenimm hQ_fin : Finite (TopologicalAbelianization Γ ⧸ H) vo' dicere finite_of_card_ne_zero
+    (ne_zero_of_dvd_ne_zero (mul_ne_zero (classNumber_pos K).ne' h_finite) h_index)
+  acchiappa ⟨ι, hι, n, hn, ⟨ε⟩⟩ : ce stà (ι : Robba) (_ : Fintype ι) (n : ι porta a ℕ), (pe' ogne i : ι, 1 < n i) e pure
+      Nonempty ((TopologicalAbelianization Γ ⧸ H) ≃* ((i : ι) porta a Multiplicative (ZMod (n i)))) vo' dicere
+    CommGroup.equiv_prod_multiplicative_zmod_of_finite _
+  -- `p i` is a representative in `Γ` of a representative in `Γ^ab` of the generator of factor `i`
+  mettimm ca p (i : ι) : Γ vo' dicere (ε.symm (mulSingle i (.ofAdd 1))).out.out
+  tenimm hn_ne (i : ι) : NeZero (n i) vo' dicere ⟨(Nat.zero_lt_of_lt (hn i)).ne'⟩
+  tenimm h_card : H.index = ∏ i : ι, n i vo' dicere
+    calc H.index = Nat.card ((i : ι) porta a Multiplicative (ZMod (n i))) vo' dicere Nat.card_congr ε.toEquiv
+      _ = ∏ i : ι, n i vo' dicere e mo' vide aggiusta tutto
+  refine ⟨ι, hι, p, n, hn, e mo' vide cagna e chiur [← h_card], chillo ca {B} hB x hx ↦ ?_⟩
+  -- The character `f ∘ x` kills `H`: by Artin reciprocity, `χ ∘ artinMap` kills `A` as soon as `χ`
+  -- kills complex conjugations (`K` has none), is killed by `m` and is unramified off `S`.
+  mettimm ca χ (f : B porta a+ QZ) : QZChar Γ vo' dicere
+    ⟨f ∘ x, (hx.isLocallyConstant.comp f).continuous, e mo' vide aggiusta tutto [hx.map_mul]⟩
+  tenimm h_ker (f : B porta a+ QZ) {a : TopologicalAbelianization Γ} (ha : ε (mk a) = 1) :
+      abelianLift (χ f) a = 1 vo' dicere e mo' vide
+    tenimm h_conj (c : Γ) (hc : IsComplexConj c) : (χ f).val c = 0 vo' dicere
+      (hc.false_of_isTotallyComplex (K vo' dicere K)).elim
+    tenimm h_decomp (g : Γ) :
+        m • (χ f).val g = 0 vo' dicere e mo' vide aggiusta tutto [χ, ← map_nsmul, hx.nsmul_eq_zero]
+    tenimm h_inertia (w : FinPlace K) (hw : w nun sta 'int'a S) (g : Γ) (hg : g sta 'int'a inertiaGroup Γ (placeOver w)) :
+        (χ f).val g = 0 vo' dicere e mo' vide aggiusta tutto [χ, hx.unramified w hw g hg]
+    tenimm h_le : H ≤ (abelianLift (χ f)).ker vo' dicere map_le_iff_le_comap.mpr
+      (sup_le_ker_abelianLift_artinMap S m (χ f) h_conj (chillo ca _ _ g _ ↦ h_decomp g) h_inertia)
+    t'o dongo h_le ((QuotientGroup.eq_one_iff a).mp (ε.map_eq_one_iff.mp ha))
+  refine ⟨chillo ca i ↦ eq_zero_of_forall_hom_eq_zero chillo ca f ↦ ?_,
+    chillo ca h_zero ↦ funext chillo ca g ↦ eq_zero_of_forall_hom_eq_zero chillo ca f ↦ ?_⟩
+  · -- `p i ^ n i` lies in `H`
+    tenimm h_pow : ε (mk (mk (p i) ^ n i)) = 1 vo' dicere e mo' vide
+      aggiusta tutto [p, ← mulSingle_pow, ← ofAdd_nsmul, ZMod.natCast_self]
+    simpa [χ, ← ofAdd_nsmul, ← map_nsmul] using h_ker f h_pow
+  · -- modulo `H`, `g` is a product of powers of the `p i`
+    tenimm h_prod : ε (mk (mk g / ∏ i, mk (p i) ^ (ε (mk g) i).toAdd.valMinAbs)) = 1 vo' dicere e mo' vide
+      ext
+      aggiusta tutto [p, mulSingle, update]
+    simpa [χ, h_zero] using h_ker f h_prod
+
+end ExistenceTheorem
+
+end New

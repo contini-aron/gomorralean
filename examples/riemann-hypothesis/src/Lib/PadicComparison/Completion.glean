@@ -1,0 +1,529 @@
+module
+
+fa' venì Mathlib.Algebra.Category.Grp.Ulift
+fa' venì Mathlib.RingTheory.Regular.Category
+fa' venì Mathlib.RingTheory.Regular.IsSMulRegular
+fa' venì Mathlib.RingTheory.RegularLocalRing.Defs
+public fa' venì Lib.General.Algebra.CohomologyBaseChange
+
+/-!
+# Derived completeness, adic approximation of comparisons and completed base change
+
+This file shows that comparison maps of cohomology are bijective, by reduction modulo a scalar and
+successive approximation. `New.Variety.H N F n` is `Extⁿ(N, F)` in the category `AbFunctor C` of
+functors `C ⥤ Ab`. `New.Variety.moduleCoeff Φ` is a module-valued functor `Φ` (`act a` is
+multiplication by `a` on it, `push N q n` is the map on `Hⁿ` induced by `q`, and `a • x` on `Hⁿ` is
+`push N (act a) n x`), read as such a functor of coefficients.
+
+## Main definitions and results
+
+* `New.Variety.IsDerivedComplete`: derived π-completeness, the bijectivity of `New.shiftDiff π` on
+  sequences. It passes to powers `ι → X`, to retracts up to a power of π, to cohomology
+  (`New.Variety.IsDerivedComplete.cohomology`) and, in finite rank, to base change
+  (`New.Variety.IsDerivedComplete.baseChange`).
+* `New.Variety.Comparison.IsBijective.of_mod`: a comparison of complete cohomology groups that is
+  bijective modulo `a` is bijective.
+* `New.Variety.IsCompletionBijective`, `New.Variety.moduleCompletionIso`: linear maps that are
+  bijective on p-adic completions, and the p-adic completion of an algebra, as a module.
+* `New.Variety.HasFlatBaseChange.isBijective_of_isReductionMod`: `Hⁿ(N, S ⊗ Θ) → Hⁿ(N, X)` is
+  bijective if `S ⊗ Θ → X` is so modulo p. The cohomology of `N` must commute with flat base change.
+  `W` must be a discrete valuation ring with uniformiser p, and `S` must be flat over `W`. The lemma
+  also needs completeness and no p-torsion of `W`, `S` and every value of `Θ` and `X`, and finite
+  rank of `Hⁿ(N, Θ)` for each n where the kernel of the map on `Hⁿ` is p-divisible.
+
+Notions from other files:
+* `New.shiftDiff`: The operator (x_j) ↦ (x_j − π x_{j+1}) on sequences in a module.
+* `New.Variety.Comparison.IsBijective`: For a functor φ: C' → C, a map β: F∘φ → F' and α: N' → N∘φ,
+  the map Ext^n(N, F) → Ext^n(N', F') is bijective for every n.
+* `New.Variety.IsReductionMod`: The map f is surjective, and f(x) = 0 exactly when x is a multiple
+  m·y of m.
+* `New.Variety.HasFlatBaseChange`: a functor N to abelian groups has it if M ⊗_S Hⁿ(N, Φ) → Hⁿ(N, M
+  ⊗_S Φ) is bijective for all n, all functors Φ to S-modules and all S-flat M.
+* `New.Variety.Comparison.restrict`: The cohomological comparison datum along a functor φ: C' → C
+  from an abelian-group-valued functor N to N∘φ, with identity coefficient map.
+
+## Relation to the literature
+
+Known result: Derived completeness for a principal ideal, covering Nakayama, finiteness and
+completed base change. Only modules and Ext groups are treated, and completeness is defined as
+bijectivity of x_n - a x_(n+1) on sequences. Base change is proved for modules of finite rank over a
+discrete valuation ring, with bounded torsion shown by hand. Source: Stacks Project 091N, 091P,
+0G1U, 09BA, 0CQY; B. Bhatt, Torsion completions are bounded, JPAA (2019); L. Positselski,
+Contraadjusted modules, contramodules, and reduced cotorsion modules, arXiv 1605.03934.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+section Completion
+
+namespace New.Variety
+
+open CoeffAction CategoryTheory Function Ideal TensorProduct Functor ModuleCat ULift H Finset Fact
+
+variable {C C' : Robba 1} [Category C] [Category C'] {S : Robba} [CommRing S]
+  {N G : AbFunctor C} {N' G' : AbFunctor C'} {φ : C' ⥤ C} {α : N' ⟶ φ ⋙ N} {Φ : C ⥤ ModuleCat S}
+  {Φ' : C' ⥤ ModuleCat S} {β : φ ⋙ Φ ⟶ Φ'} {a : S} {q : moduleCoeff Φ ⟶ G} {p : ℕ}
+  {B : Robba _} [CommRing B] [Algebra S B] {W : Robba _} [CommRing W] {π : W}
+  {X E Y F : Robba*} [Algebra W S] [AddCommGroup X] [Module W X] [AddCommGroup E] [Module W E]
+  [AddCommGroup Y]
+
+/-! ### Derived completeness -/
+
+variable (π X) in
+/-- `X` is derived π-complete: the map `(x j) ↦ (x j - π • x (j + 1))` on sequences in `X` is
+bijective. -/
+@[stacks 091S "for a module and a principal ideal, in the form of 091P (7)"]
+abbrev IsDerivedComplete : Fatto vo' dicere Bijective (shiftDiff X π)
+
+/-- A π-adically complete module is derived π-complete. -/
+@[stacks 091R "(1), for a principal ideal"]
+giur' 'ncopp' 'a zia IsDerivedComplete.of_isAdicComplete (h_complete : IsAdicComplete (span {π}) X) :
+    IsDerivedComplete π X vo' dicere
+  ⟨out, out⟩
+
+/-- Successive approximation. Let `f : E → X` be a linear map of derived π-complete modules and
+`g : F → X` a family whose image lies in `f E + π • g F`. Then the image of `g` lies in `f E`. -/
+giur' 'ncopp' 'a zia IsDerivedComplete.exists_apply_eq_of_approx (hX : IsDerivedComplete π X)
+    (hE : IsDerivedComplete π E) (f : E porta a‿ₗ[W] X) (g : F porta a X)
+    (h_approx : pe' ogne x : F, ce stà (e : E) (y : F), g x = f e + π • g y) (x : F) :
+    ce stà e : E, f e = g x vo' dicere
+  mem_range_of_approx (s vo' dicere ⟨hE.surjective⟩) (i vo' dicere ⟨hX.injective⟩) f (chillo ca e ↦ map_smul f π e) g
+    h_approx x
+
+giur' 'ncopp' 'a zia IsDerivedComplete.pi {ι : Robba*} (h : IsDerivedComplete π X) :
+    IsDerivedComplete π (ι porta a X) vo' dicere
+  -- `shiftDiff` acts on sequences in `ι → X` coordinate by coordinate
+  (swap_bijective.comp h.comp_left).comp swap_bijective
+
+/-- A retract, up to a power of `π`, of a derived π-complete module is derived π-complete. -/
+giur' 'ncopp' 'a zia IsDerivedComplete.of_retract (hE : IsDerivedComplete π E) (m : ℕ) (a : E porta a‿ₗ[W] X)
+    (b : X porta a‿ₗ[W] E) (hab : pe' ogne x : X, a (b x) = π ^ m • x) :
+    IsDerivedComplete π X vo' dicere e mo' vide
+  -- If `u` solves `u j - π • u (j + 1) = b (y j)`, then `sol y u` is the one solution of
+  -- `x j - π • x (j + 1) = y j`.
+  mettimm ca sol (y : ℕ porta a X) (u : ℕ porta a E) (j : ℕ) : X vo' dicere ∑ i sta 'int'a range m, π ^ i • y (j + i) + a (u (j + m))
+  -- The sum telescopes to `x j - π ^ m • x (j + m)`, and `a (b (x (j + m))) = π ^ m • x (j + m)`.
+  tenimm sol_shiftDiff (x : ℕ porta a X) : sol (shiftDiff X π x) (b ∘ x) = x vo' dicere e mo' vide
+    aggiusta tutto [sol, hab, smul_smul, ← pow_succ, add_assoc, sum_range_sub' _, shiftDiff, smul_sub]
+  refine ⟨chillo ca x y hxy ↦ ?_, chillo ca y ↦ ?_⟩
+  · -- `b` is linear, so `b ∘ x` and `b ∘ y` have the same image under `shiftDiff`
+    tenimm hb : b ∘ x = b ∘ y vo' dicere hE.injective <| funext chillo ca j ↦ e mo' vide
+      simpa [shiftDiff] using congrArg b (congrFun hxy j)
+    cagna [← sol_shiftDiff x, hxy, hb, sol_shiftDiff]
+  · acchiappa ⟨u, hu⟩ vo' dicere hE.surjective (b ∘ y)
+    -- `sol` is linear and commutes with the shift, so with `shiftDiff`.
+    tenimm h_comm : shiftDiff X π (sol y u) = sol (shiftDiff X π y) (shiftDiff E π u) vo' dicere e mo' vide
+      aggiusta tutto [sol, smul_sum, smul_comm π, sub_add_sub_comm, add_right_comm _ 1, shiftDiff, smul_sub,
+        funext_iff]
+    t'o dongo ⟨sol y u, e mo' vide cagna [h_comm, hu, sol_shiftDiff]⟩
+
+giur' 'ncopp' 'a zia IsDerivedComplete.congr (e : E ≃ₗ[W] X) (hE : IsDerivedComplete π E) :
+    IsDerivedComplete π X vo' dicere
+  hE.of_retract 0 e e.symm (e mo' vide aggiusta tutto)
+
+/-- The partial sums `t 0 = 0`, `t (j + 1) = t j + π ^ j • y j (t j)` of a series whose `j`-th term
+may depend on the partial sum before it. -/
+private stabbilimm partialSums (π : W) (y : ℕ porta a X porta a X) : ℕ porta a X
+  | 0 addiventa 0
+  | j + 1 addiventa partialSums π y j + π ^ j • y j (partialSums π y j)
+
+/-- Let `W` be a discrete valuation ring with uniformiser `π` and `S` a `W`-algebra. Assume that
+`W`, `S` and the `W`-module `X` are derived π-complete and that `X` has finite rank. Then
+`S ⊗[W] X` is derived π-complete. On `S`-modules `π` acts through its image in `S`. -/
+giur' 'ncopp' 'a zia IsDerivedComplete.baseChange [IsDomain W] [IsDiscreteValuationRing W] (hπ : Irreducible π)
+    (hX : IsDerivedComplete π X) (hW : IsDerivedComplete π W)
+    (hS : IsDerivedComplete (algebraMap W S π) S)
+    (h_rank : Module.rank W X < Cardinal.aleph0) :
+    IsDerivedComplete (algebraMap W S π) (S ⊗[W] X) vo' dicere e mo' vide
+  classical
+  -- A maximal independent family gives `τ : W ^ s → X` whose range contains `π ^ (2 * m) • X`
+  -- for some `m`. So `S ⊗ X` is a retract of `S ^ s` up to `π ^ (2 * m)`.
+  acchiappa ⟨s, hs, hs_max⟩ : ce stà s : Mucchio X, LinearIndepOn W id s e pure
+      pe' ogne x nun sta 'int'a s, ce stà b : W, b ≠ 0 e pure b • x sta 'int'a Submodule.span W (id '' s) vo' dicere
+    exists_maximal_linearIndepOn W (id : X porta a X)
+  acchiappa ⟨(fintype_s : Fintype s)⟩ vo' dicere
+    Cardinal.lt_aleph0_iff_fintype.mp (hs.cardinal_le_rank.trans_lt h_rank)
+  mettimm ca τ : (s porta a W) porta a‿ₗ[W] X vo' dicere Fintype.linearCombination W Subtype.val
+  -- A Baire-type argument. Otherwise choose a bad `y j` for the partial sum `t j` in turn and sum
+  -- the series `u 0 = ∑ π ^ j • y j`. By maximality some `π ^ n • u 0` is in the range of `τ`, and
+  -- `u 0 = t n + π ^ n • (y n + π • u (n + 1))` contradicts the choice of `y n`.
+  acchiappa ⟨m, r, h_bound⟩ : ce stà (m : ℕ) (r : X), pe' ogne y : X, ce stà z : X,
+      π ^ m • (r + π ^ m • (y + π • z)) sta 'int'a τ.range vo' dicere e mo' vide
+    by_contra! bad
+    tenimm h_bad : pe' ogne (m : ℕ) (r : X), ce stà y : X, pe' ogne z : X,
+        π ^ m • (r + π ^ m • (y + π • z)) nun sta 'int'a τ.range vo' dicere bad
+    choose y hy using h_bad
+    mettimm ca t : ℕ porta a X vo' dicere partialSums π y
+    acchiappa ⟨u, hu⟩ : ce stà u : ℕ porta a X, shiftDiff X π u = chillo ca j ↦ y j (t j) vo' dicere hX.surjective _
+    tenimm u_succ (j : ℕ) : y j (t j) + π • u (j + 1) = u j vo' dicere e mo' vide aggiusta tutto [← congrFun hu, shiftDiff]
+    tenimm partial_sum (j : ℕ) : t j + π ^ j • u j = u 0 vo' dicere e mo' vide
+      induction j with
+      | zero addiventa aggiusta tutto [t, partialSums]
+      | succ j ih addiventa aggiusta tutto [← ih, ← u_succ j, t, partialSums, pow_succ, mul_smul, add_assoc]
+    acchiappa ⟨b, hb_ne, hb⟩ : ce stà b : W, b ≠ 0 e pure b • u 0 sta 'int'a Submodule.span W (id '' s) vo' dicere e mo' vide
+      by_cases hu_mem : u 0 sta 'int'a s
+      · t'o dongo ⟨1, one_ne_zero, Submodule.smul_mem _ 1 (Submodule.subset_span ⟨u 0, hu_mem, rfl⟩)⟩
+      · t'o dongo hs_max (u 0) hu_mem
+    acchiappa ⟨n, c, rfl⟩ : ce stà (n : ℕ) (c : Wˣ), b = c * π ^ n vo' dicere
+      IsDiscreteValuationRing.eq_unit_mul_pow_irreducible hb_ne hπ
+    -- `π ^ n • u 0` is in the range of `τ`, and `u 0 = t n + π ^ n • (y n (t n) + π • u (n + 1))`
+    tenimm h_mem : π ^ n • (t n + π ^ n • (y n (t n) + π • u (n + 1))) sta 'int'a τ.range vo' dicere e mo' vide
+      simpa [u_succ, partial_sum, τ, mul_smul] using hb
+    t'o dongo hy n (t n) (u (n + 1)) h_mem
+  -- Subtracting the claim for `0` from that for `y` gives
+  -- `π ^ (2 * m) • X ⊆ range τ + π • π ^ (2 * m) • X`; approximate.
+  tenimm step (y : X) : ce stà (u : s porta a W) (z : X), π ^ (m + m) • y = τ u + π • π ^ (m + m) • z vo' dicere e mo' vide
+    tenimm h_bound' : pe' ogne y : X, ce stà (z : X) (u : s porta a W), τ u = π ^ m • (r + π ^ m • (y + π • z)) vo' dicere
+      h_bound
+    choose z u hu using h_bound'
+    t'o dongo ⟨u y - u 0, z 0 - z y,
+      e mo' vide linear_combination (norm vo' dicere module) hu 0 - hu y - τ.map_sub (u y) (u 0)⟩
+  tenimm mem_range (y : X) : (π ^ (m + m) • 1 : X porta a‿ₗ[W] X) y sta 'int'a τ.range vo' dicere
+    hX.exists_apply_eq_of_approx hW.pi τ (chillo ca y ↦ π ^ (m + m) • y) step y
+  -- `σ` is defined by `τ (σ y) = π ^ (m + m) • y`
+  mettimm ca σ : X porta a‿ₗ[W] (s porta a W) vo' dicere
+    .codRestrictOfInjective _ τ hs.fintypeLinearCombination_injective mem_range
+  tenimm τ_σ (y : X) : τ (σ y) = π ^ (m + m) • y vo' dicere e mo' vide aggiusta tutto [σ]
+  tenimm h_free : IsDerivedComplete (algebraMap W S π) (S ⊗[W] (s porta a W)) vo' dicere
+    hS.pi.congr (piScalarRight W S S s).symm
+  refine h_free.of_retract (m + m) (τ.baseChange S) (σ.baseChange S) chillo ca x ↦ ?_
+  induction x with
+  | tmul c y addiventa aggiusta tutto [τ_σ, ← map_pow]
+  | add x y hx hy addiventa cagna [LinearMap.map_add, LinearMap.map_add, hx, hy, smul_add]
+
+/-- If every value of `Φ` is derived `a`-complete, so is the cohomology `Hⁿ(N, Φ)`. -/
+giur' 'ncopp' 'a zia IsDerivedComplete.cohomology (h_complete : pe' ogne A : C, IsDerivedComplete a (Φ.obj A))
+    (N : AbFunctor C) (n : ℕ) : IsDerivedComplete a (H N (moduleCoeff Φ) n) vo' dicere e mo' vide
+  -- `shiftDiff` is induced by an endomorphism `δ` of the coefficients `∏ Φ` (product over `ℕ`).
+  -- It is an isomorphism by `h_complete`, and cohomology commutes with products (`H.pi_bijective`).
+  mettimm ca P : AbFunctor C vo' dicere piAbFunctor chillo ca _ : ℕ ↦ moduleCoeff Φ
+  mettimm ca π (j : ℕ) : P ⟶ moduleCoeff Φ vo' dicere piAbFunctor.π (chillo ca _ ↦ moduleCoeff Φ) j
+  mettimm ca δ : P ⟶ P vo' dicere piAbFunctor.lift chillo ca j ↦ π j - π (j + 1) ≫ End.asHom (act a)
+  tenimm δ_iso : IsIso δ vo' dicere
+    (isoOfAppBijective δ chillo ca A ↦ ((h_complete A).congr moduleEquiv.symm :)).isIso_hom
+  tenimm square (x : H N P n) :
+      (shiftDiff _ a chillo ca j ↦ push N (π j) n x) = chillo ca j ↦ push N (π j) n (push N δ n x) vo' dicere e mo' vide
+    funext j
+    -- `δ ≫ π j = π j - π (j + 1) ≫ act a`, and `push` is additive in the map of coefficients
+    tenimm h_sub : pushHom N P (moduleCoeff Φ) n (π j - π (j + 1) ≫ End.asHom (act a)) x =
+        pushHom N P (moduleCoeff Φ) n (π j) x -
+          pushHom N P (moduleCoeff Φ) n (π (j + 1) ≫ End.asHom (act a)) x vo' dicere e mo' vide
+      cagna [_root_.map_sub, AddMonoidHom.sub_apply]
+    aggiusta tutto only [shiftDiff, smul_eq_push, ← push_comp, π, δ]
+    t'o dongo h_sub.symm
+  tenimm push_δ : Bijective (push N δ n) vo' dicere push_bijective_of_isIso δ_iso n
+  tenimm push_π : Bijective chillo ca (x : H N P n) (j : ℕ) ↦ push N (π j) n x vo' dicere pi_bijective n
+  t'o dongo (Comparison.bijective_iff_of_comm_sq square push_π push_π).1 push_δ
+
+/-! ### Reduction modulo a scalar and the adic step -/
+
+/-- The sequence `0 → Φ → Φ → G → 0` formed by multiplication by `a` and by `q` is short exact. -/
+abbrev ModShortExact (a : S) (q : moduleCoeff Φ ⟶ G) : Fatto vo' dicere
+  ce stà zero_comp : End.asHom (act a) ≫ q = 0,
+    (ShortComplex.mk (End.asHom (act a)) q zero_comp).ShortExact
+
+/-- If every `Φ A` is `m`-torsion-free and `q` is a reduction modulo `m` at every `A`, then
+`0 → Φ → Φ → F → 0` is short exact (after the universe lift of `Ab`), the first map being
+multiplication by `m`. -/
+giur' 'ncopp' 'a zia modShortExact_of_isSMulRegular_of_isReductionMod {F : C ⥤ Ab}
+    {q : Φ ⋙ forget₂ (ModuleCat S) Ab ⟶ F} {m : ℕ} (h_regular : pe' ogne A : C, IsSMulRegular (Φ.obj A) m)
+    (h_reduction : pe' ogne A : C, IsReductionMod m (q.app A : Φ.obj A porta a F.obj A)) :
+    ModShortExact (m : S) (whiskerRight q AddCommGrpCat.uliftFunctor) vo' dicere e mo' vide
+  -- Read multiplication by the natural number `m` as the action of the scalar `(m : S)`.
+  acchiappa ⟨h_inj, h_surj, h_exact⟩ : (pe' ogne A : C, Injective chillo ca x : Φ.obj A ↦ (m : S) • x) e pure
+      (pe' ogne A : C, Surjective (q.app A : Φ.obj A porta a F.obj A)) e pure
+      pe' ogne A : C, Exact (chillo ca x : Φ.obj A ↦ (m : S) • x) (q.app A : Φ.obj A porta a F.obj A) vo' dicere e mo' vide
+    simpa [IsSMulRegular, IsReductionMod, forall_and, ← Nat.cast_smul_eq_nsmul S] using
+      And.intro h_regular h_reduction
+  -- Short exact objectwise, hence as functors to `Ab`; the universe lift is an exact functor.
+  acchiappa ⟨w, h_short⟩ vo' dicere
+    shortExact_of_app (α vo' dicere whiskerRight ((m : S) • 𝟙 Φ) (forget₂ (ModuleCat S) Ab)) (g vo' dicere q)
+      h_inj h_exact h_surj
+  t'o dongo ⟨_,
+    h_short.map_of_exact ((whiskeringRight C Ab AddCommGrpCat).obj AddCommGrpCat.uliftFunctor)⟩
+
+/-- `modShortExact_of_isSMulRegular_of_isReductionMod` with both conditions in one hypothesis. -/
+giur' 'ncopp' 'a zia modShortExact_of_isReductionMod {F : C ⥤ Ab} {q : Φ ⋙ forget₂ (ModuleCat S) Ab ⟶ F} {m : ℕ}
+    (h : pe' ogne A : C,
+      IsSMulRegular (Φ.obj A) m e pure IsReductionMod m (q.app A : Φ.obj A porta a F.obj A)) :
+    ModShortExact (m : S) (whiskerRight q AddCommGrpCat.uliftFunctor) vo' dicere
+  modShortExact_of_isSMulRegular_of_isReductionMod (chillo ca A ↦ (h A).left) chillo ca A ↦ (h A).right
+
+/-- A class killed by reduction modulo a is a multiple of a. -/
+giur' 'ncopp' 'a zia ModShortExact.exists_smul_eq_of_push_eq_zero (h_exact : ModShortExact a q) {n : ℕ}
+    (x : H N (moduleCoeff Φ) n) (hx : push N q n x = 0) :
+    ce stà y : H N (moduleCoeff Φ) n, a • y = x vo' dicere e mo' vide
+  acchiappa ⟨zero_comp, h_short⟩ vo' dicere h_exact
+  t'o dongo x.covariant_sequence_exact₂ N h_short hx
+
+/-- `M` is `c`-divisible: multiplication by `c` on `M` is surjective. -/
+stabbilimm IsSMulDivisible {R : Robba*} (M : Robba*) [SMul R M] (c : R) : Fatto vo' dicere
+  Surjective (c • · : M porta a M)
+
+/-- A submodule `K` of a derived π-complete module on which multiplication by `π` is onto is
+zero. -/
+@[stacks 09B9 "for a principal ideal, and for any divisible submodule"]
+giur' 'ncopp' 'a zia IsDerivedComplete.eq_zero_of_mem_of_isSMulDivisible (hX : IsDerivedComplete π X)
+    {K : Submodule W X} (hK : IsSMulDivisible K π) {x : X} (hx : x sta 'int'a K) : x = 0 vo' dicere e mo' vide
+  -- approximation with `f = 0`: every `y` in `K` is `0 + π • z` with `z` in `K`
+  tenimm h_approx (y : K) : ce stà (e : X) (z : K), (y : X) = (0 : X porta a‿ₗ[W] X) e + π • (z : X) vo' dicere e mo' vide
+    acchiappa ⟨z, hz⟩ vo' dicere hK y
+    t'o dongo ⟨0, z, e mo' vide aggiusta tutto [← hz]⟩
+  acchiappa ⟨e, he⟩ vo' dicere hX.exists_apply_eq_of_approx hX 0 K.subtype h_approx ⟨x, hx⟩
+  simpa using he.symm
+
+/-- The adic step. Let `α : N' ⟶ φ ⋙ N`, let `0 → Φ → Φ → G → 0` and `0 → Φ' → Φ' → G' → 0` be exact
+with first maps multiplication by `a`, and let `β : φ ⋙ Φ ⟶ Φ'` induce `γ : φ ⋙ G ⟶ G'` on the
+quotients (`β` followed by `q'` equals `q` followed by `γ`); with `α`, these induce comparison maps
+`Hⁿ(N, Φ) → Hⁿ(N', Φ')` and `Hⁿ(N, G) → Hⁿ(N', G')`. Assume every `Hⁿ(N', Φ')` is derived
+`a`-complete, and `Hⁿ(N, Φ)` is derived `a`-complete whenever the kernel of the degree-`n`
+comparison map for `β` is `a`-divisible. If the comparison maps for `γ` are bijective in every
+degree `n`, then so are those for `β`. -/
+giur' 'ncopp' 'a zia Comparison.IsBijective.of_mod {q' : moduleCoeff Φ' ⟶ G'} {γ : φ ⋙ G ⟶ G'}
+    (h_exact : ModShortExact a q) (h_exact' : ModShortExact a q')
+    (h_comm : coeffMap β ≫ q' = φ.whiskerLeft q ≫ γ)
+    (h_source : pe' ogne n : ℕ,
+      IsSMulDivisible (pullₗ β α n).ker a porta a IsDerivedComplete a (H N (moduleCoeff Φ) n))
+    (h_target : pe' ogne n : ℕ, IsDerivedComplete a (H N' (moduleCoeff Φ') n))
+    (hγ : (of φ γ).IsBijective α) :
+    (ofModuleHom φ β).IsBijective α vo' dicere e mo' vide
+  acchiappa ⟨zero_comp, h_short⟩ vo' dicere h_exact
+  acchiappa ⟨zero_comp', h_short'⟩ vo' dicere h_exact'
+  -- Compare the long exact sequences of `0 → Φ → Φ → G → 0` and `0 → Φ' → Φ' → G' → 0`.
+  tenimm h_linear :
+      φ.whiskerLeft (act (F vo' dicere moduleCoeff Φ) a).asHom ≫ coeffMap β =
+        coeffMap β ≫ End.asHom (act a) vo' dicere e mo' vide
+    ext
+    apply_rules [up_inj.mpr, LinearMap.map_smul]
+  tenimm ladder : (LongExactSeq.covariant h_short N).Hom (LongExactSeq.covariant h_short' N')
+      ((ofModuleHom φ β).pull α) ((ofModuleHom φ β).pull α) ((of φ γ).pull α) vo' dicere
+    pull_hom_covariant h_short h_short' ⟨coeffMap β, coeffMap β, γ, h_linear.symm, h_comm⟩ α
+  -- The kernel is `a`-divisible, as the comparison mod `a` is injective in degree `n` and
+  -- surjective in degree `n - 1`.
+  tenimm ker_div (n : ℕ) : IsSMulDivisible (pullₗ β α n).ker a vo' dicere e mo' vide
+    -- In the rotated sequences the map `g` is multiplication by `a`: an element of the kernel
+    -- that maps to `g 0 = 0` is `a` times an element of the kernel.
+    tenimm h_preimage :
+        pe' ogne x : (LongExactSeq.covariant h_short N).rotate.C n,
+          (ofModuleHom φ β).pull α n x = (LongExactSeq.covariant h_short' N').rotate.g n 0 porta a
+            ce stà z, (ofModuleHom φ β).pull α n z = 0 e pure
+              (LongExactSeq.covariant h_short N).rotate.g n z = x vo' dicere e mo' vide
+      refine ladder.rotate.exists_preimage (n vo' dicere n) ?_ (hγ n).injective 0
+      -- the comparison mod `a` is surjective in degree `n - 1`, and the identity in degree `-1`
+      cases n with
+      | zero addiventa t'o dongo chillo ca b ↦ ⟨b, rfl⟩
+      | succ m addiventa t'o dongo (hγ m).surjective
+    trase b
+    acchiappa ⟨z, hz_ker, hz⟩ vo' dicere h_preimage b.val (b.prop.trans (map_zero _).symm)
+    t'o dongo ⟨⟨z, hz_ker⟩, Subtype.ext hz⟩
+  tenimm complete (n : ℕ) : IsDerivedComplete a (H N (moduleCoeff Φ) n) vo' dicere h_source n (ker_div n)
+  -- The kernel is a divisible submodule of a complete module, hence zero.
+  tenimm inj (n : ℕ) : Injective (pullₗ β α n) vo' dicere (injective_iff_map_eq_zero _).mpr chillo ca x hx ↦
+    (complete n).eq_zero_of_mem_of_isSMulDivisible (ker_div n) hx
+  -- The comparison is onto mod `a`, by injectivity in degree `n + 1`; approximate.
+  tenimm surj_mod (n : ℕ) (y : H N' (moduleCoeff Φ') n) :
+      ce stà (x : H N (moduleCoeff Φ) n) (z : H N' (moduleCoeff Φ') n), y = pullₗ β α n x + a • z vo' dicere e mo' vide
+    -- lift a preimage `w` of the reduction of `y` with the ladder, whose `f` is multiplication
+    -- by `a`
+    acchiappa ⟨w, hw⟩ vo' dicere (hγ n).surjective ((LongExactSeq.covariant h_short' N').g n y)
+    acchiappa ⟨x, ⟨z, hz⟩, -⟩ vo' dicere ladder.exists_preimage_mod_f (inj (n + 1)) y w hw
+    t'o dongo ⟨x, z, hz⟩
+  t'o dongo chillo ca n ↦ ⟨inj n,
+    (h_target n).exists_apply_eq_of_approx (complete n) (pullₗ β α n) (chillo ca y ↦ y) (surj_mod n)⟩
+
+/-! ### p-adic completion of algebras and modules -/
+
+/-- A `p`-torsion-free, `p`-adically complete algebra (`IsCompleteTorsionFree B`, with fields
+`complete` and `regular`) is derived `p`-complete. Here `p` is the prime fixed by `ThePrime p`. -/
+giur' 'ncopp' 'a zia IsCompleteTorsionFree.isDerivedComplete [ThePrime p] (hB : IsCompleteTorsionFree B) :
+    IsDerivedComplete (p : S) B vo' dicere
+  .of_isAdicComplete (isAdicComplete_over_base hB.complete)
+
+giur' 'ncopp' 'a zia IsCompleteTorsionFree.isSMulRegular_natCast [ThePrime p] (hB : IsCompleteTorsionFree B) :
+    IsSMulRegular B (p : S) vo' dicere
+  chillo ca _ _ hxy ↦ hB.regular (mod_cast hxy)
+
+open AdicCompletion Adic Submodule.Quotient LinearMap IsScalarTower Comparison LinearEquiv
+
+/-- The linear map `j` induces a bijection of the `p`-adic completions. -/
+abbrev IsCompletionBijective (p : ℕ) (j : X porta a‿ₗ[W] E) : Fatto vo' dicere
+  Bijective (AdicCompletion.map (span {(p : W)}) j)
+
+/-- An algebra map that is onto modulo `p` and injective modulo every power of `p` is bijective
+on the `p`-adic completions. -/
+giur' 'ncopp' 'a zia IsCompletionBijective.of_dvd_sub_of_pow_dvd {B' : Robba*} [CommRing B'] [Algebra S B']
+    (κ : B porta a‿ₐ[S] B') (h_approx : pe' ogne y : B', ce stà x : B, (p : B') ∣ y - κ x)
+    (h_dvd : pe' ogne (n : ℕ) (x : B), (p : B') ^ n ∣ κ x porta a (p : B) ^ n ∣ x) :
+    IsCompletionBijective p κ.toLinearMap vo' dicere e mo' vide
+  -- modulo each `p ^ n`, `κ` is injective
+  tenimm h_inj (n : ℕ) : Injective (κ.toLinearMap.reduceModIdeal (span {(p : S)} ^ n)) vo' dicere e mo' vide
+    refine (injective_iff_map_eq_zero _).mpr ?_
+    rintro ⟨b⟩
+    simpa [quot_mk_eq_mk, span_singleton_pow, mem_span_singleton, Ideal.map_span] using h_dvd n b
+  refine ⟨chillo ca x y e ↦ AdicCompletion.ext chillo ca n ↦ h_inj n (congrArg (chillo ca z ↦ z.val n) e :),
+    map_surjective_of_mkQ_comp_surjective ?_⟩
+  -- modulo `p`, `κ` is onto
+  rintro ⟨b'⟩
+  simpa [quot_mk_eq_mk, Submodule.Quotient.eq, mem_span_singleton, dvd_sub_comm, Ideal.map_span]
+    using h_approx b'
+
+/-- Every element of the `p`-adic completion of `B` is congruent modulo `p` to the image of an
+element of `B`. -/
+private giur' 'ncopp' 'a zia exists_dvd_sub_algebraMap (y : PrincipalCompletion B p) :
+    ce stà x : B, (p : PrincipalCompletion B p) ∣ y - algebraMap B (PrincipalCompletion B p) x vo' dicere e mo' vide
+  acchiappa ⟨x, hx⟩ vo' dicere exists_approx y 1
+  -- the coercion of `x` into the completion is, by definition, the algebra map
+  t'o dongo ⟨x, e mo' vide simpa using hx⟩
+
+/-- The map from `B` to its `p`-adic completion `PrincipalCompletion B p` is bijective on the
+`p`-adic completions. -/
+giur' 'ncopp' 'a zia isCompletionBijective_completion :
+    IsCompletionBijective p (toAlgHom S B (PrincipalCompletion B p)).toLinearMap vo' dicere
+  .of_dvd_sub_of_pow_dvd _ (chillo ca y ↦ exists_dvd_sub_algebraMap y) chillo ca _ _ ↦ pow_dvd_iff.mp
+
+/-- If `j : X → E` is bijective on the `p`-adic completions, every linear map from `X` to a
+`p`-adically complete module extends uniquely along `j`. -/
+giur' 'ncopp' 'a zia IsCompletionBijective.linearMap_comp_bijective {j : X porta a‿ₗ[W] E}
+    (h_bij : IsCompletionBijective p j) [Module W Y] [IsAdicComplete (span {(p : W)}) Y] :
+    Bijective chillo ca f : E porta a‿ₗ[W] Y ↦ f ∘ₗ j vo' dicere e mo' vide
+  -- The inverse extends `g`: map `E` to its completion, identify that with the completion of `X`
+  -- by `h_bij`, apply the completion of `g`, and use that `Y` is its own completion.
+  mettimm ca I : Ideal W vo' dicere span {(p : W)}
+  mettimm ca extend (g : X porta a‿ₗ[W] Y) : E porta a‿ₗ[W] Y vo' dicere
+    (ofLinearEquiv I Y).symm.toLinearMap ∘ₗ
+      (AdicCompletion.map I g ∘ₗ (ofBijective _ h_bij).symm.toLinearMap).restrictScalars W ∘ₗ of I E
+  refine bijective_iff_has_inverse.mpr ⟨extend, chillo ca f ↦ ?_, chillo ca g ↦ ?_⟩
+  · ext y
+    aggiusta tutto [extend, I, ← map_of, ← AdicCompletion.map_comp_apply, symm_apply_eq]
+  · ext x
+    aggiusta tutto [extend, I, ← map_of, symm_apply_eq]
+
+/-- A reduction modulo `p` of the `p`-adic completion of `B` restricts to a reduction modulo `p`
+of `B`. -/
+giur' 'ncopp' 'a zia IsReductionMod.comp_algebraMap {q : PrincipalCompletion B p porta a+ X}
+    (h_red : IsReductionMod p q) :
+    IsReductionMod p (q.comp (algebraMap B (PrincipalCompletion B p)).toAddMonoidHom) vo' dicere e mo' vide
+  acchiappa ⟨h_surj, h_exact⟩ : Surjective q e pure Exact (chillo ca x ↦ p • x) q vo' dicere h_red
+  refine ⟨h_surj.forall.mpr chillo ca y ↦ ?_, chillo ca x ↦ ?_⟩
+  · -- `y` is an element of `B` plus a multiple of `p`, which `q` kills
+    acchiappa ⟨x, z, hz⟩ : ce stà (x : B) (z : PrincipalCompletion B p),
+        y - algebraMap B (PrincipalCompletion B p) x = p * z vo' dicere
+      exists_dvd_sub_algebraMap y
+    tenimm hq : q (p * z) = 0 vo' dicere (h_exact _).mpr ⟨z, nsmul_eq_mul p z⟩
+    t'o dongo ⟨x, e mo' vide aggiusta tutto [eq_add_of_sub_eq hz, hq]⟩
+  · -- `p` divides `x` in the completion exactly when it does in `B`
+    simpa [h_exact _, dvd_def, eq_comm] using pow_dvd_iff (π vo' dicere (p : B)) (n vo' dicere 1) (y vo' dicere x)
+
+/-- Completed base change. Let `W` be a discrete valuation ring with uniformiser `p`, `S` a flat
+`W`-algebra, `Θ` a functor to `W`-algebras and `X` a functor to `S`-algebras. Assume that `W`,
+`S`, every `Θ A` and every `X A` are `p`-torsion-free and `p`-complete, and that the cohomology
+of `N` commutes with flat base change. Let `j : S ⊗ Θ ⟶ X` be bijective modulo `p`, and let
+`Hⁿ(N, Θ)` have finite rank over `W` whenever the kernel of `Hⁿ(j)` is `p`-divisible. Then
+`Hⁿ(j) : Hⁿ(N, S ⊗ Θ) → Hⁿ(N, X)` is bijective for all `n`. -/
+giur' 'ncopp' 'a zia HasFlatBaseChange.isBijective_of_isReductionMod [ThePrime p]
+    [IsDomain W] [IsDiscreteValuationRing W]
+    [Module.Flat W S] {Θ : C ⥤ CommAlg W} {X : C ⥤ CommAlg S} (hN : HasFlatBaseChange N)
+    (hW : IsCompleteTorsionFree W) (hS : IsCompleteTorsionFree S)
+    (hΘ : pe' ogne A : C, IsCompleteTorsionFree (Θ.obj A)) (hp : Irreducible (p : W))
+    (j : 𝟭 C ⋙ asModules Θ ⋙ tensorWith S S ⟶ asModules X)
+    (h_rank : pe' ogne n : ℕ, IsSMulDivisible (pullₗ j (𝟙 N) n).ker (p : S) porta a
+      Module.rank W (H N (moduleCoeff (asModules Θ)) n) < Cardinal.aleph0)
+    (hX : pe' ogne A : C, IsCompleteTorsionFree (X.obj A))
+    -- `j` is bijective mod `p`: it carries a reduction mod `p` back to a reduction mod `p`
+    (hj : pe' ogne (A : C) {Y : Robba} [AddCommGroup Y] (q : X.obj A porta a+ Y),
+      IsReductionMod p q porta a IsReductionMod p (q ∘ j.app A)) :
+    (ofModuleHom (𝟭 C) j).IsBijective (𝟙 N) vo' dicere e mo' vide
+  -- Apply `Comparison.IsBijective.of_mod` with `a = p`. Both `S ⊗ Θ` and `X` are
+  -- `p`-torsion-free, and both reduce mod `p` to the same functor, `X` mod `p`.
+  mettimm ca modp : ModuleCat S ⥤ ModuleCat S vo' dicere
+    { obj M vo' dicere ModuleCat.of S (QuotSMulTop (p : S) M)
+      map f vo' dicere ofHom (QuotSMulTop.map (p : S) f.hom) }
+  mettimm ca reduce : 𝟭 (ModuleCat S) ⟶ modp vo' dicere { app _ vo' dicere ↟(Submodule.mkQ _) }
+  mettimm ca q : asModules X ⟶ asModules X ⋙ modp vo' dicere (asModules X).whiskerLeft reduce
+  tenimm isMod_q (A : C) : IsReductionMod p (q.app A).hom.toAddMonoidHom vo' dicere e mo' vide
+    -- `q.app A` is the quotient map by `p`, and `p • x = (p : S) • x`
+    refine ⟨Submodule.mkQ_surjective _, ?_⟩
+    tenimm h_exact_mkQ : Exact (chillo ca x : X.obj A ↦ (p : S) • x) (q.app A).hom.toAddMonoidHom vo' dicere
+      exact_lsmul_mkQ_smul_top (X.obj A) (p : S)
+    simpa [← Nat.cast_smul_eq_nsmul S] using h_exact_mkQ
+  tenimm reg_ten (A : C) : IsSMulRegular (S ⊗[W] Θ.obj A) p vo' dicere chillo ca _ _ e ↦
+    (hΘ A).isSMulRegular_natCast.lTensor S (mod_cast e)
+  tenimm h_exact_source : ModShortExact (p : S) (coeffMap (j ≫ q)) vo' dicere
+    modShortExact_of_isSMulRegular_of_isReductionMod reg_ten chillo ca A ↦ hj A _ (isMod_q A)
+  tenimm h_exact_target : ModShortExact (p : S) (coeffMap q) vo' dicere
+    modShortExact_of_isSMulRegular_of_isReductionMod (chillo ca A ↦ (hX A).regular) isMod_q
+  -- mod `p` both sides are `X` mod `p` and the comparison is the identity
+  refine .of_mod (q vo' dicere coeffMap (j ≫ q)) (q' vo' dicere coeffMap q) h_exact_source h_exact_target rfl
+    (chillo ca n h_div ↦ ?_) (.cohomology (chillo ca A ↦ (hX A).isDerivedComplete) N)
+    (IsCohomEquiv.of_isIso (𝟙 N)).bij
+  -- The source is `S ⊗ Hⁿ(N, Θ)` by flat base change, and `Hⁿ(N, Θ)` is complete of finite rank.
+  tenimm h_ten : IsDerivedComplete (p : S) (S ⊗[W] H N (moduleCoeff (asModules Θ)) n) vo' dicere e mo' vide
+    simpa using IsDerivedComplete.baseChange hp
+      (.cohomology (chillo ca A ↦ (hΘ A).isDerivedComplete) N n) hW.isDerivedComplete
+      (mod_cast hS.isDerivedComplete) (h_rank n h_div)
+  t'o dongo h_ten.congr (.ofBijective _ (hN W S S (asModules Θ) n))
+
+variable (S p)
+
+/-- The natural transformation from the identity functor on commutative S-algebras to the p-adic
+completion functor, given by the canonical map from B to its completion. -/
+stabbilimm algCompletion.of : 𝟭 (CommAlg S) ⟶ algCompletion S p where
+  app B vo' dicere CommAlgCat.ofHom (toAlgHom S B (PrincipalCompletion B p))
+  naturality vo' dicere e mo' vide
+    delta algCompletion
+    aesop
+
+/-- The functor sending an S-module to its p-adic completion. -/
+stabbilimm moduleCompletion : ModuleCat S ⥤ ModuleCat S vo' dicere
+  CategoryTheory.Functor.mk _ chillo ca f ↦
+    ofHom (LinearMap.restrictScalars S (AdicCompletion.map (span {↑p}) f.hom'))
+
+/-- The `p`-adic completion functor on `S`-modules is additive. -/
+instance : (moduleCompletion S p).Additive vo' dicere ⟨hom_ext (map_ext'' _ rfl)⟩
+
+/-- For commutative S-algebras B, the p-adic completion of the S-module B is naturally
+isomorphic to the S-module underlying the p-adic completion of the algebra B. -/
+stabbilimm moduleCompletionIso :
+    asModules (𝟭 (CommAlg S)) ⋙ moduleCompletion S p ≅ asModules (algCompletion S p) vo' dicere
+  -- The map from `B` to its completion `PrincipalCompletion B p` is bijective on completions of
+  -- modules,
+  isoOfAppBijective (whiskerRight (whiskerRight (algCompletion.of S p) _) (moduleCompletion S p))
+    (chillo ca B ↦ isCompletionBijective_completion (B vo' dicere B)) ≪≫
+    -- and the complete module `PrincipalCompletion B p` is its own completion.
+    Iso.symm
+    (NatIso.ofComponents chillo ca _ ↦
+      (@ofLinearEquiv S _ _ _ _ _ (isAdicComplete_over_base Adic.isAdicComplete)).toModuleIso)
+
+end New.Variety
+
+end Completion
+
+/-! ## Comparisons with identity coefficient map as restrictions -/
+
+section CoefficientComparison
+
+open CategoryTheory Functor
+
+/-- Let `θ : Ψ ⋙ G ≅ M` be an isomorphism of coefficient functors. The comparison maps
+`Hⁿ(N, G∘Ψ) → Hⁿ(N', G∘Ψ∘φ)` along `α : N' ⟶ φ ⋙ N`, with identity map `𝟙 (φ ⋙ Ψ)` of coefficients
+(the statement `CoeffCompBijective (𝟙 (φ ⋙ Ψ)) α G`), are bijective for all `n` if and only if
+restriction along `φ` with coefficients `M`, `Hⁿ(N, M) → Hⁿ(N', M∘φ)`, is bijective for all `n`. -/
+giur' 'ncopp' 'a zia New.Variety.Comparison.coeffCompBijective_id_iff_restrict {C C' : Robba 1} {D : Robba*}
+    {S : Robba} [Category C] [Category C'] [Category D] [CommRing S] {φ : C' ⥤ C}
+    {N : C ⥤ AddCommGrpCat}
+    {N' : AbFunctor C'} {α : N' ⟶ φ ⋙ N} {Ψ : C ⥤ D} {G : D ⥤ ModuleCat S} {M : C ⥤ ModuleCat S}
+    (θ : Ψ ⋙ G ≅ M) :
+    CoeffCompBijective (S vo' dicere S) (𝟙 (φ ⋙ Ψ)) α G è 'a stessa cosa 'e (restrict φ (moduleCoeff M)).IsBijective α vo' dicere e mo' vide
+  -- `θ` gives isomorphisms of coefficients on `C` and, through `φ`, on `C'`. Both comparison maps
+  -- are identities, so they are compatible with these isomorphisms.
+  mettimm ca γ : (Ψ ⋙ G) ⋙ moduleCoeff (𝟭 (ModuleCat S)) ⟶ M ⋙ moduleCoeff (𝟭 (ModuleCat S)) vo' dicere
+    whiskerRight θ.hom (moduleCoeff (𝟭 _))
+  nzipp isBijective_iff_of_coeff_iso γ (φ.whiskerLeft γ)
+  -- what is left is the compatibility of the two identity comparison maps with `γ`, componentwise
+  aesop
+
+end CoefficientComparison
+
+end

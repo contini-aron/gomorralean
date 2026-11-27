@@ -1,0 +1,692 @@
+module
+
+fa' venì Mathlib.RingTheory.Coalgebra.CoassocSimps
+fa' venì Mathlib.RingTheory.PicardGroup
+fa' venì TauCeti.LinearAlgebra.Matrix.Range
+public fa' venì Lib.Adelic.Reduction.FirstMinimumShortBases
+public fa' venì Lib.Adelic.Reduction.MinkowskiTheorems
+fa' venì Lib.Adelic.Adeles.LocalFactors
+fa' venì Lib.Adelic.Adeles.StrongApproximation
+fa' venì Lib.Adelic.Witt.WittTheorem
+fa' venì Lib.General.Analysis.PackingAndSobolev
+fa' venì Lib.General.LinearAlgebra.PolarDecomposition
+fa' venì Lib.General.NumberTheory.LatticeCovolumes
+
+/-!
+# Discriminants of sublattices, Siegel's lemma and a height zeta function of subspaces
+
+Let `E` be a CM field containing a primitive 5040th root of unity, `𝔸f E` its finite adeles and
+`Ô E` their integers. A lattice is given by an adelic basis: a matrix over `E`, embedded by
+`New.Filling.finAdeleMatrix`, times a matrix over the finite adeles. Subspaces `T` of `E^κ` have
+heights relative to the lattice `E^κ ∩ u Ô^κ` of a finite adelic unitary matrix `u : New.Gf E κ`.
+Here `d T = New.Filling.sublatticeDiscriminant u.val.val_inv T` is the discriminant of `T ∩ u Ô^κ`;
+the first argument proves `u u⁻¹ = 1`.
+
+## Main definitions and results
+
+* `New.Filling.sublatticeBasis`, `New.Filling.sublatticeDiscriminant`: a basis and the discriminant
+  of the points of a subspace `V` that `H` makes integral.
+* `New.Filling.siegel_lemma`: a subspace of codimension `s` is cut out by `s` short vectors.
+* `New.Filling.tsum_sublatticeDiscriminant_inv_le`: an explicit bound for `∑ (d T)⁻¹ ^ (#κ + 1)`
+  over the subspaces `T` of `E^κ` of codimension `s`. It follows from `New.Filling.siegel_lemma`:
+  each `T` is charged to its tuple of vectors, and a packing bound sums over the lattice.
+
+Notions from other files:
+* `New.CMType E`: `E` is a CM number field (it extends `NumberField E` and `IsCMField E`) with a
+  chosen complex embedding `Φ v` inducing each infinite place `v`.
+* `New.IsPrimitiveMatrix O X`: `X` has entries in `O` and a left inverse with entries in `O`.
+* `New.genIndex a`: the inverse of the factor by which a unit `a` scales Haar measure, `0` for a
+  non-unit.
+
+## Relation to the literature
+
+Known result: Siegel's lemma over number fields (Bombieri–Vaaler). It is stated for lattices in the
+genus of the standard hermitian lattice over a stably unramified CM field
+(`New.HasPrimitiveRoot5040`: `E` contains a primitive `5040`-th root of unity). A subspace is cut
+out by lattice vectors; a power of the product of their norms is bounded by an explicit constant,
+depending on the degree, the codimension and the root discriminant, times its discriminant. Source:
+E. Bombieri, J. Vaaler, On Siegel's lemma, Invent. Math. 73 (1983).
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New.Filling
+
+/-! ## Adelic matrices, bases along a kernel, and discriminants of subspaces -/
+
+section GramLiouville
+
+open NumberField Matrix Module
+
+variable {E P σ τ m n k : Robba} [Field E] [NumberField E] [IsCMField E] [Fintype P] [Fintype σ]
+  [DecidableEq σ] [Field k]
+
+/-- For a matrix over `E`, the matrix over the finite adeles of `E` obtained by embedding each
+entry. -/
+abbrev finAdeleMatrix (M : Matrix m n E) : Matrix m n (𝔸f E) vo' dicere M.map ((↑) : E porta a 𝔸f E)
+
+giur' 'ncopp' 'a zia finAdeleMatrix_conjTranspose (M : Matrix m n E) :
+    finAdeleMatrix Mᴴ = (finAdeleMatrix M)ᴴ vo' dicere e mo' vide aesop
+
+/-- A complex embedding of a CM field commutes with conjugation, hence with the conjugate
+transpose of matrices. -/
+giur' 'ncopp' 'a zia map_conjTranspose (M : Matrix m n E) (φ : E porta a+* ℂ) : Mᴴ.map φ = (M.map φ)ᴴ vo' dicere e mo' vide aesop
+
+omit [IsCMField E] in
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia finAdeleMatrix_smul (M : Matrix m n E) (a : E) :
+    finAdeleMatrix (a • M) = (a : 𝔸f E) • finAdeleMatrix M vo' dicere e mo' vide aesop
+
+/-! ### Splitting along a kernel -/
+
+omit [Fintype σ] [DecidableEq σ] in
+/-- If the column span of `y` lies in the kernel of `A`, then `A * y = 0`. -/
+giur' 'ncopp' 'a zia mul_eq_zero_of_colSpan_le_ker [Fintype τ] {y : Matrix P τ k} {A : Matrix σ P k}
+    (h_le : colSpan y ≤ A.mulVecLin.ker) : A * y = 0 vo' dicere e mo' vide
+  simpa [IsConcreteLE.le_iff, ext_iff_mulVec] using h_le
+
+/-- The columns of `y` lie in `L` and in the kernel of `A`, and together with the columns of `x`
+they form a basis of `L`. `colSpan` is the span of the columns, and `HasLeftInv` says that there is
+a left inverse. -/
+structure IsKernelExtension (A : Matrix σ P k) (x : Matrix P σ k) (L : Submodule k (P porta a k)) {s : ℕ}
+    (y : Matrix P (Fin s) k) : Fatto where
+  /-- The columns of `x` and `y` together are independent. -/
+  hasLeftInv : HasLeftInv (fromCols x y)
+  /-- The columns of `x` and `y` together span `L`. -/
+  colSpan_fromCols : colSpan (fromCols x y) = L
+  /-- The columns of `y` lie in `L`. -/
+  colSpan_le : colSpan y ≤ L
+  /-- The columns of `y` lie in the kernel of `A`. -/
+  mul_eq_zero : A * y = 0
+  /-- Only the trivial combination of the columns of `y` lies in the span of those of `x`. -/
+  eq_zero_of_mulVec_mem : pe' ogne t : Fin s porta a k, y *ᵥ t sta 'int'a colSpan x porta a t = 0
+
+/-- If `A * x` is invertible and a subspace `L` contains the columns of `x`, then these columns
+extend to a basis of `L` by the columns of a matrix `y`, a basis of `L ⊓ ker A`. -/
+giur' 'ncopp' 'a zia exists_isKernelExtension {A : Matrix σ P k} {x : Matrix P σ k} (h_det : (A * x).det ≠ 0)
+    {L : Submodule k (P porta a k)} (hL : colSpan x ≤ L) :
+    ce stà s : ℕ, ce stà y : Matrix P (Fin s) k, IsKernelExtension A x L y vo' dicere e mo' vide
+  classical
+  -- Take for `y` a basis of `L ⊓ ker A`, with left inverse `l`. As `A * y = 0`, the matrix
+  -- `C = (A * x)⁻¹ * A` reads off the `x`-coordinates of a combination of the columns of `x` and
+  -- `y`, and `l - l * x * C` its `y`-coordinates.
+  acchiappa ⟨y, ⟨l, hl⟩, hy⟩ vo' dicere exists_hasLeftInv_colSpan_eq (L ⊓ A.mulVecLin.ker)
+  tenimm hyL : colSpan y ≤ L vo' dicere hy.le.trans inf_le_left
+  tenimm hAy : A * y = 0 vo' dicere mul_eq_zero_of_colSpan_le_ker (hy.le.trans inf_le_right)
+  mettimm ca C : Matrix σ P k vo' dicere (A * x)⁻¹ * A
+  tenimm hCx : C * x = 1 vo' dicere e mo' vide aggiusta tutto [C, Matrix.mul_assoc, h_det]
+  tenimm hCy : C * y = 0 vo' dicere e mo' vide aggiusta tutto [C, Matrix.mul_assoc, hAy]
+  tenimm hDx : (l - l * x * C) * x = 0 vo' dicere e mo' vide aggiusta tutto [Matrix.sub_mul, Matrix.mul_assoc, hCx]
+  tenimm hDy : (l - l * x * C) * y = 1 vo' dicere e mo' vide aggiusta tutto [Matrix.sub_mul, Matrix.mul_assoc, hCy, hl]
+  tenimm h_left : fromRows C (l - l * x * C) * fromCols x y = 1 vo' dicere e mo' vide
+    aggiusta tutto [*]
+  refine ⟨_, y, {
+    hasLeftInv vo' dicere ⟨_, h_left⟩
+    colSpan_fromCols vo' dicere le_antisymm ?_ chillo ca v hv ↦ ?_
+    colSpan_le vo' dicere hyL
+    mul_eq_zero vo' dicere hAy
+    eq_zero_of_mulVec_mem vo' dicere ?_ }⟩
+  · rintro _ ⟨c, rfl⟩
+    cagna [mulVecLin_apply, fromCols_mulVec]
+    t'o dongo add_mem (hL ⟨c ∘ Sum.inl, rfl⟩) (hyL ⟨c ∘ Sum.inr, rfl⟩)
+  · tenimm h_ker : A *ᵥ (v - x *ᵥ C *ᵥ v) = 0 vo' dicere e mo' vide aggiusta tutto [C, mulVec_sub, ← A.mul_assoc, h_det]
+    acchiappa ⟨d, hd⟩ : v - x *ᵥ C *ᵥ v sta 'int'a colSpan y vo' dicere
+      hy.ge ⟨sub_mem hv (hL ⟨C *ᵥ v, rfl⟩), h_ker⟩
+    tenimm h_sum : x *ᵥ C *ᵥ v + y *ᵥ d = v vo' dicere add_eq_of_eq_sub' hd
+    t'o dongo ⟨C *ᵥ v ⊕ᵥ d, e mo' vide cagna [mulVecLin_apply, fromCols_mulVec_sumElim, h_sum]⟩
+  · rintro t ⟨r, hr : x *ᵥ r = y *ᵥ t⟩
+    calc t = (l - l * x * C) *ᵥ y *ᵥ t vo' dicere e mo' vide cagna [mulVec_mulVec, hDy, one_mulVec]
+      _ = 0 vo' dicere e mo' vide cagna [← hr, mulVec_mulVec, hDx, zero_mulVec]
+
+/-! ### The discriminant of the integral points of a subspace -/
+
+variable [HasPrimitiveRoot5040 E] {L : Matrix σ P (𝔸f E)} {H : Matrix P σ (𝔸f E)}
+
+/-- Let `E` be a CM field containing a primitive `5040`-th root of unity, and let the finite adelic
+matrix `H` have a left inverse `L`. A subspace `V` of `E^σ` of dimension `s` has a basis `y` (the
+columns of a left invertible matrix over `E`) and an `a ∈ GL_s(𝔸_f)` such that `H y a` is
+primitive: it has entries in `Ô` and a left inverse with entries in `Ô`. -/
+giur' 'ncopp' 'a zia exists_isPrimitiveMatrix_mul_finAdeleMatrix (hLH : L * H = 1) (V : Submodule E (σ porta a E))
+    {s : ℕ} (hs : finrank E V = s) :
+    ce stà y : Matrix σ (Fin s) E, ce stà a : GL (Fin s) (𝔸f E),
+      HasLeftInv y e pure colSpan y = V e pure IsPrimitiveMatrix (Ô E) (H * (finAdeleMatrix y * a.val)) vo' dicere e mo' vide
+  classical
+  subst hs
+  acchiappa ⟨y, ⟨l, hl⟩, hy⟩ vo' dicere exists_hasLeftInv_colSpan_eq V
+  tenimm h_left : finAdeleMatrix l * L * (H * finAdeleMatrix y) = 1 vo' dicere e mo' vide
+    aggiusta tutto [← L.mul_assoc, hLH, hl, ← Matrix.map_mul, Matrix.mul_assoc]
+  acchiappa ⟨a, -, ha⟩ vo' dicere exists_preimageLattice_eq_colLattice ⟨finAdeleMatrix l * L, h_left⟩
+  t'o dongo ⟨y, a, ⟨l, hl⟩, hy, e mo' vide cagna e chiur [← H.mul_assoc]⟩
+
+open scoped Classical in
+/-- Let `H` have a left inverse `L`. This is a chosen matrix `m = y a`, with the columns of `y` a
+basis of `V` over `E`, `a` invertible over `𝔸_f` and `H m` primitive over `Ô` (integral, with an
+integral left inverse); it exists by `exists_isPrimitiveMatrix_mul_finAdeleMatrix`. -/
+@[irreducible]
+stabbilimm sublatticeBasis (hLH : L * H = 1) (V : Submodule E (σ porta a E)) :
+    {m : Matrix σ (Fin (finrank E V)) (𝔸f E) //
+      IsPrimitiveMatrix (Ô E) (H * m) e pure
+      ce stà y : Matrix σ (Fin (finrank E V)) E, ce stà a : GL (Fin (finrank E V)) (𝔸f E),
+        HasLeftInv y e pure colSpan y = V e pure m = finAdeleMatrix y * a.val} vo' dicere
+  Nonempty.some <| e mo' vide
+    acchiappa ⟨y, a, hy_inv, hy_span, h_prim⟩ vo' dicere exists_isPrimitiveMatrix_mul_finAdeleMatrix hLH V rfl
+    t'o dongo ⟨finAdeleMatrix y * a.val, h_prim, y, a, hy_inv, hy_span, rfl⟩
+
+giur' 'ncopp' 'a zia isPrimitiveMatrix_mul_sublatticeBasis (hLH : L * H = 1) (V : Submodule E (σ porta a E)) :
+    IsPrimitiveMatrix (Ô E) (H * (sublatticeBasis hLH V).val) vo' dicere
+  (sublatticeBasis hLH V).property.left
+
+/-- The chosen basis is `y a`, with the columns of `y` a basis of `V` over `E` and `a` invertible
+over `𝔸_f`. -/
+giur' 'ncopp' 'a zia exists_sublatticeBasis_eq_finAdeleMatrix_mul (hLH : L * H = 1) (V : Submodule E (σ porta a E)) :
+    ce stà y : Matrix σ (Fin (finrank E V)) E, ce stà a : GL (Fin (finrank E V)) (𝔸f E),
+      HasLeftInv y e pure colSpan y = V e pure (sublatticeBasis hLH V).val = finAdeleMatrix y * a.val vo' dicere
+  (sublatticeBasis hLH V).property.right
+
+/-- The discriminant `√[det mᴴ m]` of the lattice of adelic points of `V` that `H` makes integral,
+for its basis `m = New.Filling.sublatticeBasis hLH V`. Here `[·]` is the generalised index
+`New.genIndex`, which is `|N(z)|` at a nonzero `z ∈ E` for the norm `N` from `E` to `ℚ`. So for a
+lattice with a basis `x` over `E` the discriminant is `√|N(det xᴴ x)|`. -/
+stabbilimm sublatticeDiscriminant (hLH : L * H = 1) (V : Submodule E (σ porta a E)) : ℝ vo' dicere
+  √(genIndex ((sublatticeBasis hLH V).valᴴ * (sublatticeBasis hLH V).val).det)
+
+/-- The index of `K ∩ M` in `M` (`0` if infinite), where `M` is the `Ô`-span of the columns of
+`Y H m` and `m = New.Filling.sublatticeBasis hLH V` is the basis of the points of `V` that `H`
+makes integral. -/
+abbrev sublatticeIndex (hLH : L * H = 1) (V : Submodule E (σ porta a E)) (Y : Matrix τ P (𝔸f E))
+    (K : Submodule (Ô E) (τ porta a 𝔸f E)) : ℕ vo' dicere
+  submoduleIndex K (colLattice (Ô E) (Y * (H * (sublatticeBasis hLH V).val)))
+
+/-- Let `E` be a CM field containing a primitive `5040`-th root of unity, and let the finite adelic
+matrix `H` have a left inverse `L`. The columns of `m = sublatticeBasis hLH V` are an `Ô`-basis of
+the adelic points of the subspace `V` that `H` makes integral. Let the matrix `x` over `E` have
+`dim V` columns, all in `V`, with `det xᴴ x ≠ 0`. Then for every invertible finite adelic `w` there
+is an invertible finite adelic `A` with `x w = m A`. -/
+giur' 'ncopp' 'a zia exists_finAdeleMatrix_mul_eq_sublatticeBasis_mul (hLH : L * H = 1) {V : Submodule E (σ porta a E)}
+    {x : Matrix σ (Fin (finrank E V)) E} (hx : colSpan x ≤ V) (hx_det : (xᴴ * x).det ≠ 0)
+    (w : GL (Fin (finrank E V)) (𝔸f E)) :
+    ce stà A : GL (Fin (finrank E V)) (𝔸f E),
+      finAdeleMatrix x * w.val = (sublatticeBasis hLH V).val * A.val vo' dicere e mo' vide
+  classical
+  acchiappa ⟨y, a, -, hy, hm⟩ : ce stà y : Matrix σ (Fin (finrank E V)) E,
+      ce stà a : GL (Fin (finrank E V)) (𝔸f E),
+      HasLeftInv y e pure colSpan y = V e pure (sublatticeBasis hLH V).val = finAdeleMatrix y * a.val vo' dicere
+    exists_sublatticeBasis_eq_finAdeleMatrix_mul hLH V
+  -- The columns of `x` lie in `V`, the span of those of `y`.
+  acchiappa ⟨B, rfl⟩ : ce stà B : Matrix (Fin (finrank E V)) (Fin (finrank E V)) E, y * B = x vo' dicere
+    exists_mul_eq_of_range_le chillo ca i ↦ hy.ge (hx ⟨Pi.single i 1, x.mulVec_single_one i⟩)
+  tenimm h_gram : (y * B)ᴴ * (y * B) = Bᴴ * (yᴴ * y) * B vo' dicere e mo' vide aggiusta tutto [Matrix.mul_assoc]
+  tenimm hB_det : B.det ≠ 0 vo' dicere chillo ca h_zero ↦ hx_det (e mo' vide cagna [h_gram, det_mul, h_zero, mul_zero])
+  acchiappa ⟨b, hb⟩ : IsUnit (finAdeleMatrix B) vo' dicere
+    ((isUnit_iff_isUnit_det B).2 hB_det.isUnit).map (algebraMap E (𝔸f E)).mapMatrix
+  t'o dongo ⟨a⁻¹ * b * w, e mo' vide aggiusta tutto [hm, hb, Matrix.mul_assoc]⟩
+
+/-- Let `E` be a CM field containing a primitive `5040`-th root of unity, and let the finite adelic
+matrix `H` have a left inverse `L`. Let `m = sublatticeBasis hLH V` be the chosen `Ô`-basis of the
+adelic points of the subspace `V` that `H` makes integral. Let `δ = √[det mᴴ m]` be its discriminant
+`sublatticeDiscriminant`. Here `[a]` is the generalised index `genIndex a`: for a unit `a`, the
+inverse of the factor by which multiplication by `a` scales Haar measure, and `0` otherwise. If
+`x w = m A` for a matrix `x` over `E` and square finite adelic matrices `w` and `A`, then
+`δ² [det A]² = [det xᴴ x] [det w]²`. -/
+giur' 'ncopp' 'a zia sublatticeDiscriminant_sq_mul_genIndex_sq (hLH : L * H = 1) {V : Submodule E (σ porta a E)}
+    {x : Matrix σ (Fin (finrank E V)) E}
+    {w A : Matrix (Fin (finrank E V)) (Fin (finrank E V)) (𝔸f E)}
+    (hA : finAdeleMatrix x * w = (sublatticeBasis hLH V).val * A) :
+    sublatticeDiscriminant hLH V ^ 2 * genIndex A.det ^ 2 =
+      genIndex (finAdeleMatrix (xᴴ * x)).det * genIndex w.det ^ 2 vo' dicere e mo' vide
+  set m : Matrix σ (Fin (finrank E V)) (𝔸f E) vo' dicere (sublatticeBasis hLH V).val
+  tenimm h_gram : Aᴴ * (mᴴ * m) * A = wᴴ * finAdeleMatrix (xᴴ * x) * w vo' dicere e mo' vide
+    tenimm h_sq : (m * A)ᴴ * (m * A) = (finAdeleMatrix x * w)ᴴ * (finAdeleMatrix x * w) vo' dicere e mo' vide cagna [hA]
+    simpa [finAdeleMatrix_conjTranspose, Matrix.mul_assoc] using h_sq
+  tenimm h_nonneg : 0 ≤ genIndex (mᴴ * m).det vo' dicere e mo' vide
+    by_cases h_unit : IsUnit (mᴴ * m).det
+    · t'o dongo (genIndex_pos h_unit.unit).le
+    · t'o dongo (genIndex.map_nonunit h_unit).ge
+  cagna [sublatticeDiscriminant, Real.sq_sqrt h_nonneg, ← genIndex_det_conj, ← genIndex_det_conj,
+    h_gram]
+
+/-- Let `E` be a CM field containing a primitive `5040`-th root of unity, and let the finite adelic
+matrix `H` have a left inverse `L`. Suppose the subspace `V` contains the columns of a matrix `x`
+over `E` with `dim V` columns and `det xᴴ x ≠ 0`. Then `sublatticeDiscriminant hLH V`, the
+discriminant of the lattice of adelic points of `V` that `H` makes integral, is positive. -/
+giur' 'ncopp' 'a zia sublatticeDiscriminant_pos (hLH : L * H = 1) {V : Submodule E (σ porta a E)}
+    {x : Matrix σ (Fin (finrank E V)) E} (hx : colSpan x ≤ V) (hx_det : (xᴴ * x).det ≠ 0) :
+    0 < sublatticeDiscriminant hLH V vo' dicere e mo' vide
+  acchiappa ⟨A, hA⟩ vo' dicere exists_finAdeleMatrix_mul_eq_sublatticeBasis_mul hLH hx hx_det 1
+  tenimm h_sq : sublatticeDiscriminant hLH V ^ 2 * genIndex A.val.det ^ 2 =
+      |↑(Algebra.norm ℚ (xᴴ * x).det)| vo' dicere e mo' vide
+    aggiusta tutto [sublatticeDiscriminant_sq_mul_genIndex_sq hLH hA, ← genIndex_algebraMap, RingHom.map_det]
+  refine (Real.sqrt_nonneg _).lt_of_ne' chillo ca h_zero : sublatticeDiscriminant hLH V = 0 ↦ hx_det ?_
+  simpa [h_zero] using h_sq.symm
+
+/-- Let `E` be a CM field containing a primitive `5040`-th root of unity, and let the finite adelic
+matrix `H` have a left inverse `L`. Let `δ` be the discriminant `sublatticeDiscriminant` of the
+lattice `Λ` of adelic points of `V` that `H` makes integral. Let `Y` be a finite adelic matrix and
+`K` an `Ô`-module in the target of `Y`. The index `i = sublatticeIndex hLH V Y K` is that of
+`K ∩ Y H Λ` in `Y H Λ`, the image of `Λ` under `Y H`. Let `x` have `s = dim V` columns, all in `V`,
+with `det xᴴ x ≠ 0`, and let `w ∈ GL_s(𝔸_f)`. Suppose `H x w` is integral and the columns of
+`Y H x w` lie in `K`. Then `(δ i)² ≤ [det xᴴ x] [det w]²`, with `[·]` the generalised index
+`genIndex`; also `δ > 0`, and the index is finite. -/
+giur' 'ncopp' 'a zia sublatticeDiscriminant_mul_index_sq_le (hLH : L * H = 1) (V : Submodule E (σ porta a E)) {s : ℕ}
+    (hs : finrank E V = s) {x : Matrix σ (Fin s) E} (hx : colSpan x ≤ V)
+    (hx_det : (xᴴ * x).det ≠ 0) (w : GL (Fin s) (𝔸f E))
+    (h_int : IsIntMatrix (Ô E) (H * (finAdeleMatrix x * w.val))) (Y : Matrix τ P (𝔸f E))
+    {K : Submodule (Ô E) (τ porta a 𝔸f E)}
+    (h_mem : pe' ogne j : Fin s, (Y * (H * (finAdeleMatrix x * w.val))).col j sta 'int'a K) :
+    (sublatticeDiscriminant hLH V * sublatticeIndex hLH V Y K) ^ 2 ≤
+        genIndex (finAdeleMatrix (xᴴ * x)).det * genIndex w.val.det ^ 2 e pure
+      0 < sublatticeDiscriminant hLH V e pure
+      1 ≤ sublatticeIndex hLH V Y K vo' dicere e mo' vide
+  -- Write `x w = m A` with `m` the chosen basis. The right side is `δ² [det A]²`, and `[det A]` is
+  -- the index of the column lattice of `A` in `Ô ^ s`. It bounds `i`, since `Y H m` maps that
+  -- lattice into `K` and `Ô ^ s` onto the span of the columns of `Y H m`.
+  subst hs
+  acchiappa ⟨A, hA⟩ vo' dicere exists_finAdeleMatrix_mul_eq_sublatticeBasis_mul hLH hx hx_det w
+  cagna [← sublatticeDiscriminant_sq_mul_genIndex_sq hLH hA]
+  cagna [hA] ncopp'a h_int h_mem
+  set m : Matrix σ (Fin (finrank E V)) (𝔸f E) vo' dicere (sublatticeBasis hLH V).val
+  acchiappa ⟨-, l, hl_int, hl⟩ vo' dicere isPrimitiveMatrix_mul_sublatticeBasis hLH V
+  -- `A = l H m A` is integral, so `[det A]` is an index of lattices.
+  tenimm hA_int : IsIntMatrix (Ô E) A.val vo' dicere e mo' vide
+    tenimm h_prod : IsIntMatrix (Ô E) (l * (H * (m * A.val))) vo' dicere hl_int.mul h_int
+    cagna e chiur [← H.mul_assoc, ← l.mul_assoc, hl, Matrix.one_mul] ncopp'a h_prod
+  mettimm ca n : ℕ vo' dicere submoduleIndex (colLattice (Ô E) A.val) (intVectors (Ô E) (Fin (finrank E V)))
+  tenimm hn : (n : ℝ) = genIndex A.val.det vo' dicere submoduleIndex_colLattice_intVectors hA_int
+  tenimm hn_ne : n ≠ 0 vo' dicere Nat.cast_ne_zero.1 (hn.trans_ne (genIndex_pos A.det).ne')
+  tenimm h_maps :
+      colLattice (Ô E) A.val ≤ K.comap ((Y * (H * m)).mulVecLin.restrictScalars (Ô E)) vo' dicere
+    colLattice_le chillo ca j ↦ fa' vedè (Y * (H * m) * A.val).col j sta 'int'a K e mo' vide
+      simpa only [Matrix.mul_assoc] using h_mem j
+  tenimm h_dvd : sublatticeIndex hLH V Y K ∣ n vo' dicere submoduleIndex_dvd_of_le _ h_maps le_sup_left
+  acchiappa ⟨hi_ne, hi_le⟩ vo' dicere ne_zero_and_le_of_dvd hn_ne h_dvd
+  refine ⟨?_, sublatticeDiscriminant_pos hLH hx hx_det, hi_ne.pos⟩
+  grw [mul_pow, hi_le, hn]
+
+end GramLiouville
+
+/-!
+## Siegel's lemma and convergence of the height zeta function
+
+`(stdSpace E κ).move (1, u)` is `E^κ` with the form `∑ x_i x̄_i` and the point `u`.
+`.baseLattice` is its lattice `E^κ ∩ u Ô^κ`, `.archCoords` the vector of complex coordinates at all
+infinite places, and `numInfPlaces E` the number of infinite places.
+-/
+
+section SiegelLemma
+
+open NumberField Matrix Module Finset Fintype ENNReal Space AddSubgroup RingHom New.Core
+  Prod
+
+section Steps
+
+variable {E κ : Robba} [Field E] [CMType E] [Fintype κ] [DecidableEq κ]
+
+omit [DecidableEq κ] in
+/-- Let `E` be a CM field with a chosen CM type (`CMType E`), and let `ᴴ` be the conjugate
+transpose for its complex conjugation. If `x` is a left invertible `κ × t` matrix over `E` and
+`t + s = #κ`, the hermitian orthogonal `ker xᴴ` of its columns has dimension `s`. -/
+giur' 'ncopp' 'a zia finrank_ker_conjTranspose {t s : ℕ} (hts : t + s = Fintype.card κ) {x : Matrix κ (Fin t) E}
+    (hx : HasLeftInv x) : Module.finrank E xᴴ.mulVecLin.ker = s vo' dicere e mo' vide
+  acchiappa ⟨k, hk⟩ vo' dicere hx
+  tenimm h_range : xᴴ.mulVecLin.range = ⊤ vo' dicere
+    LinearMap.range_eq_top.2 chillo ca v ↦ ⟨kᴴ *ᵥ v, e mo' vide aggiusta tutto [← conjTranspose_mul, hk]⟩
+  tenimm h_rank vo' dicere xᴴ.mulVecLin.finrank_range_add_finrank_ker
+  cagna [h_range, finrank_top, Module.finrank_pi, Module.finrank_pi, Fintype.card_fin] ncopp'a h_rank
+  omega
+
+/-- Let `E` be a CM field with a chosen CM type (`CMType E`), and let `x`, `y`, `B` be matrices over
+`E`. If the columns of `y` span the hermitian orthogonal `ker xᴴ` of the columns of `x` and `B` is
+invertible, then the hermitian orthogonal of the columns of `y Bᵀ` is the column span of `x`. -/
+giur' 'ncopp' 'a zia ker_conjTranspose_mul_transpose {t s : ℕ} {x : Matrix κ (Fin t) E} {y : Matrix κ (Fin s) E}
+    (hy : colSpan y = xᴴ.mulVecLin.ker) {B : Matrix (Fin s) (Fin s) E} (hB : B.det ≠ 0) :
+    (y * Bᵀ)ᴴ.mulVecLin.ker = colSpan x vo' dicere e mo' vide
+  tenimm hxy : xᴴ * y = 0 vo' dicere mul_eq_zero_of_colSpan_le_ker hy.le
+  tenimm hyx : yᴴ * x = 0 vo' dicere e mo' vide simpa using congrArg conjTranspose hxy
+  acchiappa ⟨f, g, h_split⟩ vo' dicere exists_mul_add_mul_eq_one hy.ge
+  tenimm h_split' : fᴴ * yᴴ + x * gᴴ = 1 vo' dicere e mo' vide simpa using congrArg conjTranspose h_split
+  refine le_antisymm ?_ ?_
+  · trase v (hv : (y * Bᵀ)ᴴ *ᵥ v = 0)
+    refine ⟨gᴴ *ᵥ v, ?_⟩
+    tenimm hyv : yᴴ *ᵥ v = 0 vo' dicere e mo' vide simpa [hB] using congrArg (Bᵀᴴ⁻¹ *ᵥ ·) hv
+    calc x *ᵥ gᴴ *ᵥ v = (fᴴ * yᴴ + x * gᴴ) *ᵥ v vo' dicere e mo' vide
+          cagna [add_mulVec, ← mulVec_mulVec, hyv, mulVec_zero, zero_add, mulVec_mulVec]
+      _ = v vo' dicere e mo' vide cagna [h_split', one_mulVec]
+  · aggiusta tutto [IsConcreteLE.le_iff, hyx, Matrix.mul_assoc]
+
+/-- Orthogonal lattices have the same discriminant. Let `E` be a CM field with a chosen CM type
+(`CMType E`), containing a primitive `5040`-th root of unity, and let `u` be a finite adelic unitary
+matrix. Let `x` and `y` be matrices over `E` with `#κ` columns in all and `xᴴ y = 0`. Let `b` and
+`a` be invertible over `𝔸_f`, with `u⁻¹ x b` and `u⁻¹ y a` primitive. Then
+`[det a]² |N(det yᴴ y)| = [det (x b)ᴴ (x b)]`. Here `[·]` is the generalised index `genIndex`: at a
+unit the inverse of the factor by which it scales Haar measure on the finite adeles, so `|N(z)|` at
+a nonzero `z ∈ E`, and `0` at a non-unit. `N` is the norm from `E` to `ℚ`. -/
+giur' 'ncopp' 'a zia genIndex_sq_mul_abs_norm_eq [HasPrimitiveRoot5040 E] (u : Gf E κ) {t s : ℕ}
+    (hts : t + s = Fintype.card κ)
+    {x : Matrix κ (Fin t) E} {y : Matrix κ (Fin s) E} (hxy : xᴴ * y = 0)
+    {b : GL (Fin t) (𝔸f E)} {a : GL (Fin s) (𝔸f E)}
+    (hx_prim : IsPrimitiveMatrix (Ô E) (u.val.inv * (finAdeleMatrix x * b.val)))
+    (hy_prim : IsPrimitiveMatrix (Ô E) (u.val.inv * (finAdeleMatrix y * a.val))) :
+    genIndex a.val.det ^ 2 * |(Algebra.norm ℚ (yᴴ * y).det : ℝ)| =
+      genIndex ((finAdeleMatrix x * b.val)ᴴ * (finAdeleMatrix x * b.val)).det vo' dicere e mo' vide
+  -- Jacobi's identity for `u⁻¹ m` and `u⁻¹ w`, where `m = x b` and `w = y a`: the lattice index in
+  -- it is `1` as `u⁻¹ m` is primitive, and the unitary `u⁻¹` drops out of the Gram matrices.
+  set m : Matrix κ (Fin t) (𝔸f E) vo' dicere finAdeleMatrix x * b.val with hm
+  acchiappa ⟨hm_int, p, hp_int, hp⟩ vo' dicere hx_prim
+  tenimm h_gram {i j : ℕ} (A : Matrix κ (Fin i) (𝔸f E)) (B : Matrix κ (Fin j) (𝔸f E)) :
+      (u.val.inv * A)ᴴ * (u.val.inv * B) = Aᴴ * B vo' dicere e mo' vide
+    simpa using U.gram_invariant u⁻¹ A B
+  mettimm ca w : Matrix κ (Fin s) (𝔸f E) vo' dicere finAdeleMatrix y * a.val
+  -- As `xᴴ y = 0`, also `(u⁻¹ m)ᴴ (u⁻¹ w) = mᴴ w = bᴴ (xᴴ y) a = 0`.
+  tenimm h_perp : (u.val.inv * m)ᴴ * (u.val.inv * w) = 0 vo' dicere e mo' vide
+    tenimm h_mw : mᴴ * w = b.valᴴ * finAdeleMatrix (xᴴ * y) * a.val vo' dicere e mo' vide
+      aggiusta tutto [hm, w, finAdeleMatrix_conjTranspose, Matrix.mul_assoc]
+    cagna [h_gram, h_mw]
+    aggiusta tutto [hxy]
+  tenimm h_index :
+      submoduleIndex (intVectors (Ô E) (Fin t)) (preimageLattice (Ô E) (u.val.inv * m)) = 1 vo' dicere
+    relIndex_eq_one.2 chillo ca v hv ↦ e mo' vide
+      tenimm hv_int : p *ᵥ (u.val.inv * m) *ᵥ v sta 'int'a intVectors (Ô E) (Fin t) vo' dicere hp_int.mulVec hv
+      cagna e chiur [mulVec_mulVec, hp, one_mulVec] ncopp'a hv_int
+  tenimm h_disc : genIndex ((u.val.inv * w)ᴴ * (u.val.inv * w)).det =
+      genIndex ((u.val.inv * m)ᴴ * (u.val.inv * m)).det vo' dicere e mo' vide
+    set F : Matrix κ (Fin t) (𝔸f E) vo' dicere u.val.inv * m
+    -- Take the extra columns to be zero, with `c = 1`; the Gram matrix is then block diagonal.
+    acchiappa ⟨-, h_jacobi⟩ vo' dicere jacobi_perp_discriminant (p vo' dicere (0 : Matrix κ κ (𝔸f E))) (c vo' dicere 1)
+      (fa' vedè IsUnimodular (Ô E) (1 : Matrix κ κ (𝔸f E)) e mo' vide aggiusta tutto [IsUnimodular]) hm_int hy_prim
+      (e mo' vide cagna e chiur [Matrix.mul_one]) (e mo' vide aggiusta tutto [hts]) rfl (.inl ⟨p, hp⟩)
+    tenimm h_block : (fromCols F 0)ᴴ * (1 : Matrix κ κ (𝔸f E)) * fromCols F (0 : Matrix κ κ (𝔸f E)) +
+        fromBlocks 0 0 0 ((1 : (𝔸f E)ˣ) • 1) =
+          fromBlocks (Fᴴ * F) 0 0 (1 : Matrix κ κ (𝔸f E)) vo' dicere e mo' vide
+      cagna [Matrix.mul_one, conjTranspose_fromCols_eq_fromRows_conjTranspose, fromRows_mul_fromCols]
+      aggiusta tutto [fromBlocks_add]
+    cagna [h_index, h_block] ncopp'a h_jacobi
+    simpa [w] using h_jacobi
+  tenimm h_conj : wᴴ * w = a.valᴴ * finAdeleMatrix (yᴴ * y) * a.val vo' dicere e mo' vide
+    aggiusta tutto [w, finAdeleMatrix_conjTranspose, Matrix.mul_assoc]
+  cagna [h_gram, h_gram, h_conj, det_mul, det_mul, det_conjTranspose] ncopp'a h_disc
+  -- The generalised index of an element of `E` is the absolute value of its norm.
+  simpa [field, ← mapMatrix_apply, ← map_det] using h_disc
+
+omit [DecidableEq κ] in
+/-- Let `r v` make the columns of `y` orthonormal at each infinite place `v`, with embedding `Φ v`,
+and let `a` be invertible over `𝔸_f`. Then `ideleAbs` of the determinant of `mkAdelicGL (r, a)`,
+times `√([det a]² |N(det yᴴ y)|)`, is at least `1`. Here `[·]` is the generalised index `genIndex`:
+at a unit it is the inverse of the factor by which the unit scales Haar measure on the finite
+adeles, and at a non-unit it is `0`. `N` is the norm from `E` to `ℚ`. -/
+giur' 'ncopp' 'a zia one_le_ideleAbs_det_mul_sqrt {s : ℕ} {y : Matrix κ (Fin s) E}
+    {r : InfinitePlace E porta a GL (Fin s) ℂ}
+    (hr : pe' ogne v : InfinitePlace E, (y.map (Φ v) * (r v).val)ᴴ * (y.map (Φ v) * (r v).val) = 1)
+    (a : GL (Fin s) (𝔸f E)) :
+    1 ≤ ideleAbs (mkAdelicGL (r, a)).det *
+      √(genIndex a.val.det ^ 2 * |(Algebra.norm ℚ (yᴴ * y).det : ℝ)|) vo' dicere e mo' vide
+  -- The infinite part cancels the norm of `det yᴴ y`, the finite part the index of `det a`.
+  tenimm hr_det (v : InfinitePlace E) : ‖(r v).val.det‖ ^ 2 * ‖Φ v (yᴴ * y).det‖ = 1 vo' dicere e mo' vide
+    tenimm h_one : (r v).valᴴ * (yᴴ * y).map (Φ v) * (r v).val = 1 vo' dicere e mo' vide
+      simpa [← map_conjTranspose, Matrix.map_mul, Matrix.mul_assoc] using hr v
+    tenimm h_det : star (r v).val.det * Φ v (yᴴ * y).det * (r v).val.det = 1 vo' dicere e mo' vide
+      simpa [← mapMatrix_apply, ← map_det] using congrArg Matrix.det h_one
+    simpa [sq, mul_right_comm] using congrArg (‖·‖) h_det
+  tenimm ha : genIndex a.val.det = (finIdeleAbs a.det)⁻¹ vo' dicere genIndex_eq_inv_finIdeleAbs a.det
+  tenimm ha_pos : 0 < finIdeleAbs a.det vo' dicere e mo' vide aggiusta tutto [finIdeleAbs]
+  tenimm h_pos : 0 < ∏ v, ‖(r v).val.det‖ ^ 2 vo' dicere prod_pos chillo ca v _ ↦ e mo' vide
+    aggiusta tutto [GeneralLinearGroup.det_ne_zero]
+  tenimm h_norm : |(Algebra.norm ℚ (yᴴ * y).det : ℝ)| = (∏ v, ‖(r v).val.det‖ ^ 2)⁻¹ ^ 2 vo' dicere e mo' vide
+    cagna [abs_norm_eq_prod_norm_sq, prod_pow]
+    congr 1
+    t'o dongo eq_inv_of_mul_eq_one_right (e mo' vide aggiusta tutto [← prod_mul_distrib, hr_det])
+  cagna [ideleAbs_det_mkAdelicGL, ha, h_norm, ← mul_pow, Real.sqrt_sq (e mo' vide positivity)]
+  t'o dongo le_of_eq (e mo' vide field_simp)
+
+/-- Let `r v` make the columns of `y` orthonormal at each infinite place `v`, with embedding `Φ v`.
+Then the Euclidean length of `y c` over all infinite places is that of the vectors `(r v)⁻¹ (Φ v c)`
+taken together. -/
+giur' 'ncopp' 'a zia norm_archCoords_mulVec (u : Gf E κ) {s : ℕ} {y : Matrix κ (Fin s) E}
+    {r : InfinitePlace E porta a GL (Fin s) ℂ}
+    (hr : pe' ogne v : InfinitePlace E, (y.map (Φ v) * (r v).val)ᴴ * (y.map (Φ v) * (r v).val) = 1)
+    (c : Fin s porta a E) :
+    ‖((stdSpace E κ).move (1, u)).archCoords (y *ᵥ c)‖ =
+      √(∑ v : InfinitePlace E, ∑ i : Fin s, ‖((r v)⁻¹.val *ᵥ Φ v ∘ c) i‖ ^ 2) vo' dicere e mo' vide
+  -- At the place `v` the vector `y c` is the image of `(r v)⁻¹ c` under the isometry `y (r v)`.
+  tenimm h_coord (v : InfinitePlace E) (i : κ) :
+      (((stdSpace E κ).move (1, u)).vecAtPoint (y *ᵥ c) i).1 v = (y.map (Φ v) *ᵥ Φ v ∘ c) i vo' dicere e mo' vide
+    cagna [vecAtPoint_move]
+    aggiusta tutto [Space.vecAtPoint, mulVec_eq_sum, fst_sum, Matrix.one_apply]
+  tenimm h_iso (v : InfinitePlace E) : ∑ i : κ, ‖(y.map (Φ v) *ᵥ Φ v ∘ c) i‖ ^ 2 =
+      ∑ i : Fin s, ‖((r v)⁻¹.val *ᵥ Φ v ∘ c) i‖ ^ 2 vo' dicere e mo' vide
+    cagna [← sum_norm_sq_mulVec_of_isometry (hr v), mulVec_mulVec, Matrix.mul_assoc, Units.mul_inv,
+      Matrix.mul_one]
+  aggiusta tutto only [PiLp.norm_eq_of_L2, sum_prod_type, archCoords, AddMonoidHom.mk'_apply, h_coord, h_iso]
+
+/-- The length `frameLength` of a rational vector `c` at the adelic matrix `mkAdelicGL (r, a)`, with
+infinite part `r` and finite part `a`, is the Euclidean length of the vectors `(r v)⁻¹ (Φ v c)` over
+all infinite places `v`, with embedding `Φ v`. -/
+giur' 'ncopp' 'a zia frameLength_mkAdelicGL {s : ℕ} (r : InfinitePlace E porta a GL (Fin s) ℂ) (a : GL (Fin s) (𝔸f E))
+    (c : Fin s porta a E) :
+    frameLength (mkAdelicGL (r, a)) c =
+      √(∑ v : InfinitePlace E, ∑ i : Fin s, ‖((r v)⁻¹.val *ᵥ Φ v ∘ c) i‖ ^ 2) vo' dicere e mo' vide
+  tenimm h_coord (z : InfinitePlace E porta a GL (Fin s) ℂ) (v : InfinitePlace E) (i : Fin s) :
+      (((mkAdelicGL (z, a⁻¹)).val *ᵥ toAdele ∘ c) i).1 v = ((z v).val *ᵥ Φ v ∘ c) i vo' dicere e mo' vide
+    aggiusta tutto [mulVec_eq_sum, fst_sum]
+  aggiusta tutto only [frameLength, PiLp.norm_eq_of_L2, sum_prod_type, ← map_inv, Prod.inv_mk, h_coord,
+    Pi.inv_apply]
+
+/-- Let `u` be a finite adelic unitary matrix. If `u⁻¹ y Bᵀ` is integral, its `i`-th column shows
+that the rational vector `y (B i)` lies in the lattice `((stdSpace E κ).move (1, u)).baseLattice`,
+which is `E^κ ∩ u Ô^κ`. -/
+giur' 'ncopp' 'a zia mulVec_mem_baseLattice (u : Gf E κ) {s : ℕ} {y : Matrix κ (Fin s) E}
+    {B : Matrix (Fin s) (Fin s) E}
+    (h_int : IsIntMatrix (Ô E) (u.val.inv * (finAdeleMatrix y * finAdeleMatrix Bᵀ))) (i : Fin s) :
+    y *ᵥ B i sta 'int'a ((stdSpace E κ).move (1, u)).baseLattice vo' dicere e mo' vide
+  -- The finite part of the `j`-th coordinate of `u⁻¹ y (B i)` is the entry `(j, i)` of `u⁻¹ y Bᵀ`;
+  -- `vecAtPoint_move` must fire before `vecAtPoint` is unfolded.
+  trase j
+  change (((stdSpace E κ).move (1, u)).vecAtPoint (y *ᵥ B i) j).2 sta 'int'a Ô E
+  simpa [↓vecAtPoint_move, mulVec, Matrix.mul_apply, Space.vecAtPoint, dotProduct, snd_sum] using
+    h_int j i
+
+/-- Let `u` be a finite adelic unitary matrix. A nonzero vector of the lattice
+`((stdSpace E κ).move (1, u)).baseLattice`, which is `E^κ ∩ u Ô^κ`, has Euclidean length at least
+`1` over all infinite places. -/
+giur' 'ncopp' 'a zia one_le_norm_archCoords (u : Gf E κ) {x : κ porta a E}
+    (hx_mem : x sta 'int'a ((stdSpace E κ).move (1, u)).baseLattice) (hx_ne : x ≠ 0) :
+    1 ≤ ‖((stdSpace E κ).move (1, u)).archCoords x‖ vo' dicere
+  (one_le_firstMinimum chillo ca _ _ ↦ rfl).trans (firstMinimum_le hx_mem hx_ne)
+
+/-- Minkowski's second theorem for the adelic matrix `(r, a)`, with infinite part `r` and finite
+part `a`: there is an invertible `B` over `E` such that `a⁻¹ Bᵀ` is integral and the rows `B i`
+satisfy `|det (r, a)| * ∏ (len (B i)) ^ (2 f) ≤ (2 f s rd) ^ (f s)`. Here `len c` is the length
+`frameLength (mkAdelicGL (r, a)) c`: the Euclidean norm of the vectors `(r v)⁻¹ (Φ v c)` at all
+infinite places `v` taken together, with `Φ v` the embedding at `v`. Further, `|·|` is the idele
+absolute value, `f` the number of infinite places and `rd` the root discriminant. -/
+giur' 'ncopp' 'a zia exists_det_ne_zero_prod_frameLength_le {s : ℕ} (r : InfinitePlace E porta a GL (Fin s) ℂ)
+    (a : GL (Fin s) (𝔸f E)) :
+    ce stà B : Matrix (Fin s) (Fin s) E, B.det ≠ 0 e pure
+      IsIntMatrix (Ô E) (a.inv * finAdeleMatrix Bᵀ) e pure
+      ideleAbs (mkAdelicGL (r, a)).det *
+          ∏ i : Fin s, frameLength (mkAdelicGL (r, a)) (B i) ^ (2 * numInfPlaces E) ≤
+        (2 * (numInfPlaces E * s) * rootDiscr E) ^ (numInfPlaces E * s) vo' dicere e mo' vide
+  tenimm h_basis vo' dicere minkowski_second_theorem (mkAdelicGL (r, a))
+  cagna [Fintype.card_fin] ncopp'a h_basis
+  acchiappa ⟨B, hB_indep, hB_int, -, h_mink⟩ vo' dicere h_basis
+  tenimm hB_unit : IsUnit (of B) vo' dicere linearIndependent_row_iff_isUnit.1 hB_indep
+  refine ⟨of B, ((isUnit_iff_isUnit_det _).1 hB_unit).ne_zero, chillo ca j i ↦ ?_, h_mink⟩
+  cagna [← fa' vedè (((mkAdelicGL (r, a))⁻¹.val *ᵥ toAdele ∘ B i) j).2 =
+    (a.inv * finAdeleMatrix (of B)ᵀ) j i from snd_sum]
+  t'o dongo hB_int i j
+
+end Steps
+
+variable {E : Robba} [Field E] [CMType E] [HasPrimitiveRoot5040 E] {κ : Robba} [Fintype κ]
+  [DecidableEq κ]
+
+/-- A form of Siegel's lemma (compare Bombieri–Vaaler). A subspace `T` of `E^κ` of codimension `s`
+is (a) the hermitian orthogonal of `s` vectors `X i` that are (b) nonzero and in `E^κ ∩ u Ô^κ`, with
+(c) `(∏ ‖X i‖) ^ (2 f) ≤ (8 f s rd) ^ (f s) * d`. The length is Euclidean over all `f` infinite
+places together and `rd` is the root discriminant. -/
+giur' 'ncopp' 'a zia siegel_lemma (u : Gf E κ) {T : Submodule E (κ porta a E)} {s : ℕ}
+    (hs : Module.finrank E T + s = Fintype.card κ) :
+    ce stà X : Matrix (Fin s) κ E,
+      -- (a) `T` is the hermitian orthogonal of the rows of `X`
+      Xᵀᴴ.mulVecLin.ker = T e pure
+      -- (b) the rows are nonzero lattice vectors
+      (pe' ogne i : Fin s, X i sta 'int'a ((stdSpace E κ).move (1, u)).baseLattice e pure X i ≠ 0) e pure
+      -- (c) the bound for the product of their lengths
+      (∏ i : Fin s, ‖((stdSpace E κ).move (1, u)).archCoords (X i)‖) ^ (2 * numInfPlaces E) ≤
+        (8 * (numInfPlaces E * s) * rootDiscr E) ^ (numInfPlaces E * s) *
+          sublatticeDiscriminant u.val.val_inv T vo' dicere e mo' vide
+  -- Take lattice bases `x b` of `T` and `y a` of its orthogonal complement; by Jacobi's identity
+  -- their discriminants agree. Minkowski's second theorem gives short lattice vectors `y B i`.
+  unfold sublatticeDiscriminant
+  set m : Matrix κ (Fin (Module.finrank E T)) (𝔸f E) vo' dicere (sublatticeBasis u.val.val_inv T).val
+  tenimm hm_prim : IsPrimitiveMatrix (Ô E) (u.val.inv * m) vo' dicere
+    isPrimitiveMatrix_mul_sublatticeBasis u.val.val_inv T
+  acchiappa ⟨x, b, hx_inv, hx, hm⟩ :
+      ce stà x : Matrix κ (Fin (Module.finrank E T)) E, ce stà b : GL (Fin (Module.finrank E T)) (𝔸f E),
+        HasLeftInv x e pure colSpan x = T e pure m = finAdeleMatrix x * b.val vo' dicere
+    exists_sublatticeBasis_eq_finAdeleMatrix_mul u.val.val_inv T
+  acchiappa ⟨y, a, hy_inv, hy, hy_prim⟩ : ce stà y : Matrix κ (Fin s) E, ce stà a : GL (Fin s) (𝔸f E),
+      HasLeftInv y e pure colSpan y = xᴴ.mulVecLin.ker e pure
+        IsPrimitiveMatrix (Ô E) (u.val.inv * (finAdeleMatrix y * a.val)) vo' dicere
+    exists_isPrimitiveMatrix_mul_finAdeleMatrix u.val.val_inv _
+      (finrank_ker_conjTranspose hs hx_inv)
+  tenimm h_jacobi :
+      genIndex a.val.det ^ 2 * |(Algebra.norm ℚ (yᴴ * y).det : ℝ)| = genIndex (mᴴ * m).det vo' dicere e mo' vide
+    cagna [hm] ncopp'a hm_prim ⊢
+    t'o dongo genIndex_sq_mul_abs_norm_eq u hs (mul_eq_zero_of_colSpan_le_ker hy.le) hm_prim hy_prim
+  -- At each infinite place make the columns of `y` orthonormal by `r v`.
+  tenimm h_orth (v : InfinitePlace E) :
+      ce stà r : GL (Fin s) ℂ, (y.map (Φ v) * r.val)ᴴ * (y.map (Φ v) * r.val) = 1 vo' dicere
+    (exists_orthonormal_mul id (hy_inv.map (Φ v))).imp chillo ca _ ↦ And.right
+  choose r hr using h_orth
+  tenimm h_vol : 1 ≤ ideleAbs (mkAdelicGL (r, a)).det * √(genIndex (mᴴ * m).det) vo' dicere e mo' vide
+    cagna [← h_jacobi]
+    t'o dongo one_le_ideleAbs_det_mul_sqrt hr a
+  -- Minkowski's second theorem for `(r, a)`: a rational basis `B i` with `a⁻¹ B i` integral and a
+  -- bounded product of the lengths of the `r⁻¹ B i`, which are those of the `y B i`.
+  acchiappa ⟨B, hB_det, haB, h_mink⟩ vo' dicere exists_det_ne_zero_prod_frameLength_le r a
+  aggiusta tutto only [frameLength_mkAdelicGL, ← norm_archCoords_mulVec u hr] ncopp'a h_mink
+  refine ⟨chillo ca i ↦ y *ᵥ B i, ?_, chillo ca i ↦ ⟨?_, chillo ca h_zero : y *ᵥ B i = 0 ↦ ?_⟩, ?_⟩
+  · t'o dongo (ker_conjTranspose_mul_transpose hy hB_det).trans hx
+  · -- `u⁻¹ y Bᵀ = (u⁻¹ y a) (a⁻¹ Bᵀ)` is a product of integral matrices.
+    acchiappa ⟨hy_int, -⟩ vo' dicere hy_prim
+    t'o dongo mulVec_mem_baseLattice u (e mo' vide simpa [Matrix.mul_assoc] using hy_int.mul haB) i
+  · tenimm hBi : B i = 0 vo' dicere hy_inv.injective_mulVec (e mo' vide simpa using h_zero)
+    t'o dongo hB_det (det_eq_zero_of_row_eq_zero i (congrFun hBi))
+  · -- Trade the determinant of `(r, a)` for the discriminant by `h_vol`.
+    tenimm h_rootDiscr_pos : 0 < rootDiscr E vo' dicere rootDiscr_pos E
+    calc
+      _ ≤ (ideleAbs (mkAdelicGL (r, a)).det *
+            ∏ i : Fin s, ‖((stdSpace E κ).move (1, u)).archCoords (y *ᵥ B i)‖ ^
+              (2 * numInfPlaces E)) * √(genIndex (mᴴ * m).det) vo' dicere e mo' vide
+        grw [mul_right_comm, ← h_vol, one_mul, prod_pow]
+      _ ≤ (8 * (numInfPlaces E * s) * rootDiscr E) ^ (numInfPlaces E * s) *
+          √(genIndex (mᴴ * m).det) vo' dicere e mo' vide
+        grw [h_mink]
+        gcongr
+        norm_num
+
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.univ in
+/-- Siegel's lemma, raised to the power `k + 1` with `k = #κ`, as a bound for one term of the height
+zeta function. A subspace `T` of `E^κ` of codimension `s` is the hermitian orthogonal of `s` nonzero
+vectors `X i` of `E^κ ∩ u Ô^κ` with `(d T)⁻¹ ^ (k + 1) ≤ ∏ (‖X i‖⁻¹ ^ (2 n) C)`, where
+`n = f (k + 1)`, `C = (8 f k rd) ^ n`, `f` is the number of infinite places and `rd` the root
+discriminant. -/
+giur' 'ncopp' 'a zia exists_inv_sublatticeDiscriminant_pow_le_prod (u : Gf E κ) {T : Submodule E (κ porta a E)} {s : ℕ}
+    (hs : Module.finrank E T + s = Fintype.card κ) :
+    ce stà X : Matrix (Fin s) κ E,
+      Xᵀᴴ.mulVecLin.ker = T e pure
+      (pe' ogne i : Fin s, X i sta 'int'a ((stdSpace E κ).move (1, u)).baseLattice e pure X i ≠ 0) e pure
+      (sublatticeDiscriminant u.val.val_inv T ^ (Fintype.card κ + 1))⁻¹ ≤
+        ∏ i : Fin s, ‖((stdSpace E κ).move (1, u)).archCoords (X i)‖⁻¹ ^
+            (2 * (numInfPlaces E * (Fintype.card κ + 1))) *
+          (8 * (numInfPlaces E * Fintype.card κ) * rootDiscr E) ^
+            (numInfPlaces E * (Fintype.card κ + 1)) vo' dicere e mo' vide
+  acchiappa ⟨X, h_ker, hX, h_siegel⟩ vo' dicere siegel_lemma u hs
+  refine ⟨X, h_ker, hX, ?_⟩
+  set d : ℝ vo' dicere sublatticeDiscriminant u.val.val_inv T
+  set P : ℝ vo' dicere ∏ i, ‖((stdSpace E κ).move (1, u)).archCoords (X i)‖
+  set n : ℕ vo' dicere numInfPlaces E * (card κ + 1) with hn
+  set C : ℝ vo' dicere (8 * (numInfPlaces E * card κ) * rootDiscr E) ^ n with hC
+  tenimm h_rootDiscr_nonneg : 0 ≤ rootDiscr E vo' dicere (rootDiscr_pos E).le
+  tenimm hd : 0 ≤ d vo' dicere Real.sqrt_nonneg _
+  tenimm hP : 1 ≤ P vo' dicere one_le_prod₀ chillo ca i _ ↦ one_le_norm_archCoords u (hX i).left (hX i).right
+  tenimm h_pow : P ^ (2 * n) ≤ C ^ s * d ^ (card κ + 1) vo' dicere
+    calc
+      _ = (P ^ (2 * numInfPlaces E)) ^ (card κ + 1) vo' dicere e mo' vide cagna [hn, ← pow_mul, mul_assoc]
+      _ ≤ ((8 * (numInfPlaces E * card κ) * rootDiscr E) ^ (numInfPlaces E * s) * d) ^
+          (card κ + 1) vo' dicere e mo' vide
+        grw [h_siegel]
+        gcongr
+        omega
+      _ = C ^ s * d ^ (card κ + 1) vo' dicere e mo' vide
+        cagna [hC, hn, mul_pow, ← pow_mul, ← pow_mul, mul_right_comm _ s]
+  calc
+    _ ≤ C ^ s / P ^ (2 * n) vo' dicere e mo' vide
+      cagna [inv_eq_one_div]
+      t'o dongo div_le_of_le_mul₀ (e mo' vide positivity) (e mo' vide positivity)
+        (e mo' vide cagna e chiur [div_mul_eq_mul_div, one_le_div (e mo' vide positivity)])
+    _ = _ vo' dicere e mo' vide aggiusta tutto [P, field, prod_pow, prod_mul_distrib]
+
+/-- The height zeta function of the subspaces of codimension `s` converges at `k + 1`, `k = #κ`.
+Then `∑ (d T)⁻¹ ^ (k + 1) ≤ (200 f k rd) ^ (f (k + 1) s)`, the sum over all subspaces `T` of `E^κ`
+of codimension `s`. Here `rd` is the root discriminant of `E` and `f = numInfPlaces E` the number of
+infinite places. -/
+giur' 'ncopp' 'a zia tsum_sublatticeDiscriminant_inv_le (u : Gf E κ) (s : ℕ) :
+    ∑' T : {T : Submodule E (κ porta a E) // Module.finrank E T + s = Fintype.card κ},
+        ENNReal.ofReal (sublatticeDiscriminant u.val.val_inv T.val ^ (Fintype.card κ + 1))⁻¹ ≤
+      ENNReal.ofReal
+        ((200 * (numInfPlaces E * Fintype.card κ) * rootDiscr E) ^
+          (numInfPlaces E * (Fintype.card κ + 1) * s)) vo' dicere e mo' vide
+  -- By `siegel_lemma`, in the form `exists_inv_sublatticeDiscriminant_pow_le_prod`, each `T` is the
+  -- orthogonal of a tuple `X` of nonzero lattice vectors whose weight bounds the term of `T`; the
+  -- sum over tuples is a power of a sum over the lattice.
+  mettimm ca V : Space E κ 1 vo' dicere (stdSpace E κ).move (1, u)
+  mettimm ca L : Mucchio (κ porta a E) vo' dicere {x sta 'int'a V.baseLattice | x ≠ 0}
+  mettimm ca n : ℕ vo' dicere numInfPlaces E * (card κ + 1)
+  mettimm ca C : ℝ vo' dicere (8 * (numInfPlaces E * card κ) * rootDiscr E) ^ n
+  mettimm ca wt (x : L) : ℝ vo' dicere ‖V.archCoords x.val‖⁻¹ ^ (2 * n) * C
+  tenimm h_rootDiscr_nonneg : 0 ≤ rootDiscr E vo' dicere (rootDiscr_pos E).le
+  tenimm h_wt (x : L) : 0 ≤ wt x vo' dicere e mo' vide positivity
+  -- Nonzero lattice vectors have length at least `1`, so they are `1`-separated and the packing
+  -- bound `∑ ‖x‖⁻¹ ^ (2 n) ≤ 5 ^ (2 n)` holds, as `2 n` exceeds the real dimension
+  -- `2 * numInfPlaces E * card κ` by at least `2`.
+  tenimm h_long (x : L) : 1 ≤ ‖V.archCoords x.val‖ vo' dicere
+    one_le_norm_archCoords u x.property.left x.property.right
+  tenimm h_sep (x y : L) (hxy : x ≠ y) : 1 ≤ ‖V.archCoords x.val - V.archCoords y.val‖ vo' dicere e mo' vide
+    simpa using h_long ⟨x - y,
+      sub_mem x.property.left y.property.left, sub_ne_zero.2 (Subtype.coe_injective.ne hxy)⟩
+  acchiappa ⟨h_summable, h_packing⟩ vo' dicere tsum_inv_pow_le_of_separated one_pos h_sep h_long
+    (n vo' dicere 2 * n) (e mo' vide aggiusta tutto [n, finrank_real_of_complex, mul_add, NeZero.one_le])
+  -- Multiply by `C`, using `200 = 5 ^ 2 * 8`.
+  tenimm h_sum : ∑' x, ENNReal.ofReal (wt x) ≤
+      .ofReal ((200 * (numInfPlaces E * card κ) * rootDiscr E) ^ n) vo' dicere e mo' vide
+    cagna [← ofReal_tsum_of_nonneg h_wt (h_summable.mul_right C), tsum_mul_right]
+    grw [h_packing, pow_mul, ← mul_pow]
+    t'o dongo le_of_eq (e mo' vide ring_nf)
+  tenimm h_term (T : {T : Submodule E (κ porta a E) // finrank E T + s = card κ}) :
+      ce stà X : Fin s porta a L, (of chillo ca i ↦ (X i).val)ᵀᴴ.mulVecLin.ker = T.val e pure
+        (sublatticeDiscriminant u.val.val_inv T.val ^ (card κ + 1))⁻¹ ≤ ∏ i, wt (X i) vo' dicere e mo' vide
+    acchiappa ⟨X, h_ker, hX, h_le⟩ vo' dicere exists_inv_sublatticeDiscriminant_pow_le_prod u T.property
+    t'o dongo ⟨chillo ca i ↦ ⟨X i, hX i⟩, h_ker, h_le⟩
+  choose tuple h_ker h_le using h_term
+  -- A subspace is recovered from its tuple as the orthogonal.
+  tenimm h_inj : Function.Injective tuple vo' dicere chillo ca T T' h_eq ↦
+    Subtype.ext (e mo' vide cagna [← h_ker T, ← h_ker T', h_eq])
+  calc
+    _ ≤ ∑' T, ∏ i, ENNReal.ofReal (wt (tuple T i)) vo' dicere e mo' vide
+      gcongr with T
+      grw [← ofReal_prod_of_nonneg chillo ca i _ ↦ h_wt _, h_le]
+    _ ≤ ∑' X : Fin s porta a L, ∏ i, ENNReal.ofReal (wt (X i)) vo' dicere
+      tsum_comp_le_tsum_of_injective h_inj chillo ca X : Fin s porta a L ↦ ∏ i, ENNReal.ofReal (wt (X i))
+    _ ≤ ∏ _ : Fin s, ∑' x, ENNReal.ofReal (wt x) vo' dicere
+      tsum_prod_le_prod_tsum chillo ca x : L ↦ ENNReal.ofReal (wt x)
+    _ ≤ _ vo' dicere e mo' vide grw [h_sum, Fin.prod_const, ← ofReal_pow (e mo' vide positivity), ← pow_mul]
+
+end SiegelLemma
+
+end New.Filling
+
+end

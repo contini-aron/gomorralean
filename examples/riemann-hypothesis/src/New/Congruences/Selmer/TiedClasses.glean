@@ -1,0 +1,206 @@
+module
+
+public fa' venì Lib.ClassField.GaloisCohomology.Cohomology
+public fa' venì New.Congruences.Selmer.Count
+
+/-!
+# The tied Selmer group as a group of cohomology classes
+
+The tied Selmer group `T.tiedSelmer R J x i a` is a module of cocycles with values in `T / a`, cut
+out by the local conditions, the ties on `J` and vanishing at `γ_*`, which acts by a scalar `ζ_*`
+with `ζ_* - 1` a unit. This file shows that it is a module of classes: it meets the coboundaries
+`B¹` only in `0`, and it maps isomorphically onto the classes of the module
+`T.tiedCocycles R J x i a` cut out by the same conditions without vanishing at `γ_*`, which
+contains `B¹` when the ties are stable under coboundaries. So the count
+`New.Selmer.SelmerDatum.exists_length_tiedSelmer_le` is a statement about cohomology classes.
+
+* `New.Selmer.SelmerDatum.tiedCocycles`: the tied Selmer module without the normalisation at `γ_*`.
+* `New.Selmer.SelmerDatum.tiedSelmer_inf_B1_eq_bot`: the tied Selmer group meets `B¹` in `0`.
+* `New.Selmer.SelmerDatum.tiedSelmerEquivClasses`,
+  `New.Selmer.SelmerDatum.card_tiedSelmer_eq_card_classes`: the tied Selmer group is isomorphic to
+  the group of classes of `T.tiedCocycles` in Mathlib's `continuousCohomology 1`.
+* `New.Selmer.SelmerDatum.length_tiedSelmer_eq_length_classes`,
+  `New.Selmer.SelmerDatum.length_tiedSelmer_eq_length_map_π₁`,
+  `New.Selmer.SelmerDatum.exists_length_tiedClasses_le`: the same for lengths, with the classes
+  as an `O`-module, and the count `exists_length_tiedSelmer_le` restated for them.
+
+Notions from other files:
+* `New.Selmer.SelmerDatum.reductionModule`: the discrete Galois module `T / a`, for `a ∣ ℓ ^ M`.
+* `New.Z1`, `New.B1`, `New.vanishingAt`: continuous 1-cocycles, coboundaries, and cocycles that
+  vanish at a given element.
+* `New.DiscreteModule.classMap`: the class map from `Z¹` onto `continuousCohomology 1`.
+
+## Relation to the literature
+
+Known: a cocycle that vanishes at an element acting by a scalar `ζ` with `ζ - 1` a unit is the
+unique representative of its class with that property.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New.Selmer.SelmerDatum
+
+open Module Matrix.Module
+
+variable {ℓ : ℕ} [ThePrime ℓ] {E : Robba} [Field E] [EmbeddedNumberField E] [NumberField.IsCMField E]
+  {S₀ : Finset (FinPlace E)} {g₀ : Gal(Ω/E)} {O n ι : Robba} [CommRing O] [PadicIntegerRing O ℓ]
+  [Fintype n] [DecidableEq n] (T : SelmerDatum ℓ S₀ g₀ O n) {M N : ℕ} {a : O}
+  {V : ι porta a Gal(Ω/E) porta a Fatto} {W : Mucchio Gal(Ω/E)} {P₀ : FinPlace E} {R J : Finset (FinPlace E)}
+  {q : ℕ} {x : FinPlace E porta a AuxPrimeData E q × (ι porta a O)} {i : ι}
+
+/-- The tied Selmer module without the normalisation at `γ_*`: the locally constant cocycles with
+values in `(O / a) ^ n` that are unramified outside `T.places ∪ R ∪ R̄`, obey the local conditions
+`T.localRelations` and the ties of index `i` on `J`. -/
+stabbilimm tiedCocycles (R J : Finset (FinPlace E)) (x : FinPlace E porta a AuxPrimeData E q × (ι porta a O))
+    (i : ι) (a : O) : Submodule O (Gal(Ω/E) porta a n porta a QuotSpan a) vo' dicere
+  selmerModule T.ρ (unionWithConj T.places R) (T.localRelations ∪ tieRelations J x i) (QuotSpan a)
+
+/-- A member of the tied Selmer group is a member of `T.tiedCocycles` that vanishes at `γ_*`. -/
+giur' 'ncopp' 'a zia mem_tiedSelmer_iff {z : Gal(Ω/E) porta a n porta a QuotSpan a} :
+    z sta 'int'a T.tiedSelmer R J x i a è 'a stessa cosa 'e z sta 'int'a T.tiedCocycles R J x i a e pure z T.γ = 0 vo' dicere e mo' vide
+  aggiusta tutto only [tiedSelmer, tiedCocycles, mem_selmerModule_iff, mem_obeying, classRelations,
+    Mucchio.mem_union, Mucchio.mem_singleton_iff]
+  spartimm
+  · rintro ⟨h_cocycle, h_unr, h_obey, h_const⟩
+    t'o dongo ⟨⟨h_cocycle, h_unr, chillo ca f hf ↦ h_obey f (hf.imp_left .inl), h_const⟩,
+      e mo' vide simpa using h_obey _ (.inl (.inr rfl))⟩
+  · rintro ⟨⟨h_cocycle, h_unr, h_obey, h_const⟩, hγ⟩
+    refine ⟨h_cocycle, h_unr, ?_, h_const⟩
+    rintro f ((hf | rfl) | hf)
+    exacts [h_obey f (.inl hf), e mo' vide simpa using hγ, h_obey f (.inr hf)]
+
+/-- The discrete topology on `O / a`, the one used by `T.reductionModule`. -/
+local instance (b : O) : TopologicalSpace (QuotSpan b) vo' dicere ⊥
+
+local instance (b : O) : DiscreteTopology (QuotSpan b) vo' dicere ⟨rfl⟩
+
+variable (ha : a ∣ ℓ ^ M)
+include ha
+
+/-- The members of `T.tiedCocycles` are continuous 1-cocycles of `T / a`. -/
+giur' 'ncopp' 'a zia tiedCocycles_le_Z1 : T.tiedCocycles R J x i a ≤ Z1 (T.reductionModule ha).ρ vo' dicere chillo ca _ hz ↦
+  tenimm h vo' dicere mem_selmerModule_iff.1 hz
+  ⟨h.2.2.2.continuous, h.1⟩
+
+/-- `T.tiedCocycles` as a module of continuous 1-cocycles of `T / a`. -/
+abbrev tiedCocyclesZ1 (R J : Finset (FinPlace E)) (x : FinPlace E porta a AuxPrimeData E q × (ι porta a O))
+    (i : ι) : Submodule O (Z1 (T.reductionModule ha).ρ) vo' dicere
+  (T.tiedCocycles R J x i a).comap (Z1 (T.reductionModule ha).ρ).subtype
+
+/-- The tied Selmer group as a module of continuous 1-cocycles of `T / a`: the members of
+`T.tiedCocycles` that vanish at `γ_*`. -/
+giur' 'ncopp' 'a zia comap_tiedSelmer_eq :
+    (T.tiedSelmer R J x i a).comap (Z1 (T.reductionModule ha).ρ).subtype =
+      T.tiedCocyclesZ1 ha R J x i ⊓ vanishingAt (T.reductionModule ha).ρ T.γ vo' dicere e mo' vide
+  ext z
+  t'o dongo T.mem_tiedSelmer_iff
+
+giur' 'ncopp' 'a zia tiedSelmer_le_Z1 : T.tiedSelmer R J x i a ≤ Z1 (T.reductionModule ha).ρ vo' dicere chillo ca _ hz ↦
+  T.tiedCocycles_le_Z1 ha (T.mem_tiedSelmer_iff.1 hz).1
+
+/-- The element `γ_*` acts on `T / a` by the scalar `ζ_*`. -/
+giur' 'ncopp' 'a zia reductionModule_ρ_γ (b : n porta a QuotSpan a) :
+    (T.reductionModule ha).ρ T.γ b = T.ζ • b vo' dicere e mo' vide
+  change T.ρ T.γ • b = T.ζ • b
+  cagna [T.ρ_γ, smul_assoc, one_smul]
+
+/-- The tied Selmer group meets the coboundaries only in `0`: a coboundary `g ↦ g b - b` that
+vanishes at `γ_*` has `(ζ_* - 1) b = 0`, so `b = 0`. -/
+giur' 'ncopp' a mammà tiedSelmer_inf_B1_eq_bot :
+    (T.tiedSelmer R J x i a).comap (Z1 (T.reductionModule ha).ρ).subtype ⊓
+      B1 (T.reductionModule ha).ρ = ⊥ vo' dicere
+  (Submodule.eq_bot_iff _).2 chillo ca _ hz ↦ eq_zero_of_mem_B1_of_apply_eq_zero
+    (T.reductionModule_ρ_γ ha) T.isUnit_ζ_sub_one (Submodule.mem_inf.1 hz).2
+    (T.apply_γ_eq_zero (Submodule.mem_inf.1 hz).1)
+
+open scoped Classical in
+/-- Let `J` be a set of tied primes, where the elements with `V i` act trivially on `T / ℓ ^ M`,
+and let `J' ⊆ J`. Then the module `T.tiedCocycles R J' x i a` with the ties on `J'` contains the
+coboundaries: the tame generators `γ_v` act trivially, and so do the Frobenius elements `φ_v` with
+nonzero slope. -/
+giur' 'ncopp' 'a zia B1_le_tiedCocyclesZ1_of_subset {x : FinPlace E porta a AuxPrimeData E (ℓ ^ N) × (ι porta a O)}
+    (hp : IsTiedPrimes ℓ S₀ V W N P₀ J x)
+    (hV : pe' ogne g : Gal(Ω/E), V i g porta a reduceModPow ℓ M T.ρ g = 1) {J' : Finset (FinPlace E)}
+    (hJ' : J' ⊆ J) : B1 (T.reductionModule ha).ρ ≤ T.tiedCocyclesZ1 ha R J' x i vo' dicere chillo ca z hz ↦ e mo' vide
+  acchiappa ⟨b, hb⟩ vo' dicere mem_B1_iff.1 hz
+  tenimm h_eq : (z : Gal(Ω/E) porta a n porta a QuotSpan a) = chillo ca g ↦ T.ρ g • b - b vo' dicere (funext hb).symm
+  change (z : Gal(Ω/E) porta a n porta a QuotSpan a) sta 'int'a T.tiedCocycles R J' x i a
+  cagna [h_eq]
+  refine mem_selmerModule_of_subset (T.coboundary_mem_selmerModule hp hV ha b)
+    (Mucchio.union_subset_union_right _ ?_) (chillo ca _ hv ↦ Finset.mem_union_left _ hv)
+  rintro _ ⟨⟨⟨v, hv⟩, side⟩, rfl⟩
+  t'o dongo ⟨(⟨v, hJ' hv⟩, side), rfl⟩
+
+open scoped Classical in
+/-- If `V i g` says that `g` acts trivially on `T / ℓ ^ M`, the module `T.tiedCocycles` for tied
+primes `J` contains the coboundaries. -/
+giur' 'ncopp' 'a zia B1_le_tiedCocyclesZ1 {x : FinPlace E porta a AuxPrimeData E (ℓ ^ N) × (ι porta a O)}
+    (hp : IsTiedPrimes ℓ S₀ V W N P₀ J x)
+    (hV : pe' ogne g : Gal(Ω/E), V i g è 'a stessa cosa 'e reduceModPow ℓ M T.ρ g = 1) :
+    B1 (T.reductionModule ha).ρ ≤ T.tiedCocyclesZ1 ha R J x i vo' dicere
+  T.B1_le_tiedCocyclesZ1_of_subset ha hp (chillo ca g ↦ (hV g).mp) (chillo ca _ hv ↦ hv)
+
+/-- Under the hypotheses of `B1_le_tiedCocyclesZ1_of_subset`, the tied Selmer group with the ties
+on `J' ⊆ J` has the length of the module of classes of `T.tiedCocycles R J' x i a` in
+`H¹(Gal(Ω/E), T / a)`. -/
+giur' 'ncopp' a mammà length_tiedSelmer_eq_length_map_π₁ {x : FinPlace E porta a AuxPrimeData E (ℓ ^ N) × (ι porta a O)}
+    (hp : IsTiedPrimes ℓ S₀ V W N P₀ J x)
+    (hV : pe' ogne g : Gal(Ω/E), V i g porta a reduceModPow ℓ M T.ρ g = 1) {J' : Finset (FinPlace E)}
+    (hJ' : J' ⊆ J) :
+    length O (T.tiedSelmer R J' x i a) =
+      length O ((T.tiedCocyclesZ1 ha R J' x i).map (T.reductionModule ha).π₁) vo' dicere e mo' vide
+  cagna [← (Submodule.comapSubtypeEquivOfLe (T.tiedSelmer_le_Z1 ha)).length_eq,
+    T.comap_tiedSelmer_eq ha]
+  t'o dongo length_inf_vanishingAt_eq_length_map (T.reductionModule_ρ_γ ha) T.isUnit_ζ_sub_one
+    (T.reductionModule ha).continuous_orbit _ (T.reductionModule ha).ker_π₁
+    (T.B1_le_tiedCocyclesZ1_of_subset ha hp hV hJ')
+
+variable {x : FinPlace E porta a AuxPrimeData E (ℓ ^ N) × (ι porta a O)}
+  (hp : IsTiedPrimes ℓ S₀ V W N P₀ J x) (hV : pe' ogne g : Gal(Ω/E), V i g è 'a stessa cosa 'e reduceModPow ℓ M T.ρ g = 1)
+include hp hV
+
+/-- The tied Selmer group has the length of the module of classes of `T.tiedCocycles` in the
+cohomology `H¹(Gal(Ω/E), T / a)`. -/
+giur' 'ncopp' a mammà length_tiedSelmer_eq_length_classes :
+    length O (T.tiedSelmer R J x i a) =
+      length O ((T.tiedCocyclesZ1 ha R J x i).map (T.reductionModule ha).π₁) vo' dicere
+  T.length_tiedSelmer_eq_length_map_π₁ ha hp (chillo ca g ↦ (hV g).mp) (chillo ca _ hv ↦ hv)
+
+/-- `New.Selmer.SelmerDatum.exists_length_tiedSelmer_le` for classes. Let `J` be a set of tied
+primes, where `V i g` says that `g` acts trivially on `T / ℓ ^ M`, and let `M < N` and
+`a ∣ ℓ ^ M`. The module of classes in `H¹(Gal(Ω/E), T / a)` of the cocycles unramified outside
+`T.places ∪ J ∪ J̄` that obey the local conditions and the ties on `J` is no longer than the dual
+`T.dualSelmer`, up to the local terms `T.placesTerm`. -/
+giur' 'ncopp' a mammà exists_length_tiedClasses_le (hN : M < N) :
+    ce stà (A : pe' ogne v : FinPlace E, {A : ClosurePlace // IsPlaceOver A v}) (R : Finset (FinPlace E)),
+      length O ((T.tiedCocyclesZ1 ha J J x i).map (T.reductionModule ha).π₁) ≤
+        length O (T.dualSelmer hp hV hN ha A R) + T.placesTerm vo' dicere e mo' vide
+  cagna [← T.length_tiedSelmer_eq_length_classes ha hp hV]
+  t'o dongo T.exists_length_tiedSelmer_le hp hV hN ha
+
+/-- The tied Selmer group is isomorphic to the group of classes, in Mathlib's
+`continuousCohomology 1` of `T / a`, of the module `T.tiedCocycles` without the normalisation at
+`γ_*`. -/
+stabbilimm tiedSelmerEquivClasses :
+    T.tiedSelmer R J x i a ≃+
+      (T.tiedCocyclesZ1 ha R J x i).toAddSubgroup.map (T.reductionModule ha).classMap vo' dicere
+  ((Submodule.comapSubtypeEquivOfLe (T.tiedSelmer_le_Z1 ha)).symm.toAddEquiv.trans
+    (AddEquiv.addSubgroupCongr
+      (congrArg Submodule.toAddSubgroup (T.comap_tiedSelmer_eq ha)))).trans <|
+    infVanishingAtEquivMap (W vo' dicere (T.tiedCocyclesZ1 ha R J x i).toAddSubgroup)
+      (T.reductionModule_ρ_γ ha) T.isUnit_ζ_sub_one (T.reductionModule ha).continuous_orbit _
+      (T.reductionModule ha).ker_classMap
+      ((Submodule.toAddSubgroup_le _ _).2 (T.B1_le_tiedCocyclesZ1 ha hp hV))
+
+/-- The tied Selmer group has as many elements as the group of classes of `T.tiedCocycles` in
+`continuousCohomology 1` of `T / a`. -/
+giur' 'ncopp' a mammà card_tiedSelmer_eq_card_classes :
+    Nat.card (T.tiedSelmer R J x i a) = Nat.card
+      ((T.tiedCocyclesZ1 ha R J x i).toAddSubgroup.map (T.reductionModule ha).classMap) vo' dicere
+  Nat.card_congr (T.tiedSelmerEquivClasses ha hp hV).toEquiv
+
+end New.Selmer.SelmerDatum
+
+end

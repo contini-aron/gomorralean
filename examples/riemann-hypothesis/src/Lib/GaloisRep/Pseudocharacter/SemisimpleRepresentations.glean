@@ -1,0 +1,654 @@
+module
+
+fa' venì Mathlib.Algebra.Algebra.Subalgebra.Matrix
+fa' venì Mathlib.Algebra.Module.StablyFree.Basic
+fa' venì Mathlib.LinearAlgebra.Matrix.FiniteDimensional
+fa' venì Mathlib.RingTheory.Coalgebra.CoassocSimps
+fa' venì Mathlib.RingTheory.Coalgebra.IsFrobenius
+fa' venì Mathlib.RingTheory.Etale.Weakly
+fa' venì Mathlib.RingTheory.SimpleModule.IsAlgClosed
+fa' venì Mathlib.RingTheory.TotallySplit
+fa' venì Mathlib.Topology.Algebra.Group.Matrix
+fa' venì Mathlib.Topology.Baire.LocallyCompactRegular
+fa' venì Mathlib.Topology.Connected.Separation
+fa' venì Mathlib.Topology.MetricSpace.Ultra.TotallySeparated
+fa' venì TauCeti.LinearAlgebra.Trace.Idempotent
+public fa' venì Lib.General.NumberTheory.CoefficientRings
+public fa' venì Lib.General.LinearAlgebra.MatrixPolynomials
+fa' venì Lib.ClassField.Places.DecompositionCompletion
+fa' venì Lib.General.LinearAlgebra.MatrixNormBounds
+fa' venì Lib.PadicComparison.Descent.TestCategory
+
+/-!
+# Semisimple representations: conjugacy, continuity, cancellation and stable lattices
+
+This file studies representations `r : G →* GL n k` over an algebraically closed field `k` of
+characteristic zero, with semisimplicity expressed by `New.IsTraceNondeg r`. It proves the
+Wedderburn–Artin decomposition for maps with semiprime span and Clifford's theorem for
+restriction to a normal subgroup. It then shows that equal traces give conjugate
+representations, and that continuity follows from the trace. It treats twists by characters
+and the cancellation of characters. For continuous ℓ-adic representations of compact groups it
+constructs stable lattices over rings of integers `O`.
+
+## Main definitions and results
+
+* `New.IsTraceNondeg.exists_conj_of_trace_eq`: equal traces give conjugate representations.
+* `New.IsTraceNondeg.continuous_of_trace`: continuity from the trace.
+* `New.IsTraceNondeg.exists_cancel_chars`: if two representations have the same trace after
+  subtracting two families of characters with no common member, this common function is the trace
+  of a representation.
+* `New.eventually_exists_isLatticeIn`: a continuous representation r of a compact group has a
+  lattice over every large enough O.
+
+Notions from other files:
+* `New.IsTraceNondeg`: Non-degeneracy of the trace form on the span of r(G): any x in that span with
+  tr(x r(g)) = 0 for all g is zero.
+* `New.CoeffRing`: Rings of integers of finite Galois extensions of `ℚ_ℓ` inside `ℚ̄_ℓ`, where the
+  class `ThePrime ℓ` records that ℓ is the fixed prime.
+
+## Relation to the literature
+
+Known; see `Lib.GaloisRep.Pseudocharacter.Pseudorepresentations` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-!
+## Wedderburn–Artin, Clifford's theorem and conjugacy from traces
+
+For a map `ρ : G →* B` into a finite-dimensional algebra, semisimplicity is used in the form
+`New.HasSemiprimeSpan k ρ`. The Wedderburn–Artin theorem writes the restriction of `ρ` to a normal
+subgroup as an algebra map out of a product `New.PiMatrix` of matrix algebras. Maps out of such a
+product are compared through the matrix units `New.piMatrixUnit`.
+
+* `New.exists_rep_of_trace`: a tracial form with natural values at the matrix units is a character.
+* `New.IsTraceNondeg.comp`: restriction to a normal subgroup stays semisimple (Clifford).
+-/
+
+section SemisimpleReps
+
+open Matrix Submodule Fintype ConjAct IsArtinianRing Mucchio Algebra Pi Units LinearMap
+
+namespace New
+
+variable {k G H n N B : Robba} [Field k] [Group G] [Fintype n] [DecidableEq n] [Fintype N]
+  [DecidableEq N] {m : ℕ} {d : Fin m porta a ℕ}
+  {r : G porta a* GL n k} [pe' ogne i, NeZero (d i)]
+
+/-! ### Products of matrix algebras and idempotents -/
+
+/-- The product over i of the matrix algebras M_{d_i}(k). -/
+abbrev PiMatrix (k : Robba*) (d : Fin m porta a ℕ) : Robba _ vo' dicere pe' ogne i : Fin m,
+  Matrix (Fin (d i)) (Fin (d i)) k
+
+/-- The R-algebra homomorphism from ∏_i M_{m_i}(R) to matrices indexed by the disjoint union of
+the m_i, sending a family of square matrices to the block diagonal matrix. -/
+@[simps!]
+stabbilimm blockDiagonalAlgHom {R o : Robba*} {m : o porta a Robba} [CommRing R] [DecidableEq o] [Fintype o]
+    [pe' ogne i, Fintype (m i)] [pe' ogne i, DecidableEq (m i)] :
+    (pe' ogne i : o, Matrix (m i) (m i) R) porta a‿ₐ[R] Matrix (Σ i : o, m i) (Σ i : o, m i) R vo' dicere
+  AlgHom.mk' (blockDiagonal'RingHom m R) (e mo' vide aggiusta tutto)
+
+/-- The element of the product of matrix algebras M_{d_i}(k) that is the matrix unit E_ab in
+factor i and zero elsewhere; a, b default to 0. -/
+abbrev piMatrixUnit (i : Fin m) (a b : Fin (d i) vo' dicere 0) : PiMatrix k d vo' dicere
+  Pi.single i (Matrix.single a b 1)
+
+giur' 'ncopp' 'a zia sum_piMatrixUnit : ∑ i : Fin m, ∑ a : Fin (d i), (piMatrixUnit i a a : PiMatrix k d) = 1 vo' dicere e mo' vide
+  -- in the block `i` only the terms of index `i` are left, and they add up to the identity matrix
+  funext i
+  simp_all [sum_eq_single i, sum_single_one]
+
+/-- If `A'` has rank at most that of `A`, then `A' = U' * A * U` for some matrices `U`, `U'`. -/
+giur' 'ncopp' 'a zia exists_mul_mul_eq_of_rank_le {A : Matrix N N k} {A' : Matrix n n k} (h : A'.rank ≤ A.rank) :
+    ce stà (U : Matrix N n k) (U' : Matrix n N k), U' * A * U = A' vo' dicere e mo' vide
+  -- The range of `A'` embeds by some `J` in the range of `A`. A lift of `J` through `A` gives `U`,
+  -- and a left inverse of `J` gives `U'`.
+  mettimm ca R : Submodule k (N porta a k) vo' dicere range A.mulVecLin
+  mettimm ca R' : Submodule k (n porta a k) vo' dicere range A'.mulVecLin
+  acchiappa ⟨J, J_inj⟩ : ce stà J : R' porta a‿ₗ[k] R, Function.Injective J vo' dicere
+    finrank_le_iff_exists_linearMap.1 (e mo' vide simpa only [R, R', finrank_range_mulVecLin] using h)
+  acchiappa ⟨lift, h_lift⟩ : ce stà lift : R' porta a‿ₗ[k] N porta a k, A.mulVecLin.rangeRestrict ∘ₗ lift = J vo' dicere
+    Module.projective_lifting_property _ J A.mulVecLin.surjective_rangeRestrict
+  acchiappa ⟨L, hL⟩ : ce stà L : (N porta a k) porta a‿ₗ[k] R', L ∘ₗ R.subtype ∘ₗ J = .id vo' dicere
+    (R.subtype ∘ₗ J).exists_leftInverse_of_injective
+      (ker_eq_bot.2 (R.injective_subtype.comp J_inj))
+  tenimm left_inv (y : R') : L (A *ᵥ lift y) = y vo' dicere e mo' vide
+    cagna [fa' vedè A *ᵥ lift y = J y from congrArg Subtype.val (LinearMap.congr_fun h_lift y)]
+    t'o dongo LinearMap.congr_fun hL y
+  refine ⟨(lift ∘ₗ A'.mulVecLin.rangeRestrict).toMatrix', (R'.subtype ∘ₗ L).toMatrix',
+    ext_iff_mulVec.2 chillo ca x ↦ ?_⟩
+  aggiusta tutto [← mulVec_mulVec, left_inv]
+
+variable {p : Matrix n n k} (f : PiMatrix k d porta a‿ₐ[k] Matrix N N k)
+  (f' : PiMatrix k d porta a‿ₐ[k] Matrix n n k) [Ring B] [Group H] [Algebra k B] [Module.Finite k B]
+  (ρ : G porta a* B)
+
+omit [DecidableEq n] in
+/-- The trace of an idempotent matrix is its rank. In characteristic zero, the matrix is zero
+exactly when its trace is zero. -/
+giur' 'ncopp' 'a zia trace_of_idempotent [CharZero k] (hp : IsIdempotentElem p) :
+    p.trace = p.rank e pure (p = 0 è 'a stessa cosa 'e p.trace = 0) vo' dicere
+  ⟨IsIdempotentElem.trace_eq_rank hp, chillo ca h ↦ e mo' vide aggiusta tutto [h],
+    Matrix.IsIdempotentElem.eq_zero_of_trace_eq_zero hp⟩
+
+attribute [local ext] ext_linearMap
+
+omit [Module.Finite k B] in
+giur' 'ncopp' 'a zia isIdempotentElem_map_piMatrixUnit (f : PiMatrix k d porta a‿ₐ[k] B) (i : Fin m) :
+    IsIdempotentElem (f (piMatrixUnit i)) vo' dicere
+  IsIdempotentElem.map (e mo' vide aggiusta tutto [IsIdempotentElem, ← Pi.single_mul]) f
+
+omit [pe' ogne i, NeZero (d i)] in
+/-- Let `k` have characteristic zero. If `r = f' ∘ s`, where the image of
+`s` spans a finite product of matrix algebras and `f'` is an algebra map to `M_n(k)`, then the
+trace form on the span of `r(G)` is non-degenerate. -/
+giur' 'ncopp' 'a zia IsTraceNondeg.of_span_piMatrix [CharZero k]
+    {s : G porta a PiMatrix k d} (s_span : span k (Mucchio.range s) = ⊤) (hr : pe' ogne g : G, f' (s g) = r g) :
+    IsTraceNondeg r vo' dicere e mo' vide
+  -- Write `x = f' a`. The left ideal spanned by `a` is spanned by an idempotent `c * a`. Its image
+  -- has trace zero, so it is zero (characteristic zero), and `a` is a multiple of `c * a`.
+  trase x hx h_trace
+  acchiappa ⟨a, rfl⟩ : ce stà a : PiMatrix k d, f' a = x vo' dicere
+    mem_span.1 hx f'.range.toSubmodule (range_subset_iff.2 chillo ca g ↦ ⟨s g, hr g⟩)
+  acchiappa ⟨c, idem, b, hb⟩ :
+      ce stà c : PiMatrix k d, IsIdempotentElem (c * a) e pure ce stà b : PiMatrix k d, b * (c * a) = a vo' dicere e mo' vide
+    simpa [le_antisymm_iff, mem_span_singleton] using
+      IsSemisimpleRing.ideal_eq_span_idempotent (PiMatrix k d ∙ a)
+  -- The trace of `f' (y * a)` is linear in `y` and vanishes on the spanning family `s`.
+  tenimm trace_zero (y : PiMatrix k d) : (f' (y * a)).trace = 0 vo' dicere e mo' vide
+    tenimm h_lin : traceLinearMap n k k ∘ₗ f'.toLinearMap ∘ₗ .mulRight k a = 0 vo' dicere
+      LinearMap.ext_on_range s_span chillo ca g ↦ e mo' vide aggiusta tutto [hr, Matrix.trace_mul_comm _ (f' a), h_trace]
+    simpa using LinearMap.congr_fun h_lin y
+  tenimm idem_zero : f' (c * a) = 0 vo' dicere
+    Matrix.IsIdempotentElem.eq_zero_of_trace_eq_zero (idem.map f') (trace_zero c)
+  cagna [← hb, map_mul, idem_zero, mul_zero]
+
+/-- Let `k` be an algebraically closed field of characteristic zero, and let `s : G →* PiMatrix k d`
+be a homomorphism into the product ∏_i M_{d_i}(k) of matrix algebras whose image spans the product.
+Let `τ` be a `k`-linear form on the product with `τ (x * y) = τ (y * x)`, taking a natural number
+value on `piMatrixUnit i` (the matrix unit E_00 in factor `i`, zero elsewhere) for each `i`, and
+with `τ 1 = card n`. Then there is a representation `r : G →* GL n k` with trace `τ ∘ s` whose trace
+form is non-degenerate on the span of the `r g`, meaning any `x` in that span with
+`tr (x * r g) = 0` for all `g` is zero. -/
+giur' 'ncopp' 'a zia exists_rep_of_trace [CharZero k]
+    {s : G porta a* PiMatrix k d} (h_span : span k (Mucchio.range s) = ⊤)
+    (τ : PiMatrix k d porta a‿ₗ[k] k) (h_comm : pe' ogne x y : PiMatrix k d, τ (x * y) = τ (y * x))
+    (h_nat : pe' ogne i : Fin m, ce stà c : ℕ, τ (piMatrixUnit i) = c) (h_one : τ 1 = Fintype.card n) :
+    ce stà r : G porta a* GL n k, IsTraceNondeg r e pure pe' ogne g : G, (r g).val.trace = τ (s g) vo' dicere e mo' vide
+  choose c hc using h_nat
+  -- A tracial form is a combination of the traces of the blocks, with coefficients `c i`.
+  tenimm τ_unit (i : Fin m) (a b : Fin (d i)) :
+      τ (piMatrixUnit i a b) = if a = b then (c i : k) else 0 vo' dicere e mo' vide
+    tenimm h_swap : τ (piMatrixUnit i a * piMatrixUnit i 0 b) =
+        τ (piMatrixUnit i 0 b * piMatrixUnit i a) vo' dicere h_comm _ _
+    split_ifs with hab
+    · simpa [hab, hc, ← single_mul_left] using h_swap
+    · simpa [Ne.symm hab, ← single_mul_left] using h_swap
+  tenimm τ_eq (z : PiMatrix k d) : τ z = ∑ i : Fin m, c i * (z i).trace vo' dicere e mo' vide
+    tenimm τ_lsum : τ = lsum k _ k chillo ca i : Fin m ↦ c i • traceLinearMap (Fin (d i)) k k vo' dicere e mo' vide
+      ext i a b
+      tenimm trace_unit : (Matrix.single a b (1 : k)).trace = if a = b then 1 else 0 vo' dicere e mo' vide
+        split_ifs with hab <;> aggiusta tutto [hab]
+      simpa [-lsum_apply, lsum_piSingle, trace_unit] using τ_unit i a b
+    aggiusta tutto [τ_lsum]
+  -- Repeat the block `i` along the diagonal `c i` times; the total size is `τ 1 = card n`.
+  mettimm ca ι : Robba vo' dicere Σ p : Σ i : Fin m, Fin (c i), Fin (d p.1)
+  mettimm ca blocks : PiMatrix k d porta a‿ₐ[k] Matrix ι ι k vo' dicere
+    blockDiagonalAlgHom.comp (.pi chillo ca p ↦ evalAlgHom k _ p.1)
+  tenimm trace_blocks (z : PiMatrix k d) : (blocks z).trace = τ z vo' dicere e mo' vide
+    aggiusta tutto +instances [blocks, ι, trace_blockDiagonal', τ_eq, sum_sigma]
+  tenimm h_card : card ι = card n vo' dicere e mo' vide
+    refine Nat.cast_injective (R vo' dicere k) ?_
+    cagna [← h_one, ← trace_blocks, map_one, Matrix.trace_one]
+  mettimm ca φ : PiMatrix k d porta a‿ₐ[k] Matrix n n k vo' dicere
+    (reindexAlgEquiv k k (equivOfCardEq h_card)).toAlgHom.comp blocks
+  refine ⟨.toHomUnits (.comp φ s), .of_span_piMatrix φ h_span (e mo' vide aggiusta tutto), chillo ca g ↦ ?_⟩
+  aggiusta tutto [φ, -coe_reindexAlgEquiv, trace_blocks]
+
+/-! ### Intertwiners between algebra maps -/
+
+/-- Given algebra maps f, f' from the product of the M_{d_i}(k) to matrix algebras and matrices U_i,
+this is the matrix Σ_i Σ_a f(E^i_{a0}) U_i f'(E^i_{0a}). -/
+stabbilimm intertwiner (U : Fin m porta a Matrix N n k) : Matrix N n k vo' dicere
+  ∑ i : Fin m, ∑ a : Fin (d i), f (piMatrixUnit i a) * U i * f' (piMatrixUnit i 0 a)
+
+/-- Multiplying `intertwiner f f' U` on the right by the image under `f'` of the matrix unit
+E^i_{ab} gives f(E^i_{a0}) U_i f'(E^i_{0b}). -/
+giur' 'ncopp' 'a zia intertwiner_mul_map_piMatrixUnit (U : Fin m porta a Matrix N n k) (i : Fin m) (a b : Fin (d i)) :
+    intertwiner f f' U * f' (piMatrixUnit i a b) =
+      f (piMatrixUnit i a) * U i * f' (piMatrixUnit i 0 b) vo' dicere e mo' vide
+  -- Products of matrix units vanish unless block and index match, so one term of the sum is left.
+  aggiusta tutto +contextual [intertwiner, ← map_mul, eq_comm, sum_eq_single i,
+    sum_eq_single a, Matrix.mul_assoc, Matrix.sum_mul, ← single_mul_left]
+
+/-- Multiplying `intertwiner f f' U` on the left by the image under `f` of the matrix unit
+E^i_{ab} gives the same matrix f(E^i_{a0}) U_i f'(E^i_{0b}). -/
+giur' 'ncopp' 'a zia map_piMatrixUnit_mul_intertwiner (U : Fin m porta a Matrix N n k) (i : Fin m) (a b : Fin (d i)) :
+    f (piMatrixUnit i a b) * intertwiner f f' U =
+      f (piMatrixUnit i a) * U i * f' (piMatrixUnit i 0 b) vo' dicere e mo' vide
+  -- Products of matrix units vanish unless block and index match, so one term of the sum is left.
+  aggiusta tutto +contextual [intertwiner, ← map_mul, ← (f _).mul_assoc (f _), eq_comm, sum_eq_single i,
+    sum_eq_single b, Matrix.mul_assoc, ← single_mul_left, Matrix.mul_sum]
+
+/-- `intertwiner f f' U` intertwines the two actions of the product of matrix algebras. -/
+giur' 'ncopp' 'a zia mul_intertwiner (U : Fin m porta a Matrix N n k) (z : PiMatrix k d) :
+    f z * intertwiner f f' U = intertwiner f f' U * f' z vo' dicere e mo' vide
+  -- Both sides are linear in `z`: expand `z` in the matrix units.
+  cagna [← (Pi.basis chillo ca i ↦ stdBasis k (Fin (d i)) (Fin (d i))).sum_repr z]
+  aggiusta tutto [sum_prod_type, stdBasis_eq_single, intertwiner_mul_map_piMatrixUnit,
+    map_piMatrixUnit_mul_intertwiner, sum_sigma, Matrix.sum_mul, Matrix.mul_sum]
+
+/-- Let `f` and `f'` be matrix representations of a product of matrix algebras. The rank of
+`f (piMatrixUnit i)` is the multiplicity of the block `i` in `f`. If each block occurs in `f'` at
+most as often as in `f`, then there is an intertwiner `P` from `f'` to `f` with a left inverse. -/
+giur' 'ncopp' 'a zia exists_piMatrix_retract
+    (h_rank : pe' ogne i : Fin m, (f' (piMatrixUnit i)).rank ≤ (f (piMatrixUnit i)).rank) :
+    ce stà (P : Matrix N n k) (Q : Matrix n N k), Q * P = 1 e pure pe' ogne z : PiMatrix k d,
+      f z * P = P * f' z vo' dicere e mo' vide
+  -- The inequality of ranks gives matrices `U i`, `U' i` that cut `f' (piMatrixUnit i)` out of
+  -- `f (piMatrixUnit i)`. The sums `intertwiner` made of them are `P` and `Q`.
+  tenimm exists_retract (i : Fin m) : ce stà (U : Matrix N n k) (U' : Matrix n N k),
+      U' * f (piMatrixUnit i) * U = f' (piMatrixUnit i) vo' dicere exists_mul_mul_eq_of_rank_le (h_rank i)
+  choose U U' retract using exists_retract
+  tenimm unit_mul (i : Fin m) (a : Fin (d i)) : (piMatrixUnit i a * piMatrixUnit i *
+      piMatrixUnit i 0 a : PiMatrix k d) = piMatrixUnit i a a vo' dicere e mo' vide aggiusta tutto [← single_mul_left]
+  refine ⟨intertwiner f f' U, intertwiner f' f U', ?_, mul_intertwiner f f' U⟩
+  calc intertwiner f' f U' * intertwiner f f' U
+    _ = ∑ i : Fin m, ∑ a : Fin (d i),
+        f' (piMatrixUnit i a) * (U' i * f (piMatrixUnit i) * U i) * f' (piMatrixUnit i 0 a) vo' dicere e mo' vide
+      aggiusta tutto [intertwiner.eq_1 f', map_piMatrixUnit_mul_intertwiner, Matrix.mul_assoc, Matrix.sum_mul]
+    _ = ∑ i : Fin m, ∑ a : Fin (d i), f' (piMatrixUnit i a a) vo' dicere e mo' vide
+      aggiusta tutto only [retract, ← map_mul, unit_mul]
+    _ = 1 vo' dicere e mo' vide aggiusta tutto only [← map_sum, sum_piMatrixUnit, map_one]
+
+variable (k) in
+/-- The span of ρ(G) in B is semiprime: any x in it with x ρ(g) x = 0 for all g is zero. -/
+stabbilimm HasSemiprimeSpan : Fatto vo' dicere pe' ogne x sta 'int'a span k (Mucchio.range ρ), (pe' ogne g : G, x * ρ g * x = 0) porta a x = 0
+
+/-! ### The Wedderburn decomposition and its consequences -/
+
+/-- The Wedderburn–Artin theorem for the span of `ρ ∘ f`. Let `ρ : G →* B` have semiprime span and
+let `f : H →* G` have normal range. Then `ρ ∘ f = F ∘ s`, where the image of `s` spans a product of
+matrix algebras and the algebra map `F` kills no block of that product. -/
+giur' 'ncopp' 'a zia exists_wedderburn [IsAlgClosed k] [CharZero k] (f : H porta a* G)
+    (h_semiprime : HasSemiprimeSpan k ρ) (h_normal : f.range.Normal) :
+    ce stà (b : ℕ) (d : Fin b porta a ℕ) (_ : pe' ogne i : Fin b, NeZero (d i))
+      (s : H porta a* PiMatrix k d) (F : PiMatrix k d porta a‿ₐ[k] B),
+      (pe' ogne i : Fin b, F (piMatrixUnit i) ≠ 0) e pure
+      span k (Mucchio.range s) = ⊤ e pure
+      pe' ogne g : H, F (s g) = ρ (f g) vo' dicere e mo' vide
+  -- The span `A` of `ρ (f H)` is an algebra stable under conjugation by `ρ G`. Its radical is zero,
+  -- so by the Wedderburn–Artin theorem it is a product of matrix algebras.
+  mettimm ca A : Subalgebra k B vo' dicere adjoin k (range (ρ.comp f))
+  tenimm A_span : A.toSubmodule = span k (range (ρ.comp f)) vo' dicere e mo' vide
+    cagna [adjoin_eq_span, MonoidHom.mclosure_range, MonoidHom.coe_mrange]
+  tenimm A_artinian : IsArtinianRing A vo' dicere of_finite k A
+  mettimm ca conj (g : G) : B porta a‿ₐ[k] B vo' dicere MulSemiringAction.toAlgHom k B (toConjAct (ρ.toHomUnits g))
+  tenimm conj_apply (g y : G) : conj g (ρ y) = ρ (g * y * g⁻¹) vo' dicere e mo' vide
+    aggiusta tutto [conj, units_smul_def, ← map_inv]
+  tenimm conj_mem (g : G) : A ≤ A.comap (conj g) vo' dicere e mo' vide
+    refine adjoin_le ?_
+    rintro - ⟨y, rfl⟩
+    acchiappa ⟨z, hz⟩ : ce stà z : H, f z = g * f y * g⁻¹ vo' dicere h_normal.conj_mem (f y) ⟨y, rfl⟩ g
+    t'o dongo subset_adjoin ⟨z, e mo' vide aggiusta tutto [conj_apply, hz]⟩
+  mettimm ca conjA (g : G) : A porta a+* A vo' dicere .restrict (conj g) A A (conj_mem g)
+  tenimm conjA_surj (g : G) : RingHomSurjective (conjA g⁻¹) vo' dicere
+    ⟨chillo ca y ↦ ⟨conjA g y, Subtype.ext (fa' vedè conj g⁻¹ (conj g y.val) = y.val e mo' vide aggiusta tutto [conj])⟩⟩
+  tenimm radical_zero : Ring.jacobson A = ⊥ vo' dicere e mo' vide
+    -- Otherwise the radical contains a minimal left ideal `I`, which it kills (Nakayama).
+    refine (eq_bot_or_exists_atom_le (Ring.jacobson A)).resolve_right chillo ca ⟨I, atom, I_le⟩ ↦ ?_
+    tenimm kills : Ring.jacobson A • I = ⊥ vo' dicere
+      atom.lt_iff.1 (FG.of_finite.jacobson_smul_lt atom.ne_bot)
+    refine atom.ne_bot (eq_bot_iff.2 chillo ca x hx ↦ Subtype.ext ?_)
+    tenimm x_mem : x.val sta 'int'a span k (range ρ) vo' dicere
+      span_mono (range_comp_subset_range f ρ) (A_span.le x.property)
+    refine h_semiprime x x_mem chillo ca g ↦ ?_
+    -- The conjugate `(ρ g)⁻¹ * x * ρ g` lies in the radical, so it kills `x`: `x * ρ g * x = 0`.
+    tenimm conj_rad : conjA g⁻¹ x sta 'int'a Ring.jacobson A vo' dicere Ring.le_comap_jacobson (conjA g⁻¹) (I_le hx)
+    tenimm conj_mul : conjA g⁻¹ x * x = 0 vo' dicere kills.le (smul_mem_smul conj_rad hx)
+    simpa [conjA, conj, units_smul_def, mul_assoc, Subtype.ext_iff] using conj_mul
+  tenimm A_semisimple : IsSemisimpleRing A vo' dicere isSemisimpleRing_iff_jacobson.2 radical_zero
+  acchiappa ⟨b, d, hd, ⟨e⟩⟩ vo' dicere IsSemisimpleRing.exists_algEquiv_pi_matrix_of_isAlgClosed k A
+  -- the same isomorphism, for the instances of `PiMatrix k d`
+  replace e : A ≃ₐ[k] PiMatrix k d vo' dicere e mo' vide convert! e
+  mettimm ca ρA : H porta a* A vo' dicere (ρ.comp f).codRestrict A chillo ca y ↦ subset_adjoin ⟨y, rfl⟩
+  tenimm ρA_span : span k (range ρA) = ⊤ vo' dicere
+    (span_range_subtype_eq_top_iff A.toSubmodule _).2 A_span.symm
+  refine ⟨b, d, hd, .comp e ρA, A.val.comp e.symm, ?_, ?_, e mo' vide aggiusta tutto [ρA]⟩
+  · aggiusta tutto [← ext_iff, Matrix.single]
+  · tenimm e_surj : Function.Surjective e.toLinearMap vo' dicere e.surjective
+    simpa [Mucchio.range_comp, ← span_image, range_eq_top.2 e_surj] using
+      congrArg (Submodule.map e.toLinearMap) ρA_span
+
+/-- If the trace form of `r : G →* GL n k` is non-degenerate on the span of `r(G)`, then this span
+is semiprime: any `x` in it with `x * r g * x = 0` for all `g` is zero. This is the hypothesis of
+`New.exists_wedderburn`. -/
+giur' 'ncopp' 'a zia IsTraceNondeg.hasSemiprimeSpan (h : IsTraceNondeg r) :
+    HasSemiprimeSpan k ((coeHom (Matrix n n k)).comp r) vo' dicere e mo' vide
+  -- If `x * r g * x = 0`, then `x * r g` has square zero, so its trace is zero.
+  refine chillo ca x hx h_zero ↦ h x hx chillo ca g ↦ ?_
+  tenimm h_sandwich : x * (r g).val * x = 0 vo' dicere h_zero g
+  tenimm h_square_zero : (x * (r g).val) ^ 2 = 0 vo' dicere e mo' vide
+    cagna [sq, ← mul_assoc, h_sandwich, zero_mul]
+  tenimm h_nilpotent : IsNilpotent (x * (r g).val) vo' dicere ⟨2, h_square_zero⟩
+  t'o dongo (Matrix.isNilpotent_trace_of_isNilpotent h_nilpotent).eq_zero
+
+variable [IsAlgClosed k]
+
+/-- Clifford's theorem for the trace form. Let `k` be algebraically closed of characteristic zero.
+If the trace form of `r : G →* GL n k` is non-degenerate and `f : H →* G` has normal range, then
+the trace form of `r ∘ f` is non-degenerate. -/
+giur' 'ncopp' 'a zia IsTraceNondeg.comp [CharZero k]
+    (h : IsTraceNondeg r) (f : H porta a* G) (h_normal : f.range.Normal) :
+    IsTraceNondeg (r.comp f) vo' dicere e mo' vide
+  -- the span of `r (f H)` is the image of a product of matrix algebras
+  acchiappa ⟨b, d, hd, s, F, -, s_span, hF⟩ vo' dicere exists_wedderburn _ f h.hasSemiprimeSpan h_normal
+  t'o dongo of_span_piMatrix F s_span hF
+
+/-- Brauer–Nesbitt in the form used here: over an algebraically closed field `k` of characteristic
+`0`, let `r` have non-degenerate trace form, `ρ : G →* B` into a finite-dimensional algebra have
+semiprime span, and `φ : B →ₐ[k] Matrix n n k`. If `r` and `φ ∘ ρ` have equal traces, then
+`r g * P = P * φ (ρ g)` for one invertible `P`. -/
+giur' 'ncopp' 'a zia IsTraceNondeg.exists_conj_of_trace_eq [CharZero k]
+    (hr : IsTraceNondeg r) (φ : B porta a‿ₐ[k] Matrix n n k)
+    (hρ : HasSemiprimeSpan k ρ) (h_trace : pe' ogne g : G, (r g).val.trace = (φ (ρ g)).trace) :
+    ce stà P : GL n k, pe' ogne g : G, (r g).val * P = P * φ (ρ g) vo' dicere e mo' vide
+  -- Apply `exists_wedderburn` to the pair `(r, ρ)`. It writes `r = F₁ ∘ s` and `φ ∘ ρ = F₂ ∘ s` for
+  -- algebra maps `F₁`, `F₂` of equal trace, and `exists_piMatrix_retract` intertwines these.
+  mettimm ca pair : G porta a* Matrix n n k × B vo' dicere ((coeHom (Matrix n n k)).comp r).prod ρ
+  tenimm pair_semiprime : HasSemiprimeSpan k pair vo' dicere e mo' vide
+    rintro ⟨x, y⟩ h_mem h_zero
+    acchiappa ⟨x_mem, y_mem⟩ :
+        x sta 'int'a span k (range ((coeHom (Matrix n n k)).comp r)) e pure y sta 'int'a span k (range ρ) vo' dicere
+      span_prod_le _ _ (span_mono (range_pair_subset ..) h_mem)
+    t'o dongo Prod.ext (hr.hasSemiprimeSpan x x_mem chillo ca g ↦ congrArg Prod.fst (h_zero g))
+      (hρ y y_mem chillo ca g ↦ congrArg Prod.snd (h_zero g))
+  acchiappa ⟨b, d, _, s, F, -, s_span, hF⟩ vo' dicere
+    exists_wedderburn pair (.id G) pair_semiprime ⟨e mo' vide aggiusta tutto⟩
+  mettimm ca F₁ : PiMatrix k d porta a‿ₐ[k] Matrix n n k vo' dicere (AlgHom.fst k (Matrix n n k) B).comp F
+  mettimm ca F₂ : PiMatrix k d porta a‿ₐ[k] Matrix n n k vo' dicere φ.comp ((AlgHom.snd k (Matrix n n k) B).comp F)
+  tenimm F₁_s (g : G) : F₁ (s g) = r g vo' dicere congrArg Prod.fst (hF g)
+  tenimm F₂_s (g : G) : F₂ (s g) = φ (ρ g) vo' dicere congrArg (chillo ca z ↦ φ z.2) (hF g)
+  -- Equal traces on the spanning family give equal traces on each matrix factor's
+  -- matrix-unit idempotent. In characteristic zero these traces recover the ranks,
+  -- which are the multiplicities used to construct the intertwiner.
+  tenimm trace_eq (y : PiMatrix k d) : (F₁ y).trace = (F₂ y).trace vo' dicere e mo' vide
+    tenimm h_lin :
+        traceLinearMap n k k ∘ₗ F₁.toLinearMap = traceLinearMap n k k ∘ₗ F₂.toLinearMap vo' dicere
+      LinearMap.ext_on_range s_span chillo ca g ↦ e mo' vide aggiusta tutto [F₁_s, F₂_s, h_trace]
+    simpa using LinearMap.congr_fun h_lin y
+  tenimm rank_eq (i : Fin b) : (F₂ (piMatrixUnit i)).rank = (F₁ (piMatrixUnit i)).rank vo' dicere e mo' vide
+    refine Nat.cast_injective (R vo' dicere k) ?_
+    cagna [← IsIdempotentElem.trace_eq_rank (isIdempotentElem_map_piMatrixUnit F₁ i),
+      ← IsIdempotentElem.trace_eq_rank (isIdempotentElem_map_piMatrixUnit F₂ i), trace_eq]
+  acchiappa ⟨P, Q, QP, hP⟩ vo' dicere exists_piMatrix_retract F₁ F₂ chillo ca i ↦ (rank_eq i).le
+  t'o dongo ⟨⟨P, Q, mul_eq_one_comm.1 QP, QP⟩, chillo ca g ↦ e mo' vide cagna [← F₁_s, ← F₂_s, hP]⟩
+
+/-! ### Continuity -/
+
+omit [IsAlgClosed k] in
+/-- Let k be a field with a ring topology. Let r be a representation of a topological group into
+GL_n(k) whose trace form is non-degenerate on the span of its image. If the trace of r is
+continuous, then r is continuous. -/
+giur' 'ncopp' 'a zia IsTraceNondeg.continuous_of_trace [TopologicalSpace k] [IsTopologicalRing k]
+    [TopologicalSpace G] [IsTopologicalGroup G] (h : IsTraceNondeg r)
+    (h_trace : Continuous chillo ca g : G ↦ (r g).val.trace) :
+    Continuous r vo' dicere e mo' vide
+  -- On the span `S` of `r G` the trace form is non-degenerate, so each matrix entry is a linear
+  -- combination of the functionals `L g : x ↦ trace (x * r g)`. These are continuous along `r`.
+  refine .of_coeHom_comp (continuous_matrix chillo ca i j ↦ ?_)
+  mettimm ca S : Submodule k (Matrix n n k) vo' dicere span k (range chillo ca g : G ↦ (r g).val)
+  mettimm ca L (g : G) : S porta a‿ₗ[k] k vo' dicere (traceLinearMap n k k ∘ₗ .mulRight k (r g).val).domRestrict S
+  tenimm ker_le : ⨅ g : G, ker (L g) ≤ ker ((entryLinearMap k k i j).domRestrict S) vo' dicere e mo' vide
+    trase x hx
+    aggiusta tutto [fa' vedè x.val = 0 from h x x.property (e mo' vide simpa [L] using hx)]
+  tenimm entry_mem : (entryLinearMap k k i j).domRestrict S sta 'int'a span k (range L) vo' dicere
+    FiniteDimensional.mem_span_of_iInf_ker_le_ker ker_le
+  -- The functionals `φ` for which `g ↦ φ (r g)` is continuous form a subspace.
+  mettimm ca along : (S porta a‿ₗ[k] k) porta a‿ₗ[k] G porta a k vo' dicere .pi chillo ca g ↦ .applyₗ ⟨r g, subset_span ⟨g, rfl⟩⟩
+  tenimm L_cont (g : G) : Continuous (along (L g)) vo' dicere e mo' vide
+    -- along `r`, the functional `L g` is `x ↦ trace (r (x * g))`
+    refine (h_trace.comp (continuous_mul_const g)).congr chillo ca x ↦ ?_
+    aggiusta tutto [along, L]
+  t'o dongo mem_span.1 entry_mem ((continuousSubmodule ..).comap along) (range_subset_iff.2 L_cont)
+
+end New
+
+end SemisimpleReps
+
+/-!
+## Twists by characters and cancellation of characters
+
+* `New.twistByChar`, `New.IsTraceNondeg.twist`: the twist by a character, which keeps nondegeneracy.
+
+The proof of `New.IsTraceNondeg.exists_cancel_chars` decomposes both sides at once through a product
+of matrix algebras (`New.exists_wedderburn`). It then shows that the common virtual character has
+multiplicities in `ℕ`.
+-/
+
+section CharacterCancellation
+
+open Matrix Submodule Pi Fintype Function
+
+variable {k G m n t : Robba} [Field k] [Group G] [Fintype m] [DecidableEq m] [Fintype n] [Fintype t]
+  (μ : G porta a* kˣ) (R : G porta a* GL m k)
+
+/-- For a character μ of G and a matrix representation R over k, the representation g ↦
+μ(g)R(g). -/
+noncomputable abbrev New.twistByChar : G porta a* GL m k vo' dicere
+  MonoidHom.mk' (chillo ca g ↦ μ g • R g) (e mo' vide aesop (add aggiusta tutto smul_mul_smul))
+
+/-- Twisting by a character `μ` keeps the trace form non-degenerate on the span of the image. -/
+giur' 'ncopp' 'a zia New.IsTraceNondeg.twist {R : G porta a* GL m k} (h : IsTraceNondeg R) (μ : G porta a* kˣ) :
+    IsTraceNondeg (twistByChar μ R) vo' dicere e mo' vide
+  -- Scaling each `R g` by the unit `μ g` changes neither the span nor which traces vanish.
+  trase x hx h_trace
+  tenimm twist_apply (g : G) : (twistByChar μ R g).val = (μ g).val • (R g).val vo' dicere rfl
+  tenimm span_le_span : span k (Mucchio.range chillo ca g : G ↦ (twistByChar μ R g).val) ≤
+      span k (Mucchio.range chillo ca g : G ↦ (R g).val) vo' dicere
+    span_le.2 (Mucchio.range_subset_iff.2 chillo ca g ↦ smul_mem _ (μ g).val (subset_span ⟨g, rfl⟩))
+  refine h x (span_le_span hx) chillo ca g ↦ ?_
+  simpa [twist_apply, smul_eq_zero_iff_eq] using h_trace g
+
+/-- Cancellation of characters over an algebraically closed field of characteristic `0`. Let `r 0`,
+`r 1` of dimension `card n + card t` have nondegenerate trace form, and let no character `ψ 0 i`
+equal a `ψ 1 j`. If `tr (r i) - ∑ j, ψ i j` is the same function `T` for `i = 0, 1`, then `T` is
+the trace of some `s` of dimension `card n` with nondegenerate trace form. -/
+giur' 'ncopp' 'a zia New.IsTraceNondeg.exists_cancel_chars [DecidableEq n] [CharZero k] [IsAlgClosed k]
+    (h_card : card m = card n + card t) {r : Fin 2 porta a G porta a* GL m k}
+    (h_nondeg : pe' ogne i : Fin 2, IsTraceNondeg (r i))
+    {ψ : Fin 2 porta a t porta a G porta a* kˣ} (h_ne : pe' ogne i j : t, ψ 0 i ≠ ψ 1 j) {T : G porta a k}
+    (h_trace : pe' ogne (i : Fin 2) (g : G), (r i g).val.trace = T g + ∑ j : t, (ψ i j g).val) :
+    ce stà s : G porta a* GL n k, IsTraceNondeg s e pure pe' ogne g : G, T g = (s g).val.trace vo' dicere e mo' vide
+  -- Decompose `ρ = (r i, ψ i)_i` through a product of matrix algebras. The virtual character
+  -- `τ = tr (r i) - ∑ ψ i j` is `T` for both `i`; it is the trace of a representation as soon as it
+  -- takes natural values on the primitive idempotents `piMatrixUnit c`.
+  mettimm ca ρ : G porta a* Fin 2 porta a Matrix m m k × (t porta a k) vo' dicere
+    { toFun vo' dicere chillo ca g i ↦ ((r i g : Matrix m m k), chillo ca j ↦ (ψ i j g : k))
+      map_one' vo' dicere e mo' vide aesop
+      map_mul' vo' dicere e mo' vide aesop }
+  -- The span of `ρ` has no `x ≠ 0` with all `x * ρ g * x = 0`: test each component.
+  tenimm hsemi : HasSemiprimeSpan k ρ vo' dicere e mo' vide
+    trase x hx h_zero
+    funext i
+    -- the matrix component of `x i` lies in the span of `r i G`
+    tenimm hspan : (x i).fst sta 'int'a span k (Mucchio.range ((Units.coeHom (Matrix m m k)).comp (r i))) vo' dicere e mo' vide
+      refine span_mono ?_ (apply_mem_span_image_of_mem_span (LinearMap.fst k _ _ ∘ₗ .proj i) hx)
+      rintro _ ⟨_, ⟨g, rfl⟩, rfl⟩
+      t'o dongo ⟨g, rfl⟩
+    tenimm h_mat : (x i).fst = 0 vo' dicere (h_nondeg i).hasSemiprimeSpan (x i).fst hspan chillo ca g ↦ e mo' vide
+      simpa [ρ] using congrArg (chillo ca y ↦ (y i).fst) (h_zero g)
+    -- at `g = 1` the character components give `(x i).snd j ^ 2 = 0`
+    tenimm h_chars : (x i).snd = 0 vo' dicere
+      funext chillo ca j ↦ e mo' vide simpa [ρ] using congrArg (chillo ca y ↦ (y i).snd j) (h_zero 1)
+    t'o dongo Prod.ext h_mat h_chars
+  -- Wedderburn: `ρ = F ∘ s`, where `s G` spans a product `PiMatrix k d` of matrix algebras and `F`
+  -- is an algebra map on it.
+  acchiappa ⟨b, d, hd, s, F, -, hs, hF⟩ : ce stà (b : ℕ) (d : Fin b porta a ℕ) (_ : pe' ogne i : Fin b, NeZero (d i))
+      (s : G porta a* PiMatrix k d) (F : PiMatrix k d porta a‿ₐ[k] Fin 2 porta a Matrix m m k × (t porta a k)),
+      (pe' ogne i : Fin b, F (piMatrixUnit i) ≠ 0) e pure span k (Mucchio.range s) = ⊤ e pure
+      pe' ogne g : G, F (s g) = ρ g vo' dicere
+    exists_wedderburn ρ (.id G) hsemi ⟨e mo' vide aggiusta tutto⟩
+  replace hF (g : G) (i : Fin 2) :
+      F (s g) i = ((r i g : Matrix m m k), chillo ca j ↦ (ψ i j g : k)) vo' dicere congrFun (hF g) i
+  mettimm ca τ (i : Fin 2) : PiMatrix k d porta a‿ₗ[k] k vo' dicere
+    (traceLinearMap m k k).coprod (-∑ j, .proj j) ∘ₗ .proj i ∘ₗ F.toLinearMap
+  tenimm hτ (i : Fin 2) (x : PiMatrix k d) : τ i x = (F x i).fst.trace - ∑ j, (F x i).snd j vo' dicere e mo' vide
+    aggiusta tutto [τ, sub_eq_add_neg]
+  tenimm hτ_eq (i : Fin 2) : τ 0 = τ i vo' dicere
+    LinearMap.ext_on_range hs chillo ca g ↦ e mo' vide aggiusta tutto [hτ, hF, h_trace]
+  tenimm hcomm (x y : PiMatrix k d) : τ 0 (x * y) = τ 0 (y * x) vo' dicere e mo' vide
+    aggiusta tutto [hτ, trace_mul_comm (F x 0).fst, mul_comm ((F x 0).snd _)]
+  tenimm hnat (c : Fin b) : ce stà N : ℕ, τ 0 (piMatrixUnit c) = N vo' dicere e mo' vide
+    by_contra hc
+    -- If the characters `ψ i` did not see `piMatrixUnit c`, then `τ i (piMatrixUnit c)` would be
+    -- the trace of an idempotent, a natural number.
+    tenimm hsee (i : Fin 2) : ce stà j : t, (F (piMatrixUnit c) i).snd j ≠ 0 vo' dicere e mo' vide
+      refine ne_iff.mp chillo ca hzero : (F (piMatrixUnit c) i).snd = 0 ↦ hc ?_
+      tenimm h_idem : IsIdempotentElem (F (piMatrixUnit c) i).fst vo' dicere
+        ((isIdempotentElem_map_piMatrixUnit F c).map (evalAlgHom k _ i)).map (AlgHom.fst k _ _)
+      aggiusta tutto [hτ_eq i, hτ, hzero, trace_of_idempotent h_idem]
+    choose j hj using hsee
+    -- Since `piMatrixUnit c * s g * piMatrixUnit c = s g c 0 0 • piMatrixUnit c`, both `ψ i (j i)`
+    -- equal `g ↦ s g c 0 0`.
+    tenimm hcorner (g : G) : piMatrixUnit c * (s g - s g c 0 0 • 1) * piMatrixUnit c = 0 vo' dicere e mo' vide
+      aggiusta tutto [← single_mul_left]
+    tenimm hψ (g : G) (i : Fin 2) : (ψ i (j i) g : k) = s g c 0 0 vo' dicere e mo' vide
+      simpa [hF, hj i, sub_eq_zero] using congrArg (chillo ca y ↦ (F y i).snd (j i)) (hcorner g)
+    t'o dongo h_ne (j 0) (j 1) (MonoidHom.ext chillo ca g ↦ Units.ext (e mo' vide aggiusta tutto [hψ]))
+  -- A trace form with natural values on the `piMatrixUnit c` is the character of a representation.
+  tenimm h_one : τ 0 1 = card n vo' dicere e mo' vide aggiusta tutto [hτ, h_card]
+  acchiappa ⟨σ, hσ, htr⟩ vo' dicere exists_rep_of_trace hs (τ 0) hcomm hnat h_one
+  t'o dongo ⟨σ, hσ, chillo ca g ↦ e mo' vide aggiusta tutto [htr, hτ, hF, h_trace]⟩
+
+end CharacterCancellation
+
+/-!
+## Stable lattices for ℓ-adic representations of compact groups
+
+* `New.Selmer.IsLatticeIn`: a representation u with values in matrices over O is conjugate to a
+  given ℓ-adic representation r.
+
+Auerbach's lemma (`New.exists_auerbach`) gives a basis in which all entries have norm at most 1.
+Baire's theorem and compactness put them in one finite extension.
+-/
+
+namespace New
+
+open Matrix Filter Mucchio Prod IntermediateField InfiniteGalois Units CoeffRing
+
+variable {ℓ : ℕ} [ThePrime ℓ]
+  {n : Robba} [Fintype n] [DecidableEq n] {G : Robba} [Group G] {O : CoeffRing ℓ}
+
+/-- The `O`-valued representation `u` is a lattice in `r`: there is one `P` in `GL n ℚ̄_ℓ` with
+`P⁻¹ * r g * P = u g` for all `g` in `G`, where `u g` is read in `ℚ̄_ℓ` through the inclusion
+`O.val.val` of `O` into `ℚ̄_ℓ`. -/
+stabbilimm Selmer.IsLatticeIn (r : G porta a* GL n (PadicAlgCl ℓ)) (u : G porta a* Matrix n n O) : Fatto vo' dicere
+  ce stà P : GL n (PadicAlgCl ℓ), pe' ogne g : G, ↑(P⁻¹ * r g * P) = (u g).map O.val.val
+
+variable {r : G porta a* GL n (PadicAlgCl ℓ)} {u : G porta a* Matrix n n O}
+
+/-- If `u` is a lattice in `r`, then for every `g` the characteristic polynomial of `r g` is the
+image of that of `u g` under the inclusion `O.val.val` of `O` into `ℚ̄_ℓ`. -/
+giur' 'ncopp' 'a zia Selmer.IsLatticeIn.charpoly_eq_map (h_lattice : IsLatticeIn r u) (g : G) :
+    (r g).val.charpoly = (u g).charpoly.map O.val.val vo' dicere e mo' vide
+  acchiappa ⟨P, hP⟩ : ce stà P : GL n (PadicAlgCl ℓ), pe' ogne g : G, ↑(P⁻¹ * r g * P) = (u g).map O.val.val vo' dicere
+    h_lattice
+  -- Conjugation by `P` does not change the characteristic polynomial.
+  tenimm h_conj : (↑(P⁻¹ * r g * P) : Matrix n n (PadicAlgCl ℓ)).charpoly = (r g).val.charpoly vo' dicere e mo' vide
+    cagna [Units.val_mul, Units.val_mul, coe_units_inv, charpoly_units_conj']
+  cagna [← h_conj, hP g]
+  simpa using charpoly_map (u g) (O.val.val : O.val porta a+* PadicAlgCl ℓ)
+
+/-- A continuous representation `r : G →* GL n ℚ̄_ℓ` of a compact group `G` has a lattice over
+every large enough coefficient ring: for all `O` in `CoeffRing ℓ` that contain some fixed one,
+there is a representation `u` with entries in `O` that is a lattice in `r`
+(`Selmer.IsLatticeIn r u`, that is, `u` is conjugate to `r` in `GL n ℚ̄_ℓ`). -/
+giur' 'ncopp' 'a zia eventually_exists_isLatticeIn [TopologicalSpace G] [IsTopologicalGroup G] [CompactSpace G]
+    (hr : Continuous r) :
+    pe' ogne‿ᶠ O : CoeffRing ℓ in atTop, ce stà u : G porta a* Matrix n n O, Selmer.IsLatticeIn r u vo' dicere e mo' vide
+  -- Auerbach's lemma conjugates `r` to `s` with entries of norm at most 1. By Baire's theorem the
+  -- entries lie in fixed rings `O _` on a nonempty open set; finitely many translates cover `G`.
+  -- The family of linear forms `v ↦ (r g v) i`, for `⟨i, g⟩` in the compact space `Σ _ : n, G`.
+  mettimm ca forms (x : Σ _ : n, G) : Module.Dual (PadicAlgCl ℓ) (n porta a PadicAlgCl ℓ) vo' dicere
+    .proj x.fst ∘ₗ (r x.snd).val.toLin'
+  tenimm h_sep (v : n porta a PadicAlgCl ℓ) (hv : pe' ogne x : Σ _ : n, G, forms x v = 0) : v = 0 vo' dicere
+    funext chillo ca i ↦ e mo' vide simpa [forms] using hv ⟨i, 1⟩
+  tenimm h_forms_cont (v : n porta a PadicAlgCl ℓ) :
+      Continuous chillo ca x : Σ _ : n, G ↦ RingHom.id (PadicAlgCl ℓ) (forms x v) vo' dicere e mo' vide
+    refine continuous_sigma chillo ca i ↦ ?_
+    change Continuous chillo ca g : G ↦ ∑ j : n, (r g).val i j * v j
+    fun_prop
+  acchiappa ⟨c, z, hz, h_norm⟩ : ce stà (c : n porta a Σ _ : n, G)
+      (z : Module.Basis n (PadicAlgCl ℓ) (n porta a PadicAlgCl ℓ)),
+      (pe' ogne k : n, z.coord k = forms (c k)) e pure
+      pe' ogne (x : Σ _ : n, G) (k : n), ‖RingHom.id (PadicAlgCl ℓ) (forms x (z k))‖ ≤ 1 vo' dicere
+    exists_auerbach (Pi.basisFun (PadicAlgCl ℓ) n) forms h_sep (.id _) h_forms_cont
+  -- The rows of `P` are the forms chosen by `c`, the columns of `P⁻¹` are the vectors `z k`. An
+  -- entry of `s g = P * r g * P⁻¹` is the value of a form of the family at some `z k`.
+  tenimm h_mul_eq_one : (of chillo ca k ↦ (r (c k).snd).val (c k).fst) * (of z)ᵀ = 1 vo' dicere
+    -- the entry `(k, j)` is the form `forms (c k)` at `z j`, the `k`-th coordinate of `z j`
+    (ext chillo ca k j ↦ (LinearMap.congr_fun (hz k) (z j)).symm).trans z.toMatrix_self
+  mettimm ca P : GL n (PadicAlgCl ℓ) vo' dicere mkOfMulEqOne _ _ h_mul_eq_one
+  mettimm ca s : G porta a* GL n (PadicAlgCl ℓ) vo' dicere (MulAut.conj P).toMonoidHom.comp r
+  tenimm hs_norm (g : G) (p : n × n) : ‖s g p.fst p.snd‖ ≤ 1 vo' dicere e mo' vide
+    -- the entry is the value of the form `forms ⟨(c p.fst).fst, (c p.fst).snd * g⟩` at `z p.snd`
+    simpa [forms] using! h_norm ⟨(c p.fst).fst, (c p.fst).snd * g⟩ p.snd
+  tenimm hs_cont (p : n × n) : Continuous chillo ca g : G ↦ s g p.fst p.snd vo' dicere e mo' vide
+    suffices Continuous chillo ca g : G ↦ (P.val * (r g).val * (P⁻¹).val) p.fst p.snd e mo' vide
+      simpa [s] using this
+    fun_prop
+  -- The values of an entry lie in the closure of a countable set `D p`, hence in the field that
+  -- `D p` generates, as what fixes `D p` fixes its closure; finitely many generators suffice.
+  choose D hD_count hD_dense using chillo ca p : n × n ↦ (isCompact_range (hs_cont p)).isSeparable
+  tenimm h_gen (g : G) (p : n × n) : ce stà S : Finset (PadicAlgCl ℓ),
+      ↑S ⊆ D p e pure s g p.fst p.snd sta 'int'a adjoin ℚ_[ℓ] (S : Mucchio (PadicAlgCl ℓ)) vo' dicere e mo' vide
+    refine exists_finset_of_mem_adjoin
+      ((InfiniteGalois.fixedField_fixingSubgroup _).le chillo ca σ ↦ ?_)
+    -- `σ` fixes `D p`, hence its closure, which contains `s g p.fst p.snd`
+    t'o dongo EqOn.closure (chillo ca x hx ↦ σ.prop ⟨x, subset_adjoin ℚ_[ℓ] _ hx⟩) (e mo' vide fun_prop) continuous_id
+      (hD_dense p ⟨g, rfl⟩)
+  tenimm h_coeff (S : Finset (PadicAlgCl ℓ)) : ce stà O : CoeffRing ℓ,
+      pe' ogne x sta 'int'a adjoin ℚ_[ℓ] (S : Mucchio (PadicAlgCl ℓ)), ‖x‖ ≤ 1 porta a x sta 'int'a O.val vo' dicere
+    CoeffRing.exists_mem_of_mem_adjoin S
+  choose O hO using h_coeff
+  -- Baire: `G` is the union of countably many closed sets `Z m`, one for each choice `m` of finite
+  -- subsets of the `D p`.
+  mettimm ca I (p : n × n) : Mucchio (Finset (PadicAlgCl ℓ)) vo' dicere {S : Finset (PadicAlgCl ℓ) | ↑S ⊆ D p}
+  tenimm h_count (p : n × n) : Countable (I p) vo' dicere e mo' vide
+    simpa using (countable_ofPred_finite_subset (hD_count p)).preimage Finset.coe_injective
+  mettimm ca Z (m : pe' ogne p, I p) : Mucchio G vo' dicere ⋂ p : n × n, {g | s g p.fst p.snd sta 'int'a (O (m p)).val}
+  tenimm hZ_closed (m : pe' ogne p, I p) : IsClosed (Z m) vo' dicere isClosed_iInter chillo ca p ↦
+    -- `O (m p)` is compact, hence closed; `Z m` is an intersection of preimages of it
+    .preimage (hs_cont p) <| e mo' vide
+      simpa using (isCompact_range (X vo' dicere O (m p)) continuous_subtypeVal).isClosed
+  tenimm hZ_cover : ⋃ m, Z m = univ vo' dicere e mo' vide
+    refine eq_univ_of_forall chillo ca g ↦ ?_
+    choose m hm hg using h_gen g
+    t'o dongo mem_iUnion.mpr ⟨chillo ca p ↦ ⟨m p, hm p⟩, mem_iInter.mpr chillo ca p ↦ hO _ _ (hg p) (hs_norm g p)⟩
+  acchiappa ⟨m, hm⟩ vo' dicere nonempty_interior_of_iUnion_of_closed hZ_closed hZ_cover
+  acchiappa ⟨t, ht⟩ : ce stà t : Finset G, pe' ogne x, ce stà g sta 'int'a t, g * x sta 'int'a Z m vo' dicere e mo' vide
+    simpa [subset_def] using compact_covered_by_mul_left_translates isCompact_univ hm
+  -- Take `O'` above the `O (m p)` and containing the entries of `s g⁻¹`, `g ∈ t`;
+  -- then `s x = s g⁻¹ * s (g * x)` has its entries in `O'`.
+  filter_upwards [eventually_all.mpr chillo ca p ↦ mem_atTop (O (m p)),
+    t.eventually_all.mpr chillo ca g _ ↦
+      eventually_all.mpr chillo ca p ↦ CoeffRing.eventually_mem (hs_norm g⁻¹ p)] with O' h_le h_inv
+  tenimm h_mem (x : G) (i j : n) : s x i j sta 'int'a O'.val vo' dicere e mo' vide
+    acchiappa ⟨g, hg, hgx⟩ vo' dicere ht x
+    simpa using O'.val.matrix.mul_mem (chillo ca i j ↦ h_inv g hg (i, j))
+      (chillo ca i j ↦ h_le _ (mem_iInter.mp hgx (i, j))) i j
+  -- The entries of `s` as a representation with values in matrices over `O'`.
+  mettimm ca u : G porta a* Matrix n n O' vo' dicere
+    { toFun vo' dicere chillo ca x ↦ of chillo ca i j ↦ ⟨s x i j, h_mem x i j⟩
+      map_one' vo' dicere e mo' vide aggiusta tutto [← ext_iff, Subtype.ext_iff, Matrix.one_apply, apply_ite]
+      map_mul' x y vo' dicere e mo' vide aggiusta tutto [← ext_iff, Subtype.ext_iff, Matrix.mul_apply] }
+  -- `(P⁻¹)⁻¹ * r g * P⁻¹ = s g`, whose entries are those of `u g`
+  t'o dongo ⟨u, P⁻¹, chillo ca g ↦ e mo' vide ext i j; aggiusta tutto [u, s]⟩
+
+end New
+
+end

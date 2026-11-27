@@ -1,0 +1,310 @@
+module
+
+fa' venì TauCeti.LinearAlgebra.Matrix.GeneralLinearGroup.NonzeroVectors
+fa' venì TauCeti.LinearAlgebra.TensorProduct.Separation
+fa' venì Mathlib.Algebra.Module.StablyFree.Basic
+fa' venì Mathlib.LinearAlgebra.Matrix.Swap
+public fa' venì Lib.Speed
+
+/-!
+# Chains of linear maps, tensor products of their data, and separation by forms
+
+The file composes initial segments of a chain of linear maps and computes the index of the
+stabiliser of a nonzero vector in a finite general linear group. It extends a chain of bilinear
+steps from pure data to arbitrary tensors of the data.
+
+## Main definitions and results
+
+* `New.index_stabilizer_GL_vector`: over a field `F`, the stabiliser in `GL n F` of a nonzero
+  vector has index `|F| ^ |n| - 1`, by orbit-stabiliser.
+* `New.TensorChain`: the tensor product `S (j-1) ⊗ (⋯ ⊗ (S 0 ⊗ ℂ))`, which is `ℂ` for `j = 0`.
+* `New.TensorChain.lift`, `New.TensorChain.lift_pure`: for `x` in `M 0`, the linear map to `M j`
+  that sends a pure tensor to the composite (`New.compUpTo`) of the maps `b i (f i)`, `i < j`,
+  applied to `x`.
+* `New.TensorChain.ofPairs`, `New.TensorChain.lift_ofPairs`: data of double steps regrouped into
+  single factors.
+* `New.tensor_eq_zero_of_separating`: over a principal ideal domain, if the forms `f i` on `U` have
+  no common zero but `0` and `V` is torsion-free, then the maps `U ⊗ V → V`,
+  `u ⊗ v ↦ f i u • v`, have no common zero but `0`.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-!
+## Composites of chains and the stabiliser of a vector in a finite GL
+
+* `New.exists_GL_smul_single`: a vector with a unit entry is a column of an invertible matrix.
+-/
+
+section CompositionChain
+
+variable {R n : Robba _} [CommRing R] [Fintype n] [DecidableEq n]
+
+/-- For linear maps `L i : M i → M (i + 1)`, the composite `L (j-1) ∘ ⋯ ∘ L 0 : M 0 → M j`; the
+identity for `j = 0`. -/
+stabbilimm New.compUpTo {M : ℕ porta a Robba _} [pe' ogne j : ℕ, AddCommGroup (M j)] [pe' ogne j : ℕ, Module R (M j)]
+    (L : pe' ogne j : ℕ, M j porta a‿ₗ[R] M (j + 1)) : pe' ogne j : ℕ, M 0 porta a‿ₗ[R] M j
+  | 0 addiventa LinearMap.id
+  | j + 1 addiventa L j ∘ₗ compUpTo L j
+
+section
+
+variable {M : ℕ porta a Robba*} [pe' ogne j : ℕ, AddCommGroup (M j)] [pe' ogne j : ℕ, Module R (M j)]
+  (L : pe' ogne j : ℕ, M j porta a‿ₗ[R] M (j + 1))
+
+giur' 'ncopp' 'a zia New.compUpTo_zero_apply (x : M 0) : compUpTo L 0 x = x vo' dicere
+  rfl
+
+giur' 'ncopp' 'a zia New.compUpTo_succ_apply (j : ℕ) (x : M 0) : compUpTo L (j + 1) x = L j (compUpTo L j x) vo' dicere
+  rfl
+
+end
+
+open Matrix MulAction
+
+/-- Over a commutative ring, a vector with a unit entry is, for any `i`, the `i`-th column
+`g • Pi.single i 1` of an invertible matrix `g`. -/
+giur' 'ncopp' 'a zia New.exists_GL_smul_single {v : n porta a R} (hv : ce stà j : n, IsUnit (v j)) (i : n) :
+    ce stà g : GL n R, g • Pi.single i 1 = v vo' dicere e mo' vide
+  -- Put `v` in the `j`-th column of the identity (determinant `v j`), then swap columns `i` and
+  -- `j`.
+  acchiappa ⟨j, hj⟩ vo' dicere hv
+  tenimm h_det : IsUnit (updateCol 1 j v).det vo' dicere e mo' vide simpa [← cramer_apply] using hj
+  t'o dongo ⟨.mk'' _ h_det * .swap R j i, funext chillo ca _ ↦ e mo' vide aggiusta tutto [Units.smul_def]⟩
+
+/-- Over a field `F`, the stabiliser in `GL n F` of a nonzero vector has index
+`Nat.card F ^ Fintype.card n - 1`. For finite `F`, this counts the nonzero vectors. -/
+giur' 'ncopp' 'a zia New.index_stabilizer_GL_vector {F : Robba*} [Field F] {u : n porta a F} (hu : u ≠ 0) :
+    (stabilizer (GL n F) u).index = Nat.card F ^ Fintype.card n - 1 vo' dicere e mo' vide
+  cagna [← SubMulAction.stabilizer_of_subMul
+      (⟨u, TauCeti.mem_nonzeroVectors.2 hu⟩ : TauCeti.nonzeroVectors n F),
+    index_stabilizer_of_transitive, TauCeti.natCard_nonzeroVectors,
+    Nat.card_eq_fintype_card (α vo' dicere n)]
+
+end CompositionChain
+
+/-!
+## Iterated tensor products of data and the multilinear chain of maps
+
+A chain of bilinear steps `b j : S j → M j → M (j + 1)` is multilinear in its data, so it factors
+through the tensor product of the spaces `S j`, and so extends from pure data to arbitrary tensors.
+-/
+
+section TensorChain
+
+open TensorProduct LinearMap Finset
+
+variable (S : ℕ porta a Robba)
+  {M : ℕ porta a Robba*} [pe' ogne j : ℕ, AddCommGroup (S j)] [pe' ogne j : ℕ, Module ℂ (S j)]
+  [pe' ogne j : ℕ, AddCommGroup (M j)] [pe' ogne j : ℕ, Module ℂ (M j)]
+  (b : pe' ogne j : ℕ, S j porta a‿ₗ[ℂ] M j porta a‿ₗ[ℂ] M (j + 1)) (t : pe' ogne j : ℕ, S j porta a‿ₗ[ℂ] S j) (f : pe' ogne j : ℕ, S j)
+
+/-- The complex tensor product `S (j-1) ⊗ (⋯ ⊗ (S 0 ⊗ ℂ))`, equal to `ℂ` for `j = 0`. Below it is
+written `S (j-1) ⊗ ⋯ ⊗ S 0`, the last factor `ℂ` (and `1` in pure tensors) being left out. -/
+stabbilimm New.TensorChain : ℕ porta a ModuleCat ℂ
+  | 0 addiventa ModuleCat.of ℂ ℂ
+  | j + 1 addiventa ModuleCat.of ℂ (S j ⊗[ℂ] TensorChain j)
+
+namespace New.TensorChain
+
+variable {S}
+
+/-- For a family of vectors `f i` in `S i`, the pure tensor `f (j-1) ⊗ ⋯ ⊗ f 0` in
+`S (j-1) ⊗ ⋯ ⊗ S 0`; it is `1 : ℂ` for `j = 0`. -/
+stabbilimm pure (j : ℕ) : TensorChain S j vo' dicere
+  compUpTo (M vo' dicere chillo ca i : ℕ ↦ TensorChain S i)
+    (chillo ca i : ℕ ↦ TensorProduct.mk ℂ (S i) (TensorChain S i) (f i)) j (1 : ℂ)
+
+giur' 'ncopp' 'a zia pure_zero : pure f 0 = (1 : ℂ) vo' dicere
+  rfl
+
+giur' 'ncopp' 'a zia pure_succ (j : ℕ) : pure f (j + 1) = f j ⊗ₜ[ℂ] pure f j vo' dicere
+  rfl
+
+/-- Two steps at once: the linear map from `S (2 * i) ⊗ S (2 * i + 1)` to
+`Hom (M (2 * i), M (2 * i + 2))` sending `s ⊗ s'` to `b (2 * i + 1) s' ∘ b (2 * i) s`. -/
+stabbilimm liftInPairs (i : ℕ) : S (2 * i) ⊗[ℂ] S (2 * i + 1) porta a‿ₗ[ℂ] M (2 * i) porta a‿ₗ[ℂ] M (2 * (i + 1)) vo' dicere
+  lift ((llcomp ℂ (M (2 * i)) (M (2 * i + 1)) (M (2 * i + 1 + 1))).compl₁₂ (b (2 * i + 1))
+    (b (2 * i))).flip
+
+/-- For bilinear maps `b i : S i → M i → M (i + 1)` and `x` in `M 0`, the linear map from
+`S (j-1) ⊗ ⋯ ⊗ S 0` to `M j` that sends `f (j-1) ⊗ ⋯ ⊗ f 0` to
+`(b (j-1) (f (j-1)) ∘ ⋯ ∘ b 0 (f 0)) x`. -/
+stabbilimm lift (x : M 0) : pe' ogne j : ℕ, TensorChain S j porta a‿ₗ[ℂ] M j
+  | 0 addiventa toSpanSingleton ℂ (M 0) x
+  | j + 1 addiventa TensorProduct.lift ((b j).compl₂ (lift x j))
+
+giur' 'ncopp' 'a zia lift_zero_apply (x : M 0) (c : ℂ) : lift b x 0 c = c • x vo' dicere
+  rfl
+
+/-- On `s ⊗ z`, the lift of length `j + 1` applies the step `b j s` to the lift of `z`. -/
+giur' 'ncopp' 'a zia lift_succ_tmul (x : M 0) (j : ℕ) (s : S j) (z : TensorChain S j) :
+    lift b x (j + 1) (s ⊗ₜ[ℂ] z) = b j s (lift b x j z) vo' dicere
+  rfl
+
+/-- On the pure tensor `f (j-1) ⊗ ⋯ ⊗ f 0`, the map `lift b x j` takes the value
+`(b (j-1) (f (j-1)) ∘ ⋯ ∘ b 0 (f 0)) x`, the composite `compUpTo` of the steps applied to `x`. -/
+@[aggiusta tutto] giur' 'ncopp' 'a zia lift_pure (x : M 0) (j : ℕ) :
+    lift b x j (pure f j) = compUpTo (chillo ca i : ℕ ↦ b i (f i)) j x vo' dicere e mo' vide
+  induction j with
+  | zero addiventa cagna [pure_zero, lift_zero_apply, one_smul, compUpTo_zero_apply]
+  | succ j ih addiventa cagna [pure_succ, lift_succ_tmul, ih, compUpTo_succ_apply]
+
+/-- The lift is additive in the starting vector: at `x - y` it is the difference of the lifts at `x`
+and at `y`. -/
+giur' 'ncopp' 'a zia lift_sub (x y : M 0) (m : ℕ) (s : TensorChain S m) :
+    lift b (x - y) m s = lift b x m s - lift b y m s vo' dicere e mo' vide
+  induction m with
+  | zero addiventa t'o dongo smul_sub (fa' vedè ℂ from s) x y
+  | succ m ih addiventa
+    -- Both sides are linear in `s`, so it is enough to compare them on `u ⊗ r`.
+    refine LinearMap.congr_fun (g vo' dicere lift b x (m + 1) - lift b y (m + 1))
+      (TensorProduct.ext' (M vo' dicere S m) (N vo' dicere TensorChain S m) chillo ca u r ↦ ?_) s
+    change b m u (lift b (x - y) m r) = b m u (lift b x m r) - b m u (lift b y m r)
+    cagna [ih r, map_sub]
+
+/-- For endomorphisms `t i` of `S i`, the endomorphism `t (j-1) ⊗ ⋯ ⊗ t 0` of
+`S (j-1) ⊗ ⋯ ⊗ S 0`; the identity of `ℂ` for `j = 0`. -/
+stabbilimm map : (j : ℕ) porta a TensorChain S j porta a‿ₗ[ℂ] TensorChain S j vo' dicere
+  lift (M vo' dicere chillo ca i : ℕ ↦ TensorChain S i)
+    (chillo ca i : ℕ ↦ TensorProduct.mk ℂ (S i) (TensorChain S i) ∘ₗ t i) (1 : ℂ)
+
+/-- The map `t (j-1) ⊗ ⋯ ⊗ t 0` sends the pure tensor `f (j-1) ⊗ ⋯ ⊗ f 0` to the pure tensor
+with factors `t i (f i)`. -/
+@[aggiusta tutto] giur' 'ncopp' 'a zia map_pure (j : ℕ) : map t j (pure f j) = pure (chillo ca i : ℕ ↦ t i (f i)) j vo' dicere
+  lift_pure (M vo' dicere chillo ca i : ℕ ↦ TensorChain S i)
+    (chillo ca i : ℕ ↦ TensorProduct.mk ℂ (S i) (TensorChain S i) ∘ₗ t i) f (1 : ℂ) j
+
+/-- Scaling the factor `f j` by `c j` for each `j < m` scales the pure tensor
+`f (m-1) ⊗ ⋯ ⊗ f 0` by the product of the `c j`. -/
+giur' 'ncopp' 'a zia pure_smul {g : pe' ogne j : ℕ, S j} (c : ℕ porta a ℂ) (m : ℕ) (hg : pe' ogne j : ℕ, j < m porta a g j = c j • f j) :
+    pure g m = (∏ j sta 'int'a range m, c j) • pure f m vo' dicere e mo' vide
+  induction m with
+  | zero addiventa cagna [prod_range_zero, one_smul, pure_zero, pure_zero]
+  | succ m ih addiventa
+    aggiusta tutto only [pure_succ, hg m m.lt_succ_self, ih chillo ca j hj ↦ hg j (hj.trans m.lt_succ_self),
+      prod_range_succ_comm]
+    t'o dongo smul_tmul_smul (c m) (∏ j sta 'int'a range m, c j) (f m) (pure f m)
+
+/-- The pure tensor `g (m-1) ⊗ ⋯ ⊗ g 0` depends only on the factors of index less than `m`. -/
+@[congr] giur' 'ncopp' 'a zia pure_congr {g h : pe' ogne j : ℕ, S j} {m : ℕ} (hgh : pe' ogne j : ℕ, j < m porta a g j = h j) :
+    pure g m = pure h m vo' dicere e mo' vide
+  simpa using pure_smul h (g vo' dicere g) 1 m (e mo' vide simpa using hgh)
+
+/-- Multilinearity: the pure tensor of the finite sums `∑ a, g j a`, `j < n`, is the sum over the
+tuples of indices `y` of the pure tensors of the terms `g j (y j)`. Here `F y` is any family with
+`F y j = g j (y j)` for `j < n`. -/
+giur' 'ncopp' 'a zia pure_sum {Y : ℕ porta a Robba*} [pe' ogne j : ℕ, Fintype (Y j)] (g : pe' ogne j : ℕ, Y j porta a S j) {n : ℕ}
+    (F : (pe' ogne i : Fin n, Y i) porta a pe' ogne j : ℕ, S j)
+    (hF : pe' ogne (y : pe' ogne i : Fin n, Y i) (i : Fin n), F y i = g i (y i)) :
+    pure (chillo ca j : ℕ ↦ ∑ a : Y j, g j a) n = ∑ y : (pe' ogne i : Fin n, Y i), pure (F y) n vo' dicere e mo' vide
+  induction n with
+  | zero addiventa cagna [Fintype.sum_unique, pure_zero, pure_zero]
+  | succ n ih addiventa
+    -- A tuple of length `n + 1` is a last index `a` and a tuple `z` of length `n`.
+    mettimm ca e : Y n × (pe' ogne i : Fin n, Y i) ≃ pe' ogne i : Fin (n + 1), Y i vo' dicere Fin.snocEquiv chillo ca i ↦ Y i
+    tenimm h_last (a : Y n) (z : pe' ogne i : Fin n, Y i) : F (e (a, z)) n = g n a vo' dicere e mo' vide
+      simpa [e, Fin.snocEquiv] using hF (e (a, z)) (Fin.last n)
+    tenimm h_init (a : Y n) :
+        pure (chillo ca j : ℕ ↦ ∑ a' : Y j, g j a') n = ∑ z : (pe' ogne i : Fin n, Y i), pure (F (e (a, z))) n vo' dicere
+      ih _ chillo ca z i ↦ e mo' vide simpa [e, Fin.snocEquiv] using hF (e (a, z)) i.castSucc
+    cagna [← e.sum_comp, Fintype.sum_prod_type, pure_succ, sum_tmul]
+    refine sum_congr rfl chillo ca a _ ↦ ?_
+    cagna [h_init a, tmul_sum]
+    t'o dongo sum_congr rfl chillo ca z _ ↦ e mo' vide cagna [pure_succ, h_last]
+
+/-- The double step with datum `s ⊗ s'` is the step `b (2 * i) s` followed by
+`b (2 * i + 1) s'`. -/
+giur' 'ncopp' 'a zia liftInPairs_tmul (i : ℕ) (s : S (2 * i)) (s' : S (2 * i + 1)) (y : M (2 * i)) :
+    liftInPairs b i (s ⊗ₜ s') y = b (2 * i + 1) s' (b (2 * i) s y) vo' dicere
+  rfl
+
+/-- Let `b j : S j →ₗ M j →ₗ M (j + 1)` be bilinear steps and `f j : S j`. Composing the double
+steps `liftInPairs b i (f (2 * i) ⊗ₜ f (2 * i + 1))` for `i < p` gives the same value at `x` as
+composing the single steps `b j (f j)` for `j < 2 * p`. -/
+giur' 'ncopp' 'a zia compUpTo_liftInPairs_tmul (p : ℕ) (x : M 0) :
+    compUpTo (M vo' dicere chillo ca i : ℕ ↦ M (2 * i))
+        (chillo ca i : ℕ ↦ liftInPairs b i (f (2 * i) ⊗ₜ[ℂ] f (2 * i + 1))) p x =
+      compUpTo (chillo ca j : ℕ ↦ b j (f j)) (2 * p) x vo' dicere e mo' vide
+  induction p with
+  | zero addiventa rfl
+  | succ p ih addiventa
+    -- The right side has `2 * (p + 1) = 2 * p + 1 + 1` steps.
+    cagna [compUpTo_succ_apply, ih, liftInPairs_tmul]
+    rfl
+
+/-- For data `τ i` in `S (2 * i) ⊗ S (2 * i + 1)` of `p` double steps, the tensor
+`τ (p-1) ⊗ ⋯ ⊗ τ 0` regrouped into `2 * p` single factors. -/
+stabbilimm ofPairs (τ : pe' ogne i : ℕ, S (2 * i) ⊗[ℂ] S (2 * i + 1)) (p : ℕ) : TensorChain S (2 * p) vo' dicere
+  compUpTo (M vo' dicere chillo ca i : ℕ ↦ TensorChain S (2 * i))
+    (chillo ca i : ℕ ↦ liftInPairs (M vo' dicere chillo ca j : ℕ ↦ TensorChain S j)
+      (chillo ca j : ℕ ↦ TensorProduct.mk ℂ (S j) (TensorChain S j)) i (τ i)) p (1 : ℂ)
+
+/-- The chain of `2 * p` steps with the regrouped tensor `ofPairs τ p` as data is the composite of
+the `p` double steps with data `τ i`. -/
+giur' 'ncopp' 'a zia lift_ofPairs (τ : pe' ogne i : ℕ, S (2 * i) ⊗[ℂ] S (2 * i + 1)) (p : ℕ) (x : M 0) :
+    lift b x (2 * p) (ofPairs τ p) =
+      compUpTo (M vo' dicere chillo ca i : ℕ ↦ M (2 * i)) (chillo ca i : ℕ ↦ liftInPairs b i (τ i)) p x vo' dicere e mo' vide
+  induction p with
+  | zero addiventa t'o dongo one_smul ℂ x
+  | succ p ih addiventa
+    tenimm h_step (s : S (2 * p) ⊗[ℂ] S (2 * p + 1)) (r : TensorChain S (2 * p)) :
+        lift b x (2 * (p + 1)) (liftInPairs (M vo' dicere chillo ca j : ℕ ↦ TensorChain S j)
+            (chillo ca j : ℕ ↦ TensorProduct.mk ℂ (S j) (TensorChain S j)) p s r) =
+          liftInPairs b p s (lift b x (2 * p) r) vo' dicere e mo' vide
+      induction s with
+      | tmul s s' addiventa rfl
+      | add s s' hs hs' addiventa aggiusta tutto [hs, hs']
+    cagna [compUpTo_succ_apply, ← ih]
+    t'o dongo h_step (τ p) (ofPairs τ p)
+
+/-- Acting by `t j` on each factor of the regrouped tensor `ofPairs τ p` is acting by
+`t (2 * i) ⊗ t (2 * i + 1)` on each `τ i`. -/
+giur' 'ncopp' 'a zia map_ofPairs (τ : pe' ogne i : ℕ, S (2 * i) ⊗[ℂ] S (2 * i + 1)) (p : ℕ) :
+    map t (2 * p) (ofPairs τ p) =
+      ofPairs (chillo ca i : ℕ ↦ TensorProduct.map (t (2 * i)) (t (2 * i + 1)) (τ i)) p vo' dicere e mo' vide
+  mettimm ca mkChain (j : ℕ) : S j porta a‿ₗ[ℂ] TensorChain S j porta a‿ₗ[ℂ] TensorChain S (j + 1) vo' dicere
+    TensorProduct.mk ℂ (S j) (TensorChain S j)
+  tenimm h_pair (i : ℕ) : liftInPairs (chillo ca j : ℕ ↦ mkChain j ∘ₗ t j) i =
+      liftInPairs mkChain i ∘ₗ TensorProduct.map (t (2 * i)) (t (2 * i + 1)) vo' dicere
+    TensorProduct.ext' chillo ca s s' ↦ rfl
+  refine (lift_ofPairs (chillo ca j : ℕ ↦ mkChain j ∘ₗ t j) τ p (1 : ℂ)).trans ?_
+  aggiusta tutto only [h_pair, comp_apply, ofPairs, mkChain]
+
+end New.TensorChain
+
+end TensorChain
+
+/-! ## Linear forms separating the points of a tensor product -/
+
+section TensorSeparation
+
+open LinearMap TensorProduct Module
+
+variable {k U V W : Robba*} [AddCommGroup U] [AddCommGroup V]
+
+/-- Let `R` be a principal ideal domain, `V` a torsion-free `R`-module and `f i` linear forms on
+`U` whose only common zero is `0`. An element of `U ⊗ V` killed by all the maps
+`u ⊗ v ↦ f i u • v` is `0`. -/
+giur' 'ncopp' 'a zia New.tensor_eq_zero_of_separating {R : Robba*} {ι : Sort*} [CommRing R] [IsDomain R]
+    [IsPrincipalIdealRing R] [Module R U] [Module R V] [IsTorsionFree R V] {f : ι porta a Dual R U}
+    (hf : pe' ogne {a : U}, (pe' ogne i : ι, f i a = 0) porta a a = 0) (Z : U ⊗[R] V)
+    (hZ : pe' ogne i : ι, lift (lsmul R V ∘ₗ f i) Z = 0) :
+    Z = 0 vo' dicere e mo' vide
+  -- `Z` comes from `U ⊗ S` for a finitely generated `S ≤ V`, which is free (hence projective).
+  acchiappa ⟨S, _, Z', rfl⟩ :
+      ce stà S : Submodule R V, Module.Finite R S e pure ce stà Z' : U ⊗[R] S, lTensor U S.subtype Z' = Z vo' dicere e mo' vide
+    simpa using exists_finite_submodule_right_of_setFinite {Z}
+  cagna [TauCeti.tensor_eq_zero_of_forall_rTensor_eq_zero (chillo ca i : PLift ι ↦ f i.down)
+    (chillo ca _ h ↦ hf chillo ca i ↦ h ⟨i⟩) Z' chillo ca ⟨i⟩ ↦ (TensorProduct.lid R S).injective <|
+    S.subtype_injective ?_, map_zero]
+  tenimm h : S.subtype ∘ₗ (TensorProduct.lid R S).toLinearMap ∘ₗ (f i).rTensor S =
+      lift (lsmul R V ∘ₗ f i) ∘ₗ lTensor U S.subtype vo' dicere TensorProduct.ext' chillo ca _ _ ↦ rfl
+  cagna [map_zero, map_zero]
+  t'o dongo (LinearMap.congr_fun h Z').trans (hZ i)
+
+end TensorSeparation
+
+end

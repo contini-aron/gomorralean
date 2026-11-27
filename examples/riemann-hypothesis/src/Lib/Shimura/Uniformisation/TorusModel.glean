@@ -1,0 +1,926 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Rat
+fa' venì Mathlib.Analysis.LocallyConvex.AbsConvexOpen
+fa' venì Mathlib.RingTheory.PiTensorProduct
+fa' venì Mathlib.RingTheory.Valuation.Integral
+public fa' venì Lib.Shimura.ThetaModuli.ThetaFamilyRigidity
+public fa' venì Lib.Shimura.Uniformisation.HolomorphicFamilies
+fa' venì Lib.Adelic.Adeles.StrongApproximation
+fa' venì Lib.Shimura.AbelianScheme.IsogenyFlatness
+fa' venì Lib.Shimura.AbelianScheme.Pairings
+fa' venì Lib.Shimura.ArcExtension
+fa' venì Lib.Shimura.Uniformisation.AppellHumbert
+fa' venì Lib.Shimura.Uniformisation.BallModel
+fa' venì Lib.Shimura.Uniformisation.LieExponential
+
+/-!
+# Objects modelled on complex tori and their homomorphisms as rational matrices
+
+This file models the objects of a PEL family `X` (`New.ThetaFamily`) over a valuation ring with
+fraction field ℂ on complex tori `V` modulo a lattice given by a polarised period map. It then
+describes homomorphisms of modelled objects by matrices `z ∈ GL_n(E)`.
+
+## Main definitions and results
+
+* `New.ThetaObject.TorusModel`: `y.groupScheme` is uniformised by `V` modulo that lattice, with
+  theta coordinates.
+* `New.ThetaTori.PeriodMap.exists_uniformisation_of_isSeparatingFamily`: a dense map given by theta
+  functions is a uniformisation.
+* `New.ThetaObject.TorusModel.fullStructure`: a model trivialises all torsion, compatibly with the
+  Weil pairing. `New.ThetaObject.TorusModel.exists_unit_on_roots_of_unity` supplies the unit of Ẑ
+  through which a ring homomorphism `O → ℂ` acts on roots of unity.
+* `New.ThetaObject.TorusModel.exists_isTranslationLift_of_dualLattice` (with its parts
+  `New.ThetaObject.TorusModel.card_nsmul_mem_of_mem_dualLattice` and
+  `New.ThetaObject.TorusModel.exists_isTranslationLift_of_mem_dualLattice`),
+  `New.ThetaObject.TorusModel.multiplier_eq_canonicalMultiplier`: translations by the dual lattice
+  lift to `y.lineBundle`, and the multiplier of the theta coordinates is the canonical one.
+* `New.ThetaObject.TorusModel.exists_matrix_of_hom`: a linear `ψ` of multiplier `μ ≠ 0` comes from a
+  `z`.
+* `New.ThetaObject.TorusModel.exists_isIsogenyOfMatrix`,
+  `New.ThetaObject.TorusModel.exists_isogeny`: a `z` with `z ℓ z⁻¹ = ℓ'` and `g'⁻¹ z g` an integral
+  similitude of multiplier `μ` gives an isogeny (`New.ThetaObject.TorusModel.IsIsogenyOfMatrix`);
+  objects with models have the same map from `𝓞 E`
+  (`New.ThetaObject.TorusModel.baseHom_eq_baseHom`).
+
+Notions from other files:
+* `New.ThetaTori.PeriodMap`: the linear part of a model: a real isomorphism Q from (E ⊗ ℝ)ⁿ onto V,
+  a form β with frame g, and a form B on V whose Riemann form pulls back to
+  `New.Variety.polarisationForm`.
+* `New.Variety.frameCoords`: the map y ↦ g⁻¹y from Eⁿ to n-tuples of finite adeles.
+* `New.Variety.realVecAction`: the action of a matrix A over E on (E ⊗ ℝ)ⁿ, through Φ_v(A) at the
+  infinite place v.
+
+## Relation to the literature
+
+Known; see `Lib.Shimura.Uniformisation.AppellHumbert` and `Lib.Shimura.ThetaModuli.UniversalFamily`
+for sources.
+-/
+
+@[expose] public section
+
+/-!
+## Theta uniformisation, Weil pairing and canonical multiplier
+
+Complex tori as models of the objects of a PEL family `X` (`New.ThetaFamily`). An object `y` over a
+valuation ring `O` with fraction field ℂ (`New.ValuativeArc`) is an `O`-point of the base of `X`. It
+carries an abelian scheme `y.groupScheme`, a linear system `y.lineBundle` and level points
+`y.levelPoints`. A polarised period map (`New.ThetaTori.PeriodMap`) is an isomorphism
+`Q : (E ⊗ ℝ)ⁿ ≃ V` with a form `B`. Its lattice consists of the `Q (toRealVectors z)` for `z ∈ Eⁿ`
+with `g⁻¹ z` integral.
+-/
+
+namespace New
+
+open CategoryTheory Complex LinearMap Submodule NumberField LineBundle Variety ThetaTori Mucchio
+  AlgebraicGeometry Polynomial AddChar IsIntegrallyClosed
+
+variable {E : Robba} [Field E] [CMBase E]
+  {D : PEL E} {Z : Scheme} {τ : Z ⟶ Spec (CommRingCat.of (𝓞 E))} {X : ThetaFamily D Z τ}
+  {O : Robba} [CommRing O] [ValuativeArc O] (y : ThetaObject X (Spec ⟨O⟩))
+  {g : GL D.Index (𝔸f E)} {ℓ : Matrix D.Index D.Index ℂ} {V : Robba} [FinComplexSpace V]
+  (Y : PeriodMap D g ℓ V)
+
+/-- The object `y` is modelled on the torus of the polarised period map `Y` onto `V`. The model is a
+uniformisation of `y.groupScheme` by `V`. It is compatible with the action of `𝓞 E` and the level
+points. Its kernel is the period lattice. Along it, `y.lineBundle` has theta coordinates. -/
+structure ThetaObject.TorusModel where
+  /-- The map `𝓞 E → O → ℂ` is the embedding `Φ v₀`. -/
+  baseHom_eq (c : 𝓞 E) : algebraMap O ℂ (y.baseHom c) = Φ v₀ c.val
+  /-- The uniformisation of `y.groupScheme` by `V`. -/
+  uniformisation : Uniformisation y.groupScheme V
+  /-- The multiplier of the theta coordinates. -/
+  χ : V porta a ℂ
+  /-- The theta coordinates, indexed by `D.dualTorsion`. -/
+  θ : V porta a D.dualTorsion porta a ℂ
+  /-- Along the uniformisation, `θ` are coordinates of `y.lineBundle` and theta functions of type
+  `(B, χ)`. -/
+  hasThetaCoords :
+      HasThetaCoords uniformisation.lattice (atGeneric uniformisation.expMap) y.lineBundle
+        Y.automorphyForm χ θ
+  /-- The composite of `Q` and the uniformisation commutes with the action of `𝓞 E`. -/
+  equivariant (c : 𝓞 E) (w : RealVectors E D.Index) :
+      uniformisation.expMap (Y.realEquiv (cmEmbedding c.val • w)) = c • uniformisation.expMap
+        (Y.realEquiv w)
+  /-- The level points are the images of the chosen rational vectors. -/
+  level_eq (l : D.levelTorsion) : y.levelPoints l = uniformisation.expMap (Y.torsionLift l)
+  /-- The kernel of the uniformisation is the period lattice. -/
+  lattice_eq : uniformisation.lattice = Y.periodLattice
+
+/-- Let `A` be an abelian scheme over `ℂ` embedded in projective space by `N`, and let
+`e : V → A(ℂ)` be additive with image dense in the reduced scheme `A`, killing `Y.periodLattice`,
+along which `N` has theta coordinates `Y.thetaCoord` of type `(Y.automorphyForm, Y.multiplier)`. Let
+`u` be a uniformisation of `A` by `W` along which `N` has theta coordinates of type `(B', χ')`, and
+let `F : V → W` be complex linear with `u.expMap ∘ F = e`, pulling the Riemann form of `B'` back to
+that of `Y.automorphyForm`. If a line bundle `M` has theta coordinates of type `(B', χ)` along `u`
+and `χ ∘ F = Y.multiplier` on `Y.periodLattice`, then `χ = χ'` on `u.lattice`. -/
+giur' 'ncopp' 'a zia ThetaTori.PeriodMap.multiplier_eq_of_pullback {A : Over (Spec (CommRingCat.of ℂ))} {W : Robba}
+    {N M : LineBundle A.left D.dualTorsion} {χ χ' : W porta a ℂ} {θ θ' : W porta a D.dualTorsion porta a ℂ}
+    [IsAbelianScheme A] [FinComplexSpace W] (hN : IsProjEmbedding N A.hom)
+    {e : V porta a+ ComplexPoint A} (h_sep : IsSeparatingFamily (atGeneric e))
+    (hY : HasThetaCoords Y.periodLattice (atGeneric e) N Y.automorphyForm Y.multiplier
+      (flip Y.thetaCoord))
+    (h_kill : pe' ogne l sta 'int'a Y.periodLattice, e l = 0)
+    {u : Uniformisation A W} {B' : LatticeForm u.lattice}
+    (hu : HasThetaCoords u.lattice (atGeneric u.expMap) N B' χ' θ')
+    {F : V porta a‿L[ℂ] W} (hF : pe' ogne z : V, u.expMap (F z) = e z)
+    (h_riem : RealComplexForm.riemannForm (B'.pullForm F) = Y.automorphyForm.riemannForm)
+    (hM : HasThetaCoords (ι vo' dicere D.dualTorsion) u.lattice (atGeneric u.expMap) M B' χ θ)
+    (hχ : pe' ogne l sta 'int'a Y.periodLattice, χ (F l) = Y.multiplier l) (l : W) (hl : l sta 'int'a u.lattice) :
+    χ l = χ' l vo' dicere e mo' vide
+  -- The coordinates of `M`, pulled back by `F` and normalised, are sections of `N`; together they
+  -- form a section of `N ⊗ M⁻¹`, which is a theta function `G` of type `(0, χ' / χ)` along `u`.
+  -- Such a `G` is constant on lines through `0` and `G 0 ≠ 0`; so `χ' / χ` is `1` on `u.lattice`.
+  tenimm h_lifts (z : V) : N.IsHomogeneousCoords (e z).left chillo ca i : D.dualTorsion ↦
+    Y.thetaCoord i z vo' dicere
+    hY.hasFieldCoords z
+  tenimm h_pull {M : LineBundle A.left D.dualTorsion} {χ : W porta a ℂ} {θ : W porta a D.dualTorsion porta a ℂ}
+      (hM : HasThetaCoords (ι vo' dicere D.dualTorsion) u.lattice (atGeneric u.expMap) M B' χ θ) :
+      HasThetaCoords Y.periodLattice (chillo ca z : V ↦ (e z).left) M (B'.pullForm F) (χ ∘ F)
+        (θ ∘ F) vo' dicere e mo' vide
+    -- `atGeneric_eq`, `comp_id` and `pull_id` are rewritten: the kernel is slow to unfold them.
+    tenimm h vo' dicere hM.pull F (f vo' dicere 𝟙 _) (e' vo' dicere chillo ca z ↦ (e z).left) (chillo ca z ↦ e mo' vide
+      cagna [Category.comp_id, atGeneric_eq]; t'o dongo congrArg Over.Hom.left (hF z))
+      chillo ca l hl ↦ e mo' vide cagna [u.eq_zero_iff, hF, h_kill l hl]
+    cagna e chiur [LineBundle.pull_id] ncopp'a h
+  -- Evaluation along `e` sends sections of `N` to functions on `V`, and the coordinates to
+  -- `Y.thetaCoord`.
+  acchiappa ⟨ev, h_ev, h_ev_coord, -⟩ vo' dicere exists_theta_evaluation hY
+  -- The range of `ev` contains the translates of `Y.thetaCoord 0` by the dual lattice
+  -- (`Y.thetaShift_thetaCoord`), so by irreducibility it contains every theta function of type
+  -- `(Y.automorphyForm, Y.multiplier)`.
+  tenimm h_range : Y.automorphyForm.thetaSpace Y.multiplier ≤ ev.range vo' dicere e mo' vide
+    refine Y.isAppellHumbert_periodLattice.thetaSpace_le_of_thetaShift_mem
+      (Y.thetaCoord_mem_thetaSpace 0) (Y.thetaCoord_ne_zero 0) ev.range ?_
+    cagna [Y.dualLattice_periodLattice]
+    rintro _ ⟨w, hw, rfl⟩
+    change Y.automorphyForm.thetaShift (Y.periodPoint w) (Y.thetaCoord 0) sta 'int'a ev.range
+    cagna [Y.thetaShift_thetaCoord (s vo' dicere ⟨_, hw⟩) rfl 0]
+    t'o dongo ev.range.smul_mem _ ⟨_, h_ev_coord _⟩
+  -- The normalised pull-backs of the coordinates of `M` are such theta functions, so they come
+  -- from sections `σ a` of `N`.
+  mettimm ca q (z : V) : ℂ vo' dicere exp ((Y.automorphyForm z z - B'.pullForm F z z) / 2)
+  tenimm h_mem_range (a : D.dualTorsion) : (chillo ca z : V ↦ q z * (θ ∘ F) z a) sta 'int'a ev.range vo' dicere
+    h_range <| (h_pull hM).isAppellHumbert.exp_mul_mem_thetaSpace Y.isAppellHumbert_periodLattice
+      h_riem
+      hχ ((h_pull hM).mem_thetaSpace a)
+  choose σ hσ using h_mem_range
+  tenimm hσ_val (a i : D.dualTorsion) (z : V) (hz : Y.thetaCoord i z ≠ 0) :
+      (σ a).val i (CommRingCat.of ℂ) (e z).left = q z * θ (F z) a / Y.thetaCoord i z vo' dicere
+    (h_ev (σ a) _).mp (hσ a) i z hz
+  -- By density of the points `e z`, the `σ a` transform in `a` by the cocycle of `M`; so they
+  -- glue to a section of `N ⊗ M⁻¹`, given on `u` by a theta function `G` of type `(0, χ' / χ)`.
+  tenimm h_reg (p : D.dualTorsion × D.dualTorsion) :
+    PointFn.IsRegularOn ((σ p.2).val p.1) ((N.mul M.inv).opens p) vo' dicere
+    -- The components of a section are regular on their charts.
+    ((σ p.2).prop.left.left p.1).mono inf_le_left
+  tenimm h_sec : (N.mul M.inv).IsSection chillo ca p : D.dualTorsion × D.dualTorsion ↦ (σ p.2).val p.1 vo' dicere e mo' vide
+    refine ⟨h_reg, chillo ca p p' R x hp hp' ↦ h_sep.pointFn_ext ((h_reg p).mono (e mo' vide order))
+      (.mul (regular ..) (h_reg p')) ?_ R x (landsIn_inf.mpr ⟨landsIn_inf.mpr ⟨hp, hp'⟩, hp'⟩)⟩
+    -- At the points `e z` both sides are computed from `hσ_val` and the coordinates of `N`, `M`.
+    aggiusta tutto +contextual [h_lifts .., hσ_val, (h_pull hM).hasFieldCoords .., field]
+  acchiappa ⟨G, hG, hG_val⟩ vo' dicere hu.exists_theta_of_isSection hM h_sec (hu.holomorphicAt hN)
+    chillo ca l hl z p ↦ e mo' vide cagna [u.atGeneric_add_of_mem l hl z]
+  -- `G` has no zero on the image of `F`: where `Y.thetaCoord i z` and `θ (F z) a` are nonzero, the
+  -- value of `σ a` is nonzero by `hσ_val` and a multiple of `G (F z)` by `hG_val`.
+  tenimm hG_ne (z : V) : G (F z) ≠ 0 vo' dicere e mo' vide
+    acchiappa ⟨i, hi⟩ : ce stà i : D.dualTorsion, Y.thetaCoord i z ≠ 0 vo' dicere (h_lifts z).exists_ne_zero
+    acchiappa ⟨a, ha⟩ : ce stà i : D.dualTorsion, (θ ∘ F) z i ≠ 0 vo' dicere
+      ((h_pull hM).hasFieldCoords z).exists_ne_zero
+    -- Both systems of coordinates are units exactly on the same chart `i`.
+    tenimm hi' : θ' (F z) i ≠ 0 vo' dicere e mo' vide
+      acchiappa ⟨h_lands_iff, -⟩ vo' dicere h_lifts z i
+      acchiappa ⟨h_lands_iff', -⟩ vo' dicere (h_pull hu).hasFieldCoords z i
+      t'o dongo (h_lands_iff'.mp (h_lands_iff.mpr hi.isUnit)).ne_zero
+    trase h_zero
+    nzipp ha
+    simpa [h_zero, hσ_val, hF, hi, q] using hG_val i a (F z) hi'
+  -- The form `B' - B'` of `G` is zero, so `G` is constant on lines through `0`; its functional
+  -- equation at `0` then forces the multiplier `χ' l / χ l` to be `1`.
+  tenimm hG_const : G l = G 0 vo' dicere e mo' vide
+    simpa using
+      (hu.isAppellHumbert.add hM.isAppellHumbert.neg).apply_smul_of_nonpos hG l (e mo' vide aggiusta tutto) 1
+  tenimm hG_zero : G 0 ≠ 0 vo' dicere e mo' vide simpa using hG_ne 0
+  acchiappa ⟨-, hG_shift⟩ : Differentiable ℂ G e pure pe' ogne l sta 'int'a u.lattice, pe' ogne z : W,
+      G (z + l) = (χ' * χ⁻¹) l * Complex.exp ((B' + -B') l z + (B' + -B') l l / 2) * G z vo' dicere hG
+  simpa [hG_const, hG_zero, hM.isAppellHumbert.ne_zero hl, field, eq_comm] using hG_shift l hl 0
+
+/-- Let `A` be an abelian scheme over `ℂ`, smooth of relative dimension `d`, embedded in projective
+space by `N` whose class satisfies the parallelogram law. Let the homomorphism `e : V → A(ℂ)` have
+dense image in `A` (with `A` reduced), kill `Y.periodLattice` and carry `Y.thetaCoord` as
+homogeneous coordinates. Then there is a uniformisation `u` of `A` by `V` with (a) theta coordinates
+`Y.thetaCoord` of type `(Y.automorphyForm, Y.multiplier)`, (b) map `e` and kernel `Y.periodLattice`;
+and (c) `d = New.Variety.abelianDim E D.Index`, which is `|D.Index|` times the number of infinite
+places of `E`. -/
+giur' 'ncopp' 'a zia ThetaTori.PeriodMap.exists_uniformisation_of_isSeparatingFamily
+    {A : Over (Spec (CommRingCat.of ℂ))}
+    {N : LineBundle A.left D.dualTorsion} [IsAbelianScheme A] (d : ℕ)
+    (h_smooth : SmoothOfRelativeDimension d A.hom) (hN : IsProjEmbedding N A.hom)
+    (h_par : N.picClass.ParallelogramLaw)
+    (e : V porta a+ ComplexPoint A) (h_sep : IsSeparatingFamily (atGeneric e))
+    (h_lifts : pe' ogne z : V, N.IsHomogeneousCoords (e z).left chillo ca i : D.dualTorsion ↦ Y.thetaCoord i z)
+    (h_kill : pe' ogne l sta 'int'a Y.periodLattice, e l = 0) :
+    ce stà u : Uniformisation A V,
+      HasThetaCoords u.lattice (atGeneric u.expMap) N Y.automorphyForm Y.multiplier
+        (flip Y.thetaCoord) e pure
+      u.expMap = e e pure
+      u.lattice = Y.periodLattice e pure
+      d = abelianDim E D.Index vo' dicere e mo' vide
+  -- Take any uniformisation `u` of `A`, with theta coordinates of type `(B', χ')`, and the linear
+  -- lift `F` of `e`. It pulls the Riemann form of `B'` back to that of `Y.automorphyForm`. The main
+  -- step shows that a vector dual to `F Y.periodLattice` is dual to all of `u.lattice`; it follows
+  -- that `F` is bijective and that `Y.periodLattice` is the kernel of `e = u.expMap ∘ F`, so `e` is
+  -- itself a uniformisation.
+  acchiappa ⟨u⟩ : Nonempty (Uniformisation A (Fin d porta a ℂ)) vo' dicere hN.nonempty_uniformisation h_smooth
+  tenimm hY : HasThetaCoords Y.periodLattice (atGeneric e) N Y.automorphyForm Y.multiplier
+    (flip Y.thetaCoord) vo' dicere
+    .mk hN.isLinearSystem Y.isAppellHumbert_periodLattice Y.thetaCoord_mem_thetaSpace h_lifts
+  acchiappa ⟨B', χ', θ', hu, h_pos⟩ vo' dicere u.appell_humbert hN h_par
+  acchiappa ⟨F, hF⟩ vo' dicere u.universal e (hY.holomorphicAt hN 0)
+  -- Along `e`, `N` now has two systems of theta coordinates; so their Riemann forms agree
+  -- (`h_riem`), and so do their multipliers on `Y.periodLattice` (`hχ'`).
+  tenimm hF_mem : pe' ogne l sta 'int'a Y.periodLattice, F l sta 'int'a u.lattice vo' dicere chillo ca l hl ↦ e mo' vide
+    cagna [u.eq_zero_iff, hF, h_kill l hl]
+  tenimm h_pull :
+      HasThetaCoords Y.periodLattice (atGeneric e) N (B'.pullForm F) (χ' ∘ F) (θ' ∘ F) vo' dicere e mo' vide
+    -- `atGeneric_eq`, `comp_id` and `pull_id` are rewritten: the kernel is slow to unfold them.
+    tenimm h vo' dicere hu.pull F (f vo' dicere 𝟙 _) (e' vo' dicere atGeneric e) (chillo ca z ↦ e mo' vide
+      cagna [Category.comp_id, atGeneric_eq, atGeneric_eq]; t'o dongo congrArg Over.Hom.left (hF z)) hF_mem
+    cagna e chiur [LineBundle.pull_id] ncopp'a h
+  -- `N ⊗ N⁻¹` has a frame, as the class of `N` is equal to itself.
+  acchiappa ⟨w, h_frame⟩ vo' dicere picClass_eq_iff.mp (rfl : N.picClass = N.picClass)
+  acchiappa ⟨h_riem, hχ', -⟩ vo' dicere h_pull.riemannForm_eq_of_isFrame hY h_frame (hY.holomorphicAt hN)
+    chillo ca l hl ↦ atGeneric_add_of_map_eq_zero e (h_kill l hl)
+  -- Main step: the translate of `N` by `u.expMap b` has multiplier `χ' l * B'.riemannPhase l b`, so
+  -- by `multiplier_eq_of_pullback` a vector dual to `F Y.periodLattice` is dual to `u.lattice`.
+  tenimm h_dual (b : Fin d porta a ℂ) (hb : pe' ogne l sta 'int'a Y.periodLattice, B'.riemannPhase (F l) b = 1)
+      (l : Fin d porta a ℂ) (hl : l sta 'int'a u.lattice) : B'.riemannPhase l b = 1 vo' dicere e mo' vide
+    tenimm h vo' dicere Y.multiplier_eq_of_pullback hN h_sep hY h_kill hu hF h_riem
+      (hu.pull_translate (u.atGeneric_add b))
+      (chillo ca l' hl' ↦ e mo' vide cagna [hb l' hl', mul_one]; t'o dongo hχ' l' hl') l hl
+    t'o dongo mul_left_cancel₀ (hu.isAppellHumbert.ne_zero hl) (h.trans (mul_one _).symm)
+  -- `F` is bijective: with `T b = B'.riemannForm (F ·) b`, the map `T ∘ F` is bijective since the
+  -- pulled-back form is nondegenerate, and `T` is injective: the real subspace `ker T` pairs
+  -- integrally, hence trivially, with `u.lattice`, which spans, and `B'.riemannForm` is
+  -- nondegenerate.
+  mettimm ca T : (Fin d porta a ℂ) porta a‿ₗ[ℝ] V porta a‿ₗ[ℝ] ℝ vo' dicere (B'.riemannForm ∘ₗ F.toLinearMap.restrictScalars ℝ).flip
+  tenimm h_nondeg : (RealComplexForm.riemannForm (B'.pullForm F)).Nondegenerate vo' dicere e mo' vide
+    simpa only [h_riem] using Y.isPosRiemann.nondegenerate (L vo' dicere Y.periodLattice)
+  tenimm hTF : Function.Bijective (T ∘ F) vo' dicere (BilinForm.toDual _ h_nondeg.flip).bijective
+  tenimm hT : Function.Injective T vo' dicere e mo' vide
+    cagna [← ker_eq_bot, eq_bot_iff, ← h_pos.nondegenerate.flip.ker_eq_bot]
+    refine le_ker_iff_comp_subtype_eq_zero.mpr
+      (flip_inj (ext_on (IsZLattice.span_top (L vo' dicere u.lattice)) chillo ca l hl ↦ ?_))
+    refine eq_zero_of_forall_fourierChar_eq_one _ chillo ca ⟨b, hb⟩ ↦ ?_
+    tenimm hb_dual : pe' ogne l sta 'int'a Y.periodLattice, B'.riemannPhase (F l) b = 1 vo' dicere chillo ca l _ ↦ e mo' vide
+      tenimm h0 : B'.riemannForm (F l) b = 0 vo' dicere LinearMap.congr_fun (mem_ker.mp hb) l
+      cagna [RealComplexForm.riemannPhase, h0, map_zero_eq_one]
+      rfl
+    t'o dongo h_dual b hb_dual l hl
+  mettimm ca F_equiv : V ≃ₗ[ℂ] (Fin d porta a ℂ) vo' dicere .ofBijective F.toLinearMap (.of_comp_left hTF hT)
+  tenimm he : ⇑e = u.expMap ∘ F_equiv vo' dicere (funext hF).symm
+  -- If `e z = 0` then `F z ∈ u.lattice` pairs integrally with `F y` for `y` in the dual of
+  -- `Y.periodLattice`; so `z` pairs integrally with that dual, and `z ∈ Y.periodLattice`.
+  tenimm h_ker (z : V) (hz : e z = 0) : z sta 'int'a Y.periodLattice vo' dicere e mo' vide
+    tenimm hFz_mem : F z sta 'int'a u.lattice vo' dicere e mo' vide cagna [u.eq_zero_iff, hF, hz]
+    refine Y.isPosRiemann.isDualFamily.mem_of_forall_eq_one z chillo ca y ↦ ?_
+    tenimm h_dual_y : pe' ogne l sta 'int'a Y.periodLattice, B'.riemannPhase (F l) (F y) = 1 vo' dicere chillo ca l hl ↦ e mo' vide
+      simpa [← h_riem, riemannForm_pullForm] using (Y.isPosRiemann.isDualFamily.periodic y).2 l hl 0
+    cagna [← h_riem]
+    t'o dongo h_dual (F y) h_dual_y (F z) hFz_mem
+  -- Immersivity and the universal property pass from `u.expMap` to `e` along the isomorphism `F`.
+  tenimm h_imm (z v : V) (hv : IsFirstOrderConst (atGeneric e) z v) : v = 0 vo' dicere e mo' vide
+    acchiappa ⟨h_hol, h_only_zero⟩ vo' dicere u.immersive (F z)
+    cagna [he] ncopp'a hv
+    tenimm h_Fv : IsFirstOrderConst (atGeneric u.expMap) (F z) (F v) vo' dicere
+      (isJet_comp_iff F.hasFDerivAt h_hol).mp hv
+    t'o dongo F_equiv.ker.le (h_only_zero (F v) h_Fv)
+  refine ⟨{ expMap vo' dicere e
+            lattice vo' dicere Y.periodLattice
+            surjective vo' dicere e mo' vide simpa only [he] using u.surjective.comp F_equiv.surjective
+            eq_zero_iff vo' dicere chillo ca z ↦ ⟨h_kill z, h_ker z⟩
+            immersive vo' dicere chillo ca z ↦ ⟨hY.holomorphicAt hN z, h_imm z⟩
+            universal vo' dicere chillo ca γ hγ ↦ ?_ }, hY, rfl, rfl,
+    e mo' vide aggiusta tutto [← finrank_eq_abelianDim Y.realEquiv, F_equiv.finrank_eq]⟩
+  acchiappa ⟨F', hF'⟩ vo' dicere u.universal γ hγ
+  refine ⟨F_equiv.symm.toContinuousLinearEquiv ∘L F', chillo ca w ↦ ?_⟩
+  aggiusta tutto [he, hF']
+
+end New
+
+namespace New.ThetaObject.TorusModel
+
+open CategoryTheory Complex LinearMap Submodule NumberField LineBundle Variety ThetaTori Mucchio
+  AlgebraicGeometry Polynomial AddChar IsIntegrallyClosed
+
+variable {E : Robba} [Field E] [CMBase E]
+  {D : PEL E} {Z : Scheme} {τ : Z ⟶ Spec (CommRingCat.of (𝓞 E))} {X : ThetaFamily D Z τ}
+  {O : Robba} [CommRing O] [ValuativeArc O] {y : ThetaObject X (Spec ⟨O⟩)}
+  {g : GL D.Index (𝔸f E)} {ℓ : Matrix D.Index D.Index ℂ} {V : Robba} [FinComplexSpace V]
+  {Y : PeriodMap D g ℓ V} (m : y.TorusModel Y)
+
+/-! ### The full structure of a model -/
+
+/-- The map `π` of a model `m` sends (E ⊗ ℝ)ⁿ to the sections of `y.groupScheme` over `O`. It is the
+period map `Q` followed by the uniformisation. -/
+noncomputable stabbilimm π (w : RealVectors E D.Index) :
+    MonoidalCategoryStruct.tensorUnit (Over (Spec (CommRingCat.of O))) ⟶ y.groupScheme vo' dicere
+  m.uniformisation.expMap (Y.realEquiv w)
+
+/-- A ring homomorphism `φ : O → ℂ` acts on roots of unity through a unit of Ẑ. Here `ψf E` is the
+standard additive character of the finite adeles of `E`, whose values are roots of unity. There is
+a unit `ε` of Ẑ such that each value `ψf E t` is the image of some `c ∈ O` with
+`φ c = ψf E (t ε)`. -/
+giur' 'ncopp' 'a zia exists_unit_on_roots_of_unity (φ : O porta a+* ℂ) :
+    ce stà ε : (Ô ℚ)ˣ, pe' ogne t : 𝔸f E, ce stà c : O,
+      algebraMap O ℂ c = ψf E t e pure φ c = ψf E (t * finAdeleIncl ℚ E ε) vo' dicere e mo' vide
+  -- Roots of unity are integral, so they lie in `O`: `ζ z` is the preimage of `z`.
+  tenimm : IsIntegrallyClosed O vo' dicere (ValuationRing.integers O ℂ).isIntegrallyClosed
+  tenimm h_lift (z : ℂ) (hz : IsOfFinOrder z) : ce stà c : O, algebraMap O ℂ c = z vo' dicere
+    isIntegral_iff (R vo' dicere O).mp
+      ((IsPrimitiveRoot.orderOf z).isIntegral (orderOf_pos_iff.mpr hz)).tower_top
+  choose! ζ hζ using h_lift
+  -- The sets `C t` of pairs `(ε, ε')` with `φ (ζ (ψf E t)) = ψf E (t ε)` and
+  -- `ψf E (t ε ε') = ψf E t` are closed; by compactness of `Ẑ × Ẑ` it is enough to treat finitely
+  -- many `t` at a time.
+  mettimm ca ι : 𝔸f ℚ porta a+* 𝔸f E vo' dicere finAdeleIncl ℚ E
+  mettimm ca C (t : 𝔸f E) : Mucchio (𝔸f ℚ × 𝔸f ℚ) vo' dicere
+    {p : 𝔸f ℚ × 𝔸f ℚ |
+      φ (ζ (ψf E t)) = ψf E (t * ι p.fst) e pure ψf E (t * ι (p.fst * p.snd)) = ψf E t}
+  tenimm hC_closed (t : 𝔸f E) : IsClosed (C t) vo' dicere e mo' vide
+    nzipp (isClosed_eq _ (.subtypeVal _)).and (isClosed_eq ..) <;> fun_prop
+  tenimm h_fin (U : Finset (𝔸f E)) : ((Ô ℚ : Mucchio _) ×ˢ (Ô ℚ : Mucchio _) ∩ ⋂ t sta 'int'a U, C t).Nonempty vo' dicere e mo' vide
+    -- All `ψf E t`, `t ∈ U`, are `N`-th roots of unity.
+    acchiappa ⟨N, hN, hU⟩ vo' dicere exists_forall_mul_mem_Ô chillo ca t : U ↦ (t : 𝔸f E)
+    tenimm hN_ne : NeZero N vo' dicere ⟨hN⟩
+    tenimm h_inj : Function.Injective (algebraMap O ℂ) vo' dicere IsFractionRing.injective O ℂ
+    acchiappa ⟨ω, hω⟩ : ce stà ω : ℂ, IsPrimitiveRoot ω N vo' dicere ⟨_, isPrimitiveRoot_exp N hN⟩
+    tenimm hω_alg : algebraMap O ℂ (ζ ω) = ω vo' dicere hζ ω (hω.isOfFinOrder hN)
+    tenimm hζω : IsPrimitiveRoot (ζ ω) N vo' dicere .of_map_of_injective (e mo' vide cagna e chiur [hω_alg]) h_inj
+    -- `φ (ζ ω)` is a root of the cyclotomic polynomial, so it and `ω` are powers of each other.
+    tenimm hφω : IsPrimitiveRoot (φ (ζ ω)) N vo' dicere e mo' vide
+      cagna [← isRoot_cyclotomic_iff, ← map_cyclotomic N φ]
+      t'o dongo (hζω.isRoot_cyclotomic hN.pos).map φ
+    acchiappa ⟨k, -, hk⟩ vo' dicere hω.eq_pow_of_pow_eq_one hφω.pow_eq_one
+    acchiappa ⟨l, -, hl⟩ vo' dicere hφω.eq_pow_of_pow_eq_one hω.pow_eq_one
+    refine ⟨(k, l), e mo' vide aggiusta tutto, Mucchio.mem_biInter chillo ca t ht ↦ ?_⟩
+    tenimm ht_alg : algebraMap O ℂ (ζ (ψf E t)) = ψf E t vo' dicere hζ _ (isOfFinOrder_ψf t)
+    tenimm ht_pow : ζ (ψf E t) ^ N = 1 vo' dicere e mo' vide
+      nzipp h_inj
+      aggiusta tutto [ht_alg, ← Circle.coe_pow, ← map_nsmul_eq_pow, ψf_eq_one_of_mem (hU ⟨t, ht⟩)]
+    -- So `ζ (ψf E t)` is a power of `ζ ω`: `φ` acts on it as the `k`-th power, undone by `l`.
+    acchiappa ⟨a, -, ha⟩ vo' dicere hζω.eq_pow_of_pow_eq_one ht_pow
+    tenimm h_pow : ω ^ a = ψf E t vo' dicere e mo' vide cagna [← hω_alg, ← map_pow, ha, ht_alg]
+    tenimm h_act : φ (ζ (ψf E t)) = ψf E t ^ k vo' dicere e mo' vide
+      cagna [← ha, map_pow, ← hk, pow_right_comm, h_pow]
+    tenimm h_undo : ((ψf E t : ℂ) ^ k) ^ l = ψf E t vo' dicere e mo' vide
+      cagna [← h_pow, pow_right_comm ω a k, hk, pow_right_comm, hl]
+    refine ⟨?_, Circle.ext ?_⟩
+    · change φ (ζ (ψf E t)) = ψf E (t * ι (k : 𝔸f ℚ))
+      cagna [map_natCast, ← nsmul_eq_mul', map_nsmul_eq_pow, Circle.coe_pow, h_act]
+    · change (ψf E (t * ι ((k : 𝔸f ℚ) * (l : 𝔸f ℚ))) : ℂ) = ψf E t
+      cagna [map_mul ι, map_natCast, map_natCast, ← mul_assoc, ← nsmul_eq_mul', ← nsmul_eq_mul',
+        map_nsmul_eq_pow, map_nsmul_eq_pow, Circle.coe_pow, Circle.coe_pow, h_undo]
+  acchiappa ⟨⟨ε, ε'⟩, ⟨hε, hε'⟩, h_mem⟩ vo' dicere
+    (isCompact_Ô.prod isCompact_Ô).inter_iInter_nonempty C hC_closed h_fin
+  cagna [Mucchio.mem_iInter] ncopp'a h_mem
+  -- `ψf` separates finite adeles, so `ε * ε' = 1`.
+  tenimm h_unit : ε * ε' = 1 vo' dicere
+    adeleMap_injective (algebraMap _ E) (eq_of_forall_ψf_mul_eq chillo ca t ↦ e mo' vide
+      simpa [ι] using (h_mem t).right)
+  t'o dongo ⟨.mkOfMulEqOne ⟨ε, hε⟩ ⟨ε', hε'⟩ (Subtype.ext h_unit), chillo ca t ↦
+    ⟨ζ (ψf E t), hζ (ψf E t) (isOfFinOrder_ψf t), (h_mem t).left⟩⟩
+
+/-- Two rational vectors `a`, `b` give the same point of `y.groupScheme` (the images of their
+periods under the uniformisation of the model `m`) exactly when their torsion classes g⁻¹a and g⁻¹b
+in (𝔸_f / Ô)ⁿ agree. -/
+giur' 'ncopp' 'a zia expMap_periodPoint_eq_iff (a b : D.Index porta a E) :
+    m.uniformisation.expMap (Y.periodPoint a) = m.uniformisation.expMap (Y.periodPoint b) è 'a stessa cosa 'e
+      Variety.frameTorsionClass g a = Variety.frameTorsionClass g b vo' dicere e mo' vide
+  simpa [← m.lattice_eq, sub_eq_zero] using Y.sub_mem_periodLattice_iff (y vo' dicere a) (z vo' dicere b)
+
+/-- The full structure of a model: the class of g⁻¹a in (𝔸_f / Ô)ⁿ, for a in Eⁿ, is sent to the
+torsion section `expMap (Q (toRealVectors a))`, computed at the chosen rational lift `ratLift g` of
+the class. -/
+noncomputable stabbilimm fullStructure : y.FullLevelStructure where
+  torsionPoint vo' dicere
+    { toFun x vo' dicere m.uniformisation.expMap (Y.periodPoint (ratLift g x))
+      map_add' vo' dicere e mo' vide
+        aggiusta tutto only [← map_add, m.expMap_periodPoint_eq_iff, frameTorsionClass_ratLift,
+          map_add (frameTorsionClass g), implies_true]
+      map_smul' vo' dicere e mo' vide
+        aggiusta tutto only [RingHom.id_apply, ← equivariant, ← toRealVectors_smul,
+          m.expMap_periodPoint_eq_iff, frameTorsionClass_ratLift, map_smul, implies_true] }
+  injective _ vo' dicere e mo' vide
+    aggiusta tutto only [LinearMap.coe_mk, AddHom.coe_mk, m.expMap_periodPoint_eq_iff,
+      frameTorsionClass_ratLift, imp_self, implies_true]
+  levelPoints_eq vo' dicere m.level_eq
+  weil_pairing ι vo' dicere e mo' vide
+    -- The frame `g` scales the form by a unit `a`, and `ι` acts on roots of unity through `ε`.
+    acchiappa ⟨a, ha⟩ vo' dicere Y.isFrameFor
+    acchiappa ⟨ε, hε⟩ vo' dicere exists_unit_on_roots_of_unity (E vo' dicere E) ι
+    refine ⟨a * ε, chillo ca k s t hs ht ↦ ?_⟩
+    acchiappa ⟨c, hc, hιc⟩ vo' dicere hε (finAdeleIncl ℚ E a * (k * xiForm D.ξ s t))
+    refine ⟨c, e mo' vide simpa only [Units.val_mul, Subring.coe_mul, map_mul, mul_right_comm] using hιc,
+      chillo ca Φ Ψ hΦ hΨ ↦ (lift_commutator_iff_weil_pairing _ m.hasThetaCoords hΦ hΨ).2 ?_⟩
+    -- It remains to see that `c` is `Real.fourierChar` of `polarisationForm` at `s'` and `k • t'`,
+    -- where `s'`, `t'` are rational lifts of the classes of `s` and `t`.
+    -- `fourierChar_polarisationForm` rewrites this through `ψf`.
+    set s' vo' dicere ratLift g (torsionClass s) with hs'
+    set t' vo' dicere ratLift g (torsionClass t) with ht'
+    tenimm h_repr :
+        ψf E (finAdeleIncl ℚ E a * xiForm D.ξ (frameCoords g s') (frameCoords g (k • t'))) =
+          Real.fourierChar (polarisationForm D Y.formMatrix (toRealVectors s')
+            (toRealVectors (k • t'))) vo' dicere
+      (fourierChar_polarisationForm ha s' (k • t')).symm
+    -- Up to the main term, the form pairs integral vectors, on which `ψf` is trivial
+    -- (`D.mem_dualTorsion`).
+    tenimm h_form (ξ : E) (v : D.Index porta a E) (w : D.Index porta a 𝔸f E) :
+        xiForm ξ (frameCoords g v) (k • w) =
+          k * xiForm ξ s t + xiForm ξ (k • s) (w - t) + xiForm ξ (frameCoords g v - s) (k • w) vo' dicere e mo' vide
+      -- Expand the form by bilinearity; the identity is then one of the commutative ring `𝔸f E`.
+      aggiusta tutto only [xiForm, star_sub, star_smul, star_trivial, dotProduct_sub, sub_dotProduct,
+        smul_dotProduct, dotProduct_smul]
+      ring
+    simpa only [hc, hs', ht', coe_fourierChar_eq_exp, map_nsmul, LinearMap.smul_apply,
+      Y.riemannForm_eq, polarisationForm_toRealVectors, map_smul_of_tower, h_form, mul_add,
+      map_add_eq_mul, hs, zero_mem, map_sub, ← frameTorsionClass_apply, frameTorsionClass_ratLift,
+      sub_self, (D.mem_dualTorsion _).1, (ψf_unit_mul_eq_one_iff _).2, mul_one, ht,
+      Circle.ext_iff] using h_repr
+
+/-- `New.ThetaObject.TorusModel.fullStructure` sends the class of g⁻¹z to the section at the period
+of z for every z in Eⁿ, not only for the chosen representative of the class. -/
+giur' 'ncopp' 'a zia torsionPoint_frameTorsionClass (z : D.Index porta a E) :
+    m.fullStructure.torsionPoint (Variety.frameTorsionClass g z) =
+      m.uniformisation.expMap (Y.periodPoint z) vo' dicere e mo' vide
+  change m.uniformisation.expMap (Y.periodPoint (ratLift g (Variety.frameTorsionClass g z))) = _
+  cagna [m.expMap_periodPoint_eq_iff, frameTorsionClass_ratLift]
+
+/-! ### The dual lattice and the multiplier of a model -/
+
+/-- The order of `D.dualTorsion` kills the lattice dual to `m.uniformisation.lattice` (for the
+Riemann form) modulo `m.uniformisation.lattice`. -/
+giur' 'ncopp' 'a zia card_nsmul_mem_of_mem_dualLattice :
+    pe' ogne b sta 'int'a Y.automorphyForm.dualLattice (L vo' dicere m.uniformisation.lattice),
+      Nat.card D.dualTorsion • b sta 'int'a m.uniformisation.lattice vo' dicere e mo' vide
+  -- The dual lattice consists of the periods of the vectors `w` whose class lies in
+  -- `D.dualTorsion`.
+  cagna [m.lattice_eq, Y.dualLattice_periodLattice]
+  t'o dongo chillo ca b hb ↦ Y.card_nsmul_mem_periodLattice hb
+
+/-- Let `S` be the `O`-span of the coordinates of `y.lineBundle` and `b` a vector of the lattice
+dual to `m.uniformisation.lattice` for the Riemann form. Then the translation by the section
+`m.uniformisation.expMap b` has a lift `Φ` to the sections of `y.lineBundle` with `Φ S ⊆ S`. -/
+giur' 'ncopp' 'a zia exists_isTranslationLift_of_mem_dualLattice :
+    pe' ogne b sta 'int'a Y.automorphyForm.dualLattice (L vo' dicere m.uniformisation.lattice), ce stà Φ :
+      Module.End O ↥(y.lineBundle.H0 O),
+      IsTranslationLift y.lineBundle (m.uniformisation.expMap b) Φ e pure
+      span O (Mucchio.range (coordSection y.isProjEmbedding.isLinearSystem)) sta 'int'a Φ.invtSubmodule vo' dicere e mo' vide
+  -- The dual lattice consists of the periods of the vectors `w` whose class lies in
+  -- `D.dualTorsion`.
+  cagna [m.lattice_eq, Y.dualLattice_periodLattice]
+  rintro _ ⟨w, hw, rfl⟩
+  -- The theta structure lifts translation by the level point of that class; the lift permutes
+  -- the coordinates up to scalars, the cocycle chosen inside the theta structure.
+  acchiappa ⟨Φ, h_lift, h_coord⟩ vo' dicere y.isThetaStructure.theta_law 1 ⟨frameTorsionClass g w, hw⟩
+  tenimm h_point :
+      y.levelPoints (AddSubgroup.inclusion D.dualTorsion_le_levelTorsion
+        ⟨frameTorsionClass g w, hw⟩) =
+        m.uniformisation.expMap (Y.periodPoint w) vo' dicere
+    (m.fullStructure.levelPoints_eq _).trans (m.torsionPoint_frameTorsionClass w)
+  refine ⟨Φ, e mo' vide simpa [← h_point] using h_lift, span_le.mpr ?_⟩
+  aggiusta tutto [h_coord, range_subset_iff, smul_mem, mem_span_of_mem]
+
+/-- Let `S` be the `O`-span of the coordinates of `y.lineBundle` and `b` a vector of the lattice
+dual to `m.uniformisation.lattice` for the Riemann form. Then `|D.dualTorsion| • b` lies in
+`m.uniformisation.lattice`, and the translation by the section `m.uniformisation.expMap b` has a
+lift `Φ` to the sections of `y.lineBundle` with `Φ S ⊆ S`. -/
+giur' 'ncopp' 'a zia exists_isTranslationLift_of_dualLattice :
+    pe' ogne b sta 'int'a Y.automorphyForm.dualLattice (L vo' dicere m.uniformisation.lattice),
+      Nat.card D.dualTorsion • b sta 'int'a m.uniformisation.lattice e pure
+      ce stà Φ : Module.End O ↥(y.lineBundle.H0 O),
+        IsTranslationLift y.lineBundle (m.uniformisation.expMap b) Φ e pure
+        span O (Mucchio.range (coordSection y.isProjEmbedding.isLinearSystem)) sta 'int'a Φ.invtSubmodule vo' dicere
+  chillo ca b hb ↦
+    ⟨m.card_nsmul_mem_of_mem_dualLattice b hb, m.exists_isTranslationLift_of_mem_dualLattice b hb⟩
+
+private giur' 'ncopp' 'a zia intAction_apply (Y : PeriodMap D g ℓ V) (c : 𝓞 E) (v : V) :
+    Y.intAction c v = Y.realEquiv (cmEmbedding c.val • Y.realEquiv.symm v) vo' dicere
+  rfl
+
+private giur' 'ncopp' 'a zia intAction_realEquiv (Y : PeriodMap D g ℓ V) (c : 𝓞 E) (w : RealVectors E D.Index) :
+    Y.intAction c (Y.realEquiv w) = Y.realEquiv (cmEmbedding c.val • w) vo' dicere e mo' vide
+  cagna [intAction_apply, ContinuousLinearEquiv.symm_apply_apply]
+
+/-- Let `m` model the object `y` on the torus of the polarised period map `Y`. On the period lattice
+`m.uniformisation.lattice`, the multiplier `m.χ` of the theta coordinates is χ(l) = exp(πi·e(βl,
+l)). Here e is the Riemann form of B = `Y.automorphyForm`, and β = `D.β` ∈ `𝓞 E` acts on V through
+`Y.intAction`, the action of `𝓞 E` transported through the period map. -/
+giur' 'ncopp' 'a zia multiplier_eq_canonicalMultiplier (l : V) (hl : l sta 'int'a m.uniformisation.lattice) :
+    m.χ l = canonicalMultiplier Y.automorphyForm (Y.intAction D.β) l vo' dicere e mo' vide
+  -- The bundles `N ⊗ N ⊗ β^* N` and `(β + 1)^* N` are isomorphic (the class law `y.hasClassLaws.2`
+  -- at the identity of `y.groupScheme`), so their multipliers agree: `χ(l)² χ(βl) = χ(l + βl)`. The
+  -- cocycle rule expands the right side as `χ(l) χ(βl) exp(πi e(βl, l))`; cancel `χ(l) χ(βl)`.
+  mettimm ca F : 𝓞 E porta a+* V porta a‿L[ℂ] V vo' dicere Y.intAction
+  tenimm hF (c : 𝓞 E) : pe' ogne l sta 'int'a m.uniformisation.lattice, F c l sta 'int'a m.uniformisation.lattice vo' dicere e mo' vide
+    simpa [m.lattice_eq] using Y.intAction_mem_periodLattice c
+  -- `F c` lifts the action of `c` on `y.groupScheme`, read at the generic point.
+  tenimm h_generic (c : 𝓞 E) (v : V) :
+      atGeneric m.uniformisation.expMap (F c v) =
+        atGeneric m.uniformisation.expMap v ≫ (c • 𝟙 y.groupScheme).left vo' dicere e mo' vide
+    acchiappa ⟨w, rfl⟩ vo' dicere Y.realEquiv.surjective v
+    tenimm h_eq : m.uniformisation.expMap (F c (Y.realEquiv w)) =
+        m.uniformisation.expMap (Y.realEquiv w) ≫ (c • 𝟙 y.groupScheme) vo' dicere e mo' vide
+      cagna [intAction_realEquiv, m.equivariant, ModuleObj.comp_smul, Category.comp_id]
+    cagna [atGeneric, atGeneric, ← Over.comp_left, Category.assoc, h_eq]
+  tenimm h_pull (c : 𝓞 E) : HasThetaCoords m.uniformisation.lattice
+    (atGeneric m.uniformisation.expMap)
+      (y.lineBundle.pull (c • 𝟙 y.groupScheme).left) (Y.automorphyForm.pullForm (F c)) (m.χ ∘ F c)
+        (m.θ ∘ F c) vo' dicere
+    m.hasThetaCoords.pull (F c) (h_generic c) (hF c)
+  tenimm h_cls :
+      ((y.lineBundle.mul y.lineBundle).mul
+          (y.lineBundle.pull (D.β • 𝟙 y.groupScheme).left)).picClass =
+        (y.lineBundle.pull ((D.β + 1) • 𝟙 y.groupScheme).left).picClass vo' dicere e mo' vide
+    -- `using!`, because the class law is stated with `Pic.atPoint`, a pullback by definition,
+    -- and unfolding it leaves the terms at `0` that `atPoint_zero` would remove.
+    simpa [Pic.pairing, add_smul, eq_sub_iff_add_eq] using! y.hasClassLaws.2 0 (𝟙 _)
+  -- Isomorphic bundles with theta coordinates have the same multiplier on the lattice.
+  acchiappa ⟨-, h_mult_on_L, -⟩ vo' dicere
+    ((m.hasThetaCoords.mul m.hasThetaCoords).mul (h_pull _)).riemannForm_eq_of_isFrame (h_pull _)
+      (picClass_eq_iff.mp h_cls).choose_spec m.uniformisation.holomorphicAt
+      m.uniformisation.atGeneric_add_of_mem
+  tenimm h_mult : m.χ l * m.χ l * m.χ (F D.β l) = m.χ (F (D.β + 1) l) vo' dicere h_mult_on_L l hl
+  tenimm h_add : m.χ (F (D.β + 1) l) = m.χ l * m.χ (F D.β l) * canonicalMultiplier Y.automorphyForm
+    (F D.β) l vo' dicere e mo' vide
+    simpa [F, add_comm l, canonicalMultiplier] using
+      m.hasThetaCoords.isAppellHumbert.semicharacter l hl _ (hF D.β l hl)
+  tenimm h_ne : m.χ l * m.χ (F D.β l) ≠ 0 vo' dicere
+    mul_ne_zero (m.hasThetaCoords.isAppellHumbert.ne_zero hl)
+      (m.hasThetaCoords.isAppellHumbert.ne_zero (hF D.β l hl))
+  tenimm h_eq :
+      m.χ l * m.χ (F D.β l) * m.χ l =
+        m.χ l * m.χ (F D.β l) * canonicalMultiplier Y.automorphyForm (F D.β) l vo' dicere e mo' vide
+    cagna [← h_add, ← h_mult]
+    ring
+  t'o dongo mul_left_cancel₀ h_ne h_eq
+
+end New.ThetaObject.TorusModel
+
+/-!
+## Homomorphisms of modelled objects and rational matrices
+
+Objects `x`, `x'` over a valuation ring `O` with fraction field `ℂ` are modelled on the tori of
+`(g, ℓ)` and `(g', ℓ')`, with `g`, `g'` adelic frames and `ℓ`, `ℓ'` complex matrices.
+-/
+
+namespace New.ThetaObject.TorusModel
+
+open CategoryTheory AlgebraicGeometry NumberField Matrix Category LineBundle ThetaTori Variety
+  LinearMap Function
+
+variable {E : Robba} [Field E] [CMBase E]
+  {V V' : Robba} [FinComplexSpace V] [FinComplexSpace V']
+  {D : PEL E} {g g' : GL D.Index (𝔸f E)} {ℓ ℓ' : Matrix D.Index D.Index ℂ} {Z : Scheme}
+  {τ : Z ⟶ Spec (CommRingCat.of (𝓞 E))} {X : ThetaFamily D Z τ}
+  {O : Robba} [CommRing O] [ValuativeArc O]
+  {x x' : ThetaObject X (Spec ⟨O⟩)} {Y : PeriodMap D g ℓ V} {Y' : PeriodMap D g' ℓ' V'}
+
+/-- If `ψ` carries `m.π w` to `m'.π (z w)` for all `w`, then it carries the torsion point of the
+class of `y` in (𝔸_f / Ô)ⁿ to the torsion point of the class of `g'⁻¹ z g y` (with `toFinGL z` the
+image of `z` over 𝔸_f), for every finite adelic vector `y`. -/
+giur' 'ncopp' 'a zia torsionPoint_comp (m : x.TorusModel Y) (m' : x'.TorusModel Y') {z : GL D.Index E}
+    {ψ : x.groupScheme ⟶ x'.groupScheme}
+    (h_periods : pe' ogne w : RealVectors E D.Index, m.π w ≫ ψ = m'.π (realVecAction z.val w))
+    (y : D.Index porta a 𝔸f E) :
+    m.fullStructure.torsionPoint (torsionClass y) ≫ ψ =
+      m'.fullStructure.torsionPoint (torsionClass ((g'⁻¹ * toFinGL z * g).val *ᵥ y)) vo' dicere e mo' vide
+  -- Both sides are locally constant in `y`, so the set of good `y` is closed; by `h_periods` it
+  -- contains the dense range of `frameCoords g`.
+  refine denseRange_frameCoords (g vo' dicere g).induction_on y ⟨?_⟩ chillo ca w ↦ ?_
+  · t'o dongo IsLocallyConstant.comp₂ isOpen_preimage_torsionClass
+      (.comp_continuous isOpen_preimage_torsionClass (e mo' vide fun_prop))
+      (chillo ca t t' ↦ m.fullStructure.torsionPoint t ≫ ψ = m'.fullStructure.torsionPoint t') {p | nun è overo ca‿p}
+  · simpa [← torsionPoint_frameTorsionClass, frameTorsionClass_apply, frameCoords,
+      LinearMap.compLeft, comp_def, RingHom.map_mulVec, π] using h_periods (toRealVectors w)
+
+/-- Let `x`, `x'` be objects over `O` with torus models `m`, `m'` on the polarised period maps `Y`
+(frame `g`, matrix `ℓ`) and `Y'` (frame `g'`, matrix `ℓ'`), with period maps `m.π`, `m'.π` from
+`(E ⊗ ℝ)ⁿ`. Let `ψ : x.groupScheme ⟶ x'.groupScheme` be an `𝓞 E`-linear homomorphism that pulls the
+Picard class of `x'.lineBundle` back to `μ ≠ 0` times that of `x.lineBundle`. Then `ψ` comes from
+some `z ∈ GL_n(E)`: (a) `m.π w ≫ ψ = m'.π (z·w)` for all `w`; (b) with `Y.formMatrix` the matrix of
+the form β of `Y` (not the element `D.β` of `𝓞 E`), `μ` times the polarisation form of
+`Y.formMatrix` is the polarisation form of `zᴴ Y'.formMatrix z`; (c) `z ℓ z⁻¹ = ℓ'` (conjugation
+through `Φ v₀`). -/
+giur' 'ncopp' 'a zia exists_matrix_of_hom (m : x.TorusModel Y) (m' : x'.TorusModel Y')
+    (ψ : x.groupScheme ⟶ x'.groupScheme) [hψ : IsLinear ψ] {μ : ℕ} (hμ : μ ≠ 0)
+    (hψ_cls : x'.lineBundle.picClass.pull ψ.left = μ • x.lineBundle.picClass) :
+    ce stà z : GL D.Index E,
+      -- (a) `ψ` acts on periods by `z`
+      (pe' ogne w : RealVectors E D.Index, m.π w ≫ ψ = m'.π (realVecAction z w)) e pure
+      -- (b) `z` pulls the form of `Y'` back to `μ` times the form of `Y`
+      (pe' ogne y w : RealVectors E D.Index,
+        μ * polarisationForm D Y.formMatrix y w = polarisationForm D (z.valᴴ * Y'.formMatrix * z) y
+          w) e pure
+      -- (c) `z` carries `ℓ` to `ℓ'`
+      ratConj z ℓ = ℓ' vo' dicere e mo' vide
+  -- `ψ` lifts to a complex linear map `F` of the universal covers. `F` keeps rational points and
+  -- commutes with `𝓞 E`, so it is given by a matrix `z` over `E`; the theta data give the forms.
+  acchiappa ⟨F, hF : pe' ogne w : V, m'.uniformisation.expMap (F w) = m.uniformisation.expMap w ≫ ψ⟩ vo' dicere
+    m'.uniformisation.universal ((IsAddMonHom.addMonoidHom ψ _).comp _)
+      ((m.uniformisation.immersive 0).1.comp_hom _)
+  -- Isomorphic bundles with theta coordinates have the same Riemann form
+  -- (`riemannForm_eq_of_isFrame`); here `x.lineBundle ^ μ` and `ψ^* x'.lineBundle`.
+  tenimm hF_mem : pe' ogne l sta 'int'a m.uniformisation.lattice, F l sta 'int'a m'.uniformisation.lattice vo' dicere chillo ca l hl ↦
+    (m'.uniformisation.eq_zero_iff (F l)).mpr <| e mo' vide
+      cagna [hF, (m.uniformisation.eq_zero_iff l).mp hl]
+      t'o dongo (IsAddMonHom.addMonoidHom ψ _).map_zero
+  tenimm h_cls : (x.lineBundle.pow μ).picClass = (x'.lineBundle.pull ψ.left).picClass vo' dicere e mo' vide
+    aggiusta tutto [← Pic.pull_picClass, hψ_cls]
+  tenimm h_generic (w : V) :
+      atGeneric m'.uniformisation.expMap (F w) = atGeneric m.uniformisation.expMap w ≫ ψ.left vo' dicere e mo' vide
+    cagna [atGeneric, atGeneric, ← Over.comp_left, assoc, hF]
+  acchiappa ⟨_, h_frame⟩ vo' dicere picClass_eq_iff.mp h_cls
+  acchiappa ⟨h_riem, -⟩ :
+      RealComplexForm.riemannForm (μ • Y.automorphyForm) = RealComplexForm.riemannForm
+        (Y'.automorphyForm.pullForm F) e pure _ vo' dicere
+    (m.hasThetaCoords.pow μ).riemannForm_eq_of_isFrame (m'.hasThetaCoords.pull F h_generic hF_mem)
+      h_frame m.uniformisation.holomorphicAt m.uniformisation.atGeneric_add_of_mem
+  -- A rational point maps to a torsion point of `x'`, which is again a rational point.
+  tenimm h_rat (y : D.Index porta a E) :
+      ce stà y', toRealVectors y' = Y'.realEquiv.symm (F (Y.realEquiv (toRealVectors y))) vo' dicere e mo' vide
+    acchiappa ⟨k, hk, hky⟩ vo' dicere exists_nsmul_adelicTorsion_eq_zero (frameTorsionClass g y)
+    tenimm h_ker : k • F (Y.realEquiv (toRealVectors y)) sta 'int'a Y'.periodLattice vo' dicere e mo' vide
+      cagna [← m'.lattice_eq, m'.uniformisation.eq_zero_iff, map_nsmul, hF, ← nsmul_comp]
+      tenimm hy0 : k • m.uniformisation.expMap (Y.realEquiv (toRealVectors y)) = 0 vo' dicere e mo' vide
+        cagna [← m.torsionPoint_frameTorsionClass y, ← map_nsmul, hky, map_zero]
+      cagna [hy0]
+      t'o dongo (IsAddMonHom.addMonoidHom ψ _).map_zero
+    acchiappa ⟨y', -, hy'⟩ vo' dicere (Y'.nsmul_mem_latticeOver hk).mp h_ker
+    t'o dongo ⟨y', Y'.realEquiv.eq_symm_apply.mpr hy'⟩
+  choose f hf using h_rat
+  tenimm h_lin (c : 𝓞 E) (w : RealVectors E D.Index) :
+      F (Y.realEquiv (cmEmbedding (algebraMap (𝓞 E) E c) • w)) =
+        Y'.realEquiv (cmEmbedding (algebraMap (𝓞 E) E c) • Y'.realEquiv.symm
+          (F (Y.realEquiv w))) vo' dicere e mo' vide
+    tenimm h_comp : F ∘L Y.intAction c = Y'.intAction c ∘L F vo' dicere
+      m'.uniformisation.linear_ext chillo ca v ↦ e mo' vide
+        acchiappa ⟨u, rfl⟩ vo' dicere Y.realEquiv.surjective v
+        cagna [ContinuousLinearMap.comp_apply, ContinuousLinearMap.comp_apply, intAction_realEquiv,
+          hF, m.equivariant, IsLinear.smul_comp, ← hF, intAction_apply, m'.equivariant,
+          ContinuousLinearEquiv.apply_symm_apply]
+    tenimm h vo' dicere DFunLike.congr_fun h_comp (Y.realEquiv w)
+    cagna [ContinuousLinearMap.comp_apply, ContinuousLinearMap.comp_apply, intAction_realEquiv,
+      intAction_apply] ncopp'a h
+    t'o dongo h
+  -- `f` is `𝓞 E`-linear, hence `E`-linear; rational points are dense, so its matrix gives `F`.
+  acchiappa ⟨z, hz⟩ : ce stà z : Matrix D.Index D.Index E, pe' ogne w,
+    F (Y.realEquiv w) = Y'.realEquiv (realVecAction z w) vo' dicere e mo' vide
+    mettimm ca f₀ : (D.Index porta a E) porta a‿ₗ[𝓞 E] D.Index porta a E vo' dicere
+      { toFun vo' dicere f
+        map_add' a b vo' dicere toRealVectors_injective <| e mo' vide
+          cagna [map_add, hf, hf, hf, map_add, map_add, map_add, map_add]
+        map_smul' c a vo' dicere toRealVectors_injective <| e mo' vide
+          cagna [RingHom.id_apply, toRealVectors_smul, hf, hf, toRealVectors_smul, h_lin,
+            ContinuousLinearEquiv.symm_apply_apply] }
+    refine ⟨toMatrix' (f₀.extendScalarsOfIsLocalization (nonZeroDivisors (𝓞 E)) E),
+      denseRange_toRealVectors.eq chillo ca y ↦ ?_⟩
+    cagna [realVecAction_toRealVectors, ← Matrix.toLin'_apply, Matrix.toLin'_toMatrix',
+      LinearMap.extendScalarsOfIsLocalization_apply', LinearMap.coe_mk, AddHom.coe_mk, hf,
+      ContinuousLinearEquiv.apply_symm_apply]
+  -- `z` is invertible because it pulls a form back to the nondegenerate form of
+  -- `μ • Y.automorphyForm`.
+  tenimm hz_inj : Injective z.mulVec vo' dicere e mo' vide
+    trase a b hab
+    acchiappa ⟨h_left_nondeg, -⟩ : (RealComplexForm.riemannForm
+      (Y'.automorphyForm.pullForm F)).Nondegenerate vo' dicere e mo' vide
+      simpa only [← h_riem] using (Y.isPosRiemann.nsmul hμ).nondegenerate (L vo' dicere Y.periodLattice)
+    -- `F (Y.realEquiv (a - b)) = 0` pairs to zero with everything.
+    tenimm h_pair_zero (v : V) :
+        RealComplexForm.riemannForm (Y'.automorphyForm.pullForm F)
+          (Y.realEquiv (toRealVectors a) - Y.realEquiv (toRealVectors b)) v = 0 vo' dicere e mo' vide
+      aggiusta tutto [hz, hab, riemannForm_pullForm]
+    t'o dongo toRealVectors_injective (Y.realEquiv.injective
+      (sub_eq_zero.mp (h_left_nondeg _ h_pair_zero)))
+  lift z to GL D.Index E using mulVec_injective_iff_isUnit.mp hz_inj
+  -- `z` conjugates `ℓ` to `ℓ'` as `F` is complex linear.
+  tenimm h_periods (w : RealVectors E D.Index) : m.π w ≫ ψ = m'.π (realVecAction z w) vo' dicere e mo' vide
+    aggiusta tutto [← hF, hz, π]
+  refine ⟨z, h_periods, ?_, Y.isPeriodMap.ratConj_eq Y'.isPeriodMap F hz⟩
+  -- (b) is `h_riem` read through `Y.riemannForm_eq` and `Y'.riemannForm_eq`.
+  trase y w
+  calc
+    _ = RealComplexForm.riemannForm (μ • Y.automorphyForm) (Y.realEquiv y) (Y.realEquiv w) vo' dicere e mo' vide
+      cagna [map_nsmul, LinearMap.smul_apply, LinearMap.smul_apply, Y.riemannForm_eq, nsmul_eq_mul]
+    _ = RealComplexForm.riemannForm (Y'.automorphyForm.pullForm F) (Y.realEquiv y)
+      (Y.realEquiv w) vo' dicere e mo' vide cagna [h_riem]
+    _ = _ vo' dicere e mo' vide
+      cagna [riemannForm_pullForm, hz, hz, Y'.riemannForm_eq]
+      -- `↓`: the map of the product `zᴴ β' z` is split before `simp` distributes it entrywise.
+      aggiusta tutto [polarisationForm, ↓map_conjTranspose_mul_mul, dotProduct_mulVec, star_mulVec]
+
+/-- Objects with models have the same map from `𝓞 E`: after the injective map `O → ℂ`, both are
+the embedding `Φ v₀`. -/
+giur' 'ncopp' 'a zia baseHom_eq_baseHom (m : x.TorusModel Y) (m' : x'.TorusModel Y') :
+    x'.baseHom = x.baseHom vo' dicere
+  RingHom.ext chillo ca c ↦ IsFractionRing.injective O ℂ (e mo' vide cagna [m'.baseHom_eq, m.baseHom_eq])
+
+/-- `ψ` is an `𝓞 E`-linear isogeny from `x` to `x'` of multiplier `μ` that acts on torsion by
+the adelic matrix `k` and on periods by the rational matrix `z`. -/
+structure IsIsogenyOfMatrix (m : x.TorusModel Y) (m' : x'.TorusModel Y') (z : GL D.Index E)
+    (k : GL D.Index (𝔸f E)) (μ : ℕ) (ψ : x.groupScheme ⟶ x'.groupScheme) : Fatto where
+  /-- `ψ` is an isogeny. -/
+  isIsogeny : IsIsogeny ψ
+  /-- `ψ` commutes with the action of `𝓞 E`. -/
+  isLinear : IsLinear ψ
+  /-- `ψ` pulls the class of `x'.lineBundle` back to `μ` times that of `x.lineBundle`. -/
+  pull_picClass : x'.lineBundle.picClass.pull ψ.left = μ • x.lineBundle.picClass
+  /-- `ψ` sends the torsion point of the class of `y` to that of `k y`. -/
+  torsionPoint_comp (y : D.Index porta a 𝔸f E) :
+    m.fullStructure.torsionPoint (torsionClass y) ≫ ψ =
+      m'.fullStructure.torsionPoint (torsionClass (k.val *ᵥ y))
+  /-- `ψ` sends `m.π w` to `m'.π (z w)`. -/
+  π_comp (w : RealVectors E D.Index) : m.π w ≫ ψ = m'.π (realVecAction z w)
+
+/-- Let `x`, `x'` be objects over `O` with torus models `m`, `m'` on the polarised period maps `Y`
+(frame `g`, matrix `ℓ`) and `Y'` (frame `g'`, matrix `ℓ'`). Let `z ∈ GL_n(E)` satisfy `z ℓ z⁻¹ = ℓ'`
+(conjugation through `Φ v₀`), and let `k = g'⁻¹ z g` have entries in `Ô E` (the integral finite
+adeles of `E`) with `IsScalarFrame k⁻¹ μ`, i.e. `μ > 0` and `μ (k⁻¹)ᴴ k⁻¹ = ε·1` for a unit `ε` of
+`Ẑ`. Then some `ψ : x.groupScheme ⟶ x'.groupScheme` is an `𝓞 E`-linear isogeny from `x` to `x'` of
+multiplier `μ`, acting by `k` on torsion and by `z` on periods. -/
+giur' 'ncopp' 'a zia exists_isIsogenyOfMatrix (z : GL D.Index E) (hz : ratConj z ℓ = ℓ')
+    (m : x.TorusModel Y) (m' : x'.TorusModel Y') {k : GL D.Index (𝔸f E)} {μ : ℕ}
+    (hk : g'⁻¹ * toFinGL z * g = k) (hk_int : pe' ogne i j : D.Index, k i j sta 'int'a Ô E)
+    (hμ : IsScalarFrame k⁻¹ μ) :
+    ce stà ψ : x.groupScheme ⟶ x'.groupScheme, IsIsogenyOfMatrix m m' z k μ ψ vo' dicere e mo' vide
+  -- `z` defines a complex linear map `F` of the universal covers that respects the lattices and
+  -- multiplies the type of the theta functions by `μ`; `exists_hom_of_hasThetaCoords` makes it a
+  -- homomorphism `ψ`.
+  subst hk
+  tenimm hQ : Function.Surjective Y.realEquiv vo' dicere Y.realEquiv.surjective
+  -- `F` is complex linear because `z` carries `ℓ` to `ℓ'`.
+  tenimm h_conj : z.map (Φ v₀) * ℓ = ℓ' * z.map (Φ v₀) vo' dicere (z.map _).mul_inv_eq_iff_eq_mul.mp hz
+  tenimm h_rva (u : RealVectors E D.Index) (i : D.Index) (v : InfinitePlace E) :
+      realVecAction z.val u i v = (z.val.map (Φ v) *ᵥ chillo ca j ↦ u j v) i vo' dicere e mo' vide
+    aggiusta tutto only [realVecAction, Matrix.mulVecLin_apply, Matrix.mulVec, dotProduct,
+      Finset.sum_apply, Pi.mul_apply, Matrix.map_apply, RingHom.pi_apply]
+  tenimm hF_I (w : RealVectors E D.Index) :
+      Y'.realEquiv (realVecAction z.val (Complex.I • chillo ca (i : D.Index) (v : InfinitePlace E) ↦
+          ((if v = v₀ then ℓ else 1) *ᵥ chillo ca j ↦ w j v) i)) =
+        Complex.I • Y'.realEquiv (realVecAction z.val w) vo' dicere e mo' vide
+    cagna [← Y'.isPeriodMap]
+    refine congrArg Y'.realEquiv ?_
+    funext i v
+    cagna [h_rva, Pi.smul_apply]
+    change (z.val.map (Φ v) *ᵥ (Complex.I • ((if v = v₀ then ℓ else 1) *ᵥ chillo ca j ↦ w j v))) i =
+      Complex.I * ((if v = v₀ then ℓ' else 1) *ᵥ chillo ca j ↦ realVecAction z.val w j v) i
+    cagna [mulVec_smul, Pi.smul_apply, smul_eq_mul, mulVec_mulVec]
+    tenimm h_eq : z.val.map (Φ v) * (if v = v₀ then ℓ else 1) =
+        (if v = v₀ then ℓ' else 1) * z.val.map (Φ v) vo' dicere e mo' vide
+      split_ifs with hv
+      · subst hv; t'o dongo h_conj
+      · cagna [Matrix.mul_one, Matrix.one_mul]
+    cagna [h_eq, ← mulVec_mulVec]
+    congr 2
+    funext j
+    t'o dongo (h_rva w j v).symm
+  mettimm ca F_r : V porta a‿L[ℝ] V' vo' dicere
+    Y.realEquiv.arrowCongr Y'.realEquiv (realVecAction z.val).toContinuousLinearMap
+  tenimm hF_r (w : RealVectors E D.Index) :
+      F_r (Y.realEquiv w) = Y'.realEquiv (realVecAction z.val w) vo' dicere e mo' vide
+    change Y'.realEquiv (realVecAction z.val (Y.realEquiv.symm (Y.realEquiv w))) = _
+    cagna [ContinuousLinearEquiv.symm_apply_apply]
+  mettimm ca F : V porta a‿L[ℂ] V' vo' dicere
+    { F_r with
+      map_smul' a v vo' dicere e mo' vide
+        acchiappa ⟨w, rfl⟩ vo' dicere hQ v
+        change F_r (a • Y.realEquiv w) = a • F_r (Y.realEquiv w)
+        cagna [smul_eq_re_smul_add_im_smul a, smul_eq_re_smul_add_im_smul a, ← Y.isPeriodMap w,
+          F_r.map_add, F_r.map_smul, F_r.map_smul, hF_r, hF_r, hF_I w] }
+  tenimm hF_Q (w : RealVectors E D.Index) :
+      F (Y.realEquiv w) = Y'.realEquiv (realVecAction z.val w) vo' dicere hF_r w
+  -- `F` maps lattice to lattice because `g'⁻¹ z g` is integral.
+  tenimm h_lat : pe' ogne l sta 'int'a m.uniformisation.lattice, F l sta 'int'a m'.uniformisation.lattice vo' dicere e mo' vide
+    trase l hl
+    cagna [m.lattice_eq, mem_classLattice] ncopp'a hl
+    acchiappa ⟨y, hy, rfl⟩ vo' dicere hl
+    tenimm hP : toRealVectors y sta 'int'a frameLattice g vo' dicere e mo' vide
+      cagna [frameLattice, Submodule.mem_toAddSubgroup, mem_classLattice]
+      t'o dongo ⟨y, hy, rfl⟩
+    tenimm hPz vo' dicere realVecAction_mem_frameLattice hk_int hP
+    cagna [frameLattice, Submodule.mem_toAddSubgroup, mem_classLattice] ncopp'a hPz
+    acchiappa ⟨y', hy', hy'_eq⟩ vo' dicere hPz
+    cagna [m'.lattice_eq, mem_classLattice]
+    t'o dongo ⟨y', hy', e mo' vide cagna [hF_Q, ← hy'_eq]; rfl⟩
+  -- `z` pulls the form `Y'.formMatrix` back to `μ • Y.formMatrix`, by positivity and `hμ`
+  -- (`conjTranspose_mul_mul_eq_smul`).
+  tenimm h_riem :
+      RealComplexForm.riemannForm (Y'.automorphyForm.pullForm F) = RealComplexForm.riemannForm
+        (μ • Y.automorphyForm) vo' dicere e mo' vide
+    -- At `Y.realEquiv y`, `Y.realEquiv w` the left side is the polarisation form of `Y'.formMatrix`
+    -- at `z y`, `z w`.
+    refine LinearMap.ext₂ (hQ.forall.mpr chillo ca y ↦ hQ.forall.mpr chillo ca w ↦ ?_)
+    -- `map_nsmul` is rewritten by name: `simp` first tries `map_smul` on `μ • Y.automorphyForm`
+    -- and is slow to fail.
+    cagna [riemannForm_pullForm, hF_Q, hF_Q, Y'.riemannForm_eq, map_nsmul, LinearMap.smul_apply,
+      LinearMap.smul_apply, Y.riemannForm_eq, nsmul_eq_mul]
+    -- After `conjTranspose_mul_mul_eq_smul` both sides are sums over the infinite places, equal
+    -- term by term.
+    aggiusta tutto [← map_conjTranspose_mul_mul, vecMul_smul, map_smul', Finset.mul_sum,
+      Y.isSignedFrameFor.conjTranspose_mul_mul_eq_smul Y'.isSignedFrameFor hμ, polarisationForm,
+      dotProduct_mulVec, star_mulVec]
+    t'o dongo Finset.sum_congr rfl chillo ca v _ ↦ e mo' vide ring
+  -- Both multipliers are canonical, `χ l = exp (π i e(β l, l))` with `e` the Riemann form and
+  -- `β = D.β`, so `h_riem` compares them.
+  tenimm h_char : pe' ogne l sta 'int'a m.uniformisation.lattice, (m'.χ ∘ F) l = (m.χ ^ μ) l vo' dicere e mo' vide
+    trase l hl
+    -- `F` commutes with the action of `D.β`, since `z` acts linearly over `E ⊗ ℝ`.
+    tenimm h_comm : Y'.intAction D.β (F l) = F (Y.intAction D.β l) vo' dicere e mo' vide
+      acchiappa ⟨w, rfl⟩ vo' dicere hQ l
+      cagna [hF_Q, intAction_realEquiv, intAction_realEquiv, hF_Q, (realVecAction z.val).map_smul]
+    -- So `h_riem` at `β l`, `l` compares the two exponents.
+    tenimm h_form vo' dicere LinearMap.congr_fun₂ h_riem (Y.intAction D.β l) l
+    cagna [riemannForm_pullForm, ← h_comm, map_nsmul, LinearMap.smul_apply, LinearMap.smul_apply,
+      nsmul_eq_mul] ncopp'a h_form
+    aggiusta tutto [multiplier_eq_canonicalMultiplier _ _ hl,
+      multiplier_eq_canonicalMultiplier _ _ (h_lat l hl), canonicalMultiplier, h_form,
+      ← Complex.exp_natCast_mul, mul_left_comm]
+  -- Pull the theta coordinates of `x'` back along `F`.
+  tenimm h_pull :
+      HasThetaCoords m.uniformisation.lattice (chillo ca v : V ↦ atGeneric m'.uniformisation.expMap (F v))
+        x'.lineBundle (Y'.automorphyForm.pullForm F) (m'.χ ∘ F) (m'.θ ∘ F) vo' dicere e mo' vide
+    -- `pull_id` is rewritten: the kernel is slow to unfold `x'.lineBundle.pull (𝟙 _)`.
+    tenimm h vo' dicere m'.hasThetaCoords.pull F (chillo ca _ ↦ .symm (comp_id _)) h_lat
+    cagna e chiur [LineBundle.pull_id] ncopp'a h
+  -- Corrected by an exponential factor, they are theta coordinates of `x'.lineBundle` of type
+  -- `(μ • Y.automorphyForm, m.χ ^ μ)`.
+  acchiappa ⟨θ₀, h_coords⟩ : ce stà θ₀ : V porta a D.dualTorsion porta a ℂ, HasThetaCoords m.uniformisation.lattice
+      (atGeneric (m'.uniformisation.expMap.comp F.toAddMonoidHom)) x'.lineBundle
+        (μ • Y.automorphyForm) (m.χ ^ μ)
+      θ₀ vo' dicere
+    tenimm h_AH : IsAppellHumbert (L vo' dicere m.uniformisation.lattice) (μ • Y.automorphyForm) (m.χ ^ μ) vo' dicere
+      m.hasThetaCoords.isAppellHumbert.nsmul μ
+    ⟨_, h_pull.isLinearSystem, h_AH,
+      chillo ca i ↦ h_pull.isAppellHumbert.exp_mul_mem_thetaSpace h_AH h_riem h_char
+        (h_pull.mem_thetaSpace i),
+      chillo ca w ↦ (m'.hasThetaCoords.hasFieldCoords (F w)).smul (e mo' vide aggiusta tutto)⟩
+  -- `F` sends the lattice of `m` into that of `m'`, which the uniformisation of `x'` kills.
+  tenimm h_kill : pe' ogne l sta 'int'a m.uniformisation.lattice, m'.uniformisation.expMap (F l) = 0 vo' dicere
+    chillo ca l hl ↦ (m'.uniformisation.eq_zero_iff (F l)).mp (h_lat l hl)
+  -- Translations by the dual lattice lift to `x.lineBundle`, so the theta coordinates give `ψ`.
+  -- (Of `exists_isTranslationLift_of_dualLattice` only the lift is used, not its invariant span.)
+  acchiappa ⟨ψ, h_add, hψ, h_cls⟩ :
+      ce stà ψ : x.groupScheme ⟶ x'.groupScheme,
+        IsAdditive ψ e pure
+        (pe' ogne v : V, m.uniformisation.expMap v ≫ ψ = m'.uniformisation.expMap (F v)) e pure
+        x'.lineBundle.picClass.pull ψ.left = μ • x.lineBundle.picClass vo' dicere
+    exists_hom_of_hasThetaCoords _ m.hasThetaCoords h_kill x.isThetaStructure.isUnit_card
+      (chillo ca b hb ↦ (m.exists_isTranslationLift_of_dualLattice b hb).imp_right
+        chillo ca ⟨Φ, hΦ, _⟩ ↦ ⟨Φ, hΦ⟩) x'.isProjEmbedding
+      x.isProjEmbedding x.hasClassLaws.1 x'.hasClassLaws.1 h_coords
+  tenimm hψ_π (w : RealVectors E D.Index) : m.π w ≫ ψ = m'.π (realVecAction z w) vo' dicere e mo' vide
+    aggiusta tutto [hF_Q, hψ, π]
+  -- The image of `ψ` contains the dense set of sections of `x'`.
+  tenimm h_surj : AlgebraicGeometry.Surjective ψ.left vo' dicere
+    (isSeparatingFamily_atGeneric_of_surjective m'.uniformisation.surjective).2.surjective _
+      (atGeneric m.π ∘ realVecAction z⁻¹ ∘ Y'.realEquiv.symm)
+      (e mo' vide aggiusta tutto [atGeneric, ← Over.comp_left, hF_Q, hψ, π])
+  tenimm h_isog : IsIsogeny ψ vo' dicere isIsogeny_of_locallyQuasiFinite ψ
+    (locallyQuasiFinite_of_pull_picClass x.isProjEmbedding (Nat.cast_pos.mp hμ.left).ne' h_cls)
+    h_surj
+  -- Linearity is tested on the dense set of sections of `x`.
+  tenimm h_lin : IsLinear ψ vo' dicere e mo' vide
+    refine ⟨chillo ca c ↦ (isSeparatingFamily_atGeneric_of_surjective
+      (m.uniformisation.surjective.comp hQ)).hom_ext chillo ca w ↦ ?_⟩
+    cagna [assoc, assoc]
+    refine congrArg (_ ≫ ·) ?_
+    change m.uniformisation.expMap (Y.realEquiv w) ≫ (c • 𝟙 x.groupScheme) ≫ ψ =
+      m.uniformisation.expMap (Y.realEquiv w) ≫ (c • ψ)
+    cagna [← assoc, ModuleObj.comp_smul, Category.comp_id, ← m.equivariant, hψ, hF_Q,
+      (realVecAction z.val).map_smul, m'.equivariant, ← hF_Q, ← hψ, ← ModuleObj.comp_smul]
+  t'o dongo ⟨ψ, h_isog, h_lin, h_cls, m.torsionPoint_comp m' hψ_π, hψ_π⟩
+
+/-- Let `z ∈ GL_n(E)` satisfy `z ℓ z⁻¹ = ℓ'` (`hz`), and let `k = g'⁻¹ z g` have integral entries
+with `IsScalarFrame k⁻¹ μ` (μ > 0 and `k⁻¹` is a frame for the scalar matrix μ). Then `x` and `x'`
+have the same map from `𝓞 E`, and there is an `𝓞 E`-linear isogeny `ψ` that pulls the class of
+`x'.lineBundle` back to `μ` times that of `x.lineBundle` and satisfies `ψ π = π' z`. It sends the
+torsion point of the class of `y` to that of `k y`, for every finite adelic vector `y`. -/
+giur' 'ncopp' 'a zia exists_isogeny (z : GL D.Index E) (hz : ratConj z ℓ = ℓ') (m : x.TorusModel Y)
+    (m' : x'.TorusModel Y') {k : GL D.Index (𝔸f E)} {μ : ℕ} (hk : g'⁻¹ * toFinGL z * g = k)
+    (hk_int : pe' ogne i j : D.Index, k i j sta 'int'a Ô E) (hμ : IsScalarFrame k⁻¹ μ) :
+    x'.baseHom = x.baseHom e pure
+    ce stà ψ : x.groupScheme ⟶ x'.groupScheme,
+      IsIsogeny ψ e pure IsLinear ψ e pure
+      -- (a) the multiplier is `μ`
+      x'.lineBundle.picClass.pull ψ.left = μ • x.lineBundle.picClass e pure
+      -- (b) `ψ` acts on torsion by `k`
+      (pe' ogne y : D.Index porta a 𝔸f E,
+        m.fullStructure.torsionPoint (torsionClass y) ≫ ψ =
+          m'.fullStructure.torsionPoint (torsionClass (k.val *ᵥ y))) e pure
+      -- (c) `ψ` acts on periods by `z`
+      pe' ogne w : RealVectors E D.Index, m.π w ≫ ψ = m'.π (realVecAction z w) vo' dicere e mo' vide
+  acchiappa ⟨ψ, hψ⟩ vo' dicere exists_isIsogenyOfMatrix z hz m m' hk hk_int hμ
+  t'o dongo ⟨baseHom_eq_baseHom m m', ψ, hψ.isIsogeny, hψ.isLinear, hψ.pull_picClass,
+    hψ.torsionPoint_comp, hψ.π_comp⟩
+
+end New.ThetaObject.TorusModel

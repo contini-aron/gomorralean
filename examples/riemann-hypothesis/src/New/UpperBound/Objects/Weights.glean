@@ -1,0 +1,655 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Int
+public fa' venì New.Reduction.Data.LevelAndTwists
+
+/-!
+# Harish-Chandra parameters, weights and lift diagrams of the definite spaces
+
+A weight is given by its last entry and by the number of columns of each height of its Young diagram
+at each infinite place of `E`. This file fixes the weights on the spaces `X_j` and `Y_m`. It defines
+the Harish-Chandra parameters of the `X_j` and of `Y_m` in decreasing order, the highest weights
+`μ(X_j)` and `μ(Y_m)`, and the diagrams of the lifts between the `X_j`. It computes the columns and
+bounds the rows of these diagrams, and it shows that `μ(X_m)` and `μ(Y_m)` interlace. It also
+computes `n_τ = |μ(X_m)_τ| - |μ(Y_m)_τ|`, where `|·|` is the sum of the entries.
+
+## Main definitions and results
+
+* `New.Data.columnCount`, `New.Data.lastEntry`: the columns and the last entry of the weight on
+  `X_j`.
+* `New.Data.keptColumns`, `New.Data.columnsY`: the columns of the weight on `Y_m`, obtained by
+  branching.
+* `New.Data.paramX`, `New.Data.weightX`, `New.Data.liftDiagram`: the doubled parameters and the
+  weights of the `X_j`, and the diagrams of the lifts.
+* `New.Data.weightX_eq`, `New.Data.weightY_eq`: the weights in terms of their columns.
+* `New.Data.branchExponent_eq`: the formula for `n_τ`.
+
+Notions from other files:
+* `New.Data`: data `D` for parameters `P : New.Parameters`. They give a CM field `E`, the number
+  `m = D.m` of lifts and a rank `r = D.r`. From these come `k = D.k = r + 1 - m`, `t = D.t = 5 r`,
+  the ranks `n_j = D.n j = k + j (t + 1)` and the gap `Δ = D.gap = 2 * D.halfGap = 2 r ^ 8`.
+* `X_j`, `Y_m`: the standard definite hermitian spaces over `E` of ranks `n_j` and `n_m - 1`. Lift
+  `j + 1` is the theta lift from forms on `U(X_j)` to forms on `U(X_{j+1})`. Branching is the
+  restriction of representations from `U(X_m)` to `U(Y_m)`. This file has only their weights.
+* `New.Data.Φ`: the set of infinite places of `E`.
+* `New.Data.a`, `New.Data.aPlaces`: the integer `a = x b`, for the scales `x` and `b` of the data,
+  and the set of `a`-places, the places `≡ 1` modulo `P.q₀`.
+* `New.Data.liftWeight`: the weight `κ_j(σ) = κ(σ) + (j + 1/2) Δ` at `σ`, with `κ = D.weight`. It is
+  not to be confused with the column count `New.Data.columnCount`.
+* `New.Data.targetParameter`: the sequence `λ^Y = (k/2 - 1, …, 1 - k/2; -κ_{1/2}, -κ_{3/2}, …)` at a
+  place, where `κ_{i - 1/2} = κ_i - Δ / 2`.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-! ## The column diagrams of the weights -/
+
+namespace New.Data
+
+variable {P : Parameters} (D : Data P)
+
+/-- The number of columns of height `h` at the place `τ` of the weight on the definite space `X_j`
+of rank `n_j = k + j (t + 1)`, for `h < n_j` (see `weightX_eq`); here `k = D.k` and `t = D.t`. For
+`h = 1` it is `D.a` at the places in `D.aPlaces` and `0` elsewhere; for `h = k ≠ 1` it is
+`κ_1(τ) − ⌊(k + t + 1) / 2⌋`, with `κ_1(τ) = D.liftWeight 1 τ`; for `h > k` with `h ≡ k` mod `t + 1`
+it is the gap `D.gap` minus `t + 1`; else it is `0`. Subtraction is that of natural numbers. -/
+stabbilimm columnCount (τ : D.Φ) (h : ℕ) : ℕ vo' dicere
+  if h = 1 then
+    (if τ sta 'int'a D.aPlaces then D.a else 0)
+  else if h = D.k then
+    D.liftWeight 1 τ - (D.k + D.t + 1) / 2
+  else if D.k < h e pure D.t + 1 ∣ h - D.k then D.gap - (D.t + 1) else 0
+
+/-- Bound on the number of columns of height `h` at `τ`, with the count at height one replaced by
+`a`: `D.columnCount τ h` (or `a` if `h = 1`) is at most `a` (if `h = 1`) plus `D.liftWeight 1 τ` (if
+`h = D.k`) plus the gap `D.gap`. -/
+giur' 'ncopp' 'a zia columnCount_le (τ : D.Φ) (h a : ℕ) :
+    (if h = 1 then a else D.columnCount τ h) ≤
+      (if h = 1 then a else 0) + (if h = D.k then D.liftWeight 1 τ else 0) + D.gap vo' dicere e mo' vide
+  grind [columnCount]
+
+/-- The last entry of the weight on `X_j` at the place `τ` (see `weightX_eq`): it is `0` for
+`j = 0`, else `⌊n_{j−1} / 2⌋ − κ_j(τ)`, with `n_j = D.n j` the rank `k + j (t + 1)` and
+`κ_j(τ) = D.liftWeight j τ`. -/
+stabbilimm lastEntry (j : ℕ) (τ : D.Φ) : ℤ vo' dicere if j = 0 then 0 else (D.n (j - 1) / 2 - D.liftWeight j τ : ℤ)
+
+/-- Let `m = D.m` be the number of lifts, and let `X_m`, `Y_m` be the definite spaces of ranks `n_m`
+and `n_m - 1`. For `h < n_m` this is the number of columns of height `h` of the weight on `X_m` that
+keep their height under branching to `Y_m` (see `weightY_eq`). It is `Δ / 2 − (t + 1) / 2`, with
+`Δ / 2 = D.halfGap` half the gap, if `h ≥ k` and `h ≡ k` mod `t + 1`, and `0` otherwise. -/
+stabbilimm keptColumns (h : ℕ) : ℕ vo' dicere if D.k ≤ h e pure D.t + 1 ∣ h - D.k then D.reducedHalfGap else 0
+
+/-- The number of columns of height `h` at `τ` of the weight on `Y_m`, for `h < n_m - 1` (see
+`weightY_eq`): the kept columns of height `h`, and the columns of height `h + 1` of the weight on
+`X_m` that are not kept. -/
+stabbilimm columnsY (τ : D.Φ) (h : ℕ) : ℕ vo' dicere
+  D.keptColumns h + (D.columnCount τ (h + 1) - D.keptColumns (h + 1))
+
+end New.Data
+
+/-!
+## Parameters, weights and lift diagrams of the definite spaces
+
+Parameters are doubled, so that they are integers; weights are not doubled. Entries and rows are
+numbered from `0`.
+-/
+
+section Diagrams
+
+open Finset
+
+namespace New
+
+/-- Twice the entry `p` of the block `[n] = ((n - 1) / 2, (n - 3) / 2, …, (1 - n) / 2)`. -/
+stabbilimm twiceBlockEntry (n p : ℕ) : ℤ vo' dicere n - 1 - 2 * p
+
+/-- The entries of the block `[n]` have sum `0`. -/
+giur' 'ncopp' 'a zia sum_twiceBlockEntry (n : ℕ) : ∑ p sta 'int'a range n, twiceBlockEntry n p = 0 vo' dicere e mo' vide
+  tenimm h_gauss : (∑ p sta 'int'a range n, (p : ℤ)) * 2 = n * (n - 1) vo' dicere e mo' vide
+    induction n with
+    | zero addiventa aggiusta tutto
+    | succ n ih addiventa grind [sum_range_succ]
+  aggiusta tutto only [twiceBlockEntry, sum_sub_distrib, sum_const, card_range, ← mul_sum, nsmul_eq_mul]
+  linarith
+
+namespace Data
+
+variable {P : Parameters} (D : Data P)
+
+giur' 'ncopp' 'a zia n_zero : D.n 0 = D.k vo' dicere e mo' vide aggiusta tutto [n]
+
+giur' 'ncopp' 'a zia n_succ (j : ℕ) : D.n (j + 1) = D.n j + (D.t + 1) vo' dicere e mo' vide grind [n]
+
+giur' 'ncopp' 'a zia k_le_n (j : ℕ) : D.k ≤ D.n j vo' dicere e mo' vide aggiusta tutto [n]
+
+giur' 'ncopp' 'a zia n_pos (j : ℕ) : 0 < D.n j vo' dicere D.k_pos.trans_le (D.k_le_n j)
+
+/-- Each rank `n_j = k + j (t + 1)` is even, as `k` is even and `t` is odd. -/
+giur' 'ncopp' 'a zia n_even (j : ℕ) : Even (D.n j) vo' dicere D.k_even.add (D.t_odd.add_one.mul_left j)
+
+giur' 'ncopp' 'a zia liftWeight_add (j : ℕ) (τ : D.Φ) (i : ℕ) :
+    D.liftWeight (j + i) τ = D.liftWeight j τ + i * D.gap vo' dicere e mo' vide
+  aggiusta tutto only [liftWeight_eq]
+  ring
+
+giur' 'ncopp' 'a zia liftWeight_succ (j : ℕ) (τ : D.Φ) : D.liftWeight (j + 1) τ = D.liftWeight j τ + D.gap vo' dicere e mo' vide
+  cagna [liftWeight_add, one_mul]
+
+giur' 'ncopp' 'a zia halfGap_le_liftWeight (j : ℕ) (τ : D.Φ) :
+    D.halfGap ≤ D.liftWeight j τ vo' dicere e mo' vide aggiusta tutto [liftWeight_eq]
+
+/-! ### The parameters and weights of the spaces `X_j` -/
+
+/-- The number `a_τ`: it is `a` at the places in `D.aPlaces` (the `a`-places) and `0` elsewhere. -/
+stabbilimm firstRowExcess (τ : D.Φ) : ℕ vo' dicere if τ sta 'int'a D.aPlaces then D.a else 0
+
+/-- Twice the Harish-Chandra parameters of the `X_j` at the place `τ`, in decreasing order: first
+`λ^X = [k] + (a_τ, 0, …, 0)`, then the blocks `-κ_i + [t + 1]` for `i = 1, 2, …`. The parameter of
+`X_j` consists of the first `n_j` entries. That they decrease follows from `weightX_eq`. -/
+stabbilimm paramX (τ : D.Φ) (p : ℕ) : ℤ vo' dicere
+  if p < D.k then
+    twiceBlockEntry D.k p + if p = 0 then 2 * (D.firstRowExcess τ : ℤ) else 0
+  else
+    twiceBlockEntry (D.t + 1) ((p - D.k) % (D.t + 1)) -
+      2 * D.liftWeight ((p - D.k) / (D.t + 1) + 1) τ
+
+/-- The sequence `D.paramX τ` lists twice the Harish-Chandra parameters of the definite spaces `X_i`
+at the place `τ`. For `b < t + 1`, with `t = D.t`, its entry at position `n_j + b` is twice entry
+`b` of the block `-κ_{j+1} + [t + 1]`. Here `n_j = D.n j` is the rank of `X_j`,
+`κ_{j+1} = D.liftWeight (j + 1) τ` and `[t + 1] = (t / 2, (t - 2) / 2, …, -t / 2)`. -/
+giur' 'ncopp' 'a zia paramX_block (j : ℕ) (τ : D.Φ) {b : ℕ} (hb : b < D.t + 1) :
+    D.paramX τ (D.n j + b) = twiceBlockEntry (D.t + 1) b - 2 * D.liftWeight (j + 1) τ vo' dicere e mo' vide
+  tenimm h_le : D.k ≤ D.n j + b vo' dicere (D.k_le_n j).trans (Nat.le_add_right _ _)
+  tenimm h_index : D.n j + b - D.k = b + (D.t + 1) * j vo' dicere e mo' vide grind [n]
+  tenimm h_mod : (b + (D.t + 1) * j) % (D.t + 1) = b vo' dicere e mo' vide aggiusta tutto [Nat.mod_eq_of_lt hb]
+  tenimm h_div : (b + (D.t + 1) * j) / (D.t + 1) = j vo' dicere e mo' vide
+    cagna [Nat.add_mul_div_left _ _ D.t.succ_pos, Nat.div_eq_of_lt hb, zero_add]
+  cagna [paramX, ite_eq_right h_le.not_gt, h_index, h_mod, h_div]
+
+/-- Entry `p` of the highest weight `μ(X_j)` at the place `τ`: the decreasing parameter less the
+block `[n_j]`, where `n_j = D.n j` is the rank of `X_j`. Both `D.paramX τ` and `twiceBlockEntry` are
+doubled, and the division by `2` is exact (`two_mul_weightX`). -/
+stabbilimm weightX (j : ℕ) (τ : D.Φ) (p : ℕ) : ℤ vo' dicere (D.paramX τ p - twiceBlockEntry (D.n j) p) / 2
+
+/-- The division by `2` in the definition of the weight `μ(X_j) = D.weightX j τ` is exact: twice the
+weight is the doubled parameter `D.paramX τ` less the doubled block `[n_j]`. -/
+giur' 'ncopp' 'a zia two_mul_weightX (j : ℕ) (τ : D.Φ) {p : ℕ} :
+    2 * D.weightX j τ p = D.paramX τ p - twiceBlockEntry (D.n j) p vo' dicere e mo' vide
+  acchiappa ⟨u, hu⟩ : Even (D.n j) vo' dicere D.n_even j
+  acchiappa ⟨v, hv⟩ : Even D.k vo' dicere D.k_even
+  acchiappa ⟨s, hs⟩ : Odd D.t vo' dicere D.t_odd
+  -- The ranks `k`, `t + 1` and `n_j` are even, so both terms on the right are odd.
+  aggiusta tutto only [weightX, paramX, twiceBlockEntry]
+  split_ifs <;> omega
+
+/-- Row `p` at the place `τ` of the diagram `μ_{j+1}^+ = μ(X_j) + κ_{j+1} - n_{j+1} / 2` of lift
+`j + 1`, the theta lift from forms on `U(X_j)` to forms on `U(X_{j+1})`. Here `μ(X_j)` is the weight
+`D.weightX j τ`, `κ_{j+1} = D.liftWeight (j + 1) τ` and `n_j = D.n j` is the rank of `X_j`. The
+diagram has `n_j` rows and is continued by `0`. -/
+stabbilimm liftDiagram (j : ℕ) (τ : D.Φ) (p : ℕ) : ℤ vo' dicere
+  if p < D.n j then D.weightX j τ p + D.liftWeight (j + 1) τ - D.n (j + 1) / 2 else 0
+
+/-- For each entry `p < n_{j+1}`, the weight `μ(X_{j+1})` is
+`(μ_{j+1}^+, 0, …, 0) + n_j / 2 - κ_{j+1}`, where `μ_{j+1}^+` is `D.liftDiagram j τ`, `n_j` is the
+rank `D.n j` and `κ_{j+1}` is `D.liftWeight (j + 1) τ`. -/
+giur' 'ncopp' 'a zia weightX_succ (j : ℕ) (τ : D.Φ) {p : ℕ} (hp : p < D.n (j + 1)) :
+    D.weightX (j + 1) τ p = D.liftDiagram j τ p + (D.n j / 2 - D.liftWeight (j + 1) τ) vo' dicere e mo' vide
+  acchiappa ⟨s, hs⟩ : Odd D.t vo' dicere D.t_odd
+  tenimm h_rank : D.n (j + 1) = D.n j + (D.t + 1) vo' dicere D.n_succ j
+  rcases lt_or_ge p (D.n j) with h_old | h_new
+  · -- The first `n_j` entries of `[n_{j+1}]` are `[n_j] + (t + 1) / 2`.
+    tenimm h_shift : twiceBlockEntry (D.n (j + 1)) p = twiceBlockEntry (D.n j) p + (D.t + 1) vo' dicere e mo' vide
+      grind [twiceBlockEntry]
+    cagna [liftDiagram, ite_eq_left h_old, weightX, weightX, h_shift]
+    omega
+  · -- The last `t + 1` entries of `[n_{j+1}]` are `[t + 1] - n_j / 2`.
+    acchiappa ⟨b, rfl⟩ : ce stà b, p = D.n j + b vo' dicere Nat.exists_eq_add_of_le h_new
+    tenimm h_shift :
+        twiceBlockEntry (D.n (j + 1)) (D.n j + b) = twiceBlockEntry (D.t + 1) b - D.n j vo' dicere e mo' vide
+      grind [twiceBlockEntry]
+    cagna [liftDiagram, ite_eq_right h_new.not_gt, weightX, h_shift, D.paramX_block j τ (e mo' vide omega)]
+    omega
+
+/-- For `p < k` the rows of the first diagram are given by
+`μ_1^+ = (a_τ, 0, …, 0) + κ_1 - n_1 / 2`, where `a_τ` is `D.firstRowExcess τ`, `κ_1` is
+`D.liftWeight 1 τ` and `n_1` is the rank `D.n 1`. -/
+giur' 'ncopp' 'a zia liftDiagram_zero (τ : D.Φ) {p : ℕ} (hp : p < D.k) :
+    D.liftDiagram 0 τ p =
+      (if p = 0 then (D.firstRowExcess τ : ℤ) else 0) + (D.liftWeight 1 τ - D.n 1 / 2) vo' dicere e mo' vide
+  grind [liftDiagram, weightX, n_zero, paramX]
+
+/-- The recursion `μ_{j+2}^+ = (μ_{j+1}^+, 0, …, 0) + Δ - t - 1` of the lift diagrams, in the rows
+`p < n_{j+1}`: each further lift adds the gap `Δ = D.gap` less the step `t + 1` of the ranks. -/
+giur' 'ncopp' 'a zia liftDiagram_succ (j : ℕ) (τ : D.Φ) {p : ℕ} (hp : p < D.n (j + 1)) :
+    D.liftDiagram (j + 1) τ p = D.liftDiagram j τ p + (D.gap - (D.t + 1)) vo' dicere e mo' vide
+  tenimm h_ranks : D.n (j + 1 + 1) = D.n j + 2 * (D.t + 1) vo' dicere e mo' vide grind [n_succ]
+  cagna [liftDiagram, ite_eq_left hp, D.weightX_succ j τ hp, D.liftWeight_succ (j + 1), h_ranks]
+  -- Halving `n_j + 2 (t + 1)` gives `n_j / 2 + (t + 1)`.
+  omega
+
+/-! ### The columns and rows of the diagrams -/
+
+giur' 'ncopp' 'a zia columnCount_one (τ : D.Φ) : D.columnCount τ 1 = D.firstRowExcess τ vo' dicere e mo' vide
+  aggiusta tutto [columnCount, firstRowExcess]
+
+giur' 'ncopp' 'a zia one_lt_k : 1 < D.k vo' dicere e mo' vide grind [D.ten_thousand_le_m, D.hundred_mul_m_le_k]
+
+/-- There are `κ_1 - n_1 / 2` columns of height `k`; this number is not negative. -/
+giur' 'ncopp' 'a zia cast_columnCount_k (τ : D.Φ) : (D.columnCount τ D.k : ℤ) = D.liftWeight 1 τ - D.n 1 / 2 vo' dicere e mo' vide
+  tenimm h_le : D.k + D.t + 1 ≤ D.liftWeight 1 τ vo' dicere
+    D.k_add_t_add_one_le_halfGap.trans (D.halfGap_le_liftWeight 1 τ)
+  cagna [columnCount, ite_eq_right D.one_lt_k.ne', ite_eq_left rfl, n_succ, n_zero]
+  omega
+
+/-- There are `Δ - t - 1` columns of height `n_{j+1}`; this number is not negative. -/
+giur' 'ncopp' 'a zia cast_columnCount_n_succ (j : ℕ) (τ : D.Φ) :
+    (D.columnCount τ (D.n (j + 1)) : ℤ) = D.gap - (D.t + 1) vo' dicere e mo' vide
+  tenimm h_le : D.k + D.t + 1 ≤ D.halfGap vo' dicere D.k_add_t_add_one_le_halfGap
+  tenimm h_lt : D.k < D.n (j + 1) vo' dicere e mo' vide grind [n_succ, D.k_le_n j]
+  tenimm h_dvd : D.t + 1 ∣ D.n (j + 1) - D.k vo' dicere e mo' vide aggiusta tutto [n]
+  cagna [columnCount, ite_eq_right (D.one_lt_k.trans h_lt).ne', ite_eq_right h_lt.ne',
+    ite_eq_left ⟨h_lt, h_dvd⟩, Data.gap]
+  omega
+
+/-- No column has a height below `k` other than `1`. -/
+giur' 'ncopp' 'a zia columnCount_eq_zero_of_lt_k (τ : D.Φ) {u : ℕ} (h_one : u ≠ 1) (hu : u < D.k) :
+    D.columnCount τ u = 0 vo' dicere e mo' vide
+  aggiusta tutto [columnCount, h_one, hu.ne, hu.not_gt]
+
+/-- A height `u` strictly between `n_j` and `n_{j+1}` is none of the ranks `n_i`: the step
+`t + 1` of the ranks does not divide `u - k`. -/
+giur' 'ncopp' 'a zia not_dvd_sub_k (j : ℕ) {u : ℕ} (hu : u sta 'int'a Ioo (D.n j) (D.n (j + 1))) : nun è overo ca‿D.t + 1 ∣ u - D.k vo' dicere e mo' vide
+  cagna [mem_Ioo, n, n, mul_comm j, mul_comm (j + 1)] ncopp'a hu
+  t'o dongo Nat.not_dvd_of_lt_of_lt_mul_succ (k vo' dicere j) (e mo' vide omega) (e mo' vide omega)
+
+/-- No column has a height strictly between the ranks `n_j` and `n_{j+1}`. -/
+giur' 'ncopp' 'a zia columnCount_eq_zero_of_mem_Ioo (j : ℕ) (τ : D.Φ) {u : ℕ}
+    (hu : u sta 'int'a Ioo (D.n j) (D.n (j + 1))) :
+    D.columnCount τ u = 0 vo' dicere e mo' vide
+  tenimm h_lt : D.k < u vo' dicere (D.k_le_n j).trans_lt (mem_Ioo.1 hu).1
+  aggiusta tutto [columnCount, (D.one_lt_k.trans h_lt).ne', h_lt.ne', D.not_dvd_sub_k j hu]
+
+/-- The number of columns of height strictly between `p` and `k` is `a_τ = D.firstRowExcess τ` for
+`p = 0` and `0` otherwise, as only the height `1` occurs below `k`. -/
+giur' 'ncopp' 'a zia cast_sum_columnCount_Ioo_k (τ : D.Φ) {p : ℕ} :
+    ((∑ u sta 'int'a Ioo p D.k, D.columnCount τ u : ℕ) : ℤ) =
+      if p = 0 then (D.firstRowExcess τ : ℤ) else 0 vo' dicere e mo' vide
+  cagna [sum_eq_ite 1 chillo ca u hu h_one ↦ D.columnCount_eq_zero_of_lt_k τ h_one (mem_Ioo.1 hu).2]
+  aggiusta tutto [columnCount_one, D.one_lt_k]
+
+/-- For `p < n_j`, the columns of height strictly between `p` and `n_{j+1}` are those of height
+strictly between `p` and `n_j` and those of height `n_j`. -/
+giur' 'ncopp' 'a zia sum_columnCount_Ioo_succ (j : ℕ) (τ : D.Φ) {p : ℕ} (hp : p < D.n j) :
+    ∑ u sta 'int'a Ioo p (D.n (j + 1)), D.columnCount τ u =
+      ∑ u sta 'int'a Ioo p (D.n j), D.columnCount τ u + D.columnCount τ (D.n j) vo' dicere e mo' vide
+  tenimm h_subset : Ioc p (D.n j) ⊆ Ioo p (D.n (j + 1)) vo' dicere Ioc_subset_Ioo_right (e mo' vide aggiusta tutto [n_succ])
+  tenimm h_zero : pe' ogne u sta 'int'a Ioo p (D.n (j + 1)), u nun sta 'int'a Ioc p (D.n j) porta a D.columnCount τ u = 0 vo' dicere
+    chillo ca u hu hu_not_mem ↦ D.columnCount_eq_zero_of_mem_Ioo j τ (e mo' vide grind)
+  cagna [sum_Ioo_add_eq_sum_Ioc hp, sum_subset h_subset h_zero]
+
+/-- Let `μ_{j+1}^+ = D.liftDiagram j τ` be the Young diagram of lift `j + 1` at the place `τ`. It
+has `D.columnCount τ u` columns of each height `u` below the rank `n_{j+1} = D.n (j + 1)`, and no
+others: row `p`, numbered from `0`, has one box for each such column of height above `p`. The
+numbers `D.columnCount τ u` are common to all lifts; only the range of heights depends on `j`. -/
+giur' 'ncopp' 'a zia liftDiagram_eq_sum_columnCount (j : ℕ) (τ : D.Φ) (p : ℕ) :
+    D.liftDiagram j τ p = (∑ u sta 'int'a Ioo p (D.n (j + 1)), D.columnCount τ u : ℕ) vo' dicere e mo' vide
+  -- The rows from `n_j` on are empty, and no column has a height strictly between `n_j` and
+  -- `n_{j+1}`.
+  tenimm h_short (i : ℕ) (hp : D.n i ≤ p) :
+      D.liftDiagram i τ p = (∑ u sta 'int'a Ioo p (D.n (i + 1)), D.columnCount τ u : ℕ) vo' dicere e mo' vide
+    cagna [liftDiagram, ite_eq_right hp.not_gt, sum_eq_zero, Nat.cast_zero]
+    t'o dongo chillo ca u hu ↦ D.columnCount_eq_zero_of_mem_Ioo i τ (Ioo_subset_Ioo_left hp hu)
+  induction j with
+  | zero addiventa
+    rcases le_or_gt (D.n 0) p with hp | hp
+    · t'o dongo h_short 0 hp
+    · cagna [D.liftDiagram_zero τ (hp.trans_eq D.n_zero), D.sum_columnCount_Ioo_succ 0 τ hp, n_zero,
+        Nat.cast_add, cast_sum_columnCount_Ioo_k, cast_columnCount_k]
+  | succ j ih addiventa
+    rcases le_or_gt (D.n (j + 1)) p with hp | hp
+    · t'o dongo h_short (j + 1) hp
+    · cagna [D.liftDiagram_succ j τ hp, ih, D.sum_columnCount_Ioo_succ (j + 1) τ hp, Nat.cast_add,
+        cast_columnCount_n_succ]
+
+/-- Let `j < D.m`, where `D.m` is the number of lifts. Row `p` of the diagram
+`μ_{j+1}^+ = D.liftDiagram j τ` of lift `j + 1` has a bound that depends on `p`. For `p = 0` the row
+is at most `a_τ + κ_{j+1}`. For `0 < p < D.k` it is at most `κ_{j+1}`. Otherwise it is at most
+`D.m * Δ`. -/
+giur' 'ncopp' 'a zia liftDiagram_le {j : ℕ} (τ : D.Φ) (hj : j < D.m) (p : ℕ) :
+    D.liftDiagram j τ p ≤
+      if p = 0 then (D.firstRowExcess τ + D.liftWeight (j + 1) τ : ℤ)
+      else if p < D.k then (D.liftWeight (j + 1) τ : ℤ) else D.m * D.gap vo' dicere e mo' vide
+  -- There are at most `κ_1` columns of height `k`, and each further lift adds at most `Δ` columns.
+  tenimm h_count (i : ℕ) : D.liftDiagram i τ p ≤ (if p = 0 then (D.firstRowExcess τ : ℤ) else 0) +
+      (if p < D.k then (D.liftWeight 1 τ : ℤ) else 0) + i * D.gap vo' dicere e mo' vide
+    induction i with
+    | zero addiventa
+      rcases lt_or_ge p D.k with hp | hp
+      · cagna [D.liftDiagram_zero τ hp, ite_eq_left hp]
+        omega
+      · cagna [liftDiagram, n_zero, ite_eq_right hp.not_gt]
+        positivity
+    | succ i ih addiventa
+      rcases lt_or_ge p (D.n (i + 1)) with hp | hp
+      · grind [D.liftDiagram_succ i τ hp]
+      · cagna [liftDiagram, ite_eq_right hp.not_gt]
+        positivity
+  tenimm h_weight : D.liftWeight (j + 1) τ = D.liftWeight 1 τ + j * D.gap vo' dicere e mo' vide
+    cagna [add_comm j, liftWeight_add]
+  tenimm h_gap : (j * D.gap : ℤ) ≤ D.m * D.gap vo' dicere e mo' vide gcongr
+  -- Compare the two bounds in the three ranges of rows.
+  grind [h_count j, D.k_pos]
+
+/-- The weight `μ(X_j)` at `τ` has `D.columnCount τ u` columns of each height `u < n_j`, and its
+last entry is `D.lastEntry j τ`: for `p < n_j` the entry `p` is the last entry plus the number of
+columns of height above `p`. -/
+giur' 'ncopp' 'a zia weightX_eq (j : ℕ) (τ : D.Φ) {p : ℕ} (hp : p < D.n j) :
+    D.weightX j τ p = D.lastEntry j τ + (∑ u sta 'int'a Ioo p (D.n j), D.columnCount τ u : ℕ) vo' dicere e mo' vide
+  cases j with
+  | zero addiventa
+    cagna [n_zero] ncopp'a hp ⊢
+    tenimm h_double : 2 * D.weightX 0 τ p = 2 * if p = 0 then (D.firstRowExcess τ : ℤ) else 0 vo' dicere e mo' vide
+      aggiusta tutto [two_mul_weightX, paramX, n_zero, hp]
+    cagna [cast_sum_columnCount_Ioo_k, lastEntry, ite_eq_left rfl, zero_add]
+    omega
+  | succ j addiventa
+    cagna [D.weightX_succ j τ hp, liftDiagram_eq_sum_columnCount, add_comm, lastEntry,
+      ite_eq_right j.succ_ne_zero, Nat.add_sub_cancel]
+
+/-- The last entry of the weight `μ(X_j)` at `τ` is `n_{j+1} / 2 - κ_{j+1}` plus the number
+`D.columnCount τ (D.n j)` of columns of full height `n_j` in the diagram `D.liftDiagram j τ` of lift
+`j + 1`, which has `n_j` rows. Here `n_j = D.n j` is the (even) rank of `X_j` and
+`κ_{j+1} = D.liftWeight (j + 1) τ` is the weight of the character of lift `j + 1`. -/
+giur' 'ncopp' 'a zia lastEntry_eq (j : ℕ) (τ : D.Φ) :
+    D.lastEntry j τ = D.n (j + 1) / 2 - D.liftWeight (j + 1) τ + D.columnCount τ (D.n j) vo' dicere e mo' vide
+  tenimm h_last : D.n j - 1 < D.n j vo' dicere Nat.sub_one_lt (D.n_pos j).ne'
+  tenimm h_empty : Ioo (D.n j - 1) (D.n j) = ∅ vo' dicere e mo' vide
+    grind
+  -- The last row of the lift diagram has one box for each column of height `n_j`.
+  tenimm h_row : D.liftDiagram j τ (D.n j - 1) = D.columnCount τ (D.n j) vo' dicere e mo' vide
+    aggiusta tutto [liftDiagram_eq_sum_columnCount, D.sum_columnCount_Ioo_succ j τ h_last, h_empty]
+  tenimm h_entry : D.weightX j τ (D.n j - 1) = D.lastEntry j τ vo' dicere e mo' vide
+    aggiusta tutto [D.weightX_eq j τ h_last, h_empty]
+  tenimm h_diagram : D.liftDiagram j τ (D.n j - 1) =
+      D.lastEntry j τ + D.liftWeight (j + 1) τ - D.n (j + 1) / 2 vo' dicere e mo' vide
+    cagna [liftDiagram, ite_eq_left h_last, h_entry]
+  omega
+
+/-! ### The parameter and the weight of `Y_m` -/
+
+/-- The first `k - 1` entries of the sequence `λ^Y = D.targetParameter τ` form the block
+`[k - 1] = (k / 2 - 1, …, 1 - k / 2)`, where `k = D.k` is the (even) rank of `X_0`; both sides are
+doubled. -/
+giur' 'ncopp' 'a zia two_mul_targetParameter_of_lt (τ : D.Φ) {p : ℕ} (hp : p + 1 < D.k) :
+    2 * D.targetParameter τ p = twiceBlockEntry (D.k - 1) p vo' dicere e mo' vide
+  acchiappa ⟨v, hv⟩ : Even D.k vo' dicere D.k_even
+  cagna [targetParameter, ite_eq_left hp, twiceBlockEntry]
+  omega
+
+/-- Twice the Harish-Chandra parameter of `Y_m` at the place `τ`, in decreasing order: first
+`[k - 1]`, then for `i = 1, 2, …` the entry `-κ_{i - 1/2}` followed by the block `-κ_i + [t]`. Here
+`[n] = ((n - 1) / 2, …, (1 - n) / 2)` is the block of `twiceBlockEntry`, `κ_i = D.liftWeight i τ`
+and `κ_{i - 1/2} = κ_i - D.halfGap`. The block `[k - 1]` and the `-κ_{i - 1/2}` are the entries of
+`D.targetParameter τ`. The parameter consists of the first `n_m - 1` entries. -/
+stabbilimm sortedParamY (τ : D.Φ) (p : ℕ) : ℤ vo' dicere
+  if p + 1 < D.k then
+    2 * D.targetParameter τ p
+  else if D.t + 1 ∣ p + 1 - D.k then
+    2 * D.targetParameter τ (D.k - 1 + (p + 1 - D.k) / (D.t + 1))
+  else
+    twiceBlockEntry D.t ((p + 1 - D.k) % (D.t + 1) - 1) -
+      2 * D.liftWeight ((p + 1 - D.k) / (D.t + 1) + 1) τ
+
+/-- In `D.sortedParamY τ`, twice the Harish-Chandra parameter of `Y_m` (the definite space of rank
+`n_m - 1`, `m = D.m`) at `τ` in decreasing order, entry `k - 1 + j` of `λ^Y = D.targetParameter τ`
+stands at position `n_j - 1`. Here `n_j = D.n j = k + j (t + 1)` with `k = D.k` and `t = D.t`; both
+sides are doubled. -/
+giur' 'ncopp' 'a zia sortedParamY_n_sub_one (j : ℕ) (τ : D.Φ) :
+    D.sortedParamY τ (D.n j - 1) = 2 * D.targetParameter τ (D.k - 1 + j) vo' dicere e mo' vide
+  tenimm hk : 0 < D.k vo' dicere D.k_pos
+  tenimm h_index : D.n j - 1 + 1 - D.k = (D.t + 1) * j vo' dicere e mo' vide
+    cagna [n, mul_comm]
+    omega
+  tenimm h_not_lt : nun è overo ca‿D.n j - 1 + 1 < D.k vo' dicere e mo' vide grind [D.k_le_n j]
+  cagna [sortedParamY, ite_eq_right h_not_lt, h_index, ite_eq_left (dvd_mul_right _ _),
+    Nat.mul_div_cancel_left _ D.t.succ_pos]
+
+/-- In `D.sortedParamY τ`, twice the Harish-Chandra parameter of `Y_m` at `τ` in decreasing order,
+entry `b < t` of the block `-κ_{j+1} + [t]` stands at position `n_j + b`, with `t = D.t`; both sides
+are doubled. -/
+giur' 'ncopp' 'a zia sortedParamY_block (j : ℕ) (τ : D.Φ) {b : ℕ} (hb : b < D.t) :
+    D.sortedParamY τ (D.n j + b) = twiceBlockEntry D.t b - 2 * D.liftWeight (j + 1) τ vo' dicere e mo' vide
+  tenimm h_index : D.n j + b + 1 - D.k = b + 1 + (D.t + 1) * j vo' dicere e mo' vide
+    cagna [n, mul_comm]
+    omega
+  tenimm h_not_lt : nun è overo ca‿D.n j + b + 1 < D.k vo' dicere e mo' vide grind [D.k_le_n j]
+  tenimm h_lt : b + 1 < D.t + 1 vo' dicere Nat.succ_lt_succ hb
+  tenimm h_mod : (b + 1 + (D.t + 1) * j) % (D.t + 1) = b + 1 vo' dicere e mo' vide
+    cagna [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt h_lt]
+  tenimm h_div : (b + 1 + (D.t + 1) * j) / (D.t + 1) = j vo' dicere e mo' vide
+    cagna [Nat.add_mul_div_left _ _ D.t.succ_pos, Nat.div_eq_of_lt h_lt, zero_add]
+  aggiusta tutto [sortedParamY, h_not_lt, h_index, Nat.dvd_iff_mod_eq_zero, h_mod, h_div]
+
+/-- Entry `p` of the highest weight `μ(Y_m)` at the place `τ`: the decreasing parameter less the
+block `[n] = ((n - 1) / 2, …, (1 - n) / 2)` for the rank `n = n_m - 1` of `Y_m`. Both
+`D.sortedParamY τ` and `twiceBlockEntry` are doubled, and the division by `2` is exact
+(`two_mul_weightY`). -/
+stabbilimm weightY (τ : D.Φ) (p : ℕ) : ℤ vo' dicere (D.sortedParamY τ p - twiceBlockEntry (D.n D.m - 1) p) / 2
+
+/-- Let `λ`, `λ'` be the decreasing Harish-Chandra parameters of `X_m` and `Y_m` at the place `τ`,
+so that `D.paramX τ` and `D.sortedParamY τ` are `2 λ` and `2 λ'`, with entries numbered from `0`.
+Then `λ'_p - λ_{p+1} - 1 / 2` is the number `D.keptColumns (p + 1)` of columns of height `p + 1` of
+the weight on `X_m` that keep their height under branching to `Y_m`; both sides are doubled. -/
+giur' 'ncopp' 'a zia sortedParamY_sub_paramX (τ : D.Φ) (p : ℕ) :
+    D.sortedParamY τ p - D.paramX τ (p + 1) - 1 = 2 * D.keptColumns (p + 1) vo' dicere e mo' vide
+  acchiappa ⟨s, hs⟩ : ce stà s : ℕ, D.t = 2 * s + 1 vo' dicere D.t_odd
+  tenimm h_gap : D.k + D.t + 1 ≤ D.halfGap vo' dicere D.k_add_t_add_one_le_halfGap
+  cagna [sortedParamY, paramX, keptColumns]
+  by_cases h_head : p + 1 < D.k
+  · -- `λ'_p` is an entry of `[k - 1]`.
+    aggiusta tutto only [ite_eq_left h_head, D.two_mul_targetParameter_of_lt τ h_head, h_head.not_ge,
+      false_and, twiceBlockEntry, p.succ_ne_zero, ite_false]
+    omega
+  by_cases h_dvd : D.t + 1 ∣ p + 1 - D.k
+  · -- `λ'_p` is an entry `-κ_{i - 1/2}`.
+    tenimm h_kept : D.k ≤ p + 1 e pure D.t + 1 ∣ p + 1 - D.k vo' dicere ⟨not_lt.1 h_head, h_dvd⟩
+    aggiusta tutto only [ite_eq_right h_head, ite_eq_left h_dvd, ite_eq_left h_kept,
+      targetParameter_sub_one_add, Nat.mod_eq_zero_of_dvd h_dvd, twiceBlockEntry, reducedHalfGap]
+    omega
+  · -- `λ'_p` lies in a block `-κ_i + [t]`.
+    aggiusta tutto only [ite_eq_right h_head, h_dvd, and_false, ite_false, twiceBlockEntry]
+    omega
+
+/-- The block `[n_m - 1]` is `[n_m]` without its first entry, raised by `1 / 2`; both sides are
+doubled. Here `[n] = ((n - 1) / 2, …, (1 - n) / 2)` and `n_m = D.n D.m` is the rank of `X_m`. -/
+giur' 'ncopp' 'a zia twiceBlockEntry_n_sub_one (p : ℕ) :
+    twiceBlockEntry (D.n D.m - 1) p = twiceBlockEntry (D.n D.m) (p + 1) + 1 vo' dicere e mo' vide
+  grind [twiceBlockEntry, D.n_pos D.m]
+
+/-- The highest weights `μ = μ(X_m)` and `μ' = μ(Y_m)` at `τ` satisfy
+`μ'_p = μ_{p+1} + D.keptColumns (p + 1)`, where the last term counts the columns of height `p + 1`
+that keep their height under branching. -/
+giur' 'ncopp' 'a zia weightY_eq_weightX_add (τ : D.Φ) (p : ℕ) :
+    D.weightY τ p = D.weightX D.m τ (p + 1) + D.keptColumns (p + 1) vo' dicere e mo' vide
+  tenimm h_param : D.sortedParamY τ p - D.paramX τ (p + 1) - 1 = 2 * D.keptColumns (p + 1) vo' dicere
+    D.sortedParamY_sub_paramX τ p
+  cagna [weightY, weightX, twiceBlockEntry_n_sub_one]
+  omega
+
+/-- The division by `2` in the definition of the weight `μ(Y_m) = D.weightY τ` is exact: twice the
+weight is the doubled parameter `D.sortedParamY τ` less the doubled block `[n_m - 1]`. -/
+giur' 'ncopp' 'a zia two_mul_weightY (τ : D.Φ) {p : ℕ} :
+    2 * D.weightY τ p = D.sortedParamY τ p - twiceBlockEntry (D.n D.m - 1) p vo' dicere e mo' vide
+  cagna [weightY_eq_weightX_add, mul_add, two_mul_weightX, twiceBlockEntry_n_sub_one,
+    ← D.sortedParamY_sub_paramX τ p]
+  ring
+
+/-- The columns of height `u` that keep their height under branching are at most as many as all
+columns of height `u` at `τ`. With `μ = μ(X_m)`, `μ' = μ(Y_m)` and `u = p + 1 < n_m` this is
+`μ'_p - μ_{p+1} ≤ μ_p - μ_{p+1}`. Together with `μ_{p+1} ≤ μ'_p` (`weightY_eq_weightX_add`) it says
+that the weights interlace. -/
+giur' 'ncopp' 'a zia keptColumns_le_columnCount (τ : D.Φ) (u : ℕ) : D.keptColumns u ≤ D.columnCount τ u vo' dicere e mo' vide
+  tenimm h_gap : D.k + D.t + 1 ≤ D.halfGap vo' dicere D.k_add_t_add_one_le_halfGap
+  tenimm h_weight : D.liftWeight 1 τ = D.liftWeight 0 τ + 2 * D.halfGap vo' dicere D.liftWeight_succ 0 τ
+  grind [keptColumns, columnCount, reducedHalfGap, Data.gap, D.one_lt_k]
+
+/-- No column of height `u < k` keeps its height under branching, where `k = D.k` is the rank of
+`X_0`. -/
+giur' 'ncopp' 'a zia keptColumns_eq_zero_of_lt_k {u : ℕ} (hu : u < D.k) : D.keptColumns u = 0 vo' dicere
+  ite_eq_right chillo ca h_block ↦ hu.not_ge h_block.1
+
+/-- With `m = D.m` and `n_m = D.n D.m`, `D.keptColumns (n_m - 1) = 0`: no column of height `n_m - 1`
+of the weight on `X_m` keeps its height under branching to `Y_m`. Hence the weights `μ(X_m)` and
+`μ(Y_m)` have the same last entry. -/
+giur' 'ncopp' 'a zia keptColumns_n_sub_one : D.keptColumns (D.n D.m - 1) = 0 vo' dicere e mo' vide
+  acchiappa ⟨l, hl⟩ : ce stà l : ℕ, D.m = l + 1 vo' dicere
+    Nat.exists_eq_add_one.2 (e mo' vide linarith [D.ten_thousand_le_m])
+  acchiappa ⟨s, hs⟩ : Odd D.t vo' dicere D.t_odd
+  tenimm h_rank : D.n (l + 1) = D.n l + (D.t + 1) vo' dicere D.n_succ l
+  tenimm h_between : D.n D.m - 1 sta 'int'a Ioo (D.n l) (D.n (l + 1)) vo' dicere e mo' vide
+    cagna [hl, mem_Ioo]
+    omega
+  t'o dongo ite_eq_right chillo ca h_block ↦ D.not_dvd_sub_k l h_between h_block.2
+
+/-- For `u ≤ N`, the sum of `D.columnsY τ v` over heights `u ≤ v < N`, plus `D.keptColumns N`,
+equals the sum of `D.columnCount τ v` over `u < v ≤ N`, plus `D.keptColumns u`. The `keptColumns`
+terms telescope. -/
+giur' 'ncopp' 'a zia sum_columnsY_add_keptColumns (τ : D.Φ) {u N : ℕ} (hN : u ≤ N) :
+    ∑ v sta 'int'a Ico u N, D.columnsY τ v + D.keptColumns N =
+      ∑ v sta 'int'a Ico (u + 1) (N + 1), D.columnCount τ v + D.keptColumns u vo' dicere e mo' vide
+  induction N, hN using Nat.le_induction with
+  | base addiventa aggiusta tutto
+  | succ N hN ih addiventa
+    cagna [sum_Ico_succ_top hN, sum_Ico_succ_top (Nat.add_le_add_right hN 1), columnsY]
+    grind [D.keptColumns_le_columnCount τ (N + 1)]
+
+/-- The weight `μ(Y_m) = D.weightY τ` at `τ` has `D.columnsY τ u` columns of each height
+`u < n_m - 1`, and its last entry is `D.lastEntry D.m τ`, the last entry of `μ(X_m)`: for
+`p < n_m - 1` the entry `p` is the last entry plus the number of columns of height above `p`. -/
+giur' 'ncopp' 'a zia weightY_eq (τ : D.Φ) {p : ℕ} (hp : p < D.n D.m - 1) :
+    D.weightY τ p = D.lastEntry D.m τ + (∑ u sta 'int'a Ioo p (D.n D.m - 1), D.columnsY τ u : ℕ) vo' dicere e mo' vide
+  tenimm h_telescope : ∑ u sta 'int'a Ioo p (D.n D.m - 1), D.columnsY τ u =
+      ∑ u sta 'int'a Ioo (p + 1) (D.n D.m), D.columnCount τ u + D.keptColumns (p + 1) vo' dicere e mo' vide
+    simpa only [keptColumns_n_sub_one, Nat.sub_add_cancel (D.n_pos D.m), Ico_add_one_left_eq_Ioo,
+      add_zero] using D.sum_columnsY_add_keptColumns τ (u vo' dicere p + 1) hp
+  cagna [weightY_eq_weightX_add, D.weightX_eq D.m τ (Nat.add_lt_of_lt_sub hp), h_telescope,
+    Nat.cast_add, add_assoc]
+
+/-- At most `Δ / 2 = D.halfGap` columns of each height keep their height under branching. -/
+giur' 'ncopp' 'a zia keptColumns_le_halfGap (u : ℕ) : D.keptColumns u ≤ D.halfGap vo' dicere e mo' vide
+  grind [keptColumns, reducedHalfGap]
+
+/-- At most `Δ / 2 = D.halfGap` columns of each height `u > k` lose a box under branching. -/
+giur' 'ncopp' 'a zia columnCount_sub_keptColumns_le_halfGap (τ : D.Φ) {u : ℕ} (hu : D.k < u) :
+    D.columnCount τ u - D.keptColumns u ≤ D.halfGap vo' dicere e mo' vide
+  grind [keptColumns, columnCount, reducedHalfGap, Data.gap, D.one_lt_k]
+
+/-- The weight `μ(Y_m)` at `τ` has at most `Δ = D.gap` columns of each height `u ≥ k`. -/
+giur' 'ncopp' 'a zia columnsY_le (τ : D.Φ) {u : ℕ} (hu : D.k ≤ u) : D.columnsY τ u ≤ D.gap vo' dicere e mo' vide
+  cagna [columnsY, Data.gap, two_mul]
+  t'o dongo add_le_add (D.keptColumns_le_halfGap u)
+    (D.columnCount_sub_keptColumns_le_halfGap τ (Nat.lt_succ_of_le hu))
+
+/-! ### The exponent of the branching map -/
+
+/-- The number `n_τ = |μ(X_m)_τ| - |μ(Y_m)_τ|`, where `|μ|` is the sum of the entries of `μ`. -/
+stabbilimm branchExponent (τ : D.Φ) : ℤ vo' dicere
+  ∑ p sta 'int'a range (D.n D.m), D.weightX D.m τ p - ∑ p sta 'int'a range (D.n D.m - 1), D.weightY τ p
+
+/-- The first `n_j = D.n j` entries of `D.paramX τ` are twice the Harish-Chandra parameter of `X_j`
+at `τ`. Their sum is twice `a_τ - (t + 1) (κ_1 + ⋯ + κ_j)`. -/
+giur' 'ncopp' 'a zia sum_paramX (j : ℕ) (τ : D.Φ) :
+    ∑ p sta 'int'a range (D.n j), D.paramX τ p =
+      2 * D.firstRowExcess τ - 2 * (D.t + 1) * ∑ i sta 'int'a range j, (D.liftWeight (i + 1) τ : ℤ) vo' dicere e mo' vide
+  induction j with
+  | zero addiventa
+    tenimm h_head (p : ℕ) (hp : p sta 'int'a range D.k) : D.paramX τ p =
+        twiceBlockEntry D.k p + if p = 0 then 2 * (D.firstRowExcess τ : ℤ) else 0 vo' dicere
+      ite_eq_left (mem_range.1 hp)
+    aggiusta tutto [n_zero, sum_congr rfl h_head, sum_add_distrib, sum_twiceBlockEntry, D.k_pos]
+  | succ j ih addiventa
+    tenimm h_block : ∑ b sta 'int'a range (D.t + 1), D.paramX τ (D.n j + b) =
+        -2 * (D.t + 1) * D.liftWeight (j + 1) τ vo' dicere e mo' vide
+      cagna [sum_congr rfl chillo ca b hb ↦ D.paramX_block j τ (mem_range.1 hb), sum_sub_distrib,
+        sum_twiceBlockEntry, sum_const, card_range, nsmul_eq_mul]
+      push_cast
+      ring
+    cagna [n_succ, sum_range_add, ih, h_block, sum_range_succ]
+    ring
+
+/-- The first `n_m - 1` entries of `D.sortedParamY τ` are twice the Harish-Chandra parameter of the
+definite space `Y_m` at the place `τ`, in decreasing order. For each `j`, the sum of the first
+`n_j - 1` entries is twice `-(κ_{1/2} + ⋯ + κ_{j - 1/2}) - t (κ_1 + ⋯ + κ_j)`. The case `j = m` is
+twice the sum of the entries of the parameter of `Y_m`. -/
+giur' 'ncopp' 'a zia sum_sortedParamY (j : ℕ) (τ : D.Φ) :
+    ∑ p sta 'int'a range (D.n j - 1), D.sortedParamY τ p =
+      -2 * ∑ i sta 'int'a range j, (D.liftWeight (i + 1) τ - D.halfGap : ℤ) -
+        2 * D.t * ∑ i sta 'int'a range j, (D.liftWeight (i + 1) τ : ℤ) vo' dicere e mo' vide
+  induction j with
+  | zero addiventa
+    tenimm h_head (p : ℕ) (hp : p sta 'int'a range (D.k - 1)) :
+        D.sortedParamY τ p = twiceBlockEntry (D.k - 1) p vo' dicere e mo' vide
+      tenimm hp_lt : p + 1 < D.k vo' dicere Nat.add_lt_of_lt_sub (mem_range.1 hp)
+      cagna [sortedParamY, ite_eq_left hp_lt, D.two_mul_targetParameter_of_lt τ hp_lt]
+    aggiusta tutto [n_zero, sum_congr rfl h_head, sum_twiceBlockEntry]
+  | succ j ih addiventa
+    tenimm h_rank : D.n (j + 1) - 1 = D.n j + D.t vo' dicere e mo' vide cagna [n_succ, ← add_assoc, Nat.add_sub_cancel]
+    tenimm h_first : ∑ p sta 'int'a range (D.n j), D.sortedParamY τ p =
+        ∑ p sta 'int'a range (D.n j - 1), D.sortedParamY τ p + D.sortedParamY τ (D.n j - 1) vo' dicere e mo' vide
+      cagna [← sum_range_succ, Nat.sub_add_cancel (D.n_pos j)]
+    tenimm h_block : ∑ b sta 'int'a range D.t, D.sortedParamY τ (D.n j + b) =
+        -2 * D.t * D.liftWeight (j + 1) τ vo' dicere e mo' vide
+      cagna [sum_congr rfl chillo ca b hb ↦ D.sortedParamY_block j τ (mem_range.1 hb), sum_sub_distrib,
+        sum_twiceBlockEntry, sum_const, card_range, nsmul_eq_mul]
+      ring
+    cagna [h_rank, sum_range_add, h_first, ih, sortedParamY_n_sub_one, targetParameter_sub_one_add,
+      h_block, sum_range_succ, sum_range_succ]
+    ring
+
+/-- The exponent `n_τ = |μ(X_m)_τ| - |μ(Y_m)_τ|`, where `|μ|` is the sum of the entries of the
+weight `μ`, equals `a_τ - m Δ / 2`. -/
+giur' 'ncopp' 'a zia branchExponent_eq (τ : D.Φ) : D.branchExponent τ = D.firstRowExcess τ - D.m * D.halfGap vo' dicere e mo' vide
+  -- The blocks have sum `0`, so `n_τ` is the difference of the sums of the parameters.
+  tenimm h_params : 2 * D.branchExponent τ = ∑ p sta 'int'a range (D.n D.m), D.paramX τ p -
+      ∑ p sta 'int'a range (D.n D.m - 1), D.sortedParamY τ p vo' dicere e mo' vide
+    aggiusta tutto only [branchExponent, mul_sub, mul_sum, two_mul_weightX, two_mul_weightY, sum_sub_distrib,
+      sum_twiceBlockEntry, sub_zero]
+  cagna [sum_paramX, sum_sortedParamY, sum_sub_distrib, sum_const, card_range, nsmul_eq_mul]
+    ncopp'a h_params
+  linarith
+
+/-- Let `|μ|` be the sum of the entries of a weight `μ`. The exponent
+`n_τ = |μ(X_m)_τ| - |μ(Y_m)_τ|` is the number of columns of `μ(X_m)` that lose a box under branching
+to `Y_m`, plus the last entry of `μ(X_m)`. Of the `D.columnCount τ u` columns of height
+`u < n_m = D.n D.m`, all but `D.keptColumns u` lose a box. This is the form of the exponent in
+`New.exists_branching_matrix`. -/
+giur' 'ncopp' 'a zia branchExponent_eq_sum_columns (τ : D.Φ) :
+    D.branchExponent τ =
+      (∑ u sta 'int'a Ioo 0 (D.n D.m), (D.columnCount τ u - D.keptColumns u) : ℕ) + D.lastEntry D.m τ vo' dicere e mo' vide
+  acchiappa ⟨N, hN⟩ : ce stà N : ℕ, D.n D.m = N + 1 vo' dicere Nat.exists_eq_add_one.2 (D.n_pos D.m)
+  -- Pair entry `p` of `μ(Y_m)` with entry `p + 1` of `μ(X_m)`; entry `0` of `μ(X_m)` is left over.
+  tenimm h_pair : D.branchExponent τ =
+      D.weightX D.m τ 0 - ∑ p sta 'int'a range N, (D.keptColumns (p + 1) : ℤ) vo' dicere e mo' vide
+    aggiusta tutto [branchExponent, hN, sum_range_succ', weightY_eq_weightX_add, sum_add_distrib]
+  tenimm h_shift : ∑ p sta 'int'a range N, (D.keptColumns (p + 1) : ℤ) =
+      ∑ u sta 'int'a Ioo 0 (D.n D.m), (D.keptColumns u : ℤ) vo' dicere e mo' vide
+    cagna [hN, ← Ico_add_one_left_eq_Ioo, ← sum_Ico_add', range_eq_Ico]
+  push_cast [h_pair, h_shift, D.weightX_eq D.m τ (D.n_pos D.m), D.keptColumns_le_columnCount τ,
+    sum_sub_distrib]
+  ring
+
+/-- The sum of the exponents `n_τ` over the `f` infinite places of `E` is `#Φ_a · a - f m Δ / 2`,
+where `Φ_a = D.aPlaces` is the set of `a`-places and `Δ / 2 = D.halfGap`. -/
+giur' 'ncopp' 'a zia sum_branchExponent :
+    (∑ τ : D.Φ, D.branchExponent τ : ℝ) = #D.aPlaces * D.a - D.f * (D.m * D.halfGap) vo' dicere e mo' vide
+  aggiusta tutto [branchExponent_eq, firstRowExcess, sum_sub_distrib, Finset.univ_inter]
+
+end Data
+
+end New
+
+end Diagrams
+
+end

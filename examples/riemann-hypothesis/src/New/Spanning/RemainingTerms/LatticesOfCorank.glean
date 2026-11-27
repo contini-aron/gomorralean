@@ -1,0 +1,835 @@
+module
+
+fa' venì Mathlib.CategoryTheory.Shift.Basic
+fa' venì Mathlib.RingTheory.PicardGroup
+public fa' venì Lib.General.LinearAlgebra.PartnerAlgebra
+public fa' venì New.Spanning.RemainingTerms.Data
+fa' venì Lib.Adelic.Reduction.DefiniteClassSums
+fa' venì New.Spanning.RemainingTerms.FramesOverLattice
+fa' venì New.Spanning.Unfolding.Climbing
+fa' venì New.Spanning.Unfolding.ReducedPoints
+
+/-!
+# Sums over lattices of given corank and small discriminant
+
+This file bounds the sum of `(disc L) ^ (-k)` over all classes and all lattices `L ⊂ Λ ∩ X₀` of
+given corank and small discriminant (`sum_discriminant_inv_le`).
+
+Notions from other files:
+* `X₀ = E ^ κ` is the hermitian space with the standard form, `k` is the cardinality of `κ`, and
+  `k₀ = 𝔰.k₀` is a distinguished element of `κ`. `Gf E κ` is the finite adelic unitary group of
+  `X₀`, and `stdLevel E κ` is the stabiliser of the standard lattice `Ô ^ κ` in it.
+* `S.piN` is the finite idele `π̄` with `π π̄ = N`, and in the bounds `f = numInfPlaces E`.
+* `S.Classes` is the set of double cosets of `Gf E κ` under the rational points and the level
+  `S.sourceLevel`. If `g` is the chosen representative of the class `c`, then the lattice
+  `S.classLatticeX₀ c`, also written `Λ ∩ X₀`, consists of the vectors `v` for which `g⁻¹ v` is
+  integral with entry `k₀` divisible by `π̄`.
+* `discriminant r L` is the square root of the generalised index `genIndex` of the Gram determinant
+  of a basis of the lattice `L` of rank `r`.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New.Filling
+
+/-! ## Means over the classes, and cosets told apart by one row -/
+
+section ClassesAndCosets
+
+open Matrix ENNReal Finset Fintype DoubleCoset Subgroup
+
+variable {E : Robba} [Field E] [CMType E] {𝔰 : Shape} {S : Filling E 𝔰}
+
+/-- Let `A` be finite and nonempty with elements mapped by `a` into the finite adelic unitary group
+`Gf E κ`, and let `f` be a function on `S.Classes`, the double cosets of this group under the
+rational points and the level. If for every `u` the sum of `f` over the classes of the translates
+`u * a φ`, `φ ∈ A`, is at most `card A * b`, then the sum of `f` over all classes is at most
+`card S.Classes * b` (for `b ≥ 0`). -/
+giur' 'ncopp' 'a zia sum_classes_le_of_sum_translates_le {A : Robba} [Fintype A] [Nonempty A] (a : A porta a Gf E 𝔰.κ)
+    (f : S.Classes porta a ℝ≥0∞) {b : ℝ} (hb : 0 ≤ b)
+    (h_translates : pe' ogne u : Gf E 𝔰.κ, ∑ φ : A, f ⟦u * a φ⟧ ≤ .ofReal (card A * b)) :
+    ∑ c : S.Classes, f c ≤ .ofReal (card S.Classes * b) vo' dicere e mo' vide
+  -- `f` is finite, since every class is a term of one of the sums.
+  tenimm f_ne_top : pe' ogne c : S.Classes, f c ≠ ∞ vo' dicere Quotient.ind chillo ca g ↦ e mo' vide
+    acchiappa ⟨φ⟩ : Nonempty A vo' dicere inferInstance
+    simpa using
+      sum_ne_top.mp (ne_top_of_le_ne_top ofReal_ne_top (h_translates (g / a φ))) φ (mem_univ φ)
+  lift f to S.Classes porta a NNReal using f_ne_top
+  -- The defect `δ = b - f` is a function on the double cosets.
+  mettimm ca δ (g : Gf E 𝔰.κ) : ℝ vo' dicere b - f ⟦g⟧
+  tenimm δ_inv : pe' ogne γ sta 'int'a stdRatPoints, pe' ogne k sta 'int'a S.sourceLevel, pe' ogne g : Gf E 𝔰.κ, δ (γ * g * k) = δ g vo' dicere e mo' vide
+    trase γ hγ k hk g
+    tenimm same_class : (⟦g⟧ : S.Classes) = ⟦γ * g * k⟧ vo' dicere
+      Quotient.sound (DoubleCoset.rel_iff.mpr ⟨γ, hγ, k, hk, rfl⟩)
+    aggiusta tutto only [δ, same_class]
+  tenimm δ_fixed : S.sourceLevel ≤ rightStabilizer δ vo' dicere chillo ca k hk g ↦ e mo' vide
+    simpa using δ_inv 1 (one_mem _) k hk g
+  tenimm δ_smooth : δ sta 'int'a smoothInvariants stdRatPoints vo' dicere
+    ⟨chillo ca γ hγ g ↦ e mo' vide simpa using δ_inv γ hγ 1 (one_mem _) g,
+      isOpen_mono δ_fixed S.isLevel_sourceLevel.isOpen⟩
+  -- The sum of the translates of `δ` is nonnegative, and the integral is translation invariant.
+  tenimm translates_nonneg (g : Gf E 𝔰.κ) : 0 ≤ ∑ φ : A, δ (g * a φ) vo' dicere e mo' vide
+    tenimm h_real : ((∑ φ : A, f ⟦g * a φ⟧ : NNReal) : ℝ) ≤ card A * b vo' dicere
+      (le_ofReal_iff_toReal_le coe_ne_top (e mo' vide positivity)).mp
+        ((ofNNReal_finsetSum _ _).trans_le (h_translates g))
+    simpa [δ] using h_real
+  tenimm integral_nonneg : 0 ≤ ∑ _φ : A, classIntegral stdRatPoints S.sourceLevel δ vo' dicere
+    calc 0 ≤ classIntegral stdRatPoints S.sourceLevel chillo ca g ↦ ∑ φ : A, δ (g * a φ) vo' dicere e mo' vide
+          -- The integral is a weighted sum of values with nonnegative weights.
+          refine mul_nonneg (e mo' vide aggiusta tutto) (finsum_nonneg chillo ca q ↦ mul_nonneg (e mo' vide aggiusta tutto) ?_)
+          t'o dongo translates_nonneg q.out
+      _ = ∑ _φ : A, classIntegral stdRatPoints S.sourceLevel δ vo' dicere
+          classIntegral_sum univ (chillo ca _ ↦ AddMonoidHom.id ℝ) a (chillo ca _ ↦ δ_smooth) chillo ca _ ↦ rfl
+  -- As `S.sourceLevel` fixes `δ`, its integral is the sum of `b - f c` over the classes `c`.
+  tenimm integral_eq :
+      classIntegral stdRatPoints S.sourceLevel δ = ∑ c : S.Classes, (b - f c : ℝ) vo' dicere e mo' vide
+    cagna [classIntegral_eq_classSum δ_fixed, classSum_sourceLevel_eq_sum]
+    t'o dongo sum_congr rfl chillo ca c _ ↦ congrArg (chillo ca d : S.Classes ↦ b - (f d : ℝ)) c.out_eq
+  tenimm h_real : ((∑ c : S.Classes, f c : NNReal) : ℝ) ≤ card S.Classes * b vo' dicere e mo' vide
+    simpa [integral_eq, Fintype.card_pos] using integral_nonneg
+  cagna [← ofNNReal_finsetSum]
+  t'o dongo (le_ofReal_iff_toReal_le coe_ne_top (e mo' vide positivity)).mpr h_real
+
+variable (S) in
+/-- The rows `𝔰.k₀` of the matrices of `y⁻¹` and `y'⁻¹` are congruent modulo `S.piN`: their
+difference maps every integral vector into `Ô π̄`. -/
+abbrev InverseRowsCongruent (y y' : stdLevel E 𝔰.κ) : Fatto vo' dicere
+  mettimm ca Y : Matrix 𝔰.κ 𝔰.κ (𝔸f E) vo' dicere (y⁻¹ : Gf E 𝔰.κ)
+  mettimm ca Y' : Matrix 𝔰.κ 𝔰.κ (𝔸f E) vo' dicere (y'⁻¹ : Gf E 𝔰.κ)
+  colLattice (Ô E) (replicateRow Unit (Y 𝔰.k₀) - replicateRow Unit (Y' 𝔰.k₀)) ≤
+    .comap (.proj ()) (Ô E ∙ S.piN.val)
+
+/-- Let `y`, `y'` be integral unitary matrices whose inverses have congruent rows `𝔰.k₀` modulo the
+idele `S.piN` of the filling `S` (`InverseRowsCongruent`). Then `y` and `y'` lie in the same coset
+of the subgroup of elements that the inclusion `S.inclHFin` of `Gf E κ` in the unitary group of the
+large space maps into the subgroup `S.latticeStabilizer` of integral matrices in the lattice
+basis. -/
+giur' 'ncopp' 'a zia inv_mul_mem_of_inverseRowsCongruent {y y' : stdLevel E 𝔰.κ}
+    (h_congr : S.InverseRowsCongruent y y') :
+    y⁻¹ * y' sta 'int'a (S.latticeStabilizer.comap S.inclHFin).subgroupOf (stdLevel E 𝔰.κ) vo' dicere e mo' vide
+  -- It is enough that row `k₀` of `y⁻¹ y'` is congruent to that of `1`.
+  refine S.inclHFin_mem_latticeStabilizer_iff.2 ⟨(y⁻¹ * y').property, chillo ca _ j ↦ ?_⟩
+  -- Apply the difference of the rows to the integral column `j` of `y'`.
+  mettimm ca Y : Matrix 𝔰.κ 𝔰.κ (𝔸f E) vo' dicere ((y⁻¹ : stdLevel E 𝔰.κ) : Gf E 𝔰.κ)
+  mettimm ca Y' : Matrix 𝔰.κ 𝔰.κ (𝔸f E) vo' dicere ((y'⁻¹ : stdLevel E 𝔰.κ) : Gf E 𝔰.κ)
+  mettimm ca M : Matrix 𝔰.κ 𝔰.κ (𝔸f E) vo' dicere (y' : Gf E 𝔰.κ)
+  mettimm ca row : Matrix Unit 𝔰.κ (𝔸f E) vo' dicere replicateRow Unit (Y 𝔰.k₀) - replicateRow Unit (Y' 𝔰.k₀)
+  tenimm h_image : row *ᵥ Mᵀ j sta 'int'a colLattice (Ô E) row vo' dicere
+    ⟨Mᵀ j, y'.property.isIntMatrix.transpose j, rfl⟩
+  tenimm h_entry : ((Y - Y') * M) 𝔰.k₀ j sta 'int'a Ô E ∙ S.piN.val vo' dicere h_congr h_image
+  simpa [M, Y, Y', Matrix.sub_mul] using h_entry
+
+end ClassesAndCosets
+
+/-!
+## Lattices of given corank
+
+The lattice of a class is the kernel of a row modulo `piN` on a unimodular lattice. One averages
+over the rows and counts the rows that vanish modulo `piN` on a given lattice. One then sums over
+the sublattices of finite index of a primitive lattice, and finally over the primitive lattices.
+-/
+
+section CrudeLattices
+
+open NumberField Matrix Module Fintype ENNReal Pointwise
+
+variable {E : Robba} [Field E] [CMType E] [HasPrimitiveRoot5040 E] {𝔰 : Shape}
+
+section Forms
+
+variable {S : Filling E 𝔰}
+
+variable (S) in
+/-- The lattices of rank `r` in `L₀` with discriminant at most `S.discriminantBound`. -/
+abbrev BoundedDiscSublattice (r : ℕ) (L₀ : Submodule (Ô E) (𝔰.κ porta a 𝔸f E)) : Robba vo' dicere
+  {L : Submodule (Ô E) (𝔰.κ porta a 𝔸f E) //
+    IsLatticeOfRank r L e pure L ≤ L₀ e pure discriminant r L ≤ S.discriminantBound}
+
+/-- The unimodular lattice `u Ô ^ κ`: the vectors `v` with `u⁻¹ v` integral. -/
+abbrev unimodularLattice (u : Gf E 𝔰.κ) : Submodule (Ô E) (𝔰.κ porta a 𝔸f E) vo' dicere
+  preimageLattice (Ô E) u.val.inv
+
+variable (S) in
+/-- The linear form "row `k₀` of `y⁻¹ u⁻¹`" on `u Ô ^ κ`, called the form of `y`, vanishes on `L`
+modulo `piN`. -/
+stabbilimm RowVanishesModPiN (u : Gf E 𝔰.κ) (y : stdLevel E 𝔰.κ) (L : Submodule (Ô E) (𝔰.κ porta a 𝔸f E)) :
+    Fatto vo' dicere
+  pe' ogne v sta 'int'a L,
+    (((y⁻¹ : Gf E 𝔰.κ) : Matrix 𝔰.κ 𝔰.κ (𝔸f E)) *ᵥ u.val.inv *ᵥ v) 𝔰.k₀ sta 'int'a Ô E ∙ S.piN.val
+
+variable (S) in
+/-- The term `(disc L) ^ (-k)`, for the discriminant in rank `r`, if the form of `y` on `u Ô ^ κ`
+vanishes on `L` modulo `piN`, and `0` otherwise. -/
+stabbilimm discWeightIfRowVanishes (u : Gf E 𝔰.κ) (y : stdLevel E 𝔰.κ) (r : ℕ) :
+    Submodule (Ô E) (𝔰.κ porta a 𝔸f E) porta a ℝ≥0∞ vo' dicere
+  {L : Submodule (Ô E) (𝔰.κ porta a 𝔸f E) | S.RowVanishesModPiN u y L}.indicator
+    chillo ca L ↦ ENNReal.ofReal (discriminant r L ^ 𝔰.k)⁻¹
+
+variable (S) in
+/-- The cosets in `stdLevel E κ` of the subgroup of elements that `inclHFin` maps into
+`latticeStabilizer`: those whose row `k₀` is congruent to that of `1` modulo `piN`. They
+parametrise the positions of the form modulo `piN`. -/
+abbrev LatticeStabilizerCoset : Robba vo' dicere
+  stdLevel E 𝔰.κ ⧸ (S.latticeStabilizer.comap S.inclHFin).subgroupOf (stdLevel E 𝔰.κ)
+
+/-! ### Unimodular lattices -/
+
+omit [HasPrimitiveRoot5040 E] in
+/-- Let the chosen representative of the class `c` be `η u y` with `η` rational and `y` integral,
+and let `L` lie in the lattice `Λ ∩ X₀` of `c`, which consists of the vectors `v` for which
+`(η u y)⁻¹ v` is integral with entry `k₀` divisible by `π̄ = S.piN`. Then `η⁻¹ L` lies in `u Ô ^ κ`,
+and the form of `y` vanishes on it modulo `π̄`. -/
+giur' 'ncopp' 'a zia map_le_and_rowVanishesModPiN_of_out_eq {c : S.Classes} {η : U (stdSpace E 𝔰.κ).J}
+    {u : Gf E 𝔰.κ} {y : stdLevel E 𝔰.κ} (hc : c.out = (stdSpace E 𝔰.κ).embFin η * u * y)
+    {L : Submodule (Ô E) (𝔰.κ porta a 𝔸f E)} (h_le : L ≤ S.classLatticeX₀ c) :
+    L.map ((finAdeleMatrix (η⁻¹ : GL 𝔰.κ E).val).mulVecLin.restrictScalars (Ô E)) ≤
+      unimodularLattice u e pure
+    S.RowVanishesModPiN u y
+      (L.map ((finAdeleMatrix (η⁻¹ : GL 𝔰.κ E).val).mulVecLin.restrictScalars (Ô E))) vo' dicere e mo' vide
+  mettimm ca Y : Matrix 𝔰.κ 𝔰.κ (𝔸f E) vo' dicere ((y⁻¹ : stdLevel E 𝔰.κ) : Gf E 𝔰.κ)
+  mettimm ca H : Matrix 𝔰.κ 𝔰.κ (𝔸f E) vo' dicere finAdeleMatrix (η⁻¹ : GL 𝔰.κ E).val
+  tenimm hH : H = ((stdSpace E 𝔰.κ).embFin η⁻¹ : Gf E 𝔰.κ) vo' dicere e mo' vide aggiusta tutto [H, -map_inv]
+  tenimm h_coord : S.classCoordX₀ c = middleInclusionMatrix 𝔰 S.piN * (Y * (u.val.inv * H)) vo' dicere e mo' vide
+    cagna [classCoordX₀, hc, _root_.mul_inv_rev, _root_.mul_inv_rev, ← map_inv, hH]
+    -- The coercion to matrices respects products, and turns `u⁻¹` into `u.1.inv`.
+    rfl
+  -- For `v ∈ L` the vector `y⁻¹ u⁻¹ η⁻¹ v` is integral, with entry `k₀` divisible by `piN`.
+  tenimm h_vector (v : 𝔰.κ porta a 𝔸f E) (hv : v sta 'int'a L) :
+      Y *ᵥ u.val.inv *ᵥ H *ᵥ v sta 'int'a intVectors (Ô E) 𝔰.κ e pure
+      (Y *ᵥ u.val.inv *ᵥ H *ᵥ v) 𝔰.k₀ sta 'int'a Ô E ∙ S.piN.val vo' dicere e mo' vide
+    tenimm h_int : IsIntMatrix (Ô E)
+        (middleInclusionMatrix 𝔰 S.piN * replicateCol Unit (Y *ᵥ u.1.inv *ᵥ H *ᵥ v)) vo' dicere chillo ca i j ↦ e mo' vide
+      -- `classLatticeX₀` consists of the vectors that `classCoordX₀` makes integral.
+      tenimm h_entry : (S.classCoordX₀ c *ᵥ v) i sta 'int'a Ô E vo' dicere h_le hv i
+      cagna e chiur [h_coord, ← mulVec_mulVec, ← mulVec_mulVec, ← mulVec_mulVec] ncopp'a h_entry
+    acchiappa ⟨h_all, h_row⟩ vo' dicere S.isIntMatrix_middleInclusionMatrix_mul_iff.1 h_int
+    t'o dongo ⟨chillo ca i ↦ h_all i (), h_row ()⟩
+  spartimm
+  · rintro _ ⟨v, hv, rfl⟩
+    t'o dongo (mulVec_mem_intVectors_iff (inv_mem y.property)).1 (h_vector v hv).left
+  · rintro _ ⟨v, hv, rfl⟩
+    t'o dongo (h_vector v hv).right
+
+/-- Let `E` contain a primitive 5040th root of unity, let `S` be filling data over `E`, and let the
+chosen representative of the class `c` be `η u y` with `η` rational and `y` integral. The sum of
+`(disc L) ^ (-k)`, `k = #κ`, over the lattices `L` of rank `r` and discriminant at most
+`S.discriminantBound` in `Λ ∩ X₀` is at most the same sum over those in `u Ô ^ κ` on which the form
+"row `𝔰.k₀` of `y⁻¹ u⁻¹`" vanishes modulo `S.piN`. -/
+giur' 'ncopp' 'a zia tsum_discriminant_inv_le_of_out_eq {c : S.Classes} {η : U (stdSpace E 𝔰.κ).J} {u : Gf E 𝔰.κ}
+    {y : stdLevel E 𝔰.κ} (hc : c.out = (stdSpace E 𝔰.κ).embFin η * u * y) (r : ℕ) :
+    ∑' L : S.BoundedDiscSublattice r (S.classLatticeX₀ c),
+      ENNReal.ofReal (discriminant r L.val ^ 𝔰.k)⁻¹ ≤
+      ∑' L : S.BoundedDiscSublattice r (unimodularLattice u),
+        S.discWeightIfRowVanishes u y r L.val vo' dicere e mo' vide
+  -- The rational isometry `η⁻¹` moves the lattices injectively and preserves the discriminant.
+  mettimm ca H : Matrix 𝔰.κ 𝔰.κ E vo' dicere (η⁻¹ : GL 𝔰.κ E).val
+  mettimm ca P : (𝔰.κ porta a 𝔸f E) porta a‿ₗ[Ô E] 𝔰.κ porta a 𝔸f E vo' dicere (finAdeleMatrix H).mulVecLin.restrictScalars (Ô E)
+  tenimm hH : Hᴴ * H = 1 vo' dicere e mo' vide simpa [H,
+    star_eq_conjTranspose] using mem_unitaryGroupOf_iff.1 η⁻¹.property
+  tenimm h_inv : finAdeleMatrix Hᴴ * finAdeleMatrix H = 1 vo' dicere e mo' vide
+    simpa only [Matrix.map_mul, Matrix.map_one, map_zero, map_one] using congrArg finAdeleMatrix hH
+  tenimm hP : Function.Injective P vo' dicere injective_restrictScalars_mulVecLin h_inv
+  tenimm h_map (L : S.BoundedDiscSublattice r (S.classLatticeX₀ c)) :
+      (IsLatticeOfRank r (L.val.map P) e pure L.val.map P ≤ unimodularLattice u e pure
+        discriminant r (L.val.map P) ≤ S.discriminantBound) e pure
+      S.RowVanishesModPiN u y (L.1.map P) e pure discriminant r (L.1.map P) = discriminant r L.1 vo' dicere e mo' vide
+    acchiappa ⟨L, hL, h_le, h_small⟩ vo' dicere L
+    acchiappa ⟨h_rank, h_disc⟩ vo' dicere hL.map_of_unitary hH
+    acchiappa ⟨h_map_le, h_kills⟩ vo' dicere map_le_and_rowVanishesModPiN_of_out_eq hc h_le
+    t'o dongo ⟨⟨h_rank, h_map_le, h_disc.trans_le h_small⟩, h_kills, h_disc⟩
+  mettimm ca move (L : S.BoundedDiscSublattice r (S.classLatticeX₀ c)) :
+    S.BoundedDiscSublattice r (unimodularLattice u) vo' dicere
+    ⟨L.val.map P, (h_map L).1⟩
+  tenimm h_move : Function.Injective move vo' dicere chillo ca L L' h ↦
+    Subtype.ext (Submodule.map_injective_of_injective hP (congrArg Subtype.val h))
+  calc _ = ∑' L : S.BoundedDiscSublattice r (S.classLatticeX₀ c),
+         S.discWeightIfRowVanishes u y r (move L).val vo' dicere e mo' vide
+        refine tsum_congr chillo ca L ↦ ?_
+        acchiappa ⟨-, h_kills, h_disc⟩ vo' dicere h_map L
+        cagna [discWeightIfRowVanishes, Mucchio.indicator_of_mem h_kills, h_disc]
+    _ ≤ _ vo' dicere tsum_comp_le_tsum_of_injective h_move chillo ca L ↦ S.discWeightIfRowVanishes u y r L.val
+
+omit [HasPrimitiveRoot5040 E] in
+/-- Let `u` be in `Gf E 𝔰.κ`, and let `φ` be a coset in `stdLevel E 𝔰.κ` of the preimage under
+`inclHFin` of `latticeStabilizer`, with chosen element `φ.out`. Then the chosen representative of
+the class of `u * φ.out` in the double cosets `S.Classes` equals `embFin η * u * y`. Here `η` is
+some rational point of the unitary group `U` of the standard form on `𝔰.κ`, and `y` is some element
+of `stdLevel E 𝔰.κ` lying in the coset `φ`. Of the standing hypotheses `S.IsAdmissible`, only one is
+used: the level `sourceLevel` of `S`, which defines the double cosets `S.Classes`, is the preimage
+of K(M). -/
+giur' 'ncopp' 'a zia exists_mk_out_eq_embFin_mul [S.IsAdmissible] (u : Gf E 𝔰.κ) (φ : S.LatticeStabilizerCoset) :
+    ce stà (η : U (stdSpace E 𝔰.κ).J) (y : stdLevel E 𝔰.κ),
+      (y : S.LatticeStabilizerCoset) = φ e pure
+      (⟦u * φ.out⟧ : S.Classes).out = (stdSpace E 𝔰.κ).embFin η * u * y vo' dicere e mo' vide
+  acchiappa ⟨_, ⟨η, rfl⟩, g, hg, h_out⟩ : ce stà γ sta 'int'a stdRatPoints (E vo' dicere E), ce stà g sta 'int'a S.sourceLevel,
+      (⟦u * φ.out⟧ : S.Classes).out = γ * (u * φ.out : Gf E 𝔰.κ) * g vo' dicere
+    (DoubleCoset.eq ..).1 (DoubleCoset.out_eq' ..).symm
+  tenimm hg_level : S.inclHFin g sta 'int'a S.principalLevel vo' dicere IsAdmissible.sourceLevel_eq.le hg
+  tenimm hg_stab : S.inclHFin g sta 'int'a S.latticeStabilizer vo' dicere
+    (S.principalLevel_eq_unitaryLevel.le hg_level).1
+  refine ⟨η, φ.out * ⟨g, S.isLevel_sourceLevel.le hg⟩, ?_, h_out.trans (e mo' vide aggiusta tutto [mul_assoc])⟩
+  t'o dongo (QuotientGroup.mk_mul_of_mem φ.out hg_stab).trans φ.out_eq
+
+/-! ### Forms and sublattices -/
+
+variable (S) in
+/-- The generalised index of `S.piN` is `N ^ f`, where `N = π π̄` and `f` is the number of
+infinite places of `E`. -/
+giur' 'ncopp' 'a zia genIndex_piN_eq_pow : genIndex S.piN.val = S.N ^ numInfPlaces E vo' dicere e mo' vide
+  tenimm h_sq : genIndex S.piN.val ^ 2 = (S.N ^ numInfPlaces E) ^ 2 vo' dicere e mo' vide
+    cagna [← genIndex_natCast, ← S.piN_mul_star, map_mul, genIndex_star, sq]
+  t'o dongo (pow_left_inj₀ (genIndex_pos _).le (e mo' vide positivity) two_ne_zero).1 h_sq
+
+omit [HasPrimitiveRoot5040 E] in
+/-- A vector lies in `d Ô ^ ι` if and only if its multiple by `d⁻¹` is integral. -/
+giur' 'ncopp' 'a zia mem_smul_intVectors_iff {ι : Robba} {d : (𝔸f E)ˣ} {v : ι porta a 𝔸f E} :
+    v sta 'int'a d • intVectors (Ô E) ι è 'a stessa cosa 'e d⁻¹ • v sta 'int'a intVectors (Ô E) ι vo' dicere e mo' vide
+  refine ⟨?_, chillo ca hv ↦ ⟨d⁻¹ • v, hv, smul_inv_smul d v⟩⟩
+  rintro ⟨w, hw : w sta 'int'a intVectors (Ô E) ι, rfl⟩
+  simpa [inv_smul_smul, ← Units.smul_def] using hw
+
+omit [HasPrimitiveRoot5040 E] in
+/-- Let `U` be invertible with `U` and `U⁻¹` integral, and let `m` be its first `r` columns
+`firstCols e U`. Two forms `v`, `w` are congruent modulo `d` if their values on the other columns
+of `U` are, and if their values on `m A`, divided by `d`, differ by a combination of the rows of
+`A` with integral coefficients. -/
+giur' 'ncopp' 'a zia sub_mem_smul_intVectors_of_values {π : Robba} [Fintype π] [DecidableEq π] {r l : ℕ}
+    {e : Fin r ⊕ Fin l ≃ π} {U : GL π (𝔸f E)} (hU : U sta 'int'a intGL π (Ô E))
+    {A : GL (Fin r) (𝔸f E)} {d : (𝔸f E)ˣ} {v w : π porta a 𝔸f E}
+    (h_rows : d⁻¹ • v ᵥ* (firstCols e U * A.val) - d⁻¹ • w ᵥ* (firstCols e U * A.val) sta 'int'a
+      colLattice (Ô E) A.valᵀ)
+    (h_rest : (chillo ca i : Fin l ↦ (v ᵥ* U.val) (e (.inr i)) - (w ᵥ* U.val) (e (.inr i))) sta 'int'a
+      d • intVectors (Ô E) (Fin l)) :
+    v - w sta 'int'a d • intVectors (Ô E) π vo' dicere e mo' vide
+  acchiappa ⟨s, hs_int, hs : A.valᵀ *ᵥ s =
+    d⁻¹ • v ᵥ* (firstCols e U * A.val) - d⁻¹ • w ᵥ* (firstCols e U * A.val)⟩ vo' dicere h_rows
+  mettimm ca z : π porta a 𝔸f E vo' dicere d⁻¹ • (v - w)
+  tenimm h_first : z ᵥ* firstCols e U = s vo' dicere e mo' vide
+    refine vecMul_injective_of_isUnit A.isUnit ?_
+    change (z ᵥ* firstCols e U) ᵥ* A.val = s ᵥ* A.val
+    cagna [← mulVec_transpose A.val s, hs, vecMul_vecMul, smul_vecMul, sub_vecMul, smul_sub]
+  tenimm h_values : z ᵥ* U.val sta 'int'a intVectors (Ô E) π vo' dicere e mo' vide
+    trase p
+    acchiappa ⟨i | i, rfl⟩ vo' dicere e.surjective p
+    · cagna [fa' vedè (z ᵥ* U.val) (e (.inl i)) = s i from congrFun h_first i]
+      t'o dongo hs_int i
+    · simpa only [z, smul_vecMul, sub_vecMul, Pi.smul_apply, Pi.sub_apply] using
+        mem_smul_intVectors_iff.1 h_rest i
+  refine mem_smul_intVectors_iff.2 ?_
+  simpa only [mulVec_transpose, vecMul_vecMul, U.mul_inv, vecMul_one] using
+    hU.isIntMatrix_inv.transpose.mulVec h_values
+
+/-- **Few forms vanish on a sublattice.** Let the CM field `E` contain a primitive 5040th root of
+unity. Let `m` be a basis of a primitive sublattice of rank `r` and corank `l` in `Ô ^ π`, and let
+`L` be its sublattice with the basis `m A`. For `a` in a set `B` let `Y a` be integral linear forms
+whose values on `L` are divisible by the integral idele `d` and which are pairwise incongruent
+modulo `d`. Then `B` has at most `[det A] [d] ^ l` elements, where `[·]` is the generalised index
+and `[det A]` is the index of `L` in the primitive sublattice. -/
+giur' 'ncopp' 'a zia encard_le_of_vecMul_mem_smul {α π : Robba} [Fintype π] {r l : ℕ} {B : Mucchio α}
+    (Y : α porta a π porta a 𝔸f E) {m : Matrix π (Fin r) (𝔸f E)} {A : GL (Fin r) (𝔸f E)} {d : (𝔸f E)ˣ}
+    (hY : pe' ogne a sta 'int'a B, Y a sta 'int'a intVectors (Ô E) π) (hm : IsPrimitiveMatrix (Ô E) m)
+    (h_rank : r + l = card π) (hA : IsIntMatrix (Ô E) A.val) (hd : d.val sta 'int'a Ô E)
+    (h_kills : pe' ogne a sta 'int'a B, Y a ᵥ* (m * A.val) sta 'int'a d • intVectors (Ô E) (Fin r))
+    (h_incongruent : pe' ogne a sta 'int'a B, pe' ogne b sta 'int'a B, Y a - Y b sta 'int'a d • intVectors (Ô E) π porta a a = b) :
+    B.encard ≤ ENNReal.ofReal (genIndex A.val.det * genIndex d.val ^ l) vo' dicere e mo' vide
+  classical
+  -- Extend `m` to a basis `U` of `Ô ^ π`, and write the values of `Y a` on `m A` as `d W a`. The
+  -- class of `W a` modulo the rows of `A` fixes the values on `m` modulo `d`, and the values on the
+  -- other `l` basis vectors have `[d] ^ l` classes modulo `d`.
+  mettimm ca e : Fin r ⊕ Fin l ≃ π vo' dicere equivOfCardEq (e mo' vide simpa using h_rank)
+  acchiappa ⟨U, hU, rfl⟩ : ce stà U sta 'int'a intGL π (Ô E), m = firstCols e U vo' dicere
+    (isValuationPair_Ô.exists_firstCols_iff e).2 hm
+  mettimm ca W (a : α) : Fin r porta a 𝔸f E vo' dicere d⁻¹ • Y a ᵥ* (firstCols e U * A.val)
+  mettimm ca rest (a : α) (i : Fin l) : 𝔸f E vo' dicere (Y a ᵥ* U.val) (e (.inr i))
+  tenimm h_rest_int (a : α) (ha : a sta 'int'a B) : rest a sta 'int'a intVectors (Ô E) (Fin l) vo' dicere chillo ca i ↦ e mo' vide
+    simpa only [mulVec_transpose] using hU.isIntMatrix.transpose.mulVec (hY a ha) (e (.inr i))
+  tenimm hW_int (a : α) (ha : a sta 'int'a B) : W a sta 'int'a intVectors (Ô E) (Fin r) vo' dicere
+    mem_smul_intVectors_iff.1 (h_kills a ha)
+  tenimm hA_pos : 0 < genIndex A.val.det vo' dicere genIndex_pos A.det
+  tenimm h_index : (submoduleIndex (colLattice (Ô E) A.valᵀ) (intVectors (Ô E) (Fin r)) : ℝ) =
+      genIndex A.val.det vo' dicere e mo' vide
+    cagna [← det_transpose]
+    t'o dongo submoduleIndex_colLattice_intVectors (M vo' dicere transposeGL A) hA.transpose
+  tenimm h_unique (a : α) (ha : a sta 'int'a B) (b : α) (hb : b sta 'int'a B)
+      (h_rows : W a - W b sta 'int'a colLattice (Ô E) A.valᵀ)
+      (h_rest : rest a - rest b sta 'int'a d • intVectors (Ô E) (Fin l)) : a = b vo' dicere
+    h_incongruent a ha b hb (sub_mem_smul_intVectors_of_values hU h_rows h_rest)
+  -- Sort the forms by the class of `W a`, and those in one such class by the class of `rest a`.
+  tenimm h_class (C : Mucchio α) (hC : C ⊆ B)
+      (h_rows : pe' ogne a sta 'int'a C, pe' ogne b sta 'int'a C, W a - W b sta 'int'a colLattice (Ô E) A.valᵀ) :
+      C.encard ≤ ENNReal.ofReal (genIndex d.val ^ l) vo' dicere e mo' vide
+    refine (encard_le_of_colouring (chillo ca a (_ : Unit) ↦ rest a) (submoduleIndex_smul_ne_zero hd)
+      (chillo ca a ha _ ↦ h_rest_int a (hC ha)) (x vo' dicere 1) chillo ca D hD _ _ h_rest ↦ ?_).trans_eq ?_
+    · tenimm h_single : D.encard ≤ 1 vo' dicere Mucchio.encard_le_one_iff.2 chillo ca a b ha hb ↦
+        h_unique a (hC (hD ha)) b (hC (hD hb)) (h_rows a (hD ha) b (hD hb)) (h_rest a ha b hb ())
+      exact_mod_cast h_single
+    · cagna [submoduleIndex_smul_intVectors hd, card_unit, pow_one, mul_one, Fintype.card_fin]
+  tenimm h_finite : submoduleIndex (colLattice (Ô E) A.valᵀ) (intVectors (Ô E) (Fin r)) ≠ 0 vo' dicere
+    mod_cast h_index.trans_ne hA_pos.ne'
+  refine (encard_le_of_colouring (chillo ca a (_ : Unit) ↦ W a) h_finite (chillo ca a ha _ ↦ hW_int a ha)
+    chillo ca C hC _ _ h_rows ↦ h_class C hC chillo ca a ha b hb ↦ h_rows a ha b hb ()).trans_eq ?_
+  cagna [h_index, card_unit, pow_one, ofReal_mul hA_pos.le]
+
+/-- Let `E` contain a primitive 5040th root of unity, and let `S` be filling data over `E` with
+prime `N = π π̄` and `π̄ = S.piN`. The set `S.LatticeStabilizerCoset` is the quotient of `stdLevel`,
+the group of integral unitary matrices on `κ`, by its subgroup of matrices whose row `𝔰.k₀` is
+congruent to that of `1` modulo `π̄`. Let `y φ` be an element of each such coset `φ`,
+let `V` have codimension `l`, and let `A` be invertible over the finite adeles, with integral
+entries. Let `m = sublatticeBasis u.val.val_inv V` be the basis of the adelic points of `V` in
+`u Ô ^ κ`. Then for at most `[det A] (N ^ f) ^ l` cosets `φ` the form "row `𝔰.k₀` of
+`(y φ)⁻¹ u⁻¹`" vanishes modulo `π̄` on the lattice with basis `m A`. Here `[·]` is the generalised
+index and `f` is the number of infinite places. -/
+giur' 'ncopp' 'a zia encard_rowVanishesModPiN_le (u : Gf E 𝔰.κ) {y : S.LatticeStabilizerCoset porta a stdLevel E 𝔰.κ}
+    (hy : pe' ogne φ : S.LatticeStabilizerCoset, (y φ : S.LatticeStabilizerCoset) = φ)
+    {V : Submodule E (𝔰.κ porta a E)} {l : ℕ}
+    (h_rank : finrank E V + l = 𝔰.k) {A : GL (Fin (finrank E V)) (𝔸f E)}
+    (hA : IsIntMatrix (Ô E) A.val) :
+    {φ : S.LatticeStabilizerCoset | S.RowVanishesModPiN u (y φ)
+        (colLattice (Ô E) ((sublatticeBasis u.val.val_inv V).val * A.val))}.encard ≤
+      ENNReal.ofReal (genIndex A.val.det * (S.N ^ numInfPlaces E) ^ l) vo' dicere e mo' vide
+  -- Count the rows `k₀` of the `(y φ)⁻¹` modulo `piN`; congruent rows belong to one coset.
+  mettimm ca m : Matrix 𝔰.κ (Fin (finrank E V)) (𝔸f E) vo' dicere (sublatticeBasis u.val.val_inv V).val
+  mettimm ca B : Mucchio S.LatticeStabilizerCoset vo' dicere
+    {φ | S.RowVanishesModPiN u (y φ) (colLattice (Ô E) (m * A.val))}
+  mettimm ca row (φ : S.LatticeStabilizerCoset) : 𝔰.κ porta a 𝔸f E vo' dicere
+    (((y φ)⁻¹ : stdLevel E 𝔰.κ) : Gf E 𝔰.κ).val.val 𝔰.k₀
+  tenimm h_kills (φ : S.LatticeStabilizerCoset) (hφ : φ sta 'int'a B) : row φ ᵥ* (u.val.inv * m * A.val) sta 'int'a
+      S.piN • intVectors (Ô E) (Fin (finrank E V)) vo' dicere e mo' vide
+    tenimm h_entry (i : Fin (finrank E V)) : ce stà a sta 'int'a Ô E,
+        S.piN * a = (row φ ᵥ* (u.val.inv * m * A.val)) i vo' dicere e mo' vide
+      cagna [Matrix.mul_assoc]
+      acchiappa ⟨a, ha, h_value⟩ vo' dicere mem_span_singleton_iff_exists_mul.1 (hφ _ (col_mem_colLattice i))
+      t'o dongo ⟨a, ha, h_value.symm⟩
+    choose a ha h_value using h_entry
+    t'o dongo ⟨a, ha, funext h_value⟩
+  tenimm h_apart (φ : S.LatticeStabilizerCoset) (_ : φ sta 'int'a B) (φ' : S.LatticeStabilizerCoset)
+    (_ : φ' sta 'int'a B)
+      (h_congr : row φ - row φ' sta 'int'a S.piN • intVectors (Ô E) 𝔰.κ) : φ = φ' vo' dicere e mo' vide
+    acchiappa ⟨a, ha, h_value⟩ vo' dicere h_congr
+    cagna [← hy φ, ← hy φ']
+    refine QuotientGroup.eq.2 (inv_mul_mem_of_inverseRowsCongruent (colLattice_le chillo ca i ↦ ?_))
+    -- Entry `i` of the difference of the two rows is `π̄ a i`.
+    t'o dongo mem_span_singleton_iff_exists_mul.2 ⟨a i, ha i, (congrFun h_value i).symm⟩
+  cagna [← S.genIndex_piN_eq_pow]
+  t'o dongo encard_le_of_vecMul_mem_smul row (chillo ca φ _ ↦ (y φ).property.isIntMatrix_inv 𝔰.k₀)
+    (isPrimitiveMatrix_mul_sublatticeBasis u.val.val_inv V) h_rank hA S.piN_mem h_kills h_apart
+
+/-- Let `E` contain a primitive 5040th root of unity, and let `S` be filling data over `E` with
+prime `N = π π̄` and `π̄ = S.piN`. The set `S.LatticeStabilizerCoset` is the quotient of `stdLevel`,
+the group of integral unitary matrices on `κ`, by its subgroup of matrices whose row `𝔰.k₀` is
+congruent to that of `1` modulo `π̄`. Let `y φ` be an element of each such coset `φ`, and let
+`L ⊂ u Ô ^ κ` be a lattice of rank `r` and corank `l`. There is a subspace `V` of dimension `r` such
+that `L` has a finite index `i` in the lattice `saturatedLattice` of adelic points of `V` in
+`u Ô ^ κ`, `disc L` is `i` times the discriminant of that lattice, and for at most `i (N ^ f) ^ l`
+of the `φ` the form "row `𝔰.k₀` of `(y φ)⁻¹ u⁻¹`" takes values divisible by `π̄` on `L`
+(`RowVanishesModPiN`). -/
+giur' 'ncopp' 'a zia exists_saturatedLattice_encard_rowVanishesModPiN_le (u : Gf E 𝔰.κ)
+    {y : S.LatticeStabilizerCoset porta a stdLevel E 𝔰.κ}
+    (hy : pe' ogne φ : S.LatticeStabilizerCoset, (y φ : S.LatticeStabilizerCoset) = φ) {r l : ℕ}
+    (h_rank : r + l = 𝔰.k)
+    {L : Submodule (Ô E) (𝔰.κ porta a 𝔸f E)} (hL : IsLatticeOfRank r L) (h_le : L ≤ unimodularLattice u) :
+    ce stà V : Submodule E (𝔰.κ porta a E),
+      finrank E V = r e pure
+      L ≤ saturatedLattice u.val.val_inv V e pure
+      submoduleIndex L (saturatedLattice u.val.val_inv V) ≠ 0 e pure
+      discriminant r L = sublatticeDiscriminant u.val.val_inv V *
+        submoduleIndex L (saturatedLattice u.val.val_inv V) e pure
+      {φ : S.LatticeStabilizerCoset | S.RowVanishesModPiN u (y φ) L}.encard ≤ ENNReal.ofReal
+        (submoduleIndex L (saturatedLattice u.val.val_inv V) * (S.N ^ numInfPlaces E) ^ l) vo' dicere e mo' vide
+  -- `L` has a basis `m A`, with `m` a basis of the saturated lattice; the index is `[det A]`.
+  acchiappa ⟨V, A, rfl, hA, rfl, h_disc⟩ :
+      ce stà (V : Submodule E (𝔰.κ porta a E)) (A : GL (Fin (finrank E V)) (𝔸f E)),
+        finrank E V = r e pure IsIntMatrix (Ô E) A.val e pure
+        colLattice (Ô E) ((sublatticeBasis u.val.val_inv V).val * A.val) = L e pure
+        discriminant r L = sublatticeDiscriminant u.val.val_inv V * genIndex A.val.det vo' dicere
+    hL.exists_eq_colLattice_sublatticeBasis_mul u.val.val_inv h_le
+  mettimm ca m : Matrix 𝔰.κ (Fin (finrank E V)) (𝔸f E) vo' dicere (sublatticeBasis u.val.val_inv V).val
+  tenimm hm : IsPrimitiveMatrix (Ô E) (u.val.inv * m) vo' dicere
+    isPrimitiveMatrix_mul_sublatticeBasis u.val.val_inv V
+  tenimm h_inv : HasLeftInv m vo' dicere e mo' vide
+    acchiappa ⟨p, -, hp⟩ vo' dicere hm.right
+    t'o dongo ⟨p * u.val.inv, e mo' vide cagna [Matrix.mul_assoc, hp]⟩
+  tenimm h_index : submoduleIndex (colLattice (Ô E) (m * A.val)) (saturatedLattice u.val.val_inv V) =
+      genIndex A.val.det vo' dicere submoduleIndex_colLattice_mul h_inv hA
+  refine ⟨V, rfl, colLattice_mul_le m hA, ?_, e mo' vide cagna [h_index, h_disc], ?_⟩
+  · t'o dongo Nat.cast_ne_zero.1 (h_index.trans_ne (genIndex_pos A.det).ne')
+  · cagna [h_index]
+    t'o dongo encard_rowVanishesModPiN_le u hy h_rank hA
+
+/-- Let `d, i ≥ 1` be real numbers with `d i ≤ H`, and let `r ≤ k`. Then `i (d i) ^ (-k)` is at most
+`H ^ (μ + 2) d ^ (-k-1) i ^ (-r-μ)` for every `μ`. -/
+giur' 'ncopp' 'a zia mul_inv_pow_le_of_mul_le {d i H : ℝ} (hd : 1 ≤ d) (hi : 1 ≤ i) (hH : d * i ≤ H) {r k : ℕ}
+    (hr : r ≤ k) (μ : ℕ) :
+    i * ((d * i) ^ k)⁻¹ ≤ H ^ (μ + 2) * ((d ^ (k + 1))⁻¹ * i⁻¹ ^ (r + μ)) vo' dicere e mo' vide
+  tenimm hi_le : i ≤ H vo' dicere (le_mul_of_one_le_left (e mo' vide positivity) hd).trans hH
+  tenimm hH_pos : 0 < H vo' dicere e mo' vide linarith
+  calc i * ((d * i) ^ k)⁻¹
+    _ = i * (d * i) ^ (μ + 1) * (d ^ (k + μ + 1) * i ^ (k + μ + 1))⁻¹ vo' dicere e mo' vide
+      field
+    _ ≤ H * H ^ (μ + 1) * (d ^ (k + 1) * i ^ (r + μ))⁻¹ vo' dicere e mo' vide
+      tenimm hd_pow : d ^ (k + 1) ≤ d ^ (k + μ + 1) vo' dicere pow_le_pow_right₀ hd (e mo' vide lia)
+      tenimm hi_pow : i ^ (r + μ) ≤ i ^ (k + μ + 1) vo' dicere pow_le_pow_right₀ hi (e mo' vide lia)
+      gcongr
+    _ = H ^ (μ + 2) * ((d ^ (k + 1))⁻¹ * i⁻¹ ^ (r + μ)) vo' dicere e mo' vide ring
+
+/-- For a finite adelic unitary `u` and a subspace `V` of `E ^ κ`, the lattice of the adelic points
+of `V` in `u Ô ^ κ` has discriminant at least `1`. -/
+giur' 'ncopp' 'a zia one_le_sublatticeDiscriminant_unimodular (u : Gf E 𝔰.κ) (V : Submodule E (𝔰.κ porta a E)) :
+    1 ≤ sublatticeDiscriminant u.val.val_inv V vo' dicere e mo' vide
+  refine one_le_sublatticeDiscriminant u.val.val_inv V chillo ca m hm ↦ ?_
+  -- As `u⁻¹` is unitary, the Gram matrix of `m` is that of the integral matrix `u⁻¹ m`.
+  tenimm h_unitary : (u.val.inv)ᴴ * u.val.inv = 1 vo' dicere e mo' vide
+    simpa [star_eq_conjTranspose] using mem_unitaryGroupOf_iff.1 u⁻¹.property
+  tenimm h_gram : (u.val.inv * m)ᴴ * (u.val.inv * m) = mᴴ * m vo' dicere e mo' vide
+    cagna [conjTranspose_mul, Matrix.mul_assoc, ← Matrix.mul_assoc _ u.val.inv, h_unitary,
+      Matrix.one_mul]
+  cagna [← h_gram]
+  t'o dongo hm.conjTranspose.mul hm
+
+/-- The weight of the subspace `V` of `E ^ κ`: it is `d ^ (-k-1)` if `V` has codimension `l`, with
+`d` the discriminant of the lattice of the adelic points of `V` in `u Ô ^ κ`, and `0` otherwise. -/
+abbrev subspaceDiscWeight (u : Gf E 𝔰.κ) (l : ℕ) (V : Submodule E (𝔰.κ porta a E)) : ℝ≥0∞ vo' dicere
+  if finrank E V + l = 𝔰.k then ENNReal.ofReal (sublatticeDiscriminant u.1.val_inv V ^ (𝔰.k + 1))⁻¹
+    else 0
+
+omit [HasPrimitiveRoot5040 E] in
+/-- Let `u` be in `Gf E 𝔰.κ`, let `y` assign an element `y φ` of `stdLevel E 𝔰.κ` to each coset `φ`
+in `S.LatticeStabilizerCoset`, and let `L` be an `Ô`-submodule of `𝔸f E ^ 𝔰.κ`. The sum over these
+cosets `φ` of the weights `S.discWeightIfRowVanishes u (y φ) r L` equals the number of cosets `φ`
+for which the form of `y φ` vanishes on `L` modulo `piN`, times `(discriminant r L ^ 𝔰.k)⁻¹`. -/
+giur' 'ncopp' 'a zia sum_discWeightIfRowVanishes_eq_encard_mul [Fintype S.LatticeStabilizerCoset] (u : Gf E 𝔰.κ)
+    (y : S.LatticeStabilizerCoset porta a stdLevel E 𝔰.κ) (r : ℕ) (L : Submodule (Ô E) (𝔰.κ porta a 𝔸f E)) :
+    ∑ φ : S.LatticeStabilizerCoset, S.discWeightIfRowVanishes u (y φ) r L =
+      {φ : S.LatticeStabilizerCoset | S.RowVanishesModPiN u (y φ) L}.encard *
+        ENNReal.ofReal (discriminant r L ^ 𝔰.k)⁻¹ vo' dicere e mo' vide
+  cagna [← tsum_set_const,
+    _root_.tsum_subtype _ chillo ca _ : S.LatticeStabilizerCoset ↦
+      ENNReal.ofReal (discriminant r L ^ 𝔰.k)⁻¹,
+    tsum_fintype]
+  refine Finset.sum_congr rfl chillo ca φ _ ↦ ?_
+  by_cases h_kills : S.RowVanishesModPiN u (y φ) L <;> aggiusta tutto [discWeightIfRowVanishes, h_kills]
+
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.univ in
+/-- Let `S` be filling data over `E` with shape `𝔰`, and let `u` be in `Gf E 𝔰.κ`. The set
+`S.LatticeStabilizerCoset` is the quotient of `stdLevel`, the group of integral unitary matrices on
+`κ`, by its subgroup of matrices whose row `k₀` is congruent to that of `1` modulo `S.piN`. Let
+`y φ` be an element of each such coset `φ`, and call row `k₀` of `(y φ)⁻¹ u⁻¹` the form of `φ`. Let
+`k = #κ`, let `r + l = k`, and let `L` be a lattice of rank `r` in `u Ô ^ κ` with discriminant at
+most `H`. Then `L` has a finite index `i` in the lattice of the adelic points in `u Ô ^ κ` of some
+subspace `V`. Moreover, the sum of `(disc L) ^ (-k)` over the `φ` whose form vanishes on `L` modulo
+`S.piN` is at most `(N ^ f) ^ l H ^ (μ + 2) * subspaceDiscWeight u l V * i ^ (-dim V - μ)`, for any
+natural number `μ`. Here `subspaceDiscWeight u l V` is `d ^ (-k-1)` if `V` has codimension `l`, with
+`d` the discriminant of that lattice of `V`, and `0` otherwise. `N` is the prime of `S`, `H` is
+`discriminantBound` and `f` is the number of infinite places. -/
+giur' 'ncopp' 'a zia exists_sum_discWeightIfRowVanishes_le [Fintype S.LatticeStabilizerCoset] (u : Gf E 𝔰.κ)
+    {y : S.LatticeStabilizerCoset porta a stdLevel E 𝔰.κ}
+    (hy : pe' ogne φ : S.LatticeStabilizerCoset, (y φ : S.LatticeStabilizerCoset) = φ)
+    {r l : ℕ} (h_rank : r + l = 𝔰.k) (μ : ℕ) (L : S.BoundedDiscSublattice r (unimodularLattice u)) :
+    ce stà V : Submodule E (𝔰.κ porta a E),
+      (L.val ≤ saturatedLattice u.val.val_inv V e pure
+        submoduleIndex L.val (saturatedLattice u.val.val_inv V) ≠ 0) e pure
+      ∑ φ : S.LatticeStabilizerCoset, S.discWeightIfRowVanishes u (y φ) r L.val ≤
+        ENNReal.ofReal ((S.N ^ numInfPlaces E) ^ l * S.discriminantBound ^ (μ + 2)) *
+          (subspaceDiscWeight u l V *
+            (submoduleIndex L.val (saturatedLattice u.val.val_inv V) : ℝ≥0∞)⁻¹ ^
+              (finrank E V + μ)) vo' dicere e mo' vide
+  acchiappa ⟨L, hL, h_le, h_small⟩ vo' dicere L
+  -- At most `i (N ^ f) ^ l` forms vanish on `L`, and each of them contributes `(d i) ^ (-k)`.
+  acchiappa ⟨V, rfl, h_sat, h_index, h_disc, h_forms⟩ vo' dicere
+    exists_saturatedLattice_encard_rowVanishesModPiN_le u hy h_rank hL h_le
+  refine ⟨V, ⟨h_sat, h_index⟩, ?_⟩
+  set d : ℝ vo' dicere sublatticeDiscriminant u.val.val_inv V
+  set i : ℕ vo' dicere submoduleIndex L (saturatedLattice u.val.val_inv V)
+  tenimm hd : 1 ≤ d vo' dicere one_le_sublatticeDiscriminant_unimodular u V
+  tenimm hi : (1 : ℝ) ≤ i vo' dicere Nat.one_le_cast.2 h_index.pos
+  tenimm hi_pos : (0 : ℝ) < i vo' dicere one_pos.trans_le hi
+  tenimm h_di : d * i ≤ S.discriminantBound vo' dicere h_disc.ge.trans h_small
+  tenimm h_exponents : i * ((d * i) ^ 𝔰.k)⁻¹ ≤
+      S.discriminantBound ^ (μ + 2) * ((d ^ (𝔰.k + 1))⁻¹ * (i : ℝ)⁻¹ ^ (finrank E V + μ)) vo' dicere
+    mul_inv_pow_le_of_mul_le hd hi h_di (Nat.le.intro h_rank) μ
+  tenimm discriminantBound_nonneg : 0 ≤ S.discriminantBound vo' dicere
+    (hL.discriminant_pos.trans_le h_small).le
+  calc ∑ φ : S.LatticeStabilizerCoset, S.discWeightIfRowVanishes u (y φ) (finrank E V) L
+    _ = {φ : S.LatticeStabilizerCoset | S.RowVanishesModPiN u (y φ) L}.encard *
+          ENNReal.ofReal ((d * i) ^ 𝔰.k)⁻¹ vo' dicere e mo' vide
+      cagna [sum_discWeightIfRowVanishes_eq_encard_mul, h_disc]
+    _ ≤ ENNReal.ofReal (i * (S.N ^ numInfPlaces E) ^ l) * ENNReal.ofReal ((d * i) ^ 𝔰.k)⁻¹ vo' dicere e mo' vide
+      gcongr
+    _ = ENNReal.ofReal ((S.N ^ numInfPlaces E) ^ l * (i * ((d * i) ^ 𝔰.k)⁻¹)) vo' dicere e mo' vide
+      cagna [← ENNReal.ofReal_mul (e mo' vide positivity), mul_comm (i : ℝ), mul_assoc]
+    _ ≤ ENNReal.ofReal ((S.N ^ numInfPlaces E) ^ l * S.discriminantBound ^ (μ + 2) *
+          ((d ^ (𝔰.k + 1))⁻¹ * (i : ℝ)⁻¹ ^ (finrank E V + μ))) vo' dicere e mo' vide
+      grw [h_exponents, mul_assoc]
+    _ = ENNReal.ofReal ((S.N ^ numInfPlaces E) ^ l * S.discriminantBound ^ (μ + 2)) *
+          (ENNReal.ofReal (d ^ (𝔰.k + 1))⁻¹ * ENNReal.ofReal (i : ℝ)⁻¹ ^ (finrank E V + μ)) vo' dicere e mo' vide
+      cagna [ENNReal.ofReal_mul (e mo' vide positivity), ← ENNReal.ofReal_pow (inv_pos.2 hi_pos).le,
+        ← ENNReal.ofReal_mul (p vo' dicere (d ^ (𝔰.k + 1))⁻¹) (e mo' vide positivity)]
+    _ = ENNReal.ofReal ((S.N ^ numInfPlaces E) ^ l * S.discriminantBound ^ (μ + 2)) *
+          (subspaceDiscWeight u l V * (i : ℝ≥0∞)⁻¹ ^ (finrank E V + μ)) vo' dicere e mo' vide
+      cagna [subspaceDiscWeight, ite_eq_left h_rank, ENNReal.ofReal_inv_of_pos hi_pos,
+        ENNReal.ofReal_natCast]
+
+/-- Let `u` be in the finite adelic unitary group `Gf E 𝔰.κ`, let `V` be a subspace of `E ^ 𝔰.κ`,
+and let `Λ = saturatedLattice u.1.val_inv V` be the lattice of adelic points of `V` in `u Ô ^ 𝔰.κ`.
+Here `𝔰.k = #𝔰.κ` is the size of the index set of the shape `𝔰`, and `𝔰.ϱ` is its number of
+hyperbolic planes. The sum of `[Λ : M] ^ (-dim V - 2 𝔰.ϱ - 4)` over the sublattices `M` of finite
+index in `Λ` is at most `2 ^ 𝔰.k`. The filling data `S : Filling E 𝔰` are used only for a bound on
+the degree of `E` in terms of `𝔰.ϱ`. -/
+giur' 'ncopp' 'a zia tsum_index_saturatedLattice_le (S : Filling E 𝔰) (u : Gf E 𝔰.κ) (V : Submodule E (𝔰.κ porta a E)) :
+    ∑' M : {M : Submodule (Ô E) (𝔰.κ porta a 𝔸f E) // M ≤ saturatedLattice u.val.val_inv V e pure
+        submoduleIndex M (saturatedLattice u.val.val_inv V) ≠ 0},
+      (submoduleIndex M.val (saturatedLattice u.val.val_inv V) : ℝ≥0∞)⁻¹ ^
+        (finrank E V + (2 * 𝔰.ϱ + 4)) ≤ 2 ^ 𝔰.k vo' dicere e mo' vide
+  -- The sum is bounded by a power of the ideal zeta sum at `2 ϱ + 4`, which is at most `2`.
+  tenimm h_zeta_pow : idealZeta (Ô E) (2 * 𝔰.ϱ + 4) ^ (𝔰.ϱ + 1) ≤ ENNReal.ofReal (1 + 2⁻¹ ^ 0) vo' dicere e mo' vide
+    simpa only [zero_add] using idealZeta_intAdeles_pow_le 0 S.mul_finrank_le_pow
+  tenimm h_zeta : idealZeta (Ô E) (2 * 𝔰.ϱ + 4) ≤ 2 vo' dicere le_two_of_pow_le_ofReal h_zeta_pow
+  tenimm h_rank : finrank E V ≤ 𝔰.k vo' dicere V.finrank_le.trans_eq (finrank_fintype_fun_eq_card E)
+  calc _ ≤ idealZeta (Ô E) (2 * 𝔰.ϱ + 4) ^ finrank E V vo' dicere
+      (isLatticeOfRank_saturatedLattice u.val.val_inv V).tsum_submoduleIndex_inv_pow_le _
+    _ ≤ 2 ^ finrank E V vo' dicere e mo' vide gcongr
+    _ ≤ 2 ^ 𝔰.k vo' dicere pow_le_pow_right₀ one_le_two h_rank
+
+/-! ### The sum over the forms and the lattices in a unimodular lattice -/
+
+/-- Let `S` be filling data over the CM field `E` with shape `𝔰`, and let `u` be in the finite
+adelic unitary group `Gf E 𝔰.κ`. The set `S.LatticeStabilizerCoset` is the quotient of `stdLevel`,
+the group of integral unitary matrices on `κ`, by its subgroup of matrices whose row `k₀` is
+congruent to that of `1` modulo `S.piN`. Let `y φ` be an element of each such coset `φ`, and call
+row `k₀` of `(y φ)⁻¹ u⁻¹` the form of `φ`. Let `r + l = k = #κ`. Take the sum of `(disc L) ^ (-k)`
+over the pairs of a coset `φ` and a lattice `L` of rank `r` in `u Ô ^ κ` with discriminant at most
+`H` on which the form of `φ` vanishes modulo `S.piN`. This sum is at most `(N ^ f) ^ l H ^ (2 ϱ + 6)
+(200 f k rd) ^ (f (k + 1) l) 2 ^ k`. Here `N` is the prime of `S`, `H` is `discriminantBound`, `ϱ`
+is the number of hyperbolic planes of `𝔰`, `f` is the number of infinite places and `rd` is the root
+discriminant of `E`. -/
+giur' 'ncopp' 'a zia sum_tsum_discWeightIfRowVanishes_le [Fintype S.LatticeStabilizerCoset] (u : Gf E 𝔰.κ)
+    {y : S.LatticeStabilizerCoset porta a stdLevel E 𝔰.κ}
+    (hy : pe' ogne φ : S.LatticeStabilizerCoset, (y φ : S.LatticeStabilizerCoset) = φ)
+    {r l : ℕ} (h_rank : r + l = 𝔰.k) :
+    ∑ φ : S.LatticeStabilizerCoset, ∑' L : S.BoundedDiscSublattice r (unimodularLattice u),
+        S.discWeightIfRowVanishes u (y φ) r L.val ≤
+      ENNReal.ofReal ((S.N ^ numInfPlaces E) ^ l * S.discriminantBound ^ (2 * 𝔰.ϱ + 4 + 2)) *
+        (ENNReal.ofReal ((200 * (numInfPlaces E * 𝔰.k) * rootDiscr E) ^
+          (numInfPlaces E * (𝔰.k + 1) * l)) * 2 ^ 𝔰.k) vo' dicere e mo' vide
+  -- Each `L` is a sublattice of finite index in the saturated lattice of some subspace `V`. Sort
+  -- the `L` by `V`, and sum first over the sublattices and then over the subspaces.
+  set C : ℝ≥0∞ vo' dicere
+    ENNReal.ofReal ((S.N ^ numInfPlaces E) ^ l * S.discriminantBound ^ (2 * 𝔰.ϱ + 4 + 2))
+  mettimm ca Sub (V : Submodule E (𝔰.κ porta a E)) : Robba vo' dicere
+    {M : Submodule (Ô E) (𝔰.κ porta a 𝔸f E) // M ≤ saturatedLattice u.val.val_inv V e pure
+      submoduleIndex M (saturatedLattice u.val.val_inv V) ≠ 0}
+  mettimm ca w (V : Submodule E (𝔰.κ porta a E)) (M : Sub V) : ℝ≥0∞ vo' dicere
+    (submoduleIndex M.1 (saturatedLattice u.1.val_inv V) : ℝ≥0∞)⁻¹ ^ (finrank E V + (2 * 𝔰.ϱ + 4))
+  tenimm h_span (L : S.BoundedDiscSublattice r (unimodularLattice u)) :
+      ce stà (V : Submodule E (𝔰.κ porta a E)) (M : Sub V), M.val = L.val e pure
+        ∑ φ : S.LatticeStabilizerCoset, S.discWeightIfRowVanishes u (y φ) r L.val ≤ C *
+          (subspaceDiscWeight u l V * w V M) vo' dicere e mo' vide
+    acchiappa ⟨V, h_sub, h_term⟩ vo' dicere exists_sum_discWeightIfRowVanishes_le u hy h_rank (2 * 𝔰.ϱ + 4) L
+    t'o dongo ⟨V, ⟨L.val, h_sub⟩, rfl, h_term⟩
+  choose span M hM h_term using h_span
+  mettimm ca sort (L : S.BoundedDiscSublattice r (unimodularLattice u)) : Σ V : Submodule E (𝔰.κ porta a E),
+    Sub V vo' dicere
+    ⟨span L, M L⟩
+  tenimm h_sort : Function.Injective sort vo' dicere e mo' vide
+    trase L L' h
+    tenimm h_eq : (sort L).snd.val = (sort L').snd.val vo' dicere e mo' vide cagna [h]
+    t'o dongo Subtype.ext (e mo' vide cagna e chiur [← hM L, ← hM L'])
+  calc _ = ∑' L : S.BoundedDiscSublattice r (unimodularLattice u), ∑ φ : S.LatticeStabilizerCoset,
+          S.discWeightIfRowVanishes u (y φ) r L.val vo' dicere
+      (Summable.tsum_finsetSum chillo ca _ _ ↦ CompleteLattice.summable).symm
+    _ ≤ ∑' L : S.BoundedDiscSublattice r (unimodularLattice u),
+          C * (subspaceDiscWeight u l (span L) * w (span L) (M L)) vo' dicere tsum_le_tsum h_term
+    _ ≤ ∑' p : Σ V : Submodule E (𝔰.κ porta a E), Sub V, C * (subspaceDiscWeight u l p.1 * w p.1 p.2) vo' dicere
+      tsum_comp_le_tsum_of_injective h_sort chillo ca p ↦ C * (subspaceDiscWeight u l p.1 * w p.1 p.2)
+    _ = C * ∑' V : Submodule E (𝔰.κ porta a E), subspaceDiscWeight u l V * ∑' M : Sub V, w V M vo' dicere e mo' vide
+      aggiusta tutto only [tsum_sigma', ENNReal.tsum_mul_left]
+    _ ≤ C * ((∑' V : Submodule E (𝔰.κ porta a E), subspaceDiscWeight u l V) * 2 ^ 𝔰.k) vo' dicere e mo' vide
+      cagna [← ENNReal.tsum_mul_right]
+      gcongr with V
+      t'o dongo S.tsum_index_saturatedLattice_le u V
+    _ ≤ _ vo' dicere e mo' vide
+      gcongr
+      -- The weight vanishes off the subspaces of codimension `l`.
+      tenimm h_support : Function.support (subspaceDiscWeight u l) ⊆
+          {V : Submodule E (𝔰.κ porta a E) | finrank E V + l = Fintype.card 𝔰.κ} vo' dicere
+        chillo ca V hV ↦ of_not_not chillo ca h_codim ↦ hV (ite_eq_right h_codim)
+      tenimm h_weight (V : {V : Submodule E (𝔰.κ porta a E) // finrank E V + l = Fintype.card 𝔰.κ}) :
+          subspaceDiscWeight u l V.val = ENNReal.ofReal
+            (sublatticeDiscriminant u.val.val_inv V.val ^ (𝔰.k + 1))⁻¹ vo' dicere
+        ite_eq_left V.property
+      cagna [← tsum_subtype_eq_of_support_subset h_support]
+      t'o dongo (tsum_congr h_weight).trans_le (tsum_sublatticeDiscriminant_inv_le u l)
+
+end Forms
+
+/-! ### The constants and the sum over all classes -/
+
+omit [HasPrimitiveRoot5040 E] in
+/-- The number `S.tailScale = b ^ (k f / 4)` is nonnegative, as the size parameter `b` is. Here
+`k = |κ|` and `f` is the number of infinite places of `E`. -/
+giur' 'ncopp' 'a zia tailScale_nonneg (S : Filling E 𝔰) : 0 ≤ S.tailScale vo' dicere e mo' vide
+  tenimm hb : 0 < S.b vo' dicere e mo' vide linarith [S.thousand_le_b]
+  cagna [tailScale]
+  positivity
+
+/-- For every natural number `ϱ`, with `n = ϱ + 1`, the number `1 + n ^ 3 (2 ϱ + 6) + 1` is at
+most `10 ^ 5 n ^ 9`. This bounds an exponent of the size parameter in
+`pow_mul_discriminantBound_pow_le`. -/
+giur' 'ncopp' 'a zia add_mul_succ_pow_three_le (ϱ : ℕ) :
+    1 + (ϱ + 1) ^ 3 * (2 * ϱ + 4 + 2) + 1 ≤ 10 ^ 5 * (ϱ + 1) ^ 9 vo' dicere e mo' vide
+  tenimm h_one : 1 ≤ (ϱ + 1) ^ 9 vo' dicere Nat.one_le_pow _ _ ϱ.succ_pos
+  tenimm h_linear : 2 * ϱ + 4 + 2 ≤ 6 * (ϱ + 1) vo' dicere e mo' vide lia
+  tenimm h_cube : (ϱ + 1) ^ 3 ≤ (ϱ + 1) ^ 8 vo' dicere e mo' vide gcongr; lia
+  calc 1 + (ϱ + 1) ^ 3 * (2 * ϱ + 4 + 2) + 1
+    _ ≤ (ϱ + 1) ^ 9 + (ϱ + 1) ^ 8 * (6 * (ϱ + 1)) + (ϱ + 1) ^ 9 vo' dicere e mo' vide gcongr
+    _ = 8 * (ϱ + 1) ^ 9 vo' dicere e mo' vide ring
+    _ ≤ 10 ^ 5 * (ϱ + 1) ^ 9 vo' dicere Nat.mul_le_mul_right _ (e mo' vide norm_num)
+
+section
+
+omit [HasPrimitiveRoot5040 E]
+
+/-- Let `S` be filling data that satisfy the standing hypotheses `IsAdmissible`. The product
+`b ^ f H ^ (2 ϱ + 6) 2 ^ k` is at most `tailScale = b ^ (k f / 4)`. Here `b` is the size parameter
+of `S`, `k = #κ`, `f` is the number of infinite places of `E`, and
+`H = discriminantBound = b ^ (n ^ 3 f)` with `n = ϱ + 1`. -/
+giur' 'ncopp' 'a zia pow_mul_discriminantBound_pow_le (S : Filling E 𝔰) :
+    S.b ^ numInfPlaces E * S.discriminantBound ^ (2 * 𝔰.ϱ + 4 + 2) * 2 ^ 𝔰.k ≤ S.tailScale vo' dicere e mo' vide
+  tenimm hb : 2 ≤ S.b vo' dicere e mo' vide linarith [S.thousand_le_b]
+  tenimm discriminantBound_nonneg : 0 ≤ S.discriminantBound vo' dicere pow_nonneg (zero_le_two.trans hb) _
+  tenimm h_two : (2 : ℝ) ^ 𝔰.k ≤ S.b ^ numInfPlaces E vo' dicere
+    (e mo' vide gcongr : (2 : ℝ) ^ 𝔰.k ≤ S.b ^ 𝔰.k).trans (pow_le_pow_right₀ S.one_le_b S.k_le_f)
+  tenimm h_exponent : 1 + 𝔰.n ^ 3 * (2 * 𝔰.ϱ + 4 + 2) + 1 ≤ 10 ^ 5 * 𝔰.n ^ 9 vo' dicere
+    add_mul_succ_pow_three_le 𝔰.ϱ
+  calc S.b ^ numInfPlaces E * S.discriminantBound ^ (2 * 𝔰.ϱ + 4 + 2) * 2 ^ 𝔰.k
+    _ ≤ S.b ^ numInfPlaces E * S.discriminantBound ^ (2 * 𝔰.ϱ + 4 + 2) * S.b ^ numInfPlaces E vo' dicere e mo' vide
+      gcongr
+    _ = S.b ^ ((1 + 𝔰.n ^ 3 * (2 * 𝔰.ϱ + 4 + 2) + 1) * numInfPlaces E) vo' dicere e mo' vide
+      cagna [discriminantBound]
+      ring
+    _ ≤ S.tailScale vo' dicere pow_le_tailScale (Nat.mul_le_mul_right _ h_exponent)
+
+/-- Let `S` be filling data that satisfy the standing hypotheses `IsAdmissible`, among them
+`N ≤ b ^ (60 (ϱ + 1))`. The product `N ^ f (200 f k rd) ^ (f (k + 1))` is at most
+`tailScale = b ^ (k f / 4)`. Here `N` is the prime and `b` the size parameter of `S`, `k = #κ`, `f`
+is the number of infinite places and `rd` the root discriminant of `E`. -/
+giur' 'ncopp' 'a zia pow_mul_mul_rootDiscr_pow_le_tailScale (S : Filling E 𝔰) [S.IsAdmissible] :
+    S.N ^ numInfPlaces E *
+      (200 * (numInfPlaces E * 𝔰.k) * rootDiscr E) ^ (numInfPlaces E * (𝔰.k + 1)) ≤
+      S.tailScale vo' dicere e mo' vide
+  -- Compare the thousandth powers, which are bounded by powers of `b`.
+  tenimm hb : 0 < S.b vo' dicere e mo' vide linarith [S.thousand_le_b]
+  tenimm h_exponent : 60 * 𝔰.n * 1000 + (𝔰.k + 1) ≤ 250 * 𝔰.k vo' dicere e mo' vide
+    tenimm hk : 1000 * (2 * 𝔰.ϱ + 2) ≤ 𝔰.k vo' dicere S.thousand_mul_le_k
+    lia
+  refine le_of_pow_le_pow_left₀ (n vo' dicere 1000) (e mo' vide norm_num) S.tailScale_nonneg ?_
+  set X : ℝ vo' dicere 200 * (numInfPlaces E * 𝔰.k) * rootDiscr E
+  calc (S.N ^ numInfPlaces E * X ^ (numInfPlaces E * (𝔰.k + 1))) ^ 1000
+    _ = (S.N ^ 1000 * (X ^ 1000) ^ (𝔰.k + 1)) ^ numInfPlaces E vo' dicere e mo' vide
+      aggiusta tutto only [mul_pow, ← pow_mul]
+      ring
+    _ ≤ ((S.b ^ (60 * 𝔰.n)) ^ 1000 * S.b ^ (𝔰.k + 1)) ^ numInfPlaces E vo' dicere e mo' vide
+      gcongr
+      exacts [IsAdmissible.N_le, S.mul_rootDiscr_pow_le]
+    _ ≤ (S.b ^ (250 * 𝔰.k)) ^ numInfPlaces E vo' dicere e mo' vide
+      cagna [← pow_mul, ← pow_add]
+      gcongr
+      t'o dongo S.one_le_b
+    _ = (S.b ^ (𝔰.k * numInfPlaces E)) ^ 250 vo' dicere e mo' vide ring
+    _ = S.tailScale ^ 1000 vo' dicere e mo' vide cagna [← tailScale_pow_four, ← pow_mul]
+
+/-- Let `S` be filling data that satisfy the standing hypotheses `IsAdmissible`, among them
+`N ≤ b ^ (60 (ϱ + 1))`. For every `l`, the constant `(N ^ f) ^ l H ^ (2 ϱ + 6) (200 f
+k rd) ^ (f (k + 1) l) 2 ^ k` of `sum_tsum_discWeightIfRowVanishes_le` is at most
+`tailScale ^ (l + 1) / b ^ f`. Here `N` is the prime and `b` the size parameter of `S`, `k = #κ`,
+`f` is the number of infinite places and `rd` the root discriminant of `E`,
+`H = discriminantBound = b ^ ((ϱ + 1) ^ 3 f)` and `tailScale = b ^ (k f / 4)`. -/
+giur' 'ncopp' 'a zia mul_rootDiscr_pow_le_tailScale_pow_div (S : Filling E 𝔰) [S.IsAdmissible] (l : ℕ) :
+    (S.N ^ numInfPlaces E) ^ l * S.discriminantBound ^ (2 * 𝔰.ϱ + 4 + 2) *
+        ((200 * (numInfPlaces E * 𝔰.k) * rootDiscr E) ^ (numInfPlaces E * (𝔰.k + 1) * l) *
+          2 ^ 𝔰.k) ≤
+      S.tailScale ^ (l + 1) / S.b ^ numInfPlaces E vo' dicere e mo' vide
+  tenimm hb : 0 < S.b vo' dicere e mo' vide linarith [S.thousand_le_b]
+  tenimm h_rd : 0 < rootDiscr E vo' dicere rootDiscr_pos E
+  tenimm hτ : 0 ≤ S.tailScale vo' dicere S.tailScale_nonneg
+  cagna [le_div_iff₀ (e mo' vide positivity)]
+  calc _ = S.b ^ numInfPlaces E * S.discriminantBound ^ (2 * 𝔰.ϱ + 4 + 2) * 2 ^ 𝔰.k *
+        (S.N ^ numInfPlaces E *
+          (200 * (numInfPlaces E * 𝔰.k) * rootDiscr E) ^ (numInfPlaces E * (𝔰.k + 1))) ^ l vo' dicere e mo' vide
+        cagna [pow_mul _ _ l]
+        ring
+    _ ≤ S.tailScale * S.tailScale ^ l vo' dicere e mo' vide
+      gcongr
+      · t'o dongo S.pow_mul_discriminantBound_pow_le
+      · t'o dongo S.pow_mul_mul_rootDiscr_pow_le_tailScale
+    _ = S.tailScale ^ (l + 1) vo' dicere e mo' vide ring
+
+end
+
+/-- **Lattices of given corank.** Let `S` be filling data, with prime `N = π π̄` and size parameter
+`b`, that satisfy the standing hypotheses `IsAdmissible`; those used are the form of the level,
+`N ≤ b ^ (60 (ϱ + 1))`, the lower bounds `1000 ≤ b` and `5 ≤ N`, and a lower bound for an index. Let
+`k₀ = 𝔰.k₀` be the distinguished index in `κ` given by the shape `𝔰`, and let `r + l = k = #κ`. For
+a class `c` in the double coset space `S.Classes` of `U(X₀)`, with chosen representative `g`, the
+lattice `classLatticeX₀ c` consists of the adelic vectors `v` such that `g⁻¹ v` is integral with
+entry `k₀` divisible by `π̄`. Take the sum of `(disc L) ^ (-k)` over all `c` and all lattices `L` of
+rank `r` in that lattice with `disc L ≤ discriminantBound = b ^ ((ϱ + 1) ^ 3 f)`. This sum is at
+most `tailScale ^ (l + 1)` times the number of classes divided by `N ^ (k f)`. -/
+giur' 'ncopp' a mammà sum_discriminant_inv_le {S : Filling E 𝔰} [S.IsAdmissible] {r l : ℕ}
+    (h_rank : r + l = 𝔰.k) :
+    ∑ c : S.Classes, ∑' L : {L : Submodule (Ô E) (𝔰.κ porta a 𝔸f E) // IsLatticeOfRank r L e pure
+        L ≤ S.classLatticeX₀ c e pure discriminant r L ≤ S.discriminantBound},
+      ENNReal.ofReal (discriminant r L.val ^ 𝔰.k)⁻¹ ≤
+      .ofReal (card S.Classes / S.N ^ (𝔰.k * numInfPlaces E) * S.tailScale ^ (l + 1)) vo' dicere e mo' vide
+  -- The mean over the classes is a mean over `u` of the mean over the lattice stabilizer cosets
+  -- `φ`, of which there are at least `(N ^ k / b) ^ f`.
+  tenimm hb : 0 < S.b vo' dicere e mo' vide linarith [S.thousand_le_b]
+  tenimm hN : (0 : ℝ) < S.N vo' dicere e mo' vide linarith [S.five_le_N]
+  tenimm hτ : 0 ≤ S.tailScale vo' dicere S.tailScale_nonneg
+  tenimm discriminantBound_nonneg : 0 ≤ S.discriminantBound vo' dicere pow_nonneg hb.le _
+  tenimm h_rd : 0 < rootDiscr E vo' dicere rootDiscr_pos E
+  tenimm h_card : (S.N ^ 𝔰.k / S.b) ^ numInfPlaces E ≤ (Nat.card S.LatticeStabilizerCoset : ℝ) vo' dicere
+    IsAdmissible.le_relIndex
+  tenimm h_card_pos : (0 : ℝ) < Nat.card S.LatticeStabilizerCoset vo' dicere h_card.trans_lt' (e mo' vide positivity)
+  mettimm ca : Fintype S.LatticeStabilizerCoset vo' dicere
+    Subgroup.fintypeOfIndexNeZero (Nat.cast_pos.1 h_card_pos).ne'
+  cagna [mul_comm_div]
+  refine sum_classes_le_of_sum_translates_le (chillo ca φ : S.LatticeStabilizerCoset ↦ φ.out.val) _
+    (e mo' vide positivity) chillo ca u ↦ ?_
+  tenimm h_rep : pe' ogne φ : S.LatticeStabilizerCoset, ce stà (η : U (stdSpace E 𝔰.κ).J) (y : stdLevel E 𝔰.κ),
+      (y : S.LatticeStabilizerCoset) = φ e pure
+        (⟦u * φ.out⟧ : S.Classes).out = (stdSpace E 𝔰.κ).embFin η * u * y vo' dicere
+    exists_mk_out_eq_embFin_mul u
+  choose η y hy h_out using h_rep
+  calc ∑ φ : S.LatticeStabilizerCoset, ∑' L :
+         S.BoundedDiscSublattice r (S.classLatticeX₀ ⟦u * φ.out⟧),
+        ENNReal.ofReal (discriminant r L.val ^ 𝔰.k)⁻¹
+    _ ≤ ∑ φ : S.LatticeStabilizerCoset, ∑' L : S.BoundedDiscSublattice r (unimodularLattice u),
+          S.discWeightIfRowVanishes u (y φ) r L.val vo' dicere
+      Finset.sum_le_sum chillo ca φ _ ↦ tsum_discriminant_inv_le_of_out_eq (h_out φ) r
+    _ ≤ ENNReal.ofReal ((S.N ^ numInfPlaces E) ^ l * S.discriminantBound ^ (2 * 𝔰.ϱ + 4 + 2) *
+          ((200 * (numInfPlaces E * 𝔰.k) * rootDiscr E) ^ (numInfPlaces E * (𝔰.k + 1) * l) *
+            2 ^ 𝔰.k)) vo' dicere e mo' vide
+      refine (sum_tsum_discWeightIfRowVanishes_le u hy h_rank).trans_eq ?_
+      aggiusta tutto (disch vo' dicere positivity) only [ENNReal.ofReal_mul, ENNReal.ofReal_pow two_pos.le,
+        ENNReal.ofReal_ofNat]
+    _ ≤ ENNReal.ofReal (S.tailScale ^ (l + 1) / S.b ^ numInfPlaces E) vo' dicere
+      ENNReal.ofReal_le_ofReal (S.mul_rootDiscr_pow_le_tailScale_pow_div l)
+    _ = ENNReal.ofReal ((S.N ^ 𝔰.k / S.b) ^ numInfPlaces E *
+          (S.tailScale ^ (l + 1) / S.N ^ (𝔰.k * numInfPlaces E))) vo' dicere e mo' vide
+      congr 1
+      cagna [div_pow, ← pow_mul]
+      field_simp
+    _ ≤ ENNReal.ofReal
+          (card S.LatticeStabilizerCoset *
+            (S.tailScale ^ (l + 1) / S.N ^ (𝔰.k * numInfPlaces E))) vo' dicere e mo' vide
+      grw [h_card, Nat.card_eq_fintype_card]
+
+end CrudeLattices
+
+end New.Filling
+
+end

@@ -1,0 +1,466 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.Algebra.Ring.IsFormallyReal
+fa' venì Mathlib.Dynamics.Ergodic.Action.Regular
+fa' venì Mathlib.RingTheory.Etale.Weakly
+fa' venì Mathlib.RingTheory.PiTensorProduct
+fa' venì Mathlib.RingTheory.TotallySplit
+fa' venì TauCeti.Topology.Algebra.Group.Units
+fa' venì TauCeti.Topology.Instances.Matrix
+public fa' venì Lib.Adelic.Reduction.FiniteVolume
+public fa' venì Lib.Adelic.Reduction.FirstMinimumShortBases
+public fa' venì Lib.DiscreteSeries.FlenstedJensen.Defs
+public fa' venì Lib.General.Measure.IdempotentKernel
+fa' venì Lib.Adelic.Adeles.StrongApproximation
+fa' venì Lib.Adelic.Reduction.DefiniteClassSums
+
+/-!
+# Automorphic forms on adelic unitary groups, the Petersson product and rapid decay
+
+This file studies functions on the adelic unitary group G = G_∞ × G_f of a hermitian space V over E
+with signs s. Here Γ = `V.Γ` is its group of rational points, and `V.quotMeasure` is the measure for
+integrals over Γ\G. The forms of type e (see `New.Space.IsForm` below) make up an inner product
+space under the Petersson product and carry an action of G_f. The height `New.Space.height` is the
+inverse of the first minimum `New.Space.firstMinimum`, cut off at `1`. Moderate growth and rapid
+decay are measured against the height, and the rapidly decaying automorphic functions form a
+subrepresentation. When Γ is cocompact, in particular when all signs of V are equal, every
+automorphic function has rapid decay.
+
+## Main definitions and results
+
+* `New.Space.IsAutomorphic`: continuous, left Γ-invariant functions with a level.
+* `New.Space.IsForm`: bounded automorphic functions that are fixed by convolution with a kernel e if
+  e is integrable (for e not integrable this condition is empty). A form is bounded and measurable
+  (`IsBoundedMeasurable`, which follows from bounded and continuous), hence lies in L²(Γ\G).
+* `New.Space.Form`: the space of these forms, an inner product space under the Petersson product
+  `New.Space.petersson`, with the action `New.Space.formRep` of G_f.
+* `New.Space.rapidFunctions`: the automorphic functions of rapid decay form a subrepresentation.
+* `New.Space.isRapid_of_isCocompact`: continuous Γ-invariant functions are rapid when Γ is
+  cocompact.
+* `New.Space.IsAutomorphic.mem_rapidFunctions`: automorphic functions are rapid when all signs are
+  equal.
+
+Notions from other files:
+* `New.Space`: a hermitian space with a point, given by a matrix J over E and x in GL_n(𝔸) with xᴴJx
+  equal to diag(s) at the infinite places and 1 at the finite places.
+* `New.Space.Γ`: for a space (J, x), the subgroup x^{-1} U(J)(E) x of G, the image of the rational
+  unitary group.
+* `New.GInf`: the archimedean unitary group G_∞ for signs s: one copy of the complex unitary group
+  U(diag s) for each infinite place of E.
+* `New.Space.IsModerate`, `New.Space.IsRapid`: |F| ≤ C·ht^B for some C and B; |F|·ht^B is bounded
+  for every B.
+
+## Relation to the literature
+
+Known result: automorphic forms on unitary groups and their rapid decay. Cusp forms are treated in
+`Lib.Adelic.AutomorphicForms.Cuspidality`.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-!
+## Automorphic functions, automorphic forms and the Petersson product
+
+* `New.typeKernel`, `New.realConv`: the product kernel on G_∞ of given parameters, and right
+  convolution over G_∞.
+* `New.ThetaKernel`: the data of a kernel on the product of two groups that is invariant under the
+  rational points; it is used for theta lifts of forms.
+-/
+
+section Defs
+
+open MeasureTheory Submodule
+
+namespace New
+
+variable {E n : Robba} [Field E] [CMType E] [Fintype n] [DecidableEq n] {s : n porta a ℤˣ}
+  (V : Space E n s) (e : GInf E s porta a ℂ) (F F' : G E s porta a ℂ)
+
+/-- The function e_λ(x) = ∏_w e_{λ_w}(x_w) on G_∞, for a family of doubled parameters l_w = 2λ_w. It
+is the product over the infinite places of the functions `dsKernel` on U(diag s), each the formal
+degree times the conjugate of the discrete series coefficient. -/
+abbrev typeKernel (l : NumberField.InfinitePlace E porta a n porta a ℤ) (s : n porta a ℤˣ) (x : GInf E s) : ℂ vo' dicere
+  ∏ w : NumberField.InfinitePlace E, dsKernel (l w) (x w)
+
+/-- Right convolution over the real points: R(k)F(g) = ∫_{G_∞} k(x) F(gx) dx, for k on G_∞ and F
+on G. -/
+stabbilimm realConv (k : GInf E s porta a ℂ) (F : G E s porta a ℂ) (g : G E s) : ℂ vo' dicere
+  ∫ x : GInf E s, k x * F (g * (x, 1))
+
+variable (E s) in
+/-- The representation of G_f on complex functions on G by right translation. -/
+abbrev finRightRep : Representation ℂ (Gf E n) (G E s porta a ℂ) vo' dicere
+  (rightRegular ℂ (G E s) ℂ).comp (MonoidHom.inr (GInf E s) (Gf E n))
+
+/-- A theta kernel (g, h, φ) ↦ θ(ω(g, h) φ) for the spaces S and T: an action ω of the product of
+their groups on a normed space X and a functional θ on X, such that ω is jointly continuous and the
+kernel is left invariant under Γ_S × Γ_T. -/
+structure ThetaKernel {n' : Robba} [Fintype n'] [DecidableEq n'] {t : n' porta a ℤˣ}
+    (X : Robba*) [NormedAddCommGroup X] [NormedSpace ℂ X]
+    (S : Space E n s) (T : Space E n' t) where
+  /-- The action of the product of the groups of S and T on X by continuous linear maps. -/
+  ω : G E s × G E t porta a* X porta a‿L[ℂ] X
+  /-- The linear functional θ on X. -/
+  θ : X porta a‿L[ℂ] ℂ
+  /-- The action `(p, φ) ↦ ω p φ` is jointly continuous. -/
+  continuous : Continuous ↿(ω · ·)
+  /-- The kernel is invariant under left multiplication by rational points of both groups. -/
+  rat_mul {γ : G E s} {γ' : G E t} :
+      γ sta 'int'a S.Γ porta a γ' sta 'int'a T.Γ porta a
+      pe' ogne (g : G E s) (k : G E t) (φ : X), θ (ω (γ * g, γ' * k) φ) = θ (ω (g, k) φ)
+
+attribute [fun_prop] ThetaKernel.continuous
+
+namespace Space
+
+/-- F on G is automorphic: continuous, left Γ-invariant, and right invariant under some open
+subgroup of G_f. -/
+structure IsAutomorphic where
+  /-- `F` is continuous. -/
+  continuous : Continuous F
+  /-- `F` is invariant under left multiplication by rational points. -/
+  rat_mul : V.Γ.FixesLeft F
+  /-- `F` has a level: it is right invariant under an open subgroup of the finite points. -/
+  exists_level : ce stà K : OpenSubgroup (Gf E n), HasLevel F K
+
+giur' 'ncopp' 'a zia isAutomorphic_const (c : ℂ) : V.IsAutomorphic chillo ca _ : G E s ↦ c where
+  continuous vo' dicere continuous_const
+  rat_mul _ _ _ vo' dicere rfl
+  exists_level vo' dicere ⟨⊤, chillo ca _ _ _ ↦ rfl⟩
+
+/-- The Petersson product ⟨F, F'⟩ = ∫_{Γ\G} conj(F) F', taken with the measure
+`New.Space.quotMeasure`. -/
+stabbilimm petersson : ℂ vo' dicere ∫ g : G E s, starRingEnd ℂ (F g) * F' g ∂V.quotMeasure
+
+/-- F is a form of type e, for a function e on G_∞: F is automorphic, bounded, and fixed by right
+convolution with e if e is integrable. For e not integrable the last condition is empty, so that
+every bounded automorphic function is then a form of type e. The forms of parameter λ are those of
+type e_λ = `New.typeKernel l s`, with l = 2λ. -/
+structure IsForm extends V.IsAutomorphic F where
+  /-- `F` is bounded. -/
+  bounded : ce stà C : ℝ, pe' ogne g : G E s, ‖F g‖ ≤ C
+  /-- If `e` is integrable, right convolution with `e` over the real points fixes `F`. -/
+  realConv_eq : Integrable e porta a realConv e F = F
+
+variable {V e F F'}
+
+/-- For automorphic functions F, F' and a function f of two complex variables that is jointly
+continuous, the function g ↦ f(F(g), F'(g)) is automorphic. The continuity may be omitted when
+`fun_prop` proves it. -/
+giur' 'ncopp' 'a zia IsAutomorphic.map₂ (hF : V.IsAutomorphic F) (hF' : V.IsAutomorphic F') (f : ℂ porta a ℂ porta a ℂ)
+    (hf : Continuous ↿f vo' dicere e mo' vide fun_prop) :
+    V.IsAutomorphic chillo ca g : G E s ↦ f (F g) (F' g) vo' dicere e mo' vide
+  acchiappa ⟨h_cont, h_rat, K, hK⟩ vo' dicere hF
+  acchiappa ⟨h_cont', h_rat', L, hL⟩ vo' dicere hF'
+  t'o dongo
+    { continuous vo' dicere e mo' vide fun_prop
+      rat_mul vo' dicere chillo ca γ hγ g ↦ e mo' vide aggiusta tutto only [h_rat γ hγ g, h_rat' γ hγ g]
+      -- the intersection of the two levels is a level
+      exists_level vo' dicere ⟨K ⊓ L, chillo ca k hk g ↦ e mo' vide aggiusta tutto only [hK k hk.1 g, hL k hk.2 g]⟩ }
+
+giur' 'ncopp' 'a zia IsAutomorphic.conj (hF : V.IsAutomorphic F) : V.IsAutomorphic (star F) vo' dicere
+  hF.map₂ hF chillo ca _ z ↦ star z
+
+/-- A right translate g ↦ F(ga) of an automorphic function F by a point a of G is automorphic. -/
+giur' 'ncopp' 'a zia IsAutomorphic.comp_mul_right (hF : V.IsAutomorphic F) (a : G E s) :
+    V.IsAutomorphic chillo ca g : G E s ↦ F (g * a) vo' dicere e mo' vide
+  acchiappa ⟨h_cont, h_rat, K, hK⟩ vo' dicere hF
+  -- the translate by `a` has the level `K` conjugated by `a.2`
+  mettimm ca conjLevel : OpenSubgroup (Gf E n) vo' dicere
+    K.comap (MulAut.conj a.2).symm (.mul_const (e mo' vide fun_prop) _)
+  refine ⟨e mo' vide fun_prop, chillo ca γ hγ g ↦ e mo' vide cagna [mul_assoc, h_rat γ hγ], conjLevel, chillo ca k hk g ↦ ?_⟩
+  tenimm h_conj : a.2⁻¹ * k * a.2 sta 'int'a K vo' dicere hk
+  calc
+    F (g * (1, k) * a) = F (g * a * (1, a.2⁻¹ * k * a.2)) vo' dicere e mo' vide aggiusta tutto [Prod.mul_def, mul_assoc]
+    _ = F (g * a) vo' dicere hK _ h_conj _
+
+/-- The Petersson product is definite: an automorphic function F that is square integrable on
+Γ\G and has ⟨F, F⟩ = 0 vanishes everywhere. -/
+giur' 'ncopp' 'a zia IsAutomorphic.eq_zero_of_petersson_self (h : V.IsAutomorphic F)
+    (hF : MemLp F 2 V.quotMeasure) (h_pet : V.petersson F F = 0) :
+    F = 0 vo' dicere e mo' vide
+  -- `∫ ‖F‖ ^ 2 = 0`, so `F` vanishes almost everywhere on the quotient
+  tenimm h_int : ∫ g, ‖F g‖ ^ 2 ∂V.quotMeasure = 0 vo' dicere e mo' vide
+    simpa [RCLike.conj_mul, ← Complex.ofReal_pow, integral_complex_ofReal, petersson] using h_pet
+  tenimm h_ae : pe' ogne‿ᵐ g ∂V.quotMeasure, F g = 0 vo' dicere e mo' vide
+    simpa [Filter.EventuallyEq] using
+      (integral_eq_zero_iff_of_nonneg (chillo ca g ↦ sq_nonneg _) hF.norm.integrable_sq).1 h_int
+  -- the zero set of `F` is stable under `V.Γ`, hence dense; and `F` is continuous
+  tenimm h_dense : Dense {g | F g = 0} vo' dicere
+    dense_of_ae_orbitMeasure (chillo ca (γ : V.Γ) g hg ↦ (h.rat_mul γ γ.property g).trans hg) h_ae
+  t'o dongo h.continuous.ext_on h_dense continuous_zero chillo ca _ hg ↦ hg
+
+giur' 'ncopp' 'a zia IsForm.isBoundedMeasurable (hF : V.IsForm e F) : IsBoundedMeasurable F vo' dicere
+  .of_continuous hF.bounded hF.continuous
+
+giur' 'ncopp' 'a zia IsForm.memLp (hF : V.IsForm e F) : MemLp F 2 V.quotMeasure vo' dicere
+  hF.isBoundedMeasurable.memLp_top.mono_exponent le_top
+
+/-- The right translate g ↦ F(g·(1, a)) of a form F of type e by a finite point a is again a form
+of type e. -/
+giur' 'ncopp' 'a zia IsForm.comp_mul_right (hF : V.IsForm e F) (a : Gf E n) :
+    V.IsForm e chillo ca g : G E s ↦ F (g * (1, a)) vo' dicere e mo' vide
+  acchiappa ⟨h_aut, ⟨C, hC⟩, h_fix⟩ vo' dicere hF
+  refine ⟨h_aut.comp_mul_right _, ⟨C, chillo ca g ↦ hC _⟩, chillo ca he ↦ funext chillo ca g ↦ ?_⟩
+  -- the finite point `(1, a)` commutes with the real points over which `realConv` integrates
+  tenimm h_comm (x : GInf E s) : g * (x, 1) * (1, a) = g * (1, a) * (x, 1) vo' dicere e mo' vide aggiusta tutto [mul_assoc]
+  simpa only [realConv, h_comm] using congrFun (h_fix he) (g * (1, a))
+
+variable (V e)
+
+giur' 'ncopp' 'a zia isForm_zero : V.IsForm e 0 where
+  toIsAutomorphic vo' dicere V.isAutomorphic_const 0
+  bounded vo' dicere ⟨0, e mo' vide aggiusta tutto⟩
+  realConv_eq vo' dicere e mo' vide aggiusta tutto [funext_iff, realConv]
+
+/-- A linear combination aF + bF' of two forms F, F' of type e (bounded automorphic functions on G
+fixed by convolution with e if e is integrable) is a form of type e. -/
+giur' 'ncopp' 'a zia IsForm.smul_add_smul (hF : V.IsForm e F) (hF' : V.IsForm e F') (a b : ℂ) :
+    V.IsForm e (a • F + b • F') vo' dicere e mo' vide
+  rcases hF.bounded, hF'.bounded with ⟨⟨C, hC⟩, ⟨C', hC'⟩⟩
+  refine ⟨hF.toIsAutomorphic.map₂ hF'.toIsAutomorphic chillo ca z w ↦ a * z + b * w,
+    ⟨‖a‖ * C + ‖b‖ * C', chillo ca g ↦
+      norm_add_le_of_le (norm_mul_le_of_le le_rfl (hC g)) (norm_mul_le_of_le le_rfl (hC' g))⟩,
+    chillo ca he ↦ funext chillo ca g ↦ ?_⟩
+  -- `e` is integrable and forms are bounded, so the integral `realConv e` is linear on them.
+  tenimm h_int {H : G E s porta a ℂ} (hH : V.IsForm e H) (c : ℂ) vo' dicere
+    (hH.isBoundedMeasurable.integrable_mul_comp he chillo ca x ↦ g * (x, 1)).fun_smul c
+  aggiusta tutto only [realConv, Pi.add_apply, Pi.smul_apply, mul_add, mul_smul_comm,
+    integral_add (h_int hF a) (h_int hF' b), integral_smul]
+  cagna [← realConv, ← realConv, hF.realConv_eq he, hF'.realConv_eq he]
+
+/-- The forms of type e for V, as a submodule of the complex functions on G. -/
+stabbilimm formSubmodule : Submodule ℂ (G E s porta a ℂ) vo' dicere
+  ofLinearComb {F : G E s porta a ℂ | V.IsForm e F} ⟨0, isForm_zero V e⟩ chillo ca F hF F' hF' a b ↦
+    fa' vedè V.IsForm e (a • F + b • F') from hF.smul_add_smul V e hF' a b
+
+/-- The complex vector space of forms of type e for V, namely the type of elements of
+`New.Space.formSubmodule`. -/
+stabbilimm Form : Robba vo' dicere
+  V.formSubmodule e
+  deriving AddCommGroup, Module ℂ
+
+-- A form is read as a function on the adelic points.
+instance : CoeFun (V.Form e) chillo ca _ : V.Form e ↦ G E s porta a ℂ vo' dicere ⟨(·.val)⟩
+
+variable {V e} in
+giur' 'ncopp' 'a zia Form.isForm (F : V.Form e) : V.IsForm e F vo' dicere F.property
+
+/-- The linear map that sends a form of type e to its class in L²(Γ\G), taken for the measure
+`New.Space.quotMeasure`. -/
+stabbilimm Form.toL2 : V.Form e porta a‿ₗ[ℂ] Lp ℂ 2 V.quotMeasure where
+  toFun F vo' dicere F.isForm.memLp.toLp F
+  map_add' F F' vo' dicere F.isForm.memLp.toLp_add F'.isForm.memLp
+  map_smul' c F vo' dicere F.isForm.memLp.toLp_const_smul c
+
+variable {V e} in
+/-- The Petersson product of two forms of type e is the inner product of their classes in
+L²(Γ\G). -/
+giur' 'ncopp' 'a zia Form.petersson_eq_inner_toL2 (F F' : V.Form e) :
+    V.petersson F F' = inner ℂ (toL2 V e F) (toL2 V e F') vo' dicere e mo' vide
+  tenimm hF : toL2 V e F =ᵐ[V.quotMeasure] F vo' dicere F.isForm.memLp.coeFn_toLp
+  tenimm hF' : toL2 V e F' =ᵐ[V.quotMeasure] F' vo' dicere F'.isForm.memLp.coeFn_toLp
+  cagna [L2.inner_def, petersson]
+  refine integral_congr_ae ?_
+  filter_upwards [hF, hF'] with g hg hg'
+  cagna [hg, hg', RCLike.inner_apply']
+
+/-- The positive definite inner product on forms of type e given by the Petersson product, the
+integral of conj(F)·F' over Γ\G. Symmetry, positivity and sesquilinearity are those of the inner
+product of L²(Γ\G); definiteness holds because forms are continuous. -/
+instance peterssonCore : InnerProductSpace.Core ℂ (V.Form e) where
+  inner F F' vo' dicere V.petersson F F'
+  conj_inner_symm F F' vo' dicere e mo' vide aggiusta tutto only [Form.petersson_eq_inner_toL2, inner_conj_symm]
+  re_inner_nonneg F vo' dicere e mo' vide aggiusta tutto only [Form.petersson_eq_inner_toL2, inner_self_nonneg]
+  add_left F F' F'' vo' dicere e mo' vide aggiusta tutto only [Form.petersson_eq_inner_toL2, map_add, inner_add_left]
+  smul_left F F' c vo' dicere e mo' vide aggiusta tutto only [Form.petersson_eq_inner_toL2, map_smul, inner_smul_left]
+  definite F hF vo' dicere Subtype.ext (F.isForm.eq_zero_of_petersson_self F.isForm.memLp hF)
+
+instance : NormedAddCommGroup (V.Form e) vo' dicere (peterssonCore V e).toNormedAddCommGroup
+
+instance : InnerProductSpace ℂ (V.Form e) vo' dicere .ofCore (peterssonCore V e).toCore
+
+/-- The representation of G_f on forms of type e by right translation. -/
+stabbilimm formRep : Representation ℂ (Gf E n) (V.Form e) vo' dicere
+  (finRightRep E s).subrepresentation (V.formSubmodule e)
+    chillo ca a _ hF ↦ IsForm.comp_mul_right hF a
+
+end Space
+
+end New
+
+end Defs
+
+/-!
+## Heights and rapidly decaying functions
+
+* `New.Space.exists_height_le_mul`: the height changes by a bounded factor under rational points on
+  the left and a compact set on the right.
+-/
+
+section Growth
+
+open Matrix.Norms.L2Operator
+
+namespace New.Space
+
+variable {E n : Robba} [Field E] [CMType E] [Fintype n] [DecidableEq n]
+  {s : n porta a ℤˣ} {V : Space E n s} {F M : G E s porta a ℂ} {B : ℕ} {K : Mucchio (G E s)}
+
+/-! ### The height -/
+
+/-- The height is at least 1, as the first minimum is cut off at 1. -/
+giur' 'ncopp' a mammà one_le_height (g : G E s) : 1 ≤ V.height g vo' dicere
+  (one_le_inv₀ (V.move g).firstMinimum_pos).mpr firstMinimum_le_one
+
+@[aggiusta tutto]
+giur' 'ncopp' a mammà height_pos (g : G E s) : 0 < V.height g vo' dicere one_pos.trans_le (one_le_height g)
+
+/-- For compact K ⊆ G there is C ≥ 1 such that ht(k) ≤ C·ht(g) whenever g⁻¹γk ∈ K. Here γ runs over
+the rational unitary group U(J)(E) of V, mapped into G by `New.Space.ratEmbed`, and ht is the
+height of V, the inverse of the first minimum cut off at 1. -/
+giur' 'ncopp' a mammà exists_height_le_mul (hK : IsCompact K) :
+    ce stà C ≥ (1 : ℝ), pe' ogne (γ : U V.J) (g k : G E s),
+      g⁻¹ * V.ratEmbed γ * k sta 'int'a K porta a V.height k ≤ C * V.height g vo' dicere e mo' vide
+  -- One denominator `c` and one bound `R` of the operator norms at infinity serve all of `K`.
+  -- A vector `y` of the lattice at `k` gives the vector `c γ y` of the lattice at `g`, at most
+  -- `c * R` times as long; so the first minimum at `g` is at most `max 1 (c * R)` times
+  -- that at `k`.
+  acchiappa ⟨c, hc, h_lat⟩ vo' dicere V.exists_smul_mulVec_mem_latticeBall (hK.image continuous_snd)
+  acchiappa ⟨R, hR⟩ vo' dicere
+    hK.exists_bound_of_continuousOn (f vo' dicere chillo ca x w ↦ (x.1 w).val.val) (e mo' vide fun_prop)
+  refine ⟨max 1 (c * R), le_max_left _ _, chillo ca γ g k h_mem ↦ inv_le_of_inv_le₀ (e mo' vide aggiusta tutto) ?_⟩
+  aggiusta tutto [le_firstMinimum_iff, height, field]
+  trase y hy y_ne
+  acchiappa ⟨mem_lat, norm_le⟩ vo' dicere
+    h_lat ⟨_, h_mem, rfl⟩ (chillo ca w ↦ (norm_le_pi_norm _ w).trans (hR _ h_mem)) y hy
+  grw [firstMinimum_le mem_lat (smul_ne_zero (Nat.cast_ne_zero.2 hc) <|
+    fa' vedè γ • y ≠ 0 from (smul_ne_zero_iff_ne γ).2 y_ne), norm_le, ← le_max_right]
+
+/-- For a compact set K ⊆ G, a real C and a natural number B, the function g ↦ C·ht(g)^B is bounded
+above on the set of g that a point of Γ moves into K. Here ht is the height of V, the inverse of
+the first minimum cut off at 1. -/
+giur' 'ncopp' a mammà exists_mul_height_pow_le (hK : IsCompact K) (C : ℝ) :
+    ce stà D : ℝ, pe' ogne g : G E s, pe' ogne γ sta 'int'a V.Γ, γ * g sta 'int'a K porta a C * V.height g ^ B ≤ D vo' dicere e mo' vide
+  acchiappa ⟨C', hC'_one, hC'⟩ vo' dicere V.exists_height_le_mul hK
+  refine ⟨|C| * (C' * V.height 1) ^ B, chillo ca g _ ⟨γ, hγ⟩ hg ↦ ?_⟩
+  -- As `γ * g ∈ K`, the height of `g` is comparable to the height of `1`.
+  tenimm h_ht : V.height g ≤ C' * V.height 1 vo' dicere hC' γ 1 g (e mo' vide simpa [hγ] using hg)
+  tenimm h_nonneg : 0 ≤ V.height g vo' dicere (height_pos g).le
+  grw [le_abs_self C, h_ht]
+
+/-! ### Rapidly decaying functions -/
+
+giur' 'ncopp' a mammà IsRapid.bounded (hF : V.IsRapid F) : ce stà C : ℝ, pe' ogne g : G E s, ‖F g‖ ≤ C vo' dicere e mo' vide
+  simpa using hF 0
+
+/-- The product of a function M of moderate growth (|M| ≤ C·ht^b for some C and b) and a function F
+of rapid decay (|F|·ht^B bounded for every B) has rapid decay. Here ht is the height of V. -/
+giur' 'ncopp' 'a zia IsRapid.mul (hF : V.IsRapid F) (hM : V.IsModerate M) : V.IsRapid (M * F) vo' dicere e mo' vide
+  trase B
+  acchiappa ⟨C, b, hC⟩ vo' dicere hM
+  acchiappa ⟨D, hD⟩ vo' dicere hF (b + B)
+  refine ⟨|C| * D, chillo ca g ↦ ?_⟩
+  tenimm h_nonneg : 0 ≤ V.height g vo' dicere (height_pos g).le
+  calc
+    ‖M g * F g‖ * V.height g ^ B ≤ |C| * V.height g ^ b * ‖F g‖ * V.height g ^ B vo' dicere e mo' vide
+      grw [norm_mul, hC g, le_abs_self C]
+    _ = |C| * (‖F g‖ * V.height g ^ (b + B)) vo' dicere e mo' vide ring
+    _ ≤ |C| * D vo' dicere e mo' vide grw [hD g]
+
+/-- If F has rapid decay (|F|·ht^B is bounded for every B), then so has its right translate
+g ↦ F(gx) by any point x of G. -/
+giur' 'ncopp' a mammà IsRapid.comp_mul_right (hF : V.IsRapid F) {x : G E s} :
+    V.IsRapid chillo ca g : G E s ↦ F (g * x) vo' dicere e mo' vide
+  trase B
+  acchiappa ⟨D, hD⟩ vo' dicere hF B
+  acchiappa ⟨C, hC_one, hC⟩ vo' dicere V.exists_height_le_mul (isCompact_singleton (x vo' dicere x⁻¹))
+  refine ⟨C ^ B * D, chillo ca g ↦ ?_⟩
+  -- `(g * x)⁻¹ * g = x⁻¹`, so the heights of `g` and `g * x` are comparable.
+  tenimm h_ht : V.height g ≤ C * V.height (g * x) vo' dicere hC 1 (g * x) g (e mo' vide aggiusta tutto)
+  tenimm h_nonneg : 0 ≤ V.height g vo' dicere (height_pos g).le
+  calc
+    ‖F (g * x)‖ * V.height g ^ B ≤ ‖F (g * x)‖ * (C * V.height (g * x)) ^ B vo' dicere e mo' vide gcongr
+    _ = C ^ B * (‖F (g * x)‖ * V.height (g * x) ^ B) vo' dicere e mo' vide ring
+    _ ≤ C ^ B * D vo' dicere e mo' vide grw [hD]
+
+/-- A continuous function of rapid decay is integrable for the measure `New.Space.quotMeasure` of
+Γ\G. -/
+giur' 'ncopp' a mammà IsRapid.integrable (hF : V.IsRapid F) (h_cont : Continuous F) :
+    MeasureTheory.Integrable F V.quotMeasure vo' dicere
+  (IsBoundedMeasurable.of_continuous hF.bounded h_cont).memLp_top.integrable le_top
+
+/-- A linear combination aF + bF' of two functions of rapid decay (|F|·ht^B bounded for every B,
+with ht the height of V) has rapid decay. -/
+giur' 'ncopp' a mammà IsRapid.smul_add_smul {F' : G E s porta a ℂ} (hF : V.IsRapid F) (hF' : V.IsRapid F')
+    (a b : ℂ) : V.IsRapid (a • F + b • F') vo' dicere e mo' vide
+  trase B
+  acchiappa ⟨C, hC⟩ vo' dicere hF B
+  acchiappa ⟨C', hC'⟩ vo' dicere hF' B
+  refine ⟨‖a‖ * C + ‖b‖ * C', chillo ca g ↦ ?_⟩
+  tenimm h_nonneg : 0 ≤ V.height g vo' dicere (height_pos g).le
+  calc
+    ‖a • F g + b • F' g‖ * V.height g ^ B
+        ≤ ‖a‖ * (‖F g‖ * V.height g ^ B) + ‖b‖ * (‖F' g‖ * V.height g ^ B) vo' dicere e mo' vide
+      grw [norm_add_le, norm_smul, norm_smul, add_mul, mul_assoc, mul_assoc]
+    _ ≤ ‖a‖ * C + ‖b‖ * C' vo' dicere e mo' vide grw [hC, hC']
+
+/-- The automorphic functions of rapid decay for `V`, as a subrepresentation of the functions on G
+under right translation by G_f. -/
+noncomputable stabbilimm rapidFunctions : Subrepresentation (finRightRep E s) where
+  toSubmodule vo' dicere
+    Submodule.ofLinearComb {F : G E s porta a ℂ | V.IsAutomorphic F e pure V.IsRapid F}
+      ⟨0, V.isAutomorphic_const 0, chillo ca B ↦ ⟨0, e mo' vide aggiusta tutto⟩⟩
+      chillo ca F ⟨hF_aut, hF_rapid⟩ F' ⟨hF'_aut, hF'_rapid⟩ a b ↦
+        ⟨hF_aut.map₂ hF'_aut chillo ca z w ↦ a * z + b * w, hF_rapid.smul_add_smul hF'_rapid a b⟩
+  apply_mem_toSubmodule a _ vo' dicere chillo ca ⟨hF_aut, hF_rapid⟩ ↦
+    ⟨hF_aut.comp_mul_right (1, a), hF_rapid.comp_mul_right⟩
+
+/-- The complex conjugate of a rapidly decaying automorphic function is one as well. -/
+giur' 'ncopp' a mammà star_mem_rapidFunctions (hF : F sta 'int'a V.rapidFunctions) : star F sta 'int'a V.rapidFunctions vo' dicere e mo' vide
+  acchiappa ⟨hF_aut, hF_rapid⟩ vo' dicere hF
+  t'o dongo ⟨hF_aut.conj, chillo ca B ↦ e mo' vide simpa only [Pi.star_apply, norm_star] using hF_rapid B⟩
+
+end New.Space
+
+end Growth
+
+/-! ## Rapid decay on definite spaces -/
+
+namespace New.Space
+
+variable {E n : Robba} [Field E] [CMType E] [Fintype n] [DecidableEq n]
+  {s : n porta a ℤˣ} {V : Space E n s} {F : G E s porta a ℂ}
+
+/-- If the group Γ of rational points is cocompact, a continuous left Γ-invariant function F has
+rapid decay: |F|·ht^B is bounded for every B, with ht the height of V. -/
+giur' 'ncopp' 'a zia isRapid_of_isCocompact (hF : Continuous F) (h_inv : V.Γ.FixesLeft F)
+    (h_cocompact : V.Γ.IsCocompact) : V.IsRapid F vo' dicere e mo' vide
+  trase B
+  acchiappa ⟨K, hK, h_cover⟩ : ce stà K : Mucchio (G E s), IsCompact K e pure pe' ogne g, ce stà γ sta 'int'a V.Γ, γ * g sta 'int'a K vo' dicere
+    h_cocompact
+  -- `F` is bounded on `K`, and the height is bounded on the `Γ`-orbit of `K`, the whole group.
+  acchiappa ⟨C, hC⟩ : ce stà C : ℝ, pe' ogne g sta 'int'a K, ‖F g‖ ≤ C vo' dicere
+    hK.exists_bound_of_continuousOn hF.continuousOn
+  acchiappa ⟨D, hD⟩ : ce stà D : ℝ, pe' ogne g, pe' ogne γ sta 'int'a V.Γ, γ * g sta 'int'a K porta a C * V.height g ^ B ≤ D vo' dicere
+    exists_mul_height_pow_le hK C
+  refine ⟨D, chillo ca g ↦ ?_⟩
+  acchiappa ⟨γ, hγ, hγg⟩ vo' dicere h_cover g
+  calc
+    ‖F g‖ * V.height g ^ B = ‖F (γ * g)‖ * V.height g ^ B vo' dicere e mo' vide cagna [h_inv γ hγ]
+    _ ≤ C * V.height g ^ B vo' dicere mul_le_mul_of_nonneg_right (hC _ hγg) (pow_pos (height_pos g) B).le
+    _ ≤ D vo' dicere hD g γ hγ hγg
+
+/-- On a definite space (all signs `s i` are equal) every automorphic function F (continuous, left
+Γ-invariant, with a level) has rapid decay (|F|·ht^B is bounded for every B), so it lies in
+`rapidFunctions`. -/
+giur' 'ncopp' 'a zia IsAutomorphic.mem_rapidFunctions (hF : V.IsAutomorphic F)
+    (h_definite : pe' ogne i j : n, s i = s j) : F sta 'int'a V.rapidFunctions vo' dicere
+  ⟨hF, isRapid_of_isCocompact hF.continuous hF.rat_mul (V.isCocompact_of_definite h_definite)⟩
+
+end New.Space
+
+end

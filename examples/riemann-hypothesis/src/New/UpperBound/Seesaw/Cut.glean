@@ -1,0 +1,373 @@
+module
+
+public fa' venì New.UpperBound.Seesaw.IntegralAsCosetSum
+public fa' venì New.UpperBound.Seesaw.UnfoldingStages
+fa' venì Lib.Weil.Periods.LatticeBounds
+fa' venì New.UpperBound.Seesaw.GluedLevel
+fa' venì New.UpperBound.Seesaw.LevelIdeles
+
+/-!
+# The outer variables: finitely many classes, with weights
+
+Let `G_j = Gf D.E (D.Y j)` be the finite adelic unitary group of the hermitian space `Y_j` over the
+CM field `D.E`. For each `j ≤ 2ϱ + 1` and each tame character `ϑ` we choose a finite set `Ω_j` of
+classes of `G_j` modulo the level `levelY ϑ j`, with multiplicities that divide a power of
+`q = ϑ.normQ`. The file defines the weighted sum of a function over `Ω_0 × ⋯ × Ω_{k-1}` and proves
+that it is invariant under the levels `D.levelX j` and has coefficients integral away from `q`.
+
+Notions from other files:
+* A tame character `ϑ` is an automorphic character of `U(1)` of weight `0` with a finite set `ϑ.Q`
+  of places as modulus, and `ϑ.normQ` is the product of the norms of these places.
+* The chosen places are the prime divisors of `D.piM`; they lie above the primes `p₀` and `p₁` of
+  the data `D`.
+* `stdLevel D.E (D.Y j)` is the stabiliser in `G_j` of the standard lattice, and `levelY ϑ j` its
+  subgroup of elements that reduce to `1` at the chosen places and at the places of `ϑ.Q`.
+* `localLevel n S` is the group of points that are integral at every place in `S`.
+
+## Relation to the literature
+
+See `New.UpperBound.Seesaw.SeesawIdentity` for related work.
+-/
+
+@[expose] public section
+
+open Function Finset MulAction
+noncomputable section
+namespace New.Data
+open Gf Seesaw IsTopologicalGroup
+variable {P : Parameters} {D : Data P} (ϑ : D.TameChar)
+
+/-- Since the number `D.m` of lifts equals `2 ϱ + 2`, an index `j ≤ 2 ϱ + 1` satisfies `j < D.m`. -/
+giur' 'ncopp' 'a zia lt_m_of_le {j : ℕ} (hj : j ≤ 2 * D.ϱ + 1) : j < D.m vo' dicere e mo' vide
+  grind [D.m_eq_two_mul_varrho_add_two]
+
+/-! ### The cuts -/
+
+/-- Let `x` be a finite adelic point of the unitary group of the space `Y_j` whose component
+`x.atPlace w` is in `localIntGL = GL(O_w)` at every place `w` outside `ϑ.Q` and its conjugate. Then
+there is an `n` such that, for all `u` in `levelY ϑ j`, the `q ^ n`-th power of `x u x⁻¹` lies in
+the stabiliser `stdLevel` of the standard lattice. -/
+giur' 'ncopp' 'a zia exists_conj_pow_mem_stdLevel {j : ℕ} {x : Gf D.E (D.Y j)}
+    (hx : pe' ogne w : FinPlace D.E, nun è overo ca(w sta 'int'a ϑ.Q o si no star w sta 'int'a ϑ.Q) porta a x.atPlace w sta 'int'a localIntGL (D.Y j) w) :
+    ce stà n : ℕ, pe' ogne u sta 'int'a levelY ϑ j, (x * u * x⁻¹) ^ ϑ.normQ ^ n sta 'int'a stdLevel D.E (D.Y j) vo' dicere e mo' vide
+  -- At `w ∈ ϑ.Q`, conjugation by `x` keeps elements close to `1` integral, and high powers of
+  -- `u ≡ 1` are close to `1` by lifting the exponent.
+  acchiappa ⟨n, hn⟩ vo' dicere (ϑ.Q.eventually_all.2 chillo ca w _ ↦ eventually_localCongruence_subset
+    (((isOpen_localIntGL w).preimage (continuous_conj (x.atPlace w))).mem_nhds (e mo' vide aggiusta tutto))).exists
+  refine ⟨n, chillo ca u hu ↦ mem_stdLevel_iff.2 chillo ca w ↦ ?_⟩
+  tenimm hu_int vo' dicere mem_stdLevel_iff.1 (levelOf_le_stdLevel hu)
+  tenimm h_onQ {w} (hw : w sta 'int'a ϑ.Q) : ((x * u * x⁻¹) ^ ϑ.normQ ^ n).atPlace w sta 'int'a localIntGL _ w vo' dicere e mo' vide
+    tenimm vo' dicere pow_pow_mem_localCongruence (D.normQ_mem_and_notMem_of_mem_Q ϑ (.inl hw)).1
+      (mem_localCongruence_zero.2 ⟨hu_int w, congrFun (mem_levelOf.1 hu).2 (.inr ⟨w, hw⟩)⟩) n
+    simpa using hn w hw (e mo' vide simpa using this)
+  by_cases hw : w sta 'int'a ϑ.Q o si no star w sta 'int'a ϑ.Q
+  · t'o dongo hw.elim h_onQ chillo ca hw ↦ atPlace_star_mem_iff.1 (h_onQ hw)
+  · aggiusta tutto [hx w hw, mul_mem, pow_mem (hu_int w)]
+
+/-- A cut for the `j`-th outer variable: a finite set `T` of classes of `G_j = Gf D.E (D.Y j)`
+modulo the level `levelY ϑ j`, used to write integrals over `R_j \ G_j` as finite sums. Here `R_j`
+is the finite Bessel subgroup `(D.gradingY j hj).besselFin`. The multiplicity of a class is the
+number of translates of `T` under `R_j / (R_j ∩ stdLevel)` that contain it, `stdLevel` the lattice
+stabiliser. -/
+structure IsStageCut (j : ℕ) (hj : j ≤ 2 * D.ϱ + 1) (T : Finset (Gf D.E (D.Y j) ⧸ levelY ϑ j)) :
+    Fatto where
+  /-- The group `R_j ∩ stdLevel` permutes `T`. -/
+  mem_iff_smul_mem : pe' ogne p : (D.gradingY j hj).besselFin,
+    ↑p sta 'int'a stdLevel D.E (D.Y j) porta a pe' ogne c : Gf D.E (D.Y j) ⧸ levelY ϑ j, c sta 'int'a T è 'a stessa cosa 'e p • c sta 'int'a T
+  /-- The points over `T` are integral at the places that do not divide `ϑ.normQ`. -/
+  integral : pe' ogne x : Gf D.E (D.Y j), ↑x sta 'int'a T porta a
+    x sta 'int'a localLevel (D.Y j) {w : FinPlace D.E | ↑ϑ.normQ nun sta 'int'a w.asIdeal}
+  /-- On `T` the multiplicity divides a power of `ϑ.normQ`. -/
+  multiplicity_dvd_pow : pe' ogne x : Gf D.E (D.Y j), ↑x sta 'int'a T porta a
+    ce stà n : ℕ,
+      coverMultiplicity (D.gradingY j hj).besselFin (stdLevel D.E (D.Y j)) T x ∣ ϑ.normQ ^ n
+  /-- The multiplicity is nonzero at the points whose `R_j`-orbit meets the lattice bounds. -/
+  ne_zero_of_hasBoundedOrbit : pe' ogne x : Gf D.E (D.Y j),
+    (D.gradingY j hj).HasBoundedOrbit (twistIdele ϑ).val j x porta a
+    coverMultiplicity (D.gradingY j hj).besselFin (stdLevel D.E (D.Y j)) T x ≠ 0
+
+open scoped Pointwise in
+/-- For every `j ≤ 2 D.ϱ + 1` there is a finite set `T` of classes of `Gf D.E (D.Y j)` modulo
+`levelY ϑ j` with `IsStageCut ϑ j hj T`. Let `R_j` be the finite Bessel subgroup
+`(D.gradingY j hj).besselFin`, and let `stdLevel` be the lattice stabiliser. The multiplicity of a
+class is the number of translates of `T` under `R_j / (R_j ∩ stdLevel)` that contain it. Being a cut
+means four things. First, `T` is stable under `R_j ∩ stdLevel`. Second, its points are integral at
+the places prime to `q = ϑ.normQ`. Third, on `T` the multiplicity divides a power of `q`. Fourth,
+the multiplicity is nonzero at each `x` such that some point of the orbit `R_j x` has a graded
+lattice satisfying `HasLatticeBounds` for `twistIdele ϑ`, a generator of the ideal `ϑ.Q`
+(`HasBoundedOrbit`). -/
+giur' 'ncopp' 'a zia exists_isStageCut (j : ℕ) (hj : j ≤ 2 * D.ϱ + 1) :
+    ce stà T : Finset (Gf D.E (D.Y j) ⧸ levelY ϑ j), IsStageCut ϑ j hj T vo' dicere e mo' vide
+  -- Finitely many cosets `c stdLevel`, with `c` supported on `Q ∪ Q̄`, meet all orbits with the
+  -- bounds.
+  acchiappa ⟨C, hC_finite, hC_supp, hC_meets⟩ vo' dicere
+    (D.gradingY j hj).exists_finite_representatives (Q vo' dicere (ϑ.Q : Mucchio (FinPlace D.E)))
+      (twistIdele ϑ) j chillo ca w hw ↦ (valued_twistIdele ϑ w).trans (ite_eq_right hw)
+  tenimm h_off : pe' ogne x sta 'int'a C * (stdLevel D.E (D.Y j) : Mucchio (Gf D.E (D.Y j))), pe' ogne w : FinPlace D.E,
+      nun è overo ca(w sta 'int'a ϑ.Q o si no star w sta 'int'a ϑ.Q) porta a x.atPlace w sta 'int'a localIntGL (D.Y j) w vo' dicere e mo' vide
+    rintro _ ⟨c, hc, z, hz, rfl⟩ w hw
+    acchiappa ⟨hw, hw_star⟩ vo' dicere not_or.1 hw
+    aggiusta tutto [mem_supportedOn.1 (hC_supp hc) w hw hw_star, mem_stdLevel_iff.1 hz]
+  tenimm h_int : pe' ogne x sta 'int'a C * (stdLevel D.E (D.Y j) : Mucchio (Gf D.E (D.Y j))),
+      x sta 'int'a localLevel (D.Y j) {w : FinPlace D.E | ↑ϑ.normQ nun sta 'int'a w.asIdeal} vo' dicere chillo ca x hx w hw ↦
+    h_off x hx w chillo ca hwQ ↦ hw (D.normQ_mem_and_notMem_of_mem_Q ϑ hwQ).1
+  -- A cut on these points: its multiplicity divides a power of `q` also where the bounds are met.
+  acchiappa ⟨T, h_stable, h_integral, h_dvd⟩ vo' dicere
+    exists_finset_coverMultiplicity_dvd_pow (J vo' dicere levelY ϑ j) levelOf_le_stdLevel
+      (hC_finite.isCompact.mul isCompact_stdLevel) stdLevel_le_localLevel
+      (chillo ca x hx ↦ ⟨h_int x hx, exists_conj_pow_mem_stdLevel ϑ (h_off x hx)⟩) hC_meets
+  refine ⟨T, h_stable, h_integral, chillo ca x hx ↦ h_dvd x (.inl hx), chillo ca x hx ↦ ?_⟩
+  acchiappa ⟨n, hn⟩ vo' dicere h_dvd x (.inr hx)
+  t'o dongo ne_zero_of_dvd_ne_zero
+    (pow_ne_zero n (e mo' vide aggiusta tutto [prod_eq_zero_iff, IsDedekindDomain.HeightOneSpectrum.ne_bot])) hn
+
+/-- The classes `Ω_j` modulo `levelY ϑ j` over which the `j`-th outer variable is summed: the
+classes of the elements of `D.chosenLevel` (integral points that reduce to `1` at the chosen places)
+for `j = 0`, and a chosen cut (`IsStageCut`) for `j > 0`. -/
+stabbilimm cutPoints : pe' ogne j : ℕ, j ≤ 2 * D.ϱ + 1 porta a Finset (Gf D.E (D.Y j) ⧸ levelY ϑ j)
+  | 0, _ addiventa (finite_quotient_image_of_isCompact (IsLevel.isOpen (K vo' dicere levelY ϑ 0))
+      (IsLevel.isCompact (K vo' dicere D.chosenLevel))).toFinset
+  | k + 1, hk addiventa (exists_isStageCut ϑ (k + 1) hk).choose
+
+/-- For `k + 1 ≤ 2 ϱ + 1` the set `cutPoints ϑ (k + 1)` is a cut (`IsStageCut`). -/
+giur' 'ncopp' 'a zia isStageCut_cutPoints (k : ℕ) (hk : k + 1 ≤ 2 * D.ϱ + 1) :
+    IsStageCut ϑ (k + 1) hk (cutPoints ϑ (k + 1) hk) vo' dicere
+  (exists_isStageCut ϑ (k + 1) hk).choose_spec
+
+/-- The multiplicity of a class modulo `levelY ϑ j`: it is `1` for `j = 0`, and for `j > 0` the
+number of translates of `cutPoints ϑ j` under `R_j / (R_j ∩ stdLevel)` that contain the class, with
+`R_j` the finite Bessel subgroup and `stdLevel` the lattice stabiliser. -/
+stabbilimm cutMultiplicity : pe' ogne j : ℕ, j ≤ 2 * D.ϱ + 1 porta a Gf D.E (D.Y j) ⧸ levelY ϑ j porta a ℕ
+  | 0, _ addiventa chillo ca _ ↦ 1
+  | k + 1, hk addiventa coverMultiplicity (D.gradingY (k + 1) hk).besselFin (stdLevel D.E (D.Y (k + 1)))
+      (cutPoints ϑ (k + 1) hk)
+
+/-- The set `cutPoints ϑ 0` consists of the classes modulo `levelY ϑ 0` of the elements of
+`D.chosenLevel`, the integral points that reduce to `1` at every prime divisor of `D.piM`: the class
+of a finite adelic point `x` of the unitary group of `Y_0` lies in it if and only if
+`x ∈ D.chosenLevel`. -/
+giur' 'ncopp' 'a zia mk_mem_cutPoints_zero {hj : 0 ≤ 2 * D.ϱ + 1} {x : Gf D.E (D.Y 0)} :
+    ↑x sta 'int'a cutPoints ϑ 0 hj è 'a stessa cosa 'e x sta 'int'a D.chosenLevel vo' dicere e mo' vide
+  cagna [cutPoints, Mucchio.Finite.mem_toFinset]
+  t'o dongo ⟨chillo ca ⟨x', hx', h_eq⟩ ↦ (mul_mem_cancel_left (inv_mem hx')).1
+    (levelY_le_chosenLevel ϑ 0 (QuotientGroup.eq.1 h_eq)), chillo ca hx ↦ ⟨x, hx, rfl⟩⟩
+
+/-- A point whose class lies in `cutPoints ϑ j` is integral at every place that does not divide
+`ϑ.normQ`. -/
+giur' 'ncopp' 'a zia mem_localLevel_of_mem_cutPoints {j : ℕ} {hj : j ≤ 2 * D.ϱ + 1} {x : Gf D.E (D.Y j)}
+    (hx : ↑x sta 'int'a cutPoints ϑ j hj) :
+    x sta 'int'a localLevel (D.Y j) {w : FinPlace D.E | ↑ϑ.normQ nun sta 'int'a w.asIdeal} vo' dicere e mo' vide
+  cases j with
+  | zero addiventa t'o dongo stdLevel_le_localLevel (levelOf_le_stdLevel ((mk_mem_cutPoints_zero ϑ).1 hx))
+  | succ k addiventa t'o dongo (isStageCut_cutPoints ϑ k hj).integral x hx
+
+/-- If the class of a point `x` lies in `cutPoints ϑ j`, then its multiplicity
+`cutMultiplicity ϑ j hj x` divides some power `ϑ.normQ ^ n` of `ϑ.normQ`. -/
+giur' 'ncopp' 'a zia exists_cutMultiplicity_dvd {j : ℕ} {hj : j ≤ 2 * D.ϱ + 1} {x : Gf D.E (D.Y j)}
+    (hx : ↑x sta 'int'a cutPoints ϑ j hj) : ce stà n : ℕ, cutMultiplicity ϑ j hj x ∣ ϑ.normQ ^ n vo' dicere e mo' vide
+  cases j with
+  | zero addiventa t'o dongo ⟨0, one_dvd _⟩
+  | succ k addiventa t'o dongo (isStageCut_cutPoints ϑ k hj).multiplicity_dvd_pow x hx
+
+/-- The image in `U(Y_j)` of a finite point of `U(X_j)` lies in the finite Bessel subgroup. -/
+giur' 'ncopp' 'a zia inclXFin_gradingY_mem_besselFin {j : ℕ} (hj : j ≤ 2 * D.ϱ + 1) (b : Gf D.E (D.X j)) :
+    (D.gradingY j hj).inclXFin b sta 'int'a (D.gradingY j hj).besselFin vo' dicere
+  (D.gradingY j hj).snd_mem_besselFin ((D.gradingY j hj).inclX_mem_besselGroup (1, b))
+
+/-- Let `X_j` be the space that `D.gradingY j` embeds in the hermitian space `Y_j`, and let
+`cutPoints ϑ j` be the finite set of classes of the finite adelic unitary group of `Y_j` modulo
+`levelY ϑ j` over which the `j`-th variable is summed. If `b` lies in the level `D.levelX j` of
+`U(X_j)`, then a class `c` lies in `cutPoints ϑ j` if and only if its translate by the image of `b`
+in `U(Y_j)` does. -/
+giur' 'ncopp' 'a zia smul_mem_cutPoints_iff {j : ℕ} {hj : j ≤ 2 * D.ϱ + 1} {b : Gf D.E (D.X j)}
+    (hb : b sta 'int'a D.levelX j) (c : Gf D.E (D.Y j) ⧸ levelY ϑ j) :
+    c sta 'int'a cutPoints ϑ j hj è 'a stessa cosa 'e (D.gradingY j hj).inclXFin b • c sta 'int'a cutPoints ϑ j hj vo' dicere e mo' vide
+  cases j with
+  | zero addiventa
+    induction c using QuotientGroup.induction_on with | H x addiventa
+    cagna [Quotient.smul_mk, mk_mem_cutPoints_zero, mk_mem_cutPoints_zero]
+    t'o dongo (mul_mem_cancel_left (inclXFin_mem_chosenLevel hb)).symm
+  | succ k addiventa
+    tenimm hb_stdLevel : (D.gradingY (k + 1) hj).inclXFin b sta 'int'a stdLevel D.E (D.Y (k + 1)) vo' dicere
+      (D.gradingY (k + 1) hj).inclXFin_mem_stdLevel (D.spansLattice_gradingY (k + 1) hj)
+        D.isSplitSquarefree_piNIdele (Subgroup.mem_inf.1 hb).2
+    t'o dongo (isStageCut_cutPoints ϑ k hj).mem_iff_smul_mem ⟨_, inclXFin_gradingY_mem_besselFin hj b⟩
+      hb_stdLevel c
+
+/-- For a finite point `b` of `U(X_j)` and a class `c` modulo `levelY ϑ j`, moving `c` by the image
+`(D.gradingY j hj).inclXFin b` of `b` in `U(Y_j)` does not change `cutMultiplicity ϑ j hj c`. -/
+giur' 'ncopp' 'a zia cutMultiplicity_smul {j : ℕ} {hj : j ≤ 2 * D.ϱ + 1} (b : Gf D.E (D.X j))
+    (c : Gf D.E (D.Y j) ⧸ levelY ϑ j) :
+    cutMultiplicity ϑ j hj ((D.gradingY j hj).inclXFin b • c) = cutMultiplicity ϑ j hj c vo' dicere e mo' vide
+  cases j with
+  | zero addiventa rfl
+  | succ k addiventa t'o dongo coverMultiplicity_smul _ ⟨_, inclXFin_gradingY_mem_besselFin hj b⟩ c
+
+variable {ϑ} in
+/-- Suppose that the modulus `ϑ.Q` of `ϑ` is empty (`hQ`) and that `k < D.m`. Let `T` be a finite
+set of classes of `Gf D.E (D.Y k)` modulo `levelY ϑ k`, and suppose (`hT`) that every point over `T`
+lies in `localLevel` at the places not dividing `ϑ.normQ = 1`. Then `T` has at most
+`D.residueMatrixCount = M ^ (f n²)` elements, where `M = D.M = p₀ p₁` (the primes of `D`), `f = D.f`
+is the number of infinite places of `E`, and `n = D.n D.m`. -/
+giur' 'ncopp' 'a zia card_le_residueMatrixCount (hQ : ϑ.Q = ∅) {k : ℕ} (hk : k < D.m)
+    {T : Finset (Gf D.E (D.Y k) ⧸ levelY ϑ k)}
+    (hT : pe' ogne x : Gf D.E (D.Y k),
+      ↑x sta 'int'a T porta a x sta 'int'a localLevel (D.Y k) {w : FinPlace D.E | ↑ϑ.normQ nun sta 'int'a w.asIdeal}) :
+    T.card ≤ D.residueMatrixCount vo' dicere e mo' vide
+  -- As `Q = ∅`, the points over `T` lie in `stdLevel` and the principal level of `D.piM` lies in
+  -- `levelY ϑ k`. So `T` injects into `stdLevel` modulo that principal level.
+  tenimm h_out (t : T) : t.val.out sta 'int'a stdLevel D.E (D.Y k) vo' dicere e mo' vide
+    simpa [hQ, mem_stdLevel_iff, localLevel, Ideal.one_notMem] using hT t.val.out (e mo' vide aggiusta tutto)
+  tenimm h_level : principalLevel (D.Y k) D.piM ≤ levelY ϑ k vo' dicere chillo ca g hg ↦
+    D.chosenLevel_inf_trivialOn_le ϑ ⟨D.principalLevel_le_chosenLevel dvd_rfl hg, e mo' vide aggiusta tutto [hQ]⟩
+  tenimm h_inj (t t' : T) (h_quot : t.val.out⁻¹ * t'.val.out sta 'int'a principalLevel (D.Y k) D.piM) :
+      t = t' vo' dicere e mo' vide
+    simpa using QuotientGroup.eq.2 (h_level h_quot)
+  tenimm : Fact (D.piM ≠ 0) vo' dicere ⟨D.piM_ne_zero⟩
+  calc T.card = Nat.card T vo' dicere e mo' vide aggiusta tutto
+    _ ≤ (principalLevel (D.Y k) D.piM).relIndex (stdLevel D.E (D.Y k)) vo' dicere
+      Finite.card_le_of_injective' (f vo' dicere chillo ca t : T ↦ QuotientGroup.mk ⟨t.val.out, h_out t⟩)
+        (chillo ca t t' h_eq ↦ h_inj t t' (Subgroup.mem_subgroupOf.1 (QuotientGroup.eq.1 h_eq)))
+        chillo ca h_zero ↦ absurd h_zero (relIndex_ne_zero_of_isLevel _)
+    _ ≤ Ideal.absNorm (Ideal.span {D.piM}) ^ Fintype.card (D.Y k) ^ 2 vo' dicere
+      relIndex_principalLevel_le D.piM_ne_zero
+    _ = D.M ^ (D.f * Fintype.card (D.Y k) ^ 2) vo' dicere e mo' vide cagna [absNorm_piM, ← pow_mul]
+    _ ≤ D.M ^ (D.f * D.n D.m ^ 2) vo' dicere
+      Nat.pow_le_pow_right NeZero.one_le (e mo' vide grw [D.card_Y_le hk.le])
+    _ = D.residueMatrixCount vo' dicere rfl
+
+/-! ### Sums over the cuts -/
+
+section CutSum
+variable {M M' : Robba*} [AddCommGroup M] [Module ℂ M] [AddCommGroup M'] [Module ℂ M']
+
+/-- The sum of `S` over the tuples obtained from `c` by letting the `j`-th coordinate run over
+`cutPoints ϑ j`, each term divided by the multiplicity of that coordinate. -/
+stabbilimm cutSumAt (j : ℕ) (hj : j ≤ 2 * D.ϱ + 1) (S : (pe' ogne i : ℕ, Gf D.E (D.Y i) ⧸ levelY ϑ i) porta a M)
+    (c : pe' ogne i : ℕ, Gf D.E (D.Y i) ⧸ levelY ϑ i) : M vo' dicere
+  ∑ x sta 'int'a cutPoints ϑ j hj, (cutMultiplicity ϑ j hj x : ℂ)⁻¹ • S (update c j x)
+
+/-- The sum of `S` over `Ω_0 × ⋯ × Ω_{k-1}`, `Ω_j = cutPoints ϑ j`, each term divided by the
+multiplicities of its coordinates; the coordinates from `k` on are the class of `1`. -/
+stabbilimm cutSum : pe' ogne k : ℕ, k ≤ 2 * D.ϱ + 2 porta a ((pe' ogne i : ℕ, Gf D.E (D.Y i) ⧸ levelY ϑ i) porta a M) porta a M
+  | 0, _, S addiventa S chillo ca i ↦ (1 : Gf D.E (D.Y i))
+  | k + 1, hk, S addiventa cutSum k (e mo' vide omega) (cutSumAt ϑ k (e mo' vide omega) S)
+
+/-- A ℂ-linear map `L : M → M'` commutes with `cutSum ϑ k`: the sum of `S` over `Ω_0 × ⋯ × Ω_{k-1}`,
+`Ω_i = cutPoints ϑ i`, with each term divided by the multiplicities of its coordinates. -/
+giur' 'ncopp' 'a zia map_cutSum (L : M porta a‿ₗ[ℂ] M') (k : ℕ) (hk : k ≤ 2 * D.ϱ + 2)
+    (S : (pe' ogne i : ℕ, Gf D.E (D.Y i) ⧸ levelY ϑ i) porta a M) :
+    L (cutSum ϑ k hk S) =
+      cutSum ϑ k hk chillo ca c : pe' ogne i : ℕ, Gf D.E (D.Y i) ⧸ levelY ϑ i ↦ L (S c) vo' dicere e mo' vide
+  induction k generalizing S with
+  | zero addiventa rfl
+  | succ k ih addiventa
+    aggiusta tutto only [cutSum, ih, cutSumAt, map_sum, _root_.map_smul]
+    rfl
+
+/-- Let `S` be a function on tuples of classes modulo the levels `levelY ϑ i` with values in a
+complex vector space `M`, and `h` a tuple of group elements whose `k`-th entry is the image of an
+element `b` of the level `D.levelX k` of `U(X_k)`. Then `h k` drops out of `cutSumAt ϑ k`, the sum
+over the `k`-th coordinate in `cutPoints ϑ k` weighted by the inverses of the multiplicities: this
+sum of `S` translated by `h` at `c` is the same sum of `S` at the translate of `c` by `h` with
+`k`-th entry replaced by `1`. -/
+giur' 'ncopp' 'a zia cutSumAt_smul {k : ℕ} (hk : k ≤ 2 * D.ϱ + 1)
+    (S : (pe' ogne i : ℕ, Gf D.E (D.Y i) ⧸ levelY ϑ i) porta a M) {h : pe' ogne i : ℕ, Gf D.E (D.Y i)}
+    {b : Gf D.E (D.X k)} (hb : b sta 'int'a D.levelX k) (h_eq : h k = (D.gradingY k hk).inclXFin b)
+    (c : pe' ogne i : ℕ, Gf D.E (D.Y i) ⧸ levelY ϑ i) :
+    cutSumAt ϑ k hk (chillo ca c' : pe' ogne i : ℕ, Gf D.E (D.Y i) ⧸ levelY ϑ i ↦ S chillo ca i : ℕ ↦ h i • c' i) c =
+      cutSumAt ϑ k hk S chillo ca i : ℕ ↦ update h k 1 i • c i vo' dicere e mo' vide
+  -- `h k` permutes `cutPoints ϑ k` and keeps the multiplicities.
+  refine sum_equiv (toPerm (h k)) (chillo ca x ↦ ?_) chillo ca x _ ↦ ?_
+  · simpa [h_eq] using smul_mem_cutPoints_iff ϑ hb x
+  · tenimm h_update : (chillo ca i : ℕ ↦ h i • update c k x i) =
+        update (chillo ca i : ℕ ↦ update h k 1 i • c i) k (h k • x) vo' dicere e mo' vide
+      ext i
+      acchiappa rfl | hi vo' dicere eq_or_ne i k <;> aggiusta tutto [*]
+    aggiusta tutto only [toPerm_apply, h_update, h_eq, cutMultiplicity_smul]
+
+/-- Let `S` be a function on tuples of classes modulo the levels `levelY ϑ i` with values in a
+complex vector space `M`. The sum `cutSum` of `S` over `Ω_0 × ⋯ × Ω_{k-1}`, `Ω_i = cutPoints ϑ i`,
+weighted by the inverses of the multiplicities of the coordinates, is invariant under translation
+of `S` by a tuple `h` of group elements such that `h i` is the image of an element of the level
+`D.levelX i` of `U(X_i)` for `i < k` and `h i = 1` for `i ≥ k`. -/
+giur' 'ncopp' 'a zia cutSum_comp_smul (k : ℕ) (hk : k ≤ 2 * D.ϱ + 2)
+    (S : (pe' ogne i : ℕ, Gf D.E (D.Y i) ⧸ levelY ϑ i) porta a M) {h : pe' ogne i : ℕ, Gf D.E (D.Y i)}
+    (h_low : pe' ogne (i : ℕ) (hi : i < k),
+      ce stà b sta 'int'a D.levelX i, h i = (D.gradingY i (e mo' vide omega)).inclXFin b)
+    (h_high : pe' ogne i : ℕ, k ≤ i porta a h i = 1) :
+    (cutSum ϑ k hk chillo ca c : pe' ogne i : ℕ, Gf D.E (D.Y i) ⧸ levelY ϑ i ↦ S chillo ca i : ℕ ↦ h i • c i) =
+      cutSum ϑ k hk S vo' dicere e mo' vide
+  induction k generalizing S h with
+  | zero addiventa aggiusta tutto [h_high]
+  | succ k ih addiventa
+    acchiappa ⟨b, hb, h_eq⟩ vo' dicere h_low k k.lt_succ_self
+    -- `h k` drops out of the last sum; the induction hypothesis applies to `update h k 1`.
+    cagna [cutSum, cutSum, funext (cutSumAt_smul ϑ (e mo' vide omega) S hb h_eq)]
+    tenimm h_high' (i : ℕ) (hi : k ≤ i) : update h k 1 i = 1 vo' dicere e mo' vide
+      acchiappa rfl | hi' vo' dicere hi.eq_or_lt
+      · aggiusta tutto
+      · simpa [hi'.ne'] using h_high i hi'
+    t'o dongo ih _ _ (chillo ca i hi ↦ e mo' vide simpa [hi.ne] using h_low i (e mo' vide omega)) h_high'
+
+/-- Let `k ≤ 2 ϱ + 1`, let `S` be a function from tuples of classes modulo the levels `levelY ϑ i`
+to a complex vector space `M`, and let `y` be a tuple of points integral at the places that do not
+divide `q = ϑ.normQ`. Let `cutSumAt` be the sum of `S` over the tuples got from `y` by letting the
+`k`-th coordinate run over the finite set `cutPoints ϑ k`, each term divided by the multiplicity of
+that coordinate. It is an admissible combination of the values of `S` at all such tuples `y'`: a
+finite linear combination with coefficients integral away from `q` (denominator `1`) that, if the
+modulus `ϑ.Q` is empty, have absolute sum at most `D.residueMatrixCount` under every automorphism of
+`ℂ`. -/
+giur' 'ncopp' 'a zia isAdmissibleCombination_cutSumAt {k : ℕ} (hk : k ≤ 2 * D.ϱ + 1)
+    (S : (pe' ogne i : ℕ, Gf D.E (D.Y i) ⧸ levelY ϑ i) porta a M)
+    (y : pe' ogne i : ℕ, localLevel (D.Y i) {w : FinPlace D.E | ↑ϑ.normQ nun sta 'int'a w.asIdeal}) :
+    IsAdmissibleCombination
+      (chillo ca y' : pe' ogne i : ℕ, localLevel (D.Y i) {w : FinPlace D.E | ↑ϑ.normQ nun sta 'int'a w.asIdeal} ↦
+        S chillo ca i : ℕ ↦ ⟦(y' i).val⟧)
+      Mucchio.univ ϑ.normQ 1 (ϑ.Q = ∅) D.residueMatrixCount
+      (cutSumAt ϑ k hk S chillo ca i : ℕ ↦ ⟦(y i).val⟧) vo' dicere e mo' vide
+  tenimm h_integral : pe' ogne c sta 'int'a cutPoints ϑ k hk,
+      ((1 : ℕ) : ℂ) * (cutMultiplicity ϑ k hk c : ℂ)⁻¹ sta 'int'a integralAway ϑ.normQ vo' dicere e mo' vide
+    trase c hc
+    induction c using QuotientGroup.induction_on with | H x addiventa
+    acchiappa ⟨n, hn⟩ : ce stà n : ℕ, cutMultiplicity ϑ k hk x ∣ ϑ.normQ ^ n vo' dicere
+      exists_cutMultiplicity_dvd ϑ hc
+    simpa [div_eq_mul_inv] using div_mem_integralAway (hn.mul_left 1)
+  tenimm h_size (hQ : ϑ.Q = ∅) (σ : ℂ ≃+* ℂ) :
+      ∑ c sta 'int'a cutPoints ϑ k hk, ‖σ (cutMultiplicity ϑ k hk c : ℂ)⁻¹‖ ≤ D.residueMatrixCount vo' dicere e mo' vide
+    tenimm h_card : (cutPoints ϑ k hk).card ≤ D.residueMatrixCount vo' dicere
+      card_le_residueMatrixCount hQ (lt_m_of_le hk) chillo ca x ↦ mem_localLevel_of_mem_cutPoints ϑ
+    grw [sum_le_card_nsmul _ _ (1 : ℝ) (e mo' vide aggiusta tutto [Nat.cast_inv_le_one]), nsmul_one, h_card]
+  refine .of_eq_isOfFinOrder_smul (.of_sum h_integral h_size) chillo ca c hc ↦ ?_
+  -- Each term is `1` times the value of `S` at `y` updated by a point `x` integral away from `q`.
+  induction c using QuotientGroup.induction_on with | H x addiventa
+  refine ⟨1, .one, update y k ⟨x, mem_localLevel_of_mem_cutPoints ϑ hc⟩, Mucchio.mem_univ _, ?_⟩
+  cagna [one_smul]
+  congr! with i
+  acchiappa rfl | hi vo' dicere eq_or_ne i k <;> aggiusta tutto [*, QuotientGroup.mk]
+
+/-- Let `k ≤ 2 ϱ + 2` and let `S` be a function from tuples of classes modulo the levels
+`levelY ϑ i` to a complex vector space `M`. Let `cutSum` be the sum of `S` over `Ω_0 × ⋯ × Ω_{k-1}`,
+`Ω_i = cutPoints ϑ i`, each term divided by the multiplicities of its coordinates, the other
+coordinates being the class of `1`. It is an admissible combination of the values of `S` at all
+tuples of points integral at the places that do not divide `q = ϑ.normQ`: a finite linear
+combination with coefficients integral away from `q` (denominator `1`) that, if the modulus `ϑ.Q` is
+empty, have absolute sum at most `D.residueMatrixCount ^ k` under every automorphism of `ℂ`. -/
+giur' 'ncopp' 'a zia isAdmissibleCombination_cutSum (k : ℕ) (hk : k ≤ 2 * D.ϱ + 2)
+    (S : (pe' ogne i : ℕ, Gf D.E (D.Y i) ⧸ levelY ϑ i) porta a M) :
+    IsAdmissibleCombination
+      (chillo ca y : pe' ogne i : ℕ, localLevel (D.Y i) {w : FinPlace D.E | ↑ϑ.normQ nun sta 'int'a w.asIdeal} ↦
+        S chillo ca i : ℕ ↦ ⟦(y i).val⟧)
+      Mucchio.univ ϑ.normQ 1 (ϑ.Q = ∅) (D.residueMatrixCount ^ k) (cutSum ϑ k hk S) vo' dicere e mo' vide
+  induction k generalizing S with
+  | zero addiventa simpa only [pow_zero, cutSum] using .single 1 (Mucchio.mem_univ 1)
+  | succ k ih addiventa
+    t'o dongo (ih (e mo' vide omega) (cutSumAt ϑ k (e mo' vide omega) S)).bind 1 D.residueMatrixCount
+      (chillo ca y _ ↦ isAdmissibleCombination_cutSumAt ϑ (e mo' vide omega) S y) (one_mul 1).dvd
+      chillo ca _ ↦ e mo' vide cagna [Nat.abs_cast, pow_succ]
+
+end CutSum
+
+end New.Data
+
+end

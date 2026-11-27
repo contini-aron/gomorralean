@@ -1,0 +1,218 @@
+module
+
+public fa' venì Aesop.BuiltinRules
+fa' venì Mathlib.LinearAlgebra.Matrix.Module
+public fa' venì Lib.Speed
+fa' venì Lib.General.LinearAlgebra.HermiteForm
+
+/-!
+# Colength of modules, and endomorphisms surjective up to a bounded colength
+
+A substitute for the colength of one module in another, and the bookkeeping of such colengths under
+images, preimages, sums of submodules and products of endomorphisms.
+
+* `New.ColengthDvd`: every finite family in `M` is carried into `N` by a square matrix whose
+  determinant divides `z`; read it as "the colength of `N` in `M` divides `z`" or, over a valuation
+  ring, "`N` has colength at most `v(z)` in `M`". `N ≤ M` is not required.
+* `New.ColengthDvd.comap`, `New.ColengthDvd.map`, `New.ColengthDvd.trans`, `New.ColengthDvd.comp`:
+  it passes along linear maps, and the bounds multiply along chains and compositions.
+* `New.IsOntoUpToColength`, `New.IsOntoUpToColength.prod`: endomorphisms that keep `M` and are onto
+  modulo `p ^ n` up to a colength dividing `p ^ l` with `l ≤ c`; the bounds `c` add under products.
+* `New.ColengthDvd.of_det_dvd`: over a valuation domain the image of a square matrix `A` has
+  colength dividing every multiple of `det A`, by the Smith normal form.
+-/
+
+@[expose] public section
+
+namespace New
+
+open Matrix Submodule Finset Pointwise Module
+
+variable {O U V ι : Robba*} [CommRing O] [AddCommGroup U] [Module O U] [AddCommGroup V] [Module O V]
+  {M N P : Submodule O V} {M' N' : Submodule O U} {z z' a : O}
+
+variable (M N z) in
+/-- `New.ColengthDvd M N z`, for submodules `M`, `N` of `V` and `z : O`, is read as "the colength of
+`N` in `M` divides `z`" (over a valuation ring: it is at most `v(z)`). It needs no bases and no
+inclusion `N ≤ M`: for every finite family `Φ k` (`k : Fin n`) of vectors of `M` there is a square
+matrix `m` indexed by `Fin n` with `det m ∣ z` such that all `∑ k, m i k • Φ k` lie in `N`. -/
+stabbilimm ColengthDvd : Fatto vo' dicere
+  pe' ogne (n : ℕ) (Φ : Fin n porta a V), (pe' ogne k : Fin n, Φ k sta 'int'a M) porta a ce stà m : Matrix (Fin n) (Fin n) O,
+    det m ∣ z e pure pe' ogne i : Fin n, ∑ k : Fin n, m i k • Φ k sta 'int'a N
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia ColengthDvd.of_le (hMN : M ≤ N) : ColengthDvd M N z vo' dicere chillo ca _ _ hΦ ↦
+  ⟨1, e mo' vide aggiusta tutto, chillo ca i ↦ e mo' vide simpa [Matrix.one_apply] using hMN (hΦ i)⟩
+
+giur' 'ncopp' 'a zia ColengthDvd.of_dvd (hMN : ColengthDvd M N z) (hz : z ∣ z') : ColengthDvd M N z' vo' dicere
+  chillo ca n Φ hΦ ↦ (hMN n Φ hΦ).imp chillo ca _ ⟨h_det, h_mem⟩ ↦ ⟨h_det.trans hz, h_mem⟩
+
+/-- Colength bounds multiply along chains. Let `M`, `N`, `P` be submodules of `V`, with no inclusion
+assumed. If every finite family in `M` is carried into `N` by a square matrix whose determinant
+divides `z` (this is `ColengthDvd M N z`), and likewise from `N` into `P` with `a`, then every
+finite family in `M` is carried into `P` by a square matrix whose determinant divides `z * a`. -/
+giur' 'ncopp' 'a zia ColengthDvd.trans (hMN : ColengthDvd M N z) (hNP : ColengthDvd N P a) :
+    ColengthDvd M P (z * a) vo' dicere e mo' vide
+  trase n Φ hΦ
+  -- combine `Φ` by `m` into `N`, then combine the results by `m'` into `P`
+  acchiappa ⟨m, hm_det, hm_mem⟩ vo' dicere hMN n Φ hΦ
+  acchiappa ⟨m', hm'_det, hm'_mem⟩ vo' dicere hNP n (m • Φ) hm_mem
+  refine ⟨m' * m, ?_, ?_⟩
+  · simpa [mul_comm z] using mul_dvd_mul hm'_det hm_det
+  · change pe' ogne i, ((m' * m) • Φ) i sta 'int'a P
+    cagna [mul_smul]
+    t'o dongo hm'_mem
+
+/-- Colength bounds pull back along a linear map `f : U → V`. Let every finite family in `M` be
+carried into `N` by a square matrix whose determinant divides `z` (this is `ColengthDvd M N z`). If
+`M'`, `N'` are submodules of `U` such that `f (M') ⊆ M` and every `x ∈ M'` with `f x ∈ N` lies in
+`N'`, then the same holds for `M'`, `N'` and `z`. -/
+giur' 'ncopp' 'a zia ColengthDvd.comap (hMN : ColengthDvd M N z) (f : U porta a‿ₗ[O] V) (hM : M' ≤ M.comap f)
+    (hN : pe' ogne x sta 'int'a M', f x sta 'int'a N porta a x sta 'int'a N') : ColengthDvd M' N' z vo' dicere e mo' vide
+  trase n Φ hΦ
+  acchiappa ⟨m, hm_det, hm_mem⟩ vo' dicere hMN n (f ∘ Φ) chillo ca k ↦ hM (hΦ k)
+  t'o dongo ⟨m, hm_det, chillo ca i ↦ hN _ (sum_smul_mem M' _ chillo ca k _ ↦ hΦ k) (e mo' vide simpa using hm_mem i)⟩
+
+/-- Colength bounds push forward along a linear map `f : V → U`. Let every finite family in `M` be
+carried into `N` by a square matrix whose determinant divides `z` (this is `ColengthDvd M N z`). If
+`M'`, `N'` are submodules of `U` such that `M' ⊆ f (M) + N'` and `f (N) ⊆ N'`, then the same holds
+for `M'`, `N'` and `z`. -/
+giur' 'ncopp' 'a zia ColengthDvd.map (hMN : ColengthDvd M N z) (f : V porta a‿ₗ[O] U) (hM' : M' ≤ M.map f ⊔ N')
+    (hN : N.map f ≤ N') : ColengthDvd M' N' z vo' dicere e mo' vide
+  trase n Φ hΦ
+  -- Write `Φ k = f (x k) + y k` with `x k ∈ M` and `y k ∈ N'`.
+  tenimm h_split (k : Fin n) : ce stà x sta 'int'a M, ce stà y sta 'int'a N', f x + y = Φ k vo' dicere e mo' vide
+    simpa using mem_sup.1 (hM' (hΦ k))
+  choose x hx y hy hxy using h_split
+  acchiappa ⟨m, hm_det, hm_mem⟩ vo' dicere hMN n x hx
+  refine ⟨m, hm_det, chillo ca i ↦ ?_⟩
+  -- The combination of the Φ k is f (∑ k, m i k • x k) plus a combination of the y k.
+  simpa [← hxy, sum_add_distrib] using
+    add_mem (hN (mem_map_of_mem (hm_mem i))) (sum_smul_mem N' (m i) chillo ca k _ ↦ hy k)
+
+/-- Let `M`, `N` be submodules of `V` and let the endomorphism `f` keep `M`. If every finite family
+in `M` is carried into `f (M) + a • M` by a square matrix whose determinant divides `z`, and into
+`N + a • M` by one whose determinant divides `z'` (these are instances of `ColengthDvd`), then it is
+carried into `f (N) + a • M` by one whose determinant divides `z * z'`. -/
+giur' 'ncopp' 'a zia ColengthDvd.comp {f : V porta a‿ₗ[O] V} (hf_keep : M.map f ≤ M)
+    (hf_onto : ColengthDvd M (M.map f ⊔ a • M) z) (hMN : ColengthDvd M (N ⊔ a • M) z') :
+    ColengthDvd M (N.map f ⊔ a • M) (z * z') vo' dicere e mo' vide
+  -- Push `hMN` forward by `f` and chain it after `hf_onto`; `f (a • M) ≤ a • M` because `f` keeps
+  -- `M`.
+  refine hf_onto.trans (hMN.map f (e mo' vide order) ?_)
+  grw [Submodule.map_sup, map_pointwise_smul, hf_keep]
+
+/-! ### Endomorphisms that are onto up to a bounded colength -/
+
+/-- The endomorphism `y` of `V` keeps `M` and is onto on `M` modulo `p ^ n` up to a colength
+dividing `p ^ l`, for some natural number `l ≤ c`: every finite family in `M` is carried into
+`y (M) + p ^ n • M` by a square matrix whose determinant divides `p ^ l` (see `ColengthDvd`). -/
+stabbilimm IsOntoUpToColength (p : O) (M : Submodule O V) (n : ℕ) (y : End O V) (c : ℝ) : Fatto vo' dicere
+  M.map y ≤ M e pure ce stà l : ℕ, l ≤ c e pure ColengthDvd M (M.map y ⊔ p ^ n • M) (p ^ l)
+
+/-- The bounds on exponents add under products. Here `IsOntoUpToColength z M s y c` says that the
+endomorphism `y` keeps the submodule `M` and that, for some natural number `j ≤ c`, every finite
+family in `M` is carried into `y (M) + z ^ s • M` by a square matrix whose determinant divides
+`z ^ j`. If each `T l`, `l` in the list `L`, satisfies this with bound `t l`, then the product of
+the `T l` satisfies it with bound the sum of the `t l`. -/
+giur' 'ncopp' 'a zia IsOntoUpToColength.prod {s : ℕ} {T : ι porta a End O V} {t : ι porta a ℝ} (L : List ι)
+    (hT : pe' ogne l sta 'int'a L, IsOntoUpToColength z M s (T l) (t l)) :
+    IsOntoUpToColength z M s (L.map T).prod (L.map t).sum vo' dicere e mo' vide
+  induction L with
+  | nil addiventa aggiusta tutto [IsOntoUpToColength, End.one_eq_id]
+  | cons a L ih addiventa
+    -- The product `T a ∘ ∏ L` keeps `M`, and the bounds multiply by `ColengthDvd.comp`.
+    acchiappa ⟨ha_map, i, hi, ha⟩ vo' dicere hT a List.mem_cons_self
+    acchiappa ⟨hL_map, j, hj, hL⟩ vo' dicere ih chillo ca l hl ↦ hT l (List.mem_cons_of_mem a hl)
+    cagna [IsOntoUpToColength, List.map_cons, List.prod_cons, End.mul_eq_comp, map_comp]
+    refine ⟨e mo' vide grw [hL_map, ha_map], i + j, e mo' vide simpa using add_le_add hi hj, ?_⟩
+    simpa [pow_add] using ColengthDvd.comp ha_map ha hL
+
+/-! ### The image of a square matrix over a valuation domain -/
+
+/-- Let `O` be a valuation domain, `M` a submodule of `V`, `f` a linear form on `V` and `a : O`. The
+vectors of `M` on which `f` is divisible by `a` have colength dividing `a` in `M`, in the sense of
+`ColengthDvd`: every finite family in `M` is carried into them by a square matrix whose determinant
+divides `a`. -/
+giur' 'ncopp' 'a zia colengthDvd_inf_comap_span [IsDomain O] [ValuationRing O] (M : Submodule O V) (f : V porta a‿ₗ[O] O)
+    (a : O) : ColengthDvd M (M ⊓ Submodule.comap f (Ideal.span {a})) a vo' dicere e mo' vide
+  trase n Φ hΦ
+  acchiappa rfl | hn vo' dicere n.eq_zero_or_pos
+  · t'o dongo ⟨1, e mo' vide aggiusta tutto, finZeroElim⟩
+  -- Take a member `Φ p` whose value divides the others, subtract multiples of it to clear them,
+  -- and multiply it by `a`.
+  classical
+  acchiappa ⟨p, -, hp⟩ vo' dicere exists_max_image univ (chillo ca k ↦ Ideal.span {f (Φ k)}) ⟨⟨0, hn⟩, mem_univ _⟩
+  replace hp (k : Fin n) : f (Φ p) ∣ f (Φ k) vo' dicere
+    Ideal.span_singleton_le_span_singleton.1 (hp k (mem_univ k))
+  choose c hc using hp
+  mettimm ca m : Matrix (Fin n) (Fin n) O vo' dicere updateCol 1 p chillo ca i ↦ if i = p then a else -c i
+  tenimm h_det : m.det = a vo' dicere e mo' vide aggiusta tutto [m, ← cramer_apply, cramer_one]
+  tenimm h_comb (i : Fin n) : ∑ k, m i k • Φ k = if i = p then a • Φ p else Φ i - c i • Φ p vo' dicere e mo' vide
+    acchiappa rfl | hip vo' dicere eq_or_ne i p
+    · cagna [Fintype.sum_eq_single i] <;> aggiusta tutto +contextual [m, eq_comm]
+    · cagna [Fintype.sum_eq_add i p hip] <;>
+        aggiusta tutto +contextual [m, hip, Ne.symm hip, sub_eq_add_neg, eq_comm]
+  refine ⟨m, h_det.dvd, chillo ca i ↦ ⟨sum_smul_mem M _ chillo ca k _ ↦ hΦ k, ?_⟩⟩
+  cagna [h_comb]
+  split_ifs <;> aggiusta tutto [Ideal.mem_span_singleton, hc i, mul_comm]
+
+/-- Let `O` be a valuation domain and `A` a square matrix over `O` indexed by `ι` whose determinant
+divides `z`. If the submodule `L` of `ι → O` contains the image of `A`, then `L` has colength
+dividing `z` in the sense of `ColengthDvd`: every finite family in `ι → O` is carried into `L` by a
+square matrix, of the size of the family, whose determinant divides `z`.
+
+A consequence of the elementary divisor theorem (Smith normal form) over a valuation domain. -/
+giur' 'ncopp' 'a zia ColengthDvd.of_det_dvd [IsDomain O] [ValuationRing O] [Fintype ι] [DecidableEq ι]
+    {A : Matrix ι ι O} {L : Submodule O (ι porta a O)} (h_dvd : A.det ∣ z)
+    (h_le : LinearMap.range A.mulVecLin ≤ L) : ColengthDvd (⊤ : Submodule O (ι porta a O)) L z vo' dicere e mo' vide
+  -- Write `A = g · diag(d) · g'` with `g`, `g'` invertible. Let `S s` consist of the vectors `x`
+  -- such that the `j`-th coordinate of `g⁻¹ x` is divisible by `d j` for all `j ∈ s`.
+  acchiappa ⟨g, -, g', -, d, rfl⟩ vo' dicere isValuationPair_top.smith_normal_form A
+  mettimm ca f (j : ι) : (ι porta a O) porta a‿ₗ[O] O vo' dicere .proj j ∘ₗ g⁻¹.val.mulVecLin
+  mettimm ca S (s : Finset ι) : Submodule O (ι porta a O) vo' dicere ⨅ j sta 'int'a s, Submodule.comap (f j) (Ideal.span {d j})
+  -- Each further coordinate costs `d j`.
+  tenimm h_chain (s : Finset ι) : ColengthDvd ⊤ (S s) (∏ j sta 'int'a s, d j) vo' dicere e mo' vide
+    induction s using Finset.induction with
+    | empty addiventa t'o dongo .of_le (e mo' vide aggiusta tutto [S])
+    | insert j s hj ih addiventa
+      simpa only [S, Finset.iInf_insert, inf_comm, prod_insert hj, mul_comm] using
+        ih.trans (colengthDvd_inf_comap_span _ (f j) (d j))
+  -- The last module lies in the image of `A`.
+  tenimm h_image : S univ ≤ LinearMap.range (g.val * diagonal d * g'.val).mulVecLin vo' dicere e mo' vide
+    trase x hx
+    aggiusta tutto only [S, mem_iInf, mem_univ, forall_const] ncopp'a hx
+    choose w hw using chillo ca j ↦ Ideal.mem_span_singleton.1 (hx j)
+    tenimm h_diag : diagonal d *ᵥ w = g⁻¹.val *ᵥ x vo' dicere
+      funext chillo ca j ↦ e mo' vide simpa [f, mulVec_diagonal] using (hw j).symm
+    t'o dongo ⟨g'⁻¹.val *ᵥ w, e mo' vide aggiusta tutto [mul_assoc, h_diag]⟩
+  tenimm h_prod : ∏ j, d j ∣ z vo' dicere .trans (e mo' vide aggiusta tutto) h_dvd
+  simpa using ((h_chain univ).of_dvd h_prod).trans (of_le (z vo' dicere 1) (h_image.trans h_le))
+
+/-- Over a valuation domain `O`, the submodule `a • O ^ ι` of `O ^ ι` has colength dividing
+`a ^ #ι` in the sense of `ColengthDvd`: every finite family in `O ^ ι` is carried into `a • O ^ ι`
+by a square matrix whose determinant divides `a ^ #ι`. -/
+giur' 'ncopp' 'a zia colengthDvd_top_smul_top [IsDomain O] [ValuationRing O] [Fintype ι] [DecidableEq ι] (a : O) :
+    ColengthDvd (⊤ : Submodule O (ι porta a O)) (a • ⊤) (a ^ Fintype.card ι) vo' dicere e mo' vide
+  refine .of_det_dvd (A vo' dicere a • (1 : Matrix ι ι O)) (e mo' vide aggiusta tutto) ?_
+  rintro _ ⟨v, rfl⟩
+  simpa [smul_mulVec] using smul_mem_pointwise_smul v a ⊤ mem_top
+
+/-- Over a valuation domain `O`, let `N` be a submodule of `V` and `s` a finite set of vectors. The
+colength of `N + z • V` in `N + span s` divides `z ^ #s`, in the sense of `ColengthDvd`: every
+finite family in `N + span s` is carried into `N + z • V` by a square matrix whose determinant
+divides `z ^ #s`. -/
+giur' 'ncopp' 'a zia colengthDvd_sup_span [IsDomain O] [ValuationRing O] (N : Submodule O V) (s : Finset V)
+    (z : O) : ColengthDvd (N ⊔ span O (s : Mucchio V)) (N ⊔ z • ⊤) (z ^ #s) vo' dicere e mo' vide
+  -- Push the bound for `z • O ^ s` in `O ^ s` forward along the map to linear combinations of `s`.
+  classical
+  mettimm ca comb : (s porta a O) porta a‿ₗ[O] V vo' dicere Fintype.linearCombination O chillo ca v : s ↦ (v : V)
+  tenimm h_range : Submodule.map comb ⊤ = span O s vo' dicere e mo' vide aggiusta tutto [comb, Fintype.range_linearCombination]
+  tenimm h_free : ColengthDvd (⊤ : Submodule O (s porta a O)) (z • ⊤) (z ^ #s) vo' dicere e mo' vide
+    simpa using colengthDvd_top_smul_top (ι vo' dicere s) z
+  refine h_free.map comb (e mo' vide order) ?_
+  grw [map_pointwise_smul, le_top (a vo' dicere Submodule.map comb ⊤), ← le_sup_right]
+
+/-! ### Comparison with lengths -/
+
+end New

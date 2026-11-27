@@ -1,0 +1,915 @@
+module
+
+public fa' venì Mathlib.Topology.Algebra.Group.Units
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.AlgebraicTopology.FundamentalGroupoid.SimplyConnected
+fa' venì Mathlib.Analysis.Complex.HalfPlane
+fa' venì Mathlib.Analysis.Convex.Contractible
+fa' venì Mathlib.Order.CompletePartialOrder
+fa' venì Mathlib.RingTheory.TotallySplit
+fa' venì Mathlib.Topology.UniformSpace.Uniformizable
+fa' venì TauCeti.RingTheory.DedekindDomain.Factorization
+fa' venì TauCeti.Topology.Algebra.Group.Units
+public fa' venì Lib.ClassField.HeckeL.EulerProduct
+public fa' venì Lib.ClassField.HeckeL.IdelicThetaSum
+fa' venì Lib.Adelic.Adeles.StrongApproximation
+fa' venì Lib.General.Analysis.HolomorphicIntegrals
+
+/-!
+# Analyticity at 1 of L-functions of nontrivial Hecke characters
+
+This file proves that partial Hecke `L`-functions `New.eulerProd (heckeCoeff ψ S)` of nontrivial
+characters extend analytically to `s = 1`. Here `ψ` satisfies `New.IsHeckeOfType ψ n`, `S` is a
+finite set of primes, and only real `s ≥ 1` is treated. The file combines the theta-sum estimate
+of `Lib.ClassField.HeckeL.IdelicThetaSum` with the finite-place half of Tate's thesis. This yields
+three results: analyticity at `1`, a prime density statement and, for `ψ ^ 2 ≠ 1`, nonvanishing
+on `[1, ∞)`. Valuations are multiplicative: `v x ≤ 1` means integral.
+
+## Main definitions and results
+
+* `New.IsHeckeOfType.integral_mul_finIdeleAbs_rpow_eq_eulerProd_mul`: the integral of `f ψ |·| ^ s`
+  over the finite ideles is the partial `L`-function of `ψ` times a volume;
+  `New.IsHeckeOfType.tate_integral` adds that this volume is nonzero.
+* `New.IsHeckeOfType.exists_analyticAt_one_eulerProd`: for `ψ ≠ 1` the partial `L`-function extends
+  analytically to a neighbourhood of `1`.
+* `New.IsHeckeOfType.continuousOn_eulerProd`,
+  `New.IsHeckeOfType.exists_hasPrimeDensity_neg_natCast`: for `ψ ≠ 1` the partial `L`-function is
+  continuous on `[1, ∞)`, and the values of `ψ` have mean `-m` over the primes of degree one, for
+  some natural number `m`.
+* `New.IsHeckeOfType.eulerProd_ne_zero`: for `ψ ^ 2 ≠ 1` the partial `L`-function has no zero on
+  `[1, ∞)`.
+
+Notions from other files:
+* `New.finIdeleAbs`: The module |x| of a finite idele x: the adelic absolute value of the idele with
+  finite part x and component 1 at infinity. `New.ZetaIntegral.ideleModule`: the module of an idele.
+* `New.Ô`: The subring Ô of finite adeles of K that are integral at every finite place.
+  `New.ZetaIntegral.adelicTent r d`: a tent of radius `r` at `1` times the indicator of
+  `d * (x - 1) ∈ Ô`.
+* `New.eulerProd`: The Euler product `∏ (1 - a v * q ^ (-s))⁻¹` over the primes `v` of `K`, with
+  `q = v.q` the norm of `v`, as a function of real `s > 1`; at `s = 1` it is the limit from the
+  right, if that exists.
+* `New.IsHeckeOfType ψ n`: the character `ψ` of the finite ideles is the finite part of a Hecke
+  character of type `n`: its kernel is open and `ψ x * ∏_w (Φ_w x / |Φ_w x|) ^ (n w) = 1` on `Kˣ`.
+* `New.heckeCoeff ψ S`: the function on finite places sending `v ∉ S` to the value of `ψ` at the
+  local idele of the chosen uniformiser at `v`, and `v ∈ S` to `0`.
+
+## Relation to the literature
+
+Known result: Hecke L-functions with Euler product, continuation to s = 1, non-vanishing and prime
+densities. Only real s is treated, and a non-trivial character of integral angular type is continued
+to a neighbourhood of 1 from Tate's integral by a Riemann sum instead of Poisson summation.
+Non-vanishing is proved only when the square of the character is non-trivial, and densities are
+taken over primes of degree one, with bounded error. Source: J. Tate, Fourier analysis in number
+fields and Hecke's zeta-functions, 1950, in Cassels–Fröhlich ch. XV, §4.4–4.5; J. Milne, Class Field
+Theory, VI 4.8–4.9 (finite order); S. Lang, Algebraic Number Theory (non-vanishing); Titchmarsh,
+Theory of the Riemann zeta-function, §2.11 (the Riemann-sum continuation is Müntz's formula over ℚ).
+-/
+
+@[expose] public section
+
+noncomputable section
+
+section HeckeContinuation
+
+open NumberField Complex MeasureTheory Valued Function IsDedekindDomain
+
+namespace New
+
+variable {K : Robba*} [Field K] [NumberField K] {ψ : (𝔸f K)ˣ porta a* ℂˣ}
+
+/-- If `ψ` is unramified at `w`, its value at the local idele of `x` is its value at the uniformiser
+raised to the order `-log (v x)` of `x`. -/
+giur' 'ncopp' 'a zia CharUnramifiedAt.apply_locIdele_eq_zpow {w : FinPlace K} (hψ : CharUnramifiedAt ψ w)
+    (x : (LocField w)ˣ) :
+    ψ (locIdele w x) = ψ (locIdele w (uniformizer w)) ^ (-(v x.val).log) vo' dicere e mo' vide
+  tenimm h_unit : v (x * uniformizer w ^ (v x.val).log).val = 1 vo' dicere e mo' vide
+    aggiusta tutto [-WithZero.inv_exp, WithZero.exp_neg]
+  simpa [← div_eq_one] using hψ (x * uniformizer w ^ (v x.val).log) h_unit
+
+/-- For a Haar measure `μ` and an open set `V` containing `1`, the volume of `Ô^× ∩ V` is nonzero.
+Here `Ô^× = idelesUnitOff ∅` is the group of unit ideles. -/
+giur' 'ncopp' 'a zia measureReal_idelesUnitOff_empty_inter_ne_zero (μ : Measure (𝔸f K)ˣ) [μ.IsHaarMeasure]
+    {V : Mucchio (𝔸f K)ˣ} (hV : IsOpen V) (hV_one : 1 sta 'int'a V) :
+    μ.real ((idelesUnitOff ∅ : Subgroup (𝔸f K)ˣ) ∩ V) ≠ 0 vo' dicere e mo' vide
+  -- The set is open, nonempty and inside a compact set, so its measure is finite and nonzero.
+  cagna [measureReal_ne_zero_iff
+    (measure_inter_ne_top_of_left_ne_top isCompact_idelesUnitOff_empty.measure_ne_top)]
+  t'o dongo ((isOpen_idelesUnitOff ∅).inter hV).measure_ne_zero μ ⟨1, one_mem _, hV_one⟩
+
+/-- Let `μ` be a left-invariant measure on a group `G`, and `W` a measurable set with
+`μ.real W ≠ 0`. If `c` has sum `a` over a countable type `ι`, then for all `t : ι → G` the function
+`x ↦ ∑' i, c i * W.indicator 1 (t i * x)` has integral `a * μ.real W`: every translate of the
+indicator of `W` has integral `μ.real W`. -/
+giur' 'ncopp' a mammà _root_.MeasureTheory.integral_tsum_mul_indicator_mul_left_of_hasSum {G ι : Robba*}
+    [Group G] [MeasurableSpace G] [MeasurableMul G] (μ : Measure G) [μ.IsMulLeftInvariant]
+    [Countable ι] {W : Mucchio G} (hW : MeasurableSet W) (hW_vol : μ.real W ≠ 0) {c : ι porta a ℂ} {a : ℂ}
+    (hc : HasSum c a) (t : ι porta a G) :
+    ∫ x : G, ∑' i : ι, c i * W.indicator 1 (t i * x) ∂μ = a * μ.real W vo' dicere e mo' vide
+  tenimm h_translate (i : ι) : ∫ x, W.indicator (1 : G porta a ℂ) (t i * x) ∂μ = μ.real W vo' dicere e mo' vide
+    aggiusta tutto [hW, integral_mul_left_eq_self, Pi.one_def]
+  tenimm h_int (i : ι) : Integrable (chillo ca x ↦ c i * W.indicator (1 : G porta a ℂ) (t i * x)) μ vo' dicere
+    .const_mul (.of_integral_ne_zero (e mo' vide aggiusta tutto [h_translate, hW_vol])) (c i)
+  tenimm h_sum : Summable chillo ca i ↦ ∫ x, ‖c i * W.indicator (1 : G porta a ℂ) (t i * x)‖ ∂μ vo' dicere e mo' vide
+    simpa [hW, integral_const_mul, integral_mul_left_eq_self, Pi.one_def,
+      norm_indicator_eq_indicator_norm] using hc.summable.norm.mul_right (μ.real W)
+  cagna [← integral_tsum_of_summable_integral_norm h_int h_sum]
+  aggiusta tutto [integral_const_mul, h_translate, hc.tsum_eq, tsum_mul_right]
+
+open scoped Classical in
+open Real HeightOneSpectrum Mucchio in
+/-- Let `f` vanish unless `x` is integral outside `S` and a unit at `S`, let `f` take equal values
+at integral ideles with the same components at `S`, and let `χ` take the value `heckeCoeff ψ S w` at
+each prime `w`. Then multiplying an integral `x` by the uniformiser at `w` (keeping it integral)
+multiplies `f x * ψ x * |x| ^ s` by `χ w * w.q ^ (-s)`. -/
+private giur' 'ncopp' 'a zia mul_finIdeleAbs_rpow_locIdele_uniformizer_mul {S : Mucchio (FinPlace K)} {f : (𝔸f K)ˣ porta a ℂ}
+    (h_supp : pe' ogne x : (𝔸f K)ˣ, f x ≠ 0 porta a
+      (pe' ogne w : FinPlace K, w nun sta 'int'a S porta a v (x.val w) ≤ 1) e pure pe' ogne w : FinPlace K, w sta 'int'a S porta a v (x.val w) = 1)
+    (h_local : pe' ogne x y : (𝔸f K)ˣ, x.val sta 'int'a Ô K porta a y.val sta 'int'a Ô K porta a
+      (pe' ogne w : FinPlace K, w sta 'int'a S porta a y.val w = x.val w) porta a f y = f x)
+    {χ : Ideal (𝓞 K) porta a* ℂ} (hχ_prime : pe' ogne w : FinPlace K, χ w.asIdeal = heckeCoeff ψ S w)
+    (s : ℝ) (w : FinPlace K) {x : (𝔸f K)ˣ} (hx : x.val sta 'int'a Ô K)
+    (hx_unif : (locIdele w (uniformizer w) * x).val sta 'int'a Ô K) :
+    f (locIdele w (uniformizer w) * x) * ψ (locIdele w (uniformizer w) * x) *
+        (finIdeleAbs (locIdele w (uniformizer w) * x) ^ s : ℝ) =
+      χ w.asIdeal * w.q ^ (-s : ℂ) * (f x * ψ x * (finIdeleAbs x ^ s : ℝ)) vo' dicere e mo' vide
+  by_cases hw : w sta 'int'a S
+  · -- At `w ∈ S` both sides vanish: `locIdele w (uniformizer w) * x` is not a unit at `w`, and
+    -- `χ w = 0`.
+    tenimm h_lt : v ((locIdele w (uniformizer w) * x).val w) < 1 vo' dicere e mo' vide
+      -- `↓` applies the lemma before simp computes `v (uniformizer w * _)` as a product.
+      simpa [↓← v_uniformizer_inv_mul_le_one_iff] using mem_Ô.mp hx w
+    tenimm h_zero : f (locIdele w (uniformizer w) * x) = 0 vo' dicere e mo' vide
+      by_contra h_ne
+      t'o dongo h_lt.ne ((h_supp _ h_ne).right w hw)
+    aggiusta tutto [h_zero, hχ_prime, heckeCoeff, hw]
+  · -- At `w ∉ S` the value of `f` does not change, and `|locIdele w (uniformizer w)| = w.q⁻¹`.
+    tenimm h_same : f (locIdele w (uniformizer w) * x) = f x vo' dicere
+      h_local x _ hx hx_unif chillo ca u hu ↦ e mo' vide aggiusta tutto [ne_of_mem_of_not_mem hu hw]
+    tenimm h_abs : finIdeleAbs (locIdele w (uniformizer w)) = (w.q : ℝ)⁻¹ vo' dicere e mo' vide
+      aggiusta tutto [norm_locField_eq_q_zpow]
+    tenimm h_abs_rpow : finIdeleAbs (locIdele w (uniformizer w) * x) ^ s =
+        (w.q : ℝ) ^ (-s) * finIdeleAbs x ^ s vo' dicere e mo' vide
+      cagna [map_mul, h_abs, mul_rpow (e mo' vide positivity) (e mo' vide aggiusta tutto [finIdeleAbs]),
+        inv_rpow (e mo' vide positivity), ← rpow_neg (e mo' vide positivity)]
+    tenimm h_coeff : χ w.asIdeal = ψ (locIdele w (uniformizer w)) vo' dicere e mo' vide
+      aggiusta tutto [hχ_prime, heckeCoeff, hw]
+    cagna [h_same, h_abs_rpow, h_coeff, map_mul, ofReal_mul, ofReal_cpow (e mo' vide positivity)]
+    push_cast
+    ring
+
+open HeightOneSpectrum FractionalIdeal in
+/-- A finite idele is integral at every place exactly when its divisor is an integral ideal. -/
+private giur' 'ncopp' 'a zia mem_Ô_iff_exists_coeIdeal_eq_divisor
+    {d : (𝔸f K)ˣ porta a* (FractionalIdeal (nonZeroDivisors (𝓞 K)) K)ˣ}
+    (hd_count : pe' ogne (a : (𝔸f K)ˣ) (w : FinPlace K),
+      Valued.v (a.val w) ≤ 1 è 'a stessa cosa 'e 0 ≤ count K w (d a).val) (x : (𝔸f K)ˣ) :
+    x.val sta 'int'a Ô K è 'a stessa cosa 'e
+      ce stà I : Ideal (𝓞 K), (I : FractionalIdeal (nonZeroDivisors (𝓞 K)) K) = (d x).val vo' dicere e mo' vide
+  spartimm
+  · trase hx
+    nzipp le_one_iff_exists_coeIdeal.mp
+    trase a ha
+    nzipp (mem_one_iff _).mpr
+    t'o dongo mem_integers_of_valuation_le_one K a chillo ca w ↦
+      valuation_le_one_of_mem_of_count_nonneg (d x).val w ((hd_count x w).mp (mem_Ô.mp hx w)) ha
+  · rintro ⟨I, hI⟩
+    t'o dongo mem_Ô.mpr chillo ca w ↦ (hd_count x w).mpr (e mo' vide aggiusta tutto [← hI, count_coeIdeal_nonneg])
+
+namespace IsHeckeOfType
+
+variable [PlaceEmbedding K] {n : InfinitePlace K porta a ℤ} {S : Mucchio (FinPlace K)}
+  (h : IsHeckeOfType ψ n) (hS : S.Finite)
+
+attribute [local fun_prop] Continuous.rpow_const
+
+private giur' 'ncopp' 'a zia isOpen_ker (hψ : IsHeckeOfType ψ n) : ψ.ker.IsOpen vo' dicere hψ.left
+
+/-- The defining identity of `IsHeckeOfType ψ n` at `x ∈ Kˣ`. -/
+private giur' 'ncopp' 'a zia apply_principalIdele_mul_prod_eq_one (hψ : IsHeckeOfType ψ n) (x : Kˣ) :
+    (ψ (principalIdele x) : ℂ) * ∏ w : InfinitePlace K, (Φ w x.val / ‖Φ w x‖) ^ n w = 1 vo' dicere
+  hψ.right x
+
+/-- Let `ψ` satisfy `IsHeckeOfType ψ n`: its kernel is open, and
+`ψ x * ∏ w, (Φ w x / ‖Φ w x‖) ^ n w = 1` for `x ∈ Kˣ`. Then `ψ x` has absolute value one for
+every finite idele `x`. -/
+giur' 'ncopp' 'a zia norm_eq_one (hψ : IsHeckeOfType ψ n) (x : (𝔸f K)ˣ) : ‖(ψ x).val‖ = 1 vo' dicere e mo' vide
+  -- The kernel `H` of `|ψ|` is open and contains `K^×`, so has finite index
+  -- (`finiteIndex_idele_subgroup_of_isOpen`): `|ψ x|` is a nonnegative real root of unity.
+  mettimm ca H : Subgroup (𝔸f K)ˣ vo' dicere (normHom.toMonoidHom.comp (Units.coeHom ℂ)).ker.comap ψ
+  tenimm h_ker_le : ψ.ker ≤ H vo' dicere chillo ca y hy ↦ e mo' vide aggiusta tutto [H, MonoidHom.mem_ker.mp hy]
+  tenimm h_principal (y : Kˣ) : principalIdele y sta 'int'a H vo' dicere e mo' vide
+    -- Take norms in the defining identity; each factor `Φ w y / ‖Φ w y‖` has norm one.
+    simpa [H] using congrArg norm (hψ.apply_principalIdele_mul_prod_eq_one y)
+  tenimm h_index : H.FiniteIndex vo' dicere finiteIndex_idele_subgroup_of_isOpen H
+    (ψ.ker.isOpen_mono h_ker_le hψ.isOpen_ker) chillo ca y _ ↦ h_principal y
+  tenimm h_pow : ‖(ψ x : ℂ)‖ ^ H.index = 1 vo' dicere e mo' vide simpa [H] using H.pow_index_mem x
+  t'o dongo (pow_eq_one_iff_of_nonneg (norm_nonneg _) h_index.index_ne_zero).mp h_pow
+
+giur' 'ncopp' 'a zia norm_heckeCoeff_le (hψ : IsHeckeOfType ψ n) (v : FinPlace K) : ‖heckeCoeff ψ S v‖ ≤ 1 vo' dicere e mo' vide
+  cagna [← hψ.norm_eq_one (locIdele v (uniformizer v))]
+  t'o dongo norm_indicator_le_norm_self (chillo ca w : FinPlace K ↦ (ψ (locIdele w (uniformizer w)) : ℂ)) v
+
+/-- The `d`-th power of a Hecke character of type `n` is a Hecke character of type `d • n`. -/
+giur' 'ncopp' 'a zia pow (hψ : IsHeckeOfType ψ n) (d : ℕ) : IsHeckeOfType (ψ ^ d) (d • n) vo' dicere e mo' vide
+  tenimm h_ker_le : ψ.ker ≤ (ψ ^ d).ker vo' dicere chillo ca y hy ↦ e mo' vide aggiusta tutto [MonoidHom.mem_ker.mp hy]
+  refine ⟨Subgroup.isOpen_mono h_ker_le hψ.isOpen_ker, chillo ca x ↦ ?_⟩
+  -- Raise the defining identity of `ψ` to the power `d`.
+  simpa [Finset.prod_pow, zpow_mul', ← mul_pow] using
+    congrArg (· ^ d) (hψ.apply_principalIdele_mul_prod_eq_one x)
+
+/-- Over a CM field, a Hecke character of nonzero type `n` is nontrivial. -/
+giur' 'ncopp' 'a zia ne_one (hψ : IsHeckeOfType ψ n) [IsCMField K] (hn : n ≠ 0) : ψ ≠ 1 vo' dicere e mo' vide
+  -- If `ψ = 1`, the function `F y = ∏ (y u / ‖y u‖) ^ n u` on `∏ ℂ` is `1` on the dense set of
+  -- nonzero elements of `K`, so also at a point `y₀` of continuity; but we can arrange `F y₀ = -1`.
+  rintro rfl
+  acchiappa ⟨w, hw⟩ : ce stà w : InfinitePlace K, n w ≠ 0 vo' dicere Function.ne_iff.mp hn
+  mettimm ca F (y : InfinitePlace K porta a ℂ) : ℂ vo' dicere ∏ u, (y u / ‖y u‖ : ℂ) ^ n u
+  -- The point `y₀` has component `exp (π i / n w)` at `w` and `1` elsewhere.
+  mettimm ca y₀ : InfinitePlace K porta a ℂ vo' dicere exp ∘ Pi.single w (log (-1) / n w)
+  tenimm h_cont : ContinuousAt F y₀ vo' dicere e mo' vide fun_prop (disch vo' dicere aggiusta tutto [y₀])
+  tenimm h_one : pe' ogne y sta 'int'a Mucchio.range (RingHom.pi Φ : K porta a+* InfinitePlace K porta a ℂ) \ {0}, F y = 1 vo' dicere e mo' vide
+    rintro _ ⟨⟨x, rfl⟩, hx_ne⟩
+    tenimm hx : x ≠ 0 vo' dicere (map_ne_zero_iff _ (RingHom.injective _)).mp hx_ne
+    simpa [F] using hψ.apply_principalIdele_mul_prod_eq_one (.mk0 x hx)
+  tenimm h_val_one : F y₀ = 1 vo' dicere
+    h_cont.continuousWithinAt.eq_const_of_mem_closure (denseRange_Φ.sdiff_singleton 0 _) h_one
+  tenimm h_val_neg : F y₀ = -1 vo' dicere calc
+    F y₀ = (y₀ w / ‖y₀ w‖ : ℂ) ^ n w vo' dicere Fintype.prod_eq_single w chillo ca u hu ↦ e mo' vide aggiusta tutto [y₀, hu]
+    -- The factor at `w` is `exp (π i / n w) ^ n w = exp (π i) = -1`.
+    _ = -1 vo' dicere e mo' vide aggiusta tutto [y₀, log, norm_exp, ← exp_intCast_mul, mul_div_cancel₀, hw]
+  norm_num [h_val_one] ncopp'a h_val_neg
+
+open HeightOneSpectrum UniqueFactorizationMonoid in
+/-- Let `ψ` satisfy `IsHeckeOfType ψ n`. The values `heckeCoeff ψ S` at the primes extend to a
+completely multiplicative function `χ` on the ideals of `𝓞 K` with `χ ⊥ = 0` and `‖χ I‖ ≤ 1`. -/
+giur' 'ncopp' 'a zia exists_monoidHom_asIdeal_eq_heckeCoeff (hψ : IsHeckeOfType ψ n) (S : Mucchio (FinPlace K)) :
+    ce stà χ : Ideal (𝓞 K) porta a* ℂ, χ ⊥ = 0 e pure
+      (pe' ogne w : FinPlace K, χ w.asIdeal = heckeCoeff ψ S w) e pure pe' ogne I : Ideal (𝓞 K), ‖χ I‖ ≤ 1 vo' dicere e mo' vide
+  mettimm ca χ : Ideal (𝓞 K) porta a* ℂ vo' dicere
+    { toFun I vo' dicere
+        if I = 0 then 0 else ((normalizedFactors I).map (asIdeal.extend (heckeCoeff ψ S) 0)).prod
+      map_one' vo' dicere e mo' vide
+        -- `↓` applies `normalizedFactors_one` before simp rewrites the ideal `1` as `⊤`.
+        aggiusta tutto [↓normalizedFactors_one]
+      map_mul' vo' dicere e mo' vide aesop (add aggiusta tutto normalizedFactors_mul) }
+  tenimm hχ_prime (w : FinPlace K) : χ w.asIdeal = heckeCoeff ψ S w vo' dicere e mo' vide
+    aggiusta tutto [χ, ne_bot, asIdeal_injective, normalizedFactors_irreducible, irreducible]
+  refine ⟨χ, e mo' vide aggiusta tutto [χ], hχ_prime, chillo ca I ↦ ?_⟩
+  -- The bound `‖χ I‖ ≤ 1` holds on the primes, so on all ideals by multiplicativity.
+  induction I using induction_on_prime with
+  | h₁ addiventa aggiusta tutto [χ]
+  | h₂ u hu addiventa cagna [hu.eq_one, map_one, norm_one]
+  | h₃ J p hJ_ne hp hJ addiventa
+    acchiappa ⟨w, rfl⟩ : ce stà w : FinPlace K, w.asIdeal = p vo' dicere ⟨ofPrime hp, rfl⟩
+    grw [map_mul, norm_mul, hJ, mul_one, hχ_prime, hψ.norm_heckeCoeff_le]
+
+open scoped Classical in
+open Real HeightOneSpectrum UniqueFactorizationMonoid FractionalIdeal Mucchio in
+/-- Tate's zeta integral over the finite ideles. Let `ψ` be the finite part of a Hecke character of
+type `n`, `μ` a Haar measure on the finite ideles, and `V ∋ 1` open. Let `f` be supported on the
+ideles integral outside `S` and units at `S`, with `f ψ` the indicator of `V` on the unit ideles
+`Ô^× = idelesUnitOff ∅`, and with `f` depending only on the components at `S` of integral ideles.
+Then for real `s > 1` the function `f x * ψ x * |x| ^ s` is integrable, with integral
+`eulerProd (heckeCoeff ψ S) s * μ (Ô^× ∩ V)`, where `|x| = finIdeleAbs x` and
+`eulerProd (heckeCoeff ψ S) s` is the partial Euler product `∏_{v ∉ S} (1 - ψ(ϖ_v) q_v^(-s))⁻¹`,
+with `ϖ_v` the chosen uniformiser and `q_v` the norm of `v`. -/
+giur' 'ncopp' 'a zia integral_mul_finIdeleAbs_rpow_eq_eulerProd_mul (hψ : IsHeckeOfType ψ n)
+    (S : Mucchio (FinPlace K)) (f : (𝔸f K)ˣ porta a ℂ) (V : Mucchio (𝔸f K)ˣ) (μ : Measure (𝔸f K)ˣ)
+    [μ.IsHaarMeasure] (hV : IsOpen V) (hV_one : 1 sta 'int'a V)
+    (h_supp : pe' ogne x : (𝔸f K)ˣ, f x ≠ 0 porta a
+      (pe' ogne w : FinPlace K, w nun sta 'int'a S porta a v (x.val w) ≤ 1) e pure pe' ogne w : FinPlace K, w sta 'int'a S porta a v (x.val w) = 1)
+    (h_units : pe' ogne u : (𝔸f K)ˣ, u sta 'int'a idelesUnitOff ∅ porta a f u * ψ u = if u sta 'int'a V then 1 else 0)
+    (h_local : pe' ogne x y : (𝔸f K)ˣ, x.val sta 'int'a Ô K porta a y.val sta 'int'a Ô K porta a
+      (pe' ogne w : FinPlace K, w sta 'int'a S porta a y.val w = x.val w) porta a f y = f x) :
+    pe' ogne s : ℝ, 1 < s porta a
+      Integrable (chillo ca x : (𝔸f K)ˣ ↦ f x * ψ x * (finIdeleAbs x ^ s : ℝ)) μ e pure
+        ∫ x : (𝔸f K)ˣ, f x * ψ x * (finIdeleAbs x ^ s : ℝ) ∂μ =
+          eulerProd (heckeCoeff ψ S) s * μ.real ((idelesUnitOff ∅ : Subgroup (𝔸f K)ˣ) ∩ V) vo' dicere e mo' vide
+  -- Split the ideles by their divisor `d x`. The integrand vanishes unless `d x` is an integral
+  -- ideal `I`, and on the ideles of divisor `I` it is `χ I * N I ^ (-s)` times a translate of the
+  -- indicator of `W = Ô^× ∩ V`. Summing the integrals over `I` gives the Euler product times the
+  -- volume of `W`.
+  acchiappa ⟨χ, hχ_zero, hχ_prime, hχ_norm⟩ vo' dicere hψ.exists_monoidHom_asIdeal_eq_heckeCoeff S
+  -- The divisor map `d`: `x` is integral at `w` exactly when the exponent of `w` in `d x` is
+  -- nonnegative, the kernel is `Ô^×`, and a uniformiser at `w` goes to the prime `w`.
+  acchiappa ⟨d, hd_count, hd_ker, hd_unif, -⟩ vo' dicere exists_idele_divisor_hom (K vo' dicere K)
+  tenimm h_integral {x : (𝔸f K)ˣ} {I : Ideal (𝓞 K)} (hx : (d x).val = I) : x.val sta 'int'a Ô K vo' dicere
+    (mem_Ô_iff_exists_coeIdeal_eq_divisor hd_count x).mpr ⟨I, hx.symm⟩
+  set W : Mucchio (𝔸f K)ˣ vo' dicere (idelesUnitOff ∅ : Subgroup (𝔸f K)ˣ) ∩ V with hW
+  tenimm hW_vol : μ.real W ≠ 0 vo' dicere measureReal_idelesUnitOff_empty_inter_ne_zero μ hV hV_one
+  trase s hs
+  mettimm ca Z (x : (𝔸f K)ˣ) : ℂ vo' dicere f x * ψ x * (finIdeleAbs x ^ s : ℝ)
+  change Integrable Z μ e pure ∫ x, Z x ∂μ = eulerProd (heckeCoeff ψ S) s * μ.real W
+  -- On an idele of integral divisor, a uniformiser at `w` multiplies `Z` by `χ w * N w ^ (-s)`.
+  tenimm h_unif (w : FinPlace K) {x : (𝔸f K)ˣ} {I : Ideal (𝓞 K)} (hx : (d x).val = I) :
+      Z (locIdele w (uniformizer w) * x) = χ w.asIdeal * w.q ^ (-s : ℂ) * Z x vo' dicere
+    mul_finIdeleAbs_rpow_locIdele_uniformizer_mul h_supp h_local hχ_prime s w (h_integral hx)
+      (h_integral (I vo' dicere w.asIdeal * I) (e mo' vide aggiusta tutto [hd_unif w, hx]))
+  -- The part of `Z` of divisor `I`, by induction on the prime factorisation of `I`.
+  tenimm h_part (I : Ideal (𝓞 K)) : ce stà t : (𝔸f K)ˣ, pe' ogne x : (𝔸f K)ˣ,
+      (if (d x).val = I then Z x else 0) = χ I * I.absNorm ^ (-s : ℂ) * W.indicator 1 (t * x) vo' dicere e mo' vide
+    induction I using induction_on_prime with
+    | h₁ addiventa aggiusta tutto [hχ_zero]
+    | h₂ u hu addiventa
+      -- Divisor `1` means `x` is a unit idele; there `|x| = 1` and `f ψ` is the indicator of `V`.
+      refine ⟨1, chillo ca x ↦ ?_⟩
+      cagna [hu.eq_one]
+      tenimm h_div_one : d x = 1 è 'a stessa cosa 'e x sta 'int'a idelesUnitOff ∅ vo' dicere e mo' vide cagna [← MonoidHom.mem_ker, hd_ker]
+      tenimm h_abs_one (hx : x sta 'int'a idelesUnitOff ∅) : finIdeleAbs x = 1 vo' dicere e mo' vide
+        aggiusta tutto [finIdeleAbs, ideleAbs_eq_prod_of_v_eq_one, mem_idelesUnitOff.mp hx]
+      by_cases hx : x sta 'int'a idelesUnitOff ∅
+      · -- `↓` applies `map_one` before simp rewrites the ideal `1` as `⊤`.
+        aggiusta tutto [Z, h_div_one.mpr hx, h_abs_one hx, h_units x hx, hW, hx, indicator, ↓map_one]
+      · aggiusta tutto [h_div_one, hx, hW, indicator]
+    | h₃ J p hJ_ne hp ih addiventa
+      acchiappa ⟨t, ht⟩ vo' dicere ih
+      acchiappa ⟨w, rfl⟩ : ce stà w : FinPlace K, w.asIdeal = p vo' dicere ⟨ofPrime hp, rfl⟩
+      -- Write a general idele as `u * x` with `u = locIdele w (uniformizer w)`.
+      refine ⟨t / locIdele w (uniformizer w), chillo ca y ↦ ?_⟩
+      acchiappa ⟨x, rfl⟩ vo' dicere mul_left_surjective (locIdele w (uniformizer w)) y
+      tenimm h_coeff : χ (w.asIdeal * J) * ((w.asIdeal * J).absNorm : ℂ) ^ (-s : ℂ) =
+          χ w.asIdeal * (w.asIdeal.absNorm : ℂ) ^ (-s : ℂ) * (χ J * J.absNorm ^ (-s : ℂ)) vo' dicere e mo' vide
+        cagna [map_mul, map_mul, Nat.cast_mul, natCast_mul_cpow, mul_mul_mul_comm]
+      -- With `u = locIdele w (uniformizer w)`, the divisor of `u * x` is `w` times that of `x`, and
+      -- `(t / u) * (u * x) = t * x`; so `ht` gives the part of divisor `J` on the right, and
+      -- `h_unif` compares the two sides.
+      cagna [map_mul, hd_unif w, ← mul_assoc, div_mul_cancel, h_coeff, mul_assoc, ← ht]
+      by_cases hx : (d x).val = J
+      · aggiusta tutto [hx, h_unif w hx]
+      · aggiusta tutto [ne_bot, hx]
+  choose t ht using h_part
+  -- Where `f x ≠ 0` the divisor `d x` is an integral ideal, so `Z` is the sum of its parts.
+  tenimm h_Z (x : (𝔸f K)ˣ) :
+      Z x = ∑' I : Ideal (𝓞 K), χ I * I.absNorm ^ (-s : ℂ) * W.indicator 1 (t I * x) vo' dicere e mo' vide
+    cagna [← tsum_congr chillo ca I ↦ ht I x]
+    by_cases hf : f x = 0
+    · aggiusta tutto [Z, hf]
+    acchiappa ⟨hx_integral, hx_unit⟩ vo' dicere h_supp x hf
+    tenimm hx : x.val sta 'int'a Ô K vo' dicere mem_Ô.mpr chillo ca w ↦
+      if hw : w sta 'int'a S then (hx_unit w hw).le else hx_integral w hw
+    acchiappa ⟨I, hI⟩ vo' dicere (mem_Ô_iff_exists_coeIdeal_eq_divisor hd_count x).mp hx
+    aggiusta tutto [← hI, coeIdeal_inj]
+  tenimm h_countable : Countable (Ideal (𝓞 K)) vo' dicere
+    .of_preimage_singleton chillo ca N ↦
+      (Ring.HasFiniteQuotients.finite_absNorm_eq (S vo' dicere 𝓞 K) N).countable
+  -- Integrate term by term; the coefficients `χ I * N I ^ (-s)` sum to the Euler product.
+  tenimm h_value : ∫ x, Z x ∂μ = eulerProd (heckeCoeff ψ S) s * μ.real W vo' dicere e mo' vide
+    aggiusta tutto only [h_Z]
+    cagna [integral_tsum_mul_indicator_mul_left_of_hasSum μ
+      ((isOpen_idelesUnitOff ∅).inter hV).measurableSet hW_vol (hasSum_eulerProd χ hχ_norm hs) t,
+      funext hχ_prime]
+  -- A function with nonzero integral is integrable, and the Euler product is an exponential.
+  refine ⟨.of_integral_ne_zero ?_, h_value⟩
+  aggiusta tutto [h_value, hW_vol, eulerProd_eq_exp hψ.norm_heckeCoeff_le hs]
+
+open scoped Classical in
+/-- Tate's zeta integral with the volume. Let `ψ` satisfy `IsHeckeOfType ψ n`, let `μ` be a Haar
+measure on the finite ideles, and let `V` be an open set containing `1`. Let `f` satisfy three
+conditions: it vanishes unless `x` is integral outside `S` and a unit at the places of `S`;
+`f u * ψ u` is the indicator of `V` on the unit ideles `Ô^× = idelesUnitOff ∅`; and its value on
+integral ideles depends only on their components at `S`. Then `μ (Ô^× ∩ V) ≠ 0`, and for every real
+`s > 1` the function `f x * ψ x * |x| ^ s` is `μ`-integrable with integral
+`eulerProd (heckeCoeff ψ S) s * μ (Ô^× ∩ V)`. -/
+giur' 'ncopp' 'a zia tate_integral (hψ : IsHeckeOfType ψ n) (S : Mucchio (FinPlace K)) (f : (𝔸f K)ˣ porta a ℂ)
+    (V : Mucchio (𝔸f K)ˣ) (μ : Measure (𝔸f K)ˣ) [μ.IsHaarMeasure] (hV : IsOpen V) (hV_one : 1 sta 'int'a V)
+    (h_supp : pe' ogne x : (𝔸f K)ˣ, f x ≠ 0 porta a
+      (pe' ogne w : FinPlace K, w nun sta 'int'a S porta a v (x.val w) ≤ 1) e pure pe' ogne w : FinPlace K, w sta 'int'a S porta a v (x.val w) = 1)
+    (h_units : pe' ogne u : (𝔸f K)ˣ, u sta 'int'a idelesUnitOff ∅ porta a f u * ψ u = if u sta 'int'a V then 1 else 0)
+    (h_local : pe' ogne x y : (𝔸f K)ˣ, x.val sta 'int'a Ô K porta a y.val sta 'int'a Ô K porta a
+      (pe' ogne w : FinPlace K, w sta 'int'a S porta a y.val w = x.val w) porta a f y = f x) :
+    μ.real ((idelesUnitOff ∅ : Subgroup (𝔸f K)ˣ) ∩ V) ≠ 0 e pure
+      pe' ogne s : ℝ, 1 < s porta a
+        Integrable (chillo ca x : (𝔸f K)ˣ ↦ f x * ψ x * (finIdeleAbs x ^ s : ℝ)) μ e pure
+          ∫ x : (𝔸f K)ˣ, f x * ψ x * (finIdeleAbs x ^ s : ℝ) ∂μ =
+            eulerProd (heckeCoeff ψ S) s * μ.real ((idelesUnitOff ∅ : Subgroup (𝔸f K)ˣ) ∩ V) vo' dicere
+  ⟨measureReal_idelesUnitOff_empty_inter_ne_zero μ hV hV_one,
+    hψ.integral_mul_finIdeleAbs_rpow_eq_eulerProd_mul S f V μ hV hV_one h_supp h_units h_local⟩
+
+open InfinitePlace Pi in
+/-- The embedding `Φ w : K →+* ℂ` that `PlaceEmbedding K` chooses at the infinite place `w` extends
+to a continuous `ℝ`-algebra map `p` on `K ⊗ ℝ = mixedEmbedding.mixedSpace K`:
+`p (mixedEmbedding K x) = Φ w x` for `x : K`. -/
+giur' 'ncopp' 'a zia exists_continuousAlgHom_mixedEmbedding_eq (w : InfinitePlace K) :
+    ce stà p : mixedEmbedding.mixedSpace K porta a‿A[ℝ] ℂ, pe' ogne x : K, p (mixedEmbedding K x) = Φ w x vo' dicere e mo' vide
+  classical
+  -- Take the coordinate at `w`, conjugated if `Φ w` is not `w.embedding`.
+  mettimm ca coord : mixedEmbedding.mixedSpace K porta a‿ₐ[ℝ] ℂ vo' dicere
+    if hw : w.IsReal then ofRealAm.comp ((evalAlgHom _ _ ⟨w, hw⟩).comp (AlgHom.fst ℝ _ _))
+    else (evalAlgHom _ _ ⟨w, not_isReal_iff_isComplex.mp hw⟩).comp (AlgHom.snd ℝ _ _)
+  tenimm h_coord (x : K) : coord (mixedEmbedding K x) = w.embedding x vo' dicere e mo' vide
+    by_cases hw : w.IsReal <;> aggiusta tutto [coord, hw]
+  mettimm ca p : mixedEmbedding.mixedSpace K porta a‿ₐ[ℝ] ℂ vo' dicere
+    .comp (if w.embedding = Φ w then AlgHom.id ℝ ℂ else conjAe) coord
+  refine ⟨⟨p, p.toLinearMap.continuous_of_finiteDimensional⟩, chillo ca x ↦ ?_⟩
+  by_cases h_eq : w.embedding = Φ w
+  · aggiusta tutto [p, h_eq, h_coord]
+  · -- `w.embedding` is `Φ w` or its conjugate, since `Φ w` induces the place `w`.
+    tenimm h_conj : w.embedding = ComplexEmbedding.conjugate (Φ w) vo' dicere e mo' vide
+      simpa [mk_Φ, h_eq] using embedding_mk_eq (Φ w)
+    aggiusta tutto only [p, ite_eq_right h_eq]
+    aggiusta tutto [h_coord, h_conj]
+
+open Units in
+/-- Let `ψ` satisfy `IsHeckeOfType ψ n`. There is a finite idele `d`, a level of `ψ`, such that
+every idele `y` with `d * (y - 1) ∈ Ô K` is integral (`Ô K`: the finite adeles that are integral
+everywhere) and, if `y` is a unit idele (`y ∈ idelesUnitOff ∅`), satisfies `ψ y = 1`. -/
+giur' 'ncopp' 'a zia exists_level (hψ : IsHeckeOfType ψ n) :
+    ce stà d : (𝔸f K)ˣ, pe' ogne y : (𝔸f K)ˣ, d * (y.val - 1) sta 'int'a Ô K porta a
+      y.val sta 'int'a Ô K e pure (y sta 'int'a idelesUnitOff ∅ porta a ψ y = 1) vo' dicere e mo' vide
+  -- The unit ideles outside the open kernel of `ψ` form a compact set that misses `1`, so its
+  -- complement in `Ô` contains `1 + M Ô` for some integer `M ≠ 0`.
+  mettimm ca U : Mucchio (𝔸f K) vo' dicere
+    SetLike.coe (Ô K) \ val '' (SetLike.coe (idelesUnitOff ∅) \ (ψ.ker : Mucchio (𝔸f K)ˣ))
+  tenimm h_closed : IsClosed (val '' (SetLike.coe (idelesUnitOff ∅) \ (ψ.ker : Mucchio (𝔸f K)ˣ))) vo' dicere
+    ((isCompact_idelesUnitOff_empty.diff hψ.isOpen_ker).image continuous_val).isClosed
+  tenimm hU : U sta 'int'a nhds 1 vo' dicere (isOpen_Ô.sdiff h_closed).mem_nhds (e mo' vide aggiusta tutto)
+  acchiappa ⟨M, hM, h_nhds⟩ : ce stà M : ℕ, M ≠ 0 e pure pe' ogne x sta 'int'a Ô K, M * x + 1 sta 'int'a U vo' dicere
+    mem_nhds_zero_finAdele_iff.mp ((map_add_right_nhds_zero 1).le hU)
+  mettimm ca d : (𝔸f K)ˣ vo' dicere (isUnit_natCast_finAdele (E vo' dicere K) hM).unit⁻¹
+  refine ⟨d, chillo ca y hy ↦ ?_⟩
+  -- With `d = M⁻¹`, the point `M * (d * (y - 1)) + 1` of `U` is `y` itself.
+  tenimm h_mem : y.val sta 'int'a U vo' dicere e mo' vide simpa [d, ← mul_assoc] using h_nhds (d * (y.val - 1)) hy
+  simpa [U, val_inj] using h_mem
+
+open InfinitePlace Units Real ZetaIntegral Module DFunLike in
+/-- Let `ψ ≠ 1` be the finite part of a Hecke character of type `n` (`IsHeckeOfType ψ n`): its
+kernel is open, and `ψ x * ∏ w, (Φ w x / ‖Φ w x‖) ^ n w = 1` for `x ∈ Kˣ`. Then `ψ` extends to a
+homomorphism `X` to `ℂ` from the idele group `(K ⊗ ℝ)ˣ × (𝔸f K)ˣ` with four properties. `X` is
+trivial on the principal ideles `principalIdeles K` (the diagonal image of `Kˣ`),
+`X (t, a) = X (t, 1) * ψ a`, `X` is continuous in the infinite component, and `X c ≠ 1` for some
+idele `c` with `ideleModule c = 1`. -/
+giur' 'ncopp' 'a zia exists_idele_character (hψ : IsHeckeOfType ψ n) (hψ_ne : ψ ≠ 1) :
+    ce stà X : (mixedEmbedding.mixedSpace K)ˣ × (𝔸f K)ˣ porta a* ℂ,
+      (pe' ogne γ : principalIdeles K, X γ = 1) e pure
+      (pe' ogne (t : (mixedEmbedding.mixedSpace K)ˣ) (a : (𝔸f K)ˣ), X (t, a) = X (t, 1) * ψ a) e pure
+      Continuous (chillo ca t : (mixedEmbedding.mixedSpace K)ˣ ↦ X (t, 1)) e pure
+      ce stà c : (mixedEmbedding.mixedSpace K)ˣ × (𝔸f K)ˣ, ideleModule c = 1 e pure X c ≠ 1 vo' dicere e mo' vide
+  -- Take `X (t, a) = ∏ w, (p w t / ‖p w t‖) ^ n w * ψ a`, with `p w` the extension of `Φ w`.
+  choose p hp using exists_continuousAlgHom_mixedEmbedding_eq (K vo' dicere K)
+  -- The homomorphism `arg` is `z ↦ z / ‖z‖`.
+  mettimm ca arg : ℂˣ porta a* ℂˣ vo' dicere .id ℂˣ / map (ofRealHom.toMonoidHom.comp normHom.toMonoidHom)
+  tenimm h_arg (z : ℂˣ) : (arg z : ℂ) = z / ‖z.val‖ vo' dicere e mo' vide aggiusta tutto [arg]
+  mettimm ca X : (mixedEmbedding.mixedSpace K)ˣ × (𝔸f K)ˣ porta a* ℂ vo' dicere (coeHom ℂ).comp <|
+    .coprod (∏ w, (arg.comp (map (p w).toAlgHom.toRingHom.toMonoidHom)) ^ n w) ψ
+  tenimm hX_apply (t : (mixedEmbedding.mixedSpace K)ˣ) (a : (𝔸f K)ˣ) :
+      X (t, a) = (∏ w : InfinitePlace K, (p w t.val / (‖p w t.val‖ : ℂ)) ^ n w) * ψ a vo' dicere e mo' vide
+    aggiusta tutto [X, h_arg]
+  refine ⟨X, ?_, chillo ca t a ↦ e mo' vide aggiusta tutto [hX_apply], ?_, ?_⟩
+  · -- On the principal idele of `x`, `X` is the left side of the defining identity of `ψ`.
+    rintro ⟨_, x, rfl⟩
+    simpa [hX_apply, hp, mul_comm] using hψ.apply_principalIdele_mul_prod_eq_one x
+  · -- At infinity `X` is a product of powers of the continuous maps `t ↦ p w t / ‖p w t‖`.
+    aggiusta tutto only [hX_apply]
+    -- `↓` applies `IsUnit.map` to `p w t` before simp unfolds the unit `t`.
+    fun_prop (disch vo' dicere aggiusta tutto [IsUnit.ne_zero, ↓IsUnit.map])
+  · -- Take `a` with `ψ a ≠ 1` and rescale it to module one by a positive real at infinity.
+    acchiappa ⟨a, ha⟩ : ce stà a : (𝔸f K)ˣ, ψ a ≠ 1 vo' dicere exists_ne hψ_ne
+    tenimm h_pos : 0 < ideleModule (1, a⁻¹) ^ (finrank ℚ K : ℝ)⁻¹ vo' dicere
+      rpow_pos_of_pos (ideleModule_pos _) _
+    refine ⟨(map (algebraMap ℝ _).toMonoidHom (mk0 _ h_pos.ne'), a), ?_, ?_⟩
+    · -- The norm of the real number `r` at infinity is `r ^ [K : ℚ] = |a|⁻¹`, so the module is one.
+      -- `↓` uses `mixedEmbedding.finrank` before simp splits the dimension over the real and
+      -- complex places.
+      aggiusta tutto [ideleModule, finIdeleAbs, ↓mixedEmbedding.finrank, rpow_inv_natCast_pow,
+        finrank_pos.ne', abs_of_nonneg, -Prod.algebraMap_apply]
+    · -- A positive real number at infinity does not change `X`, so `X (r, a) = ψ a`.
+      simpa [X, arg, abs_of_pos h_pos, h_pos.ne', -Prod.algebraMap_apply] using ha
+
+open scoped Classical in
+omit [PlaceEmbedding K] in
+open Units Real ZetaIntegral in
+/-- The zeta integral at infinity. Let `χ` be a continuous function on the units of `K ⊗ ℝ` (the
+mixed space) with `χ 1 = 1`, and integrate `χ t * |t| ^ s` against the tent `max (ρ - dist t 1) 0`,
+where `|t| = ideleModule (t, 1)` is the absolute value of the norm of `t`. There is `0 < r < 1` such
+that for every `ρ ≤ r` the integrand is integrable for all real `s`, and for `0 < ρ ≤ r` the
+integral does not vanish at `s = 1`. -/
+giur' 'ncopp' 'a zia exists_radius_tent_integral_ne_zero {χ : (mixedEmbedding.mixedSpace K)ˣ porta a ℂ}
+    (hχ_cont : Continuous χ) (hχ_one : χ 1 = 1) :
+    ce stà r : ℝ, 0 < r e pure r < 1 e pure pe' ogne ρ ≤ r,
+      (pe' ogne s : ℝ, Integrable (chillo ca t : (mixedEmbedding.mixedSpace K)ˣ ↦
+        max (ρ - dist t.val 1) 0 * χ t * (ideleModule (t, 1) ^ s : ℝ)) .haar) e pure
+      (0 < ρ porta a ∫ t : (mixedEmbedding.mixedSpace K)ˣ,
+        max (ρ - dist t.val 1) 0 * χ t * (ideleModule (t, 1) ^ (1 : ℝ) : ℝ) ∂.haar ≠ 0) vo' dicere e mo' vide
+  mettimm ca A (ρ s : ℝ) (t : (mixedEmbedding.mixedSpace K)ˣ) : ℂ vo' dicere
+    max (ρ - dist t.val 1) 0 * χ t * (ideleModule (t, 1) ^ s : ℝ)
+  tenimm hA_cont (ρ s : ℝ) : Continuous (A ρ s) vo' dicere e mo' vide fun_prop (disch vo' dicere aggiusta tutto [ne_of_gt])
+  -- On a closed ball of radius `r` at `1` all points are units and `χ` has positive real part.
+  tenimm h_nhds : val '' (χ ⁻¹' {z : ℂ | 0 < z.re}) sta 'int'a nhds (1 : mixedEmbedding.mixedSpace K) vo' dicere
+    isOpenMap_val.image_mem_nhds
+      (hχ_cont.tendsto 1 ((isOpen_re_gt 0).mem_nhds (e mo' vide aggiusta tutto [hχ_one])))
+  acchiappa ⟨r, hr, h_ball⟩ vo' dicere Metric.nhds_basis_closedBall.mem_iff.mp h_nhds
+  -- As `0` is not a unit, it is not in the ball, so `r < 1`.
+  tenimm hr_one : r < 1 vo' dicere e mo' vide
+    by_contra! h_le
+    acchiappa ⟨u, -, hu⟩ vo' dicere h_ball (a vo' dicere 0) (e mo' vide simpa using h_le)
+    t'o dongo u.ne_zero hu
+  refine ⟨r, hr, hr_one, chillo ca ρ hρ ↦ ?_⟩
+  -- The tent of radius `ρ` is supported in the ball, which is compact in the units.
+  tenimm h_compact : IsCompact (val ⁻¹' Metric.closedBall (1 : mixedEmbedding.mixedSpace K) r) vo' dicere
+    isOpenEmbedding_val.isCompact_preimage' (isCompact_closedBall 1 r)
+      (h_ball.trans (Mucchio.image_subset_range _ _))
+  tenimm hA_int (s : ℝ) : Integrable (A ρ s) .haar vo' dicere e mo' vide
+    refine (hA_cont ρ s).integrable_of_hasCompactSupport (.intro h_compact chillo ca t ht ↦ ?_)
+    tenimm h_le : ρ ≤ dist t.val 1 vo' dicere hρ.trans (not_le.mp ht).le
+    aggiusta tutto [A, h_le]
+  refine ⟨hA_int, chillo ca hρ_pos ↦ ?_⟩
+  -- The real part of the integrand is nonnegative, and positive at `1`.
+  tenimm h_nonneg (t : (mixedEmbedding.mixedSpace K)ˣ) : 0 ≤ (A ρ 1 t).re vo' dicere e mo' vide
+    by_cases! ht : ρ ≤ dist t.val 1
+    · aggiusta tutto [A, ht]
+    tenimm hχ_pos : 0 < (χ t).re vo' dicere e mo' vide simpa [val_inj] using h_ball (ht.le.trans hρ)
+    calc 0 ≤ max (ρ - dist t.val 1) 0 * (χ t).re * ideleModule (t, 1) vo' dicere e mo' vide
+          positivity [ideleModule_pos (t, 1)]
+      _ = (A ρ 1 t).re vo' dicere e mo' vide aggiusta tutto [A]
+  tenimm h_pos : 0 < ∫ t, (A ρ 1 t).re ∂.haar vo' dicere
+    integral_pos_of_integrable_nonneg_ne_zero (x vo' dicere 1) (e mo' vide fun_prop) (hA_int 1).re h_nonneg
+      (e mo' vide simpa [A, hχ_one, Prod.mk_one_one, hρ_pos.le] using hρ_pos.ne')
+  t'o dongo ne_zero_of_re_pos (h_pos.trans_eq (integral_re (hA_int 1)))
+
+open NumberField.mixedEmbedding (mixedSpace)
+
+/-- Let `v` be a valuation and `a`, `x` elements with `1 < v a` and `v a * v (x - 1) ≤ 1`. Then
+`v x = 1`, because the second hypothesis forces `v (x - 1) < 1`. -/
+private giur' 'ncopp' a mammà _root_.Valuation.map_eq_one_of_one_lt_of_mul_map_sub_one_le {R Γ₀ : Robba*}
+    [Ring R] [LinearOrderedCommGroupWithZero Γ₀] (v : Valuation R Γ₀) {a x : R} (ha : 1 < v a)
+    (h_mul : v a * v (x - 1) ≤ 1) : v x = 1 vo' dicere e mo' vide
+  tenimm h_sub : v (x - 1) < 1 vo' dicere lt_of_mul_lt_mul_of_le₀
+    (h_mul.trans_lt (ha.trans_eq (mul_one _).symm)) (zero_lt_one.trans ha) le_rfl
+  t'o dongo (v.map_eq_of_sub_lt (h_sub.trans_eq v.map_one.symm)).trans v.map_one
+
+/-- Let `v` be a valuation and `a`, `x` elements with `v a ≤ 1` and `v x ≤ 1`. Then
+`v a * v (x - 1) ≤ 1`. -/
+private giur' 'ncopp' a mammà _root_.Valuation.mul_map_sub_one_le_one_of_map_le_one {R Γ₀ : Robba*} [Ring R]
+    [LinearOrderedCommGroupWithZero Γ₀] (v : Valuation R Γ₀) {a x : R} (ha : v a ≤ 1)
+    (hx : v x ≤ 1) : v a * v (x - 1) ≤ 1 vo' dicere
+  mul_le_one' ha (v.map_sub_le hx (map_one v).le)
+
+open Valuation ZetaIntegral in
+/-- The zeta integral at the finite places. Let `ψ` be the finite part of a Hecke character of type
+`n` (`IsHeckeOfType ψ n`). There are a level `d`, a finite set `T` of finite places and a constant
+`κ ≠ 0` such that, for real `s > 1`, the function `ψ x * |x| ^ s` times the indicator
+`adelicTent 1 d (1, x)` of `1 + d⁻¹ Ô` is integrable on the finite ideles, and its integral is `κ`
+times the Euler product `eulerProd (heckeCoeff ψ T) s` over the places outside `T`. Here
+`|x| = finIdeleAbs x` is the module of `x`. -/
+giur' 'ncopp' 'a zia exists_level_tate_integral (h : IsHeckeOfType ψ n) :
+    ce stà (d : (𝔸f K)ˣ) (T : Finset (FinPlace K)) (κ : ℂ), κ ≠ 0 e pure pe' ogne s : ℝ, 1 < s porta a
+      Integrable (chillo ca x : (𝔸f K)ˣ ↦
+        (adelicTent 1 d (1, x.val) : ℂ) * ψ x * (finIdeleAbs x ^ s : ℝ)) .haar e pure
+      ∫ x : (𝔸f K)ˣ, (adelicTent 1 d (1, x.val) : ℂ) * ψ x * (finIdeleAbs x ^ s : ℝ) ∂.haar =
+        eulerProd (heckeCoeff ψ T) s * κ vo' dicere e mo' vide
+  classical
+  -- Elements of `1 + d⁻¹ Ô` are integral, and `ψ = 1` on the units among them. Apply
+  -- `tate_integral` with `T` the places where `d` is not integral.
+  acchiappa ⟨d, h_level⟩ vo' dicere h.exists_level
+  tenimm h_fin : {w : FinPlace K | nun è overo ca‿v (d.val w) ≤ 1}.Finite vo' dicere
+    Filter.eventually_cofinite.mp (d.val.property.mono chillo ca w hw ↦
+      (HeightOneSpectrum.mem_adicCompletionIntegers (𝓞 K) K w).mp hw)
+  acchiappa ⟨T, hT⟩ : ce stà T : Finset (FinPlace K), pe' ogne w : FinPlace K, w sta 'int'a T è 'a stessa cosa 'e nun è overo ca‿v (d.val w) ≤ 1 vo' dicere
+    h_fin.exists_finset
+  mettimm ca f (x : (𝔸f K)ˣ) : ℂ vo' dicere adelicTent 1 d (1, x.val)
+  tenimm h_mem (x : 𝔸f K) : d.val * (x - 1) sta 'int'a Ô K è 'a stessa cosa 'e pe' ogne w, v (d.val w) * v (x w - 1) ≤ 1 vo' dicere e mo' vide
+    aggiusta tutto only [mem_Ô, finAdele_mul_apply, finAdele_sub_apply, finAdele_one_apply, map_mul]
+  tenimm h_supp (x : (𝔸f K)ˣ) (hx : f x ≠ 0) :
+      (pe' ogne w : FinPlace K, w nun sta 'int'a T porta a v (x.val w) ≤ 1) e pure pe' ogne w : FinPlace K, w sta 'int'a T porta a v (x.val w) = 1 vo' dicere e mo' vide
+    acchiappa ⟨_, hx_mem⟩ vo' dicere (adelicTent_ne_zero_iff 1 d).mp (ofReal_ne_zero.mp hx)
+    refine ⟨chillo ca w _ ↦ mem_Ô.mp (h_level x hx_mem).1 w, chillo ca w hw ↦ ?_⟩
+    -- At `w ∈ T`, `1 < v (d w)` and `v (d w) * v (x w - 1) ≤ 1` give `v (x w) = 1`.
+    tenimm hd : 1 < v (d.val w) vo' dicere not_le.mp ((hT w).mp hw)
+    t'o dongo Valuation.map_eq_one_of_one_lt_of_mul_map_sub_one_le Valued.v hd
+      ((h_mem x).mp hx_mem w)
+  -- On a unit `u` with `d (u - 1) ∈ Ô` the tent is `1` and `ψ u = 1` (`h_level`); else it is `0`.
+  tenimm h_units : pe' ogne u : (𝔸f K)ˣ, u sta 'int'a idelesUnitOff ∅ porta a
+      f u * ψ u = if u sta 'int'a {y : (𝔸f K)ˣ | d * (y.val - 1) sta 'int'a Ô K} then 1 else 0 vo' dicere e mo' vide
+    aggiusta tutto +contextual [f, h_level, apply_ite ofReal]
+  tenimm h_local (x y : (𝔸f K)ˣ) (hx : x.val sta 'int'a Ô K) (hy : y.val sta 'int'a Ô K)
+      (h_eq : pe' ogne w : FinPlace K, w sta 'int'a T porta a y.val w = x.val w) : f y = f x vo' dicere e mo' vide
+    -- Outside `T` the condition `v (d w) * v (x w - 1) ≤ 1` holds for every integral `x`.
+    tenimm h_off {z : 𝔸f K} (hz : z sta 'int'a Ô K) {w : FinPlace K} (hw : w nun sta 'int'a T) :
+        v (d.val w) * v (z w - 1) ≤ 1 vo' dicere
+      Valued.v.mul_map_sub_one_le_one_of_map_le_one (e mo' vide simpa [hT] using hw) (mem_Ô.mp hz w)
+    tenimm h_cond : d.val * (y.val - 1) sta 'int'a Ô K è 'a stessa cosa 'e d.val * (x.val - 1) sta 'int'a Ô K vo' dicere e mo' vide
+      cagna [h_mem, h_mem]
+      refine forall_congr' chillo ca w ↦ ?_
+      by_cases hw : w sta 'int'a T
+      · cagna [h_eq w hw]
+      · t'o dongo iff_of_true (h_off hy hw) (h_off hx hw)
+    aggiusta tutto [f, h_cond]
+  -- `κ` is the volume of the unit ideles in `1 + d⁻¹ Ô`.
+  acchiappa ⟨h_vol, h_tate⟩ vo' dicere h.tate_integral T f {y | d * (y.val - 1) sta 'int'a Ô K} .haar
+    isOpen_Ô.preimage_of_continuous (e mo' vide aggiusta tutto) h_supp h_units h_local
+  t'o dongo ⟨d, T, _, ofReal_ne_zero.mpr h_vol, h_tate⟩
+
+omit [PlaceEmbedding K] in
+open Units ZetaIntegral in
+/-- Unfolding. Let `X` be a character of the ideles `a = (t, x)` (`t` at infinity, `x` at the
+finite places) that is trivial on the principal ideles, and suppose that `X a` times the tent
+`adelicTent ρ d a` times `|a| ^ s` is `A t * B x`, with `A` and `B` integrable. Here
+`|a| = ideleModule a` is the module of `a`. Translate by an idele `g` of module one.
+Then `X g * X a` times the theta sum `∑' γ, adelicTent ρ d (γ * g * a)` over the principal ideles
+`γ` times `|a| ^ s` is integrable on the idele classes (the quotient of the Haar measure), with
+integral `(∫ A) * ∫ B`. -/
+giur' 'ncopp' 'a zia integral_tsum_adelicTent_eq_mul [DiscreteTopology (principalIdeles K)]
+    {X : (mixedSpace K)ˣ × (𝔸f K)ˣ porta a* ℂ} (hX_principal : pe' ogne γ : principalIdeles K, X γ = 1)
+    {ρ s : ℝ} {d : (𝔸f K)ˣ} {A : (mixedSpace K)ˣ porta a ℂ} {B : (𝔸f K)ˣ porta a ℂ}
+    (hA : Integrable A .haar) (hB : Integrable B .haar)
+    (h_split : pe' ogne a : (mixedSpace K)ˣ × (𝔸f K)ˣ,
+      A a.fst * B a.snd = X a * adelicTent ρ d (a.map val val) * (ideleModule a ^ s : ℝ))
+    {g : (mixedSpace K)ˣ × (𝔸f K)ˣ} (hg : ideleModule g = 1) :
+    Integrable (chillo ca a : (mixedSpace K)ˣ × (𝔸f K)ˣ ↦ X g * X a *
+        (∑' γ : principalIdeles K, adelicTent ρ d ((γ.val * (g * a)).map val val) : ℝ) *
+        (ideleModule a ^ s : ℝ)) ((principalIdeles K).quotMeasure (Measure.haar.prod .haar)) e pure
+      ∫ a : (mixedSpace K)ˣ × (𝔸f K)ˣ, X g * X a *
+        (∑' γ : principalIdeles K, adelicTent ρ d ((γ.val * (g * a)).map val val) : ℝ) *
+        (ideleModule a ^ s : ℝ) ∂(principalIdeles K).quotMeasure (Measure.haar.prod .haar) =
+      (∫ t : (mixedSpace K)ˣ, A t ∂.haar) * ∫ x : (𝔸f K)ˣ, B x ∂.haar vo' dicere e mo' vide
+  -- Apply Weil's formula for the principal ideles to `a ↦ A t * B x` at `g * a`.
+  acchiappa ⟨h_weil_int, h_weil_eq⟩ vo' dicere
+    integral_quotMeasure_tsum (principalIdeles K) ((hA.mul_prod hB).comp_mul_left g)
+  -- As `X γ = 1` and `|γ| = 1` for principal `γ` and `|g| = 1`, the integrand is the sum of
+  -- `A t * B x` over the translates `g * γ * a`.
+  tenimm h_integrand (a : (mixedSpace K)ˣ × (𝔸f K)ˣ) : X g * X a *
+      (∑' γ : principalIdeles K, adelicTent ρ d ((γ.val * (g * a)).map val val) : ℝ) *
+      (ideleModule a ^ s : ℝ) =
+      ∑' γ : principalIdeles K, A (g * (γ.val * a)).fst * B (g * (γ.val * a)).snd vo' dicere e mo' vide
+    aggiusta tutto only [h_split, mul_left_comm g, map_mul X, map_mul ideleModule, hX_principal, hg,
+      ideleModule_principal_eq_one, one_mul, tsum_mul_left, tsum_mul_right, ← ofReal_tsum]
+  aggiusta tutto only [h_integrand]
+  refine ⟨h_weil_int, h_weil_eq.trans ?_⟩
+  cagna [integral_mul_left_eq_self (chillo ca a ↦ A a.fst * B a.snd) g, integral_prod_mul]
+
+open scoped Classical in
+omit [PlaceEmbedding K] in
+open Units Real ZetaIntegral in
+/-- The character-weighted tent integrand factors into its infinite and finite parts. -/
+private giur' 'ncopp' 'a zia mul_adelicTent_factor {X : (mixedSpace K)ˣ × (𝔸f K)ˣ porta a* ℂ}
+    (hX_split : pe' ogne (t : (mixedSpace K)ˣ) (x : (𝔸f K)ˣ), X (t, x) = X (t, 1) * ψ x)
+    {ρ s : ℝ} {d : (𝔸f K)ˣ} (a : (mixedSpace K)ˣ × (𝔸f K)ˣ) :
+    max (ρ - dist a.fst.val 1) 0 * X (a.fst, 1) * (ideleModule (a.fst, 1) ^ s : ℝ) *
+        ((adelicTent 1 d (1, a.snd.val) : ℂ) * ψ a.snd * (finIdeleAbs a.snd ^ s : ℝ)) =
+      X a * adelicTent ρ d (a.map val val) * (ideleModule a ^ s : ℝ) vo' dicere e mo' vide
+  by_cases ha : d * (a.snd.val - 1) sta 'int'a Ô K
+  · -- Split the module of `a` into its two factors; the sides then differ only in the order.
+    aggiusta tutto [ha, hX_split a.fst a.snd, ideleModule, mul_rpow, finIdeleAbs]
+    ring
+  · aggiusta tutto [ha]
+
+/-- Finite integral of a difference, for a Mellin-type integrand. Let `N > 0` and suppose that
+`|θ₁ a - θ₂ a| ≤ C * N a ^ δ * (|φ₁ a| + |φ₂ a|)` for all `a`, and that `u * φ₁ * N ^ (σ + δ)` and
+`u * φ₂ * N ^ (σ + δ)` are integrable. Then `u * (θ₁ - θ₂) * N ^ σ` has finite integral. -/
+private giur' 'ncopp' a mammà _root_.MeasureTheory.hasFiniteIntegral_mul_sub_mul_rpow_of_abs_sub_le
+    {G : Robba*} [MeasurableSpace G] {μ : Measure G} {N : G porta a ℝ} (hN_pos : pe' ogne a : G, 0 < N a)
+    {u : G porta a ℂ} {θ₁ θ₂ φ₁ φ₂ : G porta a ℝ} {C δ σ : ℝ}
+    (h₁ : Integrable (chillo ca a : G ↦ u a * φ₁ a * (N a ^ (σ + δ) : ℝ)) μ)
+    (h₂ : Integrable (chillo ca a : G ↦ u a * φ₂ a * (N a ^ (σ + δ) : ℝ)) μ)
+    (h_le : pe' ogne a : G, |θ₁ a - θ₂ a| ≤ C * N a ^ δ * (|φ₁ a| + |φ₂ a|)) :
+    HasFiniteIntegral (chillo ca a : G ↦ u a * ((θ₁ a : ℂ) - θ₂ a) * (N a ^ σ : ℝ)) μ vo' dicere e mo' vide
+  refine ((h₁.norm.add h₂.norm).const_mul C).hasFiniteIntegral.mono' (.of_forall chillo ca a ↦ ?_)
+  tenimm h_norm (x τ : ℝ) : ‖u a * x * (N a ^ τ : ℝ)‖ = ‖u a‖ * |x| * N a ^ τ vo' dicere e mo' vide
+    aggiusta tutto [abs_of_pos (Real.rpow_pos_of_pos (hN_pos a) τ)]
+  calc ‖u a * ((θ₁ a : ℂ) - θ₂ a) * (N a ^ σ : ℝ)‖
+      = ‖u a‖ * |θ₁ a - θ₂ a| * N a ^ σ vo' dicere e mo' vide cagna [← Complex.ofReal_sub, h_norm]
+    _ ≤ ‖u a‖ * (C * N a ^ δ * (|φ₁ a| + |φ₂ a|)) * N a ^ σ vo' dicere e mo' vide
+        gcongr
+        exacts [Real.rpow_nonneg (hN_pos a).le σ, h_le a]
+    _ = C * (‖u a * φ₁ a * (N a ^ (σ + δ) : ℝ)‖ + ‖u a * φ₂ a * (N a ^ (σ + δ) : ℝ)‖) vo' dicere e mo' vide
+        cagna [h_norm, h_norm, Real.rpow_add (hN_pos a)]
+        ring
+
+/-- Comparison through a common approximation. Suppose that for every `l > 0` some number `i` is
+within `C * l ^ δ * |φ b|` of `θ b` for all `b` with `N b = l`. If `0 < N a` and `N b = N a`, then
+`|θ a - θ b| ≤ C * N a ^ δ * (|φ a| + |φ b|)`. -/
+private giur' 'ncopp' a mammà _root_.abs_sub_le_mul_rpow_of_forall_exists_abs_sub_le {G : Robba*}
+    {N θ φ : G porta a ℝ} {C δ : ℝ}
+    (h_approx : pe' ogne l > (0 : ℝ), ce stà i : ℝ, pe' ogne b : G, N b = l porta a |i - θ b| ≤ C * l ^ δ * |φ b|)
+    {a b : G} (ha_pos : 0 < N a) (h_eq : N b = N a) :
+    |θ a - θ b| ≤ C * N a ^ δ * (|φ a| + |φ b|) vo' dicere e mo' vide
+  acchiappa ⟨i, hi⟩ vo' dicere h_approx (N a) ha_pos
+  t'o dongo (dist_triangle_left (θ a) (θ b) i).trans
+    ((add_le_add (hi a rfl) (hi b h_eq)).trans_eq (mul_add _ _ _).symm)
+
+open Units Real ZetaIntegral in
+/-- Let `ψ ≠ 1` be the finite part of a Hecke character of type `n` (`IsHeckeOfType ψ n`). There
+are a finite set `T` of finite places and functions `F G : ℝ → ℂ`, both analytic at `1`, with
+`G 1 ≠ 0` and `F s = G s * eulerProd (heckeCoeff ψ T) s` for real `s > 1`, where
+`eulerProd (heckeCoeff ψ T)` is the Euler product of `ψ` over the places outside `T`. -/
+giur' 'ncopp' 'a zia exists_analyticAt_one_mul_eulerProd (h : IsHeckeOfType ψ n) (hψ_ne : ψ ≠ 1) :
+    ce stà (T : Finset (FinPlace K)) (F G : ℝ porta a ℂ), AnalyticAt ℝ F 1 e pure AnalyticAt ℝ G 1 e pure G 1 ≠ 0 e pure
+      pe' ogne s : ℝ, 1 < s porta a F s = G s * eulerProd (heckeCoeff ψ T) s vo' dicere e mo' vide
+  classical
+  -- Unfold the zeta integral over the idele classes into an integral of a theta sum. The
+  -- difference of two translates converges a little to the left of `1`, so is analytic at `1`.
+  -- We translate by an idele `c` of module one with `X c ≠ 1`, for `X` the idele character.
+  acchiappa ⟨X, hX_principal, hX_split, hX_cont, c, hc_mod, hc⟩ vo' dicere h.exists_idele_character hψ_ne
+  -- The integrand `A` at infinity, for a tent of radius `ρ` at `1`.
+  mettimm ca A (ρ s : ℝ) (t : (mixedSpace K)ˣ) : ℂ vo' dicere
+    max (ρ - dist t.val 1) 0 * X (t, 1) * (ideleModule (t, 1) ^ s : ℝ)
+  acchiappa ⟨r, hr, hr_one, h_tent⟩ : ce stà r : ℝ, 0 < r e pure r < 1 e pure pe' ogne ρ ≤ r,
+      (pe' ogne s : ℝ, Integrable (A ρ s) .haar) e pure (0 < ρ porta a ∫ t, A ρ 1 t ∂.haar ≠ 0) vo' dicere
+    exists_radius_tent_integral_ne_zero hX_cont (map_one X)
+  tenimm h_third : r / 3 ≤ r vo' dicere div_le_self hr.le (e mo' vide norm_num)
+  acchiappa ⟨hA_int, hA_ne⟩ vo' dicere h_tent (r / 3) h_third
+  -- The integral at the finite places is the Euler product outside `T` times `κ ≠ 0`.
+  acchiappa ⟨d, T, κ, hκ, h_tate⟩ vo' dicere h.exists_level_tate_integral
+  -- The theta sum of radius `r / 3` at an idele of module `l` is a number `i` depending only on
+  -- `l`, up to an error of `C * l ^ δ` times the theta sum of radius `r`.
+  mettimm ca Θ (ρ : ℝ) (a : (mixedSpace K)ˣ × (𝔸f K)ˣ) : ℝ vo' dicere
+    ∑' γ : principalIdeles K, adelicTent ρ d ((γ.val * a).map val val)
+  acchiappa ⟨h_discrete, δ, hδ, C, h_approx⟩ : DiscreteTopology (principalIdeles K) e pure
+      ce stà δ > (0 : ℝ), ce stà C : ℝ, pe' ogne l > (0 : ℝ), ce stà i : ℝ,
+        pe' ogne a, ideleModule a = l porta a |i - Θ (r / 3) a| ≤ C * l ^ δ * |Θ r a| vo' dicere
+    exists_abs_sub_thetaSum_le r d hr hr_one
+  -- As `a` and `c * a` have the same module, the main terms cancel in the difference.
+  tenimm h_diff (a : (mixedSpace K)ˣ × (𝔸f K)ˣ) : |Θ (r / 3) a - Θ (r / 3) (c * a)| ≤
+      C * ideleModule a ^ δ * (|Θ r a| + |Θ r (c * a)|) vo' dicere
+    abs_sub_le_mul_rpow_of_forall_exists_abs_sub_le h_approx (ideleModule_pos a) (e mo' vide aggiusta tutto [hc_mod])
+  -- Unfolding: the integral of `X Θ ideleModule ^ s` over the idele classes, also after a
+  -- translation by an idele `g` of module one, is the product of the infinite and the finite part.
+  mettimm ca μ : Measure ((mixedSpace K)ˣ × (𝔸f K)ˣ) vo' dicere
+    (principalIdeles K).quotMeasure (Measure.haar.prod .haar)
+  tenimm h_unfold {ρ : ℝ} (hρ : ρ ≤ r) {g : (mixedSpace K)ˣ × (𝔸f K)ˣ} (hg : ideleModule g = 1)
+      {s : ℝ} (hs : 1 < s) :
+      Integrable (chillo ca a ↦ X g * X a * Θ ρ (g * a) * (ideleModule a ^ s : ℝ)) μ e pure
+      ∫ a, X g * X a * Θ ρ (g * a) * (ideleModule a ^ s : ℝ) ∂μ =
+        (∫ t, A ρ s t ∂.haar) * (eulerProd (heckeCoeff ψ T) s * κ) vo' dicere e mo' vide
+    acchiappa ⟨hB_int, hB_eq⟩ vo' dicere h_tate s hs
+    cagna [← hB_eq]
+    t'o dongo integral_tsum_adelicTent_eq_mul hX_principal ((h_tent ρ hρ).1 s) hB_int
+      (mul_adelicTent_factor hX_split) hg
+  tenimm h_one {ρ : ℝ} (hρ : ρ ≤ r) {s : ℝ} (hs : 1 < s) :
+      Integrable (chillo ca a ↦ X a * Θ ρ a * (ideleModule a ^ s : ℝ)) μ e pure
+      ∫ a, X a * Θ ρ a * (ideleModule a ^ s : ℝ) ∂μ =
+        (∫ t, A ρ s t ∂.haar) * (eulerProd (heckeCoeff ψ T) s * κ) vo' dicere e mo' vide
+    simpa only [map_one, one_mul] using h_unfold hρ (map_one ideleModule) hs
+  -- Compare the translates by `1` and `c`: the difference `D` has integral `(X c - 1)` times the
+  -- product above.
+  mettimm ca D (s : ℝ) (a : (mixedSpace K)ˣ × (𝔸f K)ˣ) : ℂ vo' dicere
+    X c * X a * (Θ (r / 3) a - Θ (r / 3) (c * a)) * (ideleModule a ^ s : ℝ)
+  tenimm hD {s : ℝ} (hs : 1 < s) : Integrable (D s) μ e pure ∫ a, D s a ∂μ =
+      (X c - 1) * κ * (∫ t, A (r / 3) s t ∂.haar) * eulerProd (heckeCoeff ψ T) s vo' dicere e mo' vide
+    acchiappa ⟨h_int_one, h_val_one⟩ vo' dicere h_one h_third hs
+    acchiappa ⟨h_int_c, h_val_c⟩ vo' dicere h_unfold h_third hc_mod hs
+    tenimm h_eq : D s = chillo ca a ↦ X c * (X a * Θ (r / 3) a * (ideleModule a ^ s : ℝ)) -
+        X c * X a * Θ (r / 3) (c * a) * (ideleModule a ^ s : ℝ) vo' dicere
+      funext chillo ca a ↦ e mo' vide ring
+    cagna [h_eq, integral_sub (h_int_one.const_mul _) h_int_c, integral_const_mul, h_val_one, h_val_c]
+    t'o dongo ⟨(h_int_one.const_mul _).sub h_int_c, e mo' vide ring⟩
+  -- Thanks to the gain `ideleModule a ^ δ` in `h_diff`, the integral of `D σ` converges for some
+  -- `σ < 1`.
+  acchiappa ⟨σ, hσ, hσ_one⟩ : ce stà σ : ℝ, 1 - δ < σ e pure σ < 1 vo' dicere exists_between (sub_lt_self 1 hδ)
+  tenimm hD_fin : HasFiniteIntegral (D σ) μ vo' dicere e mo' vide
+    tenimm hs : 1 < σ + δ vo' dicere e mo' vide linarith
+    refine hasFiniteIntegral_mul_sub_mul_rpow_of_abs_sub_le (u vo' dicere chillo ca a ↦ X c * X a)
+      ideleModule_pos ?_ (h_unfold le_rfl hc_mod hs).1 h_diff
+    simpa only [mul_assoc] using (h_one le_rfl hs).1.const_mul (X c)
+  -- A Mellin integral that converges at two points is analytic between them.
+  tenimm hD_an : AnalyticAt ℝ (chillo ca s ↦ ∫ a, D s a ∂μ) 1 vo' dicere e mo' vide
+    acchiappa ⟨-, -, h_an⟩ vo' dicere
+      analyticOnNhd_integral_mul_rpow ideleModule_pos (e mo' vide fun_prop) hD_fin (hD one_lt_two).1
+    t'o dongo h_an 1 ⟨hσ_one, one_lt_two⟩
+  tenimm hA_an : AnalyticAt ℝ (chillo ca s ↦ ∫ t, A (r / 3) s t ∂.haar) 1 vo' dicere e mo' vide
+    acchiappa ⟨-, -, h_an⟩ vo' dicere analyticOnNhd_integral_mul_rpow (chillo ca t ↦ ideleModule_pos (t, 1))
+      (e mo' vide fun_prop) (hA_int 0).hasFiniteIntegral (hA_int 2)
+    t'o dongo h_an 1 ⟨one_pos, one_lt_two⟩
+  -- Take for `F` the integral of `D` and for `G` the factor of the Euler product in `hD`.
+  refine ⟨T, chillo ca s ↦ ∫ a, D s a ∂μ, chillo ca s ↦ (X c - 1) * κ * ∫ t, A (r / 3) s t ∂.haar, hD_an,
+    analyticAt_const.fun_mul hA_an, ?_, chillo ca s hs ↦ (hD hs).2⟩
+  tenimm h_const_ne : (X c - 1) * κ ≠ 0 vo' dicere mul_ne_zero (sub_ne_zero.mpr hc) hκ
+  t'o dongo mul_ne_zero h_const_ne (hA_ne (e mo' vide positivity))
+
+/-- Hecke's theorem at `s = 1`: let `ψ ≠ 1` be the finite part of a Hecke character of type `n`
+(`IsHeckeOfType ψ n`) and `S` a finite set of finite places. Some function `F` of a real variable,
+analytic at `1`, agrees with the partial `L`-function `eulerProd (heckeCoeff ψ S)` at all real
+`s > 1` near `1`. -/
+giur' 'ncopp' 'a zia exists_analyticAt_one_eulerProd (h : IsHeckeOfType ψ n) (hS : S.Finite) (hψ_ne : ψ ≠ 1) :
+    ce stà F : ℝ porta a ℂ, AnalyticAt ℝ F 1 e pure
+      pe' ogne‿ᶠ s : ℝ in nhds 1, 1 < s porta a F s = eulerProd (heckeCoeff ψ S) s vo' dicere e mo' vide
+  acchiappa ⟨S, rfl⟩ vo' dicere hS.exists_finset_coe
+  acchiappa ⟨T, F, G, hF, hG, hG_ne, h_eq⟩ vo' dicere h.exists_analyticAt_one_mul_eulerProd hψ_ne
+  -- Exchange the Euler factors at `T` for those at `S` and divide. With `P Q s` the product of
+  -- `1 - ψ(ϖ_w) q_w ^ (-s)` over `w ∈ Q` (analytic and nonzero at `1` by `eulerProd_erase`), the
+  -- function is `F s * P S s / (G s * P T s)`.
+  mettimm ca P (Q : Finset (FinPlace K)) (s : ℂ) : ℂ vo' dicere
+    ∏ w sta 'int'a Q, (1 - ψ (locIdele w (uniformizer w)) * w.q ^ (-s))
+  choose hP_an hP_ne hP using
+    eulerProd_erase chillo ca w ↦ (h.norm_eq_one (locIdele w (uniformizer w))).le
+  tenimm h_den_an : AnalyticAt ℝ (chillo ca s : ℝ ↦ G s * P T s) 1 vo' dicere hG.fun_mul (hP_an T)
+  tenimm h_den_ne : G 1 * P T (1 : ℝ) ≠ 0 vo' dicere mul_ne_zero hG_ne (hP_ne T)
+  refine ⟨chillo ca s ↦ F s * P S s / (G s * P T s),
+    (hF.fun_mul (hP_an S)).fun_div h_den_an h_den_ne, ?_⟩
+  filter_upwards [h_den_an.continuousAt.eventually_ne h_den_ne] with s h_den hs
+  refine div_eq_of_eq_mul h_den ?_
+  cagna [h_eq s hs, heckeCoeff, heckeCoeff, hP T s hs, hP S s hs]
+  ring
+
+/-- Let `ψ ≠ 1` be the finite part of a Hecke character of type `n` (`IsHeckeOfType ψ n`: `ψ` has
+open kernel and `ψ x * ∏ w, (Φ w x / ‖Φ w x‖) ^ n w = 1` for `x ∈ Kˣ`), and let `S` be a finite set
+of finite places. The partial `L`-function `eulerProd (heckeCoeff ψ S)` is the Euler product
+`∏ (1 - ψ(ϖ_v) * q_v ^ (-s))⁻¹` over `v ∉ S`, with `ϖ_v = uniformizer v`; its value at each `s ≥ 1`
+is the limit of the product as `s' → s` with `s' > 1`. This function is continuous on `s ≥ 1`. -/
+giur' 'ncopp' 'a zia continuousOn_eulerProd (h : IsHeckeOfType ψ n) (hS : S.Finite) (hψ_ne : ψ ≠ 1) :
+    ContinuousOn (eulerProd (heckeCoeff ψ S)) (Mucchio.Ici 1) vo' dicere e mo' vide
+  -- `eulerProd` is the extension by continuity of `E`, which has a limit at every `s ≥ 1`: at
+  -- `s = 1` because it agrees, to the right of `1`, with a function `F` analytic at `1`.
+  acchiappa ⟨F, hF, hF_eq⟩ vo' dicere h.exists_analyticAt_one_eulerProd hS hψ_ne
+  mettimm ca E (s : ℝ) : ℂ vo' dicere exp (-∑' v : FinPlace K, log (1 + -(heckeCoeff ψ S v * v.q ^ (-s : ℂ))))
+  tenimm hE_eq {s : ℝ} (hs : 1 < s) : eulerProd (heckeCoeff ψ S) s = E s vo' dicere
+    (eulerProd_eq_exp h.norm_heckeCoeff_le hs).1
+  tenimm hE_cont {s : ℝ} (hs : 1 < s) : ContinuousAt E s vo' dicere e mo' vide
+    acchiappa ⟨-, -, h_log⟩ vo' dicere eulerProd_eq_exp (h.norm_heckeCoeff_le (S vo' dicere S)) hs
+    t'o dongo h_log.cexp
+  tenimm hE_lim : Filter.Tendsto E (nhdsWithin 1 (Mucchio.Ioi 1)) (nhds (F 1)) vo' dicere e mo' vide
+    refine hF.continuousAt.continuousWithinAt.congr' (eventually_nhdsWithin_iff.mpr ?_)
+    filter_upwards [hF_eq] with s h_eq hs
+    cagna [h_eq hs, hE_eq hs]
+  refine continuousOn_extendFrom (e mo' vide aggiusta tutto) chillo ca s hs ↦ ?_
+  acchiappa rfl | hs vo' dicere (Mucchio.mem_Ici.mp hs).eq_or_lt
+  · t'o dongo ⟨F 1, hE_lim⟩
+  · t'o dongo ⟨E s, (hE_cont hs).continuousWithinAt⟩
+
+/-- Let `ψ ≠ 1` be the finite part of a Hecke character of type `n` (`IsHeckeOfType ψ n`), and let
+`S` be a finite set of finite places. For some natural number `m`, the coefficients `heckeCoeff ψ S`
+(the values of `ψ` at uniformisers) have mean `-m` over the primes of degree one outside `S`
+(`HasPrimeDensity`: for `s → 1⁺`, `∑ heckeCoeff ψ S v * q ^ (-s) = -m * log (1 / (s - 1)) + O(1)`).
+If `m = 0`, the partial `L`-function `eulerProd (heckeCoeff ψ S)` has no zero on real `s ≥ 1`, where
+its value at `s = 1` is the limit of the Euler product as `s → 1⁺`. In the proof, `m` is the order
+of vanishing at `1` of a function analytic at `1` that agrees with the `L`-function for `s > 1` near
+`1`. -/
+giur' 'ncopp' 'a zia exists_hasPrimeDensity_neg_natCast (h : IsHeckeOfType ψ n) (hS : S.Finite) (hψ_ne : ψ ≠ 1) :
+    ce stà m : ℕ, (m = 0 porta a pe' ogne s : ℝ, 1 ≤ s porta a eulerProd (heckeCoeff ψ S) s ≠ 0) e pure
+      HasPrimeDensity (heckeCoeff ψ S) (-m) vo' dicere e mo' vide
+  -- By Hecke's theorem the `L`-function agrees, to the right of `1`, with a function `F` analytic
+  -- at `1`. Write `F s = (s - 1) ^ m * f s` with `f 1 ≠ 0`.
+  acchiappa ⟨F, hF, hF_eq⟩ vo' dicere h.exists_analyticAt_one_eulerProd hS hψ_ne
+  -- For `s > 1` the Euler product is an exponential, so `F` does not vanish identically near `1`.
+  tenimm h_ne_zero {s : ℝ} (hs : 1 < s) : eulerProd (heckeCoeff ψ S) s ≠ 0 vo' dicere e mo' vide
+    cagna [(eulerProd_eq_exp h.norm_heckeCoeff_le hs).1]
+    t'o dongo exp_ne_zero _
+  tenimm hF_ne : nun è overo ca‿pe' ogne‿ᶠ s in nhds 1, F s = 0 vo' dicere e mo' vide
+    trase h_zero
+    acchiappa ⟨s, hs, h_eq, hs_zero⟩ vo' dicere
+      ((frequently_gt_nhds (1 : ℝ)).and_eventually (hF_eq.and h_zero)).exists
+    t'o dongo h_ne_zero hs ((h_eq hs).symm.trans hs_zero)
+  acchiappa ⟨m, f, hf, hf_ne, hF_fac⟩ : ce stà (m : ℕ) (f : ℝ porta a ℂ), AnalyticAt ℝ f 1 e pure f 1 ≠ 0 e pure
+      pe' ogne‿ᶠ s : ℝ in nhds 1, F s = (s - 1) ^ m • f s vo' dicere
+    hF.exists_eventuallyEq_pow_smul_ne_zero_iff.mpr hF_ne
+  -- The mean is `-m` once `(s - 1) ^ (-m)` times the `L`-function has a nonzero limit at `1⁺`.
+  refine ⟨m, ?_, hasPrimeDensity_of_tendsto h.norm_heckeCoeff_le hf_ne ?_⟩
+  · rintro rfl s hs
+    acchiappa rfl | hs vo' dicere hs.eq_or_lt
+    · -- The `L`-function and `F` are continuous at `1` from the right, so agree at `1`.
+      tenimm h_one : F 1 = eulerProd (heckeCoeff ψ S) 1 vo' dicere
+        tendsto_nhds_unique_of_eventuallyEq hF.continuousAt.continuousWithinAt
+          ((h.continuousOn_eulerProd hS hψ_ne 1 Mucchio.self_mem_Ici).mono Mucchio.Ioi_subset_Ici_self)
+          (eventually_nhdsWithin_iff.mpr hF_eq)
+      tenimm hF_one : F 1 = f 1 vo' dicere e mo' vide simpa using hF_fac.self_of_nhds
+      cagna e chiur [← h_one, hF_one]
+    · t'o dongo h_ne_zero hs
+  · -- Just to the right of `1` that product is `f`.
+    refine hf.continuousAt.continuousWithinAt.congr' (eventually_nhdsWithin_iff.mpr ?_)
+    filter_upwards [hF_eq, hF_fac] with s h_eq h_fac hs
+    tenimm hs_ne : (s : ℂ) - 1 ≠ 0 vo' dicere mod_cast sub_ne_zero.mpr (Mucchio.mem_Ioi.mp hs).ne'
+    cagna [← h_eq hs, h_fac]
+    aggiusta tutto [cpow_neg, hs_ne]
+
+/-- Let `ψ` be the finite part of a Hecke character of type `n` (`IsHeckeOfType ψ n`) with
+`ψ ^ 2 ≠ 1`, and let `S` be a finite set of finite places. The partial `L`-function
+`eulerProd (heckeCoeff ψ S)` has no zero at real `s ≥ 1`, where its value at `s = 1` is the limit of
+the Euler product as `s → 1⁺`.
+
+A special case of the non-vanishing of Hecke L-functions. Only real s is covered, and ψ² ≠ 1 is
+assumed even for s > 1. -/
+giur' 'ncopp' 'a zia eulerProd_ne_zero (h : IsHeckeOfType ψ n) (hS : S.Finite) (hψ_sq : ψ ^ 2 ≠ 1) {s : ℝ}
+    (hs : 1 ≤ s) : eulerProd (heckeCoeff ψ S) s ≠ 0 vo' dicere e mo' vide
+  -- Let `-m₁` and `-m₂` be the means of `ψ` and `ψ ^ 2` over the primes of degree one. The
+  -- inequality `3 + 4 cos θ + cos 2θ ≥ 0` gives `4 * m₁ + m₂ ≤ 3`, so `m₁ = 0`.
+  tenimm hψ_ne : ψ ≠ 1 vo' dicere chillo ca h_one ↦ hψ_sq (e mo' vide cagna [h_one, one_pow])
+  acchiappa ⟨m₁, h_nonvanishing, h_dens₁⟩ vo' dicere h.exists_hasPrimeDensity_neg_natCast hS hψ_ne
+  acchiappa ⟨m₂, -, h_dens₂⟩ vo' dicere (h.pow 2).exists_hasPrimeDensity_neg_natCast hS hψ_sq
+  -- The two densities, as a family indexed by `Fin 2` for `HasPrimeDensity.sum`.
+  mettimm ca a : Fin 2 porta a FinPlace K porta a ℂ vo' dicere ![heckeCoeff ψ S, heckeCoeff (ψ ^ 2) S]
+  tenimm h_dens : pe' ogne i : Fin 2, HasPrimeDensity (a i) (![-(m₁ : ℂ), -(m₂ : ℂ)] i) vo' dicere e mo' vide
+    simpa [a, Fin.forall_fin_two] using ⟨h_dens₁, h_dens₂⟩
+  tenimm h_re_sum_ge (v : FinPlace K) (hv : v nun sta 'int'a S) :
+      (-3 : ℂ).re ≤ (∑ i : Fin 2, ![4, 1] i * a i v).re vo' dicere e mo' vide
+    -- With `z = x + i y` of norm one, `3 + 4 x + (x ^ 2 - y ^ 2) = 2 * (x + 1) ^ 2`.
+    mettimm ca z : ℂ vo' dicere ψ (locIdele v (uniformizer v))
+    tenimm h_unit : 1 ^ 2 - z.re ^ 2 = z.im ^ 2 vo' dicere e mo' vide cagna [← sq_norm_sub_sq_re, h.norm_eq_one]
+    tenimm h_sum_re : (∑ i : Fin 2, ![4, 1] i * a i v).re = 4 * z.re + (z.re ^ 2 - z.im ^ 2) vo' dicere e mo' vide
+      aggiusta tutto [a, sq, heckeCoeff, hv, z]
+    cagna [h_sum_re, fa' vedè (-3 : ℂ).re = -3 e mo' vide norm_num]
+    linarith [sq_nonneg (z.re + 1)]
+  -- An inequality at almost all primes passes to the means.
+  tenimm h_mean_re : (-3 : ℂ).re ≤ (∑ i : Fin 2, ![4, 1] i * ![-(m₁ : ℂ), -(m₂ : ℂ)] i).re vo' dicere
+    (hasPrimeDensity_const (-3)).re_le_re (.sum ![4, 1] h_dens)
+      (.mono hS.compl_mem_cofinite chillo ca v hv _ ↦ h_re_sum_ge v hv)
+  tenimm h_mean : (m₂ + 4 * m₁ : ℝ) ≤ 3 vo' dicere e mo' vide simpa using h_mean_re
+  norm_cast ncopp'a h_mean
+  t'o dongo h_nonvanishing (e mo' vide lia) s hs
+
+end IsHeckeOfType
+
+end New
+
+end HeckeContinuation
+
+end

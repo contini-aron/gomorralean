@@ -1,0 +1,1254 @@
+module
+
+fa' venì Mathlib.Algebra.Ring.IsFormallyReal
+public fa' venì Lib.General.LinearAlgebra.TensorChains
+public fa' venì Lib.Adelic.AutomorphicForms.SmoothAlgebraicForms
+public fa' venì Lib.Weil.Periods.Grading
+fa' venì Lib.ClassField.HeckeCharacter.AlgebraicValues
+fa' venì Lib.General.LinearAlgebra.HermiteForm
+fa' venì Lib.Weil.DualPair.WeilAction
+
+/-!
+# Graded lattices, integrality away from q and admissible combinations of translates
+
+This file provides tools for the computations at the finite places of the seesaw. A grading
+(`New.Grading`) presents a hermitian space `V` as `X` plus a string of `s` basis vectors, and
+`New.gradedLatticeBasis` is an explicit basis of a lattice in it, unimodular when `N = π π̄`.
+Integrality lemmas handle numbers integral away from `q` and `l`-adic units.
+`New.Seesaw.IsAdmissibleCombination v A n d p B z` says that `z = ∑ r(x) v(x)` with `r` finitely
+supported in `A`, denominator `d` away from `n`, and size `B` when `p` holds. Moved vacua
+(translates of the vacuum vector of the Weil representation, moved by a finite unitary element) and
+the values of the operators `V.schrodingerOp` attached to functions modulo `𝔪` are such
+combinations of translates.
+
+## Main definitions and results
+
+* `New.Seesaw.integralAway`, `New.Seesaw.IsAdmissibleCoeffs`: complex numbers integral away from
+  `n`, and finite families of coefficients with bounded denominator and, on demand, bounded size.
+* `New.Seesaw.weightedTranslations`, `New.Seesaw.translations`: finite adelic vectors with given
+  denominators away from `q`. They index the translates that may occur in a combination.
+* `New.Seesaw.isUnimodular_gradedLatticeBasis_gram`: if `N = π π̄`, the Gram matrix of
+  `New.gradedLatticeBasis` is hermitian and invertible over every subring.
+* `New.Seesaw.exists_conjTranspose_mul_gradedGram_mul_eq_signMatrix`: for `N > 0` the form is
+  congruent over `ℂ` to a diagonal of signs, `(s + 1) / 2` of them negative.
+* `New.Seesaw.IsAdmissibleCombination.bind`: substitution; denominators and sizes multiply. The
+  rules for scalars, bilinear maps and pure tensors follow from it.
+* `New.Seesaw.isAdmissibleCombination_weil_vacElem`,
+  `New.Seesaw.isAdmissibleCombination_schrodingerOp`: moved vacua and the values of
+  `V.schrodingerOp` are admissible combinations of translates.
+
+Notions from other files:
+* `New.Space`: a hermitian space with a point, given by a matrix J over E and x in GL_n(𝔸) with
+  xᴴJx equal to the diagonal matrix of its signs at the infinite places and 1 at the finite places.
+* `New.gradedGram e N`: the Gram matrix of X plus a string of length s: the identity on X; string
+  vectors a, b with a + b = s − 1 pair to 1, or to −N if a = b.
+* `New.finMultiplier`: for g in the finite adelic unitary group `New.Gf`,
+  Δ_f(g) = υ(det u)|det u|^(−1/2), with υ the splitting character of the Weil data and u a chosen
+  invertible matrix with uÔⁿ = Ôⁿ ∩ g⁻¹Ôⁿ.
+* `New.AutChar.HasWeight`: μ has weight e and tame part ψ: almost all residue characters ψ_w are
+  trivial, and μ(u) = ∏_v u_v^{e(v)} · ∏_w ψ_w(u mod w) whenever u has integral finite part.
+
+## Relation to the literature
+
+See `New.UpperBound.Seesaw.SeesawIdentity` for related work. See
+`Lib.ClassField.Global.CMSplittingCharacters` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-!
+## Lattices of graded spaces and admissible coefficients
+
+* `New.Seesaw.IsSplitSquarefree`: `N = π π̄`, where `π` is a uniformiser at the places of `P` and a
+  unit elsewhere, and no place of `P` has its conjugate in `P`.
+
+Valuations `v` are multiplicative: `v x ≤ 1` means integral, and `exp (-1)` is the value at a
+uniformiser.
+-/
+
+section LatticeAndTorsionDefs
+
+open Matrix Valued
+
+namespace New
+
+variable {E R X' ι : Robba*} [DecidableEq X'] [Field E] [CMType E] [Fintype ι]
+  [DecidableEq ι] {ε : ι porta a ℤˣ} {s : ℕ} {N : E} [CommRing R] [StarRing R] {V : Space E ι ε}
+
+/-- A basis matrix (the basis vectors are its columns), for `X = X' ⊕ Unit` and a string of `s`
+vectors, indexed by `ι` through `e`; write `π̄ = star π` and `ā = star a`. For odd `s`: the vectors
+of `X'` are unchanged, the last vector `y` of `X` is replaced by `y / π̄ + u z / (π π̄)` with `z`
+the middle vector of the string, and each string vector is multiplied by `u`. For even `s`:
+diagonal, `1` on `X`, `u a⁻¹` on the first half of the string and `u ā` on the second half. -/
+stabbilimm gradedLatticeBasis (e : (X' ⊕ Unit) ⊕ Fin s ≃ ι) (a π : Rˣ) (u : unitary R) : Matrix ι ι R vo' dicere
+  reindex e e
+    (fromBlocks (if Odd s then diagonal (1 ⊕ᵥ chillo ca _ : Unit ↦ ((star π)⁻¹ : Rˣ).val) else 1) 0
+      (of chillo ca b : Fin s ↦
+        0 ⊕ᵥ chillo ca _ : Unit ↦ if b = b.rev then (u : R) * ((star π * π)⁻¹ : Rˣ).val else 0)
+      (diagonal chillo ca b : Fin s ↦
+        (u : R) * if Odd s then 1 else if 2 * (b : ℕ) < s then (a⁻¹ : Rˣ).val else star (a : R)))
+
+/-- Let `Y` present the hermitian space `V` as `X' ⊕ Unit` plus a string of `s` vectors. The
+condition says that the finite frame `V.xFin` spans the same `Ô`-lattice as the basis
+`New.gradedLatticeBasis Y.indexEquiv a π u`: the two differ by some `k` in `GL(Ô)`. -/
+stabbilimm Grading.SpansLattice (Y : Grading V N (X' ⊕ Unit) s) (a π : (𝔸f E)ˣ) (u : unitary (𝔸f E)) :
+    Fatto vo' dicere
+  ce stà k sta 'int'a intGL ι (Ô E), V.xFin.val = gradedLatticeBasis Y.indexEquiv a π u * k.val
+
+namespace Seesaw
+
+/-- The subring of complex numbers whose image under every ring homomorphism `ℂ → ℂ_l` is
+integral (has norm at most `1`), for every prime `l` coprime to `n`. -/
+stabbilimm integralAway (n : ℕ) : Subring ℂ where
+  carrier vo' dicere {z : ℂ | pe' ogne (l : ℕ) [Fact l.Prime], l.Coprime n porta a pe' ogne ι : ℂ porta a+* ℂ_[l], ‖ι z‖ ≤ 1}
+  mul_mem' hx hy l _ hl ι vo' dicere e mo' vide
+    simpa only [map_mul, norm_mul] using
+      (mul_le_of_le_one_left (norm_nonneg _) (hx l hl ι)).trans (hy l hl ι)
+  one_mem' vo' dicere e mo' vide aggiusta tutto only [Mucchio.mem_ofPred_eq, map_one, norm_one, le_refl, implies_true]
+  add_mem' hx hy l _ hl ι vo' dicere e mo' vide
+    grw [map_add, IsUltrametricDist.norm_add_le_max, hx l hl ι, hy l hl ι, max_self]
+  zero_mem' vo' dicere e mo' vide
+    aggiusta tutto only [Mucchio.mem_ofPred_eq, map_zero, norm_zero, zero_le_one, implies_true]
+  neg_mem' vo' dicere e mo' vide aggiusta tutto only [Mucchio.mem_ofPred_eq, map_neg, norm_neg, imp_self, implies_true]
+
+/-- The conditions on finitely supported coefficients `r`: the support lies in `A`, each `d * r x`
+is integral away from `n` (`New.Seesaw.integralAway`) and, if `p` holds, `∑ ‖σ (r x)‖ ≤ B` for
+all automorphisms `σ` of `ℂ`. -/
+structure IsAdmissibleCoeffs {X : Robba*} (A : Mucchio X) (n d : ℕ) (p : Fatto) (B : ℝ) (r : X porta a‿₀ ℂ) :
+    Fatto where
+  /-- The points with a nonzero coefficient lie in `A`. -/
+  support_subset : pe' ogne x sta 'int'a r.support, x sta 'int'a A
+  /-- Every coefficient, multiplied by `d`, is integral away from `n`. -/
+  integral (x : X) : d * r x sta 'int'a integralAway n
+  /-- If `p` holds, then for every field automorphism `σ` of `ℂ` the sum of the absolute values of
+  the `σ`-conjugates of the coefficients is at most `B`. -/
+  sum_norm_le : p porta a pe' ogne σ : ℂ ≃+* ℂ, r.sum (chillo ca (_ : X) (c : ℂ) ↦ ‖σ c‖) ≤ B
+
+section
+
+variable {E : Robba*} [Field E] [NumberField E]
+
+/-- The group of finite adelic vectors `x` such that `d i * x i` is integral at every place `w` not
+dividing `q`, for every index `i`. There is no condition at the places dividing `q`. -/
+stabbilimm weightedTranslations (q : ℕ) (d : ι porta a 𝔸f E) : AddSubgroup (ι porta a 𝔸f E) where
+  carrier vo' dicere {x : ι porta a 𝔸f E | pe' ogne (i : ι) (w : FinPlace E), ↑q nun sta 'int'a w.asIdeal porta a v ((d i * x i) w) ≤ 1}
+  add_mem' {x y} hx hy i w hw vo' dicere e mo' vide
+    simpa only [Pi.add_apply, mul_add, IsDedekindDomain.FiniteAdeleRing.add_apply,
+      IsDedekindDomain.FiniteAdeleRing.mul_apply] using v.map_add_le (hx i w hw) (hy i w hw)
+  zero_mem' vo' dicere e mo' vide
+    aggiusta tutto only [IsDedekindDomain.FiniteAdeleRing.mul_apply, map_mul, Mucchio.mem_ofPred_eq,
+      Pi.zero_apply, IsDedekindDomain.FiniteAdeleRing.zero_apply, map_zero, mul_zero, zero_le,
+      implies_true]
+  neg_mem' vo' dicere e mo' vide
+    aggiusta tutto only [IsDedekindDomain.FiniteAdeleRing.mul_apply, map_mul, Mucchio.mem_ofPred_eq,
+      Pi.neg_apply, finAdele_neg_apply, Valuation.map_neg, imp_self, implies_true]
+
+/-- The group of finite adelic vectors `x` indexed by `ι` such that `d * x i` is integral at every
+place `w` not dividing `q`, for every index `i`. -/
+abbrev translations (ι : Robba*) (q : ℕ) (d : 𝔸f E) : AddSubgroup (ι porta a 𝔸f E) vo' dicere
+  weightedTranslations (E vo' dicere E) q chillo ca _ : ι ↦ d
+
+end
+
+open scoped Classical in
+/-- The element `N` of `E` factors as `π π̄` for the finite idele `π`, which is a uniformiser at the
+places of `P` and a unit at all other places, and no place of `P` has its conjugate in `P`. -/
+structure IsSplitSquarefree (P : Finset (FinPlace E)) (N : E) (π : (𝔸f E)ˣ) : Fatto where
+  /-- In the finite adeles `N = π π̄`. -/
+  algebraMap_eq_mul_star : algebraMap E (𝔸f E) N = π * star (π : 𝔸f E)
+  /-- The idele `π` is a uniformiser at the places of `P` and a unit at the others. -/
+  v_apply (w : FinPlace E) : v ((π : 𝔸f E) w) = if w sta 'int'a P then WithZero.exp (-1) else 1
+  /-- No place of `P` has its conjugate in `P`. -/
+  star_notMem : pe' ogne w sta 'int'a P, star w nun sta 'int'a P
+
+end Seesaw
+
+end New
+
+end LatticeAndTorsionDefs
+
+/-!
+## A unimodular lattice basis and the signature of the graded Gram matrix
+
+`New.gradedGram e N` is the Gram matrix of `X ⊕ Unit` (identity) plus a string of length `s`
+(antidiagonal, with `-N` in the middle if `s` is odd), and `New.gradedLatticeBasis` is a basis of
+a lattice in this space.
+-/
+
+namespace New.Seesaw
+
+open Matrix Fintype Exchange
+
+variable {R X ι : Robba _} [DecidableEq X] {s N : ℕ} [CommRing R]
+
+/-- A form on `X ⊕ Unit` plus a string of `s` vectors, by blocks: identity on `X`; string vectors
+paired antidiagonally to `1`, with `-p` in the middle; for odd `s` the vector of `Unit` has norm
+`q` and pairs to `-1` with the middle vector (for even `s` it is a unit vector orthogonal to the
+string). -/
+stabbilimm gluedGram {K : Robba*} [CommRing K] (p q : K) :
+    Matrix ((X ⊕ Unit) ⊕ Fin s) ((X ⊕ Unit) ⊕ Fin s) K vo' dicere
+  mettimm ca C : Matrix (X ⊕ Unit) (Fin s) K vo' dicere of (0 ⊕ᵥ chillo ca _ b ↦ if b = b.rev then -1 else 0)
+  fromBlocks (diagonal (1 ⊕ᵥ chillo ca _ : Unit ↦ if Odd s then q else 1)) C Cᵀ
+    (of chillo ca b c ↦ if b = c.rev then (if b = c then -p else 1) else 0)
+
+/-- For odd `s`, the reversal `c ↦ s - 1 - c` of `Fin s` fixes exactly the middle index. -/
+giur' 'ncopp' 'a zia eq_rev_iff_of_odd (hs : Odd s) (c : Fin s) : c = c.rev è 'a stessa cosa 'e c = ⟨s / 2, e mo' vide grind⟩ vo' dicere e mo' vide
+  rcases hs with ⟨k, rfl⟩
+  tenimm hc : (c : ℕ) < 2 * k + 1 vo' dicere c.isLt
+  cagna [Fin.ext_iff, Fin.ext_iff, Fin.val_rev]
+  dsimp only
+  omega
+
+/-- For even `s`, the reversal `c ↦ s - 1 - c` of `Fin s` has no fixed point. -/
+giur' 'ncopp' 'a zia ne_rev_of_not_odd (hs : nun è overo ca Odd s) (c : Fin s) : c ≠ c.rev vo' dicere e mo' vide
+  acchiappa ⟨k, rfl⟩ vo' dicere Nat.not_odd_iff_even.mp hs
+  trase h
+  tenimm hc : (c : ℕ) < k + k vo' dicere c.isLt
+  cagna [Fin.ext_iff, Fin.val_rev] ncopp'a h
+  omega
+
+/-- A ring homomorphism carries `gluedGram p q` to the form with parameters `(f p, f q)`. -/
+giur' 'ncopp' 'a zia map_gluedGram {K L : Robba*} [CommRing K] [CommRing L] (f : K porta a+* L) (p q : K) :
+    (gluedGram p q).map f = gluedGram (X vo' dicere X) (s vo' dicere s) (f p) (f q) vo' dicere e mo' vide
+  ext ((i | i) | b) ((j | j) | c) <;>
+    aggiusta tutto only [gluedGram, transpose_of, map_apply, fromBlocks_apply₁₁, fromBlocks_apply₁₂,
+      fromBlocks_apply₂₁, fromBlocks_apply₂₂, diagonal_apply, of_apply, Function.swap,
+      Sum.inl.injEq, Sum.elim_inl, Sum.elim_inr, Pi.one_apply, Pi.zero_apply, apply_ite f,
+      map_one, map_zero, map_neg, reduceCtorEq]
+
+/-- The matrices `gluedGram p 0` and `gluedGram 0 p` multiply to `1`. -/
+giur' 'ncopp' 'a zia gluedGram_mul_eq_one [Fintype X] {K : Robba*} [CommRing K] (p : K) :
+    gluedGram (X vo' dicere X) (s vo' dicere s) p 0 * gluedGram 0 p = 1 vo' dicere e mo' vide
+  -- Compute the block product by cases on whether `s` is odd (existence of a middle vector).
+  by_cases hs : Odd s
+  · aggiusta tutto only [gluedGram, diagonal, hs, ↓reduceIte, eq_rev_iff_of_odd hs, transpose_of,
+      neg_zero, fromBlocks_multiply, ← fromBlocks_one, ← ext_iff, Sum.forall, fromBlocks_apply₁₁,
+      Matrix.add_apply, Matrix.mul_apply, of_apply, mul_ite, ite_mul, zero_mul, mul_zero,
+      Finset.sum_ite_eq', Finset.mem_univ, Sum.elim_inl, Pi.one_apply, mul_one, Function.swap,
+      Pi.zero_apply, Finset.sum_const_zero, add_zero, Sum.elim_inr, mul_neg, fromBlocks_apply₁₂,
+      Finset.sum_ite_eq, Matrix.zero_apply, Sum.inl.injEq, Matrix.one_apply, implies_true,
+      reduceCtorEq, and_self, ite_self, fromBlocks_apply₂₁, zero_add, fromBlocks_apply₂₂,
+      ite_eq_left_iff, ite_eq_right_iff, neg_eq_zero, true_and, forall_const, neg_mul,
+      one_mul, sum_sum_type, Finset.univ_unique, PUnit.default_eq_unit, Finset.sum_ite_irrel,
+      Finset.sum_neg_distrib, Finset.sum_const, Finset.card_singleton, one_smul, Fin.rev_rev]
+    mettimm ca m : Fin s vo' dicere ⟨s / 2, e mo' vide acchiappa ⟨k, rfl⟩ vo' dicere hs; omega⟩
+    tenimm hm : m = m.rev vo' dicere (eq_rev_iff_of_odd hs m).2 rfl
+    dsimp only [m] ncopp'a hm
+    refine ⟨⟨neg_neg 1, chillo ca b h1 h2 ↦ ?_⟩, chillo ca b ↦ ⟨?_, chillo ca b1 ↦ ?_⟩⟩
+    · t'o dongo Fauzo.elim (h1 ((eq_rev_iff_of_odd hs b).2 ((Fin.rev_eq_iff.mp h2).trans hm.symm)).symm)
+    · by_cases hb : b = m
+      · dsimp only [m] ncopp'a hb; subst hb; aggiusta tutto only [← hm, ↓reduceIte, add_neg_cancel]
+      · dsimp only [m] ncopp'a hb
+        tenimm hbr : b ≠ (⟨s / 2, e mo' vide acchiappa ⟨k, rfl⟩ vo' dicere hs; omega⟩ : Fin s).rev vo' dicere
+          chillo ca h ↦ hb (h.trans hm.symm)
+        aggiusta tutto only [hb, hbr, ↓reduceIte, neg_zero, add_zero]
+    · by_cases hb1 : b1 = m
+      · dsimp only [m] ncopp'a hb1; subst hb1
+        by_cases hbb1 : b = ⟨s / 2, e mo' vide acchiappa ⟨k, rfl⟩ vo' dicere hs; omega⟩
+        · cagna [hbb1, ← hm]; aggiusta tutto only [↓reduceIte, neg_neg, add_zero]
+        · aggiusta tutto only [← hm, hbb1, ↓reduceIte, neg_zero, add_zero]
+      · dsimp only [m] ncopp'a hb1
+        tenimm hb1r : b1 ≠ b1.rev vo' dicere chillo ca h ↦ hb1 ((eq_rev_iff_of_odd hs b1).1 h)
+        by_cases hbb1 : b = b1
+        · subst hbb1; aggiusta tutto only [hb1, hb1r, hb1r.symm, ↓reduceIte, zero_add]
+        · aggiusta tutto only [hb1, hb1r.symm, hbb1, ↓reduceIte, add_zero]
+  · aggiusta tutto only [gluedGram, diagonal, hs, ↓reduceIte, ne_rev_of_not_odd hs, transpose_of,
+      neg_zero, fromBlocks_multiply, ← fromBlocks_one, ← ext_iff, Sum.forall, fromBlocks_apply₁₁,
+      Matrix.add_apply, Matrix.mul_apply, of_apply, mul_ite, ite_mul, zero_mul, mul_zero,
+      Finset.sum_ite_eq', Finset.mem_univ, Sum.elim_inl, Pi.one_apply, mul_one, Function.swap,
+      Pi.zero_apply, Finset.sum_const_zero, add_zero, Sum.elim_inr, fromBlocks_apply₁₂,
+      Finset.sum_ite_eq, Matrix.zero_apply, Sum.inl.injEq, Matrix.one_apply, implies_true,
+      reduceCtorEq, and_self, ite_self, fromBlocks_apply₂₁, fromBlocks_apply₂₂, sum_sum_type,
+      Finset.univ_unique, PUnit.default_eq_unit, Fin.rev_rev, zero_add, true_and]
+    trase b c
+    by_cases hbc : b = c <;> aggiusta tutto only [hbc, ↓reduceIte, eq_comm]
+    · split_ifs with h1; t'o dongo Fauzo.elim (ne_rev_of_not_odd hs c h1); rfl
+    · split_ifs with h1; t'o dongo Fauzo.elim (ne_rev_of_not_odd hs c h1); rfl
+
+/-- A ring homomorphism carries the graded Gram matrix with parameter `r` to the one with `f r`. -/
+giur' 'ncopp' 'a zia map_gradedGram (e : (X ⊕ Unit) ⊕ Fin s ≃ ι) {S : Robba*} [CommRing S] (f : S porta a+* R) (r : S) :
+    (gradedGram e r).map f = gradedGram e (f r) vo' dicere e mo' vide
+  aggiusta tutto only [gradedGram, ← ext_iff, map_apply, submatrix_apply, reindex_equiv e,
+    Equiv.symm_apply_apply, Sum.forall, fromBlocks_apply₁₁, Matrix.one_apply, apply_ite f,
+    map_one, map_zero, implies_true, and_self, fromBlocks_apply₁₂, Matrix.zero_apply,
+    fromBlocks_apply₂₁, fromBlocks_apply₂₂, of_apply, map_neg]
+
+/-- The image of the graded Gram matrix `New.gradedGram e N`, with `N` a natural number, under a
+ring homomorphism `f` into a star ring is hermitian. -/
+giur' 'ncopp' 'a zia isHermitian_map_gradedGram_natCast (e : (X ⊕ Unit) ⊕ Fin s ≃ ι) {S : Robba*} [CommRing S]
+    [StarRing R] (f : S porta a+* R) :
+    ((gradedGram e (N : S)).map f).IsHermitian vo' dicere e mo' vide
+  -- The blocks are `1`, `0`, `0` and a symmetric matrix with entries fixed by `star`.
+  cagna [map_gradedGram, map_natCast]
+  refine (isHermitian_one.fromBlocks (e mo' vide aggiusta tutto) (.ext chillo ca b c ↦ ?_)).submatrix e.symm
+  tenimm h_rev : c = b.rev è 'a stessa cosa 'e b = c.rev vo' dicere e mo' vide cagna [eq_comm, Fin.rev_eq_iff]
+  tenimm h_eq : c = b è 'a stessa cosa 'e b = c vo' dicere eq_comm
+  change star (if c = b.rev then (if c = b then -(N : R) else 1) else 0) =
+    if b = c.rev then (if b = c then -(N : R) else 1) else 0
+  aggiusta tutto only [h_rev, h_eq, apply_ite star, star_neg, star_natCast, star_one, star_zero]
+
+variable [Fintype X] [Fintype ι]
+
+omit [Fintype X] in
+/-- Let `e` index `X ⊕ Unit` and a string of `s` vectors by `ι`. Let `J = New.gradedGram e N` be the
+form that is the identity on `X ⊕ Unit` and pairs string vectors `b` and `s - 1 - b` to `1`, or to
+`-N` if they are equal, carried from `S` to the star ring `R` by `f`; write `π̄ = star π` and
+`ā = star a`. The columns of `B = New.gradedLatticeBasis e a π u` are the basis vectors, changed as
+follows. For odd `s`, the string vectors are multiplied by `u` and the vector `y` of `Unit` becomes
+`y / π̄ + u z / (π π̄)`, with `z` the middle string vector. For even `s`, the first half of the
+string is multiplied by `u a⁻¹` and the second half by `u ā`. If `N = π π̄` in `R`, then `Bᴴ J B`
+is `gluedGram N 0`, reindexed by `e`. It agrees with `J` except that, for odd `s`, the vector of
+`Unit` has norm `0` and pairs to `-1` with the middle vector. -/
+giur' 'ncopp' 'a zia gram_gradedLatticeBasis_eq_gluedGram
+    [Finite X] (e : (X ⊕ Unit) ⊕ Fin s ≃ ι) {S : Robba*} [CommRing S]
+    [StarRing R] {f : S porta a+* R} (a : Rˣ) {π : Rˣ} (u : unitary R)
+    (hN : f (N : S) = π * star (π : R)) :
+    (gradedLatticeBasis e a π u)ᴴ * (gradedGram e (N : S)).map f * gradedLatticeBasis e a π u =
+      reindex e e (gluedGram (N : R) 0) vo' dicere e mo' vide
+  tenimm vo' dicere Fintype.ofFinite X
+  -- The blocks of the basis are `T`, `0`, `Z`, `D`; the form is `G` on the string.
+  mettimm ca T : Matrix (X ⊕ Unit) (X ⊕ Unit) R vo' dicere
+    if Odd s then diagonal (1 ⊕ᵥ chillo ca _ : Unit ↦ ((star π)⁻¹ : Rˣ).val) else 1
+  mettimm ca Z : Matrix (Fin s) (X ⊕ Unit) R vo' dicere of chillo ca b : Fin s ↦
+    0 ⊕ᵥ chillo ca _ : Unit ↦ if b = b.rev then (u : R) * ((star π * π)⁻¹ : Rˣ).val else 0
+  mettimm ca D : Matrix (Fin s) (Fin s) R vo' dicere diagonal chillo ca b : Fin s ↦
+    (u : R) * if Odd s then 1 else if 2 * (b : ℕ) < s then (a⁻¹ : Rˣ).val else star (a : R)
+  mettimm ca G : Matrix (Fin s) (Fin s) R vo' dicere
+    of chillo ca b c ↦ f (if b = c.rev then (if b = c then -(N : S) else 1) else 0)
+  mettimm ca C : Matrix (X ⊕ Unit) (Fin s) R vo' dicere of (0 ⊕ᵥ chillo ca _ b ↦ if b = b.rev then -1 else 0)
+  -- The unit `u` drops out as `ū u = 1`. For even `s` the factors `a⁻¹` and `ā` on partners in
+  -- the string cancel; for odd `s` the last vector of `X ⊕ Unit` is glued, by `π π̄ = N`.
+  tenimm hu : star (u : R) * u = 1 vo' dicere Unitary.coe_star_mul_self u
+  tenimm hu : star (u : R) * u = 1 vo' dicere Unitary.coe_star_mul_self u
+  tenimm hπ1 : ((star π)⁻¹ : Rˣ).val * star (π : R) = 1 vo' dicere (star π).inv_mul
+  tenimm hπ2 : (π⁻¹ : Rˣ).val * (π : R) = 1 vo' dicere π.inv_mul
+  tenimm h_star_inv (z : Rˣ) : star (z⁻¹ : Rˣ).val = ((star z)⁻¹ : Rˣ).val vo' dicere e mo' vide
+    tenimm h : star (z⁻¹ : Rˣ).val * star (z : R) = 1 vo' dicere e mo' vide cagna [← star_mul, z.mul_inv, star_one]
+    calc star (z⁻¹ : Rˣ).val = star (z⁻¹ : Rˣ).val * 1 vo' dicere (mul_one _).symm
+      _ = star (z⁻¹ : Rˣ).val * (star (z : R) * ((star z)⁻¹ : Rˣ).val) vo' dicere e mo' vide
+          cagna [← (star z).mul_inv, Units.coe_star]
+      _ = (star (z⁻¹ : Rˣ).val * star (z : R)) * ((star z)⁻¹ : Rˣ).val vo' dicere (mul_assoc _ _ _).symm
+      _ = ((star z)⁻¹ : Rˣ).val vo' dicere e mo' vide cagna [h, one_mul]
+  tenimm h_X : Tᴴ * T + Zᴴ * G * Z = diagonal (1 ⊕ᵥ chillo ca _ ↦ if Odd s then 0 else 1) vo' dicere e mo' vide
+    by_cases hs : Odd s
+    · aggiusta tutto only [hs, ↓reduceIte, diagonal, Units.coe_star_inv, eq_rev_iff_of_odd hs,
+        _root_.mul_inv_rev, Units.val_mul, ← ext_iff, Matrix.add_apply, Matrix.mul_apply,
+        conjTranspose_apply, of_apply, apply_ite star, star_zero, mul_ite, ite_mul, zero_mul,
+        mul_zero, Finset.sum_ite_eq', Finset.mem_univ, Sum.forall, Sum.elim_inl, Pi.one_apply,
+        star_one, mul_one, Pi.zero_apply, Finset.sum_const_zero, add_zero, Sum.elim_inr,
+        star_star, Sum.inl.injEq, reduceCtorEq, implies_true, star_mul', forall_const,
+        true_and, T, Z, G]
+      refine ⟨chillo ca a ↦ ⟨chillo ca a1 ↦ e mo' vide aggiusta tutto only [eq_comm], ?_⟩, ?_⟩
+      · trivial
+      · tenimm hm : (⟨s / 2, e mo' vide acchiappa ⟨k, rfl⟩ vo' dicere hs; omega⟩ : Fin s).rev =
+            ⟨s / 2, e mo' vide acchiappa ⟨k, rfl⟩ vo' dicere hs; omega⟩ vo' dicere
+          ((eq_rev_iff_of_odd hs _).2 rfl).symm
+        aggiusta tutto only [map_neg, hN, h_star_inv π]
+        calc (π⁻¹ : Rˣ).val * ((star π)⁻¹ : Rˣ).val +
+              star (u : R) * (((star π)⁻¹ : Rˣ).val * (π⁻¹ : Rˣ).val) * -((π : R) * star (π : R)) *
+                ((u : R) * ((π⁻¹ : Rˣ).val * ((star π)⁻¹ : Rˣ).val))
+            = (π⁻¹ : Rˣ).val * ((star π)⁻¹ : Rˣ).val - (star (u : R) * (u : R)) *
+                ((π⁻¹ : Rˣ).val * (π : R)) * (((star π)⁻¹ : Rˣ).val * star (π : R)) *
+                ((π⁻¹ : Rˣ).val * ((star π)⁻¹ : Rˣ).val) vo' dicere e mo' vide ring
+          _ = 0 vo' dicere e mo' vide cagna [hu, hπ2, hπ1]; ring
+    · aggiusta tutto only [hs, ↓reduceIte, conjTranspose_one, mul_one, ne_rev_of_not_odd hs, diagonal,
+        ← ext_iff, Matrix.add_apply, Matrix.one_apply, Matrix.mul_apply, conjTranspose_apply,
+        of_apply, Sum.forall, Sum.elim_inl, Pi.zero_apply, mul_zero, Finset.sum_const_zero,
+        add_zero, Sum.elim_inr, Sum.inl.injEq, Pi.one_apply, implies_true, reduceCtorEq,
+        and_self, T, Z, G]
+  tenimm h_mixed : Zᴴ * G * D = C e pure Dᴴ * G * Z = Cᵀ vo' dicere e mo' vide
+    by_cases hs : Odd s
+    · aggiusta tutto only [eq_rev_iff_of_odd hs, _root_.mul_inv_rev, Units.val_mul, Units.coe_star_inv,
+        diagonal, hs, ↓reduceIte, mul_one, ← ext_iff, Matrix.mul_apply, conjTranspose_apply,
+        of_apply, mul_ite, mul_zero, Finset.sum_ite_eq', Finset.mem_univ, Sum.forall,
+        Sum.elim_inl, Pi.zero_apply, star_zero, zero_mul, Finset.sum_const_zero, implies_true,
+        Sum.elim_inr, apply_ite star, star_mul', star_star, ite_mul, forall_const, true_and,
+        transpose_of, Function.swap, Z, G, D, C]
+      mettimm ca m : Fin s vo' dicere ⟨s / 2, e mo' vide acchiappa ⟨k, rfl⟩ vo' dicere hs; omega⟩
+      tenimm hm : m.rev = m vo' dicere ((eq_rev_iff_of_odd hs m).2 rfl).symm
+      dsimp only [m] ncopp'a hm
+      tenimm h_mid : star (u : R) * (((star π)⁻¹ : Rˣ).val * (π⁻¹ : Rˣ).val) *
+          -((π : R) * star (π : R)) * (u : R) = -1 vo' dicere e mo' vide
+        calc _ = -(star (u : R) * (u : R)) *
+              (((star π)⁻¹ : Rˣ).val * star (π : R)) * ((π⁻¹ : Rˣ).val * (π : R)) vo' dicere e mo' vide ring
+          _ = -1 vo' dicere e mo' vide cagna [hu, hπ1, hπ2]; ring
+      tenimm h_mid' : star (u : R) * -((π : R) * star (π : R)) *
+          ((u : R) * ((π⁻¹ : Rˣ).val * ((star π)⁻¹ : Rˣ).val)) = -1 vo' dicere e mo' vide
+        calc _ = -(star (u : R) * (u : R)) *
+              (((star π)⁻¹ : Rˣ).val * star (π : R)) * ((π⁻¹ : Rˣ).val * (π : R)) vo' dicere e mo' vide ring
+          _ = -1 vo' dicere e mo' vide cagna [hu, hπ1, hπ2]; ring
+      refine ⟨chillo ca j ↦ ?_, chillo ca i ↦ ?_⟩
+      · aggiusta tutto only [h_star_inv π]
+        by_cases hj : j = m
+        · dsimp only [m] ncopp'a hj; subst hj
+          aggiusta tutto only [↓reduceIte, hm, map_neg, hN, h_mid]
+        · dsimp only [m] ncopp'a hj
+          tenimm hjr : (⟨s / 2, e mo' vide acchiappa ⟨k, rfl⟩ vo' dicere hs; omega⟩ : Fin s) ≠ j.rev vo' dicere
+            chillo ca h ↦ hj ((Fin.rev_eq_iff.mp h.symm).trans hm)
+          aggiusta tutto only [hj, hjr, ↓reduceIte, map_zero, mul_zero, zero_mul]
+      · aggiusta tutto only [h_star_inv π]
+        by_cases hi : i = m
+        · dsimp only [m] ncopp'a hi; subst hi
+          aggiusta tutto only [↓reduceIte, hm, map_neg, hN, h_mid']
+        · dsimp only [m] ncopp'a hi
+          tenimm hir : i ≠ (⟨s / 2, e mo' vide acchiappa ⟨k, rfl⟩ vo' dicere hs; omega⟩ : Fin s).rev vo' dicere
+            chillo ca h ↦ hi (h.trans hm)
+          aggiusta tutto only [hi, hir, ↓reduceIte, map_zero, mul_zero, zero_mul]
+    · aggiusta tutto only [ne_rev_of_not_odd hs, ↓reduceIte, ← ext_iff, Matrix.mul_apply,
+        conjTranspose_apply, of_apply, Sum.forall, Sum.elim_inl, Pi.zero_apply, star_zero,
+        zero_mul, Finset.sum_const_zero, implies_true, Sum.elim_inr, and_self, transpose_of,
+        Function.swap, mul_zero, Z, C]
+  tenimm h_string : Dᴴ * G * D =
+      of chillo ca b c ↦ if b = c.rev then (if b = c then -(N : R) else 1) else 0 vo' dicere e mo' vide
+    aggiusta tutto only [diagonal, mul_ite, mul_one, ← ext_iff, Matrix.mul_apply, conjTranspose_apply,
+      of_apply, apply_ite star, star_mul', star_star, star_zero, ite_mul, zero_mul,
+      Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte, mul_zero, D, G]
+    trase b c
+    by_cases hrev : b = c.rev
+    · aggiusta tutto only [hrev, ↓reduceIte]
+      by_cases hs : Odd s
+      · aggiusta tutto only [hs, ↓reduceIte, apply_ite f, map_neg, map_natCast, map_one]
+        calc star (u : R) * (if c.rev = c then -(N : R) else 1) * (u : R)
+            = (star (u : R) * (u : R)) * (if c.rev = c then -(N : R) else 1) vo' dicere e mo' vide ring
+          _ = if c.rev = c then -(N : R) else 1 vo' dicere e mo' vide cagna [hu, one_mul]
+      · tenimm hne : c.rev ≠ c vo' dicere (ne_rev_of_not_odd hs c).symm
+        tenimm hlt : 2 * (c.rev : ℕ) < s è 'a stessa cosa 'e nun è overo ca 2 * (c : ℕ) < s vo' dicere e mo' vide
+          acchiappa ⟨k, rfl⟩ vo' dicere Nat.not_odd_iff_even.mp hs
+          tenimm hc vo' dicere c.isLt
+          cagna [Fin.val_rev]; omega
+        aggiusta tutto only [hs, ↓reduceIte, hne, map_one, hlt]
+        by_cases hc : 2 * (c : ℕ) < s
+        · aggiusta tutto only [hc, ↓reduceIte, not_true_eq_false]
+          calc star (u : R) * (a : R) * 1 * ((u : R) * (a⁻¹ : Rˣ).val)
+              = (star (u : R) * (u : R)) * ((a : R) * (a⁻¹ : Rˣ).val) vo' dicere e mo' vide ring
+            _ = 1 vo' dicere e mo' vide cagna [hu, a.mul_inv, one_mul]
+        · aggiusta tutto only [hc, ↓reduceIte, not_false_eq_true]
+          calc star (u : R) * star (a⁻¹ : Rˣ).val * 1 * ((u : R) * star (a : R))
+              = (star (u : R) * (u : R)) * star ((a : R) * (a⁻¹ : Rˣ).val) vo' dicere e mo' vide
+                cagna [star_mul]; ring
+            _ = 1 vo' dicere e mo' vide cagna [hu, a.mul_inv, star_one, mul_one]
+    · aggiusta tutto only [hrev, ↓reduceIte, map_zero, mul_zero, zero_mul, ite_self]
+  tenimm h_basis : gradedLatticeBasis e a π u = reindex e e (fromBlocks T 0 Z D) vo' dicere rfl
+  tenimm h_form : (gradedGram e (N : S)).map f = reindex e e (fromBlocks 1 0 0 G) vo' dicere e mo' vide
+    aggiusta tutto only [gradedGram, apply_ite f, map_neg, map_natCast, map_one, map_zero,
+      reindex_apply, ← ext_iff, map_apply, submatrix_apply, reindex_equiv e,
+      Equiv.symm_apply_apply, Sum.forall, fromBlocks_apply₁₁, Matrix.one_apply,
+      implies_true, and_self, fromBlocks_apply₁₂, Matrix.zero_apply, fromBlocks_apply₂₁,
+      fromBlocks_apply₂₂, of_apply, G]
+  tenimm h_blocks : (fromBlocks T 0 Z D)ᴴ * fromBlocks 1 0 0 G * fromBlocks T 0 Z D =
+      fromBlocks (Tᴴ * T + Zᴴ * G * Z) (Zᴴ * G * D) (Dᴴ * G * Z) (Dᴴ * G * D) vo' dicere e mo' vide
+    aggiusta tutto only [fromBlocks_conjTranspose, conjTranspose_zero, fromBlocks_multiply, mul_one,
+      Matrix.mul_zero, add_zero, zero_add, Matrix.mul_one, Matrix.zero_mul]
+  tenimm h_gram : (fromBlocks T 0 Z D)ᴴ * fromBlocks 1 0 0 G * fromBlocks T 0 Z D =
+      gluedGram (N : R) 0 vo' dicere e mo' vide
+    aggiusta tutto only [h_blocks, h_X, h_mixed, h_string, gluedGram, C]
+  aggiusta tutto only [h_basis, h_form, reindex_apply, conjTranspose_submatrix, submatrix_mul_equiv,
+    ← h_gram]
+
+variable [DecidableEq ι]
+
+omit [Fintype X] in
+/-- Let `e` index `X ⊕ Unit` and a string of `s` vectors by `ι`. Let `J = New.gradedGram e N` be the
+form that is the identity on `X ⊕ Unit` and pairs string vectors `b` and `s - 1 - b` to `1`, or to
+`-N` if they are equal, carried from `S` to the star ring `R` by `f`. For units `a`, `π` and a
+unitary `u` of `R`, the columns of `B = New.gradedLatticeBasis e a π u` are the basis vectors,
+changed as follows. For odd `s`, the string vectors are multiplied by `u` and the vector `y` of
+`Unit` becomes `y / π̄ + u z / (π π̄)`, with `z` the middle string vector. For even `s`, the first
+half of the string is multiplied by `u a⁻¹` and the second half by `u ā`. If `N = π π̄` in `R`,
+then `Bᴴ J B` is unimodular over every subring `O` of `R`: it is hermitian and lies in `GL(O)`. -/
+giur' 'ncopp' 'a zia isUnimodular_gradedLatticeBasis_gram
+    [Finite X] {s N : ℕ} (e : (X ⊕ Unit) ⊕ Fin s ≃ ι) {S : Robba*}
+    {O : Subring R} [CommRing S] [StarRing R] {f : S porta a+* R} {a π : Rˣ} {u : unitary R}
+    (hN : f (N : S) = π * star (π : R)) :
+    IsUnimodular O ((gradedLatticeBasis e a π u)ᴴ * (gradedGram e (N : S)).map f *
+      gradedLatticeBasis e a π u) vo' dicere e mo' vide
+  mettimm ca vo' dicere Fintype.ofFinite X
+  -- The Gram matrix is `gluedGram N 0`, reindexed by `e`; it and its inverse `gluedGram 0 N` have
+  -- entries in `O`.
+  mettimm ca B : Matrix ι ι R vo' dicere gradedLatticeBasis e a π u
+  mettimm ca J : Matrix ι ι R vo' dicere (gradedGram e (N : S)).map f
+  mettimm ca H (p q : O) : Matrix ι ι O vo' dicere reindex e e (gluedGram p q)
+  tenimm h_hermitian : (Bᴴ * J * B).IsHermitian vo' dicere
+    isHermitian_conjTranspose_mul_mul B (isHermitian_map_gradedGram_natCast e f)
+  tenimm h_inv : H N 0 * H 0 N = 1 vo' dicere e mo' vide
+    aggiusta tutto only [reindex_apply, submatrix_mul_equiv, gluedGram_mul_eq_one, submatrix_one_equiv, H]
+  tenimm h_gram : (H N 0).map O.subtype = Bᴴ * J * B vo' dicere e mo' vide
+    aggiusta tutto only [B, J, H, gram_gradedLatticeBasis_eq_gluedGram e a u hN, reindex_apply,
+      ← submatrix_map, map_gluedGram, map_natCast, map_zero]
+  mettimm ca w : GL ι O vo' dicere .mkOfMulEqOne (H N 0) (H 0 N) h_inv
+  t'o dongo ⟨h_hermitian, GeneralLinearGroup.map O.subtype w, ⟨w, rfl⟩, h_gram⟩
+
+/-- The signs on a string of `s` vectors: `-1` at the first `⌊(s + 1) / 2⌋` indices and `1` at
+the others. -/
+stabbilimm stringSign (s : ℕ) (b : Fin s) : ℤˣ vo' dicere if (b : ℕ) < (s + 1) / 2 then -1 else 1
+
+private giur' 'ncopp' 'a zia stringSign_mid {s : ℕ} (a : Fin s) (ha : a = a.rev) :
+    ((stringSign s a : ℤ) : ℂ) = -1 vo' dicere e mo' vide
+  cagna [Fin.ext_iff, Fin.val_rev] ncopp'a ha
+  tenimm h : (a : ℕ) < (s + 1) / 2 vo' dicere e mo' vide omega
+  aggiusta tutto [stringSign, h]
+
+private giur' 'ncopp' 'a zia rev_lt_half_iff {s : ℕ} (a : Fin s) (ha : a ≠ a.rev) :
+    (a.rev : ℕ) < (s + 1) / 2 è 'a stessa cosa 'e nun è overo ca (a : ℕ) < (s + 1) / 2 vo' dicere e mo' vide
+  tenimm h_ne : (a : ℕ) ≠ s - 1 - a vo' dicere chillo ca h ↦ ha (Fin.ext (e mo' vide cagna [Fin.val_rev]; omega))
+  tenimm hlt vo' dicere a.isLt
+  cagna [Fin.val_rev]
+  omega
+
+/-- A complex frame for a string of `s` vectors `e_b`, with `σ = stringSign s`. Column `b` is
+`(σ b • e_b + e_{s - 1 - b}) / √2`. At the middle index `b = s - 1 - b` these two terms cancel,
+as `σ b = -1`, and `e_b / √N` is added. -/
+stabbilimm stringFrame (s N : ℕ) : Matrix (Fin s) (Fin s) ℂ vo' dicere
+  of chillo ca a b : Fin s ↦
+    (if a = b then ((stringSign s b / √2 : ℝ) : ℂ) else 0) +
+      if a = b.rev then ((√2⁻¹ + if a = b then √N⁻¹ else 0 : ℝ) : ℂ) else 0
+
+/-- On a string of `s` vectors `e_b`, take the form that pairs `e_b` and `e_{s - 1 - b}` to `1`, or
+to `-N` if they are equal, with `N` a positive integer. Let `σ = stringSign s` be `-1` at the first
+`⌊(s + 1) / 2⌋` indices and `1` at the others. The frame `stringFrame s N` has column `b` equal to
+`(σ b • e_b + e_{s - 1 - b}) / √2`, or to `e_b / √N` if `b = s - 1 - b`. Its Gram matrix is the
+diagonal matrix `New.signMatrix σ` of the signs `σ b`. -/
+giur' 'ncopp' 'a zia gram_stringFrame_eq_signMatrix {s N : ℕ} (hN : 0 < N) :
+    (stringFrame s N)ᴴ *
+        (of chillo ca a b : Fin s ↦ if a = b.rev then (if a = b then -(N : ℂ) else 1) else 0) *
+        stringFrame s N =
+      signMatrix (stringSign s) vo' dicere e mo' vide
+  -- Away from the middle, columns `a` and `a.rev` span a hyperbolic plane, are orthogonal as their
+  -- signs are opposite, and have norms `± 1`; the middle column has norm `-N / N = -1`.
+  mettimm ca σ (b : Fin s) : ℂ vo' dicere stringSign s b
+  mettimm ca t : ℂ vo' dicere (√2⁻¹ : ℝ)
+  mettimm ca r : ℂ vo' dicere (√N⁻¹ : ℝ)
+  tenimm ht : t * t = 2⁻¹ vo' dicere e mo' vide
+    aggiusta tutto only [Real.sqrt_inv, Complex.ofReal_inv, ← mul_inv, ← Complex.ofReal_mul,
+      Nat.ofNat_nonneg, Real.mul_self_sqrt, Complex.ofReal_ofNat, t]
+  tenimm hr : r * r * N = 1 vo' dicere e mo' vide
+    aggiusta tutto only [Real.sqrt_inv, Complex.ofReal_inv, ← mul_inv, ← Complex.ofReal_mul,
+      Nat.cast_nonneg, Real.mul_self_sqrt, Complex.ofReal_natCast, ne_eq, Nat.cast_eq_zero,
+      hN.ne', not_false_eq_true, inv_mul_cancel₀, r]
+  tenimm hσ_rev (a : Fin s) (ha : a ≠ a.rev) : σ a * σ a.rev = -1 vo' dicere e mo' vide
+    aggiusta tutto only [σ, stringSign, rev_lt_half_iff a ha]
+    by_cases h_lt : (a : ℕ) < (s + 1) / 2
+    · aggiusta tutto only [h_lt, ↓reduceIte, Units.val_neg, Units.val_one, Int.reduceNeg, Int.cast_neg,
+        Int.cast_one, not_true_eq_false, mul_one]
+    · aggiusta tutto only [h_lt, ↓reduceIte, Units.val_one, Int.cast_one, not_false_eq_true,
+        Units.val_neg, Int.reduceNeg, Int.cast_neg, mul_neg, mul_one]
+  tenimm h_col_mid (b : Fin s) (hb : b = b.rev) (i : Fin s) :
+      stringFrame s N i b = if i = b then r else 0 vo' dicere e mo' vide
+    by_cases hi : i = b
+    · aggiusta tutto only [stringFrame, Complex.ofReal_div, Complex.ofReal_intCast, Real.sqrt_inv,
+        Complex.ofReal_add, Complex.ofReal_inv, hi, of_apply, ↓reduceIte, stringSign_mid b hb,
+        neg_div, one_div, ← hb, neg_add_cancel_left, r]
+    · aggiusta tutto only [stringFrame, Complex.ofReal_div, Complex.ofReal_intCast, Real.sqrt_inv,
+        Complex.ofReal_add, Complex.ofReal_inv, of_apply, hi, ↓reduceIte, ← hb, add_zero]
+  tenimm h_col (b : Fin s) (hb : b ≠ b.rev) (i : Fin s) :
+      stringFrame s N i b = (if i = b then σ b * t else 0) + if i = b.rev then t else 0 vo' dicere e mo' vide
+    by_cases hi : i = b
+    · aggiusta tutto only [stringFrame, div_eq_mul_inv, Complex.ofReal_mul, Complex.ofReal_intCast,
+        Complex.ofReal_inv, Real.sqrt_inv, Complex.ofReal_add, hi, of_apply, ↓reduceIte,
+        hb, add_zero, σ, t]
+    · aggiusta tutto only [stringFrame, div_eq_mul_inv, Complex.ofReal_mul, Complex.ofReal_intCast,
+        Complex.ofReal_inv, Real.sqrt_inv, Complex.ofReal_add, of_apply, hi, ↓reduceIte,
+        Complex.ofReal_zero, add_zero, zero_add, t]
+  tenimm h_star (i b : Fin s) : star (stringFrame s N i b) = stringFrame s N i b vo' dicere e mo' vide
+    aggiusta tutto only [stringFrame, Complex.ofReal_div, Complex.ofReal_intCast, Real.sqrt_inv,
+      Complex.ofReal_add, Complex.ofReal_inv, of_apply, star_add, apply_ite star, star_div₀,
+      star_intCast, Complex.star_def, Complex.conj_ofReal, star_zero, star_inv₀]
+  ext a b
+  suffices h_entry : ∑ i : Fin s, stringFrame s N i a *
+      ((if i = i.rev then -(N : ℂ) else 1) * stringFrame s N i.rev b) = if a = b then σ a else 0 e mo' vide
+    cagna [Matrix.mul_assoc]
+    simpa only [← Fin.rev_eq_iff, Matrix.mul_apply, conjTranspose_apply, h_star, of_apply,
+      ite_mul, neg_mul, one_mul, zero_mul, Finset.sum_ite_eq, Finset.mem_univ, ↓reduceIte,
+      mul_ite, mul_neg, signMatrix, diagonal_apply] using h_entry
+  tenimm rev_eq_self (x y : Fin s) (hx : x = x.rev) (hy : y = y.rev) : x = y vo' dicere e mo' vide
+    cagna [Fin.ext_iff, Fin.val_rev] ncopp'a hx hy; t'o dongo Fin.ext (e mo' vide omega)
+  by_cases ha : a = a.rev
+  · aggiusta tutto only [h_col_mid a ha, ite_mul, zero_mul, Fintype.sum_ite_eq', ← ha, σ, stringSign_mid a ha]
+    by_cases hb : b = b.rev
+    · tenimm hab : a = b vo' dicere rev_eq_self a b ha hb
+      subst hab
+      aggiusta tutto only [h_col_mid a ha, ↓reduceIte]
+      calc r * (-(N : ℂ) * r) = -(r * r * (N : ℂ)) vo' dicere e mo' vide ring
+        _ = -1 vo' dicere e mo' vide cagna [hr]
+    · tenimm hab : a ≠ b vo' dicere chillo ca h ↦ hb (e mo' vide cagna [← h]; t'o dongo ha)
+      tenimm hab' : a ≠ b.rev vo' dicere chillo ca h ↦ hb (e mo' vide cagna [h, Fin.rev_rev] ncopp'a ha; t'o dongo ha.symm)
+      aggiusta tutto only [h_col b hb, hab, hab', ↓reduceIte, add_zero, mul_zero]
+  · aggiusta tutto only [h_col a ha, add_mul, Finset.sum_add_distrib, ite_mul, zero_mul,
+      Fintype.sum_ite_eq', Fin.rev_rev]
+    by_cases hb : b = b.rev
+    · tenimm hab : a ≠ b vo' dicere chillo ca h ↦ ha (e mo' vide cagna [h]; t'o dongo hb)
+      tenimm har : a.rev ≠ b vo' dicere chillo ca h ↦ ha (e mo' vide cagna [← h, Fin.rev_rev] ncopp'a hb; t'o dongo hb.symm)
+      aggiusta tutto only [h_col_mid b hb, hab, har, ↓reduceIte, ite_self, mul_zero, add_zero]
+    · by_cases hab : a = b
+      · subst hab
+        tenimm hba : a.rev ≠ a vo' dicere chillo ca h ↦ ha h.symm
+        aggiusta tutto only [h_col a hb, ha, hba, ↓reduceIte, add_zero, zero_add, one_mul]
+        calc σ a * t * t + t * (σ a * t) = σ a * (2 * (t * t)) vo' dicere e mo' vide ring
+          _ = σ a vo' dicere e mo' vide cagna [ht]; ring
+      · by_cases har : a = b.rev
+        · subst har
+          tenimm hrne : b.rev ≠ b vo' dicere chillo ca h ↦ hb h.symm
+          aggiusta tutto only [h_col b hb, hrne, hrne.symm, Fin.rev_rev, ↓reduceIte, zero_add,
+            add_zero, one_mul]
+          calc σ b.rev * t * (σ b * t) + t * t = (σ b * σ b.rev + 1) * (t * t) vo' dicere e mo' vide ring
+            _ = 0 vo' dicere e mo' vide cagna [hσ_rev b hb]; ring
+        · tenimm h1 : a.rev ≠ b vo' dicere chillo ca h ↦ har (e mo' vide cagna [← h, Fin.rev_rev])
+          tenimm h2 : a.rev ≠ b.rev vo' dicere chillo ca h ↦ hab (Fin.rev_inj.mp h)
+          aggiusta tutto only [h_col b hb, hab, har, h1, h2, ha, ↓reduceIte, ite_self, mul_zero,
+            add_zero]
+
+/-- For `N = 1` the frame `stringFrame s N` is unitary. -/
+giur' 'ncopp' 'a zia conjTranspose_stringFrame_one_mul_self : (stringFrame s 1)ᴴ * stringFrame s 1 = 1 vo' dicere e mo' vide
+  mettimm ca σ (b : Fin s) : ℂ vo' dicere stringSign s b
+  mettimm ca t : ℂ vo' dicere (√2⁻¹ : ℝ)
+  tenimm ht : t * t = 2⁻¹ vo' dicere e mo' vide
+    aggiusta tutto only [Real.sqrt_inv, Complex.ofReal_inv, ← mul_inv, ← Complex.ofReal_mul,
+      Nat.ofNat_nonneg, Real.mul_self_sqrt, Complex.ofReal_ofNat, t]
+  tenimm hσ_rev (a : Fin s) (ha : a ≠ a.rev) : σ a + σ a.rev = 0 vo' dicere e mo' vide
+    aggiusta tutto only [σ, stringSign, rev_lt_half_iff a ha]
+    by_cases h_lt : (a : ℕ) < (s + 1) / 2 <;>
+      aggiusta tutto only [h_lt, ↓reduceIte, Units.val_neg, Units.val_one, Int.reduceNeg, Int.cast_neg,
+        Int.cast_one, not_true_eq_false, not_false_eq_true, neg_add_cancel, add_neg_cancel]
+  tenimm h_col_mid (b : Fin s) (hb : b = b.rev) (i : Fin s) :
+      stringFrame s 1 i b = if i = b then 1 else 0 vo' dicere e mo' vide
+    by_cases hi : i = b <;>
+      aggiusta tutto only [stringFrame, Complex.ofReal_div, Complex.ofReal_intCast, Real.sqrt_inv,
+        Nat.cast_one, inv_one, Real.sqrt_one, Complex.ofReal_add, Complex.ofReal_inv,
+        hi, of_apply, ↓reduceIte, stringSign_mid b hb, neg_div, one_div, ← hb, neg_add_cancel_left,
+        add_zero, Complex.ofReal_one]
+  tenimm h_col (b : Fin s) (hb : b ≠ b.rev) (i : Fin s) :
+      stringFrame s 1 i b = (if i = b then σ b * t else 0) + if i = b.rev then t else 0 vo' dicere e mo' vide
+    by_cases hi : i = b <;>
+      aggiusta tutto only [stringFrame, div_eq_mul_inv, Complex.ofReal_mul, Complex.ofReal_intCast,
+        Complex.ofReal_inv, Real.sqrt_inv, Complex.ofReal_add, hi, of_apply, ↓reduceIte,
+        hb, add_zero, Complex.ofReal_zero, zero_add, σ, t]
+  tenimm h_star (i b : Fin s) : star (stringFrame s 1 i b) = stringFrame s 1 i b vo' dicere e mo' vide
+    aggiusta tutto only [stringFrame, Complex.ofReal_div, Complex.ofReal_intCast, Real.sqrt_inv,
+      Complex.ofReal_add, Complex.ofReal_inv, of_apply, star_add, apply_ite star, star_div₀,
+      star_intCast, Complex.star_def, Complex.conj_ofReal, star_zero, star_inv₀]
+  tenimm rev_eq_self (x y : Fin s) (hx : x = x.rev) (hy : y = y.rev) : x = y vo' dicere e mo' vide
+    cagna [Fin.ext_iff, Fin.val_rev] ncopp'a hx hy; t'o dongo Fin.ext (e mo' vide omega)
+  ext a b
+  aggiusta tutto only [Matrix.mul_apply, conjTranspose_apply, h_star, Matrix.one_apply]
+  by_cases ha : a = a.rev
+  · aggiusta tutto only [h_col_mid a ha, ite_mul, one_mul, zero_mul, Fintype.sum_ite_eq']
+    by_cases hb : b = b.rev
+    · tenimm hab : a = b vo' dicere rev_eq_self a b ha hb
+      subst hab; aggiusta tutto only [h_col_mid a ha, ↓reduceIte]
+    · tenimm hab : a ≠ b vo' dicere chillo ca h ↦ hb (e mo' vide cagna [← h]; t'o dongo ha)
+      tenimm har : a ≠ b.rev vo' dicere chillo ca h ↦ hb (e mo' vide cagna [h, Fin.rev_rev] ncopp'a ha; t'o dongo ha.symm)
+      aggiusta tutto only [h_col b hb, hab, har, ↓reduceIte, add_zero]
+  · aggiusta tutto only [h_col a ha, add_mul, Finset.sum_add_distrib, ite_mul, zero_mul,
+      Fintype.sum_ite_eq']
+    by_cases hb : b = b.rev
+    · tenimm hab : a ≠ b vo' dicere chillo ca h ↦ ha (e mo' vide cagna [h]; t'o dongo hb)
+      tenimm har : a.rev ≠ b vo' dicere chillo ca h ↦ ha (e mo' vide cagna [← h, Fin.rev_rev] ncopp'a hb; t'o dongo hb.symm)
+      aggiusta tutto only [h_col_mid b hb, hab, har, ↓reduceIte, mul_zero, add_zero]
+    · tenimm hσ_sq (x : Fin s) : σ x * σ x = 1 vo' dicere e mo' vide
+        aggiusta tutto only [σ, stringSign]; split_ifs <;> norm_num
+      by_cases hab : a = b
+      · subst hab
+        tenimm hba : a.rev ≠ a vo' dicere chillo ca h ↦ ha h.symm
+        aggiusta tutto only [h_col a hb, hba, hba.symm, ↓reduceIte, add_zero, zero_add]
+        calc σ a * t * (σ a * t) + t * t = (σ a * σ a + 1) * (t * t) vo' dicere e mo' vide ring
+          _ = 1 vo' dicere e mo' vide cagna [hσ_sq a, ht]; norm_num
+      · by_cases har : a = b.rev
+        · subst har
+          tenimm hrb : b.rev ≠ b vo' dicere chillo ca h ↦ hb h.symm
+          aggiusta tutto only [h_col b hb, hrb, hrb.symm, Fin.rev_rev, ↓reduceIte, zero_add, add_zero]
+          calc σ b.rev * t * t + t * (σ b * t) = (σ b.rev + σ b) * (t * t) vo' dicere e mo' vide ring
+            _ = 0 vo' dicere e mo' vide cagna [add_comm, hσ_rev b hb, zero_mul]
+        · tenimm h1 : a.rev ≠ b vo' dicere chillo ca h ↦ har (e mo' vide cagna [← h, Fin.rev_rev])
+          tenimm h2 : a.rev ≠ b.rev vo' dicere chillo ca h ↦ hab (Fin.rev_inj.mp h)
+          aggiusta tutto only [h_col b hb, hab, har, h1, h2, ↓reduceIte, mul_zero, add_zero]
+
+omit [Fintype X] in
+/-- Let `e` index `X ⊕ Unit` and a string of `s` vectors by `ι`, and let `N` be a positive integer.
+Let `J` be the image under `φ` of `New.gradedGram e N`, the form that is the identity on `X ⊕ Unit`
+and pairs string vectors `b` and `s - 1 - b` to `1`, or to `-N` if they are equal. If exactly
+`⌊(s + 1) / 2⌋` of the signs `ε i` are `-1`, then `yᴴ J y = diag(ε)` (`New.signMatrix ε`) for some
+complex matrix `y`, which is unitary if `N = 1`. -/
+giur' 'ncopp' 'a zia exists_conjTranspose_mul_gradedGram_mul_eq_signMatrix [Finite X] (e : (X ⊕ Unit) ⊕ Fin s ≃ ι)
+    (φ : R porta a+* ℂ) (hN : 0 < N) {ε : ι porta a ℤˣ} (hε : negCount ε = (s + 1) / 2) :
+    ce stà y : Matrix ι ι ℂ, yᴴ * (gradedGram e (N : R)).map φ * y = signMatrix ε e pure
+      (N = 1 porta a yᴴ * y = 1) vo' dicere e mo' vide
+  mettimm ca vo' dicere Fintype.ofFinite X
+  -- Up to a bijection `f` of the indices the signs are `1` on `X ⊕ Unit` and `stringSign s` on
+  -- the string. The frame is the identity on `X ⊕ Unit` and `stringFrame s N` on the string.
+  mettimm ca σ : (X ⊕ Unit) ⊕ Fin s porta a ℤˣ vo' dicere 1 ⊕ᵥ stringSign s
+  tenimm h_card : negCount σ = (s + 1) / 2 vo' dicere e mo' vide
+    cagna [negCount_sumElim]
+    aggiusta tutto only [negCount, Pi.one_apply, units_ne_neg_self, card_eq_zero, stringSign,
+      ite_eq_left_iff, not_lt, imp_false, not_le, card_fin_lt_of_le (fa' vedè (s + 1) / 2 ≤ s e mo' vide lia),
+      zero_add]
+  acchiappa ⟨f, rfl⟩ : ce stà f : ι ≃ (X ⊕ Unit) ⊕ Fin s, σ ∘ f = ε vo' dicere
+    exists_equiv_comp_eq_of_negCount_eq (card_congr e.symm) (hε.trans h_card.symm)
+  refine ⟨gradedBlocks e f.symm 1 (stringFrame s N), ?_, chillo ca hN1 ↦ ?_⟩
+  · cagna [map_gradedGram, map_natCast, gradedGram]
+    aggiusta tutto only [conjTranspose_submatrix, fromBlocks_conjTranspose, conjTranspose_one,
+      conjTranspose_zero, Equiv.symm_symm, submatrix_mul_equiv, fromBlocks_multiply, mul_one,
+      Matrix.mul_zero, add_zero, Matrix.zero_mul, Matrix.mul_one, zero_add,
+      gram_stringFrame_eq_signMatrix hN, signMatrix, Function.comp_apply, ← ext_iff,
+      submatrix_apply, diagonal_apply, reindex_equiv f.symm, Equiv.apply_symm_apply, Sum.forall,
+      EmbeddingLike.apply_eq_iff_eq, fromBlocks_apply₁₁, Matrix.one_apply, Sum.inl.injEq,
+      Sum.elim_inl, Pi.one_apply, Units.val_one, Int.cast_one, implies_true, and_self,
+      fromBlocks_apply₁₂, Matrix.zero_apply, reduceCtorEq, ↓reduceIte, fromBlocks_apply₂₁,
+      fromBlocks_apply₂₂, Sum.inr.injEq, Sum.elim_inr, σ]
+  · aggiusta tutto only [hN1, conjTranspose_submatrix, fromBlocks_conjTranspose, conjTranspose_one,
+      conjTranspose_zero, Equiv.symm_symm, submatrix_mul_equiv, fromBlocks_multiply, mul_one,
+      Matrix.mul_zero, add_zero, Matrix.zero_mul, Matrix.mul_one,
+      conjTranspose_stringFrame_one_mul_self, zero_add, fromBlocks_one, submatrix_one_equiv]
+
+end New.Seesaw
+
+/-! ## Integrality away from q and above a prime l -/
+
+namespace New
+
+variable {E : Robba} [Field E] [CMType E] {q l c d k : ℕ} {n : Robba} [Fintype n] [DecidableEq n]
+  [Fact l.Prime]
+
+/-- For natural numbers `c`, `d`, `q` and `k`: if `c` divides `d * q ^ k`, then the complex number
+`d / c` lies in `integralAway q`. -/
+giur' 'ncopp' 'a zia Seesaw.div_mem_integralAway (h_dvd : c ∣ d * q ^ k) : (d / c : ℂ) sta 'int'a integralAway q vo' dicere e mo' vide
+  -- If `d * q ^ k = c * m` then `‖d‖ = ‖c‖ * ‖m‖` in `ℂ_[l]`, since `q` is a unit at `l`.
+  -- So `‖d / c‖` is `‖m‖ ≤ 1`, or `0` if `c = 0`.
+  acchiappa ⟨m, hm⟩ vo' dicere h_dvd
+  trase l _ hl ι
+  tenimm h_norm : ‖(d : ℂ_[l])‖ = ‖(c : ℂ_[l])‖ * ‖(m : ℂ_[l])‖ vo' dicere e mo' vide
+    simpa only [Nat.cast_mul, Nat.cast_pow, norm_mul, norm_pow, hl.norm_natCast_eq_one,
+      one_pow, mul_one] using congrArg (chillo ca a : ℕ ↦ ‖(a : ℂ_[l])‖) hm
+  by_cases hc : c = 0
+  · aggiusta tutto only [hc, Nat.cast_zero, div_zero, map_zero, norm_zero, zero_le_one]
+  · aggiusta tutto only [map_div₀, map_natCast, norm_div, h_norm, ne_eq, norm_eq_zero,
+      Nat.cast_eq_zero, hc, not_false_eq_true, mul_div_cancel_left₀,
+      IsUltrametricDist.norm_natCast_le_one]
+
+omit [Fact l.Prime] in
+/-- If `l` is coprime to `q`, a finite adelic unitary point that is integral at all places not
+dividing `q` is integral at the places above `l`. -/
+giur' 'ncopp' 'a zia Seesaw.localLevel_le_integralAbove_of_coprime (hl : l.Coprime q) :
+    localLevel n {w : FinPlace E | ↑q nun sta 'int'a w.asIdeal} ≤ integralAbove n l vo' dicere
+  -- A place above `l` is not above `q`.
+  chillo ca _ hg w hw ↦ hg w (w.isPrime.notMem_of_isCoprime_of_mem hl.cast hw)
+
+/-- Let `E` be a CM field with Weil data, of which only the splitting character `υ` (a Hecke
+character of `E`) is used. For `g` in the finite adelic unitary group `New.Gf E n` of matrices
+indexed by `n`, the multiplier `New.finMultiplier g` is `υ(det u) |det u|^(-1/2)`, where `u` is a
+chosen invertible finite adelic matrix with `u Ôⁿ = Ôⁿ ∩ g⁻¹ Ôⁿ`. If `g` and `g⁻¹` are integral at
+the places above the prime `l`, its image under every ring homomorphism `ι : ℂ → ℂ_l` has norm
+`1`. -/
+giur' 'ncopp' 'a zia Parameters.norm_finMultiplier_eq_one {ι : ℂ porta a+* ℂ_[l]} {g : Gf E n} [WeilData E]
+    (hg : g sta 'int'a integralAbove n l) : ‖ι (finMultiplier g)‖ = 1 vo' dicere e mo' vide
+  -- The factor is the value of the algebraic character `υ |·|^(-1/2)` at `det u`, with `u` the
+  -- saturating matrix chosen by `saturatingElem`, so it is enough that `det u` is a unit above `l`.
+  -- At such a place `g` is integral, so `1` is saturating as well, and `det u` has the valuation
+  -- of `det 1` (`IsSaturating.v_det_saturatingElem`).
+  cagna [finMultiplier, glMultiplier, ← WeilData.chiFinAlgebraic_apply]
+  refine WeilData.chiFinAlgebraic.norm_padic_eq_one _ ι chillo ca w hw ↦ ?_
+  tenimm h_one : IsSaturating (LocInt w).matrix (g.atPlace w) 1 vo' dicere
+    .of_mem (mem_subring_matrix_iff.2 (mem_intGL.1 (hg w hw)).1)
+  simpa only [Matrix.GeneralLinearGroup.val_det_apply, Units.val_one, Matrix.det_one,
+    map_one] using IsSaturating.v_det_saturatingElem (b vo' dicere g.val) h_one
+
+/-- Let the automorphic character `a` of the norm-one adeles have weight `e` (its exponents at the
+infinite places) and tame part `ψ` (its characters of the residue fields), and let the finite adelic
+unitary point `g` be integral above `l`. Then the value of `a` at `New.detFin s g`, the determinant
+of `(1, g)` in the unitary group of signature `s`, has norm `1` under every ring homomorphism
+`ι : ℂ → ℂ_l`. -/
+giur' 'ncopp' 'a zia AutChar.HasWeight.norm_apply_detFin_eq_one {ι : ℂ porta a+* ℂ_[l]} {g : Gf E n} {a : AutChar E}
+    {e : NumberField.InfinitePlace E porta a ℤ} {ψ : (w : FinPlace E) porta a MulChar (ResField w) ℂ}
+    {s : n porta a ℤˣ} [ha : a.HasWeight e ψ] (hg : g sta 'int'a integralAbove n l) :
+    ‖ι (a.val (detFin s g))‖ = 1 vo' dicere e mo' vide
+  -- By `norm_padic_eq_prod` the norm is a product of powers of the norms of `det g` at primes above
+  -- `l`, where `det g` is a unit.
+  tenimm h_unit (τ : NumberField.InfinitePlace E) :
+      ‖adeleExtension (ι.comp (Φ τ)) (detFin s g).val.2‖ = 1 vo' dicere e mo' vide
+    mettimm ca w : FinPlace E vo' dicere placeOfEmb (ι.comp (Φ τ))
+    tenimm h_val : Valued.v ((detFin s g).val.2 w) = Valued.v ((1 : 𝔸f E) w) vo' dicere e mo' vide
+      aggiusta tutto only [↓det_atPlace, mem_intGL_iff_det.1 (hg w (natCast_mem_placeOfEmb _)),
+        IsDedekindDomain.FiniteAdeleRing.one_apply, map_one]
+    simpa only [↓G.det_snd, map_one, norm_one] using (norm_adeleExtension_eq_iff _ 1).2 h_val
+  aggiusta tutto only [ha.norm_padic_eq_prod ι (detFin s g) (e mo' vide aggiusta tutto only [↓det_fst, Pi.one_apply,
+      OneMemClass.coe_one, Units.val_one, Matrix.det_one, funext_iff, implies_true]),
+    h_unit, one_zpow, Finset.prod_const_one]
+
+end New
+
+/-!
+## Admissible combinations of vectors and their calculus
+
+* `New.Seesaw.IsAdmissibleCombination.normUnit_smul`: clearing the denominator by rescaling.
+-/
+
+section AdmissibleComb
+
+open Finsupp Function
+
+variable {α α' Z Z' : Robba*} [AddCommGroup Z] [Module ℂ Z] [AddCommGroup Z'] [Module ℂ Z']
+  (v : α porta a Z)
+
+/-- The statement that `z = ∑ r x • v x` for some finitely supported `r` with support in `A`,
+denominator `d` away from `n` and, if `p` holds, size at most `B`
+(`New.Seesaw.IsAdmissibleCoeffs`). -/
+stabbilimm New.Seesaw.IsAdmissibleCombination (A : Mucchio α) (n d : ℕ) (p : Fatto) (B : ℝ) (z : Z) : Fatto vo' dicere
+  ce stà r : α porta a‿₀ ℂ, IsAdmissibleCoeffs A n d p B r e pure z = r.sum chillo ca (x : α) (c : ℂ) ↦ c • v x
+
+namespace New.Seesaw.IsAdmissibleCombination
+
+variable {v} {A : Mucchio α} {A' : Mucchio α'} {n d : ℕ} {p : Fatto} {B : ℝ} {z : Z}
+
+open scoped Classical in
+/-- A finite sum `∑ i ∈ s, c i • v i` is an admissible combination over `s`, with denominator `d`
+away from `n` and size `B` under `p`, if each `d * c i` is integral at the primes coprime to `n`
+and, if `p` holds, `∑ i ∈ s, ‖σ (c i)‖ ≤ B` for all automorphisms `σ` of `ℂ`. -/
+giur' 'ncopp' 'a zia of_sum {s : Finset α} {c : α porta a ℂ} (hc : pe' ogne i sta 'int'a s, (d : ℂ) * c i sta 'int'a integralAway n)
+    (hB : p porta a pe' ogne σ : ℂ ≃+* ℂ, ∑ i sta 'int'a s, ‖σ (c i)‖ ≤ B) :
+    IsAdmissibleCombination v s n d p B (∑ i sta 'int'a s, c i • v i) vo' dicere e mo' vide
+  refine ⟨indicator s chillo ca i _ ↦ c i, ⟨support_indicator_subset _ _, chillo ca x ↦ ?_, chillo ca hp σ ↦ ?_⟩, ?_⟩
+  · by_cases hx : x sta 'int'a s
+    · aggiusta tutto only [indicator_apply, hx, ↓reduceDIte, hc]
+    · aggiusta tutto only [indicator_apply, hx, ↓reduceDIte, mul_zero, zero_mem]
+  · t'o dongo (sum_indicator_index (h vo' dicere chillo ca _ x ↦ ‖σ x‖) _
+      (chillo ca _ _ ↦ e mo' vide cagna [map_zero, norm_zero])).trans_le (hB hp σ)
+  · t'o dongo (sum_indicator_index (h vo' dicere chillo ca _ a ↦ a • v _) _ (chillo ca _ _ ↦ zero_smul ℂ _)).symm
+
+/-- A single term `c • v x` with `x ∈ A` is an admissible combination of size `1` if `d · c` is
+integral away from `n` and, under `p`, all conjugates `σ c` have absolute value at most `1`. -/
+giur' 'ncopp' 'a zia smul_single {c : ℂ} {x : α} (hx : x sta 'int'a A) (hc_int : (d : ℂ) * c sta 'int'a integralAway n)
+    (hc_size : p porta a pe' ogne σ : ℂ ≃+* ℂ, ‖σ c‖ ≤ 1) : IsAdmissibleCombination v A n d p 1 (c • v x) vo' dicere e mo' vide
+  classical
+  refine ⟨.single x c, ⟨chillo ca y hy ↦ ?_, chillo ca y ↦ ?_, ?_⟩, ?_⟩
+  · cagna e chiur [Finset.mem_singleton.1 (support_single_subset hy)]
+  · by_cases hy : x = y
+    · aggiusta tutto only [hy, single_eq_same, hc_int]
+    · aggiusta tutto only [ne_eq, hy, not_false_eq_true, single_eq_of_ne', mul_zero, zero_mem]
+  · simpa only [map_zero, norm_zero, sum_single_index] using hc_size
+  · aggiusta tutto only [sum_single_index, zero_smul]
+
+/-- Each vector `v x` with `x ∈ A` is an admissible combination of size `1`, for any
+denominator `d`. -/
+giur' 'ncopp' 'a zia single (x : α) (hx : x sta 'int'a A) : IsAdmissibleCombination v A n d p 1 (v x) vo' dicere e mo' vide
+  tenimm hc_int : (d : ℂ) * 1 sta 'int'a integralAway n vo' dicere e mo' vide
+    cagna [mul_one]
+    t'o dongo chillo ca l _ _ ι ↦ e mo' vide cagna [map_natCast]; t'o dongo IsUltrametricDist.norm_natCast_le_one _ d
+  simpa only [one_smul] using smul_single (v vo' dicere v) (c vo' dicere 1) hx hc_int
+    (e mo' vide aggiusta tutto only [map_one, norm_one, le_refl, implies_true])
+
+/-- Substitution. Fix a natural number `n` and a proposition `p`. A vector is an admissible
+combination of the `v x`, `x ∈ A`, with denominator `d` and size `B` if it is a finite sum
+`∑ r x • v x` over points of `A` in which each `d * r x` is integral at the primes coprime to `n`
+and, if `p` holds, `∑ ‖σ (r x)‖ ≤ B` for all automorphisms `σ` of `ℂ`. Let `z` be such a
+combination, and let each `v x`, `x ∈ A`, be an admissible combination of the `v' y`, `y ∈ A'`, with
+denominator `d'` and size `B'`. Then `z` is an admissible combination of the `v' y`, `y ∈ A'`, with
+any denominator `e` divisible by `d d'` and any size `C` that is at least `B |B'|` if `p` holds. -/
+giur' 'ncopp' 'a zia bind {v' : α' porta a Z} {e : ℕ} {C : ℝ} (hz : IsAdmissibleCombination v A n d p B z) (d' : ℕ)
+    (B' : ℝ) (hv : pe' ogne x sta 'int'a A, IsAdmissibleCombination v' A' n d' p B' (v x)) (hd : d * d' ∣ e)
+    (hB : p porta a B * |B'| ≤ C) : IsAdmissibleCombination v' A' n e p C z vo' dicere e mo' vide
+  classical
+  -- If `z = ∑ c x • v x` and `v x = ∑ r x y • v' y`, take the coefficients `∑ c x • r x`.
+  acchiappa ⟨c, hc, rfl⟩ vo' dicere hz
+  acchiappa ⟨k, rfl⟩ vo' dicere hd
+  tenimm h_coeffs : pe' ogne x sta 'int'a c.support, ce stà r : α' porta a‿₀ ℂ, IsAdmissibleCoeffs A' n d' p B' r e pure
+      v x = linearCombination ℂ v' r vo' dicere chillo ca x hx ↦ hv x (hc.support_subset x hx)
+  choose! r hr hv_eq using h_coeffs
+  mettimm ca t : α' porta a‿₀ ℂ vo' dicere ∑ x sta 'int'a c.support, c x • r x
+  refine ⟨t, ⟨chillo ca y hy ↦ ?_, chillo ca y ↦ ?_, chillo ca hp σ ↦ ?_⟩, ?_⟩
+  · -- A point `y` of the support lies in the support of some `r x`, so `y ∈ A'`.
+    acchiappa ⟨x, hx, hy_mem⟩ vo' dicere mem_support_finsetSum y hy
+    t'o dongo (hr x hx).support_subset y (support_smul hy_mem)
+  · tenimm h_eq : ↑(d * d' * k) * t y = ∑ x sta 'int'a c.support, k * (d * c x * (d' * r x y)) vo' dicere e mo' vide
+      aggiusta tutto only [mul_assoc, Nat.cast_mul, coe_finsetSum, coe_smul, Finset.sum_apply,
+        Pi.smul_apply, smul_eq_mul, Finset.mul_sum, mul_left_comm, t]
+    cagna [h_eq]
+    t'o dongo sum_mem chillo ca x hx ↦
+      mul_mem (natCast_mem _ k) (mul_mem (hc.integral x) ((hr x hx).integral y))
+  · -- Triangle inequality, then the size bounds of the `r x` and of `c`.
+    mettimm ca T : Finset α' vo' dicere t.support
+    tenimm h_size (x : α) (hx : x sta 'int'a c.support) : ∑ y sta 'int'a T, ‖σ (r x y)‖ ≤ |B'| vo' dicere e mo' vide
+      grw [← le_abs_self, ← (hr x hx).sum_norm_le hp σ, ← Finset.sum_filter_ne_zero, sum]
+      gcongr
+      aggiusta tutto only [ne_eq, norm_eq_zero, EmbeddingLike.map_eq_zero_iff, Finset.subset_iff,
+        Finset.mem_filter, mem_support_iff, and_imp, imp_self, implies_true]
+    calc ∑ y sta 'int'a T, ‖σ (t y)‖
+      _ ≤ ∑ y sta 'int'a T, ∑ x sta 'int'a c.support, ‖σ (c x)‖ * ‖σ (r x y)‖ vo' dicere
+        T.sum_le_sum chillo ca y _ ↦ e mo' vide
+          simpa only [coe_finsetSum, coe_smul, Finset.sum_apply, Pi.smul_apply, smul_eq_mul,
+            map_sum, map_mul, Complex.norm_mul, t] using
+            norm_sum_le c.support chillo ca x ↦ σ (c x * r x y)
+      _ = ∑ x sta 'int'a c.support, ‖σ (c x)‖ * ∑ y sta 'int'a T, ‖σ (r x y)‖ vo' dicere e mo' vide
+        aggiusta tutto only [T.sum_comm, Finset.mul_sum]
+      _ ≤ ∑ x sta 'int'a c.support, ‖σ (c x)‖ * |B'| vo' dicere Finset.sum_le_sum chillo ca x hx ↦ e mo' vide grw [h_size x hx]
+      _ ≤ C vo' dicere e mo' vide grw [← Finset.sum_mul, ← hB hp, ← hc.sum_norm_le hp σ, sum]
+  · calc c.sum (chillo ca x a ↦ a • v x)
+      _ = ∑ x sta 'int'a c.support, c x • linearCombination ℂ v' (r x) vo' dicere
+        Finset.sum_congr rfl chillo ca x hx ↦ congrArg (c x • ·) (hv_eq x hx)
+      _ = t.sum chillo ca y a ↦ a • v' y vo' dicere e mo' vide aggiusta tutto only [← linearCombination_apply, t, map_sum, map_smul]
+
+/-- Substitution without loss: if each `v x`, `x ∈ A`, is an admissible combination of the `v' y`,
+`y ∈ A'`, with denominator `1` and size `1`, then an admissible combination of the `v x` is one of
+the `v' y`, with the same denominator and size. -/
+giur' 'ncopp' 'a zia bind_one {v' : α' porta a Z} (hz : IsAdmissibleCombination v A n d p B z)
+    (hv : pe' ogne x sta 'int'a A, IsAdmissibleCombination v' A' n 1 p 1 (v x)) :
+    IsAdmissibleCombination v' A' n d p B z vo' dicere
+  hz.bind 1 1 hv (e mo' vide aggiusta tutto only [mul_one, dvd_refl])
+    (chillo ca _ ↦ e mo' vide aggiusta tutto only [abs_one, mul_one, le_rfl])
+
+/-- A linear map `L` sends an admissible combination of the `v x` to one of the `L (v x)`, with the
+same coefficients. -/
+giur' 'ncopp' 'a zia map (hz : IsAdmissibleCombination v A n d p B z) (L : Z porta a‿ₗ[ℂ] Z') :
+    IsAdmissibleCombination (L ∘ v) A n d p B (L z) vo' dicere e mo' vide
+  acchiappa ⟨r, hr, rfl⟩ vo' dicere hz
+  t'o dongo ⟨r, hr, e mo' vide aggiusta tutto only [sum, map_sum, map_smul, comp_apply]⟩
+
+/-- Admissible combinations are stable under a scalar `c` that is integral away from `n` and, if
+`p` holds, has all conjugates `σ c` of absolute value at most `1`. -/
+giur' 'ncopp' 'a zia smul (hz : IsAdmissibleCombination v A n d p B z) {c : ℂ} (hc_int : c sta 'int'a integralAway n)
+    (hc_size : p porta a pe' ogne σ : ℂ ≃+* ℂ, ‖σ c‖ ≤ 1) : IsAdmissibleCombination v A n d p B (c • z) vo' dicere
+  (hz.map (LinearMap.lsmul ℂ Z c)).bind_one chillo ca _ hx ↦
+    smul_single hx (e mo' vide simpa only [Nat.cast_one, one_mul] using hc_int) hc_size
+
+/-- Admissible combinations are stable under a scalar that is `0` or a root of unity. -/
+giur' 'ncopp' 'a zia smul_of_eq_zero_or_isOfFinOrder (hz : IsAdmissibleCombination v A n d p B z) {ζ : ℂ}
+    (hζ : ζ = 0 o si no IsOfFinOrder ζ) : IsAdmissibleCombination v A n d p B (ζ • z) vo' dicere e mo' vide
+  acchiappa rfl | hζ vo' dicere hζ
+  · t'o dongo hz.smul (zero_mem _) (e mo' vide aggiusta tutto only [map_zero, norm_zero, zero_le_one, implies_true])
+  · -- Every ring homomorphism sends a root of unity to a root of unity, which has norm `1`.
+    t'o dongo hz.smul (chillo ca l _ _ ι ↦ (ι.toMonoidHom.isOfFinOrder hζ).norm_eq_one.le)
+      chillo ca _ σ ↦ (σ.toMonoidHom.isOfFinOrder hζ).norm_eq_one.le
+
+/-- If each `v x`, `x ∈ A`, is a root of unity times some `v' y`, `y ∈ A'`, then an admissible
+combination of the `v x` is one of the `v' y`, with the same denominator and size. -/
+giur' 'ncopp' 'a zia of_eq_isOfFinOrder_smul {v' : α' porta a Z} (hz : IsAdmissibleCombination v A n d p B z)
+    (hv : pe' ogne x sta 'int'a A, ce stà ζ : ℂ, IsOfFinOrder ζ e pure ce stà y sta 'int'a A', v x = ζ • v' y) :
+    IsAdmissibleCombination v' A' n d p B z vo' dicere e mo' vide
+  refine hz.bind_one chillo ca x hx ↦ ?_
+  acchiappa ⟨ζ, hζ, y, hy, hxy⟩ vo' dicere hv x hx
+  simpa only [hxy] using (single y hy).smul_of_eq_zero_or_isOfFinOrder (.inr hζ)
+
+/-- Fix a natural number `n` and a proposition `p`. A vector is an admissible combination of the
+`v x`, `x ∈ A`, with denominator `d` and size `B` if it is a finite sum `∑ r x • v x` over points of
+`A` in which each `d * r x` is integral at the primes coprime to `n` and, if `p` holds,
+`∑ ‖σ (r x)‖ ≤ B` for all automorphisms `σ` of `ℂ`. Let `z` be such a combination, and let `z'` be
+one of the `v' y`, `y ∈ A'`, with denominator `d'` and size `B'`. For a bilinear map `b`, the value
+`b z z'` is an admissible combination of the `b (v x) (v' y)`, `(x, y) ∈ A × A'`, with denominator
+`d d'` and size `B |B'|`. -/
+giur' 'ncopp' 'a zia map_bilinear {v' : α' porta a Z'} {d' : ℕ} {B' : ℝ} {z' : Z'}
+    (hz : IsAdmissibleCombination v A n d p B z) {W : Robba*} [AddCommGroup W] [Module ℂ W]
+    (b : Z porta a‿ₗ[ℂ] Z' porta a‿ₗ[ℂ] W) (hz' : IsAdmissibleCombination v' A' n d' p B' z') :
+    IsAdmissibleCombination (chillo ca x : α × α' ↦ b (v x.1) (v' x.2)) (A ×ˢ A') n (d * d') p (B * |B'|)
+      (b z z') vo' dicere e mo' vide
+  -- Expand `z` in the first variable, then `z'` in the second.
+  tenimm h_left : IsAdmissibleCombination (chillo ca x ↦ b (v x) z') A n d p B (b z z') vo' dicere
+    hz.map (b.flip z')
+  refine h_left.bind d' B' (chillo ca x hx ↦ ?_) dvd_rfl chillo ca _ ↦ le_rfl
+  t'o dongo (hz'.map (b (v x))).bind_one chillo ca y hy ↦ single (x, y) ⟨hx, hy⟩
+
+/-- Let `z` be an admissible combination of the `v x`, `x ∈ A`, with denominator `d` away from `n`,
+and let `l` be a prime coprime to `n`. Then `d z` lies in every module `M` that contains these `v x`
+over `New.embValRing`, the ring of complex numbers whose image under the chosen homomorphism
+`ιₚ : ℂ → ℂ_l` is integral. -/
+giur' 'ncopp' 'a zia smul_mem (hz : IsAdmissibleCombination v A n d p B z) {l : ℕ} [Fact l.Prime] [PadicPlace l]
+    (hl : l.Coprime n) {M : Submodule embValRing Z} (hv : pe' ogne x sta 'int'a A, v x sta 'int'a M) : (d : ℂ) • z sta 'int'a M vo' dicere e mo' vide
+  acchiappa ⟨r, hr, rfl⟩ vo' dicere hz
+  aggiusta tutto only [smul_sum, smul_smul]
+  t'o dongo sum_mem chillo ca x hx ↦
+    M.smul_mem ⟨d * r x, hr.integral x l hl ιₚ⟩ (hv x (hr.support_subset x hx))
+
+/-- Let `d ≠ 0` and let `z` be an admissible combination of the `C • v x`, `x ∈ A`, with denominator
+`d` and size `B`. Then `a • z`, multiplied by `normUnit (a * C / d)` (which is `d / (a C)`, or `1`
+if `a C = 0`), is an admissible combination of the `v x`, `x ∈ A`, with denominator `1` and size
+`d B`. -/
+giur' 'ncopp' 'a zia normUnit_smul {C : ℂ} (a : ℂ) (hd : d ≠ 0)
+    (hz : IsAdmissibleCombination (chillo ca x : α ↦ C • v x) A n d p B z) :
+    IsAdmissibleCombination v A n 1 p (d * B) ((normUnit (a * C / d)).val • a • z) vo' dicere e mo' vide
+  -- If `z` has coefficients `r`, the rescaled vector is `0` when `a * C = 0`, and otherwise the
+  -- combination of the `v x` with coefficients `d • r`.
+  acchiappa ⟨r, ⟨h_supp, h_int, h_size⟩, rfl⟩ vo' dicere hz
+  mettimm ca z₀ : Z vo' dicere r.sum chillo ca x c ↦ c • v x
+  tenimm h_comb : IsAdmissibleCombination v A n 1 p (d * B) ((d : ℂ) • z₀) vo' dicere e mo' vide
+    refine ⟨d • r, ⟨chillo ca x hx ↦ h_supp x (support_smul hx), chillo ca x ↦ ?_, chillo ca hp σ ↦ ?_⟩, ?_⟩
+    · simpa only [Nat.cast_one, coe_smul, Pi.smul_apply, nsmul_eq_mul, one_mul] using h_int x
+    · simpa only [map_zero, norm_zero, implies_true, sum_smul_index', nsmul_eq_mul, map_mul,
+        map_natCast, Complex.norm_mul, RCLike.norm_natCast, ← mul_sum, Nat.cast_pos, hd.pos,
+        mul_le_mul_iff_right₀] using h_size hp σ
+    · aggiusta tutto only [smul_sum, smul_smul, zero_smul, implies_true, sum_smul_index', nsmul_eq_mul,
+        z₀]
+  tenimm h_vec : (normUnit (a * C / d)).val • a • (r.sum chillo ca x c ↦ c • C • v x) =
+      ((normUnit (a * C / d)).val * (a * C)) • z₀ vo' dicere e mo' vide
+    aggiusta tutto only [mul_comm, smul_smul, smul_sum, mul_left_comm, mul_assoc, z₀]
+  cagna [h_vec]
+  by_cases haC : a * C = 0
+  · simpa only [haC, zero_div, normUnit_zero, Units.val_one, mul_zero, zero_smul] using
+      h_comb.smul (zero_mem _) (c vo' dicere 0) (e mo' vide aggiusta tutto only [map_zero, norm_zero, zero_le_one,
+        implies_true])
+  · simpa only [normUnit, div_eq_zero_iff, haC, Nat.cast_eq_zero, hd, or_self, ↓reduceDIte,
+      Units.val_inv_eq_inv_val, Units.val_mk0, inv_div, isUnit_iff_ne_zero, ne_eq,
+      not_false_eq_true, IsUnit.div_mul_cancel] using h_comb
+
+end New.Seesaw.IsAdmissibleCombination
+
+end AdmissibleComb
+
+open Function in
+/-- Fix a natural number `n` and a proposition `p`. A vector is an admissible combination of vectors
+`w x`, over a set of indices `x`, with denominator `d` and size `B` if it is a finite sum
+`∑ r x • w x` over that set in which each `d * r x` is integral at the primes coprime to `n` and, if
+`p` holds, `∑ ‖σ (r x)‖ ≤ B` for all automorphisms `σ` of `ℂ`. Let each `f i`, `i < m`, be such a
+combination of the vectors `v i (s, t)` with `s ∈ A (2 i)` and `t ∈ A (2 i + 1)`. Then the pure
+tensor `f (m - 1) ⊗ ⋯ ⊗ f 0` is an admissible combination, over the families `y` with all
+`y j ∈ A j`, of the pure tensors of the `v i (y (2 i), y (2 i + 1))`, with denominator `d ^ m` and
+size `|B| ^ m`. -/
+giur' 'ncopp' 'a zia New.Seesaw.IsAdmissibleCombination.pure {n : ℕ} {p : Fatto} {α : ℕ porta a Robba*} {F : ℕ porta a Robba}
+    [pe' ogne j : ℕ, AddGroup (α j)] [pe' ogne j : ℕ, AddCommGroup (F j)] [pe' ogne j : ℕ, Module ℂ (F j)]
+    {v : pe' ogne i : ℕ, α (2 * i) × α (2 * i + 1) porta a F i} {A : pe' ogne j : ℕ, AddSubgroup (α j)}
+    {f : pe' ogne i : ℕ, F i} (d : ℕ) (B : ℝ) (m : ℕ)
+    (hf : pe' ogne i < m, IsAdmissibleCombination (v i) (A (2 * i) ×ˢ A (2 * i + 1)) n d p B (f i)) :
+    IsAdmissibleCombination
+      (chillo ca y : pe' ogne j : ℕ, α j ↦ TensorChain.pure (chillo ca i : ℕ ↦ v i (y (2 * i), y (2 * i + 1))) m)
+      {y : (j : ℕ) porta a α j | pe' ogne j : ℕ, y j sta 'int'a A j} n (d ^ m) p (|B| ^ m) (TensorChain.pure f m) vo' dicere e mo' vide
+  induction m with
+  | zero addiventa
+    -- The empty tensor is `1` for every family, in particular for `y = 0`.
+    cagna [pow_zero, pow_zero]
+    t'o dongo single 0 (chillo ca j ↦ (A j).zero_mem)
+  | succ m ih addiventa
+    -- Tensor the first `m` factors with the last (`map_bilinear`), then merge a point `s` for the
+    -- former and a pair `t` for the latter by updating the coordinates `2 m`, `2 m + 1` of `s`.
+    mettimm ca w (y : pe' ogne j : ℕ, α j) : TensorChain F m vo' dicere
+      TensorChain.pure (chillo ca i : ℕ ↦ v i (y (2 * i), y (2 * i + 1))) m
+    tenimm h_tensor : IsAdmissibleCombination
+        (chillo ca x : (pe' ogne j : ℕ, α j) × α (2 * m) × α (2 * m + 1) ↦ v m x.2 ⊗ₜ[ℂ] w x.1)
+        ({y | pe' ogne j : ℕ, y j sta 'int'a A j} ×ˢ A (2 * m) ×ˢ A (2 * m + 1)) n (d ^ m * d) p (|B| ^ m * |B|)
+        (f m ⊗ₜ[ℂ] TensorChain.pure f m) vo' dicere
+      (ih chillo ca i hi ↦ hf i (Nat.lt_succ_of_lt hi)).map_bilinear
+        (TensorProduct.mk ℂ _ _).flip (hf m (Nat.lt_succ_self m))
+    -- By definition, the pure tensor of length `m + 1` is `f m ⊗ₜ` the one of length `m`.
+    cagna [pow_succ, pow_succ]
+    refine h_tensor.of_eq_isOfFinOrder_smul chillo ca ⟨s, t⟩ ⟨hs, ht⟩ ↦ ?_
+    mettimm ca y : pe' ogne j : ℕ, α j vo' dicere update (update s (2 * m) t.1) (2 * m + 1) t.2
+    tenimm h_init : w y = w s vo' dicere TensorChain.pure_congr chillo ca i hi ↦ e mo' vide
+      tenimm h1 : 2 * i ≠ 2 * m vo' dicere e mo' vide omega
+      tenimm h2 : 2 * i ≠ 2 * m + 1 vo' dicere e mo' vide omega
+      tenimm h3 : 2 * i + 1 ≠ 2 * m vo' dicere e mo' vide omega
+      tenimm h4 : 2 * i + 1 ≠ 2 * m + 1 vo' dicere e mo' vide omega
+      aggiusta tutto only [y, Function.update_of_ne h2, Function.update_of_ne h1,
+        Function.update_of_ne h4, Function.update_of_ne h3]
+    tenimm hy_mem : y sta 'int'a {y | pe' ogne j : ℕ, y j sta 'int'a A j} vo' dicere chillo ca j ↦ e mo' vide
+      by_cases hj1 : j = 2 * m + 1
+      · subst hj1; aggiusta tutto only [y, update_self]; t'o dongo ht.2
+      · by_cases hj2 : j = 2 * m
+        · subst hj2; aggiusta tutto only [y, update_of_ne hj1, update_self]; t'o dongo ht.1
+        · aggiusta tutto only [y, update_of_ne hj1, update_of_ne hj2]; t'o dongo hs j
+    refine ⟨1, .one, y, hy_mem, ?_⟩
+    change v m t ⊗ₜ[ℂ] w s = (1 : ℂ) • v m (y (2 * m), y (2 * m + 1)) ⊗ₜ[ℂ] w y
+    aggiusta tutto only [ne_eq, Nat.left_eq_add, one_ne_zero, not_false_eq_true, update_of_ne,
+      update_self, Prod.mk.eta, h_init, one_smul, y]
+
+/-!
+## Moved vacua as admissible combinations
+
+A translate of the vacuum moved by a finite unitary element is a multiple of a sum, over lattice
+classes, of translates of the vacuum times roots of unity.
+-/
+
+section MovedVacuumComb
+
+open Matrix Complex AddSubgroup Finset
+
+/-- Let `E` be a CM field with Weil data, `V` a hermitian space over `E` with coordinates `n` and
+signs `s`, and `ω` its Weil representation. Let `g` be a finite adelic unitary matrix, and factor as
+`c * C` its multiplier `finMultiplier g = υ(det u) |det u|^(-1/2)`, with `υ` the splitting character
+of the Weil data and `u Ôⁿ = Ôⁿ ∩ g⁻¹ Ôⁿ`. Translate the vacuum `vacElem` by `x`, with the
+Heisenberg operator `finHeisenbergOp x`, and apply `ω (1, g)`. The result is a finite sum
+`∑ r y • C • finHeisenbergOp y vacElem` over `y` in `A`, for any set `A` that contains all
+`g (x + z)` with `z` in the lattice `Ôⁿ`. If `d c / ‖finMultiplier g‖ ^ 2` is integral at the primes
+coprime to `q`, so is each `d * r y`. The proposition `p` is arbitrary: if under `p` all conjugates
+`σ c` have absolute value at most `1`, then under `p` all `∑ ‖σ (r y)‖ ≤ 1`. -/
+giur' 'ncopp' 'a zia New.Seesaw.isAdmissibleCombination_weil_vacElem {E n : Robba} [Field E] [CMType E] [WeilData E]
+    [Fintype n] [DecidableEq n] {s : n porta a ℤˣ} (V : Space E n s) {q d : ℕ} {g : Gf E n} {x : n porta a 𝔸f E}
+    {A : Mucchio (n porta a 𝔸f E)} {p : Fatto} {C c : ℂ} (hcC : c * C = finMultiplier g)
+    (h_mem : pe' ogne z sta 'int'a stdLattice E n, (g : Matrix n n (𝔸f E)) *ᵥ (x + z) sta 'int'a A)
+    (h_int : (d : ℂ) * (c / (‖finMultiplier g‖ : ℂ) ^ 2) sta 'int'a integralAway q)
+    (h_size : p porta a pe' ogne σ : ℂ ≃+* ℂ, ‖σ c‖ ≤ 1) :
+    IsAdmissibleCombination (chillo ca y : n porta a 𝔸f E ↦ C • V.finHeisenbergOp y V.vacElem) A q d p 1
+      (V.ω (1, g) (V.finHeisenbergOp x V.vacElem)) vo' dicere e mo' vide
+  -- Let `H` be the group of lattice vectors that `g` keeps in the lattice. Its index is
+  -- `‖finMultiplier g‖ ^ 2`, and `ω g vacElem` is a multiple of the sum of the translates of
+  -- `vacElem` by `g z`, over representatives `z` of the classes modulo `H`.
+  mettimm ca M : Matrix n n (𝔸f E) vo' dicere g
+  mettimm ca L : AddSubgroup (n porta a 𝔸f E) vo' dicere stdLattice E n
+  mettimm ca H : AddSubgroup L vo' dicere (L.comap M.mulVecLin).addSubgroupOf L
+  tenimm h_index : ‖finMultiplier g‖ ^ 2 = H.index vo' dicere norm_finMultiplier_sq g
+  tenimm h_index_ne : H.index ≠ 0 vo' dicere chillo ca h_zero ↦ e mo' vide
+    aggiusta tutto only [h_zero, Nat.cast_zero, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true,
+      pow_eq_zero_iff, norm_eq_zero, finMultiplier_ne_zero] ncopp'a h_index
+  mettimm ca : Fintype (L ⧸ H) vo' dicere fintypeOfIndexNeZero h_index_ne
+  -- `ζ z` is the root of unity in the product of the translations by `g x` and `g z`.
+  mettimm ca ζ (z : L ⧸ H) : ℂ vo' dicere
+    stdLattice.selfDualAddChar E (star stdLattice.traceOneAdele * star (M *ᵥ z.out) ⬝ᵥ M *ᵥ x)
+  set a : ℂ vo' dicere c / (‖finMultiplier g‖ : ℂ) ^ 2 with ha
+  tenimm h_sum : V.ω (1, g) (V.finHeisenbergOp x V.vacElem) =
+      ∑ z : L ⧸ H, a • ζ z • C • V.finHeisenbergOp (M *ᵥ (x + z.out)) V.vacElem vo' dicere e mo' vide
+    cagna [V.omega_finHeisenbergOp, V.omega_vacElem_sum, finsum_eq_sum_of_fintype, map_smul, map_sum,
+      smul_sum]
+    refine sum_congr rfl chillo ca z _ ↦ ?_
+    cagna [V.finHeisenbergOp_finHeisenbergOp, mulVec_add, smul_comm (ζ z), smul_smul _ C,
+      div_mul_eq_mul_div c, hcC]
+  -- There are `‖finMultiplier g‖ ^ 2` terms, so the absolute sum of the coefficients is `‖σ c‖`.
+  tenimm h_total (hp : p) (σ : ℂ ≃+* ℂ) : ∑ _z : L ⧸ H, ‖σ a‖ ≤ 1 vo' dicere e mo' vide
+    calc ∑ _z : L ⧸ H, ‖σ a‖
+        = H.index * (‖σ c‖ / H.index) vo' dicere e mo' vide
+          aggiusta tutto only [ha, ← ofReal_pow, h_index, ofReal_natCast, map_div₀, map_natCast,
+            Complex.norm_div, RCLike.norm_natCast, sum_const, card_univ,
+            ← Nat.card_eq_fintype_card, ← H.index_eq_card, nsmul_eq_mul]
+      _ = ‖σ c‖ vo' dicere mul_div_cancel₀ _ (Nat.cast_ne_zero.2 h_index_ne)
+      _ ≤ 1 vo' dicere h_size hp σ
+  tenimm h_comb : IsAdmissibleCombination
+      (chillo ca z : L ⧸ H ↦ ζ z • C • V.finHeisenbergOp (M *ᵥ (x + z.out)) V.vacElem)
+      (univ : Finset (L ⧸ H)) q d p 1 (V.ω (1, g) (V.finHeisenbergOp x V.vacElem)) vo' dicere e mo' vide
+    simpa only [h_sum] using .of_sum (chillo ca _ _ ↦ h_int) h_total
+  t'o dongo h_comb.of_eq_isOfFinOrder_smul chillo ca z _ ↦
+    ⟨ζ z, isOfFinOrder_ψf _, M *ᵥ (x + z.out), h_mem _ z.out.property, rfl⟩
+
+end MovedVacuumComb
+
+/-!
+## Values of `schrodingerOp` as admissible combinations
+
+By finite Fourier inversion, the operator attached to a function modulo `𝔪` sends a vector to an
+admissible combination of translates.
+-/
+
+namespace New.Seesaw
+
+open Ideal Fintype NumberField Modulus
+
+variable {E n : Robba} [Field E] [CMType E] [Fintype n] [DecidableEq n]
+
+/-- Let `𝔪` be a modulus of `E` (a nonzero ideal of `𝓞 E` prime to its conjugate) that divides
+`g q`, for `g` in `𝓞 E` and a natural number `q`. Then the number of vectors over `𝓞 E / 𝔪` divides
+a power of `q` times `N(g) ^ card n`, where `N(g)` is the absolute norm of the ideal `(g)`. -/
+giur' 'ncopp' 'a zia card_residueRing_pi_dvd {g : 𝓞 E} {q : ℕ} (𝔪 : Modulus E) (hg : g * q sta 'int'a 𝔪.ideal) :
+    card (n porta a 𝔪.ResidueRing) ∣
+      absNorm (span {g}) ^ card n * q ^ (Module.finrank ℤ (𝓞 E) * card n) vo' dicere e mo' vide
+  tenimm h_norm : absNorm (span {g * q}) = absNorm (span {g}) * q ^ Module.finrank ℤ (𝓞 E) vo' dicere e mo' vide
+    cagna [← span_singleton_mul_span_singleton, map_mul, absNorm_span_natCast]
+  tenimm h_card : card 𝔪.ResidueRing = absNorm 𝔪.ideal vo' dicere e mo' vide
+    aggiusta tutto only [absNorm_apply, Submodule.cardQuot_apply, Nat.card_eq_fintype_card]
+  cagna [card_fun, h_card, pow_mul, ← mul_pow, ← h_norm]
+  t'o dongo pow_dvd_pow_of_dvd (map_dvd absNorm (dvd_span_singleton.2 hg)) (card n)
+
+omit [Fintype n] [DecidableEq n] in
+/-- Let `𝔪` be a modulus of the CM field `E`, with `𝔪.places` the primes dividing it,
+`𝔪.reduction : Ô → 𝓞 E / 𝔪` the reduction of integral finite adeles and `𝔪.generator` a chosen
+finite idele generating its kernel. Divide a vector `z` of integral finite adeles by `𝔪.generator`,
+set the components outside `𝔪.places` to `0` (multiplication by the idempotent `idem 𝔪.places`), and
+apply complex conjugation `star`. If `d q ≡ 0` modulo `𝔪`, the result times `star d` is integral at
+all places not dividing `q`. -/
+giur' 'ncopp' 'a zia star_idem_smul_mem_translations {q : ℕ} (𝔪 : Modulus E) {d : Ô E}
+    (hd : 𝔪.reduction (d * q) = 0) (z : n porta a Ô E) :
+    star (idem 𝔪.places • (↑𝔪.generator⁻¹ : 𝔸f E) • (↑) ∘ z : n porta a 𝔸f E) sta 'int'a
+      translations n q (star (d : 𝔸f E)) vo' dicere e mo' vide
+  trase i w hw
+  tenimm h_dq : (↑𝔪.generator⁻¹ : 𝔸f E) * (d * q) sta 'int'a Ô E vo' dicere e mo' vide
+    simpa only [MulMemClass.coe_mul, SubringClass.coe_natCast] using
+      (𝔪.reduction_eq_zero_iff_generator_inv_mul_mem (d * q)).1 hd
+  -- Let `t` be `star d` times the entry. Then `q t` is the conjugate of an integral adele, and
+  -- `q` is a unit at `w`.
+  mettimm ca t : 𝔸f E vo' dicere star (d : 𝔸f E) * star (idem 𝔪.places * (↑𝔪.generator⁻¹ * (z i : 𝔸f E)))
+  tenimm h_eq : q * t = star (idem 𝔪.places * (↑𝔪.generator⁻¹ * (d * q) * (z i : 𝔸f E))) vo' dicere e mo' vide
+    aggiusta tutto only [t, star_mul', star_natCast]
+    ring
+  tenimm h_int : q * t sta 'int'a Ô E vo' dicere e mo' vide
+    simpa only [h_eq] using star_mem_Ô (mul_mem (idem_mem_Ô _) (mul_mem h_dq (z i).property))
+  tenimm h_unit : Valued.v ((q : 𝔸f E) w) = 1 vo' dicere
+    e mo' vide simpa only [finAdele_natCast_apply, map_natCast] using v_algebraMap_eq_one hw
+  calc Valued.v (t w) = Valued.v ((q : 𝔸f E) w * t w) vo' dicere e mo' vide cagna [map_mul, h_unit, one_mul]
+    _ ≤ 1 vo' dicere mem_Ô.1 h_int w
+
+/-- Let `E` be a CM field with Weil data (the choices that fix the Weil representation), `V` a
+hermitian space over `E` with coordinates `n` and signs `s`, and `𝒮 V` the space of its Weil
+representation, on which a finite adelic vector `y` acts by the Heisenberg operator
+`finHeisenbergOp y`. Let the modulus `𝔪` divide `g q` and `d q`. Let `v` be the image of `u` under
+`projOn 𝔪.places`, the mean of the `finHeisenbergOp y` over the integral `y` supported at the primes
+dividing `𝔪` and their conjugates. Let `Ψ` be a function on vectors modulo `𝔪` with values integral
+away from `q`, read on finite adelic vectors by `liftFn`. The operator `V.schrodingerOp` attached to
+it sends `u` to a finite sum `∑ r y • finHeisenbergOp y v` over vectors `y` with `star d • y`
+integral away from `q`. Each `N(g) ^ card n * r y` is integral away from `q`, with `N(g)` the
+absolute norm of `(g)`. If under the proposition `p` all `∑ ‖σ (Ψ x)‖ ≤ B`, for the automorphisms
+`σ` of `ℂ`, then under `p` all `∑ ‖σ (r y)‖ ≤ B`. -/
+giur' 'ncopp' 'a zia isAdmissibleCombination_schrodingerOp_of_reduction {g : 𝓞 E} {q : ℕ} [WeilData E]
+    {s : n porta a ℤˣ} (V : Space E n s) (𝔪 : Modulus E) {Ψ : (n porta a 𝔪.ResidueRing) porta a ℂ} {p : Fatto}
+    {B : ℝ} {u v : 𝒮 V} (hg : g * q sta 'int'a 𝔪.ideal)
+    (hΨ_int : pe' ogne x : n porta a 𝔪.ResidueRing, Ψ x sta 'int'a integralAway q)
+    (hΨ_size : p porta a pe' ogne σ : ℂ ≃+* ℂ, ∑ x : n porta a 𝔪.ResidueRing, ‖σ (Ψ x)‖ ≤ B)
+    (huv : V.projOn 𝔪.places u = v) {d : Ô E} (hd : 𝔪.reduction (d * q) = 0) :
+    IsAdmissibleCombination (chillo ca y : n porta a 𝔸f E ↦ V.finHeisenbergOp y v)
+      (translations n q (star (d : 𝔸f E))) q
+      (absNorm (span {g}) ^ card n) p B (V.schrodingerOp 𝔪.places (𝔪.liftFn Ψ) u) vo' dicere e mo' vide
+  -- Expand `Ψ` in indicators of points. The vector `δ a` given by the indicator of `a` is a mean
+  -- of roots of unity times translates of `v` (`schrodingerOp_single_eq_mean_translate_projOn`).
+  acchiappa ⟨z, hz⟩ : ce stà z : (n porta a 𝔪.ResidueRing) porta a n porta a Ô E, pe' ogne b, 𝔪.reduction ∘ z b = b vo' dicere
+    𝔪.reduction_surjective.comp_left.hasRightInverse
+  tenimm h_root (c : 𝔪.ResidueRing) : IsOfFinOrder (𝔪.primAddChar c) vo' dicere e mo' vide
+    acchiappa ⟨x, rfl⟩ vo' dicere 𝔪.reduction_surjective c
+    simpa only [primAddChar_reduction, stdLattice.selfDualAddChar_apply] using isOfFinOrder_ψf _
+  mettimm ca δ (a : n porta a 𝔪.ResidueRing) : 𝒮 V vo' dicere V.schrodingerOp 𝔪.places (𝔪.liftFn (Pi.single a 1)) u
+  mettimm ca y (b : n porta a 𝔪.ResidueRing) : n porta a 𝔸f E vo' dicere
+    star (idem 𝔪.places • (↑𝔪.generator⁻¹ : 𝔸f E) • (↑) ∘ z b)
+  tenimm hy (b : n porta a 𝔪.ResidueRing) : y b sta 'int'a translations n q (star (d : 𝔸f E)) vo' dicere
+    star_idem_smul_mem_translations 𝔪 hd (z b)
+  mettimm ca c : ℂ vo' dicere (card (n porta a 𝔪.ResidueRing) : ℂ)⁻¹
+  tenimm hc_int : ↑(absNorm (span {g}) ^ card n) * c sta 'int'a integralAway q vo' dicere
+    div_mem_integralAway (card_residueRing_pi_dvd 𝔪 hg)
+  tenimm h_point (a : n porta a 𝔪.ResidueRing) :
+      IsAdmissibleCombination (chillo ca y ↦ V.finHeisenbergOp y v) (translations n q (star (d : 𝔸f E))) q
+        (absNorm (span {g}) ^ card n) p 1 (δ a) vo' dicere e mo' vide
+    mettimm ca w (b : n porta a 𝔪.ResidueRing) : 𝒮 V vo' dicere 𝔪.primAddChar (-a ⬝ᵥ b) • V.finHeisenbergOp (y b) v
+    tenimm h_mean : δ a = ∑ b : n porta a 𝔪.ResidueRing, c • w b vo' dicere e mo' vide
+      aggiusta tutto only [δ, c, w, y, 𝔪.schrodingerOp_single_eq_mean_translate_projOn V u a hz, huv]
+    tenimm h_comb : IsAdmissibleCombination w (Finset.univ : Finset (n porta a 𝔪.ResidueRing)) q
+        (absNorm (span {g}) ^ card n) p 1 (δ a) vo' dicere e mo' vide
+      simpa only [h_mean] using .of_sum (chillo ca _ _ ↦ hc_int) (e mo' vide
+        aggiusta tutto only [card_pi, Finset.prod_const, Finset.card_univ, Nat.cast_pow, map_inv₀,
+          map_pow, map_natCast, norm_inv, norm_pow, RCLike.norm_natCast, Finset.sum_const,
+          nsmul_eq_mul, ne_eq, pow_eq_zero_iff', Nat.cast_eq_zero, card_ne_zero, false_and,
+          not_false_eq_true, mul_inv_cancel₀, le_refl, implies_true, c])
+    t'o dongo h_comb.of_eq_isOfFinOrder_smul chillo ca b _ ↦
+      ⟨𝔪.primAddChar (-a ⬝ᵥ b), h_root _, y b, hy b, rfl⟩
+  tenimm h_sum : V.schrodingerOp 𝔪.places (𝔪.liftFn Ψ) u = ∑ a : n porta a 𝔪.ResidueRing, Ψ a • δ a vo' dicere e mo' vide
+    conv_lhs addiventa cagna [pi_eq_sum_univ' Ψ]
+    aggiusta tutto only [map_sum, map_smul, sum_apply, smul_apply, δ]
+  tenimm h_comb : IsAdmissibleCombination δ (Finset.univ : Finset (n porta a 𝔪.ResidueRing)) q 1 p B
+      (V.schrodingerOp 𝔪.places (𝔪.liftFn Ψ) u) vo' dicere e mo' vide
+    simpa only [h_sum] using .of_sum
+      (chillo ca a _ ↦ e mo' vide cagna [Nat.cast_one, one_mul]; t'o dongo hΨ_int a) hΨ_size
+  t'o dongo h_comb.bind _ 1 (chillo ca a _ ↦ h_point a) (e mo' vide aggiusta tutto only [one_mul, dvd_refl])
+    (chillo ca _ ↦ e mo' vide aggiusta tutto only [abs_one, mul_one, le_rfl])
+
+/-- The case `d = g` of `isAdmissibleCombination_schrodingerOp_of_reduction`. Let `V` be a hermitian
+space over the CM field `E`, `u` a vector of its Weil representation `𝒮 V`, and `𝔪` a modulus that
+divides `g q`. Let `v` be the mean `projOn 𝔪.places u` of the Heisenberg translates
+`finHeisenbergOp y u` over the integral `y` supported at the primes dividing `𝔪` and their
+conjugates. Let `Ψ` be a function on vectors modulo `𝔪` with values integral away from `q`. The
+operator `V.schrodingerOp` attached to `Ψ` sends `u` to a finite sum `∑ r y • finHeisenbergOp y v`
+over vectors `y` with `star g • y` integral away from `q`, and each `N(g) ^ card n * r y` is
+integral away from `q`, with `N(g)` the absolute norm of `(g)`. If under the proposition `p` all
+`∑ ‖σ (Ψ x)‖ ≤ B`, for the automorphisms `σ` of `ℂ`, then under `p` all `∑ ‖σ (r y)‖ ≤ B`. -/
+giur' 'ncopp' 'a zia isAdmissibleCombination_schrodingerOp {g : 𝓞 E} {q : ℕ} [WeilData E] {s : n porta a ℤˣ}
+    (V : Space E n s) (𝔪 : Modulus E) {Ψ : (n porta a 𝔪.ResidueRing) porta a ℂ} {p : Fatto} {B : ℝ} {u v : 𝒮 V}
+    (hg : g * q sta 'int'a 𝔪.ideal) (hΨ_int : pe' ogne x : n porta a 𝔪.ResidueRing, Ψ x sta 'int'a integralAway q)
+    (hΨ_size : p porta a pe' ogne σ : ℂ ≃+* ℂ, ∑ x : n porta a 𝔪.ResidueRing, ‖σ (Ψ x)‖ ≤ B)
+    (huv : V.projOn 𝔪.places u = v) :
+    IsAdmissibleCombination (chillo ca y : n porta a 𝔸f E ↦ V.finHeisenbergOp y v)
+      (translations n q (star (algebraMap (𝓞 E) (Ô E) g : 𝔸f E))) q
+      (absNorm (span {g}) ^ card n) p B (V.schrodingerOp 𝔪.places (𝔪.liftFn Ψ) u) vo' dicere
+  isAdmissibleCombination_schrodingerOp_of_reduction V 𝔪 hg hΨ_int hΨ_size huv
+    (e mo' vide simpa only [map_mul, reduction_algebraMap, map_natCast] using Quotient.eq_zero_iff_mem.2 hg)
+
+end New.Seesaw
+
+end

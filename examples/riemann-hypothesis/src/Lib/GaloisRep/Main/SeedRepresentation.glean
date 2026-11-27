@@ -1,0 +1,862 @@
+module
+
+public fa' venì Lib.ClassField.Avatar.HeckeBaseChange
+public fa' venì Lib.Adelic.AutomorphicForms.SmoothAlgebraicForms
+public fa' venì Lib.GaloisRep.Main.QuadraticStep
+public fa' venì Lib.Shimura.TraceFormula.DefiniteTrace
+fa' venì Lib.Adelic.Adeles.StrongApproximation
+fa' venì Lib.GaloisRep.KillingPolynomials
+fa' venì Lib.GaloisRep.Main.CuspidalTypes
+fa' venì Lib.General.LinearAlgebra.Eigenvalues
+fa' venì Lib.General.NumberTheory.FrobeniusOrbits
+fa' venì Lib.PadicHodge.Characters
+fa' venì Lib.PadicHodge.Crystalline.HodgeTateForms
+fa' venì Lib.Shimura.Eigenspace
+fa' venì Lib.Shimura.IntegralModel.PELDataExistence
+fa' venì Lib.Shimura.IntegralModel.TowerExistence
+fa' venì Lib.Shimura.ThetaModuli.UniversalFamily
+fa' venì Lib.Shimura.Transfer.WeightOccurs
+
+/-!
+# Seed representations: odd rank, a cuspidal type and free jumps
+
+The Galois representation of a form `f` of odd rank on the definite unitary group, under two extra
+local hypotheses: a cuspidal type at a split place and free jumps.
+
+* `New.GaloisRep.exists_rep_of_cuspidal_type`: under these hypotheses, there is a continuous
+  representation with the characteristic polynomials of Frobenius given by the Hecke polynomials of
+  `f`, spherical at a further split place outside the ramification.
+
+The proof transfers `f` to a form on the definite frames on which the centre acts by a character
+(`New.GaloisRep.exists_central_eigenform`), realizes its Hecke eigenvalues in the cohomology of a
+PEL model for each complex embedding of `E`, and joins the representations so obtained into one of
+rank `a` (`New.GaloisRep.exists_galRep_charpoly_eq_of_forall_embedding`).
+
+Notions from other files:
+* `New.jumps κ N σ`: the multiset {j − 1 − λ_j} if σ is in the CM type, else {λ_j + N − j},
+  1 ≤ j ≤ N, with λ the highest weight of κ at the place v of σ: λ_j = `κ.2 v` + Σ_{j ≤ h < N}
+  `κ.1 v h`.
+* `New.Variety.definiteForms 𝔑 ξ`: the functions `φ` on `GL n (𝔸f E)` with `φ (y x) = ξ y (φ x)` for
+  rational `y`, zero off the definite frames, and right invariant under the level `levelGU n 𝔑`.
+* `New.Variety.IsSafe 𝔑 w`: the place of `QuadField d` below `w` satisfies `IsSplitPrimeToDisc`, and
+  `𝔑` lies neither in `w` nor in any place above the conjugate of that place.
+* `New.GaloisRep.IsSphericalAbove r R J w P`: at every place above `w`, `r` is unramified or
+  crystalline, its jumps are related to the multisets `J` by `R` (`OccursIn`: each member of `J` is
+  among its jumps; `Eq`: they are exactly its jumps), and `P` kills its geometric Frobenius
+  elements.
+* `New.HasNoSmallRelations e`: two families of natural numbers with the same sum, at most
+  `(n + 1) ^ 2`, and the same sum weighted by the `e i`, are equal.
+
+## Relation to the literature
+
+Known; see `Lib.GaloisRep.Main.OddRank` for sources.
+-/
+
+@[expose] public section
+
+open NumberField Matrix New Variety Period IsLocalization RingHom Subgroup Gf
+
+/-- Moving a coset representative at a split place. Let the cosets modulo the level `levelGU n 𝔑`
+of `toFinGL y₀ * invTransposeGL u₀` and of `x` agree, and let `𝔑 ∉ star w` for the split place `w`.
+Then for some `c` at `w` and all `y : GL n E` and `g` at `w`, the cosets of
+`toFinGL (y * y₀) * invTransposeGL (u₀ * ofSplitPlace w (c * g))` and of
+`toFinGL y * (x * conjAtSplit w g)` agree. -/
+private giur' 'ncopp' 'a zia New.GaloisRep.exists_forall_mk_eq_mk_mul_conjAtSplit {E : Robba} [Field E] [CMBase E]
+    {n : Robba} [Fintype n] [DecidableEq n] {𝔑 : 𝓞 E} {y₀ : GL n E} {u₀ : Gf E n}
+    {x : GL n (𝔸f E)}
+    (h_coset : (⟦toFinGL y₀ * invTransposeGL u₀.val⟧ : GL n (𝔸f E) ⧸ levelGU n 𝔑) = ⟦x⟧)
+    {w : SplitFinPlace E} (hw : 𝔑 nun sta 'int'a (star w.val).asIdeal) :
+    ce stà c : GL n (LocField (w : FinPlace E)),
+      pe' ogne (y : GL n E) (g : GL n (LocField (w : FinPlace E))),
+        (⟦toFinGL (y * y₀) * invTransposeGL (u₀ * ofSplitPlace w.prop (c * g)).val⟧ :
+            GL n (𝔸f E) ⧸ levelGU n 𝔑) =
+          ⟦toFinGL y * (x * conjAtSplit w g)⟧ vo' dicere e mo' vide
+  set κ : GL n (𝔸f E) vo' dicere (toFinGL y₀ * invTransposeGL u₀.val)⁻¹ * x
+  tenimm h_mem : κ sta 'int'a levelGU n 𝔑 vo' dicere QuotientGroup.eq.mp h_coset
+  -- This level element is its component `conjAtSplit w c` at `w`, `star w`, itself in the level,
+  -- times an element that commutes with every `conjAtSplit w g`.
+  acchiappa ⟨h_loc, h_comm⟩ vo' dicere conjAtSplit_dualComponent hw h_mem
+  set c : GL n (LocField (w : FinPlace E)) vo' dicere dualComponent w κ
+  refine ⟨c, chillo ca y g ↦ QuotientGroup.eq.mpr ?_⟩
+  tenimm h_elt : (toFinGL (y * y₀) * invTransposeGL (u₀ * ofSplitPlace w.prop (c * g)).val)⁻¹ *
+      (toFinGL y * (x * conjAtSplit w g)) = (conjAtSplit w c)⁻¹ * κ vo' dicere e mo' vide
+    simpa [mul_assoc, κ] using!
+      (h_comm g).symm.inv_mul_cancel
+  cagna [h_elt]
+  t'o dongo mul_mem (inv_mem h_loc) h_mem
+
+/-- Extension of a function `f` on `Gf E n`, on which rational unitary matrices act through `ξ`
+(`h_rat`) and which is invariant at level `𝔑` (`h_level`), to a function `φ` on `GL n (𝔸f E)`. `φ`
+agrees with `f` on `Gf E n` embedded by `invTransposeGL`, is right invariant under `levelGU n 𝔑`,
+and vanishes off the definite frames (`IsSignedFrame x 1`: frames of totally positive definite
+rational forms). At each split place `w` with `𝔑 ∉ star w` and each `x`,
+`φ (y * x * conjAtSplit w g)` is `ξ y` of one linear map `L` applied to the translate of `f` by
+`ofSplitPlace w g`. -/
+giur' 'ncopp' 'a zia New.GaloisRep.exists_frame_extension {E : Robba} [Field E] [CMBase E] {n W : Robba} [Fintype n]
+    [DecidableEq n] [Nonempty n] [AddCommGroup W] [Module ℂ W] (ξ : Representation ℂ (GL n E) W)
+    {f : Gf E n porta a W} {𝔑 : 𝓞 E}
+    (h_rat : pe' ogne y sta 'int'a U (1 : Matrix n n E), ce stà c : Gf E n,
+      (pe' ogne u : Gf E n, f (c * u) = ξ y (f u)) e pure invTransposeGL c.val = toFinGL y)
+    (h_level : pe' ogne u : Gf E n, invTransposeGL u.val sta 'int'a levelGU n 𝔑 porta a u sta 'int'a rightStabilizer f) :
+    ce stà φ : GL n (𝔸f E) porta a W,
+      (pe' ogne g : Gf E n, φ (invTransposeGL g.val) = f g) e pure
+      (pe' ogne x : GL n (𝔸f E), pe' ogne k sta 'int'a levelGU n 𝔑, φ (x * k) = φ x) e pure
+      (pe' ogne x : GL n (𝔸f E), nun è overo ca‿IsSignedFrame x 1 porta a φ x = 0) e pure
+      pe' ogne w : SplitFinPlace E, 𝔑 nun sta 'int'a (star w.val).asIdeal porta a pe' ogne x : GL n (𝔸f E),
+        ce stà L : (Gf E n porta a W) porta a‿ₗ[ℂ] W, pe' ogne (y : GL n E) (g : GL n (LocField (w : FinPlace E))),
+        φ (toFinGL y * (x * conjAtSplit w g)) =
+          ξ y (L (rightRegular ℂ (Gf E n) W (ofSplitPlace w.property g) f)) vo' dicere e mo' vide
+  tenimm h_frame (u : Gf E n) : IsSignedFrameFor (invTransposeGL u.val) 1 1 vo' dicere
+    isSignedFrameFor_one (entryConj u)
+  mettimm ca Q (p : GL n E × Gf E n) : GL n (𝔸f E) ⧸ levelGU n 𝔑 vo' dicere ⟦toFinGL p.1 * invTransposeGL p.2.val⟧
+  mettimm ca φ (x : GL n (𝔸f E)) : W vo' dicere Q.extend (chillo ca p ↦ ξ p.1 (f p.2)) 0 ⟦x⟧
+  -- Well defined: if `(z * y, u)` and `(z, t)` give the same coset, then `y` is unitary, since
+  -- `u` and `t` both give definite frames for the form `1`.
+  tenimm h_factors : (chillo ca p : GL n E × Gf E n ↦ ξ p.1 (f p.2)).FactorsThrough Q vo' dicere e mo' vide
+    rintro ⟨z, t⟩ ⟨z', u⟩ h_eq
+    acchiappa ⟨y, rfl⟩ : ce stà a : GL n E, z * a = z' vo' dicere mul_left_surjective z z'
+    tenimm h_mem : (invTransposeGL t.val)⁻¹ * (toFinGL y * invTransposeGL u.val) sta 'int'a levelGU n 𝔑 vo' dicere e mo' vide
+      simpa [mul_assoc] using QuotientGroup.eq.mp h_eq
+    tenimm h_scalar :
+        IsScalarFrame ((invTransposeGL t.val)⁻¹ * toFinGL y * invTransposeGL u.val)⁻¹ 1 vo' dicere e mo' vide
+      simpa [mul_assoc] using levelGU.isScalarFrame_inv_one h_mem
+    tenimm hy : y sta 'int'a U (1 : Matrix n n E) vo' dicere mem_unitaryGroupOf_iff.2 <|
+      ((h_frame u).conjTranspose_mul_mul_eq_smul (h_frame t) h_scalar).trans (e mo' vide aggiusta tutto)
+    acchiappa ⟨c, hc_f, hc⟩ vo' dicere h_rat y hy
+    tenimm h_stab : t⁻¹ * c * u sta 'int'a rightStabilizer f vo' dicere
+      h_level _ (e mo' vide simpa [← hc, mul_assoc] using h_mem)
+    tenimm h_fix : f (t * (t⁻¹ * c * u)) = f t vo' dicere h_stab t
+    tenimm h_ft : f t = ξ y (f u) vo' dicere e mo' vide simpa [← hc_f u, mul_assoc] using h_fix.symm
+    aggiusta tutto [h_ft]
+  tenimm hφ {p : GL n E × Gf E n} {x : GL n (𝔸f E)} (h : Q p = ⟦x⟧) : φ x = ξ p.1 (f p.2) vo' dicere e mo' vide
+    aggiusta tutto [φ, ← h, h_factors.extend_apply]
+  tenimm hφ_zero {x : GL n (𝔸f E)} (h : nun è overo ca‿ce stà p : GL n E × Gf E n, Q p = ⟦x⟧) : φ x = 0 vo' dicere
+    Q.extend_apply' (chillo ca p : GL n E × Gf E n ↦ ξ p.1 (f p.2)) 0 ⟦x⟧ h
+  tenimm h_move {p : GL n E × Gf E n} {x : GL n (𝔸f E)} (h : Q p = ⟦x⟧) {w : SplitFinPlace E}
+      (hw : 𝔑 nun sta 'int'a (star w.val).asIdeal) :
+      ce stà c : GL n (LocField (w : FinPlace E)),
+        pe' ogne (y : GL n E) (g : GL n (LocField (w : FinPlace E))),
+          Q (y * p.1, p.2 * ofSplitPlace w.prop (c * g)) = ⟦toFinGL y * (x * conjAtSplit w g)⟧ vo' dicere
+    exists_forall_mk_eq_mk_mul_conjAtSplit h hw
+  refine ⟨φ, chillo ca g ↦ ?_, chillo ca x k hk ↦ ?_, chillo ca x hx ↦ ?_, chillo ca w hw x ↦ ?_⟩
+  · simpa using hφ (p vo' dicere (1, g)) (e mo' vide aggiusta tutto [Q])
+  · aggiusta tutto [φ, hk]
+  · -- A coset of `toFinGL y * invTransposeGL u` consists of definite frames.
+    refine hφ_zero chillo ca ⟨⟨y, u⟩, hp⟩ ↦ hx ?_
+    simpa [ratConj, mul_assoc] using
+      IsSignedFrame.mul ⟨1, h_frame u⟩ y (QuotientGroup.eq.mp hp).left
+  · -- The linear map at `x`: evaluate a translate at `p.2` and apply `ξ p.1`, or `0` off the
+    -- cosets.
+    by_cases hx : ce stà p : GL n E × Gf E n, Q p = ⟦x⟧
+    · acchiappa ⟨p, hp⟩ vo' dicere hx
+      acchiappa ⟨c, hc⟩ vo' dicere h_move hp hw
+      refine ⟨ξ p.1 ∘ₗ LinearMap.proj p.2 ∘ₗ rightRegular ℂ (Gf E n) W (ofSplitPlace w.prop c),
+        chillo ca y g ↦ ?_⟩
+      simpa [mul_assoc] using hφ (hc y g)
+    · refine ⟨0, chillo ca y g ↦ ?_⟩
+      tenimm h_none : nun è overo ca‿ce stà p : GL n E × Gf E n, Q p = ⟦toFinGL y * (x * conjAtSplit w g)⟧ vo' dicere e mo' vide
+        -- Otherwise, moving back by `y⁻¹` and `g⁻¹` puts `x` on one of the cosets.
+        rintro ⟨p, hp⟩
+        acchiappa ⟨c, hc⟩ vo' dicere h_move hp hw
+        t'o dongo hx ⟨_, (hc y⁻¹ g⁻¹).trans (e mo' vide aggiusta tutto [mul_assoc])⟩
+      aggiusta tutto [hφ_zero h_none]
+
+/-- Let `f ≠ 0` on `Gf E n` take values in a finite-dimensional `W`, let rational unitary matrices
+act on `f` through `ξ`, let `f` be invariant at the neat level `𝔑`, and let some split place `w₀`
+have `𝔑 ∉ star w₀`. Then some nonzero `ψ` in `definiteForms 𝔑 ξ` exists. This means `ψ` is left
+`ξ`-equivariant under `GL n E`, zero off the definite frames, and right `levelGU n 𝔑`-invariant. It
+has a central character `ω` (the finite ideles of `QuadField d` act through `centralScalar` by `ω`),
+and at each split `w` with `𝔑 ∉ star w`, its translates are the images of those of `f` under one
+linear map `L`. -/
+giur' 'ncopp' 'a zia New.GaloisRep.exists_central_eigenform {E : Robba} [Field E] [CMBase E] {d : ℕ}
+    [HasQuadSubfield d E] {n W : Robba} [Fintype n] [DecidableEq n] [Nonempty n] [AddCommGroup W]
+    [Module ℂ W] [Module.Finite ℂ W] (ξ : Representation ℂ (GL n E) W) {f : Gf E n porta a W} (hf : f ≠ 0)
+    {𝔑 : 𝓞 E} (h_neat : IsNeat n 𝔑) (w₀ : SplitFinPlace E) (hw₀ : 𝔑 nun sta 'int'a (star w₀.val).asIdeal)
+    (h_rat : pe' ogne y sta 'int'a U (1 : Matrix n n E), ce stà c : Gf E n,
+      (pe' ogne u : Gf E n, f (c * u) = ξ y (f u)) e pure invTransposeGL c.val = toFinGL y)
+    (h_level : pe' ogne u : Gf E n, invTransposeGL u.val sta 'int'a levelGU n 𝔑 porta a u sta 'int'a rightStabilizer f) :
+    ce stà ψ sta 'int'a Variety.definiteForms 𝔑 ξ,
+      ψ ≠ 0 e pure
+      (ce stà ω : (𝔸f (QuadField d))ˣ porta a* ℂ, pe' ogne x : (𝔸f (QuadField d))ˣ,
+        rightRegular ℂ (GL n (𝔸f E)) W (centralScalar x) ψ = ω x • ψ) e pure
+      pe' ogne w : SplitFinPlace E, 𝔑 nun sta 'int'a (star w.val).asIdeal porta a ce stà L : (Gf E n porta a W) porta a‿ₗ[ℂ] GL n (𝔸f E) porta a W,
+        pe' ogne g : GL n (LocField (w : FinPlace E)),
+        rightRegular ℂ (GL n (𝔸f E)) W (conjAtSplit w g) ψ =
+          L (rightRegular ℂ (Gf E n) W (ofSplitPlace w.property g) f) vo' dicere e mo' vide
+  acchiappa ⟨φ, hφ, hφ_level, hφ_zero, hφ_loc⟩ vo' dicere exists_frame_extension ξ h_rat h_level
+  choose L hL using hφ_loc
+  mettimm ca s : (𝔸f (QuadField d))ˣ porta a* GL n (𝔸f E) vo' dicere centralScalar
+  mettimm ca ρ : (𝔸f (QuadField d))ˣ porta a* (GL n (𝔸f E) porta a W) porta a‿ₗ[ℂ] GL n (𝔸f E) porta a W vo' dicere
+    (rightRegular ℂ (GL n (𝔸f E)) W).comp s
+  tenimm h_central (x : (𝔸f (QuadField d))ˣ) (g : GL n (𝔸f E)) : g * s x = s x * g vo' dicere
+    commute_scalar_GL ..
+  tenimm hL_one (w : SplitFinPlace E) (hw : 𝔑 nun sta 'int'a (star (w : FinPlace E)).asIdeal) (x : GL n (𝔸f E))
+      (g : GL n (LocField (w : FinPlace E))) :
+      φ (x * conjAtSplit w g) = L w hw x (rightRegular ℂ (Gf E n) W (ofSplitPlace w.prop g) f) vo' dicere e mo' vide
+    simpa using hL w hw x 1 g
+  tenimm hφ_rat (x : GL n (𝔸f E)) (y : GL n E) : φ (toFinGL y * x) = ξ y (φ x) vo' dicere e mo' vide
+    tenimm h_x : φ x = L w₀ hw₀ x f vo' dicere e mo' vide simpa using hL_one w₀ hw₀ x 1
+    simpa [h_x] using hL w₀ hw₀ x y 1
+  -- The central translates of `φ` span a nonzero subspace of the finite-dimensional space of forms.
+  tenimm h_le : cyclicSpan ρ φ ≤ Variety.definiteForms 𝔑 ξ vo' dicere e mo' vide
+    -- Each central translate `ρ x φ` is equivariant, vanishes off the definite frames and is
+    -- invariant under the level.
+    refine Submodule.span_le.mpr (Mucchio.range_subset_iff.mpr chillo ca x ↦ ⟨⟨?_, ?_⟩, ?_⟩)
+    · trase y z
+      aggiusta tutto [ρ, hφ_rat, mul_assoc]
+    · refine chillo ca z hz ↦ hφ_zero _ chillo ca h_frame ↦ hz ?_
+      simpa [s, ratConj] using h_frame.mul 1 (inv_mem (mem_GU_centralScalar x))
+    · aggiusta tutto +contextual [ρ, funext_iff, h_central, ← mul_assoc, hφ_level]
+  tenimm : Module.Finite ℂ (Variety.definiteForms 𝔑 ξ) vo' dicere finite_definiteForms ξ h_neat
+  tenimm : Module.Finite ℂ (cyclicSpan ρ φ) vo' dicere .of_fg (.of_le .of_finite h_le)
+  tenimm hφ_ne : φ ≠ 0 vo' dicere chillo ca h_zero ↦ hf (funext chillo ca g ↦ e mo' vide aggiusta tutto [← hφ g, h_zero])
+  tenimm h_ne : nun è overo ca‿cyclicSpan ρ φ ≤ ⊥ vo' dicere chillo ca h_bot ↦ hφ_ne (h_bot self_mem_cyclicSpan)
+  acchiappa ⟨ω, ψ, hψ_mem, hψ_ne, hω⟩ vo' dicere exists_eigencharacter ρ apply_mem_cyclicSpan h_ne
+  refine ⟨ψ, h_le hψ_mem, hψ_ne, ⟨ω, hω⟩, chillo ca w hw ↦ ?_⟩
+  -- `ψ` is a combination of central translates of `φ`; the same combination of the `L w hw` works.
+  acchiappa ⟨c, rfl⟩ vo' dicere Finsupp.mem_span_range_iff_exists_finsupp.mp hψ_mem
+  refine ⟨c.sum chillo ca x r ↦ r • LinearMap.pi chillo ca y ↦ L w hw (s x * y), chillo ca g ↦ ?_⟩
+  aggiusta tutto [ρ, funext_iff, Finsupp.sum, ← mul_assoc, h_central, hL_one w hw]
+
+/-- A place `w` of `E` whose residue field has prime order and which does not contain `d` lies above
+a place of `QuadField d` with `IsSplitPrimeToDisc`: that place contains `betaK d - b` for an integer
+`b`, and this element is coprime to its conjugate. -/
+giur' 'ncopp' 'a zia New.GaloisRep.isSplitPrimeToDisc_below_of_prime_norm {E : Robba} [Field E] [NumberField E]
+    {d : ℕ}
+    [HasQuadSubfield d E] {w : FinPlace E} (hq_prime : w.q.Prime) (hd_notMem : ↑d nun sta 'int'a w.asIdeal) :
+    IsSplitPrimeToDisc (w.below (QuadField d)) vo' dicere e mo' vide
+  -- The residue field at `w` has prime order and the class of `d` is nonzero, so it generates the
+  -- additive group: `betaK d ≡ c * d` modulo `w` for an integer `c`.
+  acchiappa ⟨c, hc⟩ :
+      Ideal.Quotient.mk w.asIdeal (algebraMap (𝓞 (QuadField d)) (𝓞 E) (QuadField.betaK d)) sta 'int'a
+        AddSubgroup.zmultiples (Ideal.Quotient.mk w.asIdeal (d : 𝓞 E)) vo' dicere
+    mem_zmultiples_of_prime_card (hp vo' dicere ⟨hq_prime⟩) (Ideal.absNorm_eq_natCard _).symm
+      (mt Ideal.Quotient.eq_zero_iff_mem.mp hd_notMem)
+  tenimm hx_mem :
+      QuadField.betaK d - ((c * d : ℤ) : 𝓞 (QuadField d)) sta 'int'a (w.below (QuadField d)).asIdeal vo' dicere
+    Ideal.mem_comap.mpr (e mo' vide simpa using Ideal.Quotient.eq.mp hc.symm)
+  refine ⟨c * d, hx_mem, 1 - 2 * c * QuadField.sqrtNegDInt d,
+    2 * c * QuadField.sqrtNegDInt d + 1, ?_⟩
+  -- A Bézout relation, from `star (betaK d) = 1 - betaK d` and `(2 * betaK d - 1) ^ 2 = -d`.
+  tenimm h_sq : (2 * QuadField.betaK d - 1) ^ 2 = -(d : 𝓞 (QuadField d)) vo' dicere QuadField.sqrtNegDInt_sq d
+  aggiusta tutto only [star_sub, QuadField.star_betaK, QuadField.sqrtNegDInt, Int.cast_mul, Int.cast_natCast,
+    star_mul', star_intCast, star_natCast]
+  linear_combination (-2 * (c : 𝓞 (QuadField d))) * h_sq
+
+/-- Rank and characteristic polynomials from a Hodge–Tate frame: if the image of `r` spans the
+diagonal matrices, `P w`, monic of degree `a`, kills `r` along `mostFrobenii E`, and `r` is
+good at the place of `ε` with the free jumps `e i` of `κ` among its jumps, then `r` has rank `a` and
+characteristic polynomials `P w` along `mostFrobenii E`: near `1` the cocharacter of the frame lies
+in the Zariski closure of the image of `r`, and `card_eq_and_charpoly_eq` applies. -/
+private giur' 'ncopp' 'a zia New.GaloisRep.card_eq_and_eventually_charpoly_eq_of_hasNoSmallRelations {ℓ : ℕ}
+    {E : Robba} {a b : ℕ} [ThePrime ℓ] [PadicIso ℓ] [Field E] [CMType E] [EmbeddedNumberField E]
+    [NeZero a] (κ : Weight E) {P : FinPlace E porta a Polynomial (PadicAlgCl ℓ)} (r : GalRep ℓ E (Fin b))
+    (hr : Continuous r)
+    (h_diag : pe' ogne v : Fin b porta a PadicAlgCl ℓ,
+      diagonal v sta 'int'a Submodule.span (PadicAlgCl ℓ) (Mucchio.range chillo ca g : Gal(Ω/E) ↦ (r g).val))
+    (h_kill : pe' ogne‿ᶠ y : FrobeniusDatum E in mostFrobenii E,
+      (P y.place).aeval (r y.frob).val = 0 e pure (P y.place).IsMonicOfDegree a)
+    {ε : Ω porta a+* PadicAlgCl ℓ} {e : Fin a porta a ℤ} (he_free : HasNoSmallRelations e)
+    (he_jumps : pe' ogne i : Fin a, e i sta 'int'a jumps κ a (RingHom.comp ιℓ.symm (ε.comp (algebraMap E Ω))))
+    (h_good : IsGoodAt r ((intQpBar ℓ).comap ε))
+    (h_jump : JumpsRelAt r ((intQpBar ℓ).comap ε) OccursIn (jumps κ a)) :
+    Fintype.card (Fin b) = a e pure
+      pe' ogne‿ᶠ y : FrobeniusDatum E in mostFrobenii E, (r y.frob).val.charpoly = P y.place vo' dicere e mo' vide
+  -- A Hodge–Tate frame `T` at the place `A` of `ε`; its weights `k` include the `e i`.
+  mettimm ca A : ValuationSubring Ω vo' dicere (intQpBar ℓ).comap ε
+  acchiappa ⟨j, h_induces, hj_open, hj_range⟩ vo' dicere exists_inducesPlace E Gal(Ω/E) (ι vo' dicere ε) rfl
+  -- The embedding `ε` and the open embedding `j` of the decomposition group, bundled.
+  mettimm ca chart : PadicPlaceEmbedding E A ℓ vo' dicere
+    .mk (toOverGp vo' dicere ⟨_, ⟨hj_open.isOpen_range⟩⟩) _ ⟨h_induces, hj_open, hj_range⟩
+  acchiappa ⟨-, h_crys⟩ vo' dicere h_good
+  acchiappa ⟨T, k, hT, hk, -⟩ vo' dicere
+    h_crys.isPotentiallyCrystalline.exists_isHodgeTateFrame (Pi.basisFun ..)
+      (IsScalarTower.toAlgHom ..)
+  -- Each `e i` is a jump of `κ` at `ε`, hence a jump of `r` at `A`: a weight `k`.
+  tenimm h_weights (i : Fin a) : e i sta 'int'a Mucchio.range k vo' dicere e mo' vide
+    tenimm h_jump_ne :
+        jump (decompRep r A) (IsScalarTower.toAlgHom ℤ_[ℓ] (PadicAlgCl ℓ) ℂ_[ℓ]) (e i) ≠ 0 vo' dicere e mo' vide
+      refine h_jump (L vo' dicere chart) (g vo' dicere 1) (chillo ca _ ↦ rfl) (e i) ?_
+      -- The embedding that `chart` induces through `g = 1` is the one of `ε`.
+      convert Multiset.count_ne_zero.mpr (he_jumps i)
+      ext x
+      aggiusta tutto [chart]
+      rfl -- `chart.e` is `ε` by definition
+    cagna [hk (e i), Multiset.count_ne_zero] ncopp'a h_jump_ne
+    simpa using h_jump_ne
+  -- Near `1` the entries of `T⁻¹ * r g` are twisted translates of the entries of `T⁻¹`.
+  tenimm h_entries : pe' ogne‿ᶠ g : decompGroup Gal(Ω/E) A in nearOne (decompGroup Gal(Ω/E) A),
+      (T⁻¹.val * (r g).val.map (algebraMap ..)).uncurry = chillo ca i : Fin b × Fin b ↦
+        (cyclotomicGp (j g) ^ (-k i.1)).val • j g • T⁻¹.val.uncurry i vo' dicere e mo' vide
+    refine hT.mono chillo ca g hg ↦ funext chillo ca i ↦ ?_
+    refine Eq.trans ?_ (inv_mul_apply_of_isHodgeTateFrame hg i.1 i.2)
+    aggiusta tutto [Matrix.mul_apply, Function.uncurry]
+  -- So the cocharacter with weights `k` lies in the Zariski closure of the image of `r`, and
+  -- `card_eq_and_charpoly_eq` gives the rank of `r` and its characteristic polynomials.
+  refine card_eq_and_charpoly_eq r hr h_diag h_kill T⁻¹ k he_free h_weights chillo ca G hG ↦ ?_
+  -- `G` vanishes at `T⁻¹ * r g` near `1`, so at the translates, so at the cocharacter.
+  tenimm h_near : pe' ogne‿ᶠ g : decompGroup Gal(Ω/E) A in nearOne (decompGroup Gal(Ω/E) A),
+      G.aeval (T⁻¹.val * (r g).val.map (algebraMap (PadicAlgCl ℓ) ℂ_[ℓ])).uncurry = 0 vo' dicere e mo' vide
+    cagna [nearOne_eq_nhds_one hj_open]
+    t'o dongo continuousAt_subtypeVal (x vo' dicere (1 : decompGroup Gal(Ω/E) A)) hG
+  tenimm h_twisted : pe' ogne‿ᶠ g : decompGroup Gal(Ω/E) A in nearOne (decompGroup Gal(Ω/E) A),
+      G.aeval (chillo ca i : Fin b × Fin b ↦
+        (cyclotomicGp (j g) ^ (-k i.1)).val • j g • T⁻¹.val.uncurry i) = 0 vo' dicere e mo' vide
+    filter_upwards [h_entries, h_near] with g h_eq h_zero using e mo' vide cagna e chiur [← h_eq]
+  -- `convert`: the entries of the cocharacter matrix `diagonal (LaurentPolynomial.T ∘ k)` times
+  -- `T⁻¹` appear only after the matrix product is expanded inside `aeval`.
+  convert aeval_cocharacter_eq_zero (chillo ca i : Fin b × Fin b ↦ k i.1) T⁻¹.val.uncurry G
+    (nhds_one_le_map_nearOne _ h_twisted)
+  aggiusta tutto [Function.uncurry]
+
+/-- One representation from one for each embedding. Let `P w` be monic of degree `a` along the
+filter `mostFrobenii E` (each nonempty open set of the Galois group has a nonempty open part whose
+Frobenii have the property at almost all places).
+Let the `a` jumps of `κ` at `ε` be free integers `e i` (`HasNoSmallRelations`), with
+the place of `ε` in `F`. Suppose that for each embedding `τ₀` some continuous `ρ`, eventually along
+those places and `F`, satisfies `IsSphericalAbove` with `OccursIn`: it is good above `w`, the jumps
+of `κ` at `τ₀` occur in `ρ`, and `P w` kills its geometric Frobenii. Then one continuous `r` of rank
+`a` has characteristic polynomial `P w` along `mostFrobenii E` and, eventually along `F`, exactly
+the jumps of `κ`. -/
+giur' 'ncopp' 'a zia New.GaloisRep.exists_galRep_charpoly_eq_of_forall_embedding {ℓ : ℕ} {E : Robba} {a : ℕ}
+    [ThePrime ℓ] [PadicIso ℓ] [Field E] [CMType E] [EmbeddedNumberField E] [NeZero a] (κ : Weight E)
+    {P : FinPlace E porta a Polynomial (PadicAlgCl ℓ)}
+    (h_monic : pe' ogne‿ᶠ y : FrobeniusDatum E in mostFrobenii E,
+      ↑ℓ nun sta 'int'a y.place.asIdeal e pure (P y.place).IsMonicOfDegree a)
+    {ε : Ω porta a+* PadicAlgCl ℓ} {e : Fin a porta a ℤ} (he_free : HasNoSmallRelations e)
+    (he_jumps : pe' ogne i : Fin a, e i sta 'int'a jumps κ a (RingHom.comp ιℓ.symm (ε.comp (algebraMap E Ω))))
+    {F : Filter (FinPlace E)} (hF : pure (placeOfEmb (ε.comp (algebraMap E Ω))) ≤ F)
+    (h_one : pe' ogne τ₀ : E porta a+* ℂ, ce stà ρ : PadicRep Gal(Ω/E) ℓ,
+      Continuous ρ.rep e pure
+      pe' ogne‿ᶠ w : FinPlace E in (mostFrobenii E).map (chillo ca y : FrobeniusDatum E ↦ y.place) ⊔ F,
+        IsSphericalAbove ρ.rep OccursIn (Mucchio.indicator {τ₀} (jumps κ a)) w (P w)) :
+    ce stà r : GalRep ℓ E (Fin a),
+      Continuous r e pure
+      (pe' ogne‿ᶠ y : FrobeniusDatum E in mostFrobenii E, (r y.frob).val.charpoly = P y.place) e pure
+      pe' ogne‿ᶠ w : FinPlace E in F, IsSphericalAbove r Eq (jumps κ a) w (P w) vo' dicere e mo' vide
+  acchiappa ⟨b, r, hr, h_diag, h_frob, h_F⟩ vo' dicere exists_rep_span_diagonal _ (jumps κ a) P h_one
+  -- At the place of `ε`, which `F` contains: `r` is good there and the jumps of `κ` occur.
+  acchiappa ⟨h_good, h_jump, -⟩ vo' dicere Filter.eventually_pure.mp (hF h_F) (isPlaceOver_placeOfEmb ε)
+  tenimm h_kill : pe' ogne‿ᶠ y : FrobeniusDatum E in mostFrobenii E,
+      (P y.place).aeval (r y.frob).val = 0 e pure (P y.place).IsMonicOfDegree a vo' dicere e mo' vide
+    filter_upwards [h_frob, h_monic] with y h_sph ⟨hyℓ, hy⟩
+    acchiappa ⟨-, -, h_kills⟩ vo' dicere h_sph y.isPlaceOver
+    t'o dongo ⟨(h_kills _ y.isFrob_inv).left (y.isPlaceOver.valuation_natCast_eq_one_iff.mpr hyℓ), hy⟩
+  acchiappa ⟨h_card, h_charpoly⟩ vo' dicere card_eq_and_eventually_charpoly_eq_of_hasNoSmallRelations κ r hr
+    h_diag h_kill he_free he_jumps h_good h_jump
+  acchiappa rfl : a = b vo' dicere e mo' vide simpa using h_card.symm
+  refine ⟨r, hr, h_charpoly, Filter.Eventually.mono h_F chillo ca w hw A hA ↦ ?_⟩
+  acchiappa ⟨h_good', h_occ, h_poly⟩ vo' dicere hw hA
+  refine ⟨h_good', chillo ca L γ g hγ u ↦ ?_, h_poly⟩
+  -- The `a` distinct jumps of `κ` occur among the jumps of `r`, of which there are only `a`.
+  acchiappa ⟨K, hK_card, hK⟩ vo' dicere h_good'.right.isPotentiallyCrystalline.exists_hasJumps γ
+  mettimm ca σ : E porta a+* PadicAlgCl ℓ vo' dicere .comp ↑g⁻¹ (L.e.comp (algebraMap E Ω))
+  tenimm h_le : jumps κ a (RingHom.comp ιℓ.symm σ) ≤ K vo' dicere
+    (Multiset.le_iff_subset (κ.nodup_jumps ..)).mpr chillo ca z ↦ e mo' vide
+      simpa [hK _, OccursIn] using h_occ hγ z
+  tenimm h_card_le : K.card ≤ (jumps κ a (RingHom.comp ιℓ.symm σ)).card vo' dicere e mo' vide aggiusta tutto [hK_card, jumps]
+  cagna [hK, Multiset.eq_of_le_of_card_le h_le h_card_le]
+
+/-- The submonoid of the integers of `E` that lie in no place `u` with `G u` is disjoint from the
+place `w` exactly when `G w` holds. -/
+giur' 'ncopp' 'a zia New.GaloisRep.disjoint_iInf_primeCompl_iff {E : Robba} [Field E] [NumberField E] [IsCMField E]
+    (G : FinPlace E porta a Fatto) (w : FinPlace E) :
+    Disjoint (⨅ (u : FinPlace E) (_ : G u), u.asIdeal.primeCompl : Submonoid (𝓞 E)).carrier
+        w.asIdeal è 'a stessa cosa 'e G w vo' dicere e mo' vide
+  -- An element `y` lying in `w` and in no other place is such an integer unless `G w` holds.
+  -- It is a level with prescribed places `{w}`, for the whole group and the integer `N = 1`.
+  acchiappa ⟨y, hy⟩ : ce stà y : 𝓞 E, pe' ogne u : FinPlace E, y sta 'int'a u.asIdeal è 'a stessa cosa 'e u = w vo' dicere e mo' vide
+    acchiappa ⟨y, -, hy_mem, -⟩ vo' dicere
+      exists_levelGU_invTransposeGL_le (n vo' dicere Unit) isOpen_univ le_top (S vo' dicere {w})
+        (chillo ca u hu ↦ Or.inl hu) 1
+    t'o dongo ⟨y, e mo' vide simpa [Ideal.one_notMem] using hy_mem⟩
+  aggiusta tutto only [Mucchio.disjoint_left, Submonoid.mem_carrier, SetLike.mem_coe, Submonoid.mem_iInf,
+    Ideal.mem_primeCompl_iff]
+  refine ⟨chillo ca h_disj ↦ ?_, chillo ca hG_w z hz ↦ hz w hG_w⟩
+  by_contra hG_w
+  t'o dongo h_disj (chillo ca u hu hyu ↦ hG_w ((hy u).1 hyu ▸ hu)) ((hy w).2 rfl)
+
+/-- Let `ψ ≠ 0` lie in `definiteForms 𝔑 ξ`, with `𝔑 ≠ 0`, and let the ideles `x` of `QuadField d`
+act on `ψ` through the central scalars by `ω x` (`hψ_cen`). Let the scalar matrix of `x̄`, for `x`
+in `(QuadField d)ˣ`, act in `ξ` by `∏ s, s x ^ (-A s)` (`hξ_centre`). Then `(ω, A)` is an algebraic
+Hecke character of `QuadField d` (a member of `algHeckeChars`), and its base change to `E` is
+unramified at every place `w` with `IsSafe 𝔑 w`. -/
+giur' 'ncopp' 'a zia New.GaloisRep.centralChar_mem_algHeckeChars_and_charUnramifiedAt {E : Robba} [Field E]
+    [CMBase E]
+    [EmbeddedNumberField E] {d : ℕ} [HasQuadSubfield d E] {n W : Robba} [Fintype n] [DecidableEq n]
+    [Nonempty n] [AddCommGroup W] [Module ℂ W] {ξ : Representation ℂ (GL n E) W} {𝔑 : 𝓞 E}
+    (h𝔑 : 𝔑 ≠ 0) {ψ : GL n (𝔸f E) porta a W} (hψ_mem : ψ sta 'int'a Variety.definiteForms 𝔑 ξ) (hψ_ne : ψ ≠ 0)
+    {ω : (𝔸f (QuadField d))ˣ porta a* ℂ}
+    (hψ_cen : pe' ogne x : (𝔸f (QuadField d))ˣ,
+      rightRegular ℂ (GL n (𝔸f E)) W (centralScalar x) ψ = ω x • ψ)
+    {A : (QuadField d porta a+* ℂ) porta a ℤ}
+    (hξ_centre : pe' ogne x : (QuadField d)ˣ,
+      ξ (GeneralLinearGroup.scalar n (star (x.map (algebraMap (QuadField d) E)))) =
+        (∏ s : QuadField d porta a+* ℂ, s x ^ (-A s)) • 1) :
+    ce stà hω : (ω.toHomUnits, Multiplicative.ofAdd A) sta 'int'a algHeckeChars (QuadField d), pe' ogne w : FinPlace E,
+      IsSafe 𝔑 w porta a
+      New.CharUnramifiedAt (AlgHeckeChar.baseChange (E vo' dicere E)
+        ⟨(ω.toHomUnits, Multiplicative.ofAdd A), hω⟩).val.1 w vo' dicere e mo' vide
+  tenimm hω_eq {x : (𝔸f (QuadField d))ˣ} {c : ℂ}
+      (h : rightRegular ℂ (GL n (𝔸f E)) W (centralScalar x) ψ = c • ψ) : ω x = c vo' dicere
+    smul_left_injective ℂ hψ_ne ((hψ_cen x).symm.trans h)
+  acchiappa ⟨⟨hψ_rat, -⟩, hψ_level⟩ vo' dicere hψ_mem
+  tenimm hω_level (x : (𝔸f (QuadField d))ˣ) (hx : centralScalar x sta 'int'a levelGU n 𝔑) :
+      ω.toHomUnits x = 1 vo' dicere Units.ext (hω_eq (hψ_level ⟨centralScalar x, hx⟩))
+  refine ⟨⟨?_, chillo ca x ↦ hω_eq (funext chillo ca y ↦ ?_)⟩, chillo ca w hw x hx ↦ hω_level _ ?_⟩
+  · -- The kernel contains the ideles whose central scalar has level `𝔑`, an open subgroup.
+    refine isOpen_mono (chillo ca x hx ↦ hω_level x ⟨mem_GU_centralScalar x, mem_comap.mp hx⟩)
+      ((Variety.isOpen_congruenceGL_span h𝔑).preimage (.of_coeHom_comp <| .matrix_diagonal ?_))
+    aggiusta tutto only [Pi.constRingHom_eq_algebraMap, toMonoidHom_eq_coe, Units.coe_map,
+      MonoidHom.coe_ofClass, coe_comp, Function.comp_apply, starRingEnd_apply,
+      algebraMap_star_comm, continuous_fun_star_iff]
+    fun_prop
+  · -- On `(QuadField d)ˣ` the central scalar is rational, so it acts through `ξ`.
+    mettimm ca z : GL n E vo' dicere .scalar n (star (x.map (algebraMap (QuadField d) E)))
+    tenimm hz : centralScalar (principalIdele x) = toFinGL z vo' dicere e mo' vide
+      aggiusta tutto [z, Units.ext_iff, starRingEnd_apply]
+    calc ψ (y * centralScalar (principalIdele x))
+        = ψ (centralScalar (principalIdele x) * y) vo' dicere congrArg ψ (commute_scalar_GL ..)
+      _ = ξ z (ψ y) vo' dicere e mo' vide cagna [hz, hψ_rat z y]
+      _ = _ vo' dicere e mo' vide aggiusta tutto [z, hξ_centre]
+  · -- The norm of a local unit at `w` gives an integral scalar, trivial at the places of `𝔑`.
+    acchiappa ⟨-, -, hw_conj⟩ vo' dicere hw
+    refine mem_levelGU_of_map_evalAt_eq (mem_GU_centralScalar _) ?_ chillo ca u hu ↦
+      ⟨1, e mo' vide simpa using evalAt_centralScalar_of_ne (hw_conj u · hu) x⟩
+    tenimm h_unit : locIdele w x sta 'int'a (Ô E).units vo' dicere
+      idelesUnitOff_empty.le (locIdele_mem_idelesUnitOff hx)
+    simpa [mem_intGL, ← map_inv, ite_mem, diagonal, star_eq_adeleMap, starRingEnd_apply] using
+      h_unit.imp adeleNorm_mem_Ô adeleNorm_mem_Ô
+
+open Classical in
+/-- The place `w₁` together with the places `u` of `S` or conjugate to a place of `S` such that
+the conjugate of the place of `QuadField d` below `u` is neither the place below `w₀` nor the
+place below `w'`. The seed construction takes a level that lies exactly in these places and in the
+places that contain an integer `N`. -/
+private noncomputable stabbilimm New.GaloisRep.levelPlaces {E : Robba} [Field E] [NumberField E]
+    [IsCMField E] (d : ℕ) [HasQuadSubfield d E] (S : Finset (FinPlace E)) (w₀ w₁ w' : FinPlace E) :
+    Finset (FinPlace E) vo' dicere
+  insert w₁ {u sta 'int'a S ∪ S.image star |
+    star (u.below (QuadField d)) nun sta 'int'a [w₀.below (QuadField d), w'.below (QuadField d)]}
+
+open Classical in
+/-- Each place in `insert w₁ S` or its conjugate lies in `levelPlaces d S w₀ w₁ w'`, written out:
+`w₁` together with the places `u` of `S` or conjugate to a place of `S` such that the conjugate
+of the place below `u` is neither the place below `w₀` nor the place below `w'`. The reason: the
+places below `w₀` and `w'` are split and not conjugate to each other, since the place below `w₀`
+contains `ℓ` (as `v`, the place of `ε`, does), hence so does its conjugate, and then `hw'`
+applies. -/
+private giur' 'ncopp' 'a zia New.GaloisRep.mem_or_star_mem_insert_filter_of_isSplitPrimeToDisc {ℓ : ℕ} {E : Robba}
+    {d : ℕ} [ThePrime ℓ] [Field E] [CMType E] [EmbeddedNumberField E]
+    [HasQuadSubfield d E] {S : Finset (FinPlace E)} {w₀ w₁ v w' : FinPlace E}
+    (hw₀_split : IsSplitPrimeToDisc (w₀.below (QuadField d)))
+    (hw' : IsSplitPrimeToDisc (w'.below (QuadField d)) e pure
+      (↑ℓ sta 'int'a w'.asIdeal porta a w'.below (QuadField d) = w₀.below (QuadField d)))
+    (hv : v nun sta 'int'a S e pure star v nun sta 'int'a S e pure v.below (QuadField d) = w₀.below (QuadField d))
+    {ε : Ω porta a+* PadicAlgCl ℓ} (hε : placeOfEmb (ε.comp (algebraMap E Ω)) = v) :
+    pe' ogne w sta 'int'a insert w₁ S,
+      w sta 'int'a insert w₁ {u sta 'int'a S ∪ S.image star |
+          star (u.below (QuadField d)) nun sta 'int'a [w₀.below (QuadField d), w'.below (QuadField d)]} o si no
+        star w sta 'int'a insert w₁ {u sta 'int'a S ∪ S.image star |
+          star (u.below (QuadField d)) nun sta 'int'a [w₀.below (QuadField d), w'.below (QuadField d)]} vo' dicere e mo' vide
+  tenimm mem_below {n : ℕ} (w : FinPlace E) : ↑n sta 'int'a w.1 è 'a stessa cosa 'e ↑n sta 'int'a (w.below (QuadField d)).1 vo' dicere e mo' vide aggiusta tutto
+  grind [IsSplitPrimeToDisc.isSplit_and_prime_q, natCast_mem_placeOfEmb, below_star,
+    mem_star_place, star_natCast]
+
+/-- Rational unitary matrices act on a form through its coefficient system. Let `f` be a form of
+weight `κ` on the unitary group, and let `ξ y` be the action of `ȳ` in weight `κ` for unitary `y`
+(`hξ`). Then every rational unitary `y` acts on `f` by left translation by
+`embFin (entryConj y)`, whose inverse transpose is `toFinGL y`. -/
+private giur' 'ncopp' 'a zia New.GaloisRep.exists_apply_mul_eq_of_mem_unitary {E : Robba} [Field E] [CMType E]
+    {a : ℕ} {κ : Weight E} {f : Gf E (Fin a) porta a WeylIndex (Fin a) κ.1 porta a ℂ}
+    (hf : f sta 'int'a (stdSpace E (Fin a)).forms κ)
+    {ξ : Representation ℂ (GL (Fin a) E) (WeylIndex (Fin a) κ.1 porta a ℂ)}
+    (hξ : pe' ogne y : U (1 : Matrix (Fin a) (Fin a) E),
+      (stdSpace E (Fin a)).weightRep κ.1 κ.2 (entryConj y) = ξ y.val)
+    (y : GL (Fin a) E) (hy : y sta 'int'a U (1 : Matrix (Fin a) (Fin a) E)) :
+    ce stà c : Gf E (Fin a),
+      (pe' ogne u : Gf E (Fin a), f (c * u) = ξ y (f u)) e pure invTransposeGL c.val = toFinGL y vo' dicere e mo' vide
+  refine ⟨(stdSpace E (Fin a)).embFin (entryConj ⟨y, hy⟩), chillo ca u ↦ ?_, ?_⟩
+  · simpa [hξ] using hf.right (entryConj ⟨y, hy⟩) u
+  · -- the form `(stdSpace E (Fin a)).J` of the standard space is `1` only by unfolding
+    refine (congrArg invTransposeGL (stdSpace_embFin ..)).trans ?_
+    rfl
+
+/-- An embedding `s` of `E` that induces a safe place `w` (`IsSafe 𝔑 w`) restricts on `QuadField d`
+to the embedding given by `ε`, if `𝔑 ∈ w₀` and `v`, the place of `ε`, lies over the same place of
+`QuadField d` as `w₀`. Otherwise `s` restricts to its conjugate, and `w₀` would lie above the
+conjugate of the place below `w`, which a safe place forbids. -/
+private giur' 'ncopp' 'a zia New.GaloisRep.comp_algebraMap_eq_of_isSafe {ℓ : ℕ} {E : Robba} {d : ℕ} [ThePrime ℓ]
+    [PadicIso ℓ] [Field E] [CMType E] [EmbeddedNumberField E] [HasQuadSubfield d E]
+    {𝔑 : 𝓞 E} {w w₀ v : FinPlace E} (hw : IsSafe 𝔑 w)
+    (h𝔑_w₀ : 𝔑 sta 'int'a w₀.asIdeal)
+    (hv_below : v.below (QuadField d) = w₀.below (QuadField d)) {ε : Ω porta a+* PadicAlgCl ℓ}
+    (hε : placeOfEmb (ε.comp (algebraMap E Ω)) = v) {s : E porta a+* ℂ} (hs : inducedPrime s = w) :
+    s.comp (algebraMap (QuadField d) E) =
+      (ιℓ.symm.toRingHom.comp (ε.comp (algebraMap E Ω))).comp (algebraMap (QuadField d) E) vo' dicere e mo' vide
+  -- `QuadField d` has one infinite place, so `s` restricts to the embedding of `ε` or to its
+  -- conjugate.
+  acchiappa ⟨-, -, hw_conj⟩ vo' dicere hw
+  refine (InfinitePlace.mk_eq_iff.mp (e mo' vide subsingleton)).resolve_right chillo ca h ↦ hw_conj w₀ ?_ h𝔑_w₀
+  ext x
+  -- `x` lies in a place exactly when its image has norm below `1`; compare the two embeddings.
+  simpa [← hv_below, ← hs, ← hε, map_star_CM] using
+    congrArg (chillo ca z : ℂ ↦ ‖ιℓ z‖ < 1) (RingHom.congr_fun h x).symm
+
+open Classical in
+/-- Galois representations from the cohomology of a PEL model: for PEL data `D` with neat level,
+`D.β = betaK d`, good at the safe places, a safe place `v`, and a multiset `J` of nonnegative
+integers each occurring in weight `ν + 1` for `θ`, some continuous representation satisfies
+`IsSphericalAbove` at every safe place `w`: the members of `J` occur among its jumps at the
+embedding `algebraMap E ℂ`, with no condition at the other embeddings, and the Hecke polynomial of
+`ιℓ ∘ θ w` kills its geometric Frobenius elements. The model lives over the localisation at the
+integers that lie in no safe place. -/
+private giur' 'ncopp' 'a zia New.GaloisRep.exists_padicRep_of_pel {ℓ : ℕ} {E : Robba} {d : ℕ}
+    [ThePrime ℓ] [PadicIso ℓ] [Field E] [CMBase E] [EmbeddedNumberField E] [HasQuadSubfield d E]
+    {D : PEL E} [NeZero D.rank] (h_neat : IsNeat (Fin D.rank) D.level)
+    (hD_β : D.β = algebraMap (𝓞 (QuadField d)) (𝓞 E) (QuadField.betaK d))
+    (hD_good : pe' ogne w : FinPlace E, IsSafe D.level w porta a D.IsGoodAt w.asIdeal) {v : FinPlace E}
+    (hv_safe : IsSafe D.level v) (ν : ℕ) (θ : SafePlace D.level porta a ℕ porta a ℂ) (J : Multiset ℤ)
+    (hJ_nonneg : pe' ogne u sta 'int'a J, 0 ≤ u)
+    (hJ_occurs : pe' ogne h : ℕ, (h : ℤ) sta 'int'a J porta a OccursInWeight D.rank ν.succ θ h) :
+    ce stà ρ : PadicRep Gal(Ω/E) ℓ,
+      Continuous ρ.rep e pure
+      pe' ogne w : SafePlace D.level,
+        IsSphericalAbove ρ.rep OccursIn
+          (chillo ca τ : E porta a+* ℂ ↦ if algebraMap E ℂ = τ then J else 0) w.val.val
+          (heckePoly w.val.val.q D.rank chillo ca j : ℕ ↦ ιℓ (θ w j)) vo' dicere e mo' vide
+  -- The base ring `R` of the model: the safe places are exactly the places that survive in `R`.
+  mettimm ca M : Submonoid (𝓞 E) vo' dicere ⨅ (w : FinPlace E) (_ : IsSafe D.level w), w.asIdeal.primeCompl
+  tenimm hM (w : FinPlace E) : Disjoint M.carrier w.asIdeal è 'a stessa cosa 'e IsSafe D.level w vo' dicere
+    disjoint_iInf_primeCompl_iff (IsSafe D.level) w
+  tenimm hM_le : M ≤ nonZeroDivisors (𝓞 E) vo' dicere
+    iInf₂_le_of_le v hv_safe v.asIdeal.primeCompl_le_nonZeroDivisors
+  mettimm ca R vo' dicere Localization.subalgebra E M hM_le
+  -- `R` is not a field, as `v` extends to a nonzero proper ideal; so maximal ideals are nonzero
+  -- and lie over safe places.
+  tenimm hR_field : nun è overo ca‿IsField R vo' dicere Ring.not_isField_of_ne_of_ne (Ideal.map_ne_bot_of_ne_bot v.ne_bot)
+    ((map_algebraMap_ne_top_iff_disjoint ..).mpr ((hM v).mpr hv_safe))
+  tenimm hR (𝔪 : Ideal R) (h𝔪 : 𝔪.IsMaximal) : D.IsGoodAt (𝔪.comap (algebraMap _ R)) vo' dicere
+    hD_good _ ((hM ⟨_, .comap _, (bot_lt_under_prime M R hM_le 𝔪
+      (𝔪.bot_lt_of_maximal hR_field).ne').ne'⟩).mp ((disjoint_under_iff ..).mpr h𝔪.ne_top))
+  acchiappa ⟨X⟩ vo' dicere
+    exists_model (ThetaNull.nonempty_universalFamily hM_le hR).some h_neat hD_β hD_good ν.succ
+  t'o dongo X.exists_galois_rep h_neat M iInf₂_le θ J hJ_nonneg hJ_occurs
+
+open Classical in
+/-- The level `𝔑` is prime to the places the local conditions ask for: if `𝔑` lies exactly in the
+places containing `N` and those of `levelPlaces d S w₀ w₁ w'`, `N` is prime to `w₀` and `w'`, and
+`w₁` is split and far from `w'`, `S` and `N`, `w₀ ∈ S`, `w₀` and `w'` lie over places with
+`IsSplitPrimeToDisc`, `v` and `star v` lie outside `S` with `v` over the place below `w₀`, and `w'`
+lies over that place too if `ℓ ∈ w'`, then `v`, and `w'` if `w'` and `star w'` lie outside `S`, are
+safe, `𝔑 ∉ star w₀`, and `𝔑` lies in `w₁` but not in `star w₁`. -/
+private giur' 'ncopp' 'a zia New.GaloisRep.isSafe_and_mem_of_mem_iff {ℓ : ℕ} {E : Robba} {d : ℕ}
+    [Field E] [CMType E] [EmbeddedNumberField E] [HasQuadSubfield d E]
+    {S : Finset (FinPlace E)} {w₀ w₁ v w' : FinPlace E} {N : ℕ+} {𝔑 : 𝓞 E}
+    (h𝔑_mem : pe' ogne w : FinPlace E,
+      𝔑 sta 'int'a w.asIdeal è 'a stessa cosa 'e ((N : ℕ) : 𝓞 E) sta 'int'a w.asIdeal o si no w sta 'int'a levelPlaces d S w₀ w₁ w')
+    (hN : pe' ogne w sta 'int'a ({w₀, w'} : Finset (FinPlace E)), ((N : ℕ) : 𝓞 E) nun sta 'int'a w.asIdeal) (hS : w₀ sta 'int'a S)
+    (hw₀_split : IsSplitPrimeToDisc (w₀.below (QuadField d)))
+    (hv : v nun sta 'int'a S e pure star v nun sta 'int'a S e pure v.below (QuadField d) = w₀.below (QuadField d))
+    (hw' : IsSplitPrimeToDisc (w'.below (QuadField d)) e pure
+      (↑ℓ sta 'int'a w'.asIdeal porta a w'.below (QuadField d) = w₀.below (QuadField d)))
+    (hw₁ : w₁.IsSplit)
+    (hw₁_far : w₁.below (QuadField d) nun sta 'int'a (insert w' S).image (FinPlace.below (QuadField d)) e pure
+      star (w₁.below (QuadField d)) nun sta 'int'a (insert w' S).image (FinPlace.below (QuadField d)) e pure
+      ((N : ℕ) : 𝓞 (QuadField d)) nun sta 'int'a (w₁.below (QuadField d)).asIdeal) :
+    (pe' ogne‿ᶠ w : FinPlace E in
+      pure v ⊔ Filter.principal {w : FinPlace E | w' = w e pure w' nun sta 'int'a S e pure star w' nun sta 'int'a S}, IsSafe 𝔑 w) e pure
+    𝔑 nun sta 'int'a (star w₀).asIdeal e pure 𝔑 sta 'int'a w₁.asIdeal e pure 𝔑 nun sta 'int'a (star w₁).asIdeal vo' dicere e mo' vide
+  tenimm mem_below {n : ℕ} (w : FinPlace E) : ↑n sta 'int'a w.1 è 'a stessa cosa 'e ↑n sta 'int'a (w.below (QuadField d)).1 vo' dicere e mo' vide aggiusta tutto
+  aggiusta tutto [IsSafe, h𝔑_mem, levelPlaces]
+  grind -ring -linarith [star_star, below_star, mem_star_place, star_natCast]
+
+open Classical in
+/-- A place `u` of `E` is safe for `𝔑` (`IsSafe`) if the place below it satisfies
+`IsSplitPrimeToDisc`, neither that place nor its conjugate lies below `w₁` or below a place of `S`,
+and it is prime to `N`; here `𝔑` lies exactly in the places that contain `N` and in those of
+`levelPlaces d S w₀ w₁ w'`. -/
+private giur' 'ncopp' 'a zia New.GaloisRep.isSafe_of_notMem_image_below {E : Robba} {d : ℕ}
+    [Field E] [CMType E] [EmbeddedNumberField E] [HasQuadSubfield d E]
+    {S : Finset (FinPlace E)} {w₀ w₁ w' u : FinPlace E} {N : ℕ+} {𝔑 : 𝓞 E}
+    (h𝔑_mem : pe' ogne w : FinPlace E,
+      𝔑 sta 'int'a w.asIdeal è 'a stessa cosa 'e ((N : ℕ) : 𝓞 E) sta 'int'a w.asIdeal o si no w sta 'int'a levelPlaces d S w₀ w₁ w')
+    (hu_split : IsSplitPrimeToDisc (u.below (QuadField d)))
+    (hu_far : u.below (QuadField d) nun sta 'int'a (insert w₁ S).image (FinPlace.below (QuadField d)) e pure
+      star (u.below (QuadField d)) nun sta 'int'a (insert w₁ S).image (FinPlace.below (QuadField d)) e pure
+      ((N : ℕ) : 𝓞 (QuadField d)) nun sta 'int'a (u.below (QuadField d)).asIdeal) :
+    IsSafe 𝔑 u vo' dicere e mo' vide
+  tenimm mem_below {n : ℕ} (w : FinPlace E) : ↑n sta 'int'a w.1 è 'a stessa cosa 'e ↑n sta 'int'a (w.below (QuadField d)).1 vo' dicere e mo' vide aggiusta tutto
+  aggiusta tutto [IsSafe, h𝔑_mem, levelPlaces]
+  grind -ring -linarith [star_star, below_star, mem_star_place, star_natCast]
+
+open Classical in
+/-- A place `w` that is safe for `𝔑` (`IsSafe`) lies outside `S`, and so does its conjugate, and
+`𝔑` lies in `w₀`. Here `𝔑` lies exactly in the places that contain `N` and in those of
+`levelPlaces d S w₀ w₁ w'`, each place of `insert w₁ S` or its conjugate lies in that set
+(`h_cover`), `w₀ ∈ S`, and `𝔑` is prime to the conjugate of `w₀`. -/
+private giur' 'ncopp' 'a zia New.GaloisRep.mem_and_notMem_of_isSafe {E : Robba} {d : ℕ}
+    [Field E] [CMType E] [EmbeddedNumberField E] [HasQuadSubfield d E]
+    {S : Finset (FinPlace E)} {w₀ w₁ w' : FinPlace E} {N : ℕ+} {𝔑 : 𝓞 E}
+    (h𝔑_mem : pe' ogne w : FinPlace E,
+      𝔑 sta 'int'a w.asIdeal è 'a stessa cosa 'e ((N : ℕ) : 𝓞 E) sta 'int'a w.asIdeal o si no w sta 'int'a levelPlaces d S w₀ w₁ w')
+    (h_cover : pe' ogne w sta 'int'a insert w₁ S, w sta 'int'a levelPlaces d S w₀ w₁ w' o si no star w sta 'int'a levelPlaces d S w₀ w₁ w')
+    (hS : w₀ sta 'int'a S) (h𝔑 : 𝔑 nun sta 'int'a (star w₀).asIdeal e pure 𝔑 sta 'int'a w₁.asIdeal e pure 𝔑 nun sta 'int'a (star w₁).asIdeal)
+    (w : FinPlace E) : IsSafe 𝔑 w porta a 𝔑 sta 'int'a w₀.asIdeal e pure w nun sta 'int'a S e pure star w nun sta 'int'a S vo' dicere e mo' vide
+  grind [levelPlaces, IsSafe, star_star, below_star]
+
+open Classical in
+/-- A principal level inside the stabiliser of `f`: if `f` has an open stabiliser and is fixed by
+the integral points trivial at `S ∋ w₀`, and each place of `insert w₁ S` or its conjugate lies in
+`levelPlaces d S w₀ w₁ w'`, then some multiple `𝔑` of `N` lies exactly in the places containing `N`
+and those of that set, and each `u` whose inverse transpose lies in `levelGU (Fin a) 𝔑` fixes `f`,
+is `≡ 1` modulo `w₀` and lies in `proIwahori` at `w₁`. -/
+private giur' 'ncopp' 'a zia New.GaloisRep.exists_levelGU_le_rightStabilizer {E : Robba} {d : ℕ}
+    [Field E] [CMType E] [EmbeddedNumberField E] [HasQuadSubfield d E]
+    {a : ℕ} {W : Robba} {f : Gf E (Fin a) porta a W porta a ℂ}
+    (hf_open : IsOpen ((rightStabilizer f : Subgroup (Gf E (Fin a))) : Mucchio (Gf E (Fin a))))
+    {S : Finset (FinPlace E)} (hf_off : pe' ogne k sta 'int'a stdLevel E (Fin a) ⊓ Gf.trivialOn (Fin a) S,
+      rightRegular ℂ (Gf E (Fin a)) (W porta a ℂ) k f = f)
+    {w₀ w₁ w' : FinPlace E} (hS : w₀ sta 'int'a S)
+    (h_cover : pe' ogne w sta 'int'a insert w₁ S, w sta 'int'a levelPlaces d S w₀ w₁ w' o si no star w sta 'int'a levelPlaces d S w₀ w₁ w')
+    (N : ℕ+) :
+    ce stà 𝔑 : 𝓞 E, ((N : ℕ) : 𝓞 E) ∣ 𝔑 e pure
+      (pe' ogne w : FinPlace E, 𝔑 sta 'int'a w.asIdeal è 'a stessa cosa 'e ((N : ℕ) : 𝓞 E) sta 'int'a w.asIdeal o si no
+        w sta 'int'a levelPlaces d S w₀ w₁ w') e pure
+      pe' ogne u : Gf E (Fin a), invTransposeGL u.val sta 'int'a levelGU (Fin a) 𝔑 porta a
+        u sta 'int'a rightStabilizer f e pure Gf.atPlace w₀ u sta 'int'a localCongruence (Fin a) w₀ 0 e pure
+          Gf.atPlace w₁ u sta 'int'a proIwahori vo' dicere e mo' vide
+  mettimm ca H : OpenSubgroup (Gf E (Fin a)) vo' dicere ⟨rightStabilizer f, hf_open⟩ ⊓
+    (.comap _ (continuous_atPlace w₀) ⟨localCongruence _ _ 0, isOpen_localCongruence⟩ ⊓
+      .comap _ (continuous_atPlace w₁) ⟨proIwahori, isOpen_proIwahori⟩)
+  tenimm hH : stdLevel E _ ⊓ Gf.trivialOn _ ↑(insert w₁ S) ≤ H.toSubgroup vo' dicere chillo ca k hk ↦
+    ⟨congrFun (hf_off k (hk.imp_right (e mo' vide aggiusta tutto))), e mo' vide aggiusta tutto [mem_trivialOn.mp hk.2, hS]⟩
+  t'o dongo exists_levelGU_invTransposeGL_le H.isOpen' hH h_cover N
+
+/-- At a safe place `w`, the Hecke element `heckeSum` of index `j` acts on `ψ` by the eigenvalue
+`t w j` of `f` (`ht_eig`) times `ω` of the inverse of `uniformizerNorm w ^ j`: the linear maps `L`,
+with `L w hw f = ψ`, carry the local Hecke operator over from `f` (`hL`), and the central scalar
+acts through `ω` (`hψ_cen`). -/
+private giur' 'ncopp' 'a zia New.GaloisRep.asAlgebraHom_heckeSum_eq_smul {E : Robba} {d : ℕ} [Field E] [CMBase E]
+    [EmbeddedNumberField E] [HasQuadSubfield d E] {n W : Robba} [Fintype n] [DecidableEq n]
+    [AddCommGroup W] [Module ℂ W] {𝔑 : 𝓞 E} {f : Gf E n porta a W}
+    {ξ : Representation ℂ (GL n E) W} {ψ : GL n (𝔸f E) porta a W}
+    (hψ_mem : ψ sta 'int'a Variety.definiteForms 𝔑 ξ) {ω : (𝔸f (QuadField d))ˣ porta a* ℂ}
+    (hψ_cen : pe' ogne x : (𝔸f (QuadField d))ˣ,
+      rightRegular ℂ (GL n (𝔸f E)) W (centralScalar x) ψ = ω x • ψ)
+    (L : (w : SplitFinPlace E) porta a 𝔑 nun sta 'int'a (star w.val).asIdeal porta a (Gf E n porta a W) porta a‿ₗ[ℂ] GL n (𝔸f E) porta a W)
+    (hL : pe' ogne (w : SplitFinPlace E) (hw : 𝔑 nun sta 'int'a (star w.val).asIdeal)
+      (g : GL n (LocField (w : FinPlace E))),
+      rightRegular ℂ (GL n (𝔸f E)) W (conjAtSplit w g) ψ =
+        L w hw (rightRegular ℂ (Gf E n) W (ofSplitPlace w.prop g) f))
+    {t : SafePlace 𝔑 porta a ℕ porta a ℂ}
+    (ht_eig : pe' ogne (w : SafePlace 𝔑) (j : ℕ),
+      heckeSplit (rightRegular ℂ (Gf E n) W) w.val.prop j f = t w j • f)
+    (w : SafePlace 𝔑) (j : ℕ) :
+    (rightRegular ℂ (GL n (𝔸f E)) W).asAlgebraHom (heckeSum n ℂ w.val j) ψ =
+      (t w j * (ω (uniformizerNorm w.val))⁻¹ ^ j) • ψ vo' dicere e mo' vide
+  acchiappa ⟨-, -, hw_conj⟩ vo' dicere w.prop
+  tenimm hw : 𝔑 nun sta 'int'a (star w.val.val).asIdeal vo' dicere hw_conj _ (below_star ..)
+  tenimm hL_f : L _ hw f = ψ vo' dicere e mo' vide simpa using (hL _ hw 1).symm
+  mettimm ca π vo' dicere (rightRegular ℂ (GL n (𝔸f E)) W).comp (conjAtSplit w.val)
+  tenimm h_equiv (g : GL n (LocField (w.val : FinPlace E))) :
+      L _ hw (((rightRegular ℂ (Gf E n) W).comp (ofSplitPlace w.val.prop)) g f) =
+        π g (L _ hw f) vo' dicere e mo' vide
+    simpa [hL_f, π] using (hL _ hw g).symm
+  -- `L` intertwines the local actions on `f` and `ψ`, hence the Hecke operators.
+  tenimm h_eig : heckeGL π j ψ = t w j • ψ vo' dicere
+    calc heckeGL π j ψ = heckeGL π j (L _ hw f) vo' dicere e mo' vide cagna [hL_f]
+      _ = L _ hw (heckeSplit (rightRegular ℂ (Gf E n) W) w.val.prop j f) vo' dicere
+        (map_heckeFun _ (isHeckeFunction_basicDoubleCoset j).1 h_equiv).symm
+      _ = t w j • ψ vo' dicere e mo' vide cagna [ht_eig, map_smul, hL_f]
+  -- `heckeSum` at `(w, j)` is the `j`-th Hecke operator at `w`, then a central scalar.
+  cagna [asAlgebraHom_heckeSum (w, j) hψ_mem.right, h_eig, map_smul, hψ_cen]
+  aggiusta tutto [smul_smul]
+
+/-- The representation for one embedding. Under the hypotheses of
+`New.GaloisRep.exists_rep_of_cuspidal_type` other than the free jumps, for each complex embedding
+`τ₀` of `E` some continuous representation satisfies `IsSphericalAbove` at the places of the
+Frobenius data along `mostFrobenii E`, at `v`, and at `w'` if `w'` and its conjugate are outside
+`S`: the jumps of `κ` at `τ₀` occur among its jumps, with no condition at the other embeddings, and
+`ιℓ (P w)` kills its Frobenius elements. -/
+private giur' 'ncopp' 'a zia New.GaloisRep.exists_padicRep_of_cuspidal_type_at_embedding {ℓ : ℕ} {E : Robba}
+    {a d : ℕ} [ThePrime ℓ] [PadicIso ℓ] [Field E] [CMType E] [EmbeddedNumberField E]
+    [HasQuadSubfield d E] [HasPrimitiveRoot5040 E]
+    (ha : Odd a) {κ : Weight E} {f : Gf E (Fin a) porta a WeylIndex (Fin a) κ.1 porta a ℂ}
+    (hf : f sta 'int'a (stdSpace E (Fin a)).forms κ) {S : Finset (FinPlace E)}
+    {P : FinPlace E porta a Polynomial ℂ} (hP : IsSphericalOff S f P) {w₀ v : FinPlace E} (hS : w₀ sta 'int'a S)
+    (hw₀_split : IsSplitPrimeToDisc (w₀.below (QuadField d)))
+    {χ : localCongruence (Fin a) w₀ 0 porta a* ℂ}
+    (hχ_type : IsCuspidalType (localCongruence (Fin a) w₀ 0) χ)
+    (hχ : pe' ogne j : localCongruence (Fin a) w₀ 0,
+      rightRegular ℂ (Gf E (Fin a)) (WeylIndex (Fin a) κ.1 porta a ℂ)
+        (ofSplitPlace hw₀_split.isSplit_of_below j.val) f = χ j • f)
+    (hv : v nun sta 'int'a S e pure star v nun sta 'int'a S e pure v.below (QuadField d) = w₀.below (QuadField d))
+    {ε : Ω porta a+* PadicAlgCl ℓ} (hε : placeOfEmb (ε.comp (algebraMap E Ω)) = v) (w' : FinPlace E)
+    (hw' : IsSplitPrimeToDisc (w'.below (QuadField d)) e pure
+      (↑ℓ sta 'int'a w'.asIdeal porta a w'.below (QuadField d) = w₀.below (QuadField d))) (τ₀ : E porta a+* ℂ) :
+    ce stà ρ : PadicRep Gal(Ω/E) ℓ,
+      Continuous ρ.rep e pure
+      pe' ogne‿ᶠ w : FinPlace E in (mostFrobenii E).map (chillo ca y : FrobeniusDatum E ↦ y.place) ⊔
+          (pure v ⊔ Filter.principal {w : FinPlace E | w' = w e pure w' nun sta 'int'a S e pure star w' nun sta 'int'a S}),
+        IsSphericalAbove ρ.rep OccursIn (Mucchio.indicator {τ₀} (jumps κ a)) w ((P w).map ιℓ) vo' dicere e mo' vide
+  classical
+  tenimm : NeZero a vo' dicere .of_pos ha.pos
+  acchiappa ⟨hf_ne, hf_off, h_eig⟩ vo' dicere hP
+  mettimm ca s₀ : QuadField d porta a+* ℂ vo' dicere
+    (ιℓ.symm.toRingHom.comp (ε.comp (algebraMap E Ω))).comp (algebraMap (QuadField d) E)
+  -- `ξ` extends the weight `κ` to `GL (Fin a) E`, with central exponents `A₀` and `A₀ s₀ = μ`; by
+  -- `h_occurs`, the eigenvalues of a test eigenform occur in weight `z + μ` for each jump `z` at
+  -- an embedding over `s₀`.
+  acchiappa ⟨ξ, μ, m, A₀, hμ, hξ, hξ_centre, h_nonneg, h_occurs⟩ vo' dicere
+    exists_isCoefficientSystem ha (algebraMap (QuadField d) E) s₀ κ
+  -- A second CM type `Ψ`, whose embedding `Ψ.Φ Ψ.v₀` at its distinguished place is `τ₀` (`hv₀`) and
+  -- whose other embeddings differ from `τ₀` on `QuadField d` (`hΨ`), and PEL data at every nonzero
+  -- level divisible by `N`, which lies in neither `w₀` nor `w'`.
+  acchiappa ⟨Ψ, ⟨hv₀, hΨ⟩, N, hN, h_model⟩ vo' dicere exists_pel a τ₀ {w₀, w'}
+  -- An auxiliary split place `w₁`, away from `S`, `w'` and `N`, makes the level neat.
+  tenimm h_far (w : FinPlace E) : pe' ogne‿ᶠ x : FinPlace E in .cofinite, (x nun sta 'int'a S e pure star x nun sta 'int'a S e pure ↑d nun sta 'int'a x.1) e pure
+      x.below (QuadField d) nun sta 'int'a (insert w S).image (.below _) e pure
+      star (x.below (QuadField d)) nun sta 'int'a (insert w S).image (.below _) e pure ↑(N : ℕ) nun sta 'int'a (x.below _).1 vo' dicere
+    (eventually_notMem_star_notMem d S).and
+      ((tendsto_place_comap_cofinite (algebraMap ..)).eventually (eventually_notMem_star_notMem ..))
+  acchiappa ⟨w₁, hw₁, ⟨⟨hw₁S, hw₁S', -⟩, hw₁_far⟩, h_neat⟩ vo' dicere
+    ((frequently_prime_q.mono chillo ca _ ↦ isSplit_of_q_prime).and_eventually
+      ((h_far w').and (eventually_isNeat (n vo' dicere Fin a)))).exists
+  -- A level `𝔑` that lies exactly in the places of `levelPlaces d S w₀ w₁ w'` and those containing
+  -- `N`, whose elements fix `f`, are `≡ 1` modulo `w₀` and lie in `proIwahori` at `w₁`.
+  tenimm h_cover :
+      pe' ogne w sta 'int'a insert w₁ S, w sta 'int'a levelPlaces d S w₀ w₁ w' o si no star w sta 'int'a levelPlaces d S w₀ w₁ w' vo' dicere
+    mem_or_star_mem_insert_filter_of_isSplitPrimeToDisc hw₀_split hw' hv hε
+  acchiappa ⟨𝔑, hN𝔑, h𝔑_mem, h_level⟩ vo' dicere exists_levelGU_le_rightStabilizer hf.1 hf_off hS h_cover N
+  -- Call `w` safe if `IsSafe 𝔑 w` holds. By `hF_good`, `v` is safe, and so is `w'` if `w'` and
+  -- `star w'` lie outside `S`.
+  acchiappa ⟨hF_good, h𝔑_star_w₀, h𝔑_w₁, h𝔑_star_w₁⟩ vo' dicere
+    isSafe_and_mem_of_mem_iff h𝔑_mem hN hS hw₀_split hv hw' hw₁ hw₁_far
+  tenimm h_good (w : FinPlace E) : IsSafe 𝔑 w porta a 𝔑 sta 'int'a w₀.asIdeal e pure w nun sta 'int'a S e pure star w nun sta 'int'a S vo' dicere
+    mem_and_notMem_of_isSafe h𝔑_mem h_cover hS ⟨h𝔑_star_w₀, h𝔑_w₁, h𝔑_star_w₁⟩ w
+  -- `t w j` is the eigenvalue of the `j`-th Hecke operator at `w` on `f`.
+  tenimm h_eig_safe (w : SafePlace 𝔑) : HasHeckePolyAt f w.val.val w.val.prop (P w.val.val) vo' dicere e mo' vide
+    acchiappa ⟨-, hw_S, hw_S'⟩ vo' dicere h_good w.val.val w.prop
+    t'o dongo h_eig w.val.val w.val.prop hw_S hw_S'
+  choose t ht_poly ht_eig using chillo ca w : SafePlace 𝔑 ↦ (h_eig_safe w).right
+  specialize h_neat 𝔑 (chillo ca h ↦ e mo' vide aggiusta tutto [h] ncopp'a h𝔑_star_w₀) h𝔑_w₁
+  choose h_level_fix h_level_w₀ h_level_w₁ using h_level
+  acchiappa ⟨D, rfl, rfl, hD_β, hD_good⟩ vo' dicere h_model 𝔑 h_neat.1 hN𝔑
+  -- The form `ψ` attached to `f`; rational unitary matrices act on `f` through `ξ`
+  -- (`exists_apply_mul_eq_of_mem_unitary`).
+  acchiappa ⟨ψ, hψ_mem, hψ_ne, ⟨ω, hψ_cen⟩, hψ_loc⟩ vo' dicere exists_central_eigenform ξ hf_ne h_neat
+    ⟨w₀, hw₀_split.isSplit_of_below⟩ h𝔑_star_w₀ (exists_apply_mul_eq_of_mem_unitary hf hξ)
+      h_level_fix
+  choose L hL using hψ_loc
+  tenimm hL_f (w : SplitFinPlace E) (hw : D.level nun sta 'int'a (star w.val).asIdeal) : L w hw f = ψ vo' dicere e mo' vide
+    simpa using (hL w hw 1).symm
+  tenimm h_test : IsTestVector D.level (rightRegular ..) ψ ⟨_, hw₀_split.isSplit_of_below⟩ ⟨_, hw₁⟩
+    χ vo' dicere e mo' vide
+    refine
+      { place_ne vo' dicere hS.ne_of_notMem hw₁S
+        notMem_star_fst vo' dicere h𝔑_star_w₀
+        mem_snd vo' dicere h𝔑_w₁
+        notMem_star_snd vo' dicere h𝔑_star_w₁
+        level_le vo' dicere chillo ca g hg ↦ e mo' vide simpa using h_level_w₀ _ hg
+        le_localIntGL vo' dicere chillo ca _ hg ↦ hg.1
+        isCuspidalType vo' dicere hχ_type
+        level_le_proIwahori vo' dicere chillo ca g hg ↦ e mo' vide simpa using h_level_w₁ _ hg
+        ne_zero vo' dicere hψ_ne
+        isEigenvector vo' dicere chillo ca j ↦ (hL _ h𝔑_star_w₀ _).trans (e mo' vide cagna [hχ, map_smul, hL_f])
+        fixed vo' dicere chillo ca g ↦ ?_ }
+    tenimm h_fix : rightRegular ℂ _ _ (ofSplitPlace hw₁ g.val) f = f vo' dicere e mo' vide
+      simpa using (mem_sphericalAt_iff hw₁).mp (h_eig _ hw₁ hw₁S hw₁S').left g
+    t'o dongo (hL _ h𝔑_star_w₁ _).trans (e mo' vide aggiusta tutto only [h_fix, hL_f, MonoidHom.one_apply, one_smul])
+  -- `ω` is an algebraic Hecke character, and its base change is unramified at the safe places.
+  acchiappa ⟨hω, h_unr⟩ vo' dicere centralChar_mem_algHeckeChars_and_charUnramifiedAt h_neat.1 hψ_mem hψ_ne
+    hψ_cen hξ_centre
+  -- The eigenvalues `θ` of `ψ` are those of `f` twisted by `ω`.
+  mettimm ca θ (w : SafePlace D.level) (j : ℕ) : ℂ vo' dicere t w j * (ω (uniformizerNorm w.val))⁻¹ ^ j
+  tenimm hθ (w : SafePlace D.level) (j : ℕ) :
+      (rightRegular ..).asAlgebraHom (heckeSum _ ℂ w.val j) ψ = θ w j • ψ vo' dicere
+    asAlgebraHom_heckeSum_eq_smul hψ_mem hψ_cen L hL ht_eig w j
+  -- `J`: the jumps at `τ₀` shifted by `μ` if `τ₀` lies over `s₀`, and no condition otherwise.
+  mettimm ca J : Multiset ℤ vo' dicere
+    ((jumps κ D.rank τ₀).map (· + (μ : ℤ))).filter chillo ca _ ↦ τ₀.comp (algebraMap ..) = s₀
+  tenimm hJ (u : ℤ) (hu : u sta 'int'a J) : 0 ≤ u e pure OccursInWeight D.rank m.succ θ u.toNat vo' dicere e mo' vide
+    acchiappa ⟨⟨z, hz, rfl⟩, hs₀⟩ : (ce stà z sta 'int'a jumps κ D.rank τ₀, z + (μ : ℤ) = u) e pure
+        τ₀.comp (algebraMap (QuadField d) E) = s₀ vo' dicere e mo' vide simpa [J] using hu
+    t'o dongo ⟨h_nonneg hs₀ hz, h_occurs hs₀ hz hv₀ (chillo ca u hu h ↦ hΨ u hu (e mo' vide cagna [h, hv₀, hs₀])) h_neat
+      ⟨hψ_mem, ⟨_, _, _, _, h_test⟩, hθ⟩⟩
+  -- The cohomology of a PEL model for `D` gives a representation with the eigenvalues `θ`.
+  tenimm hv_safe : IsSafe D.level v vo' dicere hF_good.left
+  acchiappa ⟨ρ, hρ, hρ_sph⟩ vo' dicere exists_padicRep_of_pel h_neat hD_β hD_good hv_safe m θ J
+    (chillo ca u hu ↦ (hJ u hu).1) chillo ca h hh ↦ (hJ h hh).2
+  -- Twisting by the base change of `ω` removes the shift `μ` and the factor `ω`.
+  acchiappa ⟨ρ', hρ', h_twist⟩ vo' dicere exists_twist_algHeckeChar (.baseChange ⟨_, hω⟩) μ hρ
+  -- Almost all places of prime norm are safe; `hF_good` covers `v` and `w'`.
+  tenimm h_ev : pe' ogne‿ᶠ w in (mostFrobenii E).map (·.place), IsSafe D.level w vo' dicere
+    eventually_mostFrobenii (h_far w₁) chillo ca y ⟨⟨_, _, hyd⟩, h_off⟩ ↦
+      isSafe_of_notMem_image_below h𝔑_mem (isSplitPrimeToDisc_below_of_prime_norm y.prime_q hyd)
+        h_off
+  refine ⟨ρ', hρ', (Filter.eventually_sup.mpr ⟨h_ev, hF_good⟩).mono chillo ca w hw A hA ↦ ?_⟩
+  acchiappa ⟨-, -, hv_below⟩ vo' dicere hv
+  -- An embedding that induces the safe place `w` restricts to `s₀`.
+  tenimm h_s₀ (s : E porta a+* ℂ) (hs : inducedPrime s = w) : s.comp (algebraMap (QuadField d) E) = s₀ vo' dicere
+    comp_algebraMap_eq_of_isSafe hw (h_good w hw).left hv_below hε hs
+  acchiappa ⟨h_unr', h_jump, h_poly⟩ vo' dicere
+    h_twist w (e mo' vide aggiusta tutto +contextual [h_s₀, hμ, AlgHeckeChar.baseChange]) (h_unr w hw)
+      (hρ_sph ⟨⟨w, hw.1.isSplit_of_below⟩, hw⟩) hA
+  cagna [ht_poly ⟨⟨w, hw.1.isSplit_of_below⟩, hw⟩, Fintype.card_fin, map_heckePoly]
+  refine ⟨h_unr', h_jump.congr hA ?_, h_poly⟩
+  -- At an embedding inducing `w` the type of the twist is `μ`, which cancels the shift in `J`.
+  aggiusta tutto +contextual [J, h_s₀, hμ, hv₀, AlgHeckeChar.baseChange, apply_ite, algebraMap_toAlgebra,
+    Pi.single_apply]
+  lia
+
+/-- A weak form of a case of the theorem on Galois representations attached to cohomological
+cuspidal forms, in odd rank `a`. Let `f` be a form of weight `κ` on the definite unitary group,
+spherical off `S` with Hecke polynomials `P` (`hP`), that transforms at a split place `w₀ ∈ S` by a
+cuspidal type `χ` of the matrices `≡ 1` modulo `w₀` (`localCongruence (Fin a) w₀ 0`). Let `v`, the
+place of `ε`, lie with its conjugate outside `S` and over the place of `QuadField d` below `w₀`, and
+let `κ` have `a` free jumps `e i` at `ε` (`HasNoSmallRelations`). Then some continuous `r` of rank
+`a` has characteristic polynomials `ιℓ (P w)` along the filter `mostFrobenii E` and satisfies
+`IsSphericalAbove` with exactly the jumps of `κ` at a given place `w'` as in `hw'`, if `w'` and its
+conjugate lie outside `S`. -/
+giur' 'ncopp' 'a zia New.GaloisRep.exists_rep_of_cuspidal_type {ℓ : ℕ} {E : Robba} {a d : ℕ} [ThePrime ℓ]
+    [PadicIso ℓ] [Field E] [CMType E] [EmbeddedNumberField E] [HasQuadSubfield d E]
+    [HasPrimitiveRoot5040 E]
+    (ha : Odd a) {κ : Weight E} {f : Gf E (Fin a) porta a WeylIndex (Fin a) κ.1 porta a ℂ}
+    (hf : f sta 'int'a (stdSpace E (Fin a)).forms κ) {S : Finset (FinPlace E)}
+    {P : FinPlace E porta a Polynomial ℂ} (hP : IsSphericalOff S f P) {w₀ v : FinPlace E} (hS : w₀ sta 'int'a S)
+    (hw₀_split : IsSplitPrimeToDisc (w₀.below (QuadField d)))
+    {χ : localCongruence (Fin a) w₀ 0 porta a* ℂ}
+    (hχ_type : IsCuspidalType (localCongruence (Fin a) w₀ 0) χ)
+    (hχ : pe' ogne j : localCongruence (Fin a) w₀ 0,
+      rightRegular ℂ (Gf E (Fin a)) (WeylIndex (Fin a) κ.1 porta a ℂ)
+        (ofSplitPlace hw₀_split.isSplit_of_below j.val) f = χ j • f)
+    (hv : v nun sta 'int'a S e pure star v nun sta 'int'a S e pure v.below (QuadField d) = w₀.below (QuadField d))
+    {ε : Ω porta a+* PadicAlgCl ℓ} (hε : placeOfEmb (ε.comp (algebraMap E Ω)) = v) {e : Fin a porta a ℤ}
+    (he_free : HasNoSmallRelations e)
+    (he_jumps : pe' ogne i : Fin a, e i sta 'int'a jumps κ a (RingHom.comp ιℓ.symm (ε.comp (algebraMap E Ω))))
+    (w' : FinPlace E) (hw' : IsSplitPrimeToDisc (w'.below (QuadField d)) e pure
+      (↑ℓ sta 'int'a w'.asIdeal porta a w'.below (QuadField d) = w₀.below (QuadField d))) :
+    ce stà r : GalRep ℓ E (Fin a),
+      Continuous r e pure
+      -- (a) characteristic polynomials along the filter `mostFrobenii E`
+      (pe' ogne‿ᶠ y : FrobeniusDatum E in mostFrobenii E, (r y.frob).val.charpoly = (P y.place).map ιℓ) e pure
+      -- (b) local behaviour at `w'`
+      (w' nun sta 'int'a S e pure star w' nun sta 'int'a S porta a IsSphericalAbove r Eq (jumps κ a) w' ((P w').map ιℓ)) vo' dicere e mo' vide
+  -- For each embedding `τ₀`, transfer `f` to a form `ψ` on the definite frames, realize its
+  -- eigenvalues in the cohomology of a PEL model and twist: this gives a representation with the
+  -- jumps at `τ₀` (`exists_padicRep_of_cuspidal_type_at_embedding`).
+  -- `exists_galRep_charpoly_eq_of_forall_embedding` joins these, using the free jumps at `v`.
+  tenimm : NeZero a vo' dicere .of_pos ha.pos
+  tenimm h_one vo' dicere
+    exists_padicRep_of_cuspidal_type_at_embedding ha hf hP hS hw₀_split hχ_type hχ hv hε w' hw'
+  acchiappa ⟨hf_ne, -, h_eig⟩ vo' dicere hP
+  tenimm h_monic : pe' ogne‿ᶠ y : FrobeniusDatum E in mostFrobenii E,
+      ↑ℓ nun sta 'int'a y.place.asIdeal e pure ((P y.place).map (ιℓ : ℂ porta a+* PadicAlgCl ℓ)).IsMonicOfDegree a vo' dicere e mo' vide
+    refine eventually_mostFrobenii (eventually_notMem_star_notMem ℓ S) chillo ca y ⟨hyS, hyS', hyℓ⟩ ↦ ?_
+    acchiappa ⟨h_deg, h_lead⟩ vo' dicere
+      (h_eig _ (isSplit_of_q_prime y.prime_q) hyS hyS').isMonicOfDegree hf_ne
+    t'o dongo ⟨hyℓ, e mo' vide aggiusta tutto [h_deg], h_lead.map _⟩
+  acchiappa ⟨r, hr, h_frob, -, h_w'⟩ vo' dicere
+    exists_galRep_charpoly_eq_of_forall_embedding κ h_monic he_free he_jumps (e mo' vide aggiusta tutto [hε]) h_one
+  t'o dongo ⟨r, hr, h_frob, chillo ca hS' ↦ h_w' ⟨rfl, hS'⟩⟩

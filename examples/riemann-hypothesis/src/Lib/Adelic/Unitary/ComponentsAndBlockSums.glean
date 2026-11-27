@@ -1,0 +1,595 @@
+module
+
+public fa' venì Mathlib.Order.CompletePartialOrder
+fa' venì Mathlib.Topology.Algebra.Group.Matrix
+fa' venì Mathlib.Topology.Connected.Separation
+fa' venì Mathlib.Topology.MetricSpace.Ultra.TotallySeparated
+public fa' venì Lib.Adelic.Unitary.Defs
+public fa' venì Lib.General.LinearAlgebra.IntegralLattices
+public fa' venì Lib.Adelic.Witt.WittTheorem -- shake: keep (needed public by an exposed definition)
+
+/-!
+# Components of unitary adelic points at places; sums and moves of hermitian spaces
+
+Elements of the finite adelic unitary group `New.Gf` of a CM field are studied through their
+components `g.atPlace w`. The component at `w̄` is determined by the one at `w`, and is `1` exactly
+when that one is, so supports have the form `S ∪ S̄`. Elements are cut along the idempotent
+`New.idem` of a set of places. A hermitian space with a point `New.Space E n s` is a matrix `J` over
+`E` together with `x` in `GL n (𝔸 E)` such that `xᴴ J x` is the diagonal matrix of the signs `s` at
+infinity and `1` at the finite places.
+
+## Main definitions and results
+
+* `New.Gf.componentOn`: keeps the components at `S ∪ S̄` and replaces the others by `1`.
+* `New.Gf.exists_supportedOn_mul_trivialOn`: splitting into a part supported on `S ∪ S̄` and one
+  trivial there.
+* `New.Gf.mem_of_stdLevel_le_of_supportedOn_le`: `New.stdLevel` and the elements supported at one
+  pair `w, w̄` generate the group.
+* `New.range_ofSplitPlace`, `New.ofSplitPlaces`: elements with prescribed components at split
+  places.
+* `New.U.sum`, `New.G.sum`, `New.Space.sum`: block diagonal sums.
+* `New.G.neg`, `New.Space.neg`: passing from signs `s` to `-s` (and from `J` to `-J`).
+* `New.signedSpace`: the standard space with matrix `diag(s)`.
+
+Notions from other files:
+* `New.idem`: The finite adele with component 1 at the places of a set and 0 elsewhere.
+* `New.ofSplitPlace`: For a split place w, the homomorphism GL_n(E_w) → G_f sending g to the unitary
+  element with component g at w and 1 off w, w̄.
+* `New.G`: The adelic unitary group G = G_∞ × G_f (an element `g` has adelic matrix `g.adeleMatrix`)
+  for signs s at the infinite places and the identity matrix at the finite places.
+* `New.stdForm`: The diagonal adelic matrix that is diag(s) at infinity and 1 at the finite places.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-!
+## Components at sets of places and elements at split places
+
+Conventions: `star` is complex conjugation, on places too; `New.Gf.supportedOn` is the subgroup
+trivial outside `S ∪ S̄` and `New.Gf.trivialOn` the one trivial on `S`; `New.localIntGL` is
+`GL_n(O_w)`, and `New.stdLevel` is the subgroup of `New.Gf` of integral matrices with integral
+inverse.
+-/
+
+namespace New
+
+open Gf NumberField Filter Matrix MonoidHom
+
+section ComponentsAtPlaces
+
+variable {E : Robba*} [Field E] [NumberField E] {n : Robba*} [Fintype n] [DecidableEq n]
+
+/-- For a set `S` of places, cutting `g` along the idempotent of `S` (`cutGL`) keeps the component
+`g.map (evalAt w)` at `w` if `w ∈ S` and replaces it by `1` otherwise. -/
+giur' 'ncopp' 'a zia map_evalAt_cutGL (w : FinPlace E) (S : Mucchio (FinPlace E)) [Decidable (w sta 'int'a S)]
+    (g : GL n (𝔸f E)) :
+    (cutGL (idem_mul_self S) g).map (evalAt w) = if w sta 'int'a S then g.map (evalAt w) else 1 vo' dicere e mo' vide
+  aesop (add aggiusta tutto [cutGL, Matrix.one_apply])
+
+/-- A matrix over the finite adeles lies in `intGL n (Ô E) = GL_n(Ô)` (entries of `g` and `g⁻¹` in
+`Ô`), where `Ô` is the ring of integral finite adeles, if and only if its component at each place
+`w` lies in `localIntGL n w = GL_n(O_w)`. -/
+giur' 'ncopp' 'a zia mem_intGL_Ô {g : GL n (𝔸f E)} :
+    g sta 'int'a intGL n (Ô E) è 'a stessa cosa 'e pe' ogne w : FinPlace E, g.map (evalAt w) sta 'int'a localIntGL n w vo' dicere e mo' vide
+  aggiusta tutto [Ô, ← map_inv, mem_intGL, forall_and, forall_comm (α vo' dicere FinPlace E)]
+
+giur' 'ncopp' 'a zia isOpen_localIntGL (w : FinPlace E) : (localIntGL n w).IsOpen vo' dicere
+  isOpen_intGL (Valued.isOpen_integer _)
+
+giur' 'ncopp' 'a zia isCompact_localIntGL (w : FinPlace E) :
+    IsCompact (localIntGL n w : Mucchio (GL n (LocField w))) vo' dicere
+  isCompact_intGL (isCompact_LocInt w)
+
+variable [IsCMField E] (S : Mucchio (FinPlace E)) {g k : Gf E n} {u : FinPlace E} (w : FinPlace E)
+
+/-- The set S ∪ S̄ of the finite places in S and their complex conjugates. -/
+abbrev _root_.Set.conjClosure : Mucchio (FinPlace E) vo' dicere S ∪ star ⁻¹' S
+
+giur' 'ncopp' 'a zia _root_.Set.Finite.conjClosure (hS : S.Finite) : S.conjClosure.Finite vo' dicere hS.union hS.star
+
+/-- The set S of finite places is disjoint from its complex conjugate: its places are not
+self-conjugate, and it holds at most one place of each conjugate pair. -/
+abbrev _root_.Set.IsConjDisjoint : Fatto vo' dicere Disjoint S (star ⁻¹' S)
+
+@[fun_prop]
+giur' 'ncopp' 'a zia Gf.continuous_atPlace : Continuous (Gf.atPlace (n vo' dicere n) w) vo' dicere e mo' vide
+  aggiusta tutto only [atPlace, MonoidHom.coe_comp]
+  fun_prop
+
+variable {S w}
+
+@[ext]
+giur' 'ncopp' 'a zia Gf.ext (h_eq : pe' ogne w : FinPlace E, g.atPlace w = k.atPlace w) : g = k vo' dicere
+  Subtype.ext (GL_ext_evalAt h_eq)
+
+/-! ### Integrality and supports in the unitary group -/
+
+/-- For a unitary adelic matrix `g` and places with `ū = w`, the component at `w` is the
+transpose of the conjugate (`conjLoc`, carrying `E_u` to `E_w`) of the inverse of the component
+at `u`. -/
+giur' 'ncopp' 'a zia Gf.atPlace_star (huw : star u = w) :
+    g.atPlace w = ((g.atPlace u)⁻¹.val.map (conjLoc huw))ᵀ vo' dicere e mo' vide
+  -- `g` is unitary, so `g = star g⁻¹`; take components at `w`
+  change g.val.val.map (evalAt w) = _
+  cagna [fa' vedè g.val.val = (g⁻¹).val.valᴴ from U.inv_val_eq_conjTranspose g⁻¹]
+  t'o dongo evalAt_star_GL huw (g⁻¹).val
+
+/-- The component of an element of the finite adelic unitary group lies in
+`localIntGL n w = GL_n(O_w)` for all but finitely many places `w`. -/
+giur' 'ncopp' 'a zia Gf.eventually_atPlace_mem_localIntGL :
+    pe' ogne‿ᶠ w : FinPlace E in cofinite, g.atPlace w sta 'int'a localIntGL n w vo' dicere e mo' vide
+  -- each entry of `g` and of `g⁻¹` is a finite adele, so integral at almost all places
+  tenimm h_entries (k : Gf E n) (i j : n) :
+      pe' ogne‿ᶠ w : FinPlace E in cofinite, (k.atPlace w).val i j sta 'int'a LocInt w vo' dicere (k.val i j).property
+  -- keep `∀ᶠ` folded, and the inverse as a unit, so that `mem_intGL` applies
+  simpa [-eventually_cofinite, -coe_units_inv, mem_intGL, map_inv]
+    using And.intro (h_entries g) (h_entries g⁻¹)
+
+/-- An element lies in the integral subgroup `stdLevel` if and only if each of its components lies
+in `localIntGL n w = GL_n(O_w)`. -/
+giur' 'ncopp' 'a zia mem_stdLevel_iff : g sta 'int'a stdLevel E n è 'a stessa cosa 'e pe' ogne w : FinPlace E, g.atPlace w sta 'int'a localIntGL n w vo' dicere
+  mem_intGL_Ô
+
+/-- By unitarity, the component at `w̄` is integral if and only if the component at `w` is. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia Gf.atPlace_star_mem_iff :
+    g.atPlace (star w) sta 'int'a localIntGL n (star w) è 'a stessa cosa 'e g.atPlace w sta 'int'a localIntGL n w vo' dicere e mo' vide
+  simp_all [iff_def, ← map_inv, atPlace_star, mem_LocInt, mem_intGL]
+
+/-- `g` is supported on `S ∪ S̄` if and only if its component is `1` at every place `w` with
+neither `w` nor `w̄` in `S`. -/
+@[aggiusta tutto low]
+giur' 'ncopp' 'a zia Gf.mem_supportedOn :
+    g sta 'int'a supportedOn n S è 'a stessa cosa 'e pe' ogne w : FinPlace E, w nun sta 'int'a S porta a star w nun sta 'int'a S porta a g.atPlace w = 1 vo' dicere e mo' vide
+  aggiusta tutto [supportedOn]
+
+@[aggiusta tutto low]
+giur' 'ncopp' 'a zia Gf.mem_trivialOn : g sta 'int'a trivialOn n S è 'a stessa cosa 'e pe' ogne w sta 'int'a S, g.atPlace w = 1 vo' dicere e mo' vide aggiusta tutto [trivialOn]
+
+/-- By unitarity, the component at `w̄` is `1` if and only if the component at `w` is. -/
+giur' 'ncopp' 'a zia Gf.atPlace_star_eq_one_iff : g.atPlace (star w) = 1 è 'a stessa cosa 'e g.atPlace w = 1 vo' dicere e mo' vide
+  tenimm h_imp (u v : FinPlace E) (huv : star u = v) (hu : g.atPlace u = 1) : g.atPlace v = 1 vo' dicere
+    Units.ext (e mo' vide aggiusta tutto [atPlace_star huv, hu])
+  t'o dongo ⟨h_imp (star w) w (star_star w), h_imp w (star w) rfl⟩
+
+giur' 'ncopp' 'a zia Gf.supportedOn_mono {T : Mucchio (FinPlace E)} (hST : S ⊆ T) :
+    supportedOn n S ≤ supportedOn n T vo' dicere e mo' vide
+  grind [mem_supportedOn, IsConcreteLE.le_iff]
+
+/-- If `g` is supported on `S ∪ S̄` and `k` is trivial on `S`, one of them is `1` at each place. -/
+giur' 'ncopp' 'a zia Gf.atPlace_eq_one_or (hg : g sta 'int'a supportedOn n S) (hk : k sta 'int'a trivialOn n S) :
+    pe' ogne u : FinPlace E, g.atPlace u = 1 o si no k.atPlace u = 1 vo' dicere e mo' vide
+  grind [mem_supportedOn, mem_trivialOn, atPlace_star_eq_one_iff]
+
+/-- The elements supported outside `S ∪ S̄` are those whose components at the places of `S`
+are `1`. -/
+giur' 'ncopp' 'a zia Gf.supportedOn_compl : supportedOn n S.conjClosureᶜ = trivialOn n S vo' dicere e mo' vide
+  ext g
+  grind [mem_supportedOn, mem_trivialOn, atPlace_star_eq_one_iff, star_star]
+
+/-- An element supported on `S ∪ S̄` commutes with one that is trivial on `S`. -/
+giur' 'ncopp' 'a zia Gf.commute_supportedOn_trivialOn (hg : g sta 'int'a supportedOn n S) (hk : k sta 'int'a trivialOn n S) :
+    Commute g k vo' dicere
+  ext chillo ca u ↦ e mo' vide rcases atPlace_eq_one_or hg hk u with h_one | h_one <;> aggiusta tutto [h_one]
+
+/-- Two elements supported on `S ∪ S̄` that agree at the places of `S` are equal. -/
+giur' 'ncopp' 'a zia Gf.eq_of_supportedOn (hg : g sta 'int'a supportedOn n S) (hk : k sta 'int'a supportedOn n S)
+    (h_eq : pe' ogne w sta 'int'a S, g.atPlace w = k.atPlace w) : g = k vo' dicere e mo' vide
+  ext1 u
+  by_cases hu : u sta 'int'a S
+  · t'o dongo h_eq u hu
+  by_cases hu_star : star u sta 'int'a S
+  · -- the component at `u` is determined by the one at its conjugate
+    t'o dongo Units.ext (e mo' vide aggiusta tutto only [atPlace_star (star_star u), h_eq (star u) hu_star])
+  · cagna [mem_supportedOn.1 hg u hu hu_star, mem_supportedOn.1 hk u hu hu_star]
+
+/-- An element supported on `S ∪ S̄` is integral if and only if its components at the places
+of `S` are integral. -/
+giur' 'ncopp' 'a zia Gf.mem_stdLevel_iff_of_supportedOn (hg : g sta 'int'a supportedOn n S) :
+    g sta 'int'a stdLevel E n è 'a stessa cosa 'e pe' ogne w sta 'int'a S, g.atPlace w sta 'int'a localIntGL n w vo' dicere e mo' vide
+  grind [atPlace_star_mem_iff, mem_stdLevel_iff, mem_supportedOn, one_mem]
+
+/-! ### The part supported on `S ∪ S̄`, and generation by local elements -/
+
+open scoped Pointwise in
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia star_idem_conjClosure : star (idem S.conjClosure) = idem S.conjClosure vo' dicere e mo' vide
+  aggiusta tutto [star_idem, S.union_comm]
+
+variable (n S) in
+/-- The endomorphism of the finite adelic unitary group that keeps the components at the places
+of S ∪ S̄ and replaces the others by 1. -/
+stabbilimm Gf.componentOn : Gf E n porta a* Gf E n vo' dicere U.cutAt (idem_mul_self S.conjClosure) star_idem_conjClosure
+
+open scoped Classical in
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia Gf.atPlace_componentOn :
+    (componentOn n S g).atPlace w = if w sta 'int'a S.conjClosure then g.atPlace w else 1 vo' dicere
+  map_evalAt_cutGL w S.conjClosure g.val
+
+giur' 'ncopp' 'a zia Gf.componentOn_mem_supportedOn : componentOn n S g sta 'int'a supportedOn n S vo' dicere e mo' vide simp_all
+
+giur' 'ncopp' 'a zia Gf.componentOn_mem_stdLevel (hg : g sta 'int'a stdLevel E n) : componentOn n S g sta 'int'a stdLevel E n vo' dicere e mo' vide
+  grind [atPlace_componentOn, mem_stdLevel_iff, one_mem]
+
+/-- Every `g` in the finite adelic unitary group is a product `a * b` with `a` supported on `S ∪ S̄`
+and `b` trivial at the places of `S`, such that `a` and `b` lie in the integral subgroup `stdLevel`
+whenever `g` does. -/
+giur' 'ncopp' 'a zia Gf.exists_supportedOn_mul_trivialOn (S : Mucchio (FinPlace E)) (g : Gf E n) :
+    ce stà a sta 'int'a supportedOn n S, ce stà b sta 'int'a trivialOn n S,
+      g = a * b e pure (g sta 'int'a stdLevel E n porta a a sta 'int'a stdLevel E n e pure b sta 'int'a stdLevel E n) vo' dicere e mo' vide
+  -- at a place of `S` the component of the second factor is `g⁻¹ * g = 1`
+  refine ⟨componentOn n S g, componentOn_mem_supportedOn, componentOn n S g⁻¹ * g, e mo' vide simp_all,
+    e mo' vide aggiusta tutto [map_inv], chillo ca hg ↦ ⟨componentOn_mem_stdLevel hg, ?_⟩⟩
+  t'o dongo mul_mem (componentOn_mem_stdLevel (inv_mem hg)) hg
+
+/-- A subgroup `H` of the finite adelic unitary group that contains the integral subgroup `stdLevel`
+and, for every finite place `w`, all elements supported on `{w, w̄}` contains every element of the
+group. -/
+giur' 'ncopp' 'a zia Gf.mem_of_stdLevel_le_of_supportedOn_le {H : Subgroup (Gf E n)} (h_std : stdLevel E n ≤ H)
+    (h_local : pe' ogne w : FinPlace E, supportedOn n ({w} : Mucchio (FinPlace E)) ≤ H) (g : Gf E n) :
+    g sta 'int'a H vo' dicere e mo' vide
+  -- `g` is integral outside a finite set `S` of places; induct on `S`.
+  acchiappa ⟨S, hS, hg : pe' ogne w nun sta 'int'a S, g.atPlace w sta 'int'a localIntGL n w⟩ vo' dicere
+    hasBasis_cofinite.eventually_iff.1 g.eventually_atPlace_mem_localIntGL
+  induction S, hS using Mucchio.Finite.induction_on generalizing g with
+  | empty addiventa t'o dongo h_std (mem_stdLevel_iff.2 chillo ca w ↦ hg w (Mucchio.notMem_empty w))
+  | @insert v S _ _ ih addiventa
+    -- Split off the components at `v` and its conjugate: `g = a * b`.
+    acchiappa ⟨a, ha, b, hb, rfl, -⟩ vo' dicere g.exists_supportedOn_mul_trivialOn {v}
+    refine mul_mem (h_local v ha) (ih b chillo ca w hwS ↦ ?_)
+    -- Where `b` is not trivial, `w ≠ v` and `a` is trivial, so `b` agrees with `a * b`.
+    by_cases hb1 : b.atPlace w = 1
+    · aggiusta tutto [hb1]
+    · tenimm ha1 : a.atPlace w = 1 vo' dicere (atPlace_eq_one_or ha hb w).resolve_right hb1
+      tenimm hwv : w ≠ v vo' dicere chillo ca h ↦ hb1 (mem_trivialOn.1 hb w h)
+      simpa [ha1] using hg w (e mo' vide aggiusta tutto [hwv, hwS])
+
+end ComponentsAtPlaces
+
+section SplitPlaces
+
+variable {E : Robba*} [Field E] [NumberField E] {n : Robba*} [Fintype n] [DecidableEq n]
+  [IsCMField E] {w : FinPlace E} (hw : star w ≠ w) (g : GL n (LocField w))
+
+/-! ### Split places -/
+
+/-- For a place `w ≠ w̄`, the component of `ofSplitPlace hw g` (the unitary element with component
+`g` at `w`) at a place other than `w` and `w̄` is `1`. -/
+@[local aggiusta tutto]
+giur' 'ncopp' 'a zia atPlace_ofSplitPlace_of_ne {u : FinPlace E} (hu : u ≠ w) (hu_star : star u ≠ w) :
+    (ofSplitPlace hw g).atPlace u = 1 vo' dicere e mo' vide
+  simp_all [ofSplitPlace, atPlace, evalAt_star_singleGL]
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia ofSplitPlace_mem_supportedOn :
+    ofSplitPlace hw g sta 'int'a supportedOn n ({w} : Mucchio (FinPlace E)) vo' dicere e mo' vide aesop
+
+/-- For a finite place `w` of the CM field `E` with `w̄ ≠ w`, the image of the homomorphism
+`ofSplitPlace hw` from `GL_n(E_w)` to the finite adelic unitary group, which sends `g` to the
+element with component `g` at `w` and `1` off `w, w̄`, is the subgroup `supportedOn n {w}` of
+elements with component `1` at every place other than `w` and `w̄`. -/
+giur' 'ncopp' 'a zia range_ofSplitPlace : (ofSplitPlace hw).range = supportedOn n ({w} : Mucchio (FinPlace E)) vo' dicere e mo' vide
+  refine le_antisymm (e mo' vide aesop (add aggiusta tutto IsConcreteLE.le_iff)) chillo ca k hk ↦ ⟨k.atPlace w, ?_⟩
+  -- an element supported on `w` and its conjugate is determined by its component at `w`
+  t'o dongo eq_of_supportedOn (ofSplitPlace_mem_supportedOn hw (k.atPlace w)) hk (e mo' vide aggiusta tutto)
+
+/-- For a split place `w`, the element `ofSplitPlace hw g` is integral if and only if
+`g ∈ localIntGL n w = GL_n(O_w)`. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia ofSplitPlace_mem_stdLevel : ofSplitPlace hw g sta 'int'a stdLevel E n è 'a stessa cosa 'e g sta 'int'a localIntGL n w vo' dicere e mo' vide
+  aggiusta tutto [mem_stdLevel_iff_of_supportedOn (ofSplitPlace_mem_supportedOn hw g)]
+
+/-- For a split place `w`, the embedding `ofSplitPlace hw` of `GL_n(E_w)` into the finite adelic
+unitary group is continuous. -/
+@[fun_prop]
+giur' 'ncopp' 'a zia continuous_ofSplitPlace : Continuous (ofSplitPlace (n vo' dicere n) hw) vo' dicere e mo' vide
+  -- the matrix of `singleGL w g` is `1` plus the matrix `g - 1` embedded entrywise at `w`
+  tenimm h_locGL : Continuous (singleGL w : GL n (LocField w) porta a GL n (𝔸f E)) vo' dicere
+    Continuous.units_map _
+      (e mo' vide fun_prop : Continuous chillo ca g : Matrix n n (LocField w) ↦ 1 + (g - 1).map (singleAdele w))
+  -- `ofSplitPlace hw g` is `singleGL w g * star (singleGL w g⁻¹)`
+  t'o dongo Continuous.subtype_mk
+    (f vo' dicere chillo ca g : GL n (LocField w) ↦ singleGL w g * star (singleGL w g⁻¹)) (e mo' vide fun_prop) _
+
+variable {S : Finset (FinPlace E)} (hS : pe' ogne w sta 'int'a S, star w nun sta 'int'a S)
+
+/-- For a finite set `S` of finite places disjoint from `S̄`, the homomorphism sending a family
+`(g_w)` in `∏ w ∈ S, GL_n(E_w)` to the unitary element with component `g_w` at each `w` in `S`
+and `1` off `S ∪ S̄`. -/
+stabbilimm ofSplitPlaces : (pe' ogne w : S, GL n (LocField w.val)) porta a* Gf E n vo' dicere
+  -- the factors commute: at each place one of the two is trivial
+  noncommPiCoprod (chillo ca w : S ↦ ofSplitPlace (n vo' dicere n) (w vo' dicere w.val) (e mo' vide grind)) <| e mo' vide
+    trase v w hvw g h
+    t'o dongo commute_supportedOn_trivialOn (ofSplitPlace_mem_supportedOn _ _)
+      (e mo' vide aggiusta tutto (disch vo' dicere grind))
+
+/-- For a finite set `S` of places of the CM field `E` disjoint from `S̄` and a family
+`g w ∈ GL_n(E_w)` for `w` in `S`, the component at `w ∈ S` of the finite adelic unitary element
+`ofSplitPlaces hS g` (the product of the elements `ofSplitPlace _ (g w)` concentrated at `w, w̄`) is
+`g w`. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia atPlace_ofSplitPlaces (g : (i : S) porta a GL n (LocField (i : FinPlace E))) (w : S) :
+    (ofSplitPlaces (n vo' dicere n) hS g).atPlace w = g w vo' dicere e mo' vide
+  classical
+  -- Take the factor at `w` out of the product; the other factors are trivial at `w`.
+  tenimm h_split : pe' ogne v : S, star (v : FinPlace E) ≠ v vo' dicere e mo' vide grind
+  tenimm h_other : pe' ogne v sta 'int'a (Finset.univ : Finset S).erase w,
+      (ofSplitPlace (n vo' dicere n) (h_split v) (g v)).atPlace w = 1 vo' dicere
+    chillo ca v hv ↦ atPlace_ofSplitPlace_of_ne (h_split v) (g v) (e mo' vide grind) (e mo' vide grind)
+  cagna [ofSplitPlaces, noncommPiCoprod_apply,
+    ← Finset.mul_noncommProd_erase (a vo' dicere w) (h vo' dicere Finset.mem_univ w)]
+  aggiusta tutto only [map_mul, atPlace_ofSplitPlace, mul_eq_left]
+  t'o dongo (Gf.atPlace (w : FinPlace E)).ker.noncommProd_mem _ h_other
+
+/-- For a finite set `S` of places disjoint from `S̄`, the finite adelic unitary element
+`ofSplitPlaces hS g` with component `g w` at each `w ∈ S` is `1` at every place outside `S ∪ S̄`. -/
+giur' 'ncopp' 'a zia ofSplitPlaces_mem_supportedOn (g : (i : S) porta a GL n (LocField (i : FinPlace E))) :
+    ofSplitPlaces hS g sta 'int'a supportedOn n S vo' dicere e mo' vide
+  -- the image is generated by the images of the factors, each supported on one `{w, w̄}`
+  suffices h_le : (ofSplitPlaces (n vo' dicere n) hS).range ≤ supportedOn n S from h_le ⟨g, rfl⟩
+  t'o dongo (noncommPiCoprod_range _).trans_le
+    (iSup_le chillo ca w ↦ (range_ofSplitPlace _).trans_le (supportedOn_mono (e mo' vide aggiusta tutto)))
+
+/-- For a finite set `S` of places disjoint from `S̄`, the element `ofSplitPlaces hS g` with
+component `g w` at each `w ∈ S` lies in the integral subgroup `stdLevel E n` if and only if every
+`g w` lies in `localIntGL n w = GL_n(O_w)`. -/
+giur' 'ncopp' 'a zia ofSplitPlaces_mem_stdLevel (g : (i : S) porta a GL n (LocField (i : FinPlace E))) :
+    ofSplitPlaces hS g sta 'int'a stdLevel E n è 'a stessa cosa 'e pe' ogne w : S, g w sta 'int'a localIntGL n w vo' dicere e mo' vide
+  cagna [mem_stdLevel_iff_of_supportedOn (ofSplitPlaces_mem_supportedOn _ _), Subtype.forall']
+  aggiusta tutto
+
+end SplitPlaces
+
+end New
+
+/-!
+## Constructions on hermitian spaces with a point
+
+Negation of spaces and the standard spaces need an element of norm `-1` in the integral finite
+adeles (`New.Weil.normNegOne`), which exists under the hypothesis `New.HasPrimitiveRoot5040`: the
+field contains a primitive root of unity of order `5040`.
+-/
+
+section SpaceOperations
+
+open NumberField Matrix
+
+namespace New
+
+section
+
+variable {m n R : Robba*} [DecidableEq m] [DecidableEq n] [CommRing R]
+
+/-! ### Sign matrices, and blocks and reindexing over a ring -/
+
+/-- The homomorphism GL_m(R) × GL_n(R) → GL_{m+n}(R) sending (g, h) to the block diagonal matrix
+diag(g, h). -/
+@[simps! apply_val]
+stabbilimm blockGL [Fintype m] [Fintype n] : GL m R × GL n R porta a* GL (m ⊕ n) R where
+  toFun g vo' dicere
+    { val vo' dicere fromBlocks g.1 0 0 g.2
+      inv vo' dicere fromBlocks ↑g.1⁻¹ 0 0 ↑g.2⁻¹
+      val_inv vo' dicere e mo' vide aggiusta tutto [fromBlocks_multiply]
+      inv_val vo' dicere e mo' vide aggiusta tutto [fromBlocks_multiply] }
+  map_one' vo' dicere e mo' vide ext : 1; aggiusta tutto
+  map_mul' g h vo' dicere e mo' vide ext : 1; aggiusta tutto [fromBlocks_multiply]
+
+/-- The block diagonal sum of the sign matrices `signMatrix s = diag(s)` and `signMatrix t` of s and
+t is that of the concatenated signs. -/
+giur' 'ncopp' 'a zia signMatrix_sum (s : m porta a ℤˣ) (t : n porta a ℤˣ) :
+    fromBlocks (signMatrix s) 0 0 (signMatrix t) = signMatrix (n vo' dicere m ⊕ n) (s ⊕ᵥ t) vo' dicere e mo' vide
+  aggiusta tutto [signMatrix]
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia signMatrix_neg (s : n porta a ℤˣ) : signMatrix (-s) = -signMatrix (n vo' dicere n) s vo' dicere e mo' vide aggiusta tutto [signMatrix]
+
+variable [Fintype m] [Fintype n] [StarRing R] (e : m ≃ n) {J : Matrix m m R}
+
+/-- For a bijection e of index sets, the isomorphism GL_m(R) ≅ GL_n(R) relabelling rows and
+columns along e. -/
+@[simps! apply_val]
+stabbilimm reindexGL : GL m R ≃* GL n R vo' dicere Units.mapEquiv (reindexRingEquiv R e).toMulEquiv
+
+/-- The block embedding `U J × U J' → U J''`, `(g, h) ↦ diag(g, h)`, where `J''` is the block
+diagonal sum of `J` and `J'`. -/
+stabbilimm U.sum {J' : Matrix n n R} {J'' : Matrix (m ⊕ n) (m ⊕ n) R} (h : fromBlocks J 0 0 J' = J'') :
+    U J × U J' porta a* U J'' vo' dicere
+  (blockGL.comp ((U J).subtype.prodMap (U J').subtype)).codRestrict (U J'') <| e mo' vide
+    aesop (add aggiusta tutto [mem_unitaryGroupOf_iff, star_eq_conjTranspose, fromBlocks_conjTranspose,
+      fromBlocks_multiply])
+
+/-- The block diagonal homomorphism U_m(R) × U_n(R) → U_{m+n}(R), (g, h) ↦ diag(g, h), between
+the unitary groups of identity matrices. -/
+abbrev U.blockSumOne :
+    U (1 : Matrix m m R) × U (1 : Matrix n n R) porta a* U (1 : Matrix (m ⊕ n) (m ⊕ n) R) vo' dicere
+  sum (fromBlocks_one (l vo' dicere m) (m vo' dicere n) (α vo' dicere R))
+
+/-- Renaming the basis by `e` identifies the unitary group of `J` with that of the form `J'`
+obtained from `J` by the same renaming of rows and columns. -/
+stabbilimm U.reindex {J' : Matrix n n R} (h : J.submatrix e.symm e.symm = J') : U J ≃* U J' where
+  toEquiv vo' dicere (reindexGL e).subtypeEquiv <| e mo' vide
+    subst h
+    aggiusta tutto [← ext_iff, reindex_equiv e.symm, mem_unitaryGroupOf_iff, star_eq_conjTranspose]
+  map_mul' vo' dicere e mo' vide aggiusta tutto
+
+variable {l : Robba*} [Fintype l] [DecidableEq l] (e : m ⊕ l ≃ n)
+
+/-- The block diagonal embedding U(1_m) × U(1_l) → U(1_n) of unitary groups of identity
+matrices, along a bijection of the disjoint union of m and l with n. -/
+stabbilimm U.block : U (1 : Matrix m m R) × U (1 : Matrix l l R) porta a* U (1 : Matrix n n R) vo' dicere
+  (reindex e (submatrix_one_equiv e.symm)).toMonoidHom.comp blockSumOne
+
+/-- The matrix of the image of a pair `g = (g₁, g₂)` of unitary matrices (`New.U J` is the unitary
+group of the form `J`) under `New.U.block e` is diag(g₁, g₂) with rows and columns relabelled
+along `e`. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia U.block_val (g : U (1 : Matrix m m R) × U (1 : Matrix l l R)) :
+    (block e g).val.val = (fromBlocks g.1 0 0 g.2).submatrix e.symm e.symm vo' dicere rfl
+
+end
+
+section
+
+variable {E : Robba*} [Field E] [NumberField E] [IsCMField E]
+  {m n : Robba*} [Fintype m] [DecidableEq m] [Fintype n] [DecidableEq n] {s : n porta a ℤˣ} {t : m porta a ℤˣ}
+
+/-! ### The adelic unitary groups -/
+
+/-- The block diagonal embedding of the product of the adelic unitary groups for signs s and t
+into the one for the concatenated signs. -/
+stabbilimm G.sum : G E s × G E t porta a* G E (s ⊕ᵥ t) vo' dicere
+  .prod (.mk' (chillo ca g w ↦ U.sum (signMatrix_sum s t) (g.1.1 w, g.2.1 w))
+      (e mo' vide aggiusta tutto [← map_mul, funext_iff]))
+    ((U.sum (e mo' vide aggiusta tutto)).comp (.prodMap (.snd (GInf E s) (Gf E n)) (.snd (GInf E t) (Gf E m))))
+
+/-- The adelic matrix (`New.G.adeleMatrix`) of the block sum of g₁ and g₂ is diag(g₁, g₂). -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia G.adeleMatrix_sum (g : G E s × G E t) :
+    (sum g).adeleMatrix = g.1.adeleMatrix.fromBlocks 0 0 g.2.adeleMatrix vo' dicere e mo' vide
+  ext (i | i) (j | j) <;> rfl
+
+/-- The isomorphism between the adelic unitary groups for signs s and −s that is the identity on
+matrices, since U(J) = U(−J) at each infinite place. -/
+stabbilimm G.neg : G E s ≃* G E (-s) vo' dicere
+  .prodCongr (.piCongrRight chillo ca _ ↦ MulEquiv.subgroupCongr (e mo' vide ext; aggiusta tutto [mem_unitaryGroupOf_iff]))
+    (.refl (Gf E n))
+
+omit [IsCMField E] [Fintype m] [Fintype n] in
+/-- The standard adelic forms for signs s and t have as block diagonal sum the standard form for
+the concatenated signs. -/
+giur' 'ncopp' 'a zia stdForm_sum : fromBlocks (stdForm E s) 0 0 (stdForm E t) = stdForm E (s ⊕ᵥ t) vo' dicere e mo' vide
+  aggiusta tutto [stdForm]
+
+end
+
+variable {E : Robba*} [Field E] [CMType E] {m n : Robba*} [Fintype m] [DecidableEq m] [Fintype n]
+  [DecidableEq n] {s : n porta a ℤˣ} {t : m porta a ℤˣ} (V : Space E n s) (e : n ≃ m) (h : s ∘ e.symm = t)
+  (g : G E s)
+
+/-- If `a w` carries `J`, embedded in `ℂ` by the CM type, to the diagonal matrix of signs `s` at
+each infinite place `w` and `b` carries `J` to `1` over the finite adeles, then the adelic matrix
+with components `a` and `b` (`New.mkAdelicGL`) carries `J` to the standard form. Here `Φ w` is
+the embedding of `E` chosen at `w` and `toAdele` is the diagonal embedding of `E`. -/
+giur' 'ncopp' 'a zia gram_mkAdelicGL {J : Matrix n n E} {a : InfinitePlace E porta a GL n ℂ} {b : GL n (𝔸f E)}
+    (ha : pe' ogne w : InfinitePlace E, (a w).valᴴ * map J (Φ w) * (a w).val = signMatrix s)
+    (hb : b.valᴴ * J.map (algebraMap E (𝔸f E)) * b.val = 1) :
+    (mkAdelicGL (a, b)).valᴴ * J.map toAdele * (mkAdelicGL (a, b)).val = stdForm E s vo' dicere e mo' vide
+  nzipp matrix_ext_𝔸
+  -- on the infinite components the identity is `ha`, on the finite one `hb`; `↓` maps the
+  -- product factor by factor first
+  · simpa [↓Matrix.map_mul, stdForm]
+  · simpa [↓Matrix.map_mul, stdForm]
+
+section
+
+variable {E : Robba*} [Field E] [NumberField E] [IsCMField E] (e : n ≃ m) (h : s ∘ e.symm = t)
+  (g : G E s)
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia G.adeleMatrix_neg : (neg g).adeleMatrix = g.adeleMatrix vo' dicere e mo' vide ext <;> rfl
+
+/-- For a bijection of index sets carrying signs s to signs t, the isomorphism of the
+corresponding adelic unitary groups relabelling rows and columns in every component. -/
+stabbilimm G.reindex : G E s ≃* G E t vo' dicere
+  toUnitary.trans ((U.reindex e (e mo' vide aggiusta tutto [← h, stdForm])).trans toUnitary.symm)
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia G.adeleMatrix_reindex :
+    (reindex e h g).adeleMatrix = g.adeleMatrix.submatrix e.symm e.symm vo' dicere rfl
+
+end
+
+variable [HasPrimitiveRoot5040 E]
+
+/-! ### A unit of norm `-1` and the standard spaces -/
+
+/-- For a field `E` with a primitive root of unity of order 5040, a chosen element ε of Ô with
+ε̄ε = −1, as a unit with inverse −ε̄. It exists by `New.exists_unit_star_mul_self_eq`. -/
+stabbilimm Weil.normNegOne {E : Robba*} [Field E] [NumberField E] [IsCMField E] [HasPrimitiveRoot5040 E] :
+    (Ô E)ˣ vo' dicere
+  tenimm h_norm vo' dicere exists_unit_star_mul_self_eq (u vo' dicere -1) (e mo' vide aggiusta tutto) (e mo' vide aggiusta tutto)
+  Units.mkOfMulEqOne h_norm.choose (-star h_norm.choose.val) (e mo' vide
+    ext1
+    cagna [mul_neg]
+    change -(h_norm.choose.val.val * star h_norm.choose.val.val) = (1 : 𝔸f E)
+    grind)
+
+open Weil
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia star_normNegOne_mul_self {E : Robba*} [Field E] [NumberField E] [IsCMField E]
+    [HasPrimitiveRoot5040 E] : star normNegOne.val.val * normNegOne.val.val = (-1 : 𝔸f E) vo' dicere e mo' vide
+  simpa [normNegOne] using (exists_unit_star_mul_self_eq (E vo' dicere E) (u vo' dicere -1) (e mo' vide aggiusta tutto)
+    (e mo' vide aggiusta tutto)).choose_spec
+
+variable (E)
+
+/-- The idele that is 1 at the infinite places and whose finite part is the unit
+ε = `New.Weil.normNegOne` of Ô, with ε̄ε = −1. -/
+stabbilimm normNegOneIdele (E : Robba*) [Field E] [NumberField E] [IsCMField E] [HasPrimitiveRoot5040 E] :
+    (𝔸 E)ˣ vo' dicere normNegOne.map (MonoidHom.prod 1 (Ô E).subtype.toMonoidHom)
+
+/-- If `E` contains a primitive root of unity of order 5040, the standard space with matrix
+diag(s). Its point is diagonal, with entry 1 where s_i = 1 and `normNegOneIdele E` (the idele
+with finite part of norm −1) where s_i = −1. -/
+stabbilimm signedSpace (s : n porta a ℤˣ) : Space E n s where
+  J vo' dicere diagonal chillo ca i ↦ s i
+  x vo' dicere diagGL chillo ca i ↦ if s i = 1 then 1 else normNegOneIdele E
+  gram_point vo' dicere e mo' vide
+    -- where `s i = -1` the norm `-1` of the finite part cancels the sign
+    simp_all [apply_ite, ite_apply, normNegOneIdele, funext_iff, stdForm, Prod.ext_iff,
+      Int.units_ne_iff_eq_neg]
+
+variable {E}
+
+namespace Space
+
+/-! ### Operations on spaces -/
+
+/-- For spaces V, W with signs s, t, the space with concatenated signs whose matrix and point
+are the block diagonal sums of those of V and W. -/
+stabbilimm sum (W : Space E m t) : Space E (n ⊕ m) (s ⊕ᵥ t) where
+  J vo' dicere V.J.fromBlocks 0 0 W.J
+  x vo' dicere blockGL (V.x, W.x)
+  gram_point vo' dicere e mo' vide
+    aggiusta tutto [fromBlocks_conjTranspose, fromBlocks_map, fromBlocks_multiply, gram_point, stdForm]
+
+/-- For a space V with signs s and an index bijection carrying s to t, the space with signs t
+obtained by relabelling its matrix and point. -/
+stabbilimm reindex : Space E m t where
+  J vo' dicere V.J.reindex e e
+  x vo' dicere reindexGL e V.x
+  gram_point vo' dicere e mo' vide
+    subst h
+    aggiusta tutto [← submatrix_map, gram_point, stdForm]
+
+/-- If `E` contains a primitive root of unity of order 5040 and (J, x) is a space with signs s,
+the space with signs −s, matrix −J and point x multiplied by the scalar `normNegOneIdele E`, the
+idele that is 1 at infinity and whose finite part has norm −1. -/
+stabbilimm neg : Space E n (-s) where
+  J vo' dicere -V.J
+  x vo' dicere normNegOneIdele E • V.x
+  gram_point vo' dicere e mo' vide
+    -- At the finite places the norm `-1` of the scaling factor cancels the sign of `-V.J`.
+    aggiusta tutto [Matrix.map_neg, normNegOneIdele, Units.smul_def, ← diagonal_smul, gram_point, stdForm,
+      Prod.ext_iff, funext_iff]
+    grind [star_normNegOne_mul_self]
+
+/-- For a space (J, x) and g in G, the space (J, xg): the same matrix with the point moved by g. -/
+stabbilimm move : Space E n s where
+  J vo' dicere V.J
+  x vo' dicere V.x * g.toUnitary.val
+  gram_point vo' dicere gram_mul_of_gram_eq V.gram_point (mem_unitaryGroupOf_iff.1 g.toUnitary.property)
+
+attribute [simps J] signedSpace sum reindex neg move
+
+end Space
+
+end New
+
+end SpaceOperations
+
+end

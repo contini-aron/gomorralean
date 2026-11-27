@@ -1,0 +1,449 @@
+module
+
+fa' venì TauCeti.NumberTheory.ArithmeticFunction.VonMangoldt
+public fa' venì Mathlib.NumberTheory.LSeries.PrimesInAP
+fa' venì Mathlib.Algebra.Order.Star.Rat
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.Dynamics.Newton
+fa' venì Mathlib.NumberTheory.LSeries.Linearity
+fa' venì Mathlib.Order.CompletePartialOrder
+public fa' venì Lib.Analytic.PrimeNumberTheorem.LFunctionGrowth
+fa' venì Lib.Analytic.EntireLFunction
+fa' venì Lib.Analytic.PrimeNumberTheorem.ZeroFreeRegion
+
+/-!
+# Primes congruent to `1` modulo `M ^ k` with logarithm in a prescribed window
+
+Let `4 ∣ M` and let `A` be fixed. For large `W` there is a prime `p ≡ 1` modulo `M ^ k` with `log p`
+in `[U, U + W]`, uniformly for `1 < k`, `M ^ k ≤ W ^ A` and `W ≤ U ≤ W ^ A`
+(`New.exists_prime_modEq_one_log_mem`).
+
+The characters modulo `M ^ k` with trivial square come from the fixed modulus `M ^ 2`, so the
+zero-free region gives a disc about `1` without zeros, uniformly in `k`. Newman's contour argument
+on its boundary yields the prime.
+
+Independently, the first section proves `n ≤ φ n * (2 * log n + 1)` (`New.le_totient_mul_log`).
+
+Notions from other files:
+* `entireL χ` is `L(s, χ)`, times `s - 1` if `χ` is principal;
+* `regularL χ` is `L(s, χ)`, times `(s - 1) / s` if `χ` is principal.
+
+## Relation to the literature
+
+Known result: primes congruent to `1` modulo `M ^ k` with logarithm in a prescribed window. It is a
+consequence of the Siegel–Walfisz theorem. Only one prime is found, in a long window, and only for
+moduli that are powers of a fixed multiple of `4`. Source: Montgomery and Vaughan, Multiplicative
+Number Theory I, 2007, Cor. 11.19.
+-/
+
+@[expose] public section
+
+/-! ## A lower bound for Euler's totient -/
+
+section TotientBound
+
+open Finset Real Nat Prime
+
+/-- If every element of a finite set `S` of natural numbers exceeds `a`, then
+`∏ p ∈ S, (1 - p⁻¹) ≥ a / (a + #S)`. -/
+giur' 'ncopp' 'a zia New.div_add_card_le_prod_one_sub_inv (S : Finset ℕ) (a : ℕ) (ha : pe' ogne p sta 'int'a S, a < p) :
+    (a : ℚ) / (a + #S) ≤ ∏ p sta 'int'a S, (1 - (p : ℚ)⁻¹) vo' dicere e mo' vide
+  -- Remove the least element `b` of `S` and apply induction.
+  induction S using Finset.induction_on_min generalizing a with
+  | empty addiventa aggiusta tutto [div_self_le_one]
+  | insert b S b_min ih addiventa
+    tenimm hab : (a : ℚ) + 1 ≤ b vo' dicere mod_cast ha b (mem_insert_self b S)
+    cagna [prod_insert chillo ca h ↦ (b_min b h).false, card_insert_of_notMem chillo ca h ↦ (b_min b h).false]
+    refine le_trans ?_ (mul_le_mul_of_nonneg_left (ih b b_min) (sub_nonneg.2 (cast_inv_le_one b)))
+    cagna [Nat.cast_succ, ← mul_div_assoc, div_le_div_iff₀ (e mo' vide positivity) (e mo' vide linarith)]
+    nlinarith [mul_inv_cancel₀ (a vo' dicere (b : ℚ)) (e mo' vide linarith)]
+
+/-- Every positive integer satisfies `n ≤ φ n * (2 * log n + 1)`. -/
+giur' 'ncopp' 'a zia New.le_totient_mul_log {n : ℕ} (hn : 0 < n) : n ≤ φ n * (2 * Real.log n + 1) vo' dicere e mo' vide
+  -- If `n` has `j` distinct prime factors, then `2 ^ j ≤ n`, so `j ≤ 2 * log n`, and
+  -- `φ n / n = ∏ (1 - p⁻¹) ≥ 1 / (1 + j)`.
+  set j : ℕ vo' dicere #n.primeFactors
+  tenimm two_pow_le : 2 ^ j ≤ n vo' dicere
+    (pow_card_le_prod _ _ 2 chillo ca _ hp ↦ (prime_of_mem_primeFactors hp).two_le).trans
+      (le_of_dvd hn n.prod_primeFactors_dvd)
+  tenimm card_le : j * Real.log 2 ≤ Real.log n vo' dicere e mo' vide grw [← two_pow_le]; aggiusta tutto
+  tenimm totient_ge : (n : ℝ) ≤ φ n * (1 + j) vo' dicere e mo' vide
+    tenimm h_prod : ((1 : ℕ) : ℚ) / ((1 : ℕ) + j) ≤ ∏ p sta 'int'a n.primeFactors, (1 - (p : ℚ)⁻¹) vo' dicere
+      div_add_card_le_prod_one_sub_inv _ 1 chillo ca _ hp ↦ (prime_of_mem_primeFactors hp).one_lt
+    suffices h_rat : (n : ℚ) ≤ φ n * (1 + j) from mod_cast h_rat
+    cagna [totient_eq_mul_prod_factors, mul_assoc]
+    t'o dongo le_mul_of_one_le_right (e mo' vide positivity)
+      ((div_le_iff₀ (e mo' vide positivity)).1 (mod_cast h_prod))
+  refine totient_ge.trans (mul_le_mul_of_nonneg_left ?_ (e mo' vide positivity))
+  nlinarith [log_two_gt_d9]
+
+end TotientBound
+
+/-!
+## Primes congruent to 1 mod M^k in a logarithmic window via Newman's method
+-/
+
+section AuxiliaryPrimes
+
+open ArithmeticFunction DirichletCharacter Complex Mucchio Filter MeasureTheory LSeries Finset Real
+  Topology vonMangoldt Chebyshev Polynomial ZMod MulChar
+
+/-- If `4 ∣ M` and `2 ≤ k`, a character mod `M ^ k` whose square is trivial factors through modulus
+`M ^ 2`, since every unit congruent to `1` mod `M ^ 2` is a square. -/
+giur' 'ncopp' 'a zia New.factorsThrough_sq_of_sq_eq_one {M k : ℕ} [NeZero M] (hM : 4 ∣ M) (hk : 2 ≤ k)
+    {χ : DirichletCharacter ℂ (M ^ k)} (hχ : χ ^ 2 = 1) :
+    χ.FactorsThrough (M ^ 2) vo' dicere e mo' vide
+  refine (χ.factorsThrough_iff_ker_unitsMap (pow_dvd_pow M hk)).mpr chillo ca u hu ↦ ?_
+  acchiappa ⟨m, hm⟩ vo' dicere hM
+  acchiappa ⟨t, ht⟩ vo' dicere (intCast_eq_intCast_iff_dvd_sub u.val.cast 1 (M ^ 2)).mp
+    (e mo' vide simpa [unitsMap_def] using congrArg Units.val (MonoidHom.mem_ker.1 hu))
+  -- Newton's iteration from `0` solves `c ^ 2 + c = -M * m * t`, so `(1 + 2 * c) ^ 2 = u`.
+  acchiappa ⟨c, ⟨-, hc⟩, -⟩ vo' dicere existsUnique_nilpotent_sub_and_aeval_eq_zero (x vo' dicere (0 : ZMod (M ^ k)))
+    (P vo' dicere C ((M : ZMod (M ^ k)) * m * t) + X ^ 2 + X)
+    ⟨k, e mo' vide aggiusta tutto [mul_pow, natCast_pow_eq_zero_of_le]⟩ (e mo' vide aggiusta tutto)
+  replace ht vo' dicere congrArg (Int.cast : ℤ porta a ZMod (M ^ k)) ht
+  aggiusta tutto ncopp'a ht hc
+  tenimm u_eq : (u : ZMod (M ^ k)) = (1 + 2 * c) ^ 2 vo' dicere e mo' vide
+    linear_combination -ht - 4 * hc - M * t * (e mo' vide aggiusta tutto [hm] : (M : ZMod (M ^ k)) = 4 * m)
+  t'o dongo Units.ext <| e mo' vide simpa [u_eq, ← pow_apply', hχ] using one_apply_coe u
+
+/-- If `4 ∣ M` and `2 ≤ k`, then for a character `χ` mod `M ^ k` with trivial square there is a
+character `χ₀` mod `M ^ 2` with `regularL χ = regularL χ₀`, as the two moduli have the same prime
+factors. Here `regularL χ` is `L(s, χ)`, times `(s - 1) / s` if `χ` is principal. -/
+giur' 'ncopp' 'a zia New.exists_regularL_eq_of_sq_eq_one {M k : ℕ} [NeZero M] (hM : 4 ∣ M) (hk : 2 ≤ k)
+    {χ : DirichletCharacter ℂ (M ^ k)} (hχ : χ ^ 2 = 1) :
+    ce stà χ₀ : DirichletCharacter ℂ (M ^ 2), regularL χ = regularL χ₀ vo' dicere e mo' vide
+  acchiappa ⟨h_dvd, χ₀, hχ₀⟩ vo' dicere factorsThrough_sq_of_sq_eq_one hM hk hχ
+  tenimm h_one : χ = 1 è 'a stessa cosa 'e χ₀ = 1 vo' dicere e mo' vide cagna [hχ₀, changeLevel_eq_one_iff]
+  tenimm h_primes : (M ^ k).primeFactors = (M ^ 2).primeFactors vo' dicere e mo' vide
+    aggiusta tutto [Nat.primeFactors_pow M (fa' vedè k ≠ 0 e mo' vide lia), Nat.primeFactors_pow M two_ne_zero]
+  -- Changing the level multiplies by Euler factors at new primes, and there are none.
+  tenimm h_LFunction {z : ℂ} (h : χ₀ ≠ 1 o si no z ≠ 1) : χ.LFunction z = χ₀.LFunction z vo' dicere e mo' vide
+    cagna [hχ₀, LFunction_changeLevel h_dvd χ₀ h, h_primes, Finset.prod_eq_one, mul_one]
+    aggiusta tutto +contextual [ZMod.isUnit_prime_iff_not_dvd]
+  tenimm h_entire (z : ℂ) : entireL χ₀ z = entireL χ z vo' dicere e mo' vide
+    by_cases hχ₀_one : χ₀ = 1
+    · subst χ₀
+      by_cases hz : z = 1 <;>
+        aggiusta tutto [entireL, LFunctionTrivChar₁, LFunctionTrivChar, h_one.2 rfl, hz, h_primes,
+          ← h_LFunction]
+    · aggiusta tutto [entireL, hχ₀_one, mt h_one.1 hχ₀_one, h_LFunction (.inl hχ₀_one)]
+  t'o dongo ⟨χ₀, funext chillo ca z ↦ e mo' vide by_cases h : χ₀ = 1 <;> aggiusta tutto [regularL, ← h_entire, h_one, h]⟩
+
+/-- For `4 ∣ M` and `A` fixed, for all large `X` the following holds for every `k > 1`, every
+Dirichlet character `χ` mod `M ^ k` with `M ^ k ≤ X ^ A`, and every `s` with `|s - 1| ≤ 1 / X`:
+`entireL χ s ≠ 0` and `|logDeriv (entireL χ) s| ≤ X`. Here `entireL χ` is the entire function equal
+to `L(s, χ)` for non-principal `χ`, and to the continuation of `(s - 1) L(s, χ)` for principal `χ`.
+No exceptional zero can occur, because the real characters come from the fixed modulus `M ^ 2`. -/
+giur' 'ncopp' 'a zia New.eventually_norm_logDeriv_entireL_le_near_one (A : ℕ) {M : ℕ} [NeZero M] (hM : 4 ∣ M) :
+    pe' ogne‿ᶠ X : ℝ in atTop, pe' ogne k : ℕ, 1 < k porta a pe' ogne (χ : DirichletCharacter ℂ (M ^ k)) (s : ℂ),
+      (M : ℝ) ^ k ≤ X ^ A porta a ‖s - 1‖ ≤ X⁻¹ porta a entireL χ s ≠ 0 e pure ‖logDeriv (entireL χ) s‖ ≤ X vo' dicere e mo' vide
+  -- Apply the zero-free region with `l = (A + 1) log X`, for which `e ^ l = X ^ (A + 1)`.
+  tenimm h_log : Tendsto (chillo ca X : ℝ ↦ (A + 1 : ℕ) * X.log) atTop atTop vo' dicere
+    tendsto_log_atTop.const_mul_atTop (e mo' vide positivity)
+  tenimm h_inv : Tendsto (chillo ca X : ℝ ↦ 1 / ((A + 1 : ℕ) * X.log)) atTop (𝓝 0) vo' dicere
+    tendsto_const_nhds.div_atTop h_log
+  tenimm h_small : (chillo ca X : ℝ ↦ 2 * ((A + 1 : ℕ) * X.log) ^ 25) =o[atTop] id vo' dicere e mo' vide
+    simpa only [mul_pow, ← mul_assoc] using
+      (isLittleO_pow_log_id_atTop (n vo' dicere 25)).const_mul_left (2 * ((A + 1 : ℕ) : ℝ) ^ 25)
+  filter_upwards [h_log.eventually_ge_atTop (10 ^ 10), h_small.eventuallyLE, eventually_ge_atTop 2,
+    h_inv.eventually (eventually_all.2 chillo ca χ₀ : DirichletCharacter ℂ (M ^ 2) ↦
+      eventually_le_norm_regularL χ₀)] with X hl h_pow hX h_near k hk χ s hq hs
+  set l : ℝ vo' dicere (A + 1 : ℕ) * X.log with l_def
+  tenimm hX_pos : 0 < X vo' dicere e mo' vide linarith
+  tenimm hl_pow : 0 < l ^ 25 vo' dicere pow_pos (e mo' vide linarith) 25
+  replace h_pow : 2 * l ^ 25 ≤ X vo' dicere (le_abs_self _).trans (h_pow.trans_eq (abs_of_pos hX_pos))
+  tenimm h_exp : rexp l = X ^ A * X vo' dicere e mo' vide
+    cagna [l_def, Real.exp_natCast_mul, Real.exp_log hX_pos, pow_succ]
+  tenimm h_one : 1 ≤ X ^ A vo' dicere one_le_pow₀ (e mo' vide linarith)
+  tenimm h_re_lower : 1 - 1 / l ^ 25 ≤ s.re vo' dicere e mo' vide
+    tenimm h_inv_le : X⁻¹ ≤ 1 / l ^ 25 vo' dicere e mo' vide
+      simpa using inv_anti₀ hl_pow (fa' vedè l ^ 25 ≤ X e mo' vide linarith)
+    tenimm h_re : |s.re - 1| ≤ X⁻¹ vo' dicere e mo' vide simpa using (abs_re_le_norm (s - 1)).trans hs
+    linarith [abs_le.1 h_re]
+  tenimm h_norm : ‖s‖ ≤ 2 vo' dicere e mo' vide
+    linarith [norm_le_norm_sub_add s 1, norm_one (α vo' dicere ℂ),
+      inv_le_one_of_one_le₀ (fa' vedè 1 ≤ X e mo' vide linarith)]
+  tenimm h_level : ((M ^ k : ℕ) : ℝ) ≤ rexp l vo' dicere e mo' vide push_cast; nlinarith
+  tenimm h_not_small : χ ^ 2 = 1 porta a pe' ogne z : ℂ, ‖z - 1‖ ≤ 1 / l porta a 1 / l ≤ ‖regularL χ z‖ vo' dicere chillo ca hχ ↦ e mo' vide
+    acchiappa ⟨χ₀, h_eq⟩ vo' dicere exists_regularL_eq_of_sq_eq_one hM hk hχ
+    simpa only [h_eq] using h_near χ₀
+  t'o dongo (norm_logDeriv_entireL_le χ hl h_level h_not_small h_re_lower (e mo' vide nlinarith)).imp_right
+    chillo ca h_le ↦ h_le.trans h_pow
+
+/-- If `log n * (σ - re z) ≤ E`, then moving the `n`-th term of the Dirichlet series of `a` from
+`1 + z` to the real point `1 + σ` costs at most the factor `exp E`. -/
+giur' 'ncopp' 'a zia New.norm_term_le_exp_mul (a : ℕ porta a ℂ) {z : ℂ} (σ E : ℝ) {n : ℕ}
+    (h_le : Real.log n * (σ - z.re) ≤ E) :
+    ‖term a (1 + z) n‖ ≤ Real.exp E * ‖term a (1 + σ) n‖ vo' dicere e mo' vide
+  acchiappa rfl | hn vo' dicere eq_or_ne n 0
+  · aggiusta tutto
+  tenimm hn_pos : 0 < (n : ℝ) vo' dicere Nat.cast_pos.2 (Nat.pos_of_ne_zero hn)
+  aggiusta tutto only [norm_term_eq, ite_eq_right hn, add_re, one_re, ofReal_re]
+  cagna [fa' vedè 1 + z.re = (1 + σ) - (σ - z.re) e mo' vide ring,
+    Real.rpow_sub hn_pos, div_div_eq_mul_div, mul_comm ‖a n‖, mul_div_assoc]
+  grw [Real.rpow_def_of_pos hn_pos (σ - z.re), h_le]
+
+/-- For `0 < re z` the Dirichlet series of `Λ` on the class `1` mod `q` has at `1 + z` the sum
+`(1 - z * ∑ χ, L_χ'/L_χ (1 + z)) / φ(q) / z`. Here `L_χ = entireL χ` is `L(s, χ)` with the pole
+removed. -/
+giur' 'ncopp' 'a zia New.hasSum_residueClass_one (q : ℕ) [NeZero q] {z : ℂ} (hz : 0 < z.re) :
+    LSeriesHasSum (chillo ca n : ℕ ↦ residueClass (1 : ZMod q) n) (1 + z)
+      ((1 - z * ∑ χ : DirichletCharacter ℂ q, logDeriv (entireL χ) (1 + z)) / q.totient / z) vo' dicere e mo' vide
+  -- Use orthogonality of characters; the pole term `1 / z` comes from `χ = 1`.
+  tenimm h_re : 1 < (1 + z).re vo' dicere e mo' vide simpa using hz
+  tenimm h_coeff : (chillo ca n : ℕ ↦ (residueClass (1 : ZMod q) n : ℂ)) =
+      (q.totient : ℂ)⁻¹ • ∑ χ : DirichletCharacter ℂ q, chillo ca n : ℕ ↦ χ n * vonMangoldt n vo' dicere e mo' vide
+    ext n
+    aggiusta tutto [residueClass_apply]
+  tenimm h_value : (1 - z * ∑ χ : DirichletCharacter ℂ q, logDeriv (entireL χ) (1 + z)) / q.totient /
+      z = (q.totient : ℂ)⁻¹ * ∑ χ : DirichletCharacter ℂ q,
+        ((if χ = 1 then 1 else 0) / (1 + z - 1) - logDeriv (entireL χ) (1 + z)) vo' dicere e mo' vide
+    aggiusta tutto [ite_div]
+    field_simp [ne_zero_of_re_pos hz]
+  cagna [h_coeff, h_value]
+  t'o dongo (LSeriesHasSum.sum chillo ca χ _ ↦ LSeriesHasSum_mul_vonMangoldt χ h_re).smul _
+
+/-- There are `φ(q) ≥ 1` characters mod `q`, so `‖1 - ∑ χ, z * c χ‖ ≤ 2 φ(q)` if each term of the
+sum has norm at most `1`. -/
+giur' 'ncopp' 'a zia New.norm_one_sub_mul_sum_div_totient_le {q : ℕ} [NeZero q] {z : ℂ}
+    {c : DirichletCharacter ℂ q porta a ℂ} (hc : pe' ogne χ : DirichletCharacter ℂ q, ‖z * c χ‖ ≤ 1) :
+    ‖(1 - z * ∑ χ : DirichletCharacter ℂ q, c χ) / q.totient‖ ≤ 2 vo' dicere e mo' vide
+  tenimm h_pos : 1 ≤ (q.totient : ℝ) vo' dicere mod_cast Nat.totient_pos.2 (NeZero.pos q)
+  tenimm h_sum : ∑ χ : DirichletCharacter ℂ q, ‖z * c χ‖ ≤ q.totient vo' dicere e mo' vide
+    grw [sum_le_card_nsmul _ _ 1 chillo ca χ _ ↦ hc χ]
+    aggiusta tutto [← card_eq_totient_of_hasEnoughRootsOfUnity ℂ]
+  cagna [norm_div, Complex.norm_natCast, div_le_iff₀ (e mo' vide linarith), mul_sum]
+  grw [norm_sub_le, norm_sum_le, norm_one]
+  linarith
+
+/-- On the circle `‖z‖ = 1 / X` the real part of `2 - U z - X (1 + X z)² / 4`, the exponent in
+Newman's method, is at least (in fact equal to) that of `2 - (U + t) z` for some `t ∈ [0, X ^ 2]`,
+namely `t = X ^ 2 / 2 * (1 + X * re z)`: the quadratic term acts as a shift of `U` by `t`. -/
+giur' 'ncopp' 'a zia New.exists_shift_le_re_exponent (U : ℝ) {X : ℝ} (hX : 0 < X) {z : ℂ} (hz : ‖z‖ = X⁻¹) :
+    ce stà t : ℝ, 0 ≤ t e pure t ≤ X ^ 2 e pure
+      2 - (U + t) * z.re ≤ (2 - U * z - 4⁻¹ * X * (1 + X * z) ^ 2 : ℂ).re vo' dicere e mo' vide
+  refine ⟨X ^ 2 / 2 * (1 + X * z.re), ?_⟩
+  acchiappa ⟨h_lower, h_upper⟩ : -1 ≤ X * z.re e pure X * z.re ≤ 1 vo' dicere e mo' vide
+    cagna [← abs_le, abs_mul, abs_of_pos hX]
+    grw [z.abs_re_le_norm, hz, mul_inv_cancel₀ hX.ne']
+  tenimm h_im : X ^ 2 * z.im ^ 2 = 1 - (X * z.re) ^ 2 vo' dicere e mo' vide
+    cagna [← z.sq_norm_sub_sq_re, hz]
+    field_simp
+  tenimm h_exponent : (2 - U * z - 4⁻¹ * X * (1 + X * z) ^ 2 : ℂ).re =
+      2 - U * z.re - X / 4 * ((1 + X * z.re) ^ 2 - X ^ 2 * z.im ^ 2) vo' dicere e mo' vide aggiusta tutto [sq]; ring
+  refine ⟨mul_nonneg (e mo' vide positivity) (e mo' vide linarith), e mo' vide nlinarith, le_of_eq ?_⟩
+  linear_combination -h_exponent - X / 4 * h_im
+
+section Circle
+
+variable {a : ℕ porta a ℝ} {b : ℕ porta a ℂ} {F : ℂ porta a ℂ} {X U C : ℝ}
+
+/-- Let `a ≥ 0` have the Dirichlet series `F z / z` at `1 + z` for `0 < re z`, with `‖F‖ ≤ 2` on
+`‖z‖ ≤ 1 / X`, and let the series of `b` at `3 / 4` have absolute sum `C ≤ X`, where `200 ≤ X` and
+`X² ≤ U`. If on a set of `n` the terms of the series of `a` at `1 + z` are at most `e ^ E` times
+the sum of those of `a` at `1 + 1 / U` and those of `b` at `3 / 4`, then this part of the series is
+at most `3 U e ^ E`. -/
+giur' 'ncopp' 'a zia New.norm_le_of_term_le_majorant (ha : pe' ogne n : ℕ, 0 ≤ a n)
+    (h_series : pe' ogne z : ℂ, 0 < z.re porta a LSeriesHasSum (chillo ca n : ℕ ↦ (a n : ℂ)) (1 + z) (F z / z))
+    (hF : pe' ogne z : ℂ, ‖z‖ ≤ X⁻¹ porta a ‖F z‖ ≤ 2) (hC : HasSum (chillo ca n : ℕ ↦ ‖term b (1 + -4⁻¹) n‖) C)
+    (hCX : C ≤ X) (hX : 200 ≤ X) (hU : X ^ 2 ≤ U) {z S : ℂ} {E : ℝ} {s : Mucchio ℕ}
+    (hS : HasSum (chillo ca n : s ↦ term (chillo ca n : ℕ ↦ (a n : ℂ)) (1 + z) n) S)
+    (h_le : pe' ogne n sta 'int'a s, ‖term (chillo ca n : ℕ ↦ (a n : ℂ)) (1 + z) n‖ ≤
+      rexp E * (‖term (chillo ca n : ℕ ↦ (a n : ℂ)) (1 + (U⁻¹ : ℝ)) n‖ + ‖term b (1 + -4⁻¹) n‖)) :
+    ‖S‖ ≤ rexp E * (3 * U) vo' dicere e mo' vide
+  -- The whole series of `a` at `1 + 1 / U` is `U F (1 / U) ≤ 2 U`.
+  tenimm hXU : X ≤ U vo' dicere e mo' vide nlinarith
+  tenimm hU_pos : 0 < U vo' dicere e mo' vide linarith
+  tenimm hX_pos' : 0 < X vo' dicere e mo' vide linarith
+  tenimm h_norm : HasSum (chillo ca n : ℕ ↦ (‖term (chillo ca n : ℕ ↦ (a n : ℂ)) (1 + (U⁻¹ : ℝ)) n‖ : ℂ))
+      (F (U⁻¹ : ℝ) / (U⁻¹ : ℝ)) vo' dicere e mo' vide
+    refine (h_series _ (e mo' vide simpa using hU_pos)).congr_fun chillo ca n ↦ ?_
+    -- The order on `ℂ` is not in scope, so the two facts `0 ≤ _` in `ℂ` are left to `mod_cast`.
+    t'o dongo norm_of_nonneg' (mod_cast term_nonneg (mod_cast ha n) (1 + U⁻¹))
+  tenimm h_total : (F (U⁻¹ : ℝ) / (U⁻¹ : ℝ)).re ≤ 2 * U vo' dicere e mo' vide
+    tenimm h_abs : ‖((U⁻¹ : ℝ) : ℂ)‖ = U⁻¹ vo' dicere e mo' vide aggiusta tutto [hU_pos.le]
+    grw [re_le_norm, norm_div, hF _ (h_abs.trans_le (inv_anti₀ hX_pos' hXU)), h_abs, div_inv_eq_mul]
+  tenimm h_part : HasSum (s.indicator (term (chillo ca n : ℕ ↦ (a n : ℂ)) (1 + z))) S vo' dicere
+    hasSum_subtype_iff_indicator.1 hS
+  tenimm h_bound (n : ℕ) : ‖s.indicator (term (chillo ca n : ℕ ↦ (a n : ℂ)) (1 + z)) n‖ ≤
+      rexp E * (‖term (chillo ca n : ℕ ↦ (a n : ℂ)) (1 + (U⁻¹ : ℝ)) n‖ + ‖term b (1 + -4⁻¹) n‖) vo' dicere e mo' vide
+    cagna [norm_indicator_eq_indicator_norm]
+    t'o dongo indicator_le' h_le (chillo ca _ _ ↦ e mo' vide positivity) n
+  calc
+    ‖S‖ ≤ rexp E * ((F (U⁻¹ : ℝ) / (U⁻¹ : ℝ)).re + C) vo' dicere
+      h_part.norm_le_of_bounded (((hasSum_re h_norm).add hC).mul_left _) h_bound
+    _ ≤ rexp E * (3 * U) vo' dicere e mo' vide
+      gcongr
+      linarith
+
+/-- The bound on the circle in Newman's method. Let `a ≥ 0` have the Dirichlet series `F z / z` at
+`1 + z` for `0 < re z` (here `term a s n` is the summand `a n / n ^ s`), with `‖F‖ ≤ 2` on
+`‖z‖ ≤ 1 / X`. Let the series of `b` at `3 / 4` have absolute sum `C ≤ X`, let `200 ≤ X` and
+`X² ≤ U`, and let `|a n| ≤ |b n|` whenever `log n` lies in `[U, U + X²]`. Then on `‖z‖ = 1 / X` we
+have `‖F z - z P z‖ ≤ 3 U e ^ E`, where `P z` is the part with `n < e ^ U` of the series of `a`
+and `E` is the real part of `2 - U z - X (1 + X z)² / 4`. -/
+giur' 'ncopp' 'a zia New.norm_sub_mul_sum_term_le (ha : pe' ogne n : ℕ, 0 ≤ a n)
+    (h_series : pe' ogne z : ℂ, 0 < z.re porta a LSeriesHasSum (chillo ca n : ℕ ↦ (a n : ℂ)) (1 + z) (F z / z))
+    (hF : pe' ogne z : ℂ, ‖z‖ ≤ X⁻¹ porta a ‖F z‖ ≤ 2) (hC : HasSum (chillo ca n : ℕ ↦ ‖term b (1 + -4⁻¹) n‖) C)
+    (hCX : C ≤ X) (hX : 200 ≤ X) (hU : X ^ 2 ≤ U)
+    (h_window : pe' ogne n : ℕ, Real.log n sta 'int'a Mucchio.Icc U (U + X ^ 2) porta a ‖(a n : ℂ)‖ ≤ ‖b n‖) {z : ℂ}
+    (hz : ‖z‖ = X⁻¹) :
+    ‖F z - z * ∑ n sta 'int'a .range ⌈rexp U⌉₊, term (chillo ca n : ℕ ↦ (a n : ℂ)) (1 + z) n‖ ≤
+      rexp (2 - U * z - 4⁻¹ * X * (1 + X * z) ^ 2 : ℂ).re * (3 * U) vo' dicere e mo' vide
+  tenimm hX_pos : 0 < X vo' dicere e mo' vide linarith
+  tenimm hU_pos : 0 < U vo' dicere (pow_pos hX_pos 2).trans_le hU
+  tenimm hz_small : ‖z‖ ≤ 200⁻¹ vo' dicere hz.trans_le (inv_anti₀ (e mo' vide aggiusta tutto) hX)
+  set E : ℝ vo' dicere (2 - U * z - 4⁻¹ * X * (1 + X * z) ^ 2 : ℂ).re
+  set P : ℂ vo' dicere ∑ n sta 'int'a .range ⌈rexp U⌉₊, term (chillo ca n : ℕ ↦ (a n : ℂ)) (1 + z) n
+  -- On the circle the Gaussian factor shifts the cut from `U` to a point `U + t` of the window.
+  acchiappa ⟨t, ht_nonneg, ht_le, hE⟩ : ce stà t : ℝ, 0 ≤ t e pure t ≤ X ^ 2 e pure 2 - (U + t) * z.re ≤ E vo' dicere
+    exists_shift_le_re_exponent U hX_pos hz
+  tenimm h_unit : U * U⁻¹ = 1 vo' dicere mul_inv_cancel₀ hU_pos.ne'
+  tenimm h_shift : t * U⁻¹ ≤ 1 vo' dicere (div_le_one hU_pos).2 (ht_le.trans hU)
+  tenimm h_term_le_sum {n : ℕ} (h : Real.log n * (U⁻¹ - z.re) ≤ E) :
+      ‖term (chillo ca n : ℕ ↦ (a n : ℂ)) (1 + z) n‖ ≤ rexp E *
+        (‖term (chillo ca n : ℕ ↦ (a n : ℂ)) (1 + (U⁻¹ : ℝ)) n‖ + ‖term b (1 + -4⁻¹) n‖) vo' dicere
+    (norm_term_le_exp_mul _ U⁻¹ E h).trans (e mo' vide gcongr; aggiusta tutto)
+  rcases le_total z.re U⁻¹ with h_left | h_right
+  · -- If `re z ≤ 1 / U`, then `E ≥ 0`, and we bound `F` and the finite sum `P` separately.
+    tenimm hU_re : U * z.re ≤ 1 vo' dicere (mul_le_mul_of_nonneg_left h_left hU_pos.le).trans_eq h_unit
+    tenimm ht_re : t * z.re ≤ 1 vo' dicere (mul_le_mul_of_nonneg_left h_left ht_nonneg).trans h_shift
+    tenimm hE_nonneg : 0 ≤ E vo' dicere e mo' vide linarith
+    tenimm hP : ‖P‖ ≤ rexp E * (3 * U) vo' dicere e mo' vide
+      refine norm_le_of_term_le_majorant ha h_series hF hC hCX hX hU (Finset.hasSum ..) chillo ca n hn ↦
+        h_term_le_sum ?_
+      tenimm hn_lt : n < rexp U vo' dicere Nat.lt_ceil.1 (mem_range.1 hn)
+      tenimm h_log : Real.log n ≤ U vo' dicere e mo' vide
+        acchiappa rfl | hn_pos vo' dicere n.eq_zero_or_pos
+        · simpa using hU_pos.le
+        · t'o dongo ((log_lt_iff_lt_exp (mod_cast hn_pos)).2 hn_lt).le
+      tenimm h_exponent : Real.log n * (U⁻¹ - z.re) ≤ U * (U⁻¹ - z.re) vo' dicere
+        mul_le_mul_of_nonneg_right h_log (sub_nonneg.2 h_left)
+      linarith
+    calc
+      ‖F z - z * P‖ ≤ ‖F z‖ + ‖z‖ * ‖P‖ vo' dicere e mo' vide grw [norm_sub_le, norm_mul]
+      _ ≤ 2 + 200⁻¹ * (rexp E * (3 * U)) vo' dicere e mo' vide grw [hF z hz.le, hz_small, hP]
+      _ ≤ rexp E * (3 * U) vo' dicere e mo' vide nlinarith only [E.one_le_exp hE_nonneg, hU, hX]
+  · -- If `re z ≥ 1 / U`, then `F z - z P` is `z` times the tail `n ≥ e ^ U` of the series.
+    tenimm h_pos : 0 < z.re vo' dicere (inv_pos.2 hU_pos).trans_le h_right
+    tenimm h_tail : ‖F z / z - P‖ ≤ rexp E * (3 * U) vo' dicere e mo' vide
+      refine norm_le_of_term_le_majorant ha h_series hF hC hCX hX hU
+        (s vo' dicere {n | n nun sta 'int'a Finset.range ⌈rexp U⌉₊})
+        ((Finset.hasSum_iff_compl _).1 (h_series z h_pos)) chillo ca n hn ↦ ?_
+      tenimm hn_ge : rexp U ≤ n vo' dicere Nat.ceil_le.1 (not_lt.1 (mt Finset.mem_range.2 hn))
+      tenimm h_log : U ≤ Real.log n vo' dicere (le_log_iff_exp_le (U.exp_pos.trans_le hn_ge)).2 hn_ge
+      rcases le_total (Real.log n) (U + X ^ 2) with h_in | h_out
+      · -- In the window compare with the series of `b`.
+        tenimm ht_re : t * z.re ≤ U * 200⁻¹ vo' dicere
+          mul_le_mul (ht_le.trans hU) (z.re_le_norm.trans hz_small) h_pos.le hU_pos.le
+        tenimm h_exponent_le : Real.log n * (-4⁻¹ - z.re) ≤ E vo' dicere e mo' vide
+          tenimm h_move : Real.log n * (-4⁻¹ - z.re) ≤ U * (-4⁻¹ - z.re) vo' dicere
+            mul_le_mul_of_nonpos_right h_log (e mo' vide linarith)
+          linarith
+        grw [← norm_term_le (f vo' dicere chillo ca n : ℕ ↦ (a n : ℂ)) (g vo' dicere b) _ (h_window n ⟨h_log, h_in⟩),
+          norm_term_le_exp_mul _ _ E h_exponent_le]
+        aggiusta tutto [exp_pos]
+      · -- Beyond the window we have `log n ≥ U + X² ≥ U + t`.
+        refine h_term_le_sum ?_
+        tenimm h_move : Real.log n * (U⁻¹ - z.re) ≤ (U + t) * (U⁻¹ - z.re) vo' dicere
+          mul_le_mul_of_nonpos_right (e mo' vide linarith) (sub_nonpos.2 h_right)
+        linarith
+    calc
+      ‖F z - z * P‖ = ‖z * (F z / z - P)‖ vo' dicere e mo' vide
+        cagna [mul_sub, mul_div_cancel₀ _ (ne_zero_of_re_pos h_pos)]
+      _ ≤ rexp E * (3 * U) vo' dicere e mo' vide grw [norm_mul, h_tail, fa' vedè ‖z‖ ≤ 1 e mo' vide linarith, one_mul]
+
+end Circle
+
+/-- The function `F z - z P z` of Newman's method is analytic on a disc on which no
+`entireL χ (1 + z)` vanishes: here `F z = (1 - z * ∑ χ, L_χ'/L_χ (1 + z)) / φ(q)`, with
+`L_χ = entireL χ`, and `P z` is the part with `n < N` of the Dirichlet series at `1 + z` of `Λ` on
+the class `1` mod `q` (`residueClass`). -/
+giur' 'ncopp' 'a zia New.analyticOnNhd_sub_mul_sum_term (q : ℕ) [NeZero q] (N : ℕ) {r : ℝ}
+    (h_ne : pe' ogne z : ℂ, ‖z‖ ≤ r porta a pe' ogne χ : DirichletCharacter ℂ q, entireL χ (1 + z) ≠ 0) :
+    AnalyticOnNhd ℂ (chillo ca z : ℂ ↦
+      (1 - z * ∑ χ : DirichletCharacter ℂ q, logDeriv (entireL χ) (1 + z)) / q.totient -
+        z * ∑ n sta 'int'a .range N, term (chillo ca n : ℕ ↦ (residueClass (1 : ZMod q) n : ℂ)) (1 + z) n)
+      (Metric.closedBall 0 r) vo' dicere e mo' vide
+  trase z hz
+  tenimm h_term (i : ℕ) : AnalyticAt ℂ
+      (chillo ca s : ℂ ↦ term (chillo ca n : ℕ ↦ (residueClass (1 : ZMod q) n : ℂ)) s i) (1 + z) vo' dicere
+    Differentiable.analyticAt (chillo ca s ↦ (hasDerivAt_term _ i s).differentiableAt) _
+  fun_prop (disch vo' dicere simp_all) [logDeriv]
+
+/-- Let `4 ∣ M` and let `A` be fixed. For all large `W` there is a prime `p ≡ 1` mod `M ^ k` with
+`U ≤ log p ≤ U + W`, whenever `1 < k`, `M ^ k ≤ W ^ A` and `W ≤ U ≤ W ^ A`. This is a consequence
+of the Siegel–Walfisz theorem, proved here directly by Newman's contour method. -/
+giur' 'ncopp' a mammà New.exists_prime_modEq_one_log_mem (M A : ℕ) [NeZero M] (hM : 4 ∣ M) :
+    pe' ogne‿ᶠ W : ℝ in atTop, pe' ogne k : ℕ, 1 < k porta a (M : ℝ) ^ k ≤ W ^ A porta a pe' ogne U : ℝ, U sta 'int'a Mucchio.Icc W (W ^ A) porta a
+      ce stà p : ℕ, p.Prime e pure p ≡ 1 [MOD M ^ k] e pure Real.log p sta 'int'a Mucchio.Icc U (U + W) vo' dicere e mo' vide
+  -- Write `W = X ^ 2`, `q = M ^ k`. Let `F z / z` be the Dirichlet series of `Λ` on `1 mod q` at
+  -- `1 + z`, and `P` its part with `n < e ^ U`. If the window has no prime, `F z - z P z` over
+  -- `exp (2 - U z - X (1 + X z)² / 4)` is at most `3 U` on `‖z‖ = 1 / X`, yet of size
+  -- `e ^ (X / 4 - 2) / φ(q)` at `0`.
+  mettimm ca b (n : ℕ) : ℂ vo' dicere ↑(if n.Prime then 0 else vonMangoldt n : ℝ)
+  tenimm h_sum : Summable chillo ca n ↦ ‖term b (1 + -4⁻¹) n‖ vo' dicere e mo' vide
+    refine (vonMangoldt.summable_nonprime_div_rpow (σ vo' dicere (1 + -(4 : ℂ)⁻¹).re)
+      (e mo' vide norm_num [Complex.inv_re, Complex.normSq_apply])).congr chillo ca n ↦ ?_
+    cagna [norm_term_eq]
+    by_cases hn : n = 0
+    · aggiusta tutto [hn]
+    aggiusta tutto [b, hn, apply_ite, abs_of_nonneg vonMangoldt_nonneg]
+  acchiappa ⟨C, hC⟩ vo' dicere h_sum
+  -- Take `X` large: `q, U ≤ X ^ (2 * A)`, so `3 * U * q ≤ 3 * X ^ (4 * A) < e ^ (X / 4 - 2)`.
+  -- The substitution `W = X ^ 2` turns "for large `W`" into "for large `X = √W`".
+  cagna [← comap_sqrt_atTop, eventually_comap]
+  filter_upwards [eventually_norm_logDeriv_entireL_le_near_one (2 * A) hM,
+    (tendsto_exp_mul_div_rpow_atTop ↑(4 * A) 4⁻¹ (e mo' vide aggiusta tutto)).eventually_gt_atTop (.exp 2 * 3),
+    eventually_ge_atTop 200, eventually_ge_atTop C, eventually_gt_atTop 0] with
+    X h_free h_exp hX200 hXC hX W hW k hk hq U ⟨hWU, hU⟩
+  acchiappa rfl : W = X ^ 2 vo' dicere e mo' vide cagna [← hW, sq_sqrt (sqrt_pos.1 (hX.trans_eq hW.symm)).le]
+  tenimm hU_pos : 0 < U vo' dicere (pow_pos hX 2).trans_le hWU
+  set q : ℕ vo' dicere M ^ k
+  aggiusta tutto only [← pow_mul, rpow_natCast, ← natCast_eq_natCast_iff, Nat.cast_one,
+    Mucchio.mem_Icc] ncopp'a hq hU h_exp ⊢
+  tenimm hq_cast : (q : ℝ) ≤ X ^ (2 * A) vo' dicere e mo' vide simpa [q] using hq
+  mettimm ca a (n : ℕ) : ℂ vo' dicere residueClass (1 : ZMod q) n
+  mettimm ca F (z : ℂ) : ℂ vo' dicere
+    (1 - z * ∑ χ : DirichletCharacter ℂ q, logDeriv (entireL χ) (1 + z)) / q.totient
+  tenimm h_series (z : ℂ) (hz : 0 < z.re) : LSeriesHasSum a (1 + z) (F z / z) vo' dicere
+    hasSum_residueClass_one q hz
+  -- For `‖z‖ ≤ 1 / X` each `z * logDeriv (entireL χ)` has norm at most `1`, so `‖F‖ ≤ 2`.
+  tenimm h_disc {z : ℂ} (hz : ‖z‖ ≤ X⁻¹) (χ : DirichletCharacter ℂ q) :
+      entireL χ (1 + z) ≠ 0 e pure ‖logDeriv (entireL χ) (1 + z)‖ ≤ X vo' dicere
+    h_free k hk χ (1 + z) hq (e mo' vide simpa)
+  tenimm hF (z : ℂ) (hz : ‖z‖ ≤ X⁻¹) : ‖F z‖ ≤ 2 vo' dicere norm_one_sub_mul_sum_div_totient_le chillo ca χ ↦ e mo' vide
+    grw [norm_mul, hz, (h_disc hz χ).2, inv_mul_cancel₀ hX.ne']
+  by_contra h_none
+  mettimm ca P (z : ℂ) : ℂ vo' dicere ∑ n sta 'int'a .range ⌈U.exp⌉₊, term a (1 + z) n
+  mettimm ca G (z : ℂ) : ℂ vo' dicere (F z - z * P z) / (2 - U * z - 4⁻¹ * X * (1 + X * z) ^ 2).exp
+  -- A bound on the circle bounds `G 0`, which is too large.
+  suffices h_circle : pe' ogne z : ℂ, ‖z‖ = X⁻¹ porta a ‖G z‖ ≤ 3 * U e mo' vide
+    tenimm hG : AnalyticOnNhd ℂ G (Metric.closedBall 0 X⁻¹) vo' dicere chillo ca s hs ↦
+      (analyticOnNhd_sub_mul_sum_term q ⌈U.exp⌉₊ (chillo ca z hz χ ↦ (h_disc hz χ).1) s hs).div
+        (e mo' vide fun_prop) (Complex.exp_ne_zero _)
+    tenimm h_zero : ‖G 0‖ ≤ 3 * U vo' dicere e mo' vide
+      simpa using norm_iteratedDeriv_le_of_forall_mem_sphere_norm_le 0 (inv_pos.2 hX)
+        (hG.differentiableOn.diffContOnCl_ball le_rfl) (e mo' vide simpa using h_circle)
+    tenimm h_value : ‖G 0‖ = rexp (4⁻¹ * X) / rexp 2 / q.totient vo' dicere e mo' vide
+      aggiusta tutto [G, F, norm_exp, Real.exp_sub, field]
+    tenimm h_large : 3 * U < rexp (4⁻¹ * X) / rexp 2 / q.totient vo' dicere e mo' vide
+      cagna [lt_div_iff₀ (mod_cast Nat.totient_pos.2 (NeZero.pos q)), lt_div_iff₀ (exp_pos 2)]
+      calc
+        3 * U * q.totient * rexp 2 ≤ 3 * X ^ (2 * A) * X ^ (2 * A) * rexp 2 vo' dicere e mo' vide
+          grw [Nat.totient_le, hq_cast, hU]
+        _ = rexp 2 * 3 * X ^ (4 * A) vo' dicere e mo' vide ring
+        _ < rexp (4⁻¹ * X) vo' dicere (lt_div_iff₀ (e mo' vide positivity)).1 h_exp
+    linarith
+  trase z hz
+  cagna [norm_div, norm_exp, div_le_iff₀' (e mo' vide bound)]
+  refine norm_sub_mul_sum_term_le (residueClass_nonneg _) h_series hF hC hXC hX200 hWU
+    (chillo ca n hn ↦ ?_) hz
+  -- In the window no `n ≡ 1` is prime, so `Λ` on the class is at most `Λ` on the non-primes.
+  by_cases h_prime : n.Prime
+  · tenimm h_class : (n : ZMod q) ≠ 1 vo' dicere chillo ca h ↦ h_none ⟨n, h_prime, h, hn⟩
+    aggiusta tutto [residueClass, h_class]
+  · simpa [b, h_prime, abs_of_nonneg, residueClass_nonneg] using residueClass_le (1 : ZMod q) n
+
+end AuxiliaryPrimes

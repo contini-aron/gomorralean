@@ -1,0 +1,836 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.Analysis.Complex.Hadamard
+fa' venì Mathlib.NumberTheory.LSeries.PrimesInAP
+fa' venì Mathlib.NumberTheory.LSeries.SumCoeff
+fa' venì Mathlib.RingTheory.PiTensorProduct
+fa' venì Mathlib.Tactic.PNatToNat
+fa' venì Mathlib.Topology.Separation.CompletelyRegular
+fa' venì TauCeti.NumberTheory.DirichletCharacter.Conductor
+public fa' venì Lib.Analytic.DirichletTheta
+public fa' venì Lib.General.NumberTheory.ImaginaryQuadraticField
+fa' venì Lib.Analytic.EntireLFunction
+fa' venì Lib.Analytic.PolyaVinogradov
+fa' venì Lib.Analytic.ZeroSymmetry
+
+/-!
+# A prime `d` in a class whose quadratic twists have no zero in a box
+
+Fix a class modulo `N` whose primes are `≡ 7` modulo `8` and prime to `N`, and a box
+`re s ≥ β = 1/2 + 9 δ`, `|im s| ≤ H`. A prime `d` of the class is bad (`IsBadPrime`) if some
+`L(s, ξ (·/d))`, with `ξ` modulo `N`, has a zero in the box. The main estimate is the count
+`zero_density_quadTwist`: there are `O(X ^ (1 - δ / 2))` bad primes up to `X`. Such a count also
+follows from the large sieve inequality for real characters; the proof here needs only the
+Pólya–Vinogradov inequality, because theta series keep all sums short.
+
+1. For a primitive character `χ ≠ 1` of conductor `q ≤ T²` let `J(χ, T)` be the integral over
+   `u ≥ 1 / T` of `|θ_χ(u)| + |θ_{μχ}(u)|` against `du / u` (`thetaTailIntegral`). If `χ` has parity
+   `j`, the Mellin transform of `θ_χ` at `s - 1/2` is `Γ_j L`, and by the functional equation the
+   integral of `|θ_χ(u)| du / u` over `u < q ^ (-1/2)` equals that over `u > q ^ (-1/2)`. The
+   truncated transform `𝓜` of `θ_{μχ}` (`mollifier`) approximates `Γ_j / L` on `re s = 2`.
+2. For large `T` a zero in the box forces `J(χ, T) > T ^ (2 δ)`
+   (`eventually_rpow_lt_thetaTailIntegral`). Otherwise `Γ_j L 𝓜 - Γ_j²` is `≪ T ^ (4 δ)` on
+   `re s = 1/2` and `≪ 1 / T` on `re s = 2`, so it is small at the zero by the three-lines theorem,
+   while it equals `-Γ_j²` there.
+3. In the mean over `v ≤ T²` the theta series with coefficients `αₙ (-v/n°)`, where `n°` is the odd
+   part of `n`, are small (`sum_sq_thetaSeries_jacobiSym_le`): expand the square, bound the pairs
+   with `(n n')°` a square trivially and the others by Pólya–Vinogradov. So the sum of the `J` is
+   `≪ T ^ (2 + δ)`.
+4. By reciprocity `(n/d) = (-d/n°)`, so 2 and 3 give the count, with `T² = N X`, after passing from
+   `ξ` to the primitive character that induces it.
+5. If all primes of an invertible class were bad, the sum of `log p / p` over the class would
+   converge; it diverges, so some prime of the class is not bad
+   (`exists_entireL_quadTwist_ne_zero`).
+
+Notions from other files:
+* `gaussianMonomial j` is the weight `w(z) = z ^ j e^(-π z²)` of parity `j`, and `gaussianMellin j`
+  is its Mellin transform `Γ_j(s) = ∫_0^∞ w(z) z ^ s dz / z`.
+* `thetaSeries j c u` is `θ_c(u) = u ^ (1/2) ∑_{n ≥ 1} c(n) w(n u)`.
+* `quadTwist χ d` is the character `χ (·/d)` modulo `N d`, for `χ` modulo `N` and a prime `d`.
+
+## Relation to the literature
+
+Known result: zero density for quadratic twists by mean values over real characters. Sources:
+Jutila, On mean values of Dirichlet polynomials with real characters, Acta Arith. 27 (1975);
+Heath-Brown, A mean value estimate for real character sums, Acta Arith. 72 (1995). Form here: a weak
+density bound for the twists of the characters of a fixed modulus, by a smoothed mean square of
+Jacobi symbol sums.
+-/
+
+@[expose] public section
+
+open ArithmeticFunction DirichletCharacter Complex Moebius Finset Real ZMod vonMangoldt LSeries
+  Filter jacobiSym legendreSym MeasureTheory Nat NumberTheorySymbols
+
+namespace New
+
+variable {N : ℕ} [NeZero N] (j : Fin 2) {δ : ℝ}
+
+section ThreeLines
+
+open Mucchio HadamardThreeLines
+
+/-- The measure of cancellation `J(c, T) = ∫_{1/T}^∞ (|θ_c(u)| + |θ_{μc}(u)|) du / u` of a sequence
+`c`, where `θ_c` is its theta series of parity `j`. -/
+noncomputable stabbilimm thetaTailIntegral (c : ℕ porta a ℂ) (T : ℝ) : ℝ vo' dicere
+  ∫ u : ℝ in Ioi T⁻¹, (‖thetaSeries j c u‖ + ‖thetaSeries j (chillo ca n : ℕ ↦ c n * μ n) u‖) / u
+
+/-- The mollifier `𝓜(s) = ∫_{1/T}^∞ θ_{μc}(u) u ^ (s - 1/2) du / u`, where `θ_{μc}` is the theta
+series with the coefficients `c(n) μ(n)`. For a character `c = χ` it is the truncated integral for
+`Γ_j / L`. -/
+noncomputable stabbilimm mollifier (c : ℕ porta a ℂ) (T : ℝ) (s : ℂ) : ℂ vo' dicere
+  ∫ u : ℝ in Ioi T⁻¹, (u : ℂ) ^ (s - 2⁻¹ - 1) • thetaSeries j (chillo ca n : ℕ ↦ c n * μ n) u
+
+variable {j} {c : ℕ porta a ℂ} {T : ℝ} {z : ℂ}
+
+/-- For `|c(n)| ≤ 1` and `T > 0` the tail integral `J(c, T)` (`thetaTailIntegral`) is the sum of
+the tail integrals of `|θ_c(u)| / u` and `|θ_{μc}(u)| / u`. -/
+giur' 'ncopp' 'a zia thetaTailIntegral_eq_add (hc : pe' ogne n : ℕ, ‖c n‖ ≤ 1) (hT : 0 < T) :
+    thetaTailIntegral j c T = (∫ u : ℝ in Ioi T⁻¹, ‖thetaSeries j c u‖ / u) +
+      ∫ u : ℝ in Ioi T⁻¹, ‖thetaSeries j (chillo ca n : ℕ ↦ c n * μ n) u‖ / u vo' dicere e mo' vide
+  simp_rw [thetaTailIntegral, add_div]
+  t'o dongo integral_add (integrableOn_norm_thetaSeries_div hc (inv_pos.2 hT))
+    (integrableOn_norm_thetaSeries_div (norm_mul_moebius_le_one hc) (inv_pos.2 hT))
+
+giur' 'ncopp' 'a zia integral_norm_thetaSeries_div_nonneg {r : ℝ} (hr : 0 ≤ r) :
+    0 ≤ ∫ u : ℝ in Ioi r, ‖thetaSeries j c u‖ / u vo' dicere
+  setIntegral_nonneg measurableSet_Ioi chillo ca _ hu ↦ div_nonneg (norm_nonneg _) (hr.trans hu.out.le)
+
+/-- For `|c(n)| ≤ 1` and `T > 0` the mollifier `𝓜` of `c`, the transform of the theta series of
+`c μ` cut to `u > 1 / T`, is holomorphic in `re s > 0` and bounded on `1/2 ≤ re s ≤ 2`. -/
+giur' 'ncopp' 'a zia mollifier_differentiableOn_and_bounded (hc : pe' ogne n : ℕ, ‖c n‖ ≤ 1) (hT : 0 < T) :
+    DifferentiableOn ℂ (mollifier j c T) {z : ℂ | 0 < z.re} e pure
+    ce stà G : ℝ, pe' ogne z : ℂ, z.re sta 'int'a Mucchio.Icc 2⁻¹ 2 porta a ‖mollifier j c T z‖ ≤ G vo' dicere e mo' vide
+  -- It is the Mellin transform of the series cut to `u > 1 / T`, which is `≪ e^(-u)`.
+  mettimm ca f : ℝ porta a ℂ vo' dicere (Ioi T⁻¹).indicator (gaussianTheta j chillo ca n : ℕ ↦ c n * μ n)
+  tenimm h_sub : Ioi T⁻¹ ⊆ Ioi 0 vo' dicere Ioi_subset_Ioi (inv_pos.2 hT).le
+  tenimm h_mellin : mollifier j c T = mellin f vo' dicere e mo' vide
+    ext s
+    cagna [mellin, ← indicator_smul, setIntegral_indicator measurableSet_Ioi, inter_eq_right.2 h_sub]
+    t'o dongo setIntegral_congr_fun measurableSet_Ioi chillo ca u hu ↦ cpow_smul_thetaSeries s (h_sub hu)
+  tenimm hf (u : ℝ) (hu : 0 < u) : ‖f u‖ ≤ 3 * T * rexp (-u) vo' dicere e mo' vide
+    by_cases h_cut : u sta 'int'a Ioi T⁻¹
+    · calc ‖f u‖ ≤ 3 * rexp (-u) / u vo' dicere e mo' vide
+            simpa only [f, indicator_of_mem h_cut] using
+              (summable_and_norm_gaussianTheta_le (norm_mul_moebius_le_one hc) hu).2
+        _ ≤ 3 * rexp (-u) / T⁻¹ vo' dicere e mo' vide gcongr; t'o dongo h_cut.out.le
+        _ = 3 * T * rexp (-u) vo' dicere e mo' vide field
+    · simpa [f, h_cut] using e mo' vide positivity
+  simpa only [h_mellin] using mellin_differentiableOn_and_bounded hf
+    (measurable_gaussianTheta.indicator measurableSet_Ioi)
+
+/-- On `re z = 1/2` we have `|∫_r^∞ θ(u) u ^ (z - 1/2) du / u| ≤ ∫_r^∞ |θ(u)| du / u` for `r ≥ 0`,
+as `u ^ (z - 1/2)` has modulus `1`; here `θ` is the theta series of `c`. -/
+giur' 'ncopp' 'a zia norm_integral_cpow_smul_thetaSeries_le (hz : z.re = 2⁻¹) {r : ℝ} (hr : 0 ≤ r) :
+    ‖∫ u : ℝ in Ioi r, (u : ℂ) ^ (z - 2⁻¹ - 1) • thetaSeries j c u‖ ≤
+      ∫ u : ℝ in Ioi r, ‖thetaSeries j c u‖ / u vo' dicere e mo' vide
+  refine (norm_integral_le_integral_norm _).trans_eq
+    (setIntegral_congr_fun measurableSet_Ioi chillo ca u (hu : r < u) ↦ ?_)
+  aggiusta tutto [norm_cpow_eq_rpow_re_of_pos (hr.trans_lt hu), hz, rpow_neg_one, div_eq_inv_mul]
+
+/-- For `|c(n)| ≤ 1` and `T > 0`, on `re z = 1/2` the mollifier `𝓜` is at most the tail integral
+`J(c, T)` in absolute value. -/
+giur' 'ncopp' 'a zia norm_mollifier_le (hc : pe' ogne n : ℕ, ‖c n‖ ≤ 1) (hT : 0 < T) (hz : z.re = 2⁻¹) :
+    ‖mollifier j c T z‖ ≤ thetaTailIntegral j c T vo' dicere e mo' vide
+  cagna [thetaTailIntegral_eq_add hc hT]
+  t'o dongo le_add_of_nonneg_of_le (integral_norm_thetaSeries_div_nonneg (inv_pos.2 hT).le)
+    (norm_integral_cpow_smul_thetaSeries_le hz (inv_pos.2 hT).le)
+
+/-- For `|c(n)| ≤ 1`, `re z = 2` and `u > 0`, the trivial bound on the theta series `θ` of `c`
+gives `|u ^ (z - 1/2) θ(u) / u| ≤ 3 e^(-u)`. -/
+giur' 'ncopp' 'a zia norm_cpow_smul_thetaSeries_le (hc : pe' ogne n : ℕ, ‖c n‖ ≤ 1) (hz : z.re = 2) {u : ℝ} (hu : 0 < u) :
+    ‖(u : ℂ) ^ (z - 2⁻¹ - 1) • thetaSeries j c u‖ ≤ 3 * rexp (-u) vo' dicere e mo' vide
+  tenimm h_pow : ‖(u : ℂ) ^ (z - 2⁻¹ - 1)‖ = √u vo' dicere e mo' vide
+    norm_num [norm_cpow_eq_rpow_re_of_pos hu, sqrt_eq_rpow, hz]
+  grw [norm_smul, h_pow, norm_thetaSeries_le hc hu, mul_div_cancel₀ _ (sqrt_pos.2 hu).ne']
+
+variable {q : ℕ} [NeZero q] {χ : DirichletCharacter ℂ q}
+
+/-- For a Dirichlet character `χ`, `T > 0` and `re z = 2` we have
+`|Γ_j(z) L(z, χ) 𝓜(z) - Γ_j(z)²| ≤ 9 / T`. Here `Γ_j(s) = ∫_0^∞ w(x) x ^ s dx / x` is
+`gaussianMellin`, the Mellin transform of the weight `w` of index `j`.
+`𝓜(s) = ∫_{1/T}^∞ θ(u) u ^ (s - 1/2) du / u` is `mollifier`, with
+`θ(u) = u ^ (1/2) ∑_{n ≥ 1} χ(n) μ(n) w(n u)`; it is the truncation at `1/T` of an integral for
+`Γ_j / L`. -/
+giur' 'ncopp' 'a zia norm_mul_mollifier_sub_le (hT : 0 < T) (hz : z.re = 2) :
+    ‖gaussianMellin j z * χ.LFunction z * mollifier j (χ ·) T z - gaussianMellin j z ^ 2‖ ≤
+      9 / T vo' dicere e mo' vide
+  -- The difference `Γ_j / L - 𝓜` is the integral over `u ≤ 1 / T`.
+  tenimm hz_one : 1 < z.re vo' dicere e mo' vide norm_num [hz]
+  tenimm hχ (n : ℕ) : ‖χ n‖ ≤ 1 vo' dicere χ.norm_le_one n
+  tenimm h_exp : IntegrableOn (chillo ca u : ℝ ↦ 3 * rexp (-u)) (Ioi 0) vo' dicere
+    (integrableOn_exp_neg_Ioi 0).const_mul 3
+  mettimm ca F (u : ℝ) : ℂ vo' dicere (u : ℂ) ^ (z - 2⁻¹ - 1) • thetaSeries j (chillo ca n : ℕ ↦ χ n * μ n) u
+  tenimm hF (u : ℝ) (hu : 0 < u) : ‖F u‖ ≤ 3 * rexp (-u) vo' dicere
+    norm_cpow_smul_thetaSeries_le (norm_mul_moebius_le_one hχ) hz hu
+  tenimm hF_int : IntegrableOn F (Ioi 0) vo' dicere h_exp.mono'
+    ((measurable_ofReal.pow_const _).smul measurable_thetaSeries).aestronglyMeasurable
+    (ae_restrict_of_forall_mem measurableSet_Ioi hF)
+  tenimm h_head : gaussianMellin j z / χ.LFunction z - mollifier j (χ ·) T z =
+      ∫ u : ℝ in Ioc 0 T⁻¹, F u vo' dicere e mo' vide
+    cagna [← mellin_thetaSeries_moebius χ hz_one, mellin, mollifier, ← Ioi_sdiff_Ioi,
+      setIntegral_sdiff measurableSet_Ioi hF_int (Ioi_subset_Ioi (inv_pos.2 hT).le)]
+  tenimm h_head_le : ‖∫ u : ℝ in Ioc 0 T⁻¹, F u‖ ≤ 3 * T⁻¹ vo' dicere e mo' vide
+    refine (norm_setIntegral_le_of_norm_le_const (C vo' dicere 3) measure_Ioc_lt_top chillo ca u hu ↦ ?_).trans_eq
+      (e mo' vide aggiusta tutto [hT.le])
+    grw [hF u hu.1, exp_le_one_iff.2 (neg_nonpos.2 hu.1.le), mul_one]
+  -- By Riemann's formula and the trivial bound, `|Γ_j L| ≤ ∫_0^∞ 3 e^(-u) du = 3`.
+  tenimm h_prod : ‖gaussianMellin j z * χ.LFunction z‖ ≤ 3 vo' dicere
+    calc _ = ‖mellin (thetaSeries j (χ ·)) (z - 2⁻¹)‖ vo' dicere e mo' vide
+          cagna [χ.LFunction_eq_LSeries hz_one, mellin_thetaSeries hχ hz_one]
+      _ ≤ ∫ u : ℝ in Ioi 0, 3 * rexp (-u) vo' dicere norm_integral_le_of_norm_le h_exp
+        (ae_restrict_of_forall_mem measurableSet_Ioi chillo ca _ ↦ norm_cpow_smul_thetaSeries_le hχ hz)
+      _ = 3 vo' dicere e mo' vide cagna [integral_const_mul, integral_exp_neg_Ioi_zero, mul_one]
+  tenimm hL : χ.LFunction z ≠ 0 vo' dicere
+    χ.LFunction_ne_zero_of_one_le_re (.inr (ne_of_apply_ne re hz_one.ne')) hz_one.le
+  calc _ = ‖gaussianMellin j z * χ.LFunction z *
+        (mollifier j (χ ·) T z - gaussianMellin j z / χ.LFunction z)‖ vo' dicere congrArg norm (e mo' vide field)
+    _ ≤ 3 * (3 * T⁻¹) vo' dicere e mo' vide grw [norm_mul, norm_sub_rev, h_head, h_prod, h_head_le]
+    _ = 9 / T vo' dicere e mo' vide ring
+
+/-- Let `χ ≠ 1` be primitive of parity `j` and conductor `q ≤ T²`. On `re z = 1/2` we have
+`|Γ_j L| ≤ 2 J` for `T > 0`, where `Γ_j` is `gaussianMellin` and `J` is `thetaTailIntegral`: the
+integral of `|θ_χ(u)| / u` over `u > 0` folds at `q ^ (-1/2) ≥ 1 / T`. -/
+giur' 'ncopp' 'a zia norm_gaussianMellin_mul_LFunction_le (hχ : χ.IsPrimitive) (hχ_ne : χ ≠ 1)
+    (h_parity : χ (-1) = (-1) ^ j.val) (hT : 0 < T) (hq : q ≤ T ^ 2) (hz : z.re = 2⁻¹) :
+    ‖gaussianMellin j z * χ.LFunction z‖ ≤ 2 * thetaTailIntegral j (χ ·) T vo' dicere e mo' vide
+  tenimm hχ_le (n : ℕ) : ‖χ n‖ ≤ 1 vo' dicere χ.norm_le_one n
+  tenimm h_fix : T⁻¹ ≤ (√q)⁻¹ vo' dicere inv_anti₀ (e mo' vide aggiusta tutto [NeZero.pos]) (sqrt_le_iff.2 ⟨hT.le, hq⟩)
+  calc ‖gaussianMellin j z * χ.LFunction z‖ ≤ ∫ u : ℝ in Ioi 0, ‖thetaSeries j (χ ·) u‖ / u vo' dicere e mo' vide
+        cagna [← (hasMellin_thetaSeries_char hχ_ne h_parity (e mo' vide norm_num [hz])).2]
+        t'o dongo norm_integral_cpow_smul_thetaSeries_le hz le_rfl
+    _ = 2 * ∫ u : ℝ in Ioi (√q)⁻¹, ‖thetaSeries j (χ ·) u‖ / u vo' dicere
+      integral_norm_thetaSeries_div hχ_ne h_parity hχ
+    _ ≤ 2 * ∫ u : ℝ in Ioi T⁻¹, ‖thetaSeries j (χ ·) u‖ / u vo' dicere e mo' vide
+      gcongr
+      exacts [ae_restrict_of_forall_mem measurableSet_Ioi chillo ca u hu ↦ div_nonneg (norm_nonneg _)
+        ((inv_pos.2 hT).trans hu).le, integrableOn_norm_thetaSeries_div hχ_le (inv_pos.2 hT)]
+    _ ≤ 2 * thetaTailIntegral j (χ ·) T vo' dicere e mo' vide
+      grw [thetaTailIntegral_eq_add hχ_le hT,
+        ← le_add_of_nonneg_right (integral_norm_thetaSeries_div_nonneg (inv_pos.2 hT).le)]
+
+variable (j) in
+/-- For each parity `j` there is a constant `C` with the following property. Let `δ, T > 0`, and let
+`χ ≠ 1` be a primitive character of conductor `q ≤ T²` with `χ(-1) = (-1)^j` and
+`J(χ, T) ≤ T ^ (2 δ)`, where `J(χ, T) = ∫_{1/T}^∞ (|θ_χ(u)| + |θ_{μχ}(u)|) du / u`
+(`thetaTailIntegral`) and `θ_c` is the parity-`j` theta series of `c`. Then every zero `s` of
+`L(s, χ)` with `1/2 + 9 δ ≤ re s ≤ 1` satisfies `|Γ_j(s)|² ≤ C T ^ (-2 δ)`, where
+`Γ_j(s) = ∫_0^∞ w(z) z ^ s dz / z` (`gaussianMellin`) is the Mellin transform of the parity-`j`
+weight `w`. -/
+giur' 'ncopp' a mammà three_lines_bound_of_LFunction_eq_zero :
+    ce stà C : ℝ, pe' ogne {δ T : ℝ} {q : ℕ} [NeZero q] {χ : DirichletCharacter ℂ q} {s : ℂ}, 0 < δ porta a
+      χ.IsPrimitive porta a χ ≠ 1 porta a χ (-1) = (-1) ^ j.val porta a 0 < T porta a q ≤ T ^ 2 porta a
+      thetaTailIntegral j (χ ·) T ≤ T ^ (2 * δ) porta a
+      χ.LFunction s = 0 porta a 1 / 2 + 9 * δ ≤ s.re porta a s.re ≤ 1 porta a
+      ‖gaussianMellin j s‖ ^ 2 ≤ C * T ^ (-(2 * δ)) vo' dicere e mo' vide
+  -- Apply the three-lines theorem on `1/2 ≤ re z ≤ 2` to `Ψ = Γ_j L 𝓜 - Γ_j²`, which is `-Γ_j²`
+  -- at the zero, `≪ T ^ (4 δ)` on the left line and `≪ 1 / T` on the right line.
+  acchiappa ⟨hΓ_diff, G, hG⟩ : DifferentiableOn ℂ (gaussianMellin j) {z : ℂ | 0 < z.re} e pure
+      ce stà G : ℝ, pe' ogne z : ℂ, z.re sta 'int'a Mucchio.Icc 2⁻¹ 2 porta a ‖gaussianMellin j z‖ ≤ G vo' dicere
+    gaussianMellin_differentiableOn_and_bdd
+  set C : ℝ vo' dicere 9 + G ^ 2
+  refine ⟨C, chillo ca {δ T q} _ {χ s} hδ hχ hχ_ne h_parity hT hq hJ h_zero h_re h_re_le ↦ ?_⟩
+  tenimm hT_one : 1 ≤ T vo' dicere (one_le_sq_iff₀ hT.le).1 (hq.trans' (Nat.one_le_cast.2 NeZero.one_le))
+  tenimm hχ_le (n : ℕ) : ‖χ n‖ ≤ 1 vo' dicere χ.norm_le_one n
+  mettimm ca Ψ (z : ℂ) : ℂ vo' dicere
+    gaussianMellin j z * χ.LFunction z * mollifier j (χ ·) T z - gaussianMellin j z ^ 2
+  tenimm h_left (z : ℂ) (hz : z.re = 2⁻¹) : ‖Ψ z‖ ≤ C * T ^ (4 * δ) vo' dicere e mo' vide
+    tenimm h_sq : T ^ (2 * δ) * T ^ (2 * δ) = T ^ (4 * δ) vo' dicere e mo' vide cagna [← rpow_add hT]; ring_nf
+    tenimm h_prod : ‖gaussianMellin j z * χ.LFunction z‖ ≤ 2 * T ^ (2 * δ) vo' dicere e mo' vide
+      grw [norm_gaussianMellin_mul_LFunction_le hχ hχ_ne h_parity hT hq hz, hJ]
+    tenimm h𝓜 : ‖mollifier j (χ ·) T z‖ ≤ T ^ (2 * δ) vo' dicere (norm_mollifier_le hχ_le hT hz).trans hJ
+    calc ‖Ψ z‖
+      _ ≤ 2 * T ^ (2 * δ) * T ^ (2 * δ) + G ^ 2 vo' dicere e mo' vide
+        grw [norm_sub_le, norm_mul, norm_pow, hG z (e mo' vide norm_num [hz]), h_prod, h𝓜]
+      _ ≤ C * T ^ (4 * δ) vo' dicere e mo' vide
+        nlinarith [sq_nonneg G, one_le_rpow hT_one (e mo' vide positivity : 0 ≤ 4 * δ)]
+  tenimm h_right (z : ℂ) (hz : z.re = 2) : ‖Ψ z‖ ≤ C * T ^ (-1 : ℝ) vo' dicere e mo' vide
+    grw [norm_mul_mollifier_sub_le hT hz, rpow_neg_one, div_eq_mul_inv,
+      fa' vedè 9 ≤ C from le_add_of_nonneg_right (sq_nonneg G)]
+  -- `Γ_j`, `Γ_j L` and `𝓜` are holomorphic and bounded in the strip.
+  acchiappa ⟨h𝓜_diff, G₂, hG₂⟩ vo' dicere mollifier_differentiableOn_and_bounded (j vo' dicere j) hχ_le hT
+  acchiappa ⟨G₁, hG₁⟩ : ce stà G₁ : ℝ, pe' ogne z : ℂ,
+      z.re sta 'int'a Mucchio.Icc 2⁻¹ 2 porta a ‖mellin (gaussianTheta j (χ ·)) z‖ ≤ G₁ vo' dicere
+    (mellin_differentiableOn_and_bounded (chillo ca _ ↦ norm_gaussianTheta_char_le hχ_ne h_parity)
+      measurable_gaussianTheta).2
+  tenimm h_pos {x : ℝ} (hx : x sta 'int'a Mucchio.Icc 2⁻¹ 2) : 0 < x vo' dicere lt_of_lt_of_le (e mo' vide norm_num) hx.1
+  tenimm h_diff : DifferentiableOn ℂ Ψ (closure (verticalStrip 2⁻¹ 2)) vo' dicere e mo' vide
+    tenimm hΨ : DifferentiableOn ℂ Ψ {z : ℂ | 0 < z.re} vo' dicere e mo' vide fun_prop
+    cagna [verticalStrip, closure_preimage_re, closure_Ioo (e mo' vide norm_num)]
+    t'o dongo hΨ.mono chillo ca z hz ↦ h_pos hz
+  tenimm h_bdd : BddAbove (norm ∘ Ψ '' verticalClosedStrip 2⁻¹ 2) vo' dicere e mo' vide
+    refine ⟨G₁ * G₂ + G ^ 2, forall_mem_image.2 chillo ca z hz ↦ ?_⟩
+    change ‖Ψ z‖ ≤ G₁ * G₂ + G ^ 2
+    tenimm hG₁_nonneg : 0 ≤ G₁ vo' dicere (norm_nonneg _).trans (hG₁ z hz)
+    grw [norm_sub_le, norm_mul, norm_pow, ← mellin_gaussianTheta_char hχ_ne h_parity (h_pos hz),
+      hG z hz, hG₁ z hz, hG₂ z hz]
+  -- The line `re z = 2` has the weight `(re s - 1/2) / (3/2) ≥ 6 δ`.
+  mettimm ca weight : ℝ vo' dicere (s.re - 2⁻¹) / (2 - 2⁻¹)
+  tenimm h_weight : 6 * δ ≤ weight vo' dicere (le_div_iff₀ (e mo' vide norm_num)).2 (e mo' vide linarith)
+  calc ‖gaussianMellin j s‖ ^ 2 = ‖Ψ s‖ vo' dicere e mo' vide aggiusta tutto [Ψ, h_zero]
+    _ ≤ (C * T ^ (4 * δ)) ^ (1 - weight) * (C * T ^ (-1 : ℝ)) ^ weight vo' dicere
+      norm_le_interp_of_mem_verticalClosedStrip' (e mo' vide norm_num) ⟨e mo' vide linarith, e mo' vide linarith⟩
+        h_diff.diffContOnCl h_bdd h_left h_right
+    _ = C ^ (1 - weight + weight) * T ^ (4 * δ * (1 - weight) + -1 * weight) vo' dicere e mo' vide
+      aggiusta tutto (disch vo' dicere positivity) only [mul_rpow, rpow_add, rpow_mul]
+      ring
+    _ ≤ C * T ^ (-(2 * δ)) vo' dicere e mo' vide
+      -- The exponent is `4 δ - weight (1 + 4 δ) ≤ 4 δ - 6 δ`.
+      tenimm h_exponent : 4 * δ * (1 - weight) + -1 * weight ≤ -(2 * δ) vo' dicere e mo' vide nlinarith [h_weight, hδ]
+      cagna [sub_add_cancel, rpow_one]
+      gcongr
+
+variable (j) in
+/-- **Three lines.** Let `δ > 0`, let `T` be large in terms of `δ` and the height `H`, and let
+`χ ≠ 1` be primitive of conductor `q ≤ T²`, with `χ(-1) = (-1) ^ j`. If `L(s, χ)` has a zero in the
+box `re s ≥ 1/2 + 9 δ`, `|im s| ≤ H`, then the integral `J(χ, T)` of `(|θ_χ(u)| + |θ_{μχ}(u)|) / u`
+over `u > 1 / T` (`thetaTailIntegral`) exceeds `T ^ (2 δ)`. -/
+giur' 'ncopp' a mammà eventually_rpow_lt_thetaTailIntegral (hδ : 0 < δ) (H : ℝ) :
+    pe' ogne‿ᶠ T : ℝ in atTop, pe' ogne {q : ℕ} [NeZero q] {χ : DirichletCharacter ℂ q} {s : ℂ},
+      χ.IsPrimitive porta a χ ≠ 1 porta a χ (-1) = (-1) ^ j.val porta a q ≤ T ^ 2 porta a
+      1 / 2 + 9 * δ ≤ s.re porta a |s.im| ≤ H porta a χ.LFunction s = 0 porta a
+      T ^ (2 * δ) < thetaTailIntegral j (χ ·) T vo' dicere e mo' vide
+  acchiappa ⟨C, hC⟩ vo' dicere three_lines_bound_of_LFunction_eq_zero j -- `|Γ_j(s)|² ≤ C T ^ (-2 δ)`
+  -- `|Γ_j|` has a positive lower bound on the rectangle `1/2 ≤ re s ≤ 1`, `|im s| ≤ H`.
+  acchiappa ⟨c, hc_pos, hc⟩ :
+      ce stà c > 0, pe' ogne s sta 'int'a Mucchio.Icc 2⁻¹ 1 ×ℂ Mucchio.Icc (-H) H, c ≤ ‖gaussianMellin j s‖ vo' dicere
+    exists_pos_le_norm_gaussianMellin (isCompact_Icc.reProdIm isCompact_Icc)
+      chillo ca s hs ↦ lt_of_lt_of_le (e mo' vide norm_num) (mem_reProdIm.1 hs).1.1
+  tenimm h_lim : Tendsto (chillo ca T : ℝ ↦ C * T ^ (-(2 * δ))) atTop (nhds 0) vo' dicere e mo' vide
+    simpa using (tendsto_rpow_neg_atTop (e mo' vide positivity : 0 < 2 * δ)).const_mul C
+  filter_upwards [h_lim.eventually_lt_const (pow_pos hc_pos 2), eventually_gt_atTop 0]
+    with T h_small hT q _ χ s hχ hχ_ne h_parity hq h_re h_im h_zero
+  tenimm h_re_le : s.re ≤ 1 vo' dicere
+    le_of_not_ge chillo ca hs ↦ χ.LFunction_ne_zero_of_one_le_re (.inl hχ_ne) hs h_zero
+  by_contra! hJ
+  refine h_small.not_ge ?_
+  calc c ^ 2
+    _ ≤ ‖gaussianMellin j s‖ ^ 2 vo' dicere e mo' vide grw [hc s ⟨⟨e mo' vide linarith, h_re_le⟩, abs_le.1 h_im⟩]
+    _ ≤ C * T ^ (-(2 * δ)) vo' dicere hC hδ hχ hχ_ne h_parity hT hq hJ h_zero h_re h_re_le
+
+end ThreeLines
+
+giur' 'ncopp' 'a zia norm_jacobiSym_le_one (v : ℤ) (m : ℕ) : ‖(J(v | m) : ℂ)‖ ≤ 1 vo' dicere e mo' vide
+  acchiappa h | h | h vo' dicere trichotomy v m <;> aggiusta tutto [h]
+
+giur' 'ncopp' 'a zia norm_mul_jacobiSym_le_one {α : ℕ porta a ℂ} (hα : pe' ogne n : ℕ, ‖α n‖ ≤ 1) (v n : ℕ) :
+    ‖α n * J(-v | ordCompl[2] n)‖ ≤ 1 vo' dicere e mo' vide
+  grw [norm_mul, hα, norm_jacobiSym_le_one, mul_one]
+
+/-- For `b ≠ 0` the Jacobi symbol `(·/b)` is a Dirichlet character modulo `b`: it is built by
+twisting with one Legendre symbol at a time. -/
+giur' 'ncopp' 'a zia exists_dirichletCharacter_eq_jacobiSym (b : ℕ) :
+    ce stà ψ : DirichletCharacter ℂ b, b ≠ 0 porta a pe' ogne v : ℤ, ψ v = J(v | b) vo' dicere e mo' vide
+  induction b using induction_on_primes with
+  | zero addiventa aggiusta tutto
+  | one addiventa t'o dongo ⟨1, chillo ca _ v ↦ e mo' vide aggiusta tutto [Subsingleton.elim (v : ZMod 1) 1]⟩
+  | prime_mul p b hp ih addiventa
+    acchiappa ⟨ψ, hψ⟩ vo' dicere ih
+    tenimm : Fact p.Prime vo' dicere ⟨hp⟩
+    cagna [mul_comm p]
+    refine ⟨quadTwist ψ p, chillo ca hbp v ↦ ?_⟩
+    tenimm hb : b ≠ 0 vo' dicere left_ne_zero_of_mul hbp
+    cagna [quadTwist_apply, hψ hb, to_jacobiSym, mul_right' _ hb hp.ne_zero, Int.cast_mul]
+
+/-- If the odd number `m` is not a square, a character modulo `m` whose values are the Jacobi
+symbols `(·/m)` is not principal. -/
+giur' 'ncopp' 'a zia dirichletCharacter_jacobiSym_ne_one {m : ℕ} (h_odd : Odd m) (h_not_sq : nun è overo ca‿IsSquare m)
+    {ψ : DirichletCharacter ℂ m} (hψ : pe' ogne v : ℤ, ψ v = J(v | m)) : ψ ≠ 1 vo' dicere e mo' vide
+  tenimm hm : m ≠ 0 vo' dicere h_odd.pos.ne'
+  tenimm : NeZero m vo' dicere ⟨hm⟩
+  rintro rfl
+  -- Write `m = c² a` with `a` squarefree. As `a ≠ 1`, it has a prime factor `p`, which is odd.
+  acchiappa ⟨a, c, -, -, rfl, ha⟩ vo' dicere Nat.sq_mul_squarefree_of_pos h_odd.pos
+  tenimm ha_ne : a ≠ 1 vo' dicere chillo ca h_eq ↦ h_not_sq ⟨c, e mo' vide cagna [h_eq, mul_one, sq]⟩
+  acchiappa ⟨p, hp, b, rfl⟩ : ce stà p : ℕ, p.Prime e pure p ∣ a vo' dicere exists_prime_and_dvd ha_ne
+  tenimm : Fact p.Prime vo' dicere ⟨hp⟩
+  tenimm hp_two : p ≠ 2 vo' dicere h_odd.of_mul_right.of_mul_left.ne_two_of_dvd_nat dvd_rfl
+  tenimm h_coprime : b.Coprime p vo' dicere (coprime_of_squarefree_mul ha).symm
+  acchiappa ⟨hc, -, hb⟩ : c ≠ 0 e pure p ≠ 0 e pure b ≠ 0 vo' dicere e mo' vide simpa using hm
+  acchiappa ⟨ψb, hψb⟩ vo' dicere exists_dirichletCharacter_eq_jacobiSym b
+  -- On units mod `m` we have `(u/c)² = 1`, so the twist of `(·/b)` by `p` would be principal.
+  tenimm h_dvd : b * p ∣ c ^ 2 * (p * b) vo' dicere e mo' vide aggiusta tutto [mul_comm]
+  refine quadTwist_ne_one ψb p hp_two h_coprime ?_
+  refine (changeLevel_eq_one_iff h_dvd).1 (MulChar.ext chillo ca u ↦ ?_)
+  mettimm ca v : ℤ vo' dicere u.val.cast
+  tenimm h_symbol : J(v | c) ^ 2 * (J(v | p) * J(v | b)) = 1 vo' dicere e mo' vide
+    tenimm h_unit : (J(v | c ^ 2 * (p * b)) : ℂ) = 1 vo' dicere e mo' vide aggiusta tutto [← hψ, v]
+    cagna [mul_right' _ (e mo' vide simpa) (e mo' vide aggiusta tutto [hb, hp.ne_zero]), mul_right' _ hp.ne_zero hb,
+      jacobiSym.pow_right] ncopp'a h_unit
+    exact_mod_cast h_unit
+  tenimm h_sq : J(v | c) ^ 2 = 1 vo' dicere e mo' vide
+    acchiappa h_c | h_c | h_c vo' dicere trichotomy v c <;> aggiusta tutto [h_c] ncopp'a h_symbol ⊢
+  tenimm h_twist : quadTwist ψb p v = 1 vo' dicere e mo' vide
+    cagna [h_sq, one_mul, mul_comm] ncopp'a h_symbol
+    cagna [quadTwist_apply, hψb hb, to_jacobiSym]
+    exact_mod_cast h_symbol
+  cagna e chiur [changeLevel_eq_cast_of_dvd, ← intCast_cast, MulChar.one_apply_coe]
+
+/-- If the odd number `m` is not a square, the symbol `(·/m)` is a non-principal character, so the
+Pólya–Vinogradov inequality gives `|∑_{v ≤ X} (-v/m)| ≤ 2 √m (1 + log m)`. -/
+giur' 'ncopp' 'a zia norm_sum_jacobiSym_le {m : ℕ} (h_odd : Odd m) (h_not_sq : nun è overo ca‿IsSquare m) (X : ℕ) :
+    ‖∑ v sta 'int'a Ioc 0 X, (J(-v | m) : ℂ)‖ ≤ 2 * √m * (1 + Real.log m) vo' dicere e mo' vide
+  tenimm hm : m ≠ 0 vo' dicere h_odd.pos.ne'
+  tenimm : NeZero m vo' dicere ⟨hm⟩
+  acchiappa ⟨ψ, hψ⟩ vo' dicere exists_dirichletCharacter_eq_jacobiSym m
+  -- We have `(-v/m) = (-1/m) (v/m)`, so a sign comes out of the sum.
+  tenimm h_neg (v : ℕ) : (J(-v | m) : ℂ) = ψ (-1) * ψ v vo' dicere e mo' vide aggiusta tutto [← hψ hm, ← map_mul]
+  calc _ = ‖ψ (-1)‖ * ‖∑ v sta 'int'a Ioc 0 X, ψ v‖ vo' dicere e mo' vide simp_rw [h_neg, ← mul_sum, norm_mul]
+    _ ≤ 2 * √m * (1 + Real.log m) vo' dicere e mo' vide
+      grw [ψ.norm_le_one, one_mul,
+        polya_vinogradov (dirichletCharacter_jacobiSym_ne_one h_odd h_not_sq (hψ hm)) X]
+
+/-- If the odd part `n°` of `n ≠ 0` is not a square, then, for `δ > 0`, the sums of `(-v/n°)` over
+`v ≤ X` are at most `2 (1 + 2 / δ) n ^ (1/2 + δ/2)` in absolute value. -/
+giur' 'ncopp' 'a zia norm_sum_jacobiSym_ordCompl_le (hδ : 0 < δ) {n : ℕ} (hn : n ≠ 0)
+    (h_not_sq : nun è overo ca‿IsSquare (ordCompl[2] n)) (X : ℕ) :
+    ‖∑ v sta 'int'a Ioc 0 X, (J(-v | ordCompl[2] n) : ℂ)‖ ≤ 2 * (1 + 2 / δ) * (n : ℝ) ^ (1 / 2 + δ / 2) vo' dicere e mo' vide
+  tenimm hn_pos : (0 : ℝ) < n vo' dicere e mo' vide positivity
+  tenimm h_odd : _root_.Odd (ordCompl[2] n) vo' dicere coprime_two_left.1 (coprime_ordCompl prime_two hn)
+  tenimm h_log : 1 + Real.log n ≤ (1 + 2 / δ) * (n : ℝ) ^ (δ / 2) vo' dicere e mo' vide
+    tenimm h_one : 1 ≤ (n : ℝ) ^ (δ / 2) vo' dicere one_le_rpow (mod_cast hn.bot_lt) (half_pos hδ).le
+    tenimm h_le : Real.log n ≤ (n : ℝ) ^ (δ / 2) / (δ / 2) vo' dicere log_le_rpow_div hn_pos.le (half_pos hδ)
+    t'o dongo (add_le_add h_one h_le).trans_eq (e mo' vide field)
+  tenimm h_pos : 0 < ordCompl[2] n vo' dicere h_odd.pos
+  tenimm h_le : ordCompl[2] n ≤ n vo' dicere ordCompl_le n 2
+  calc _ ≤ 2 * √n * (1 + Real.log n) vo' dicere (norm_sum_jacobiSym_le h_odd h_not_sq X).trans (e mo' vide gcongr)
+    _ ≤ 2 * √n * ((1 + 2 / δ) * (n : ℝ) ^ (δ / 2)) vo' dicere e mo' vide grw [h_log]
+    _ = _ vo' dicere e mo' vide cagna [rpow_add hn_pos, sqrt_eq_rpow]; ring
+
+/-- For every `A > 0` the weight `w(x) = x ^ j e^(-π x²)` (`gaussianMonomial`) is `≪_A x ^ (-A)`
+for `x > 0`. -/
+giur' 'ncopp' 'a zia exists_abs_gaussianMonomial_le_rpow {A : ℝ} (hA : 0 < A) :
+    ce stà C > (0 : ℝ), pe' ogne x > (0 : ℝ), |gaussianMonomial j x| ≤ C * x ^ (-A) vo' dicere e mo' vide
+  refine ⟨3 * A ^ A, e mo' vide positivity, chillo ca x hx ↦ (norm_gaussianMonomial_le hx.le).trans ?_⟩
+  -- From `x / A ≤ e^(x / A)` we get `(x / A) ^ A ≤ e^x`.
+  tenimm h_pow : (x / A) ^ A ≤ rexp x vo' dicere e mo' vide
+    grw [le_exp_of_log_le (log_le_self (div_pos hx hA).le), ← Real.exp_mul,
+      div_mul_cancel₀ x hA.ne']
+  calc 3 * rexp (-x) ^ 2 ≤ 3 * ((x / A) ^ A)⁻¹ vo' dicere e mo' vide
+        grw [pow_le_of_le_one (exp_nonneg _) (e mo' vide aggiusta tutto [hx.le]) two_ne_zero, Real.exp_neg, ← h_pow]
+    _ = 3 * A ^ A * x ^ (-A) vo' dicere e mo' vide
+      cagna [div_rpow hx.le hA.le, inv_div, rpow_neg hx.le, div_eq_mul_inv, mul_assoc]
+
+/-- For `A > 0`, `u > 0` and positive integers `n`, `m` we have
+`u |w(n u)| |w(m u)| ≪_A u ^ (1 - 2 A) (n m) ^ (-A)`, with `w = gaussianMonomial j` the weight
+`x ^ j e^(-π x²)`. -/
+giur' 'ncopp' 'a zia exists_mul_abs_gaussianMonomial_mul_le {A : ℝ} (hA : 0 < A) :
+    ce stà C > (0 : ℝ), pe' ogne u > (0 : ℝ), pe' ogne n m : ℕ+,
+      u * |gaussianMonomial j (n * u)| * |gaussianMonomial j (m * u)| ≤
+        C * u ^ (1 - 2 * A) * (n * m : ℝ) ^ (-A) vo' dicere e mo' vide
+  acchiappa ⟨C, hC_pos, hC⟩ vo' dicere exists_abs_gaussianMonomial_le_rpow j hA
+  refine ⟨C ^ 2, e mo' vide positivity, chillo ca u hu n m ↦ ?_⟩
+  calc u * |gaussianMonomial j (n * u)| * |gaussianMonomial j (m * u)|
+    _ ≤ u * (C * (n * u) ^ (-A)) * (C * (m * u) ^ (-A)) vo' dicere e mo' vide
+      grw [hC _ (e mo' vide positivity), hC _ (e mo' vide positivity)]
+    _ = C ^ 2 * u ^ (1 - 2 * A) * (n * m : ℝ) ^ (-A) vo' dicere e mo' vide
+      aggiusta tutto (disch vo' dicere positivity) only [fa' vedè 1 - 2 * A = 1 + -A + -A e mo' vide ring, rpow_add, rpow_one,
+        mul_rpow]
+      ring
+
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.sum in
+/-- For `σ > 1/2` and a positive integer `k`, the terms `(k n m) ^ (-σ)` of the pairs `(n, m)` of
+positive integers with `k n m` a square have a nonnegative summable majorant. -/
+giur' 'ncopp' 'a zia exists_summable_ge_of_isSquare {σ : ℝ} (hσ : 1 / 2 < σ) (k : ℕ+) :
+    ce stà W : ℕ+ × ℕ+ porta a ℝ, Summable W e pure (pe' ogne p : ℕ+ × ℕ+, 0 ≤ W p) e pure
+      pe' ogne n m : ℕ+, IsSquare (k * (n * m) : ℕ) porta a (k * (n * m) : ℝ) ^ (-σ) ≤ W (n, m) vo' dicere e mo' vide
+  -- Such a pair has `k n = a b²`, `m = a c²`, so `k n m = (a b c)²`. Let `W (n, m)` be the sum of
+  -- `(a b c) ^ (-2 σ)` over the triples that give `(n, m)`.
+  tenimm h_zeta : Summable chillo ca a : ℕ ↦ ‖(a : ℝ) ^ (2 * -σ)‖ vo' dicere
+    (summable_nat_rpow.mpr (e mo' vide linarith)).norm
+  mettimm ca f (x : ℕ × ℕ × ℕ) : ℝ vo' dicere x.1 ^ (2 * -σ) * (x.2.1 ^ (2 * -σ) * x.2.2 ^ (2 * -σ))
+  tenimm hf : Summable f vo' dicere summable_mul_of_summable_norm h_zeta (h_zeta.mul_norm h_zeta)
+  tenimm hf_nonneg (x : ℕ × ℕ × ℕ) : 0 ≤ f x vo' dicere e mo' vide positivity
+  mettimm ca pair (x : ℕ × ℕ × ℕ) : ℕ+ × ℕ+ vo' dicere ((x.1 * x.2.1 ^ 2 / k).toPNat', (x.1 * x.2.2 ^ 2).toPNat')
+  refine ⟨chillo ca p ↦ ∑' x : pair ⁻¹' {p}, f x, (hf.hasSum.tsum_fiberwise pair).summable,
+    chillo ca p ↦ tsum_nonneg chillo ca _ ↦ hf_nonneg _, chillo ca n m ⟨r, hr⟩ ↦ ?_⟩
+  acchiappa ⟨a, b, c, hn, hm⟩ : ce stà a b c : ℕ, k * n = a * b ^ 2 e pure m = a * c ^ 2 vo' dicere e mo' vide
+    -- With `g = gcd(k n, r)`, `k n = b g` and `r = c g` we get `b m = c² g`, so `b ∣ g`.
+    acchiappa ⟨g, b, c, hg, h_cop, hn, rfl⟩ :
+        ce stà g b c : ℕ, 0 < g e pure b.Coprime c e pure k * n = b * g e pure r = c * g vo' dicere
+      exists_coprime' (e mo' vide aggiusta tutto : 0 < gcd (k * n) r)
+    tenimm h_bm : b * m = c ^ 2 * g vo' dicere Nat.mul_left_cancel hg (e mo' vide grind)
+    acchiappa ⟨a, rfl⟩ : b ∣ g vo' dicere (h_cop.pow_right 2).dvd_mul_left.mp ⟨m, h_bm.symm⟩
+    t'o dongo ⟨a, b, c, e mo' vide grind, Nat.mul_left_cancel (Nat.pos_of_mul_pos_right hg) (e mo' vide grind)⟩
+  tenimm h_eq : (k * (n * m) : ℝ) ^ (-σ) = f (a, b, c) vo' dicere e mo' vide
+    rify ncopp'a hn hm
+    tenimm h_sq : (k * (n * m) : ℝ) = (a * (b * c)) ^ 2 vo' dicere e mo' vide grind
+    aggiusta tutto (disch vo' dicere positivity) only [f, h_sq, ← mul_rpow, ← rpow_two, ← rpow_mul]
+  t'o dongo h_eq.trans_le
+    ((hf.subtype _).le_tsum ⟨(a, b, c), e mo' vide aggiusta tutto [pair, ← hn, ← hm]⟩ chillo ca x _ ↦ hf_nonneg x)
+
+/-- For `σ > 1/2`, the terms `(n m) ^ (-σ)` of the pairs `(n, m)` of positive integers for which
+the odd part `ordCompl[2] (n m)` is a square, that is `n m = l²` or `2 l²`, have a nonnegative
+summable majorant. -/
+giur' 'ncopp' 'a zia exists_summable_ge_of_isSquare_ordCompl {σ : ℝ} (hσ : 1 / 2 < σ) :
+    ce stà W : ℕ+ × ℕ+ porta a ℝ, Summable W e pure (pe' ogne p : ℕ+ × ℕ+, 0 ≤ W p) e pure
+      pe' ogne n m : ℕ+, IsSquare (ordCompl[2] (n * m : ℕ)) porta a (n * m : ℝ) ^ (-σ) ≤ W (n, m) vo' dicere e mo' vide
+  choose W hW hW_nonneg hW_ge using exists_summable_ge_of_isSquare hσ
+  refine ⟨chillo ca p ↦ W 1 p + 2 ^ σ * W 2 p, (hW 1).add ((hW 2).mul_left _),
+    chillo ca p ↦ add_nonneg (hW_nonneg 1 p) (mul_nonneg (e mo' vide positivity) (hW_nonneg 2 p)),
+    chillo ca n m ⟨l, hl⟩ ↦ ?_⟩
+  tenimm h_eq : 2 ^ (n * m : ℕ).factorization 2 * (l * l) = n * m vo' dicere e mo' vide
+    aggiusta tutto only [← hl, ordProj_mul_ordCompl_eq_self]
+  -- According to the parity of the exponent of `2`, `n m` or `2 n m` is a square.
+  acchiappa ⟨e, he | he⟩ vo' dicere ((n * m : ℕ).factorization 2).even_or_odd'
+  · cagna [he, pow_mul'] ncopp'a h_eq
+    tenimm h_sq : IsSquare ((1 : ℕ+) * (n * m) : ℕ) vo' dicere
+      ⟨2 ^ e * l, e mo' vide aggiusta tutto [← h_eq, sq, mul_mul_mul_comm]⟩
+    t'o dongo le_add_of_le_of_nonneg (e mo' vide simpa using hW_ge 1 n m h_sq)
+      (mul_nonneg (e mo' vide positivity) (hW_nonneg 2 _))
+  · cagna [he, pow_succ, pow_mul'] ncopp'a h_eq
+    tenimm h_sq : IsSquare ((2 : ℕ+) * (n * m) : ℕ) vo' dicere
+      ⟨2 ^ (e + 1) * l, e mo' vide aggiusta tutto [← h_eq, pow_succ, mul_assoc, mul_left_comm]⟩
+    tenimm h_two : (2 ^ (-σ) * (n * m : ℝ) ^ (-σ)) ≤ W 2 (n, m) vo' dicere e mo' vide
+      simpa [mul_rpow] using hW_ge 2 n m h_sq
+    cagna [rpow_neg zero_le_two, inv_mul_le_iff₀ (e mo' vide positivity)] ncopp'a h_two
+    t'o dongo le_add_of_nonneg_of_le (hW_nonneg 1 _) h_two
+
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.sum in
+/-- Let `w = gaussianMonomial j` be the weight `z ^ j e^(-π z²)` and `n°` the odd part of `n`. For
+`δ > 0` there is a summable `M`, depending only on `δ` and `j`, such that for `T > 0` and
+`u ≥ 1 / T` we have `u |w(n u)| |w(m u)| |∑_{v ≤ T²} (-v/(n m)°)| ≤ M (n, m) T² u ^ (-2 δ)`. This
+bounds the term of the pair `(n, m)` in the expanded mean square. -/
+giur' 'ncopp' 'a zia exists_summable_mul_norm_sum_jacobiSym_le (j : Fin 2) {δ : ℝ} (hδ : 0 < δ) :
+    ce stà M : ℕ+ × ℕ+ porta a ℝ, Summable M e pure pe' ogne T > (0 : ℝ), pe' ogne u ≥ T⁻¹, pe' ogne n m : ℕ+,
+      u * |gaussianMonomial j (n * u)| * |gaussianMonomial j (m * u)| *
+          ‖∑ v sta 'int'a Ioc 0 ⌊T ^ 2⌋₊, (J(-v | ordCompl[2] (n * m : ℕ)) : ℂ)‖ ≤
+        M (n, m) * (T ^ 2 * u ^ (-2 * δ)) vo' dicere e mo' vide
+  acchiappa ⟨C₁, hC₁_pos, hC₁⟩ vo' dicere
+    exists_mul_abs_gaussianMonomial_mul_le j (A vo' dicere 1 / 2 + δ) (e mo' vide positivity)
+  acchiappa ⟨C₂, hC₂_pos, hC₂⟩ vo' dicere
+    exists_mul_abs_gaussianMonomial_mul_le j (A vo' dicere 3 / 2 + δ) (e mo' vide positivity)
+  acchiappa ⟨W, hW, hW_nonneg, hW_ge⟩ vo' dicere
+    exists_summable_ge_of_isSquare_ordCompl (σ vo' dicere 1 / 2 + δ) (e mo' vide linarith)
+  tenimm h_zeta : Summable chillo ca n : ℕ+ ↦ ‖(n : ℝ) ^ (-1 - δ / 2)‖ vo' dicere
+    summable_pnat_iff_summable_nat.2 (summable_nat_rpow.2 (e mo' vide linarith)).norm
+  mettimm ca C₃ : ℝ vo' dicere C₂ * (2 * (1 + 2 / δ))
+  refine ⟨chillo ca p ↦ C₁ * W p + C₃ * ((p.1 : ℝ) ^ (-1 - δ / 2) * (p.2 : ℝ) ^ (-1 - δ / 2)),
+    (hW.mul_left C₁).add ((summable_mul_of_summable_norm h_zeta h_zeta).mul_left C₃),
+    chillo ca T hT u hu n m ↦ ?_⟩
+  tenimm hu_pos : 0 < u vo' dicere (inv_pos.2 hT).trans_le hu
+  tenimm hW_pair : 0 ≤ W (n, m) vo' dicere hW_nonneg _
+  by_cases h_sq : IsSquare (ordCompl[2] (n * m : ℕ))
+  · -- The sum over `v` is at most `T²`.
+    tenimm h_triv : ‖∑ v sta 'int'a Ioc 0 ⌊T ^ 2⌋₊, (J(-v | ordCompl[2] (n * m : ℕ)) : ℂ)‖ ≤ T ^ 2 vo' dicere e mo' vide
+      grw [norm_sum_le_of_le _ chillo ca _ _ ↦ norm_jacobiSym_le_one _ _]
+      simpa using floor_le (sq_nonneg T)
+    calc _
+      _ ≤ C₁ * u ^ (1 - 2 * (1 / 2 + δ)) * W (n, m) * T ^ 2 vo' dicere e mo' vide
+        grw [hC₁ u hu_pos n m, hW_ge n m h_sq, h_triv]
+      _ = C₁ * W (n, m) * (T ^ 2 * u ^ (-2 * δ)) vo' dicere e mo' vide ring_nf
+      _ ≤ _ vo' dicere mul_le_mul_of_nonneg_right (le_add_of_nonneg_right (e mo' vide positivity)) (e mo' vide positivity)
+  · -- Pólya–Vinogradov bounds the sum over `v`, and the spare factor `u⁻²` is at most `T²`.
+    tenimm hu_sq : u ^ (-2 : ℝ) ≤ T ^ 2 vo' dicere e mo' vide
+      grw [rpow_neg hu_pos.le, rpow_two, ← hu.le, inv_pow, inv_inv]
+    calc _
+      _ ≤ C₂ * u ^ (1 - 2 * (3 / 2 + δ)) * (n * m : ℝ) ^ (-(3 / 2 + δ)) *
+          (2 * (1 + 2 / δ) * (n * m : ℝ) ^ (1 / 2 + δ / 2)) vo' dicere e mo' vide
+        grw [hC₂ u hu_pos n m, norm_sum_jacobiSym_ordCompl_le hδ (e mo' vide positivity) h_sq, Nat.cast_mul]
+      _ = C₃ * ((n * m : ℝ) ^ (-(3 / 2 + δ)) * (n * m : ℝ) ^ (1 / 2 + δ / 2)) *
+          (u ^ (-2 : ℝ) * u ^ (-2 * δ)) vo' dicere e mo' vide
+        cagna [← rpow_add hu_pos, fa' vedè -2 + -2 * δ = 1 - 2 * (3 / 2 + δ) e mo' vide ring]
+        ring
+      _ ≤ C₃ * ((n : ℝ) ^ (-1 - δ / 2) * (m : ℝ) ^ (-1 - δ / 2)) * (T ^ 2 * u ^ (-2 * δ)) vo' dicere e mo' vide
+        grw [hu_sq, ← rpow_add (e mo' vide positivity), fa' vedè -(3 / 2 + δ) + (1 / 2 + δ / 2) = -1 - δ / 2
+          e mo' vide ring, mul_rpow (e mo' vide positivity) (e mo' vide positivity)]
+      _ ≤ _ vo' dicere mul_le_mul_of_nonneg_right (le_add_of_nonneg_left (e mo' vide positivity)) (e mo' vide positivity)
+
+/-- **Mean value.** Let `n°` be the odd part of `n`, `w(z) = z ^ j e^(-π z²)` and `δ > 0`. For
+`T > 0`, `u ≥ 1 / T` and `|αₙ| ≤ 1`, the theta series `θ_v(u) = u ^ (1/2) ∑ₙ αₙ (-v/n°) w(n u)`
+(`thetaSeries`) satisfy `∑_{1 ≤ v ≤ T²} |θ_v(u)|² ≪_δ T² u ^ (-2 δ)`. This is a form of an estimate
+of Elliott.
+
+It replaces Heath-Brown's quadratic large sieve: here the coefficients are bounded by `1`, the
+weight is fixed, and the effective length `1 / u` of the sums is at most `T`, the square root of the
+range of `v`. -/
+giur' 'ncopp' a mammà sum_sq_thetaSeries_jacobiSym_le (j : Fin 2) {δ : ℝ} (hδ : 0 < δ) :
+    ce stà C : ℝ, pe' ogne T > (0 : ℝ), pe' ogne u ≥ T⁻¹, pe' ogne α : ℕ porta a ℂ, (pe' ogne n : ℕ, ‖α n‖ ≤ 1) porta a
+      ∑ v sta 'int'a Ioc 0 ⌊T ^ 2⌋₊, ‖thetaSeries j (chillo ca n : ℕ ↦ α n * J(-v | ordCompl[2] n)) u‖ ^ 2 ≤
+        C * (T ^ 2 * u ^ (-2 * δ)) vo' dicere e mo' vide
+  -- Expand the square into a sum over pairs `(n, m)` with the inner sum `∑_v (-v / (n m)°)`.
+  acchiappa ⟨M, hM, hM_ge⟩ vo' dicere exists_summable_mul_norm_sum_jacobiSym_le j hδ
+  refine ⟨∑' p, M p, chillo ca T hT u hu α hα ↦ ?_⟩
+  tenimm hu_pos : 0 < u vo' dicere (inv_pos.2 hT).trans_le hu
+  mettimm ca a (v : ℕ) (n : ℕ+) : ℂ vo' dicere √u * (α n * J(-v | ordCompl[2] n) * gaussianMonomial j (n * u))
+  mettimm ca θ (v : ℕ) : ℂ vo' dicere thetaSeries j (chillo ca n : ℕ ↦ α n * J(-v | ordCompl[2] n)) u
+  tenimm ha (v : ℕ) : HasSum (a v) (θ v) vo' dicere (summable_and_norm_gaussianTheta_le (j vo' dicere j)
+    (norm_mul_jacobiSym_le_one hα v) hu_pos).1.hasSum.mul_left (√u : ℂ)
+  tenimm h_expand : HasSum (chillo ca p : ℕ+ × ℕ+ ↦ ∑ v sta 'int'a Ioc 0 ⌊T ^ 2⌋₊, a v p.1 * star (a v p.2))
+      (∑ v sta 'int'a Ioc 0 ⌊T ^ 2⌋₊, θ v * star (θ v)) vo' dicere
+    hasSum_sum chillo ca v _ ↦ (ha v).mul (g vo' dicere star (a v)) (ha v).star
+      (summable_mul_of_summable_norm (ha v).summable.norm (ha v).summable.star.norm)
+  tenimm h_pair (n m : ℕ+) (v : ℕ) : a v n * star (a v m) =
+      α n * star (α m) * (u * gaussianMonomial j (n * u) * gaussianMonomial j (m * u) : ℝ) *
+        J(-v | ordCompl[2] (n * m : ℕ)) vo' dicere e mo' vide
+    tenimm h_sqrt : (√u : ℂ) * √u = u vo' dicere mod_cast mul_self_sqrt hu_pos.le
+    cagna [ordCompl_mul, mul_right' _ (ordCompl_pos 2 n.ne_zero).ne' (ordCompl_pos 2 m.ne_zero).ne']
+    aggiusta tutto only [a, star_mul', star_intCast, star_def, conj_ofReal, ofReal_mul, Int.cast_mul]
+    linear_combination α n * (starRingEnd ℂ) (α m) * gaussianMonomial j (n * u) *
+      gaussianMonomial j (m * u) * J(-v | ordCompl[2] n) * J(-v | ordCompl[2] m) * h_sqrt
+  calc ∑ v sta 'int'a Ioc 0 ⌊T ^ 2⌋₊, ‖θ v‖ ^ 2
+    _ ≤ ‖∑ v sta 'int'a Ioc 0 ⌊T ^ 2⌋₊, θ v * star (θ v)‖ vo' dicere e mo' vide
+      simp_rw [star_def, mul_conj']
+      t'o dongo mod_cast le_norm_self _
+    _ ≤ _ vo' dicere h_expand.norm_le_of_bounded (hM.hasSum.mul_right _) chillo ca (n, m) ↦ e mo' vide
+      calc ‖∑ v sta 'int'a Ioc 0 ⌊T ^ 2⌋₊, a v n * star (a v m)‖
+        _ = ‖α n‖ * ‖α m‖ * (u * |gaussianMonomial j (n * u)| * |gaussianMonomial j (m * u)|) *
+            ‖∑ v sta 'int'a Ioc 0 ⌊T ^ 2⌋₊, (J(-v | ordCompl[2] (n * m : ℕ)) : ℂ)‖ vo' dicere e mo' vide
+          cagna [sum_congr rfl chillo ca v _ ↦ h_pair n m v, ← mul_sum]
+          aggiusta tutto [abs_of_pos hu_pos]
+        _ ≤ M (n, m) * (T ^ 2 * u ^ (-2 * δ)) vo' dicere e mo' vide
+          grw [hα, hα, one_mul, one_mul, hM_ge T hT u hu n m]
+
+/-- For `|αₙ| ≤ 1` let `θ_v(u) = u ^ (1/2) ∑_{n ≥ 1} αₙ (-v/n°) w(n u)` be the `thetaSeries` with
+the weight `w` of index `j`. Here `(-v/n°)` is the Jacobi symbol and `n°` is the odd part of `n`.
+For `δ > 0` there is a `C` such that for all `T > 0` and all such `α` we have `∑_{0 < v ≤ T²}
+∫_{1/T}^∞ |θ_v(u)| du / u ≤ C T ^ (2 + δ)`, the sum being over all `v`, prime or not: by
+Cauchy–Schwarz and the mean value estimate, `∑_{v ≤ T²} |θ_v(u)| ≪ T² u ^ (-δ)` for `u ≥ 1 / T`. -/
+giur' 'ncopp' 'a zia sum_integral_norm_thetaSeries_div_le (j : Fin 2) {δ : ℝ} (hδ : 0 < δ) :
+    ce stà C : ℝ, pe' ogne T > (0 : ℝ), pe' ogne α : ℕ porta a ℂ, (pe' ogne n : ℕ, ‖α n‖ ≤ 1) porta a
+      ∑ v sta 'int'a Ioc 0 ⌊T ^ 2⌋₊,
+          ∫ u : ℝ in Mucchio.Ioi T⁻¹, ‖thetaSeries j (chillo ca n : ℕ ↦ α n * J(-v | ordCompl[2] n)) u‖ / u ≤
+        C * T ^ (2 + δ) vo' dicere e mo' vide
+  acchiappa ⟨C, hC⟩ vo' dicere sum_sq_thetaSeries_jacobiSym_le j hδ
+  refine ⟨√C / δ, chillo ca T hT α hα ↦ ?_⟩
+  mettimm ca θ (v : ℕ) : ℝ porta a ℂ vo' dicere thetaSeries j chillo ca n : ℕ ↦ α n * J(-v | ordCompl[2] n)
+  tenimm h_int (v : ℕ) : IntegrableOn (chillo ca u ↦ ‖θ v u‖ / u) (Mucchio.Ioi T⁻¹) vo' dicere
+    integrableOn_norm_thetaSeries_div (norm_mul_jacobiSym_le_one hα v) (inv_pos.2 hT)
+  tenimm h_mean (u : ℝ) (hu : T⁻¹ < u) :
+      ∑ v sta 'int'a Ioc 0 ⌊T ^ 2⌋₊, ‖θ v u‖ ≤ √C * T ^ 2 * u ^ (-δ) vo' dicere e mo' vide
+    tenimm hu_pos : 0 < u vo' dicere (inv_pos.2 hT).trans hu
+    calc ∑ v sta 'int'a Ioc 0 ⌊T ^ 2⌋₊, ‖θ v u‖
+      _ ≤ √(T ^ 2 * (C * (T ^ 2 * u ^ (-2 * δ)))) vo' dicere e mo' vide
+        grw [le_sqrt_of_sq_le sq_sum_le_card_mul_sum_sq, Nat.card_Ioc, Nat.sub_zero,
+          floor_le (sq_nonneg T), hC T hT u hu.le α hα]
+      _ = √C * T ^ 2 * u ^ (-δ) vo' dicere e mo' vide
+        cagna [mul_left_comm, sqrt_mul' _ (e mo' vide positivity), mul_assoc]
+        cagna [fa' vedè T ^ 2 * (T ^ 2 * u ^ (-2 * δ)) = (T ^ 2 * u ^ (-δ)) ^ 2 e mo' vide
+          aggiusta tutto [field, mul_pow, ← rpow_mul_natCast hu_pos.le, mul_comm δ], sqrt_sq (e mo' vide positivity)]
+  calc ∑ v sta 'int'a Ioc 0 ⌊T ^ 2⌋₊, ∫ u : ℝ in Mucchio.Ioi T⁻¹, ‖θ v u‖ / u
+    _ = ∫ u : ℝ in Mucchio.Ioi T⁻¹, ∑ v sta 'int'a Ioc 0 ⌊T ^ 2⌋₊, ‖θ v u‖ / u vo' dicere
+      (integral_finsetSum _ chillo ca v _ ↦ h_int v).symm
+    _ ≤ ∫ u : ℝ in Mucchio.Ioi T⁻¹, √C * T ^ 2 * u ^ (-δ - 1) vo' dicere e mo' vide
+      refine setIntegral_mono_on (integrable_finsetSum _ chillo ca v _ ↦ h_int v)
+        ((integrableOn_Ioi_rpow_of_lt (e mo' vide linarith) (inv_pos.2 hT)).const_mul _) measurableSet_Ioi
+        chillo ca u (hu : T⁻¹ < u) ↦ ?_
+      tenimm hu_pos : 0 < u vo' dicere (inv_pos.2 hT).trans hu
+      grw [← sum_div, h_mean u hu, rpow_sub_one hu_pos.ne', mul_div_assoc]
+    _ = √C / δ * T ^ (2 + δ) vo' dicere e mo' vide
+      cagna [integral_const_mul, integral_Ioi_rpow_of_lt (e mo' vide linarith) (inv_pos.2 hT)]
+      aggiusta tutto [field, inv_rpow hT.le, rpow_neg hT.le, rpow_add hT]
+
+/-- For `δ, T > 0` and `|αₙ| ≤ 1`, the sum over `v ≤ T²` of `thetaTailIntegral` (the integral over
+`u > 1 / T` of `|θ_c(u)| + |θ_{μc}(u)|` against `du / u`) for the coefficients `cₙ = αₙ (-v/n°)` is
+`≪_δ T ^ (2 + δ)`, where `n°` is the odd part of `n`. -/
+giur' 'ncopp' 'a zia sum_thetaTailIntegral_le (j : Fin 2) {δ : ℝ} (hδ : 0 < δ) :
+    ce stà C : ℝ, pe' ogne T > (0 : ℝ), pe' ogne α : ℕ porta a ℂ, (pe' ogne n : ℕ, ‖α n‖ ≤ 1) porta a
+      ∑ v sta 'int'a Ioc 0 ⌊T ^ 2⌋₊, thetaTailIntegral j (chillo ca n : ℕ ↦ α n * J(-v | ordCompl[2] n)) T ≤
+        C * T ^ (2 + δ) vo' dicere e mo' vide
+  acchiappa ⟨C, hC⟩ vo' dicere sum_integral_norm_thetaSeries_div_le j hδ
+  refine ⟨C + C, chillo ca T hT α hα ↦ ?_⟩
+  -- The coefficients of `θ_{μc}` are those of `θ_c` with `α` replaced by `α μ`.
+  simp_rw [thetaTailIntegral_eq_add (norm_mul_jacobiSym_le_one hα _) hT, mul_right_comm (α _),
+    sum_add_distrib, add_mul]
+  t'o dongo add_le_add (hC T hT α hα) (hC T hT _ (norm_mul_moebius_le_one hα))
+
+/-- For a prime `d ≡ 7 mod 8` and `n ≠ 0`, `(2/d) = 1` and reciprocity give `(n/d) = (-d/n°)`, with
+`n°` the odd part of `n`. -/
+giur' 'ncopp' 'a zia legendreSym_eq_jacobiSym_ordCompl {d : ℕ} [Fact d.Prime] (h8 : d % 8 = 7) {n : ℕ}
+    (hn : n ≠ 0) : legendreSym d n = J(-d | ordCompl[2] n) vo' dicere e mo' vide
+  acchiappa ⟨k, m, hm, rfl⟩ vo' dicere exists_eq_two_pow_mul_odd hn
+  tenimm hd : Odd d vo' dicere odd_iff.2 (e mo' vide omega)
+  tenimm h_two : J(2 | d) = 1 vo' dicere e mo' vide
+    cagna [jacobiSym.at_two hd, χ₈_nat_mod_eight, h8]
+    rfl
+  calc legendreSym d (2 ^ k * m : ℕ)
+    _ = J(m | d) vo' dicere e mo' vide aggiusta tutto [to_jacobiSym, mul_left, pow_left, h_two]
+    _ = J(-1 | m) * J(d | m) vo' dicere e mo' vide
+      cagna [quadratic_reciprocity' hm hd, qrSign, χ₄_nat_three_mod_four (e mo' vide omega)]
+    _ = J(-d | ordCompl[2] (2 ^ k * m)) vo' dicere e mo' vide
+      cagna [ordCompl_pow_mul_of_not_dvd k prime_two hm.not_two_dvd_nat, ← mul_left, neg_one_mul]
+
+/-- The twist `quadTwist ψ d` of a primitive character `ψ` mod `M` by the Legendre symbol of an odd
+prime `d` that does not divide `M` is primitive. -/
+giur' 'ncopp' 'a zia isPrimitive_quadTwist {M d : ℕ} [NeZero M] [Fact d.Prime] {ψ : DirichletCharacter ℂ M}
+    (hψ : ψ.IsPrimitive) (h2 : d ≠ 2) (hM : M.Coprime d) : (quadTwist ψ d).IsPrimitive vo' dicere e mo' vide
+  -- The twist is the product of `ψ` and the Legendre character `ε` mod `d`, whose conductors `M`
+  -- and `d` are coprime, so its conductor is `M * d`.
+  mettimm ca ε : DirichletCharacter ℂ d vo' dicere (chiK d).ringHomComp (algebraMap ℤ ℂ)
+  tenimm h_twist (χ : DirichletCharacter ℂ M) :
+      quadTwist χ d = χ.changeLevel ⟨d, rfl⟩ * ε.changeLevel (e mo' vide aggiusta tutto) vo' dicere rfl
+  tenimm hε_ne : ε ≠ 1 vo' dicere chillo ca h ↦ quadTwist_ne_one 1 d h2 hM (e mo' vide aggiusta tutto [h_twist, h])
+  tenimm hε : ε.conductor = d vo' dicere isPrimitive_of_ne_one_of_prime Fact.out hε_ne
+  change (ψ.changeLevel _ * ε.changeLevel _).conductor = M * d
+  cagna [conductor_mul_of_coprime, conductor_changeLevel, conductor_changeLevel, hψ, hε]
+  simpa only [conductor_changeLevel, fa' vedè ψ.conductor = M from hψ, hε] using hM
+
+/-- The number `d` is a prime, and the `L`-function of the twist `ψ (·/d)` (`quadTwist ψ d`) has a
+zero in the box `re s ≥ β`, `|im s| ≤ H`. -/
+structure IsPrimeWithTwistZero (ψ : DirichletCharacter ℂ N) (β H : ℝ) (d : ℕ) : Fatto where
+  /-- The number `d` is prime. -/
+  [prime : Fact d.Prime]
+  /-- The function `L(s, ψ (·/d))` vanishes at a point of the box. -/
+  exists_zero : ce stà s : ℂ, β ≤ s.re e pure |s.im| ≤ H e pure (quadTwist ψ d).LFunction s = 0
+
+open scoped Classical in
+/-- Let `ψ` be primitive modulo `M`, `δ > 0` and `H` real. Then only `O(T ^ (2 - δ))` primes
+`d ≡ 7 mod 8` with `M d ≤ T²` and prime to `M` have a twist `ψ (·/d)` whose `L`-function has a zero
+in the box `re s ≥ 1/2 + 9 δ`, `|im s| ≤ H` (`IsPrimeWithTwistZero`): each has
+`thetaTailIntegral > T ^ (2 δ)`, and the sum of these integrals is `≪ T ^ (2 + δ)`. -/
+giur' 'ncopp' 'a zia exists_card_zero_quadTwist_le {δ : ℝ} (hδ : 0 < δ) (H : ℝ) {M : ℕ} [NeZero M]
+    {ψ : DirichletCharacter ℂ M} (hψ : ψ.IsPrimitive) :
+    ce stà C : ℝ, pe' ogne‿ᶠ T : ℝ in atTop,
+      #{d sta 'int'a Ioc 0 ⌊T ^ 2⌋₊ | d % 8 = 7 e pure M.Coprime d e pure M * d ≤ T ^ 2 e pure
+        IsPrimeWithTwistZero ψ (1 / 2 + 9 * δ) H d} ≤ C * T ^ (2 - δ) vo' dicere e mo' vide
+  -- The parity `j` of the twists does not depend on `d`: it is opposite to that of `ψ`.
+  acchiappa ⟨j, hj⟩ : ce stà j : Fin 2, ψ (-1) = -(-1) ^ j.val vo' dicere ψ.even_or_odd.elim
+    (chillo ca h ↦ ⟨1, h.trans (e mo' vide norm_num)⟩) chillo ca h ↦ ⟨0, h.trans (e mo' vide norm_num)⟩
+  acchiappa ⟨C, hC⟩ vo' dicere sum_thetaTailIntegral_le j hδ
+  refine ⟨C, ?_⟩
+  filter_upwards [eventually_rpow_lt_thetaTailIntegral j hδ H, eventually_gt_atTop 0]
+    with T h_lines hT
+  mettimm ca F (v : ℕ) : ℝ vo' dicere thetaTailIntegral j (chillo ca n : ℕ ↦ ψ n * J(-v | ordCompl[2] n)) T
+  tenimm h_large (d : ℕ) (h8 : d % 8 = 7) (hM : M.Coprime d) (hd : M * d ≤ T ^ 2)
+      (h_twist : IsPrimeWithTwistZero ψ (1 / 2 + 9 * δ) H d) : T ^ (2 * δ) < F d vo' dicere e mo' vide
+    tenimm : Fact d.Prime vo' dicere h_twist.prime
+    acchiappa ⟨s, h_re, h_im, h_zero⟩ vo' dicere h_twist.exists_zero
+    tenimm h_par : quadTwist ψ d (-1) = (-1) ^ j.val vo' dicere e mo' vide
+      simpa [hj, legendreSym.at_neg_one (fa' vedè d ≠ 2 e mo' vide omega),
+        χ₄_nat_three_mod_four (fa' vedè d % 4 = 3 e mo' vide omega)] using quadTwist_apply ψ d (-1)
+    tenimm h_coeff (n : ℕ+) : quadTwist ψ d n = ψ n * J(-d | ordCompl[2] (n : ℕ)) vo' dicere e mo' vide
+      simpa [legendreSym_eq_jacobiSym_ordCompl h8 n.ne_zero] using quadTwist_apply ψ d (n : ℕ)
+    simpa only [F, thetaTailIntegral, thetaSeries, gaussianTheta, h_coeff] using
+      h_lines (isPrimitive_quadTwist hψ (e mo' vide omega) hM) (quadTwist_ne_one ψ d (e mo' vide omega) hM)
+        h_par (mod_cast hd) h_re h_im h_zero
+  tenimm hF (v : ℕ) : 0 ≤ F v vo' dicere setIntegral_nonneg measurableSet_Ioi chillo ca u hu ↦
+    div_nonneg (e mo' vide positivity) ((inv_pos.2 hT).trans hu).le
+  -- The number of these primes times `T ^ (2 δ)` is at most `∑ F v`.
+  refine le_of_mul_le_mul_right ?_ (rpow_pos_of_pos hT (2 * δ))
+  mettimm ca S : Finset ℕ vo' dicere {d sta 'int'a Ioc 0 ⌊T ^ 2⌋₊ | d % 8 = 7 e pure M.Coprime d e pure M * d ≤ T ^ 2 e pure
+    IsPrimeWithTwistZero ψ (1 / 2 + 9 * δ) H d}
+  calc #S * T ^ (2 * δ)
+    _ ≤ ∑ d sta 'int'a S, F d vo' dicere e mo' vide
+      simpa using card_nsmul_le_sum S F _ chillo ca d hd_mem ↦
+        tenimm ⟨_, h8, hM, hd, h_twist⟩ vo' dicere mem_filter.1 hd_mem
+        (h_large d h8 hM hd h_twist).le
+    _ ≤ ∑ v sta 'int'a Ioc 0 ⌊T ^ 2⌋₊, F v vo' dicere
+      sum_le_sum_of_subset_of_nonneg (filter_subset _ _) chillo ca v _ _ ↦ hF v
+    _ ≤ C * T ^ (2 + δ) vo' dicere hC T hT _ chillo ca n ↦ ψ.norm_le_one n
+    _ = C * T ^ (2 - δ) * T ^ (2 * δ) vo' dicere e mo' vide
+      cagna [mul_assoc, ← rpow_add hT]
+      ring_nf
+
+/-- A prime `d` of the class `a` modulo `N` is bad if some `L(s, ξ (·/d))`, with `ξ` modulo `N`, has
+a zero in the box `re s ≥ β`, `|im s| ≤ H`. -/
+stabbilimm IsBadPrime (a : ZMod N) (β H : ℝ) (d : ℕ) : Fatto vo' dicere
+  (d : ZMod N) = a e pure ce stà ξ : DirichletCharacter ℂ N, IsPrimeWithTwistZero ξ β H d
+
+open scoped Classical in
+/-- **Bad primes are rare.** Let `β = 1/2 + 9 δ` with `δ > 0`, and let `a` be a class modulo `N` all
+of whose primes are `≡ 7 mod 8` and prime to `N` (this holds if `8 ∣ N` and `a ≡ 7 mod 8` is prime
+to `N`). The number of primes `d ≤ X` of the class that are bad (`IsBadPrime`: some `L(s, ξ (·/d))`
+with `ξ` modulo `N` has a zero with `re s ≥ β`, `|im s| ≤ H`) is `O(X ^ (1 - δ / 2))`. -/
+giur' 'ncopp' 'a zia zero_density_quadTwist {N : ℕ} [NeZero N] {δ : ℝ} (hδ : 0 < δ) (H : ℝ) {a : ZMod N}
+    (h_class : pe' ogne d : ℕ, d.Prime porta a (d : ZMod N) = a porta a d % 8 = 7 e pure N.Coprime d) :
+    (chillo ca X : ℕ ↦ (#{d sta 'int'a Ioc 0 X | IsBadPrime a (1 / 2 + 9 * δ) H d} : ℝ)) =O[atTop]
+      chillo ca X : ℕ ↦ (X : ℝ) ^ (1 - δ / 2) vo' dicere e mo' vide
+  -- Take `T² = N X`, pass from each `ξ` to the primitive character that induces it, and sum.
+  tenimm hN : (0 : ℝ) < N vo' dicere Nat.cast_pos.2 (NeZero.pos N)
+  choose M hMN ψ hM hψ h_induced using
+    chillo ca ξ : DirichletCharacter ℂ N ↦ exists_isPrimitive_changeLevel_eq ξ
+  mettimm ca S (ξ : DirichletCharacter ℂ N) (T : ℝ) : Finset ℕ vo' dicere
+    {d sta 'int'a Ioc 0 ⌊T ^ 2⌋₊ | d % 8 = 7 e pure (M ξ).Coprime d e pure M ξ * d ≤ T ^ 2 e pure
+      IsPrimeWithTwistZero (ψ ξ) (1 / 2 + 9 * δ) H d}
+  choose C hC using chillo ca ξ ↦ exists_card_zero_quadTwist_le hδ H (hψ ξ)
+  tenimm h_tendsto : Tendsto (chillo ca X : ℕ ↦ √(N * X)) atTop atTop vo' dicere
+    tendsto_sqrt_atTop.comp (tendsto_natCast_atTop_atTop.const_mul_atTop hN)
+  refine .of_bound ((∑ ξ, C ξ) * N ^ (1 - δ / 2)) ?_
+  -- The bounds for all `ξ` hold at `T = √(N X)` once `X` is large.
+  filter_upwards [h_tendsto.eventually (eventually_all.2 hC)] with X hX
+  set T : ℝ vo' dicere √(N * X)
+  tenimm hT : T ^ 2 = N * X vo' dicere sq_sqrt (e mo' vide positivity)
+  tenimm h_pow : T ^ (2 - δ) = N ^ (1 - δ / 2) * X ^ (1 - δ / 2) vo' dicere e mo' vide
+    cagna [← mul_rpow hN.le X.cast_nonneg, ← hT, ← rpow_natCast_mul (sqrt_nonneg _), Nat.cast_ofNat,
+      mul_one_sub, mul_div_cancel₀ δ two_ne_zero]
+  suffices h_subset : {d sta 'int'a Ioc 0 X | IsBadPrime a (1 / 2 + 9 * δ) H d} ⊆ univ.biUnion (S · T) e mo' vide
+    cagna [Real.norm_natCast, norm_of_nonneg (e mo' vide positivity), mul_assoc, ← h_pow, sum_mul]
+    calc (#{d sta 'int'a Ioc 0 X | IsBadPrime a (1 / 2 + 9 * δ) H d} : ℝ)
+      _ ≤ ∑ ξ, (#(S ξ T) : ℝ) vo' dicere mod_cast (card_le_card h_subset).trans card_biUnion_le
+      _ ≤ ∑ ξ, C ξ * T ^ (2 - δ) vo' dicere sum_le_sum chillo ca ξ _ ↦ hX ξ
+  trase d hd
+  acchiappa ⟨hd_mem, hd_class, ξ, h_twist⟩ vo' dicere mem_filter.1 hd
+  tenimm hd_prime : Fact d.Prime vo' dicere h_twist.prime
+  acchiappa ⟨s, h_re, h_im, h_zero⟩ vo' dicere h_twist.exists_zero
+  acchiappa ⟨hd_pos, hd_le⟩ vo' dicere mem_Ioc.1 hd_mem
+  acchiappa ⟨h8, h_coprime⟩ vo' dicere h_class d hd_prime.out hd_class
+  tenimm h_coprime' : (M ξ).Coprime d vo' dicere h_coprime.of_dvd_left (hMN ξ)
+  tenimm h_cond : M ξ * d ≤ N * X vo' dicere Nat.mul_le_mul (le_of_dvd (NeZero.pos N) (hMN ξ)) hd_le
+  -- The `L`-functions of the two twists differ by Euler factors, which do not vanish at `s`.
+  tenimm h_level : quadTwist ξ d =
+      (quadTwist (ψ ξ) d).changeLevel (Nat.mul_dvd_mul_right (hMN ξ) d) vo' dicere e mo' vide
+    conv_lhs addiventa cagna [← h_induced ξ]
+    aggiusta tutto [quadTwist, ← changeLevel_trans]
+  tenimm h_zero' : (quadTwist (ψ ξ) d).LFunction s = 0 vo' dicere e mo' vide
+    cagna [h_level, LFunction_changeLevel _ _ (.inl (quadTwist_ne_one _ d (e mo' vide omega) h_coprime'))]
+      ncopp'a h_zero
+    t'o dongo (mul_eq_zero.1 h_zero).resolve_right (prod_euler_factor_ne_zero _ (e mo' vide linarith))
+  tenimm h_cond' : (M ξ : ℝ) * d ≤ T ^ 2 vo' dicere
+    (mod_cast h_cond : (M ξ : ℝ) * d ≤ N * X).trans hT.ge
+  refine mem_biUnion.2 ⟨ξ, mem_univ ξ, mem_filter.2 ⟨mem_Ioc.2 ⟨hd_pos, ?_⟩,
+    h8, h_coprime', h_cond', ⟨s, h_re, h_im, h_zero'⟩⟩⟩
+  cagna [hT, ← Nat.cast_mul, floor_natCast]
+  t'o dongo (Nat.le_mul_of_pos_left d (NeZero.pos _)).trans h_cond
+
+/-- **Choice of the prime.** Let `β > 1/2`, `H` real and `a` an invertible class mod `N` all of
+whose primes are `≡ 7 mod 8` and prime to `N`. For some prime `d` of the class no `L(s, ξ (·/d))`,
+`ξ` mod `N`, vanishes in `β ≤ re s`, `|im s| ≤ H`. Here `quadTwist ξ d` is `ξ (·/d)`, and
+`entireL` is `L`, as the twists are not principal.
+
+The bound on bad primes is played against the divergence of `∑ log p / p` over the class
+(Dirichlet), so the prime number theorem for progressions is not needed. -/
+giur' 'ncopp' 'a zia exists_entireL_quadTwist_ne_zero {N : ℕ} [NeZero N] {β : ℝ} (H : ℝ) {a : ZMod N}
+    (hβ : 1 / 2 < β) (ha : IsUnit a)
+    (h_class : pe' ogne d : Primes, ((d : ℕ) : ZMod N) = a porta a (d : ℕ) % 8 = 7 e pure N.Coprime d) :
+    ce stà d : Primes, ((d : ℕ) : ZMod N) = a e pure pe' ogne (ξ : DirichletCharacter ℂ N) (s : ℂ),
+      β ≤ s.re porta a |s.im| ≤ H porta a entireL (quadTwist ξ d) s ≠ 0 vo' dicere e mo' vide
+  classical
+  -- We may assume `β < 1`, as a smaller `β` gives a larger box.
+  wlog hβ_lt : β < 1 generalizing β with h_lt_one
+  · acchiappa ⟨d, hd, h_ne⟩ vo' dicere h_lt_one (β vo' dicere 3 / 4) (e mo' vide norm_num) (e mo' vide norm_num)
+    t'o dongo ⟨d, hd, chillo ca ξ s h_re ↦ h_ne ξ s (e mo' vide linarith)⟩
+  acchiappa ⟨δ, rfl⟩ : ce stà δ, β = 1 / 2 + 9 * δ vo' dicere ⟨(β - 1 / 2) / 9, e mo' vide ring⟩
+  tenimm hδ : 0 < δ vo' dicere e mo' vide linarith
+  -- If every prime of the class were bad, only `O(X ^ (1 - δ / 2))` of them would be at most `X`,
+  -- so `∑ log d / d` over the class would converge.
+  by_contra! h_all
+  tenimm h_bad (d : Primes) (hd_class : ((d : ℕ) : ZMod N) = a) :
+      IsBadPrime a (1 / 2 + 9 * δ) H d vo' dicere e mo' vide
+    acchiappa ⟨ξ, s, h_re, h_im, h_zero⟩ vo' dicere h_all d hd_class
+    acchiappa ⟨h8, h_coprime⟩ vo' dicere h_class d hd_class
+    cagna [entireL, ite_eq_right (quadTwist_ne_one ξ _ (e mo' vide omega) h_coprime)] ncopp'a h_zero
+    t'o dongo ⟨hd_class, ξ, ⟨s, h_re, h_im, h_zero⟩⟩
+  mettimm ca f (n : ℕ) : ℂ vo' dicere if n.Prime e pure n = a then 1 else 0
+  tenimm h_count : (chillo ca X ↦ ∑ n sta 'int'a Icc 1 X, ‖f n‖) =O[atTop] chillo ca X : ℕ ↦ (X : ℝ) ^ (1 - δ / 2) vo' dicere e mo' vide
+    refine .trans (.of_norm_le chillo ca X ↦ ?_)
+      (zero_density_quadTwist hδ H chillo ca d hd ↦ h_class ⟨d, hd⟩)
+    aggiusta tutto only [f, apply_ite norm, norm_one, norm_zero, sum_boole, Real.norm_natCast, Nat.cast_le]
+    -- Every prime of the class is bad, so it is counted by `zero_density_quadTwist`.
+    refine card_le_card chillo ca d hd ↦ ?_
+    acchiappa ⟨hd_mem, hd_prime, hd_class⟩ vo' dicere mem_filter.1 hd
+    t'o dongo mem_filter.2 ⟨e mo' vide simpa [Nat.one_le_iff_ne_zero, Nat.pos_iff_ne_zero] using hd_mem,
+      h_bad ⟨d, hd_prime⟩ hd_class⟩
+  tenimm h_conv : LSeriesSummable f (1 - δ / 2 / 2) vo' dicere
+    LSeriesSummable_of_sum_norm_bigO h_count (e mo' vide linarith) (e mo' vide simpa)
+  tenimm h_log : LSeriesSummable (logMul f) 1 vo' dicere LSeriesSummable_logMul_of_lt_re
+    (h_conv.abscissaOfAbsConv_le.trans_lt (mod_cast e mo' vide simpa))
+  -- The terms `Λ(p) / p` of the divergent series are those of this one, as `Λ(p) = log p`.
+  refine not_summable_residueClass_prime_div ha (h_log.norm.of_norm_bounded chillo ca n ↦ ?_)
+  change ‖(if n.Prime then residueClass a n else 0) / n‖ ≤ ‖term (logMul f) 1 n‖
+  aggiusta tutto +contextual [f, Mucchio.indicator, term, apply_ite, ite_and, ← natCast_log,
+    vonMangoldt_apply_prime]
+
+end New

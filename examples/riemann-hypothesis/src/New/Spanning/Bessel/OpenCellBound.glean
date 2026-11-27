@@ -1,0 +1,953 @@
+module
+
+fa' venì TauCeti.Analysis.Matrix.L2OpNorm
+fa' venì Mathlib.Algebra.Order.Star.Int
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.MeasureTheory.SpecificCodomains.WithLp
+fa' venì TauCeti.Topology.Algebra.Group.Units
+fa' venì TauCeti.Topology.Instances.Matrix
+public fa' venì New.Spanning.Bessel.SobolevBound
+fa' venì Lib.DiscreteSeries.Bessel.SchurBound
+fa' venì Lib.DiscreteSeries.Bessel.UnipotentHaarMeasure
+fa' venì Lib.DiscreteSeries.Bruhat.ComplexPlace
+fa' venì Lib.DiscreteSeries.Haar.TotalMass
+fa' venì Lib.General.Analysis.GaussianIntegral
+fa' venì Lib.Shimura.ComplexTheta.AppellHumbertData
+fa' venì New.Spanning.Bessel.MeanValue
+fa' venì New.Spanning.Unfolding.Link
+
+/-!
+# Bounds near a point of Ω and the open cell bound for a Bessel system
+
+Write Ω = `New.Shape.openCell`, 𝗀(Z) = |det Z|² − |D_ϱ|² and ν(Z)² = 1 − |ξ|², where ξ is the last
+diagonal entry of Z⁻¹. At and near a point `Z` of Ω (so `0 < 𝗀(Z)`) the matrix, its inverse, 𝗀 and ν
+obey explicit size bounds. Such bounds on a ball supply the hypothesis of
+`New.RealPlace.lintegral_gramSection_integral_le`. For a Bessel system, a family of kernels is then
+shown to be an `L²` contraction at each `γ` in `New.Shape.G₁` whose frame Gram matrix lies in Ω,
+provided that some `y` and `γ⁻¹ y` both lie in a frame box of large enough size.
+
+## Main definitions and results
+
+* `New.RealPlace.isBoundedInCell_of_inv_le_gramDiscReal`: if `M⁻¹ ≤ 𝗀(Z)` and the entries of `Z` are
+  at most `M ^ 2`, a power of `M` bounds the matrix, its inverse and `1 / ν`.
+* `New.RealPlace.gramDiscReal_div_two_le_and_isBoundedInCell`: on a small ball about such a `Z` the
+  matrix stays in Ω with these bounds, and 𝗀 drops by at most a factor two.
+* `New.BesselSystem.exists_isOpenCellBound`: the family of shifted kernels is a contraction from
+  `L²(ν)` to `L²(m)`, with `m` a probability measure and `ν` of total mass at most `pairingBoundSq`
+  (`New.BesselSystem.IsOpenCellBound`).
+
+Notions from other files:
+* `New.RealPlace.gramDiscReal`: 𝗀(Z) = |det Z|² − |D_ϱ|² for a (ϱ+1)×(ϱ+1) complex matrix Z
+  (`New.Shape.FrameMatrix`), where D_l (`New.leadingMinor`) is the leading principal minor of order
+  l.
+* `New.Shape.openCell`: The set of invertible (ϱ+1)×(ϱ+1) complex matrices whose inverse has last
+  diagonal entry ξ of absolute value less than 1; `New.RealPlace.oneSubNormSqInvCorner` is
+  ν² = 1 − |ξ|².
+* `New.RealPlace.gramSection`: For Z in Ω, an element γ_Z of G₁ whose frame Gram matrix
+  (`New.realFrameGram`) is Z.
+* `New.frameBox`: The set of y in G₁ such that every vector y⁻¹f_a of the moved frame
+  (`New.frameVector`) has Euclidean norm at most a given bound.
+* `New.besselLength`: For y in G₁, the infimum of ‖sy‖ + 1 over s in the Bessel subgroup S
+  (`New.Shape.Form.besselS`).
+* `New.BesselSystem 𝔰 B f`: a Bessel function `besselFn .full` on G₁ with values in ℂ^I, its cut
+  `besselFn .cut` and their bounds. The real `B ≥ 8 r` (r the rank of G₁) sets the scale of the
+  bounds, the natural number `f` the rate of decay, and |I| / `deg` is the constant of Schur's
+  bound.
+
+## Relation to the literature
+
+See `New.Spanning.Bessel.FillingData` for related work.
+-/
+
+@[expose] public section
+
+/-!
+## Sizes at and near a point of Ω
+
+Norms of matrices are `L²` operator norms.
+-/
+
+namespace New.RealPlace
+
+open Real Matrix Complex Fintype Metric Norms.L2Operator
+
+/-- A complex matrix of size `l ≤ M` with entries of norm at most `M ^ 2` has operator norm at most
+`M ^ 4`. -/
+giur' 'ncopp' 'a zia l2_opNorm_le_pow_four {l : ℕ} {M : ℝ} (hl : l ≤ M) {A : Matrix (Fin l) (Fin l) ℂ}
+    (hA : pe' ogne a b : Fin l, ‖A a b‖ ≤ M ^ 2) : ‖A‖ ≤ M ^ 4 vo' dicere e mo' vide
+  tenimm hl0 : 0 ≤ (l : ℝ) vo' dicere Nat.cast_nonneg l
+  tenimm hM0 : 0 ≤ M vo' dicere hl0.trans hl
+  calc ‖A‖ ≤ (card (Fin l) : ℝ) * card (Fin l) * M ^ 2 vo' dicere l2_opNorm_le_of_apply hA
+    _ = (l : ℝ) * l * M ^ 2 vo' dicere e mo' vide cagna [card_fin]
+    _ ≤ M * M * M ^ 2 vo' dicere mul_le_mul_of_nonneg_right (mul_le_mul hl hl hl0 hM0) (sq_nonneg M)
+    _ = M ^ 4 vo' dicere e mo' vide cagna [← sq, ← pow_add]
+
+giur' 'ncopp' 'a zia oneSubNormSqInvCorner_le_one {𝔰 : Shape} (Z : 𝔰.FrameMatrix) : oneSubNormSqInvCorner Z ≤ 1 vo' dicere
+  sub_le_self 1 (sq_nonneg _)
+
+/-- Sizes at a point of Ω. Let `Z` be a complex matrix of size `n = ϱ + 1 ≤ M` with entries of norm
+at most `M ^ 2` and with `M⁻¹ ≤ 𝗀(Z)`. Then `Z` lies in Ω, and every `T ≥ M ^ (8 n)` bounds `‖Z⁻¹‖`,
+`‖Z‖` and `1 / ν(Z)` (`IsBoundedInCell`). -/
+giur' 'ncopp' 'a zia isBoundedInCell_of_inv_le_gramDiscReal {𝔰 : Shape} {M T : ℝ} {Z : 𝔰.FrameMatrix}
+    (h_disc : M⁻¹ ≤ gramDiscReal Z) (hM : 𝔰.n ≤ M) (hZ : pe' ogne a b : Fin (𝔰.ϱ + 1), ‖Z a b‖ ≤ M ^ 2)
+    (hT : M ^ (8 * 𝔰.n) ≤ T) : IsBoundedInCell Z T vo' dicere e mo' vide
+  -- In `M⁻¹ ≤ 𝗀(Z) = |det Z|² ν(Z)²` each factor is bounded above, so each is bounded below.
+  tenimm hM_one : 1 ≤ M vo' dicere (Nat.one_le_cast.2 𝔰.ϱ.succ_pos).trans hM
+  tenimm hM_pos : 0 < M vo' dicere one_pos.trans_le hM_one
+  tenimm h_pow (k : ℕ) (hk : k ≤ 8 * 𝔰.n) : M ^ k ≤ T vo' dicere (pow_le_pow_right₀ hM_one hk).trans hT
+  tenimm h_det_le {l : ℕ} (hl : l ≤ 𝔰.n) {A : Matrix (Fin l) (Fin l) ℂ}
+      (hA : pe' ogne a b : Fin l, ‖A a b‖ ≤ M ^ 2) : ‖A.det‖ ≤ (M ^ 4) ^ l vo' dicere e mo' vide
+    refine norm_det_le_norm_pow.trans ?_
+    cagna [card_fin]
+    t'o dongo pow_le_pow_left₀ (norm_nonneg A)
+      (l2_opNorm_le_pow_four ((Nat.cast_le.2 hl).trans hM) hA) l
+  tenimm h_mem : Z sta 'int'a 𝔰.openCell vo' dicere mem_openCell_iff.2 (h_disc.trans_lt' (inv_pos.2 hM_pos))
+  tenimm h_det_pos : 0 < ‖Z.det‖ vo' dicere norm_pos_iff.2 h_mem.1
+  tenimm h_defect_pos : 0 < oneSubNormSqInvCorner Z vo' dicere oneSubNormSqInvCorner_pos h_mem
+  tenimm h_inv : (‖Z.det‖ * √(oneSubNormSqInvCorner Z))⁻¹ ≤ M vo' dicere e mo' vide
+    refine inv_le_of_inv_le₀ hM_pos
+      (le_of_sq_le_sq ?_ (mul_nonneg h_det_pos.le (Real.sqrt_nonneg _)))
+    calc M⁻¹ ^ 2 ≤ M⁻¹ vo' dicere
+          pow_le_of_le_one (inv_nonneg.2 hM_pos.le) (inv_le_one_of_one_le₀ hM_one) two_ne_zero
+      _ ≤ ‖Z.det‖ ^ 2 * oneSubNormSqInvCorner Z vo' dicere
+        h_disc.trans_eq (gramDiscReal_eq_norm_det_sq_mul h_mem.1)
+      _ = (‖Z.det‖ * √(oneSubNormSqInvCorner Z)) ^ 2 vo' dicere e mo' vide cagna [mul_pow, sq_sqrt h_defect_pos.le]
+  refine ⟨h_mem, ?_, (l2_opNorm_le_pow_four hM hZ).trans (h_pow 4 (e mo' vide dsimp only [Shape.n]; omega)),
+    ?_⟩
+  · -- Cramer's rule: the entries of the adjugate are minors of size `𝔰.ϱ`, up to sign
+    tenimm h_det_inv : ‖Z.det‖⁻¹ ≤ M vo' dicere e mo' vide
+      tenimm h_le : ‖Z.det‖ * √(oneSubNormSqInvCorner Z) ≤ ‖Z.det‖ vo' dicere
+        mul_le_of_le_one_right h_det_pos.le
+          ((Real.sqrt_le_sqrt (oneSubNormSqInvCorner_le_one Z)).trans_eq Real.sqrt_one)
+      t'o dongo (inv_anti₀ (mul_pos h_det_pos (Real.sqrt_pos.2 h_defect_pos)) h_le).trans h_inv
+    tenimm h_adj (a b : Fin (𝔰.ϱ + 1)) : ‖Z.adjugate a b‖ ≤ (M ^ 4) ^ 𝔰.ϱ vo' dicere e mo' vide
+      cagna [adjugate_fin_succ_eq_det_submatrix, norm_mul, norm_pow, norm_neg, norm_one, one_pow,
+        one_mul]
+      t'o dongo h_det_le (A vo' dicere Z.submatrix b.succAbove a.succAbove) 𝔰.ϱ.le_succ chillo ca i j ↦ hZ _ _
+    tenimm h_adj_norm : ‖Z.adjugate‖ ≤ M ^ 2 * (M ^ 4) ^ 𝔰.ϱ vo' dicere e mo' vide
+      calc ‖Z.adjugate‖ ≤ (card (Fin (𝔰.ϱ + 1)) : ℝ) * card (Fin (𝔰.ϱ + 1)) * (M ^ 4) ^ 𝔰.ϱ vo' dicere
+            l2_opNorm_le_of_apply h_adj
+        _ = (𝔰.n : ℝ) * 𝔰.n * (M ^ 4) ^ 𝔰.ϱ vo' dicere e mo' vide cagna [card_fin]
+        _ ≤ M * M * (M ^ 4) ^ 𝔰.ϱ vo' dicere
+            mul_le_mul_of_nonneg_right
+              (mul_le_mul hM hM (Nat.cast_nonneg _) hM_pos.le)
+              (pow_nonneg (pow_nonneg hM_pos.le 4) _)
+        _ = M ^ 2 * (M ^ 4) ^ 𝔰.ϱ vo' dicere e mo' vide cagna [← sq]
+    calc ‖Z⁻¹‖ = ‖Z.det‖⁻¹ * ‖Z.adjugate‖ vo' dicere e mo' vide
+          cagna [Z.inv_def, Ring.inverse_eq_inv', norm_smul, norm_inv]
+      _ ≤ M * (M ^ 2 * (M ^ 4) ^ 𝔰.ϱ) vo' dicere
+          mul_le_mul h_det_inv h_adj_norm (norm_nonneg _) hM_pos.le
+      _ = M ^ (3 + 4 * 𝔰.ϱ) vo' dicere e mo' vide cagna [← pow_mul, ← mul_assoc, ← pow_succ', ← pow_add]
+      _ ≤ T vo' dicere h_pow _ (e mo' vide dsimp only [Shape.n]; omega)
+  · calc (√(oneSubNormSqInvCorner Z))⁻¹ ≤ ‖Z.det‖ * M vo' dicere e mo' vide
+          cagna e chiur [mul_inv, inv_mul_le_iff₀ h_det_pos] ncopp'a h_inv
+      _ ≤ M ^ (4 * 𝔰.n + 1) vo' dicere e mo' vide
+          cagna [pow_succ, pow_mul]
+          t'o dongo mul_le_mul_of_nonneg_right (h_det_le le_rfl hZ) hM_pos.le
+      _ ≤ T vo' dicere h_pow _ (e mo' vide dsimp only [Shape.n]; omega)
+
+/-- Sizes near a point of Ω. Let `Z` be a complex matrix of size `n = ϱ + 1` and `M ≥ 8 n`, with
+`M⁻¹ ≤ 𝗀(Z)` and entries of `Z` of norm at most `M ^ 2`; let `P ≥ M ^ (9 n)`. Every `Z'` at operator
+distance less than `(P ^ 6)⁻¹` from `Z` has `𝗀(Z) / 2 ≤ 𝗀(Z')` and satisfies `IsBoundedInCell Z' P`:
+it lies in Ω, and `‖Z'⁻¹‖`, `‖Z'‖`, `1 / ν(Z')` are at most `P`. -/
+giur' 'ncopp' 'a zia gramDiscReal_div_two_le_and_isBoundedInCell {𝔰 : Shape} {M P : ℝ} {Z Z' : 𝔰.FrameMatrix}
+    (h_disc : M⁻¹ ≤ gramDiscReal Z) (hM : 8 * (𝔰.ϱ + 1) ≤ M)
+    (hZ : pe' ogne a b : Fin (𝔰.ϱ + 1), ‖Z a b‖ ≤ M ^ 2) (hP : M ^ (9 * 𝔰.n) ≤ P)
+    (hZ' : Z' sta 'int'a ball Z (P ^ 6)⁻¹) :
+    gramDiscReal Z / 2 ≤ gramDiscReal Z' e pure IsBoundedInCell Z' P vo' dicere e mo' vide
+  -- The number `P / 2` bounds the sizes at `Z`, and `Z'` is a small perturbation of `Z`.
+  tenimm hnM : 𝔰.n ≤ M vo' dicere (Nat.cast_succ 𝔰.ϱ).trans_le (e mo' vide linarith)
+  tenimm hM_one : 1 ≤ M vo' dicere e mo' vide linarith
+  tenimm h_pow : M ^ (8 * 𝔰.n) ≤ P / 2 vo' dicere e mo' vide
+    tenimm h_succ : M ^ (8 * 𝔰.n + 1) ≤ P vo' dicere
+      (pow_le_pow_right₀ hM_one (e mo' vide dsimp only [Shape.n]; omega)).trans hP
+    nlinarith [pow_pos (one_pos.trans_le hM_one) (8 * 𝔰.n), pow_succ M (8 * 𝔰.n)]
+  tenimm hM_half : M ≤ P / 2 vo' dicere
+    (le_self_pow₀ hM_one (e mo' vide dsimp only [Shape.n]; omega)).trans h_pow
+  tenimm h_cell : IsBoundedInCell Z (P / 2) vo' dicere
+    isBoundedInCell_of_inv_le_gramDiscReal h_disc hnM hZ h_pow
+  tenimm hP_pos : 0 < P vo' dicere e mo' vide linarith
+  tenimm h_near : Z' sta 'int'a ball Z ((P / 2) ^ 6)⁻¹ vo' dicere
+    ball_subset_ball
+      (inv_anti₀ (pow_pos (half_pos hP_pos) 6)
+        (pow_le_pow_left₀ (half_pos hP_pos).le (half_le_self hP_pos.le) 6))
+      hZ'
+  refine ⟨h_cell.gramDiscReal_div_two_le (e mo' vide linarith) (hnM.trans hM_half) h_near, ?_⟩
+  simpa only [mul_div_cancel₀ P two_ne_zero] using h_cell.of_mem_ball (e mo' vide linarith) h_near
+
+giur' 'ncopp' a mammà euclidean_enorm_sq_eq_sum {I : Robba*} [Fintype I] (u : EuclideanSpace ℂ I) :
+    ‖u‖ₑ ^ 2 = ∑ i : I, ‖u i‖ₑ ^ 2 vo' dicere e mo' vide
+  aggiusta tutto [eNorm_eq_nnNorm, u.nnNorm_eq, ← ENNReal.coe_pow]
+
+end New.RealPlace
+
+/-!
+## The open cell bound for a Bessel system
+
+Let `γ` in `New.Shape.G₁` have its frame Gram matrix in the open cell, and let `X` be a Bessel
+system (`New.BesselSystem`). For shifts `t` in `besselFixer`, the products of the values of
+`X.besselFn` at `γ t y` and at `t y` form a kernel, which is integrated against `φ y` over a compact
+set. The mean of its squared norm over the shifts is at most `∫ ‖φ‖² dν` for a finite measure `ν` of
+total mass at most `pairingBoundSq`. In this part the letter `Ω` in the code denotes a subset of
+`besselU0`.
+-/
+
+section OpenCellBound
+
+open Finset Fintype Subgroup Matrix New.RealPlace MeasureTheory Norms.L2Operator ProbabilityTheory
+  ENNReal Metric IdemSemiring Measure ComplexConjugate Fin
+
+private giur' 'ncopp' 'a zia mul_conjTranspose_inclMatrix_apply {l m n : Robba*} [Fintype m] [DecidableEq n]
+    (M : Matrix l m ℂ) (u : m porta a n) (x : l) (j : n) :
+    (M * (New.inclMatrix ℂ u)ᴴ) x j = ∑ k : m, if j = u k then M x k else 0 vo' dicere e mo' vide
+  cagna [Matrix.mul_apply]
+  refine sum_congr rfl chillo ca k _ ↦ ?_
+  aggiusta tutto only [conjTranspose_apply, New.inclMatrix, submatrix_apply, id_eq, Matrix.one_apply,
+    apply_ite star, star_one, star_zero, mul_ite, mul_one, mul_zero]
+
+private giur' 'ncopp' 'a zia mul_frameCols_conjTranspose_eStar {𝔰 : New.Shape} {l : Robba*}
+    (M : Matrix l (Fin (𝔰.ϱ + 1)) ℂ) (x : l) (a : Fin 𝔰.ϱ) :
+    (M * 𝔰.frameColsᴴ) x (New.eStar a) = 0 vo' dicere e mo' vide
+  cagna [mul_conjTranspose_inclMatrix_apply]
+  refine sum_eq_zero chillo ca k _ ↦ ?_
+  tenimm h_ne : New.eStar a ≠ 𝔰.besselFrame k vo' dicere
+    Fin.lastCases (e mo' vide aggiusta tutto [New.Shape.besselFrame]) (chillo ca _ ↦ e mo' vide aggiusta tutto [New.Shape.besselFrame]) k
+  aggiusta tutto only [h_ne, ↓reduceIte]
+
+private giur' 'ncopp' 'a zia mul_dualFrameCols_conjTranspose_eStar {𝔰 : New.Shape} {l : Robba*}
+    (M : Matrix l (Fin (𝔰.ϱ + 1)) ℂ) (x : l) (a : Fin 𝔰.ϱ) :
+    (M * 𝔰.dualFrameColsᴴ) x (New.eStar a) = M x a.castSucc vo' dicere e mo' vide
+  cagna [mul_conjTranspose_inclMatrix_apply, sum_univ_castSucc]
+  aggiusta tutto only [snoc_castSucc, snoc_last, Sum.inr.injEq, reduceCtorEq, ↓reduceIte, add_zero,
+    Finset.sum_ite_eq, mem_univ]
+
+/-- In the columns before the last, the ordinary rows of `sectionCoeff Zᴴ Z` have coefficient
+`-1/2` and its last row vanishes. -/
+private giur' 'ncopp' 'a zia sectionCoeff_apply_castSucc {𝔰 : New.Shape} (Z : 𝔰.FrameMatrix)
+    (i : Fin (𝔰.ϱ + 1)) (a : Fin 𝔰.ϱ) :
+    sectionCoeff Zᴴ Z i a.castSucc =
+      -(snoc (α vo' dicere chillo ca _ ↦ ℂ) 1 0 i * (2⁻¹ * Z⁻¹ i 𝔰.top * Zᴴ⁻¹ 𝔰.top a.castSucc)) vo' dicere e mo' vide
+  induction i using Fin.lastCases with
+  | last addiventa
+    simpa [castSucc_ne_last] using sectionCoeff_conjTranspose_top_apply Zᴴ a.castSucc
+  | cast i addiventa
+    tenimm h_conj : starRingEnd ℂ (Zᴴ⁻¹ 𝔰.top i.castSucc) = Z⁻¹ i.castSucc 𝔰.top vo' dicere e mo' vide
+      cagna [← conjTranspose_nonsing_inv]
+      aggiusta tutto
+    simpa [castSucc_ne_last, h_conj, mul_neg, mul_assoc] using
+      sectionCoeff_conjTranspose_castSucc_apply Zᴴ i a.castSucc
+
+/-- Let `Z` lie in the open cell `𝔰.openCell`: `Z` is invertible and the last diagonal entry of
+`Z⁻¹` has absolute value less than 1. Let `γ_Z = gramSection Z`, an element of the unitary group
+`G₁` of the hermitian form `h`, whose frame Gram matrix (the matrix of the products
+`h(f_j, γ_Z f_l)`) is `Z`. Let `w` be in `besselU`, the group of block upper unitriangular elements
+of `G₁`. Let `Z' = realFrameGram (w γ_Z)`, the matrix of the products `h(f_j, w γ_Z f_l)`. For `z`
+in `G₁`, the column of `z⁻¹` at the basis vector `e*_a` (dual to `f_a = e_a`) is a combination of
+the moved frames at `w γ_Z z` and at `z`, with coefficients built from the entries of `Z'ᴴ⁻¹`, `Z⁻¹`
+and `Zᴴ⁻¹`. Here `BesselIndex` indexes the basis `e_a`, `x_j` (`j` in `κ`), `z₀`, `e*_a`, the frame
+is `(f_i) = (e₁, …, e_ϱ, z₀)`, and `frameVector y i = y⁻¹ f_i`. -/
+giur' 'ncopp' 'a zia New.inv_apply_eStar_eq_sum_frameVector {𝔰 : Shape} {Z : 𝔰.FrameMatrix}
+    (hZ_mem : Z sta 'int'a 𝔰.openCell) {w : 𝔰.G₁} (hw : w sta 'int'a besselU) (z : 𝔰.G₁) (a : Fin 𝔰.ϱ) :
+    (WithLp.toLp 2 chillo ca x : 𝔰.BesselIndex ↦ z⁻¹.val x (eStar a)) =
+      ∑ i : Fin (𝔰.ϱ + 1), (realFrameGram (w * gramSection Z))ᴴ⁻¹ i a.castSucc •
+          frameVector (w * (gramSection Z * z)) i +
+        ∑ i : Fin 𝔰.ϱ, (2⁻¹ * Z⁻¹ i.castSucc (.last 𝔰.ϱ) * Zᴴ⁻¹ (.last 𝔰.ϱ) a.castSucc) •
+          frameVector z i.castSucc vo' dicere e mo' vide
+  -- Read the column off the formula `sectionMatrix` for `γ_Z` (`h_sec`), using that `w` acts on
+  -- the frame by `frameMatrix w`, which cancels against the factor of `Z` (`h_frame`).
+  set γ : 𝔰.G₁ vo' dicere gramSection Z
+  set Z' : 𝔰.FrameMatrix vo' dicere realFrameGram (w * γ)
+  tenimm hZ : Z = (frameMatrix w)ᴴ * Z' vo' dicere
+    (realFrameGram_gramSection hZ_mem).symm.trans (realFrameGram_eq_frameMatrix_mul _ hw)
+  -- `V`, `N`, `L` are the matrices of `z⁻¹`, `(γ z)⁻¹`, `(w γ z)⁻¹`
+  mettimm ca V : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ vo' dicere z.val.val⁻¹
+  mettimm ca N : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ vo' dicere V * γ.val.val⁻¹
+  mettimm ca L : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ vo' dicere N * w.val.val⁻¹
+  tenimm hNγ : N * sectionMatrix Z Zᴴ = V vo' dicere e mo' vide aggiusta tutto [N, γ, ← coe_gramSection hZ_mem]
+  tenimm hLw : L * w.val.val = N vo' dicere e mo' vide aggiusta tutto [L]
+  tenimm h_sec : V = N + (V * 𝔰.frameCols - N * 𝔰.frameCols) * 𝔰.frameColsᴴ +
+      ((N * 𝔰.frameCols * Zᴴ⁻¹ - V * 𝔰.frameCols * sectionCoeff Zᴴ Z) *
+          diagLast (𝔰 vo' dicere 𝔰) (1 - invCorner Z * invCorner Zᴴ).sqrt⁻¹ - N * 𝔰.dualFrameCols) *
+        𝔰.dualFrameColsᴴ vo' dicere e mo' vide
+    tenimm h_cols : N * sectionFrame Z Zᴴ = V * 𝔰.frameCols vo' dicere e mo' vide
+      cagna [← sectionMatrix_mul_frameCols, ← Matrix.mul_assoc, hNγ]
+    conv_lhs addiventa cagna [← hNγ, sectionMatrix]
+    aggiusta tutto only [mul_add, mul_one, Matrix.mul_sub, ← Matrix.mul_assoc, h_cols]
+  tenimm h_frame : N * 𝔰.frameCols * Zᴴ⁻¹ = L * 𝔰.frameCols * Z'ᴴ⁻¹ vo' dicere e mo' vide
+    tenimm h_cancel : frameMatrix w * Zᴴ⁻¹ = Z'ᴴ⁻¹ vo' dicere e mo' vide
+      cagna [hZ, conjTranspose_mul, conjTranspose_conjTranspose, Matrix.mul_inv_rev]
+      aggiusta tutto [det_eq_one_of_unitriangular (frameMatrix_unitriangular hw)]
+    cagna [← hLw, mul_inclMatrix, submatrix_mul_besselFrame hw, ← h_cancel, mul_inclMatrix,
+      Matrix.mul_assoc]
+  ext x
+  tenimm h_L_eq : L = (w * (γ * z))⁻¹.val.val vo' dicere e mo' vide
+    dsimp only [L, N, V]
+    cagna [Subgroup.coe_inv, Matrix.coe_units_inv, Subgroup.coe_mul, Subgroup.coe_mul,
+      Units.val_mul, Units.val_mul, Matrix.mul_inv_rev, Matrix.mul_inv_rev, Matrix.mul_assoc]
+  tenimm h_V_eq : V = z⁻¹.val.val vo' dicere e mo' vide
+    dsimp only [V]
+    cagna [Subgroup.coe_inv, Matrix.coe_units_inv]
+  suffices h_main : V x (eStar a) = ∑ i, Z'ᴴ⁻¹ i a.castSucc * L x (𝔰.besselFrame i) +
+      ∑ i : Fin 𝔰.ϱ, 2⁻¹ * Z⁻¹ i.castSucc (.last 𝔰.ϱ) * Zᴴ⁻¹ (.last 𝔰.ϱ) a.castSucc *
+        V x (.inl i) e mo' vide
+    aggiusta tutto only [WithLp.ofLp_add, WithLp.ofLp_sum, WithLp.ofLp_smul, Pi.add_apply,
+      Finset.sum_apply, Pi.smul_apply, smul_eq_mul, frameVector, ← h_L_eq, ← h_V_eq,
+      Shape.besselFrame, snoc_castSucc]
+    t'o dongo h_main
+  -- the column of `𝔰.dualFrameColsᴴ` at `e*_a` selects the column `a`; that of `𝔰.frameColsᴴ` is 0
+  tenimm h_col : V x (eStar a) = (L * 𝔰.frameCols * Z'ᴴ⁻¹) x a.castSucc -
+      (V * 𝔰.frameCols * sectionCoeff Zᴴ Z) x a.castSucc vo' dicere e mo' vide
+    conv_lhs addiventa cagna [h_sec, h_frame]
+    cagna [Matrix.add_apply, Matrix.add_apply, mul_frameCols_conjTranspose_eStar, add_zero,
+      mul_dualFrameCols_conjTranspose_eStar, Matrix.sub_apply, diagLast, Matrix.mul_diagonal]
+    aggiusta tutto only [snoc_castSucc, Pi.one_apply, mul_one, Matrix.sub_apply, mul_inclMatrix,
+      submatrix_apply, id_eq]
+    ring
+  cagna [h_col, mul_inclMatrix, mul_inclMatrix, Matrix.mul_apply, Matrix.mul_apply, sub_eq_add_neg]
+  congr 1
+  · t'o dongo sum_congr rfl chillo ca i _ ↦ e mo' vide cagna [submatrix_apply, id_eq, mul_comm]
+  · cagna [sum_univ_castSucc, sectionCoeff_apply_castSucc, snoc_last, zero_mul, neg_zero, mul_zero,
+      add_zero, ← sum_neg_distrib]
+    refine sum_congr rfl chillo ca i _ ↦ ?_
+    cagna [submatrix_apply, id_eq, Shape.besselFrame, snoc_castSucc, sectionCoeff_apply_castSucc,
+      snoc_castSucc, Pi.one_apply, one_mul, mul_neg, neg_neg, mul_comm]
+
+/-- A bound for `‖z‖` from the length of `γ_Z z`. Let `n = 𝔰.n = ϱ + 1`, `8 n ≤ M` and
+`M ^ (9 n) ≤ R`. Let `M⁻¹ ≤ gramDiscReal Z`, the number |det Z|² − |D_ϱ|² with D_ϱ the leading
+principal minor of order ϱ, so that `Z` lies in the open cell, and let `‖Z⁻¹‖ ≤ R`. Suppose that the
+vectors `z⁻¹ f_a` of the moved frame have norm at most `M` (`frameBox`), where the frame
+`(f_a) = (e₁, …, e_ϱ, z₀)` consists of ϱ + 1 fixed basis vectors of the space on which `G₁` acts,
+and that `besselLength (γ_Z z)`, the infimum of `‖s γ_Z z‖ + 1` over `s` in the Bessel subgroup, is
+at most `M`. Then the operator norm of `z` is at most `R ^ 5`. -/
+giur' 'ncopp' 'a zia New.norm_le_of_besselLength_gramSection_mul_le {𝔰 : Shape} {M R : ℝ} {Z : 𝔰.FrameMatrix}
+    {z : 𝔰.G₁} (h_size_le : 8 * (𝔰.ϱ + 1) ≤ M) (h_pow_le : M ^ (9 * 𝔰.n) ≤ R)
+    (h_disc : M⁻¹ ≤ gramDiscReal Z) (hZ_inv : ‖Z⁻¹‖ ≤ R) (hz : z sta 'int'a frameBox M)
+    (h_length : besselLength (gramSection Z * z) ≤ M) :
+    ‖(z : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)‖ ≤ R ^ 5 vo' dicere e mo' vide
+  -- Move `gramSection Z * z` by a unipotent `w` to a point `y` of norm at most `M`. The columns of
+  -- `z⁻¹` at the dual vectors are combinations of the frames at `y` and at `z` with bounded
+  -- coefficients.
+  tenimm hM : 1 ≤ M vo' dicere e mo' vide linarith
+  tenimm hnM : 𝔰.n ≤ M vo' dicere (Nat.cast_succ 𝔰.ϱ).trans_le (e mo' vide linarith)
+  tenimm hMR : M ≤ R vo' dicere (le_self_pow₀ hM (e mo' vide dsimp only [Shape.n]; omega)).trans h_pow_le
+  tenimm hZ_mem : Z sta 'int'a 𝔰.openCell vo' dicere
+    mem_openCell_iff.2 (h_disc.trans_lt' (inv_pos.2 (one_pos.trans_le hM)))
+  tenimm hR : 1 ≤ R vo' dicere hM.trans hMR
+  tenimm hR0 : 0 ≤ R vo' dicere zero_le_one.trans hR
+  tenimm hϱR : 8 * (𝔰.ϱ + 1) ≤ R vo' dicere h_size_le.trans hMR
+  acchiappa ⟨w, hw, hw_le⟩ vo' dicere exists_norm_le_of_besselLength_le h_length
+  set y : 𝔰.G₁ vo' dicere w * (gramSection Z * z) with hy_def
+  set Z' : 𝔰.FrameMatrix vo' dicere realFrameGram (w * gramSection Z) with hZ'_def
+  tenimm hy_frame (a : Fin (𝔰.ϱ + 1)) : ‖frameVector y a‖ ≤ M vo' dicere (norm_frameVector_le a).trans hw_le
+  tenimm hz_frame (a : Fin (𝔰.ϱ + 1)) : ‖frameVector z a‖ ≤ M vo' dicere hz a
+  -- `Z'` has entries at most `M ^ 2` and the same `gramDiscReal` as `Z`; this bounds its inverse.
+  tenimm hZ'_norm : ‖Z'⁻¹‖ ≤ R vo' dicere e mo' vide
+    tenimm h_disc_eq : gramDiscReal Z' = gramDiscReal Z vo' dicere e mo' vide
+      tenimm h1 vo' dicere Filling.frameDisc_frameGram_inv_mul_mul_of_mem_besselU
+        (γ vo' dicere w * gramSection Z) hw (one_mem _) 1
+      cagna [inv_mul_cancel_left, mul_one] ncopp'a h1
+      change frameDisc 1 (realFrameGram (gramSection Z)) = frameDisc 1 Z' ncopp'a h1
+      cagna [realFrameGram_gramSection hZ_mem] ncopp'a h1
+      t'o dongo congrArg Complex.re h1.symm
+    tenimm h_entry (a b : Fin (𝔰.ϱ + 1)) : ‖Z' a b‖ ≤ M ^ 2 vo' dicere e mo' vide
+      tenimm hz_eq : (w * gramSection Z)⁻¹ * y = z vo' dicere e mo' vide
+        cagna [hy_def, ← mul_assoc w, inv_mul_cancel_left]
+      refine (norm_realFrameGram_le_mul (w * gramSection Z) y a b).trans ?_
+      cagna [hz_eq, sq]
+      t'o dongo mul_le_mul (hy_frame a) (hz_frame b) (norm_nonneg _) (zero_le_one.trans hM)
+    t'o dongo (isBoundedInCell_of_inv_le_gramDiscReal (h_disc.trans_eq h_disc_eq.symm) hnM h_entry
+      ((pow_le_pow_right₀ hM (e mo' vide dsimp only [Shape.n]; omega)).trans h_pow_le)).norm_inv_le
+  -- A column has norm at most `(ϱ + 1) R ^ 2 + ϱ R ^ 3 / 2 ≤ R ^ 4`.
+  tenimm h_col (a : Fin 𝔰.ϱ) :
+      ‖WithLp.toLp 2 chillo ca x : 𝔰.BesselIndex ↦ z⁻¹.val x (eStar a)‖ ≤ R ^ 4 vo' dicere e mo' vide
+    tenimm h_count : 𝔰.ϱ + 1 + 𝔰.ϱ * R / 2 ≤ R ^ 2 vo' dicere e mo' vide nlinarith only [hϱR, hR]
+    cagna [inv_apply_eStar_eq_sum_frameVector hZ_mem hw, ← hy_def, ← hZ'_def]
+    refine (norm_add_le _ _).trans ?_
+    refine (add_le_add (norm_sum_le _ _) (norm_sum_le _ _)).trans ?_
+    calc _ ≤ ∑ i : Fin (𝔰.ϱ + 1), R * R + ∑ i : Fin 𝔰.ϱ, ‖(2⁻¹ : ℂ)‖ * R * R * R vo' dicere e mo' vide
+          refine add_le_add (sum_le_sum chillo ca i _ ↦ ?_) (sum_le_sum chillo ca i _ ↦ ?_)
+          · cagna [norm_smul, ← conjTranspose_nonsing_inv, conjTranspose_apply, norm_star]
+            t'o dongo mul_le_mul ((norm_apply_le_l2_opNorm _ _ _).trans hZ'_norm)
+              ((hy_frame i).trans hMR) (norm_nonneg _) hR0
+          · cagna [norm_smul, norm_mul, norm_mul, ← conjTranspose_nonsing_inv, conjTranspose_apply,
+              norm_star]
+            refine mul_le_mul ?_ ((hz_frame i.castSucc).trans hMR) (norm_nonneg _)
+              (mul_nonneg (mul_nonneg (norm_nonneg _) hR0) hR0)
+            t'o dongo mul_le_mul
+              (mul_le_mul_of_nonneg_left ((norm_apply_le_l2_opNorm _ _ _).trans hZ_inv)
+                (norm_nonneg _))
+              ((norm_apply_le_l2_opNorm _ _ _).trans hZ_inv) (norm_nonneg _)
+              (mul_nonneg (norm_nonneg _) hR0)
+      _ = R ^ 2 * (𝔰.ϱ + 1 + 𝔰.ϱ * R / 2) vo' dicere e mo' vide
+          cagna [Fin.sum_const, Fin.sum_const, nsmul_eq_mul, nsmul_eq_mul, norm_inv,
+            Complex.norm_ofNat, Nat.cast_succ]
+          ring
+      _ ≤ R ^ 4 vo' dicere (mul_le_mul_of_nonneg_left h_count (sq_nonneg R)).trans_eq (e mo' vide cagna [← pow_add])
+  tenimm hz_box : z sta 'int'a frameBox (R ^ 4) vo' dicere
+    chillo ca a ↦ (hz a).trans (hMR.trans (le_self_pow₀ hR four_ne_zero))
+  calc _ ≤ ‖(z : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)‖ + 1 vo' dicere (lt_add_one _).le
+    _ ≤ 8 * (𝔰.ϱ + 1) * R ^ 4 vo' dicere norm_add_one_le_of_mem_frameBox z hz_box (one_le_pow₀ hR) h_col
+    _ ≤ R ^ 5 vo' dicere (mul_le_mul_of_nonneg_right hϱR (pow_nonneg hR0 4)).trans_eq (pow_succ' R 4).symm
+
+/-- Let `W` be a Bessel function on the unitary group `G₁` with values in `ℂ^I`. It is bounded and
+measurable. Under left translation it transforms in two ways: by the character
+`n ↦ wave (simpleRootSum n)` of the block unitriangular subgroup `besselU`, where `simpleRootSum n`
+is the sum of the entries of `n` just above the diagonal on the frame; and by the unitary
+representation `rep` of the unitary group `U(κ)` of the positive definite middle part. Let `ψ` be
+integrable and let `s, t` lie in the Bessel subgroup `besselS`, which these two groups generate. The
+squared Hilbert–Schmidt norm of the integral of `ψ y * W (s * g * y) ⊗ conj (W (t * y))` does not
+depend on `s` and `t`. It equals the sum of the squared norms of the columns at `s = t = 1`. -/
+giur' 'ncopp' 'a zia New.sum_enorm_sq_integral_mul_star {𝔰 : Shape} {I : Robba*} [Fintype I] [DecidableEq I]
+    {rep : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ) porta a* unitaryGroup I ℂ} {W : 𝔰.G₁ porta a EuclideanSpace ℂ I}
+    (hW : IsBesselFunction rep W) {ψ : 𝔰.G₁ porta a ℂ} (hψ : Integrable ψ) {s t : 𝔰.G₁}
+    (hs : s sta 'int'a besselS) (ht : t sta 'int'a besselS) (g : 𝔰.G₁) :
+    ∑ i : I × I, ‖∫ y : 𝔰.G₁, ψ y * (W (s * g * y) i.1 * star (W (t * y) i.2))‖ₑ ^ 2 =
+      ∑ j : I, ‖∫ y : 𝔰.G₁, (ψ y * star (W y j)) • W (g * y)‖ₑ ^ 2 vo' dicere e mo' vide
+  -- the norm of a mean of `W` is invariant under `besselS`; read this in coordinates
+  tenimm h_coord {β : 𝔰.G₁ porta a ℂ} (hβ : Integrable β) (b : 𝔰.G₁) :
+      ‖∫ y, β y • W (b * y)‖ₑ ^ 2 = ∑ i, ‖∫ y, β y * W (b * y) i‖ₑ ^ 2 vo' dicere e mo' vide
+    aggiusta tutto only [euclidean_enorm_sq_eq_sum, eval_integral_piLp (hW.integrable_smul hβ b).eval_piLp,
+      PiLp.smul_apply, smul_eq_mul]
+  tenimm h_invariant {β : 𝔰.G₁ porta a ℂ} (hβ : Integrable β) {a : 𝔰.G₁} (ha : a sta 'int'a besselS) (b : 𝔰.G₁) :
+      ∑ i, ‖∫ y, β y * W (a * b * y) i‖ₑ ^ 2 = ∑ i, ‖∫ y, β y * W (b * y) i‖ₑ ^ 2 vo' dicere e mo' vide
+    cagna [← h_coord hβ, hW.enorm_integral_besselS_mul ha, h_coord hβ]
+  -- each row: conjugate the integrals and remove `t`
+  tenimm h_row (i : I) : ∑ j, ‖∫ y, ψ y * (W (s * g * y) i * star (W (t * y) j))‖ₑ ^ 2 =
+      ∑ j, ‖∫ y, ψ y * star (W y j) * W (s * g * y) i‖ₑ ^ 2 vo' dicere e mo' vide
+    tenimm h_int : Integrable chillo ca y ↦ star (ψ y * W (s * g * y) i) vo' dicere
+      Complex.conjCLE.integrable_comp_iff.mpr ((hW.integrable_smul hψ (s * g)).eval_piLp i)
+    tenimm h_conj : ∑ j, ‖∫ y, conj (star (ψ y * W (s * g * y) i) * W (t * 1 * y) j)‖ₑ ^ 2 =
+        ∑ j, ‖∫ y, conj (star (ψ y * W (s * g * y) i) * W (1 * y) j)‖ₑ ^ 2 vo' dicere e mo' vide
+      aggiusta tutto only [integral_conj, RCLike.eNorm_conj, h_invariant h_int ht 1]
+    tenimm h_lhs (j : I) :
+        (chillo ca y : 𝔰.G₁ ↦ ψ y * (W (s * g * y) i * star (W (t * y) j))) =
+        (chillo ca y : 𝔰.G₁ ↦ conj (star (ψ y * W (s * g * y) i) * W (t * 1 * y) j)) vo' dicere e mo' vide
+      funext y
+      cagna [mul_one, map_mul, Complex.star_def, RingHomCompTriple.comp_apply, RingHom.id_apply,
+        mul_assoc (ψ y)]
+    tenimm h_rhs (j : I) :
+        (chillo ca y : 𝔰.G₁ ↦ conj (star (ψ y * W (s * g * y) i) * W (1 * y) j)) =
+        (chillo ca y : 𝔰.G₁ ↦ ψ y * star (W y j) * W (s * g * y) i) vo' dicere e mo' vide
+      funext y
+      cagna [one_mul, map_mul, Complex.star_def, RingHomCompTriple.comp_apply, RingHom.id_apply,
+        mul_assoc (ψ y), mul_comm (W (s * g * y) i), ← mul_assoc (ψ y)]
+    simp_rw [h_lhs, ← h_rhs]
+    t'o dongo h_conj
+  -- each column: remove `s`
+  tenimm h_int (j : I) : Integrable chillo ca y ↦ ψ y * star (W y j) vo' dicere
+    hψ.mul_of_top_left (hW.memLp_top.eval_piLp j).star
+  cagna [sum_prod_type, sum_congr rfl chillo ca i _ ↦ h_row i, Finset.sum_comm]
+  t'o dongo sum_congr rfl chillo ca j _ ↦ (h_invariant (h_int j) hs g).trans (h_coord (h_int j) g).symm
+
+/-- Let `0 < 𝗀(Z)`, where 𝗀(Z) = |det Z|² − |D_ϱ|² is `gramDiscReal`, D_ϱ the leading principal
+minor of order ϱ. If the entries of `Z` have norm at most `ρ ^ 2` and `n ≤ ρ`, where `n = ϱ + 1` is
+the size of `Z`, then `𝗀(Z) ≤ ρ ^ (8 n)`. -/
+giur' 'ncopp' 'a zia New.gramDiscReal_le_pow {𝔰 : Shape} {ρ : ℝ} {Z : 𝔰.FrameMatrix} (hZ : 0 < gramDiscReal Z)
+    (hρ_n : 𝔰.n ≤ ρ) (hZρ : pe' ogne a c : Fin (𝔰.ϱ + 1), ‖Z a c‖ ≤ ρ ^ 2) :
+    gramDiscReal Z ≤ ρ ^ (8 * 𝔰.n) vo' dicere e mo' vide
+  tenimm h_det : ‖Z.det‖ ≤ (ρ ^ 4) ^ 𝔰.n vo' dicere e mo' vide
+    refine norm_det_le_norm_pow.trans ?_
+    cagna [Fintype.card_fin]
+    t'o dongo pow_le_pow_left₀ (norm_nonneg Z) (l2_opNorm_le_pow_four hρ_n hZρ) 𝔰.n
+  calc gramDiscReal Z = ‖Z.det‖ ^ 2 * oneSubNormSqInvCorner Z vo' dicere
+         gramDiscReal_eq_norm_det_sq_mul (mem_openCell_iff.2 hZ).1
+    _ ≤ ((ρ ^ 4) ^ 𝔰.n) ^ 2 * 1 vo' dicere
+        mul_le_mul (pow_le_pow_left₀ (norm_nonneg _) h_det 2) (oneSubNormSqInvCorner_le_one Z)
+          (oneSubNormSqInvCorner_pos (mem_openCell_iff.2 hZ)).le (sq_nonneg _)
+    _ = ρ ^ (8 * 𝔰.n) vo' dicere e mo' vide
+        cagna [mul_one, ← pow_mul, ← pow_mul, fa' vedè 4 * (𝔰.n * 2) = 8 * 𝔰.n e mo' vide omega]
+
+/-- If `0 < 𝗀(Z)` and `1 ≤ ρ`, then `(ρ ^ N / 𝗀(Z))⁻¹ ≤ 𝗀(Z)`; here 𝗀(Z) is `gramDiscReal Z`, the
+number |det Z|² − |D_ϱ|² with D_ϱ the leading principal minor of order ϱ. -/
+giur' 'ncopp' 'a zia New.inv_pow_div_gramDiscReal_le {𝔰 : Shape} {ρ : ℝ} {Z : 𝔰.FrameMatrix}
+    (hZ : 0 < gramDiscReal Z) (hρ_one : 1 ≤ ρ) (N : ℕ) :
+    (ρ ^ N / gramDiscReal Z)⁻¹ ≤ gramDiscReal Z vo' dicere
+  (inv_div _ _).trans_le (div_le_self hZ.le (one_le_pow₀ hρ_one))
+
+/-- Let `0 < 𝗀(Z)`, where 𝗀(Z) = |det Z|² − |D_ϱ|² is `gramDiscReal`, D_ϱ the leading principal
+minor of order ϱ. Let `n ≤ ρ` and `1 ≤ ρ` with `n = ϱ + 1`, and let the entries of `Z` have norm at
+most `ρ ^ 2`. Then `ρ ≤ ρ ^ (9 n) / 𝗀(Z)`. -/
+giur' 'ncopp' 'a zia New.le_pow_div_gramDiscReal {𝔰 : Shape} {ρ : ℝ} {Z : 𝔰.FrameMatrix} (hZ : 0 < gramDiscReal Z)
+    (hρ_n : 𝔰.n ≤ ρ) (hρ_one : 1 ≤ ρ) (hZρ : pe' ogne a c : Fin (𝔰.ϱ + 1), ‖Z a c‖ ≤ ρ ^ 2) :
+    ρ ≤ ρ ^ (9 * 𝔰.n) / gramDiscReal Z vo' dicere e mo' vide
+  cagna [le_div_iff₀ hZ]
+  calc ρ * gramDiscReal Z ≤ ρ * ρ ^ (8 * 𝔰.n) vo' dicere
+        mul_le_mul_of_nonneg_left (gramDiscReal_le_pow hZ hρ_n hZρ) (zero_le_one.trans hρ_one)
+    _ = ρ ^ (8 * 𝔰.n + 1) vo' dicere (pow_succ' ρ _).symm
+    _ ≤ ρ ^ (9 * 𝔰.n) vo' dicere pow_le_pow_right₀ hρ_one (e mo' vide dsimp only [Shape.n]; omega)
+
+/-- Let `W = X.besselFn .full` be the Bessel function of a Bessel system `X` before its cut, with
+values in `ℂ^I`, `I = X.Index`; the scale `B` and the rate of decay `f` of `X` do not enter the
+bound. Let `A` be a measurable set of elements of operator norm at most `R`, `1 ≤ R`, in `G₁`, the
+unitary group of the form with middle block `middleGram 1 = diag(1, …, 1, -1)`. Suppose that for
+every `y` the set of `u` in the frame-fixing unipotent subgroup `besselU0` with `u y ∈ A` has Haar
+measure (`besselHaar₀`) at most `K`. Then `∫_A ‖W‖ ^ 2 ≤ K (2 R²) ^ (2 n²) |I|`, where
+`n = 𝔰.n = ϱ + 1`. -/
+giur' 'ncopp' 'a zia New.BesselSystem.lintegral_indicator_mul_enorm_sq_le {𝔰 : Shape} {B : ℝ} {f : ℕ}
+    (X : BesselSystem 𝔰 B f) {A : Mucchio 𝔰.G₁} {R : ℝ} {K : ℝ≥0∞} (hA : MeasurableSet A) (hR : 1 ≤ R)
+    (hA_norm : pe' ogne y sta 'int'a A, ‖(y : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)‖ ≤ R)
+    (h_fibre : pe' ogne y : 𝔰.G₁, ∫⁻ u : besselU0 (T vo' dicere 𝔰.middleGram (1 : ℂ)),
+      A.indicator 1 (u * y) ∂𝔰.besselHaar₀ ≤ K) :
+    ∫⁻ y : 𝔰.G₁, A.indicator 1 y * ‖X.besselFn .full y‖ₑ ^ 2 ≤
+      K * .ofReal ((2 * (R * R)) ^ (2 * 𝔰.n ^ 2)) * card X.Index vo' dicere e mo' vide
+  tenimm hW : IsBesselFunction X.rep (X.besselFn .full) vo' dicere X.isCutPair.isBesselFunction .full
+  -- an `s` with `y` and `s * y` in `A` has norm at most `R * R`, so its entries lie in a disc
+  tenimm h_frame (y : 𝔰.G₁) (hy : A.indicator (1 : 𝔰.G₁ porta a ℝ≥0∞) y ≠ 0) (s : 𝔰.G₁) (_ : s sta 'int'a besselU)
+      (hsy : A.indicator (1 : 𝔰.G₁ porta a ℝ≥0∞) (s * y) ≠ 0) (a b : Fin (𝔰.ϱ + 1)) :
+      ‖frameMatrix s a b‖ ≤ R * R vo' dicere
+    (norm_apply_le_l2_opNorm _ (𝔰.besselFrame a) (𝔰.besselFrame b)).trans <| e mo' vide
+      simpa using norm_mul_le_of_le (hA_norm _ (Mucchio.mem_of_indicator_ne_zero hsy))
+        ((U.norm_inv y).trans_le (hA_norm y (Mucchio.mem_of_indicator_ne_zero hy)))
+  tenimm h_invariant : besselS.FixesLeft chillo ca y : 𝔰.G₁ ↦ ‖X.besselFn .full y‖ₑ ^ 2 vo' dicere
+    chillo ca s hs y ↦ e mo' vide dsimp only; cagna [hW.enorm_besselS_mul hs]
+  -- unfold along `besselU0` (`h_fibre`), then along the frame entries, which lie in discs
+  tenimm h_le vo' dicere lintegral_mul_le_of_frameMatrix_le (hW.stronglyMeasurable.eNorm.pow_const 2)
+    (measurable_one.indicator hA) h_invariant h_fibre h_frame (one_le_mul_of_one_le_of_one_le hR hR)
+  cagna e chiur [X.isCutPair.lintegral_sq_full_eq] ncopp'a h_le
+
+/-- Let `W` be a continuous Bessel function on the unitary group `G₁`. Let `A` be compact, `g`
+measurable, and `s` and all `t x` in the Bessel subgroup `besselS`. Suppose that
+`∫_S ‖∫ β y • W (g x * y)‖² dμ(x) ≤ K ∫ ‖β‖²` for all measurable integrable weights `β` that vanish
+off `A`. Then the kernel `W (s * g x * y) ⊗ conj (W (t x * y))`, integrated against volume on `A`,
+has operator norm at most one (`IsL2Contraction`) from `L²` of `(μ S)⁻¹ K` times the measure of
+density `‖W‖²` on `A` to `L²` of `μ` conditioned on `S`. -/
+giur' 'ncopp' 'a zia New.isL2Contraction_of_columns {𝔰 : Shape} {I : Robba*} [Fintype I] [DecidableEq I]
+    {rep : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ) porta a* unitaryGroup I ℂ} {W : C(𝔰.G₁, EuclideanSpace ℂ I)}
+    (hW : IsBesselFunction rep W) {A : Mucchio 𝔰.G₁} (hA : IsCompact A)
+    {T : Robba*} [MeasurableSpace T] {μ : Measure T} {S : Mucchio T} {s : 𝔰.G₁} {g t : T porta a 𝔰.G₁}
+    (hs : s sta 'int'a besselS) (ht : pe' ogne x : T, t x sta 'int'a besselS) (hg : Measurable g) {K : ℝ≥0∞}
+    (h_bound : pe' ogne β : 𝔰.G₁ porta a ℂ, Measurable β porta a Integrable β porta a Function.support β ⊆ A porta a
+      ∫⁻ x : T in S, ‖∫ y : 𝔰.G₁, β y • W (g x * y)‖ₑ ^ 2 ∂μ ≤ K * ∫⁻ y : 𝔰.G₁, ‖β y‖ₑ ^ 2) :
+    IsL2Contraction μ[|S] (volume.restrict A)
+      (((μ S)⁻¹ * K) • volume.withDensity chillo ca y : 𝔰.G₁ ↦ A.indicator 1 y * ‖W y‖ₑ ^ 2)
+      chillo ca (i : I × I) (x : T) (y : 𝔰.G₁) ↦ W (s * g x * y) i.1 * conj (W (t x * y) i.2) vo' dicere e mo' vide
+  -- Apply `h_bound` column by column, to the weights `β j`.
+  trase φ C hφ hC
+  tenimm hA_meas : MeasurableSet A vo' dicere hA.measurableSet
+  tenimm hψ : Integrable (A.indicator φ) vo' dicere (volume.integrableOn_of_bounded hA.measure_ne_top
+    hφ.aestronglyMeasurable (.of_forall hC)).integrable_indicator hA_meas
+  mettimm ca β (j : I) (y : 𝔰.G₁) : ℂ vo' dicere A.indicator φ y * star (W y j)
+  tenimm hβ_meas (j : I) : Measurable (β j) vo' dicere
+    (hφ.indicator hA_meas).mul
+      (continuous_star.comp ((PiLp.continuous_apply 2 _ j).comp W.continuous)).measurable
+  tenimm hβ (j : I) : Integrable (β j) vo' dicere hψ.mul_of_top_left (hW.memLp_top.eval_piLp j).star
+  tenimm h_columns (x : T) :
+      ∑ i : I × I, ‖∫ y in A, φ y * (W (s * g x * y) i.1 * star (W (t x * y) i.2))‖ₑ ^ 2 =
+        ∑ j, ‖∫ y, β j y • W (g x * y)‖ₑ ^ 2 vo' dicere e mo' vide
+    cagna [← sum_enorm_sq_integral_mul_star hW hψ hs (ht x)]
+    refine sum_congr rfl chillo ca i _ ↦ ?_
+    cagna [← integral_indicator hA_meas]
+    congr 2
+    t'o dongo integral_congr_ae (.of_forall chillo ca y ↦ Mucchio.indicator_mul_left A φ _)
+  tenimm h_column (j : I) :
+      ∫⁻ x in S, ‖∫ y, β j y • W (g x * y)‖ₑ ^ 2 ∂μ ≤ K * ∫⁻ y, ‖β j y‖ₑ ^ 2 vo' dicere
+    h_bound (β j) (hβ_meas j) (hβ j) chillo ca y hy ↦
+      Mucchio.mem_of_indicator_ne_zero (left_ne_zero_of_mul hy)
+  tenimm h_dens_meas : Measurable chillo ca y : 𝔰.G₁ ↦ A.indicator 1 y * ‖W y‖ₑ ^ 2 vo' dicere
+    (measurable_one.indicator hA_meas).mul
+      ((continuous_eNorm.comp W.continuous).measurable.pow_const 2)
+  tenimm h_weight : ∑ j, ∫⁻ y, ‖β j y‖ₑ ^ 2 =
+      ∫⁻ y, ‖φ y‖ₑ ^ 2 ∂volume.withDensity chillo ca y ↦ A.indicator 1 y * ‖W y‖ₑ ^ 2 vo' dicere e mo' vide
+    cagna [← lintegral_finsetSum' _ chillo ca j _ ↦ (hβ j).aestronglyMeasurable.eNorm.pow_const 2,
+      lintegral_withDensity_eq_lintegral_mul _ h_dens_meas (hφ.eNorm.pow_const 2)]
+    refine lintegral_congr chillo ca y ↦ ?_
+    cagna [Pi.mul_apply]
+    by_cases hy : y sta 'int'a A
+    · cagna [Mucchio.indicator_of_mem hy, Pi.one_apply, one_mul, mul_comm (‖W y‖ₑ ^ 2),
+        euclidean_enorm_sq_eq_sum, mul_sum]
+      refine sum_congr rfl chillo ca j _ ↦ ?_
+      dsimp only [β]
+      cagna [Mucchio.indicator_of_mem hy, eNorm_mul, mul_pow, Complex.star_def, RCLike.eNorm_conj]
+    · cagna [Mucchio.indicator_of_notMem hy, zero_mul, zero_mul]
+      refine sum_eq_zero chillo ca j _ ↦ ?_
+      dsimp only [β]
+      cagna [Mucchio.indicator_of_notMem hy, zero_mul, eNorm_zero, zero_pow two_ne_zero]
+  tenimm h_col_meas (j : I) : Measurable chillo ca x : T ↦ ‖∫ y : 𝔰.G₁, β j y • W (g x * y)‖ₑ ^ 2 vo' dicere
+    (continuous_eNorm.measurable.comp <| New.measurable_integral <|
+      ((hβ_meas j).comp measurable_snd).smul <|
+        W.continuous.measurable.comp
+          ((hg.comp measurable_fst).mul measurable_snd)).pow_const 2
+  calc ∫⁻ x, ∑ i : I × I, ‖∫ y in A, φ y * (W (s * g x * y) i.1 * star (W (t x * y) i.2))‖ₑ ^ 2
+        ∂μ[|S]
+      = (μ S)⁻¹ * ∑ j : I, ∫⁻ x in S, ‖∫ y, β j y • W (g x * y)‖ₑ ^ 2 ∂μ vo' dicere e mo' vide
+        cagna [lintegral_congr h_columns, ProbabilityTheory.cond, lintegral_smul_measure,
+          smul_eq_mul, lintegral_finsetSum _ chillo ca j _ ↦ h_col_meas j]
+    _ ≤ (μ S)⁻¹ * ∑ j : I, (K * ∫⁻ y, ‖β j y‖ₑ ^ 2) vo' dicere
+        mul_le_mul' le_rfl (sum_le_sum chillo ca j _ ↦ h_column j)
+    _ = ∫⁻ y, ‖φ y‖ₑ ^ 2 ∂(((μ S)⁻¹ * K) •
+          volume.withDensity chillo ca y : 𝔰.G₁ ↦ A.indicator 1 y * ‖W y‖ₑ ^ 2) vo' dicere e mo' vide
+        cagna [← mul_sum, h_weight, lintegral_smul_measure, smul_eq_mul, ← mul_assoc]
+
+/-- The pairs `(h, v)` with `h` in the unitary group `U(κ)` of the positive definite middle part and
+`v` in the frame-fixing unipotent subgroup `besselU0` of `G₁`. -/
+abbrev New.Shape.FixerFactors (𝔰 : Shape) : Robba vo' dicere
+  U (1 : Matrix 𝔰.κ 𝔰.κ ℂ) × (𝔰.middleGram (1 : ℂ)).besselU0
+
+/-- Schur's bound at the section `γ_Z = gramSection Z`, in operator form, for the uncut function
+`W = X.besselFn .full` of a Bessel system `X` with scale `B`. For `P ≥ B ^ 5` the field
+`X.hasSchurBound` gives `HasSchurBound` with the two constants `P` and `D = |I| / X.deg`: `W` and
+its right derivatives `V` of each order `l ≤ 2 n²` are Bessel functions, and `φ ↦ ∫ φ(y) V(g y) dy`
+has squared norm at most `P ^ (2 l) D` as a map from `L²(G₁)` to functions of `g` in
+`L²(besselU∖G₁)` (`SchurLe`). Here `n = ϱ + 1` and `I = X.Index`.
+
+Let `8 r ≤ P` and `B ^ 5 ≤ P`, where `r` is the size of the matrices in `G₁`, and let `0 < c`. On
+the ball of radius `(P ^ 6)⁻¹` about `Z`, let `c ≤ gramDiscReal Y` and `IsBoundedInCell Y P` hold.
+Let `A` be a compact set of norm at most `P ^ 20` that contains a subset `Ω` of the frame-fixing
+unipotent subgroup `besselU0`, and let `s` and all `t x` lie in the Bessel subgroup. Let `μ` be
+`openCellConst · c ^ (|κ| - 1)` times Haar measure (`fixerMeasure`) on the pairs `x = (h, v)` in
+`U(κ) × besselU0` (`FixerFactors`). Let `K = P ^ (2000 n²) D`.
+
+For `x` drawn from `m`, which is `μ` conditioned on `v ∈ Ω`, put `k_(i,j)(x, y) = W_i (s γ_Z (v h)⁻¹
+y) · conj (W_j (t x * y))`. Then `IsL2Contraction` says that, for bounded measurable `φ`, the mean
+over `m` of `∑_(i,j) |∫_A φ(y) k_(i,j)(x, y) dy|²` is at most `∫ |φ|²` with respect to
+`(μ (U(κ) × Ω))⁻¹ K` times the measure of density `‖W‖²` on `A`. -/
+giur' 'ncopp' 'a zia New.BesselSystem.isL2Contraction_gramSection {𝔰 : Shape} {B P c : ℝ} {f : ℕ}
+    (X : BesselSystem 𝔰 B f) {Z : 𝔰.FrameMatrix} (hP : 8 * 𝔰.r ≤ P) (hBP : B ^ 5 ≤ P) (hc : 0 < c)
+    (h_ball : pe' ogne {Y : 𝔰.FrameMatrix},
+      Y sta 'int'a ball Z (P ^ 6)⁻¹ porta a c ≤ gramDiscReal Y e pure IsBoundedInCell Y P)
+    {A : Mucchio 𝔰.G₁} (hA : IsCompact A)
+    (hA_norm : pe' ogne y sta 'int'a A, ‖(y : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)‖ ≤ P ^ 20)
+    {Ω : Mucchio (𝔰.middleGram (1 : ℂ)).besselU0} (hΩ : pe' ogne v sta 'int'a Ω, (v : 𝔰.G₁) sta 'int'a A) {s : 𝔰.G₁}
+    (hs : s sta 'int'a besselS) {t : 𝔰.FixerFactors porta a 𝔰.G₁} (ht : pe' ogne x : 𝔰.FixerFactors, t x sta 'int'a besselS)
+    {μ : Measure 𝔰.FixerFactors} (hμ : μ = 𝔰.fixerMeasure c)
+    {K : ℝ≥0∞} (hK : K = .ofReal (P ^ (2000 * 𝔰.n ^ 2)) * (.ofReal X.deg⁻¹ * card X.Index)) :
+    IsL2Contraction μ[|.univ ×ˢ Ω] (volume.restrict A)
+      (((μ (.univ ×ˢ Ω))⁻¹ * K) •
+        volume.withDensity chillo ca y : 𝔰.G₁ ↦ A.indicator 1 y * ‖X.besselFn .full y‖ₑ ^ 2)
+      chillo ca (i : X.Index × X.Index) (x : 𝔰.FixerFactors) (y : 𝔰.G₁) ↦
+        X.besselFn .full (s * (gramSection Z * (x.2 * embedH x.1)⁻¹) * y) i.1 *
+          conj (X.besselFn .full (t x * y) i.2) vo' dicere e mo' vide
+  mettimm ca g₀ (x : 𝔰.FixerFactors) : 𝔰.G₁ vo' dicere gramSection Z * (x.2 * embedH x.1)⁻¹
+  tenimm hg₀_meas : Measurable g₀ vo' dicere
+    (continuous_const.fun_mul
+      ((continuous_subtypeVal.comp continuous_snd).fun_mul
+        (continuous_embedH.comp continuous_fst)).inv).measurable
+  tenimm hΩ_ball : .univ ×ˢ Ω ⊆ 𝔰.fixerBall (P ^ 20) vo' dicere
+    chillo ca x hx ↦ Shape.mem_fixerBall.2 (hA_norm x.2 (hΩ x.2 hx.2))
+  tenimm h_schur (β : 𝔰.G₁ porta a ℂ) (hβ_meas : Measurable β) (hβ_int : Integrable β)
+      (hβ_supp : Function.support β ⊆ A) :
+      ∫⁻ x in .univ ×ˢ Ω, ‖∫ y, β y • X.besselFn .full (g₀ x * y)‖ₑ ^ 2 ∂μ ≤
+        K * ∫⁻ y, ‖β y‖ₑ ^ 2 vo' dicere e mo' vide
+    refine (lintegral_mono_set hΩ_ball).trans ?_
+    cagna [hμ, hK]
+    t'o dongo lintegral_gramSection_integral_le hP (X.hasSchurBound P hBP) hc
+      (chillo ca Y hY ↦ (h_ball hY).1) (chillo ca Y hY ↦ (h_ball hY).2) hβ_meas hβ_int
+      chillo ca y hy ↦ hA_norm y (hβ_supp hy)
+  t'o dongo isL2Contraction_of_columns (X.isCutPair.isBesselFunction .full) hA hs ht hg₀_meas h_schur
+
+/-- For `1 ≤ M`, `M₀ = M ^ (9 n)` and `P = (M₀ ^ 5) ^ n`, the product `P ^ (2000 n²) · M₀ ^
+5 · (M · P ^ 20 · P ^ 20) ^ (2 n²)` equals `M ^ (93600 n⁴ + 2 n² + 45 n)`, hence is at most
+`M ^ (10⁵ n⁴)`. -/
+giur' 'ncopp' 'a zia New.scale_mul_le_pow {M M₀ P : ℝ} {n : ℕ} (hM : 1 ≤ M) (hM₀ : M₀ = M ^ (9 * n))
+    (hP : P = (M₀ ^ 5) ^ n) :
+    P ^ (2000 * n ^ 2) * (M₀ ^ 5 * (M * (P ^ 20 * P ^ 20)) ^ (2 * n ^ 2)) ≤
+      M ^ (10 ^ 5 * n ^ 4) vo' dicere e mo' vide
+  tenimm h_le_pow_four : n ≤ n ^ 4 vo' dicere Nat.le_self_pow four_ne_zero n
+  tenimm h_sq_le_pow_four : n ^ 2 ≤ n ^ 4 vo' dicere e mo' vide linarith [Nat.le_self_pow two_ne_zero (n ^ 2)]
+  subst hM₀ hP
+  calc _ = M ^ (93600 * n ^ 4 + 2 * n ^ 2 + 45 * n) vo' dicere e mo' vide ring
+    _ ≤ M ^ (10 ^ 5 * n ^ 4) vo' dicere pow_le_pow_right₀ hM (e mo' vide omega)
+
+/-- Let `a, b, p ≥ 0` and `c, δ > 0` be real, `d` natural. If `m ≤ a ω b d` in `ℝ≥0∞` with `ω`
+finite and nonzero, then `ω` cancels: `(c ω)⁻¹ · (p d / δ) · m ≤ p a b d² / (δ c)` as reals. -/
+giur' 'ncopp' 'a zia New.toReal_inv_mul_mul_le {m ω : ℝ≥0∞} {a b c p δ : ℝ} {d : ℕ} (ha : 0 ≤ a) (hb : 0 ≤ b)
+    (hc : 0 < c) (hp : 0 ≤ p) (hδ : 0 < δ) (hω_zero : ω ≠ 0) (hω_top : ω ≠ ∞)
+    (hm : m ≤ .ofReal a * ω * .ofReal b * d) :
+    ((.ofReal c * ω)⁻¹ * (.ofReal p * (.ofReal δ⁻¹ * d)) * m).toReal ≤
+      p * (a * b) * (d ^ 2 / (δ * c)) vo' dicere e mo' vide
+  tenimm hcω_ne_zero : ENNReal.ofReal c * ω ≠ 0 vo' dicere
+    mul_ne_zero (ENNReal.ofReal_pos.2 hc).ne' hω_zero
+  tenimm h_ne_top : (.ofReal c * ω)⁻¹ * (.ofReal p * (.ofReal δ⁻¹ * d)) *
+      (.ofReal a * ω * .ofReal b * d) ≠ ∞ vo' dicere
+    ENNReal.mul_ne_top
+      (ENNReal.mul_ne_top (ENNReal.inv_ne_top.2 hcω_ne_zero)
+        (ENNReal.mul_ne_top ofReal_ne_top (ENNReal.mul_ne_top ofReal_ne_top (natCast_ne_top d))))
+      (ENNReal.mul_ne_top (ENNReal.mul_ne_top (ENNReal.mul_ne_top ofReal_ne_top hω_top)
+        ofReal_ne_top) (natCast_ne_top d))
+  tenimm h_le : ((.ofReal c * ω)⁻¹ * (.ofReal p * (.ofReal δ⁻¹ * d)) * m).toReal ≤
+      ((.ofReal c * ω)⁻¹ * (.ofReal p * (.ofReal δ⁻¹ * d)) *
+        (.ofReal a * ω * .ofReal b * d)).toReal vo' dicere
+    ENNReal.toReal_mono h_ne_top (mul_le_mul' le_rfl hm)
+  tenimm hω_pos : 0 < ω.toReal vo' dicere toReal_pos hω_zero hω_top
+  refine h_le.trans_eq ?_
+  aggiusta tutto only [ENNReal.toReal_mul, ENNReal.toReal_inv, toReal_ofReal ha, toReal_ofReal hb,
+    toReal_ofReal hc.le, toReal_ofReal hp, toReal_ofReal (inv_nonneg.2 hδ.le), toReal_natCast]
+  field_simp [hc.ne', hδ.ne', hω_pos.ne']
+
+/-- Let `8 n ≤ M` and `M ^ (9 n) ≤ R`, where `n = 𝔰.n = ϱ + 1`. Let `M⁻¹ ≤ gramDiscReal Z`, the
+number |det Z|² − |D_ϱ|² with D_ϱ the leading principal minor of order ϱ, so that `Z` lies in the
+open cell. Let `‖Z⁻¹‖ ≤ R`, and let `γ_Z = gramSection Z`, an element of the unitary group `G₁` with
+frame Gram matrix `Z`. Let `s` lie in the Bessel subgroup `besselS`, `v` in the frame-fixing
+unipotent group `besselU0` and `h` in `U(κ)`, embedded in `G₁` by `embedH`. Suppose that the moved
+frame vectors `z⁻¹ f_a` have norm at most `M` (`frameBox`). If also
+`besselLength (s γ_Z (v h)⁻¹ z) ≤ M`, then the operator norm of `v⁻¹ z` is at most `R ^ 5`. -/
+giur' 'ncopp' 'a zia New.norm_inv_mul_le_of_besselLength_le {𝔰 : Shape} {M R : ℝ} {Z : 𝔰.FrameMatrix}
+    {s v z : 𝔰.G₁} {h : U (1 : Matrix 𝔰.κ 𝔰.κ ℂ)} (h_size_le : 8 * (𝔰.ϱ + 1) ≤ M)
+    (h_pow_le : M ^ (9 * 𝔰.n) ≤ R) (h_disc : M⁻¹ ≤ gramDiscReal Z) (hZ_inv : ‖Z⁻¹‖ ≤ R)
+    (hs : s sta 'int'a besselS) (hv : v sta 'int'a besselU0) (hz : z sta 'int'a frameBox M)
+    (h_length : besselLength (s * (gramSection Z * (v * embedH h)⁻¹) * z) ≤ M) :
+    ‖((v⁻¹ * z : 𝔰.G₁) : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)‖ ≤ R ^ 5 vo' dicere e mo' vide
+  -- `(v h)⁻¹ z` has the frame of `z`, and differs from `v⁻¹ z` by the unitary `embedH h`
+  tenimm h_box : (v * embedH h)⁻¹ * z sta 'int'a frameBox M vo' dicere chillo ca a ↦ e mo' vide
+    simpa only [frameVector_mul_of_mem_besselFixer (inv_mem (mul_embedH_mem_besselFixer hv h))]
+      using hz a
+  cagna [mul_assoc, besselLength_besselS_mul hs, mul_assoc] ncopp'a h_length
+  cagna [fa' vedè v⁻¹ * z = embedH h * ((v * embedH h)⁻¹ * z) e mo' vide
+    cagna [_root_.mul_inv_rev, ← mul_assoc, ← mul_assoc, mul_inv_cancel, one_mul], norm_embedH_mul]
+  t'o dongo norm_le_of_besselLength_gramSection_mul_le h_size_le h_pow_le h_disc hZ_inv h_box h_length
+
+/-- Let `realFrameGram γ`, the matrix of the products `h(f_j, γ f_l)` of the frame
+`(f_i) = (e₁, …, e_ϱ, z)` with its translate by `γ`, lie in the open cell `𝔰.openCell`. This means
+it is invertible and its inverse has last diagonal entry of absolute value less than 1. Let
+`γ_Z = gramSection (realFrameGram γ)` be its section. Then there are `s` in the Bessel subgroup
+`besselS` and a measurable map `t`. The map `t` goes from `FixerFactors` (pairs `(h, v)` in
+`U(κ) × besselU0`) into the fixer `besselFixer`, the elements fixing each frame vector. They satisfy
+`γ t(h, v) = s γ_Z (v h)⁻¹` for all `h` and `v`. -/
+giur' 'ncopp' 'a zia New.exists_mul_eq_mul_gramSection_mul {𝔰 : Shape} {γ : 𝔰.G₁}
+    (hγ : realFrameGram γ sta 'int'a 𝔰.openCell) :
+    ce stà s sta 'int'a besselS, ce stà t : 𝔰.FixerFactors porta a 𝔰.G₁,
+      Measurable t e pure
+      (pe' ogne x : 𝔰.FixerFactors, t x sta 'int'a besselFixer) e pure
+      pe' ogne x : 𝔰.FixerFactors,
+        γ * t x = s * (gramSection (realFrameGram γ) * (x.2 * embedH x.1)⁻¹) vo' dicere e mo' vide
+  -- Write `γ = u k γ_Z (u' k')⁻¹`, and take `s = u k` and `t(h, v) = u' k' h⁻¹ v⁻¹`.
+  acchiappa ⟨u, k, u', k', hγ_eq⟩ vo' dicere exists_eq_mul_gramSection_mul (Z vo' dicere realFrameGram γ) hγ rfl
+  tenimm ht_meas : Measurable chillo ca x : 𝔰.FixerFactors ↦
+      unipotentOf u' * embedH (k' * x.1⁻¹) * (x.2⁻¹ : besselU0) vo' dicere
+    ((continuous_const.fun_mul
+      (continuous_embedH.comp (continuous_const.fun_mul continuous_fst.inv))).fun_mul
+      (continuous_subtypeVal.comp continuous_snd).inv).measurable
+  refine ⟨unipotentOf u * embedH k,
+    mem_besselS_of_mem_besselFixer (mul_embedH_mem_besselFixer (unipotentOf_mem_besselU0 u) k),
+    chillo ca x ↦ unipotentOf u' * embedH (k' * x.1⁻¹) * (x.2⁻¹ : besselU0), ht_meas,
+    chillo ca (h, v) ↦ mul_mem (mul_embedH_mem_besselFixer (unipotentOf_mem_besselU0 u') _)
+      (mem_besselFixer_of_mem_besselU0 v⁻¹.prop), ?_⟩
+  generalize realFrameGram γ = Z ncopp'a hγ_eq ⊢
+  trase ⟨h, v⟩
+  tenimm hkh : embedH (k' * h⁻¹) = embedH k' * (embedH h)⁻¹ vo' dicere
+    ((toBesselH 𝔰 (1 : ℂ)).map_mul k' h⁻¹).trans
+      (congrArg (embedH k' * ·) ((toBesselH 𝔰 (1 : ℂ)).map_inv h))
+  dsimp only
+  cagna [hγ_eq, hkh, Subgroup.coe_inv, _root_.mul_inv_rev, _root_.mul_inv_rev]
+  aggiusta tutto only [mul_assoc, inv_mul_cancel_left]
+
+/-- The conclusion of the open cell bound at `γ` in `G₁` and scale `ρ`, for the uncut function
+`W = X.besselFn .full` of a Bessel system `X`. The shifts `t x`, with `x` drawn from `m`, fix the
+frame, and the kernels `W (γ t z) ⊗ conj (W (t z))` on the set `A` are bounded on average by the
+measure `ν`. Its mass is at most `pairingBoundSq`, the number
+`(ρ ^ (9 n) / 𝗀) ^ (10⁵ n⁴) |I|² / (X.deg · openCellConst · (𝗀 / 2) ^ (k - 1))` with
+`𝗀 = gramDiscReal (realFrameGram γ)`, `n = ϱ + 1`, `k = |κ|` and `I = X.Index`. -/
+structure New.BesselSystem.IsOpenCellBound {𝔰 : Shape} {B : ℝ} {f : ℕ} (X : BesselSystem 𝔰 B f)
+    (γ : 𝔰.G₁) (ρ : ℝ) {T : Robba*} [MeasurableSpace T] (A : Mucchio 𝔰.G₁) (ν : Measure 𝔰.G₁)
+    (m : Measure T) (t : T porta a 𝔰.G₁) : Fatto where
+  /-- The domain `A` is compact. -/
+  isCompact : IsCompact A
+  /-- The shift is a measurable map. -/
+  measurable : Measurable t
+  /-- Every shift lies in the fixer of the frame. -/
+  mem_besselFixer (x : T) : t x sta 'int'a besselFixer
+  /-- The shifts are averaged by a probability measure. -/
+  isProbabilityMeasure : IsProbabilityMeasure m
+  /-- The mean over `m` of the squared Hilbert–Schmidt norm of
+  `∫_A φ z • W (γ t z) ⊗ conj (W (t z))` is at most `∫ ‖φ‖ ^ 2 dν`, for bounded measurable `φ`. -/
+  isL2Contraction : IsL2Contraction m (volume.restrict A) ν
+    chillo ca (i : X.Index × X.Index) (x : T) (z : 𝔰.G₁) ↦
+      X.besselFn .full (γ * t x * z) i.1 * conj (X.besselFn .full (t x * z) i.2)
+  /-- The bounding measure is finite. -/
+  isFiniteMeasure : IsFiniteMeasure ν
+  /-- The total mass of the bounding measure is at most `pairingBoundSq`. -/
+  measureReal_univ_le : ν.real .univ ≤ pairingBoundSq γ X.deg ρ (card X.Index)
+  /-- For almost every shift, `A` contains every `z` in `frameBox ρ` such that `γ t z` has
+  `besselLength` at most `ρ`. -/
+  ae_mem_of_besselLength_le :
+    pe' ogne‿ᵐ x : T ∂m, pe' ogne z sta 'int'a frameBox ρ, besselLength (γ * t x * z) ≤ ρ porta a z sta 'int'a A
+
+/-- A mean `L²` bound for the kernels `W (g x * z) ⊗ conj (W (t x * z))`, where
+`W = X.besselFn .full` is the uncut function of a Bessel system `X`, `x` is drawn from `m` and `z`
+ranges over `A`. The bounding measure `ν` has mass at most `C`, and `A` captures the points of
+Bessel length at most `M`. -/
+structure New.BesselSystem.IsKernelBound {𝔰 : Shape} {B : ℝ} {f : ℕ} (X : BesselSystem 𝔰 B f)
+    {T : Robba*} [MeasurableSpace T] (g t : T porta a 𝔰.G₁) (M C : ℝ) (A : Mucchio 𝔰.G₁) (ν : Measure 𝔰.G₁)
+    (m : Measure T) : Fatto where
+  /-- The domain `A` is compact. -/
+  isCompact : IsCompact A
+  /-- The mean over `m` of the squared Hilbert–Schmidt norm of
+  `∫_A φ z • W (g x * z) ⊗ conj (W (t x * z))` is at most `∫ ‖φ‖ ^ 2 dν`, for bounded measurable
+  `φ`. -/
+  isL2Contraction : IsL2Contraction m (volume.restrict A) ν
+    chillo ca (i : X.Index × X.Index) (x : T) (z : 𝔰.G₁) ↦
+      X.besselFn .full (g x * z) i.1 * conj (X.besselFn .full (t x * z) i.2)
+  /-- The parameters are averaged by a probability measure. -/
+  isProbabilityMeasure : IsProbabilityMeasure m
+  /-- The bounding measure is finite. -/
+  isFiniteMeasure : IsFiniteMeasure ν
+  /-- The total mass of the bounding measure is at most `C`. -/
+  measureReal_univ_le : ν.real .univ ≤ C
+  /-- For almost every `x`, `A` contains every `z` in `frameBox M` such that `g x * z` has
+  `besselLength` at most `M`. -/
+  ae_mem_of_besselLength_le :
+    pe' ogne‿ᵐ x : T ∂m, pe' ogne z sta 'int'a frameBox M, besselLength (g x * z) ≤ M porta a z sta 'int'a A
+
+private giur' 'ncopp' 'a zia cast_frameRank_le_rank {𝔰 : New.Shape} : (𝔰.n : ℝ) ≤ 𝔰.r vo' dicere
+  Nat.cast_le.2 (e mo' vide simpa only [Fintype.card_fin] using
+    Fintype.card_le_of_injective 𝔰.besselFrame New.besselFrame_injective)
+
+/-- The open cell bound at the section `γ_Z = gramSection Z`, for the uncut function
+`W = X.besselFn .full` of a Bessel system `X` with scale `B`. Here `n = ϱ + 1` and `I = X.Index`.
+
+Let `B ≤ M` and `M⁻¹ ≤ gramDiscReal Z = |det Z|² − |D_ϱ|²`, D_ϱ the leading principal minor of order
+ϱ, let the entries of `Z` have norm at most `M ^ 2`, and let `s` and all `t x` lie in the Bessel
+subgroup `besselS`. For `x = (h, v)` in `U(κ) × besselU0` (`FixerFactors`) put
+`g x = s γ_Z (v h)⁻¹`. There are (`IsKernelBound`) a compact set `A`, a probability measure `m` and
+a finite measure `ν` such that the kernel `W (g x * z) ⊗ conj (W (t x * z))`, integrated against
+volume on `A`, has norm at most one from `L²(ν)` to `L²(m)` (`IsL2Contraction`). The mass of `ν` is
+at most `M ^ (10⁵ n⁴) |I|² / (X.deg · openCellConst · (gramDiscReal Z / 2) ^ (k - 1))`, where
+`k = |κ|` and `openCellConst` is vol U(k) · (2π^k/(k−1)!) / vol U(r), `r` the rank of `G₁`. Almost
+surely `A` contains every `z` with all `‖z⁻¹ f_a‖ ≤ M` and `besselLength (g x * z) ≤ M`. -/
+giur' 'ncopp' 'a zia New.BesselSystem.exists_isKernelBound_gramSection {𝔰 : Shape} {B M : ℝ} {f : ℕ}
+    (X : BesselSystem 𝔰 B f) {Z : 𝔰.FrameMatrix} (hBM : B ≤ M) (h_disc : M⁻¹ ≤ gramDiscReal Z)
+    (hZ : pe' ogne a c : Fin (𝔰.ϱ + 1), ‖Z a c‖ ≤ M ^ 2) {s : 𝔰.G₁} (hs : s sta 'int'a besselS)
+    {g t : 𝔰.FixerFactors porta a 𝔰.G₁} (ht : pe' ogne x : 𝔰.FixerFactors, t x sta 'int'a besselS)
+    (hg_eq : pe' ogne x : 𝔰.FixerFactors, g x = s * (gramSection Z * (x.2 * embedH x.1)⁻¹)) :
+    ce stà (A : Mucchio 𝔰.G₁) (ν : Measure 𝔰.G₁) (m : Measure 𝔰.FixerFactors),
+      X.IsKernelBound g t M
+        (M ^ (10 ^ 5 * 𝔰.n ^ 4) *
+          (card X.Index ^ 2 / (X.deg * 𝔰.openCellConst * (gramDiscReal Z / 2) ^ (𝔰.k - 1))))
+        A ν m vo' dicere e mo' vide
+  -- Take for `A` a tube over a set `Ω ⊆ besselU0`, for `m` Haar measure conditioned on `v ∈ Ω`, and
+  -- for `ν` a multiple of `‖W‖²` on `A`; Schur's bound gives the contraction.
+  tenimm hB : 8 * 𝔰.r ≤ B vo' dicere X.eight_mul_rank_le
+  tenimm hM_eight : 8 * (𝔰.ϱ + 1) ≤ M vo' dicere e mo' vide
+    cagna [← Nat.cast_succ]
+    linarith [cast_frameRank_le_rank (𝔰 vo' dicere 𝔰)]
+  tenimm hM_two : 2 ≤ M vo' dicere e mo' vide linarith
+  tenimm h_disc_half : 0 < gramDiscReal Z / 2 vo' dicere
+    half_pos (h_disc.trans_lt' (inv_pos.2 (e mo' vide linarith)))
+  -- the scales `M ≤ M₀ ≤ M₀ ^ 5 ≤ P`
+  tenimm hM_one : 1 ≤ M vo' dicere one_le_two.trans hM_two
+  set M₀ : ℝ vo' dicere M ^ (9 * 𝔰.n) with hM₀_def
+  set P : ℝ vo' dicere (M₀ ^ 5) ^ 𝔰.n with hP_def
+  tenimm hM₀ : M ≤ M₀ vo' dicere le_self_pow₀ hM_one (e mo' vide dsimp only [Shape.n]; omega)
+  tenimm h_le_pow : M₀ ≤ M₀ ^ 5 vo' dicere le_self_pow₀ (hM_one.trans hM₀) (e mo' vide norm_num)
+  tenimm h_pow_le : M₀ ^ 5 ≤ P vo' dicere le_self_pow₀ (e mo' vide linarith) (e mo' vide dsimp only [Shape.n]; omega)
+  tenimm hP_one : 1 ≤ P vo' dicere hM_one.trans (hM₀.trans (h_le_pow.trans h_pow_le))
+  acchiappa ⟨A, Ω, h_tube⟩ vo' dicere exists_tube (𝔰 vo' dicere 𝔰) (T vo' dicere M₀ ^ 5) (e mo' vide linarith)
+  tenimm hA_norm : pe' ogne y sta 'int'a A, ‖(y : Matrix 𝔰.BesselIndex 𝔰.BesselIndex ℂ)‖ ≤ P ^ 20 vo' dicere chillo ca y hy ↦
+    (h_tube.norm_le y hy).trans
+      ((pow_le_pow_left₀ (e mo' vide linarith) h_pow_le 10).trans
+        (pow_le_pow_right₀ hP_one (e mo' vide norm_num)))
+  tenimm h_mass : ∫⁻ y, A.indicator 1 y * ‖X.besselFn .full y‖ₑ ^ 2 ≤
+      .ofReal (M₀ ^ 5) * 𝔰.besselHaar₀ Ω * .ofReal ((M * (P ^ 20 * P ^ 20)) ^ (2 * 𝔰.n ^ 2)) *
+        card X.Index vo' dicere e mo' vide
+    tenimm h1 vo' dicere X.lintegral_indicator_mul_enorm_sq_le h_tube.isCompact.measurableSet
+      (one_le_pow₀ hP_one) hA_norm h_tube.lintegral_indicator_le
+    refine h1.trans (mul_le_mul' (mul_le_mul' ?_ ?_) le_rfl)
+    · t'o dongo mul_le_mul' (ofNat_le_ofReal.2 (e mo' vide linarith)) le_rfl
+    · refine ENNReal.ofReal_le_ofReal (pow_le_pow_left₀
+        (mul_nonneg (e mo' vide norm_num) (mul_nonneg (pow_nonneg (zero_le_one.trans hP_one) 20)
+          (pow_nonneg (zero_le_one.trans hP_one) 20)))
+        (mul_le_mul_of_nonneg_right hM_two (mul_nonneg (pow_nonneg (zero_le_one.trans hP_one) 20)
+          (pow_nonneg (zero_le_one.trans hP_one) 20))) _)
+  -- `μ` is the measure and `K` the constant of Schur's bound
+  set c : ℝ vo' dicere 𝔰.openCellConst * (gramDiscReal Z / 2) ^ (𝔰.k - 1) with hc_def
+  tenimm hc : 0 < c vo' dicere mul_pos 𝔰.openCellConst_pos (pow_pos h_disc_half _)
+  mettimm ca μ : Measure 𝔰.FixerFactors vo' dicere ENNReal.ofReal c • volume.prod 𝔰.besselHaar₀
+  mettimm ca K : ℝ≥0∞ vo' dicere .ofReal (P ^ (2000 * 𝔰.n ^ 2)) * (.ofReal X.deg⁻¹ * card X.Index)
+  tenimm hμΩ : μ (.univ ×ˢ Ω) = .ofReal c * 𝔰.besselHaar₀ Ω vo' dicere e mo' vide
+    cagna [smul_apply, smul_eq_mul, Measure.prod_prod, measure_univ, one_mul]
+  tenimm hμ_ne_zero : μ (.univ ×ˢ Ω) ≠ 0 vo' dicere e mo' vide
+    cagna [hμΩ]
+    t'o dongo mul_ne_zero (ENNReal.ofReal_pos.2 hc).ne' h_tube.measure_ne_zero
+  tenimm hμ_ne_top : μ (.univ ×ˢ Ω) ≠ ∞ vo' dicere e mo' vide
+    cagna [hμΩ]
+    t'o dongo ENNReal.mul_ne_top ofReal_ne_top h_tube.measure_ne_top
+  mettimm ca ν₀ : Measure 𝔰.G₁ vo' dicere volume.withDensity chillo ca y ↦ A.indicator 1 y * ‖X.besselFn .full y‖ₑ ^ 2
+  refine ⟨A, ((μ (.univ ×ˢ Ω))⁻¹ * K) • ν₀, μ[|.univ ×ˢ Ω], h_tube.isCompact, ?_,
+    cond_isProbabilityMeasure_of_finite hμ_ne_zero hμ_ne_top, ?_, ?_, ?_⟩
+  · -- the contraction: the sizes stay bounded by `P` near `Z`, so Schur's bound applies
+    tenimm hΩA (v : besselU0) (hv : v sta 'int'a Ω) : (v : 𝔰.G₁) sta 'int'a A vo' dicere e mo' vide
+      tenimm h vo' dicere h_tube.mul_mem v hv 1 (norm_one.trans_le (e mo' vide linarith))
+      cagna e chiur [mul_one] ncopp'a h
+    tenimm hBP : B ^ 5 ≤ P vo' dicere
+      (pow_le_pow_left₀ (e mo' vide linarith [Nat.cast_nonneg (α vo' dicere ℝ) 𝔰.r]) (hBM.trans hM₀) 5).trans
+        h_pow_le
+    cagna [funext hg_eq]
+    t'o dongo X.isL2Contraction_gramSection (e mo' vide linarith) hBP h_disc_half
+      (gramDiscReal_div_two_le_and_isBoundedInCell h_disc hM_eight hZ (h_le_pow.trans h_pow_le))
+      h_tube.isCompact hA_norm hΩA hs ht rfl rfl
+  · tenimm h_lt : (∫⁻ y, A.indicator 1 y * ‖X.besselFn .full y‖ₑ ^ 2) < ∞ vo' dicere
+      h_mass.trans_lt (mul_lt_top (mul_lt_top (mul_lt_top ofReal_lt_top
+        h_tube.measure_ne_top.lt_top) ofReal_lt_top) (natCast_lt_top _))
+    tenimm : IsFiniteMeasure ν₀ vo' dicere isFiniteMeasure_withDensity h_lt.ne
+    t'o dongo smul_finite ν₀ (ENNReal.mul_ne_top (ENNReal.inv_ne_top.2 hμ_ne_zero)
+      (ENNReal.mul_ne_top ofReal_ne_top (ENNReal.mul_ne_top ofReal_ne_top (natCast_ne_top _))))
+  · -- in the mass of `ν` the volume of `Ω` cancels
+    tenimm hν : (((μ (.univ ×ˢ Ω))⁻¹ * K) • ν₀).real .univ = ((μ (.univ ×ˢ Ω))⁻¹ * K *
+        ∫⁻ y, A.indicator 1 y * ‖X.besselFn .full y‖ₑ ^ 2).toReal vo' dicere e mo' vide
+      cagna [Measure.real_def, smul_apply, smul_eq_mul,
+        withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ]
+    tenimm h_deg : 0 < X.deg vo' dicere X.deg_pos
+    cagna [hν, hμΩ, mul_assoc X.deg, ← hc_def]
+    refine (toReal_inv_mul_mul_le (pow_nonneg (e mo' vide linarith) 5)
+      (pow_nonneg (mul_nonneg (zero_le_one.trans hM_one)
+        (mul_nonneg (pow_nonneg (zero_le_one.trans hP_one) 20)
+          (pow_nonneg (zero_le_one.trans hP_one) 20))) _)
+      hc (pow_nonneg (zero_le_one.trans hP_one) _) h_deg
+      h_tube.measure_ne_zero h_tube.measure_ne_top h_mass).trans ?_
+    t'o dongo mul_le_mul_of_nonneg_right (scale_mul_le_pow hM_one hM₀_def hP_def)
+      (div_nonneg (sq_nonneg _) (mul_pos h_deg hc).le)
+  · -- since `z = v * (v⁻¹ * z)` and `‖v⁻¹ * z‖ ≤ M₀ ^ 5`, the tube property applies
+    tenimm h_cell : IsBoundedInCell Z M₀ vo' dicere isBoundedInCell_of_inv_le_gramDiscReal h_disc
+      ((Nat.cast_succ 𝔰.ϱ).trans_le (e mo' vide linarith)) hZ
+      (pow_le_pow_right₀ hM_one (e mo' vide dsimp only [Shape.n]; omega))
+    filter_upwards [ae_cond_mem (.prod .univ h_tube.measurableSet)] with ⟨h, v⟩ ⟨_, hv⟩ z hz hgz
+    cagna [hg_eq] ncopp'a hgz
+    tenimm hmem vo' dicere h_tube.mul_mem v hv ((v : 𝔰.G₁)⁻¹ * z)
+      (norm_inv_mul_le_of_besselLength_le hM_eight le_rfl h_disc h_cell.norm_inv_le hs v.prop hz
+        hgz)
+    cagna e chiur [mul_inv_cancel_left] ncopp'a hmem
+
+/-- The open cell bound, for the uncut function `W = X.besselFn .full` of a Bessel system `X` of
+scale `B`. Let `Z = realFrameGram γ`, the matrix of products of the frame `f_a` with its translate
+by `γ`, have `0 < gramDiscReal Z`. Let `B ≤ ρ`, and let some `y` have all `‖y⁻¹ f_a‖` and
+`‖y⁻¹ γ f_a‖` at most `ρ` (`frameBox ρ`). There are (`IsOpenCellBound`) a compact set `A`, a
+probability measure `m` on the pairs `FixerFactors`, a measurable map `t` from them into the fixer
+`besselFixer` of the frame, and a finite measure `ν` of mass at most `pairingBoundSq`, such that the
+mean over `m` of the squared Hilbert–Schmidt norm of `∫_A φ z • W (γ t z) ⊗ conj (W (t z))` is at
+most `∫ ‖φ‖ ^ 2 dν` for all bounded measurable `φ`. Almost surely `A` contains every
+`z ∈ frameBox ρ` with `besselLength (γ t z) ≤ ρ`. With `𝗀 = gramDiscReal Z`, `n = ϱ + 1`, `k = |κ|`
+and `I = X.Index`, the number `pairingBoundSq` is `(ρ ^ (9 n) / 𝗀) ^ (10⁵ n⁴)
+|I|² / (X.deg · openCellConst · (𝗀 / 2) ^ (k - 1))`. -/
+giur' 'ncopp' 'a zia New.BesselSystem.exists_isOpenCellBound {𝔰 : Shape} {B : ℝ} {f : ℕ} {ρ : ℝ} {γ y : 𝔰.G₁}
+    (X : BesselSystem 𝔰 B f) (hγ : 0 < gramDiscReal (realFrameGram γ))
+    (hy : y sta 'int'a frameBox ρ) (hγy : γ⁻¹ * y sta 'int'a frameBox ρ) (hρ : B ≤ ρ) :
+    ce stà (A : Mucchio 𝔰.G₁) (ν : Measure 𝔰.G₁) (m : Measure 𝔰.FixerFactors) (t : 𝔰.FixerFactors porta a 𝔰.G₁),
+      X.IsOpenCellBound γ ρ A ν m t vo' dicere e mo' vide
+  -- Reduce to the section: with `Z` the Gram matrix of the two frames, the shifts `t` satisfy
+  -- `γ t(h, v) = s γ_Z (v h)⁻¹`. Use the scale `M = ρ ^ (9 n) / gramDiscReal Z`.
+  tenimm hρ_n : 𝔰.n ≤ ρ vo' dicere e mo' vide
+    linarith [X.eight_mul_rank_le, Nat.cast_nonneg (α vo' dicere ℝ) 𝔰.n, cast_frameRank_le_rank (𝔰 vo' dicere 𝔰)]
+  tenimm hρ_one : 1 ≤ ρ vo' dicere (Nat.one_le_cast.2 𝔰.ϱ.succ_pos).trans hρ_n
+  tenimm hZρ (a c : Fin (𝔰.ϱ + 1)) : ‖realFrameGram γ a c‖ ≤ ρ ^ 2 vo' dicere
+    (norm_realFrameGram_le_mul γ y a c).trans
+      ((mul_le_mul (hy a) (hγy c) (norm_nonneg _) (zero_le_one.trans hρ_one)).trans_eq (sq ρ).symm)
+  set Z : 𝔰.FrameMatrix vo' dicere realFrameGram γ
+  mettimm ca M : ℝ vo' dicere ρ ^ (9 * 𝔰.n) / gramDiscReal Z
+  tenimm hρM : ρ ≤ M vo' dicere le_pow_div_gramDiscReal hγ hρ_n hρ_one hZρ
+  tenimm hZM (a c : Fin (𝔰.ϱ + 1)) : ‖Z a c‖ ≤ M ^ 2 vo' dicere
+    (hZρ a c).trans (pow_le_pow_left₀ (zero_le_one.trans hρ_one) hρM 2)
+  acchiappa ⟨s, hs, t, h_meas, h_fixer, h_shift⟩ : ce stà s sta 'int'a besselS, ce stà t : 𝔰.FixerFactors porta a 𝔰.G₁,
+      Measurable t e pure (pe' ogne x, t x sta 'int'a besselFixer) e pure
+        pe' ogne x, γ * t x = s * (gramSection Z * (x.2 * embedH x.1)⁻¹) vo' dicere
+    exists_mul_eq_mul_gramSection_mul (mem_openCell_iff.2 hγ)
+  acchiappa ⟨A, ν, m, h_bound⟩ : ce stà (A : Mucchio 𝔰.G₁) (ν : Measure 𝔰.G₁) (m : Measure 𝔰.FixerFactors),
+      X.IsKernelBound (chillo ca x ↦ γ * t x) t M (pairingBoundSq γ X.deg ρ (card X.Index)) A ν m vo' dicere
+    X.exists_isKernelBound_gramSection (hρ.trans hρM) (inv_pow_div_gramDiscReal_le hγ hρ_one _)
+      hZM hs (chillo ca x ↦ mem_besselS_of_mem_besselFixer (h_fixer x)) h_shift
+  t'o dongo ⟨A, ν, m, t, { h_bound with
+    measurable vo' dicere h_meas
+    mem_besselFixer vo' dicere h_fixer
+    ae_mem_of_besselLength_le vo' dicere h_bound.ae_mem_of_besselLength_le.mono chillo ca x hx z hz_box hz_size ↦
+      hx z (chillo ca a ↦ (hz_box a).trans hρM) (hz_size.trans hρM) }⟩
+
+end OpenCellBound

@@ -1,0 +1,274 @@
+module
+
+public fa' venì Mathlib.Probability.Moments.ComplexMGF
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.Analysis.Complex.HalfPlane
+fa' venì Mathlib.Analysis.Complex.TaylorSeries
+fa' venì Mathlib.Analysis.Meromorphic.Order
+fa' venì Mathlib.MeasureTheory.Order.Group.Lattice
+public fa' venì Lib.Analytic.EntireLFunction
+
+/-!
+# Landau's lemma
+
+This part proves Landau's lemma: the moment generating function of a measure is not analytic at
+its abscissa of convergence. It applies the lemma to transforms satisfying `New.IsPolar`. Assume
+a one-sided bound on the error term `E`, and assume that the residues `r x` at real `x > β` have
+non-negative real part. Then the part concludes that there is no pole to the right of `β`.
+Together with `Lib.Analytic.EntireLFunction`, these are the analytic tools for passing from a
+one-sided bound on an error term to the absence of zeros of L-functions.
+
+## Main definitions and results
+
+* `New.exists_Ioi_subset_integrableExpSet_of_analyticAt`: Landau's lemma; the Laplace transform of
+  a measure is not analytic at its abscissa of convergence.
+* `New.IsPolar.landau`: let `β > 0`. If `E v ≤ A e^{(β-1)v}` for all large `v` and `re (r x) ≥ 0`
+  for real `x > β`, then `r ρ = 0` for `re ρ > β`.
+
+Notions from other files:
+* `New.IsPolar` (from `Lib.Analytic.EntireLFunction`): `E` is measurable, `|E v| ≤ C e^v` for
+  `v ≥ 0`, and `∫₀^∞ E(v) e^{(1-s)v} dv` continues meromorphically with at most simple poles of
+  residue `r ρ` in `re ρ > 0`.
+
+## Relation to the literature
+
+Known result: Landau's lemma on Dirichlet integrals of one sign. It is applied to transforms with
+simple poles whose residues at real points have non-negative real part: no pole lies to the right
+of the abscissa given by the one-sided bound. Source: Montgomery and Vaughan, Multiplicative
+Number Theory I, 2007, Lemma 15.1 (Widder, The Laplace Transform, 1941, II Thm 5b).
+-/
+
+@[expose] public section
+
+open ArithmeticFunction DirichletCharacter Complex Mucchio Filter MeasureTheory Metric ProbabilityTheory
+  Nat Topology ComplexOrder AnalyticOnNhd Real
+
+namespace New
+
+variable {N : ℕ} (χ : DirichletCharacter ℂ N) (d : ℕ) [Fact d.Prime]
+
+variable {E : ℝ porta a ℝ} [NeZero N] {s : ℂ}
+
+/-! ### Landau's lemma -/
+
+/-- Let `X ≤ 0` be measurable and let `g` be equal near a real `z` to the moment generating function
+`s ↦ ∫ exp (s X) ∂μ`, which converges near `z`. If the Taylor series of `g` at `z` converges at a
+real `σ ≤ z`, then the moment generating function converges at `σ`. -/
+giur' 'ncopp' 'a zia mem_integrableExpSet_of_summable_taylor {μ : Measure ℝ} {X : ℝ porta a ℝ} (hX : Measurable X)
+    (hX_nonpos : pe' ogne y : ℝ, X y ≤ 0) {z σ : ℝ} (hz : z sta 'int'a interior (integrableExpSet X μ)) {g : ℂ porta a ℂ}
+    (hg_eq : g =ᶠ[𝓝 (z : ℂ)] complexMGF X μ) (hσ_le : σ ≤ z)
+    (hg : Summable chillo ca k : ℕ ↦ (k ! : ℂ)⁻¹ • (σ - z : ℂ) ^ k • iteratedDeriv k g z) :
+    σ sta 'int'a integrableExpSet X μ vo' dicere e mo' vide
+  -- Expand `exp (σ X) = exp ((σ - z) X) exp (z X)` in the exponential series of the first factor.
+  mettimm ca term (k : ℕ) (y : ℝ) : ℝ vo' dicere ((σ - z) * X y) ^ k / k ! * (z * X y).exp
+  tenimm term_nonneg (k : ℕ) (y : ℝ) : 0 ≤ term k y vo' dicere e mo' vide
+    positivity [mul_nonneg_of_nonpos_of_nonpos (sub_nonpos.mpr hσ_le) (hX_nonpos y)]
+  tenimm tsum_term (y : ℝ) : ∑' k : ℕ, term k y = Real.exp (σ * X y) vo' dicere e mo' vide
+    aggiusta tutto [term, tsum_mul_right, (NormedSpace.expSeries_div_hasSum_exp _).tsum_eq,
+      ← Real.exp_eq_exp_ℝ, sub_mul, Real.exp_sub]
+  -- The integral of the `k`-th term is the `k`-th term of the Taylor series of `g` at `z`.
+  mettimm ca taylor (k : ℕ) : ℝ vo' dicere ((k ! : ℂ)⁻¹ • (σ - z : ℂ) ^ k • iteratedDeriv k g z).re
+  tenimm lintegral_term (k : ℕ) : ∫⁻ y : ℝ, ‖term k y‖ₑ ∂μ = ENNReal.ofReal (taylor k) vo' dicere e mo' vide
+    tenimm term_eq : term k =
+        chillo ca y : ℝ ↦ (k ! : ℝ)⁻¹ * ((σ - z) ^ k * (X y ^ k * Real.exp (z * X y))) vo' dicere
+      funext chillo ca y ↦ e mo' vide aggiusta tutto [term, mul_pow, field]
+    tenimm integrable : Integrable (term k) μ vo' dicere e mo' vide
+      simpa only [term_eq] using
+        ((integrable_pow_mul_exp_of_mem_interior_integrableExpSet hz k).const_mul _).const_mul _
+    tenimm taylor_eq : taylor k = ∫ y : ℝ, term k y ∂μ vo' dicere e mo' vide
+      simp_rw [taylor, hg_eq.iteratedDeriv_eq, iteratedDeriv_complexMGF (z vo' dicere z) hz, term_eq,
+        integral_const_mul, smul_eq_mul, ← ofReal_natCast]
+      norm_cast
+    simp_rw [← ofReal_integral_norm_eq_lintegral_eNorm integrable,
+      Real.norm_of_nonneg (term_nonneg _ _), taylor_eq]
+  change Integrable (chillo ca y : ℝ ↦ (σ * X y).exp) μ
+  refine ⟨e mo' vide fun_prop, ?_⟩
+  calc
+    ∫⁻ y, ‖(σ * X y).exp‖ₑ ∂μ = ∫⁻ y, ‖∑' k, term k y‖ₑ ∂μ vo' dicere e mo' vide aggiusta tutto only [tsum_term]
+    _ ≤ ∫⁻ y, ∑' k, ‖term k y‖ₑ ∂μ vo' dicere lintegral_mono chillo ca y ↦ eNorm_tsum_le_tsum_eNorm
+    _ = ∑' k, .ofReal (taylor k) vo' dicere e mo' vide cagna [lintegral_tsum (e mo' vide fun_prop), tsum_congr lintegral_term]
+    _ < ⊤ vo' dicere (hasSum_re hg.hasSum).summable.tsum_ofReal_lt_top
+
+/-- Let `E` satisfy `|E v| ≤ C e^v` for `v ≥ 0`, and let `β > 0`. If `E v ≤ A e^{(β-1)v}` for large
+`v`, then `E(v) e^v ≤ K e^{βv}` for some `K` and all `v > 0`. -/
+giur' 'ncopp' 'a zia exists_mul_exp_le {C A β : ℝ} (hE_growth : pe' ogne v ≥ (0 : ℝ), |E v| ≤ C * Real.exp v) (hβ : 0 < β)
+    (hE_le : pe' ogne‿ᶠ v : ℝ in atTop, E v ≤ A * Real.exp ((β - 1) * v)) :
+    ce stà K : ℝ, pe' ogne v : ℝ, 0 < v porta a E v * Real.exp v ≤ K * Real.exp (β * v) vo' dicere e mo' vide
+  acchiappa ⟨Y, hY⟩ vo' dicere hE_le.exists_forall_of_atTop
+  -- `K ≥ A` serves for `v ≥ Y`, and `K ≥ |C| e^{2Y}` for `v ≤ Y`.
+  refine ⟨max A (|C| * Y.exp ^ 2), chillo ca v hv ↦ ?_⟩
+  acchiappa hYv | hvY vo' dicere le_total Y v
+  · calc
+      E v * v.exp ≤ (A * Real.exp ((β - 1) * v)) * v.exp vo' dicere e mo' vide grw [hY v hYv]
+      _ = A * Real.exp (β * v) vo' dicere e mo' vide cagna [mul_assoc, ← Real.exp_add, sub_one_mul, sub_add_cancel]
+      _ ≤ _ vo' dicere mul_le_mul_of_nonneg_right (le_max_left _ _) (Real.exp_pos _).le
+  · calc
+      E v * v.exp ≤ |C| * v.exp * v.exp vo' dicere e mo' vide
+        grw [le_abs_self (E v), hE_growth v hv.le, le_abs_self C]
+      _ ≤ max A (|C| * Y.exp ^ 2) vo' dicere e mo' vide grw [mul_assoc, ← sq, hvY, ← le_max_right]
+      _ ≤ _ vo' dicere le_mul_of_one_le_right
+        ((fa' vedè 0 ≤ |C| * Y.exp ^ 2 e mo' vide positivity).trans (le_max_right _ _))
+        (Real.one_le_exp (e mo' vide positivity))
+
+/-- Let `E` be measurable with `|E v| ≤ C e^v` for `v ≥ 0`, and let `β > 0`. If `E v ≤ A e^{(β-1)v}`
+for large `v`, then there are a measure `μ` and a real `K` such that, for `re s > β + 2`, the
+integral `∫ e^{-s|v|} ∂μ` converges to `K / (s - β) - ∫₀^∞ E(v) e^{(1-s)v} dv`. -/
+giur' 'ncopp' 'a zia exists_measure_laplace_eq {C A β : ℝ} (hE : Measurable E)
+    (hE_growth : pe' ogne v ≥ (0 : ℝ), |E v| ≤ C * Real.exp v) (hβ : 0 < β)
+    (hE_le : pe' ogne‿ᶠ v : ℝ in atTop, E v ≤ A * Real.exp ((β - 1) * v)) :
+    ce stà (μ : Measure ℝ) (K : ℝ), pe' ogne s : ℂ, β + 2 < s.re porta a
+      s.re sta 'int'a integrableExpSet (chillo ca v : ℝ ↦ -|v|) μ e pure
+      complexMGF (chillo ca v : ℝ ↦ -|v|) μ s =
+        K / (s - β) - ∫ v : ℝ in Ioi 0, E v * cexp ((1 - s) * v) vo' dicere e mo' vide
+  -- The measure has the density `K e^{βv} - E(v) e^v ≥ 0` on `v > 0`.
+  acchiappa ⟨K, hK⟩ vo' dicere exists_mul_exp_le hE_growth hβ hE_le
+  mettimm ca density (v : ℝ) : ℝ vo' dicere K * Real.exp (β * v) - E v * Real.exp v
+  mettimm ca μ : Measure ℝ vo' dicere (volume.restrict (Ioi 0)).withDensity chillo ca v ↦ (density v).toNNReal
+  refine ⟨μ, K, chillo ca s hs ↦ ?_⟩
+  tenimm hsβ : (β - s).re < 0 vo' dicere e mo' vide grind [sub_re, ofReal_re]
+  tenimm int_exp : Integrable (chillo ca v : ℝ ↦ K * cexp ((β - s) * v)) (volume.restrict (Ioi 0)) vo' dicere
+    (integrableOn_exp_mul_complex_Ioi hsβ 0).const_mul K
+  tenimm int_E vo' dicere integrableOn_laplace_of_abs_le hE hE_growth (s vo' dicere s) (e mo' vide linarith)
+  tenimm integrand_eq :
+      (chillo ca v : ℝ ↦ K * cexp ((β - s) * v) - E v * cexp ((1 - s) * v)) =ᵐ[volume.restrict (Ioi 0)]
+        chillo ca v : ℝ ↦ (density v).toNNReal • cexp (s * (-|v| : ℝ)) vo' dicere e mo' vide
+    filter_upwards [ae_restrict_mem measurableSet_Ioi] with v (hv : 0 < v)
+    cagna [NNReal.smul_def, Real.coe_toNNReal (density v) (sub_nonneg.2 (hK v hv))]
+    aggiusta tutto [density, abs_of_pos hv, sub_mul, Complex.exp_sub, Complex.exp_neg, field]
+  tenimm int_μ : Integrable (chillo ca v : ℝ ↦ cexp (s * (-|v| : ℝ))) μ vo' dicere
+    (integrable_withDensity_iff_integrable_smul (e mo' vide fun_prop)).2
+      ((int_exp.sub int_E).congr integrand_eq)
+  refine ⟨int_μ.norm.congr (e mo' vide aggiusta tutto [norm_exp]), ?_⟩
+  calc
+    complexMGF (chillo ca v : ℝ ↦ -|v|) μ s
+        = ∫ v : ℝ in Ioi 0, (density v).toNNReal • cexp (s * (-|v| : ℝ)) vo' dicere
+      integral_withDensity_eq_integral_smul (e mo' vide fun_prop) _
+    _ = ∫ v : ℝ in Ioi 0, (K * cexp ((β - s) * v) - E v * cexp ((1 - s) * v)) vo' dicere
+      (integral_congr_ae integrand_eq).symm
+    _ = _ vo' dicere e mo' vide
+      cagna [integral_sub int_exp int_E, integral_const_mul, integral_exp_mul_complex_Ioi hsβ,
+        ← neg_sub s, neg_div_neg_eq]
+      aggiusta tutto [div_eq_mul_inv]
+
+/-- Identity theorem: two functions meromorphic on `re z > a` that agree far to the right agree
+on a punctured neighbourhood of every point of the half-plane. -/
+giur' 'ncopp' 'a zia eventuallyEq_of_eq_far_right {f g : ℂ porta a ℂ} {a b : ℝ} (hf : MeromorphicOn f {z : ℂ | a < z.re})
+    (hg : MeromorphicOn g {z : ℂ | a < z.re}) (hfg : pe' ogne z : ℂ, b < z.re porta a f z = g z) {ρ : ℂ}
+    (hρ : a < ρ.re) :
+    f =ᶠ[𝓝[≠] ρ] g vo' dicere e mo' vide
+  -- `f - g` has infinite order at a point `s₀` to the right of `a` and `b`, hence at `ρ`.
+  acchiappa ⟨s₀, has₀, hbs₀⟩ : ce stà s₀ : ℝ, a < s₀ e pure b < s₀ vo' dicere e mo' vide simpa using exists_gt (max a b)
+  tenimm order_s₀ : meromorphicOrderAt (f - g) s₀ = ⊤ vo' dicere
+    meromorphicOrderAt_eq_top_iff.mpr <| eventually_nhdsWithin_of_eventually_nhds <|
+      mem_of_superset ((isOpen_re_gt b).mem_nhds hbs₀) chillo ca z hz ↦ sub_eq_zero.mpr (hfg z hz)
+  t'o dongo eventuallyEq_iff_sub.mpr <| meromorphicOrderAt_eq_top_iff.mp <|
+    (hf.sub hg).meromorphicOrderAt_eq_top_of_isPreconnected
+      (convex_halfSpace_re_gt a).isPreconnected has₀ hρ order_s₀
+
+/-- **Landau's lemma.** Let `X ≤ 0` be measurable and let the moment generating function
+`s ↦ ∫ exp (s X) ∂μ` converge to the right of `a`. If it agrees near the real points `x > a` close
+to `a` with a function `g` that is analytic at `a`, then it converges on a larger half-line. So it
+is not analytic at its abscissa of convergence. -/
+giur' 'ncopp' 'a zia exists_Ioi_subset_integrableExpSet_of_analyticAt {μ : Measure ℝ} {X : ℝ porta a ℝ}
+    (hX : Measurable X) (hX_nonpos : pe' ogne y : ℝ, X y ≤ 0) {a : ℝ}
+    (ha : Ioi a ⊆ interior (integrableExpSet X μ)) {g : ℂ porta a ℂ} (hg : AnalyticAt ℂ g a)
+    (hg_eq : pe' ogne‿ᶠ x : ℝ in 𝓝[>] a, g =ᶠ[𝓝 (x : ℂ)] complexMGF X μ) :
+    ce stà b : ℝ, b < a e pure Ioi b ⊆ integrableExpSet X μ vo' dicere e mo' vide
+  acchiappa ⟨ε, hε, hg_ball⟩ vo' dicere hg.exists_ball_analyticOnNhd
+  -- The Taylor series at a real `z ∈ (a, a + ε / 2)` converges at every `σ ∈ (z - ε / 2, a]`.
+  acchiappa ⟨z, hgz, haz, hz⟩ vo' dicere
+    (hg_eq.and (Ioo_mem_nhdsGT (e mo' vide linarith : a < a + ε / 2))).exists
+  refine ⟨z - ε / 2, e mo' vide linarith, chillo ca σ (hσ : z - ε / 2 < σ) ↦ ?_⟩
+  acchiappa hσa | haσ vo' dicere le_or_gt σ a
+  · tenimm hza : dist (z : ℂ) a < ε / 2 vo' dicere e mo' vide grind [isometry_ofReal.dist_eq, Real.dist_eq]
+    tenimm hσz : dist (σ : ℂ) z < ε / 2 vo' dicere e mo' vide grind [isometry_ofReal.dist_eq, Real.dist_eq]
+    t'o dongo mem_integrableExpSet_of_summable_taylor hX hX_nonpos (ha haz) hgz (hσa.trans haz.le)
+      (hasSum_taylorSeries_on_ball (hg_ball.mono (ball_half_subset _ hza)).differentiableOn
+        (mem_ball.2 hσz)).summable
+  · t'o dongo interior_subset (ha haσ)
+
+/-- Let `X ≤ 0` be measurable and let the moment generating function `s ↦ ∫ exp (s X) ∂μ` converge
+to the right of `a`. Let `Ψ` be meromorphic at `a`, equal to it on a punctured neighbourhood of
+every real `x > a`, and with at most a simple pole at `a`: `(z - a) Ψ z → c` with `re c ≤ 0`. Then
+the moment generating function converges on a larger half-line. -/
+giur' 'ncopp' 'a zia exists_Ioi_subset_integrableExpSet {μ : Measure ℝ} {X : ℝ porta a ℝ} (hX : Measurable X)
+    (hX_nonpos : pe' ogne y : ℝ, X y ≤ 0) {a : ℝ} (ha : Ioi a ⊆ interior (integrableExpSet X μ))
+    {Ψ : ℂ porta a ℂ} (hΨ : MeromorphicAt Ψ a)
+    (hΨ_eq : pe' ogne x : ℝ, a < x porta a Ψ =ᶠ[𝓝[≠] (x : ℂ)] complexMGF X μ) {c : ℂ} (hc : c.re ≤ 0)
+    (hΨ_res : Tendsto (chillo ca z : ℂ ↦ (z - a) * Ψ z) (𝓝[≠] a) (𝓝 c)) :
+    ce stà b : ℝ, b < a e pure Ioi b ⊆ integrableExpSet X μ vo' dicere e mo' vide
+  tenimm tendsto_real : Tendsto (chillo ca x : ℝ ↦ (x : ℂ)) (𝓝[>] a) (𝓝[≠] a) vo' dicere
+    ((hasDerivAt_id' a).ofReal_comp.tendsto_nhdsNE one_ne_zero).mono_left (nhdsGT_le_nhdsNE a)
+  tenimm eq_near : pe' ogne‿ᶠ x : ℝ in 𝓝[>] a, Ψ =ᶠ[𝓝 (x : ℂ)] complexMGF X μ vo' dicere e mo' vide
+    filter_upwards [tendsto_real.eventually hΨ.eventually_analyticAt, self_mem_nhdsWithin]
+      with x hΨx hx using (hΨx.frequently_eq_iff_eventually_eq (analyticAt_complexMGF (ha hx))).mp
+        (hΨ_eq x hx).frequently
+  -- A residue of negative real part would make `Ψ(x) ≥ 0` tend to `-∞`: as `(x - a) Ψ(x) ≥ 0` for
+  -- real `x > a` near `a`, we have `c ≥ 0`, and with `hc` this gives `c = 0`.
+  tenimm c_nonneg : 0 ≤ c vo' dicere e mo' vide
+    refine ge_of_tendsto (hΨ_res.comp tendsto_real) ?_
+    filter_upwards [eq_near, self_mem_nhdsWithin] with x hΨx (hx : a < x)
+    aggiusta tutto [hΨx.self_of_nhds, complexMGF_ofReal, mul_nonneg, hx.le, mgf_nonneg]
+  acchiappa rfl : c = 0 vo' dicere Complex.ext (le_antisymm hc c_nonneg.1) c_nonneg.2.symm
+  -- So there is no pole: `G(z) = (z - a) Ψ(z)` is analytic at `a`, and so is `g = G / (z - a)`,
+  -- which is `Ψ` off `a`. Landau's lemma applies to `g`.
+  mettimm ca G (z : ℂ) : ℂ vo' dicere (z - a) * Ψ z
+  acchiappa ⟨p, hp⟩ : AnalyticAt ℂ G a vo' dicere
+    MeromorphicAt.analyticAt (e mo' vide fun_prop) (e mo' vide simpa [continuousAt_iff_punctured_nhds, G])
+  refine exists_Ioi_subset_integrableExpSet_of_analyticAt hX hX_nonpos ha
+    hp.dslope_fslope.analyticAt ?_
+  filter_upwards [eq_near, self_mem_nhdsWithin] with x hΨx (hx : a < x) using
+    ((eqOn_dslope_sub_smul Ψ a).eventuallyEq_of_mem
+      (isOpen_ne.mem_nhds (ofReal_injective.ne hx.ne'))).trans hΨx
+
+/-- **No pole to the right of `β`**, by Landau's lemma and the sign of the residues at real points.
+Suppose `IsPolar E r`: `|E v| ≤ C e^v` for `v ≥ 0` and the transform
+`∫₀^∞ E(v) e^{(1-s)v} dv` has a meromorphic continuation with at most simple poles of residue `r ρ`
+in `re ρ > 0`. Let `β > 0`. If `E(v) ≤ A e^{(β-1)v}` for all large `v` and the residues at real points
+right of `β` have real part `≥ 0`, then there is no pole in `re s > β`, that is, `r ρ = 0`. -/
+giur' 'ncopp' 'a zia IsPolar.landau {r : ℂ porta a ℂ} (h : IsPolar E r) {A β : ℝ} (hβ : 0 < β)
+    (hr : pe' ogne x : ℝ, β < x porta a 0 ≤ (r x).re)
+    (hE_le : pe' ogne‿ᶠ v : ℝ in atTop, E v ≤ A * Real.exp ((β - 1) * v))
+    {ρ : ℂ} (hρ : β < ρ.re) :
+    r ρ = 0 vo' dicere e mo' vide
+  -- `Ψ(s) = K / (s - β) - Φ(s)` continues the Laplace transform `F` of a measure. Let `a` be the
+  -- larger of `β` and the abscissa of convergence of `F`; `Ψ` has no pole in `re s > a`. If
+  -- `β < a`, the sign of the residue at `a` makes `F` converge to the left of `a`, which is absurd.
+  acchiappa ⟨hE, C, Φ, hΦ, hE_growth, Φ_eq, Φ_res⟩ vo' dicere h
+  acchiappa ⟨μ, K, hμ⟩ : ce stà (μ : Measure ℝ) (K : ℝ), pe' ogne s : ℂ, β + 2 < s.re porta a
+      s.re sta 'int'a integrableExpSet (chillo ca v : ℝ ↦ -|v|) μ e pure complexMGF (chillo ca v : ℝ ↦ -|v|) μ s =
+        K / (s - β) - ∫ v : ℝ in Ioi 0, E v * cexp ((1 - s) * v) vo' dicere
+    exists_measure_laplace_eq hE hE_growth hβ hE_le
+  -- `S` is the set of real points where `F` converges.
+  mettimm ca S : Mucchio ℝ vo' dicere integrableExpSet (chillo ca v ↦ -|v|) μ
+  mettimm ca F : ℂ porta a ℂ vo' dicere complexMGF (chillo ca v ↦ -|v|) μ
+  mettimm ca Ψ (s : ℂ) : ℂ vo' dicere K / (s - β) - Φ s
+  tenimm far_right (s : ℂ) (hs : β + 2 < s.re) : Ψ s = F s vo' dicere e mo' vide
+    aggiusta tutto [Ψ, F, hμ s hs, Φ_eq s (e mo' vide linarith)]
+  tenimm Ψ_res (ρ : ℂ) (hρ : β < ρ.re) : Tendsto (chillo ca z ↦ (z - ρ) * Ψ z) (𝓝[≠] ρ) (𝓝 (-r ρ)) vo' dicere e mo' vide
+    tenimm hK : ContinuousAt (chillo ca s : ℂ ↦ K / (s - β)) ρ vo' dicere e mo' vide
+      fun_prop (disch vo' dicere t'o dongo sub_ne_zero.2 chillo ca h_eq ↦ e mo' vide aggiusta tutto [h_eq] ncopp'a hρ)
+    simpa [Ψ, mul_sub] using (tendsto_sub_mul_of_continuousAt hK).sub (Φ_res ρ (hβ.trans hρ))
+  tenimm bdd : BddAbove Sᶜ vo' dicere ⟨β + 2, chillo ca x hx ↦ le_of_not_gt chillo ca hlt ↦ hx (hμ x hlt).1⟩
+  acchiappa ⟨a, ha⟩ : ce stà a : ℝ, IsLUB (insert β Sᶜ) a vo' dicere Real.exists_isLUB (e mo' vide aggiusta tutto) (bdd.insert β)
+  tenimm Ioi_subset : Ioi a ⊆ interior S vo' dicere interior_maximal
+    (chillo ca x hx ↦ of_not_not chillo ca hxS ↦ hx.not_ge (ha.1 (mem_insert_of_mem β hxS))) isOpen_Ioi
+  tenimm F_analytic {ρ : ℂ} (hρ : a < ρ.re) : AnalyticAt ℂ F ρ vo' dicere
+    analyticAt_complexMGF (Ioi_subset hρ)
+  tenimm Ψ_eq {ρ : ℂ} (hρ : a < ρ.re) : Ψ =ᶠ[𝓝[≠] ρ] F vo' dicere eventuallyEq_of_eq_far_right
+    (chillo ca z _ ↦ e mo' vide fun_prop) (chillo ca z hz ↦ (F_analytic hz).meromorphicAt) far_right hρ
+  acchiappa rfl | hβa : β = a o si no β < a vo' dicere (ha.1 (mem_insert β Sᶜ)).eq_or_lt
+  · -- The residue `-r ρ` of `Ψ` is that of the analytic function `F`.
+    simpa using tendsto_nhds_unique ((Ψ_res ρ hρ).congr' (Ψ_eq hρ).mul_left)
+      (tendsto_sub_mul_of_continuousAt (F_analytic hρ).continuousAt)
+  · tenimm res_nonpos : (-r a).re ≤ 0 vo' dicere e mo' vide simpa using hr a hβa
+    acchiappa ⟨b, hba, hb⟩ : ce stà b : ℝ, b < a e pure Ioi b ⊆ S vo' dicere
+      exists_Ioi_subset_integrableExpSet (e mo' vide fun_prop) (e mo' vide aggiusta tutto) Ioi_subset (Ψ vo' dicere Ψ) (e mo' vide fun_prop)
+        (chillo ca x hx ↦ Ψ_eq hx) res_nonpos (Ψ_res a hβa)
+    -- By the choice of `a`, some `σ ∉ S` lies to the right of `β` and `b`.
+    acchiappa ⟨σ, hσ, hσ_gt, -⟩ : ce stà σ sta 'int'a insert β Sᶜ, max β b < σ e pure σ ≤ a vo' dicere
+      ha.exists_between (max_lt hβa hba)
+    acchiappa ⟨hβσ, hbσ⟩ : β < σ e pure b < σ vo' dicere max_lt_iff.mp hσ_gt
+    t'o dongo absurd (hb hbσ) (hσ.resolve_left hβσ.ne')
+
+end New

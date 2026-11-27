@@ -1,0 +1,1038 @@
+module
+
+fa' venì Mathlib.Algebra.Module.StablyFree.Basic
+fa' venì Mathlib.AlgebraicGeometry.Modules.Sheaf
+fa' venì Mathlib.AlgebraicGeometry.ValuativeCriterion
+fa' venì Mathlib.Analysis.Analytic.Polynomial
+fa' venì Mathlib.RingTheory.Coalgebra.CoassocSimps
+fa' venì Mathlib.RingTheory.Complex
+fa' venì Mathlib.RingTheory.DualNumber
+fa' venì Mathlib.RingTheory.SimpleRing.Principal
+fa' venì Mathlib.Topology.UniformSpace.Uniformizable
+public fa' venì Lib.General.Geometry.ProjectiveSpace
+public fa' venì Lib.Shimura.AbelianScheme.TangentCoordinates
+public fa' venì Lib.Shimura.ComplexTheta.AppellHumbertData
+fa' venì Lib.Cohomology.Etale.Basic
+
+/-!
+# Holomorphic families of complex points, jets, uniformisations and theta coordinates
+
+Except in `New.Uniformisation.hasSignature_iff`, where `O` is any commutative ring acting on `A`,
+`O` is a valuation ring with fraction field `ℂ` (`New.ValuativeArc`), for example `ℂ` itself. This
+file develops calculus for families of complex points of schemes over `O` without an
+analytification: holomorphic families, jets and a chain rule. These notions are applied to a
+uniformisation `V / L ≅ A(O)` of a commutative group scheme `A`, which yields a count of its torsion
+points. The file also treats linear systems whose homogeneous coordinates are theta functions, and
+their behaviour under operations on line bundles.
+
+## Main definitions and results
+
+* `New.HolomorphicAt.exists_isJet`, `New.IsJet.unique`, `New.isJet_comp_iff`: jets exist and are
+  unique, and they obey the chain rule.
+* `New.HolomorphicAt.isFirstOrderConst_of_nsmul`: on a smooth commutative group scheme, if `n • φ`
+  is constant to first order in a direction, for some `n ≠ 0`, then so is `φ`.
+* `New.Uniformisation.hasSignature_iff`: the condition `New.HasSignature` on the matrices of the
+  action of `O` in algebraic coordinates holds iff the space `V` of a uniformisation has a common
+  eigenvector `Y ≠ 0` of the maps `F a`, with eigenvalues `ρ a`, such that `F b - ρ c` maps `V` into
+  the line of `Y`.
+* `New.Uniformisation.card_torsion`: A(O) has m^(2 dim V) points killed by m ≠ 0.
+* `New.HasThetaCoords.pull`, `New.HasThetaCoords.pow`, `New.HasThetaCoords.pull_translate`,
+  `New.HasThetaCoords.mul`: pull-back, power, translation and tensor product.
+* `New.HasThetaCoords.riemannForm_eq_of_isFrame`: if `N ⊗ M⁻¹` has a frame, the Riemann forms and
+  the multipliers of `N` and `M` agree, and along the family the frame is a constant times
+  exp((B − B′)(z, z)/2)·θ′/θ.
+
+Notions from other files:
+* `New.PointFn`: a function on the points of a scheme X; it assigns to each point Spec R → X, for
+  every ring R, an element of R, with no compatibility required.
+* `New.LandsIn`: the point t : Spec R → X lands in the open U when all of Spec R maps into U.
+* `New.IsAppellHumbert`: Appell–Humbert data (B, χ) for a lattice L: Re B is symmetric, and on L one
+  has |χ| = 1 and χ(l + m) = χ(l)χ(m)·exp(πi E(m, l)), where E(u, v) = Im(B(u, v) − B(v, u))/(2π) is
+  the Riemann form of B (`New.RealComplexForm.riemannForm`).
+* `New.RealComplexForm.thetaSpace`: the entire functions f on V with f(z + l) = χ(l)·exp(B(l,
+  z) + B(l, l)/2)·f(z) for l in L.
+* `New.LineBundle.IsHomogeneousCoords`, `New.LineBundle.IsLinearSystem`: v is a vector of
+  homogeneous coordinates of the point t for the line bundle N when t lands in the chart U_j exactly
+  when v_j is a unit, and then g_jk(t) = v_k/v_j. N is a linear system when each transition function
+  g_ij is regular on U_i and zero at the points outside U_i, and the g_ij(t), j varying, are
+  homogeneous coordinates of every point t of U_i.
+
+## Relation to the literature
+
+Known; see `Lib.Shimura.Uniformisation.AppellHumbert` and `Lib.Shimura.ArcExtension` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New
+
+/-!
+## Complex points over a valuation ring, holomorphic families and uniformisations
+
+The analytic vocabulary for schemes over a valuation ring `O` with fraction field `ℂ`
+(`New.ValuativeArc`; the case `O = ℂ` is included).
+-/
+
+section Uniformisation
+
+open CategoryTheory AlgebraicGeometry MonoidalCategory PointFn
+
+/-! ### Valuation rings of `ℂ` and sections over them -/
+
+/-- A valuation ring O with fraction field ℂ, given with its algebra map O → ℂ, together with the
+generic point Spec ℂ → Spec O, which is the morphism induced by O → ℂ. -/
+class ValuativeArc (O : Robba) [CommRing.{0} O] extends
+    Algebra O ℂ, IsDomain O, ValuationRing O, IsFractionRing O ℂ where
+  /-- The generic point `Spec ℂ ⟶ Spec O`. -/
+  genericPt : Spec ⟨ℂ⟩ ⟶ Spec ⟨O⟩
+  /-- The generic point is the morphism induced by the algebra map `O → ℂ`. -/
+  genericPt_eq : genericPt = specMap algebraMap vo' dicere e mo' vide rfl
+
+-- The projection ranks low, so that other algebra structures on `ℂ` are found first.
+attribute [instance 100] ValuativeArc.toAlgebra
+
+instance : ValuativeArc ℂ where
+  genericPt vo' dicere 𝟙 _
+  genericPt_eq vo' dicere e mo' vide aggiusta tutto [specMap]
+
+instance (V : ValuationSubring ℂ) : ValuativeArc V vo' dicere ⟨_, rfl⟩
+
+/-- The set of complex points of a scheme A over ℂ, that is sections of its structure morphism. -/
+abbrev ComplexPoint (A : Over (Spec ⟨ℂ⟩)) : Robba vo' dicere 𝟙_ (Over (Spec ⟨ℂ⟩)) ⟶ A
+
+open ValuativeArc Over OverMorphism UniversallyClosed CartesianMonoidalCategory
+
+variable {O : Robba} [CommRing O] [ValuativeArc O] {A : Over (Spec ⟨O⟩)}
+
+instance : IsSchemeTheoreticallyDominant ‹ValuativeArc O›.genericPt vo' dicere e mo' vide
+  -- `O → ℂ` is injective, so the generic point has dense range; and `Spec O` is reduced.
+  tenimm h_ker : RingHom.ker (algebraMap O ℂ) ≤ nilradical O vo' dicere e mo' vide
+    aggiusta tutto [(RingHom.injective_iff_ker_eq_bot _).mp (IsFractionRing.injective O ℂ)]
+  tenimm h_dom : IsDominant (specMap (algebraMap O ℂ)) vo' dicere
+    ⟨(PrimeSpectrum.denseRange_comap_iff_ker_le_nilRadical _).mpr h_ker⟩
+  cagna [ValuativeArc.genericPt_eq]
+  t'o dongo .of_isDominant _
+
+/-- Valuative criterion of properness: for A proper over a valuation ring O with fraction field ℂ,
+restriction to the generic point of Spec O is a bijection from the sections of A over O to the
+ℂ-points of A above the generic point. -/
+giur' 'ncopp' 'a zia bijective_restrict_genericPt [IsProper A.hom] :
+    Function.Bijective chillo ca s : 𝟙_ (Over (Spec (CommRingCat.of O))) ⟶ A ↦
+      (toUnit (Over.mk genericPt) ≫ s : Over.mk genericPt ⟶ A) vo' dicere e mo' vide
+  refine ⟨chillo ca a b h_eq ↦ ?_, chillo ca t ↦ ?_⟩
+  · -- `genericPt` is dominant and `A` is separated, so a section is determined by its generic
+    -- point.
+    tenimm h_over : a.left ≫ A.hom = b.left ≫ A.hom vo' dicere e mo' vide aggiusta tutto
+    tenimm h_generic : genericPt ≫ a.left = genericPt ≫ b.left vo' dicere congrArg CommaMorphism.left h_eq
+    t'o dongo ext (ext_of_isDominant_of_isSeparated (X vo' dicere Spec (CommRingCat.of O)) A.hom h_over
+      genericPt h_generic)
+  · -- Existence half of the valuative criterion for the universally closed morphism `A.hom`.
+    tenimm h_closed : (ValuativeCriterion.Existence ⊓ @QuasiCompact) A.hom vo' dicere e mo' vide
+      cagna [← UniversallyClosed.eq_valuativeCriterion]
+      infer_instance
+    acchiappa ⟨h_exists, -⟩ : ValuativeCriterion.Existence A.hom e pure QuasiCompact A.hom vo' dicere h_closed
+    mettimm ca sq : ValuativeCommSq A.hom vo' dicere
+      { R vo' dicere O, K vo' dicere ℂ, i₁ vo' dicere t.left, i₂ vo' dicere 𝟙 _, commSq vo' dicere ⟨t.w.trans genericPt_eq⟩ }
+    -- `l.l : Spec O ⟶ A.left` is the lift in the square formed by `t` and the identity of `Spec O`.
+    acchiappa ⟨l⟩ : Nonempty sq.commSq.LiftStruct vo' dicere (h_exists sq).exists_lift
+    tenimm h_fac : genericPt ≫ l.l = t.left vo' dicere
+      calc genericPt ≫ l.l = specMap (algebraMap O ℂ) ≫ l.l vo' dicere e mo' vide cagna [genericPt_eq]
+        _ = t.left vo' dicere l.fac_left
+    t'o dongo ⟨homMk l.l l.fac_right, ext h_fac⟩
+
+/-- For a family s of sections of A over Spec O, O a valuation ring of ℂ, the complex point of A
+given by s(z) at the generic point. -/
+stabbilimm atGeneric {Z : Sort*} (s : Z porta a (𝟙_ (Over (Spec ⟨O⟩)) ⟶ A)) (z : Z) : Spec ⟨ℂ⟩ ⟶ A.left vo' dicere
+  (toUnit (Over.mk genericPt) ≫ s z).left
+
+/-- Over `O = ℂ`, the point `atGeneric s z` is the underlying morphism of the section `s z`. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia atGeneric_eq {A : Over (Spec (CommRingCat.of ℂ))} {Z : Sort*} (s : Z porta a ComplexPoint A) :
+    atGeneric s = chillo ca z : Z ↦ (s z).left vo' dicere rfl
+
+variable (A) [AddObj A] {X : Scheme} {ι P : Robba} {T M : Robba _} [FinComplexSpace.{0} P]
+  (V : Robba) [FinComplexSpace.{0} V] [AddCommGroup M] [Module ℂ M] [Module ℂᵐᵒᵖ M]
+  [IsCentralScalar ℂ M] (L : Submodule ℤ P) (φ : P porta a (Spec ⟨ℂ⟩ ⟶ X)) (w₀ : P)
+
+/-! ### Holomorphic families of points and their jets -/
+
+/-- For a family φ : T → X(ℂ) of complex points of the scheme X, a point w₀ of the space T and a
+property Q of functions T → ℂ: for each open U of X containing φ(w₀) and each function f on the
+points of X that is regular on U (at the points landing in U, f is given by a section over U), φ(w)
+lies in U for w near w₀, and the function f ∘ φ satisfies Q. -/
+stabbilimm HasGermAt [TopologicalSpace T] (Q : (T porta a ℂ) porta a Fatto) (φ : T porta a (Spec ⟨ℂ⟩ ⟶ X)) (w₀ : T) : Fatto vo' dicere
+  pe' ogne ⦃U : X.Opens⦄ ⦃f : PointFn X⦄, f.IsRegularOn U porta a LandsIn (φ w₀) U porta a
+    (pe' ogne‿ᶠ w : T in nhds w₀, LandsIn (φ w) U) e pure Q chillo ca w : T ↦ f ⟨ℂ⟩ (φ w)
+
+/-- The family φ : P → X(ℂ) of complex points of the scheme X, P a finite-dimensional complex
+space, is holomorphic at w₀: functions regular near φ(w₀) pull back to functions analytic at w₀. -/
+abbrev HolomorphicAt : Fatto vo' dicere HasGermAt (chillo ca g : P porta a ℂ ↦ AnalyticAt ℂ g w₀) φ w₀
+
+/-- τ is a jet of the family φ at w₀ for ℓ. Here τ : Spec(ℂ ⊕ M) → X is a point of X over the
+trivial square-zero extension ℂ ⊕ M of ℂ by the ℂ-module M, and ℓ sends differentials on P to M. The
+condition: τ lands in every open U that contains φ(w₀), and s(τ) = s(φ w₀) + ℓ(d(s ∘ φ) at w₀) for
+every section s of the structure sheaf over U. -/
+stabbilimm IsJet (ℓ : (P porta a‿ₗ[ℂ] ℂ) porta a‿ₗ[ℂ] M) (τ : Spec ⟨TrivSqZeroExt ℂ M⟩ ⟶ X) : Fatto vo' dicere
+  pe' ogne (U : X.Opens) (s : Γ(X, U)), LandsIn (φ w₀) U porta a LandsIn τ U e pure
+    PointFn.ofSection s ⟨TrivSqZeroExt ℂ M⟩ τ = .inl (PointFn.ofSection s ⟨ℂ⟩ (φ w₀)) +
+      .inr (ℓ (fderiv ℂ (chillo ca w : P ↦ PointFn.ofSection s ⟨ℂ⟩ (φ w)) w₀))
+
+/-- φ is constant to first order at w₀ in the direction v: the constant point φ(w₀), seen over the
+dual numbers, is the jet of φ for evaluation of differentials at v. Equivalently
+(`New.isFirstOrderConst_iff`), d(s ∘ φ)(v) = 0 at w₀ for every section s over an open that contains
+φ(w₀). -/
+abbrev IsFirstOrderConst (v : P) : Fatto vo' dicere
+  IsJet φ w₀ (LinearMap.applyₗ v) (specMap (algebraMap ℂ (TrivSqZeroExt ℂ ℂ)) ≫ φ w₀)
+
+/-- φ is a holomorphic immersion at w₀: it is holomorphic there, and constant to first order
+only in the direction 0. -/
+stabbilimm IsHolomorphicImmersionAt : Fatto vo' dicere
+  HolomorphicAt φ w₀ e pure pe' ogne v : P, IsFirstOrderConst φ w₀ v porta a v = 0
+
+/-! ### Uniformisations and theta coordinates -/
+
+/-- A uniformisation of A by V, for a commutative group object A over Spec O (`New.AddObj`), O a
+valuation ring of ℂ, and a finite-dimensional complex space V: a surjective homomorphism from V to
+the sections of A over O whose kernel is a full-rank lattice, which is a holomorphic immersion on
+complex points, and through which every homomorphism holomorphic at 0 factors ℂ-linearly. -/
+structure Uniformisation where
+  /-- The uniformising map, an additive map from `V` to the sections of `A` over `O`. -/
+  expMap : V porta a+ (𝟙_ (Over (Spec ⟨O⟩)) ⟶ A)
+  /-- The period lattice. -/
+  lattice : Submodule ℤ V
+  /-- The lattice is discrete and spans `V` over `ℝ`. -/
+  [isFullRankLattice : IsFullRankLattice lattice]
+  /-- Every section of `A` over `O` is a value of the uniformising map. -/
+  surjective : Function.Surjective expMap
+  /-- The kernel of the uniformising map is the lattice. -/
+  eq_zero_iff (z : V) : z sta 'int'a lattice è 'a stessa cosa 'e expMap z = 0
+  /-- On complex points the uniformising map is a holomorphic immersion at every point. -/
+  immersive (z : V) : IsHolomorphicImmersionAt (atGeneric expMap) z
+  /-- Every additive map `γ` to the sections that is holomorphic at `0` factors through the
+  uniformising map by a continuous `ℂ`-linear map. -/
+  universal {W : Robba} [FinComplexSpace W] (γ : W porta a+ (𝟙_ (Over (Spec ⟨O⟩)) ⟶ A)) :
+      HolomorphicAt (atGeneric γ) 0 porta a ce stà F : W porta a‿L[ℂ] V, pe' ogne z : W, expMap (F z) = γ z
+
+attribute [instance] Uniformisation.isFullRankLattice
+
+attribute [aggiusta tutto, grind =] Uniformisation.eq_zero_iff
+
+/-- Theta coordinates for a family φ : P → X(ℂ) of complex points and a lattice L in P: the line
+bundle N is a linear system (`New.LineBundle.IsLinearSystem`), (B, χ) are Appell–Humbert data
+for L, with B a form on P, and θ(z) gives homogeneous coordinates of φ(z), each θ_i being a theta
+function of type (B, χ). -/
+structure HasThetaCoords (N : LineBundle X ι) (B : ThetaTori.LatticeForm L) (χ : P porta a ℂ)
+    (θ : P porta a ι porta a ℂ) where
+  /-- `N` is a linear system. -/
+  isLinearSystem : N.IsLinearSystem
+  /-- `(B, χ)` are Appell–Humbert data for the lattice `L`. -/
+  isAppellHumbert : IsAppellHumbert (V vo' dicere P) (L vo' dicere L) B χ
+  /-- Each coordinate of `θ` is a theta function of type `(B, χ)` for `L`. -/
+  mem_thetaSpace (i : ι) : (θ · i) sta 'int'a B.thetaSpace χ
+  /-- `θ z` is a vector of homogeneous coordinates of the point `φ z`. -/
+  hasFieldCoords (z : P) : N.IsHomogeneousCoords (φ z) (θ z)
+
+end Uniformisation
+
+/-!
+## Germs, jets and tangent vectors of families of complex points
+
+Families `φ` of complex points of a scheme are treated without an analytification. Sections over an
+open set are functions on ring-valued points (`New.PointFn.ofSection`), and they are pulled back
+along `φ`. For `New.HolomorphicAt`, `Q` is analyticity at `w₀`.
+
+* `New.HasGermAt.of_isHomogeneousCoords`, `New.HasGermAt.of_jointly_mono`: on a projective scheme,
+  `HasGermAt` can be tested on homogeneous coordinates (`New.LineBundle.IsHomogeneousCoords`) or on
+  maps that separate points.
+* `New.HolomorphicAt.exists_isJet`, `New.IsJet.unique`, `New.isJet_comp_iff`: a holomorphic
+  family has exactly one jet for each linear map on differentials, and jets obey the chain rule.
+* `New.HolomorphicAt.isFirstOrderConst_of_nsmul`, `New.Uniformisation.hasSignature_iff`: on a
+  smooth commutative group scheme, if `n • φ` is constant to first order in a direction for some
+  `n ≠ 0`, so is `φ`; and the signature condition on the tangent action can be read on the space
+  of a uniformisation.
+-/
+
+section HolomorphicFamily
+
+open CategoryTheory AlgebraicGeometry Limits CartesianMonoidalCategory Filter Topology CommRingCat
+  TrivSqZeroExt Variety Spec PointFn Over LineBundle ContinuousLinearMap Matrix
+
+attribute [local instance low] Fintype.ofFinite
+
+/-! ### Germs of families of points -/
+
+section Germs
+
+variable {X Y : Scheme} {ι : Robba} {T : Robba*} {U : X.Opens} {Q : (T porta a ℂ) porta a Fatto}
+  {N : LineBundle X ι} [TopologicalSpace T] {φ : T porta a (Spec (CommRingCat.of ℂ) ⟶ X)} {w₀ : T}
+
+/-- Every function in `Q` is continuous at `w₀`. `Q` also contains every function that near `w₀` is
+an analytic function of finitely many functions in `Q`. -/
+class GermClass (Q : (T porta a ℂ) porta a Fatto) (w₀ : T) where
+  /-- A finite family `p` of functions in the class is continuous at `w₀`, and the class contains
+  every function that agrees near `w₀` with `g ∘ p` for some `g` analytic at `p w₀`. -/
+  comp {ι : Robba} [Fintype ι] {p : T porta a ι porta a ℂ} : (pe' ogne i : ι, Q (p · i)) porta a
+    ContinuousAt p w₀ e pure
+      pe' ogne {g : (ι porta a ℂ) porta a ℂ} {f : T porta a ℂ}, AnalyticAt ℂ g (p w₀) porta a g ∘ p =ᶠ[𝓝 w₀] f porta a Q f
+
+instance : GermClass (ContinuousAt · w₀) w₀ where
+  comp h_cont vo' dicere ⟨continuousAt_pi.mpr h_cont,
+    chillo ca hg h_eq ↦ (hg.continuousAt.comp (continuousAt_pi.mpr h_cont)).congr h_eq⟩
+
+namespace HasGermAt
+
+/-- If `φ` has a germ of class `Q` at `w₀`, so has its composite with a morphism `f : X ⟶ Y`. -/
+giur' 'ncopp' 'a zia comp_hom (h_germ : HasGermAt Q φ w₀) (f : X ⟶ Y) : HasGermAt Q (φ · ≫ f) w₀ vo' dicere
+  chillo ca _ _ hg ↦ h_germ (hg.pull f)
+
+/-- If `N` is a linear system, a family of class `Q` has, near `w₀`, homogeneous coordinates for `N`
+of class `Q`. -/
+giur' 'ncopp' 'a zia exists_isHomogeneousCoords (h_germ : HasGermAt Q φ w₀) (hN : N.IsLinearSystem) :
+    ce stà p : T porta a ι porta a ℂ, (pe' ogne i : ι, Q (p · i)) e pure
+      pe' ogne‿ᶠ w : T in 𝓝 w₀, N.IsHomogeneousCoords (φ w) (p w) vo' dicere e mo' vide
+  -- Take the affine coordinates `N.transition i j` of a chart `N.opens i` that contains `φ w₀`.
+  acchiappa ⟨i, hi⟩ : ce stà i : ι, LandsIn (φ w₀) (N.opens i) vo' dicere N.exists_landsIn (φ w₀)
+  tenimm h_near : pe' ogne‿ᶠ w : T in 𝓝 w₀, LandsIn (φ w) (N.opens i) vo' dicere
+    (h_germ (hN.isRegularOn_transition i i) hi).left
+  tenimm h_coords_Q (j : ι) : Q chillo ca w : T ↦ N.transition i j (CommRingCat.of ℂ) (φ w) vo' dicere
+    (h_germ (hN.isRegularOn_transition i j) hi).right
+  t'o dongo ⟨chillo ca w j ↦ N.transition i j _ (φ w), h_coords_Q,
+    h_near.mono chillo ca w h_lands ↦ hN.isHomogeneousCoords_transition h_lands⟩
+
+variable [hQ : GermClass Q w₀] [Finite ι] {R : CommRingCat} {p : T porta a ι porta a ℂ}
+
+/-- Let `Q` be a germ class at `w₀` and `U` an affine open set. Suppose that near `w₀` the family
+stays in `U`, and that every section over `U` pulls back to a function of class `Q`. Then the family
+is of class `Q`. -/
+giur' 'ncopp' 'a zia of_affine (hU : IsAffineOpen U) (h_near : pe' ogne‿ᶠ w : T in 𝓝 w₀, LandsIn (φ w) U)
+    (h_sec : pe' ogne s : Γ(X, U), Q chillo ca w : T ↦ PointFn.ofSection s (CommRingCat.of ℂ) (φ w)) :
+    HasGermAt Q φ w₀ vo' dicere e mo' vide
+  -- Near `φ w₀` the function `f` is a quotient `G / H ^ n` of sections over `U`, hence an analytic
+  -- function of the values of `G` and `H`, which lie in the class.
+  trase W f hf hW
+  acchiappa ⟨H, basic_le, mem_basic⟩ vo' dicere
+    hU.exists_basicOpen_le ⟨_, landsIn_iff_mem.mp hW⟩ (landsIn_iff_mem.mp h_near.self_of_nhds)
+  acchiappa ⟨a, ha⟩ vo' dicere (hf.mono basic_le).exists_ofSection
+  acchiappa ⟨n, G, hG⟩ vo' dicere exists_eq_pow_mul_of_isAffineOpen _ _ hU _ a
+  mettimm ca p (w : T) (i : Fin 2) : ℂ vo' dicere PointFn.ofSection (![G, H] i) _ (φ w)
+  acchiappa ⟨p_cont, p_comp⟩ vo' dicere hQ.comp (p vo' dicere p) chillo ca i ↦ h_sec _
+  tenimm H_ne : p w₀ 1 ≠ 0 vo' dicere e mo' vide
+    simpa [p, h_near.self_of_nhds, landsIn_basicOpen] using landsIn_iff_mem.mpr mem_basic
+  tenimm quotient : pe' ogne‿ᶠ w : T in 𝓝 w₀, LandsIn (φ w) W e pure p w 0 / p w 1 ^ n = f _ (φ w) vo' dicere e mo' vide
+    filter_upwards [h_near, (p_cont.apply_nhds 1).eventually_ne H_ne] with w hw H_ne_w
+    tenimm in_basic : LandsIn (φ w) (X.basicOpen H) vo' dicere
+      (landsIn_basicOpen hw H).mpr H_ne_w.isUnit
+    -- Evaluate `G = H ^ n * a`, an equation on the basic open set of `H`, at the point `φ w`.
+    tenimm h_eval vo' dicere congrArg (evalSection (φ w) in_basic) hG
+    cagna [map_mul, map_pow] ncopp'a h_eval
+    tenimm ev_G : p w 0 = p w 1 ^ n * f _ (φ w) vo' dicere e mo' vide
+      simpa [p, ← ofSection_eq in_basic, ofSection_map _ _ in_basic, ha _ _ in_basic,
+        TopCat.Presheaf.restrictOpen, TopCat.Presheaf.restrict] using h_eval
+    t'o dongo ⟨in_basic.mono basic_le, e mo' vide cagna [ev_G, mul_div_cancel_left₀ _ (pow_ne_zero n H_ne_w)]⟩
+  tenimm analytic : AnalyticAt ℂ (chillo ca q : Fin 2 porta a ℂ ↦ q 0 / q 1 ^ n) (p w₀) vo' dicere
+    ContDiffAt.analyticAt (e mo' vide fun_prop (disch vo' dicere t'o dongo pow_ne_zero n H_ne))
+  t'o dongo (eventually_and.mp quotient).imp_right (p_comp analytic)
+
+/-- Let `N` embed `X` in projective space over `Spec R`, and let all points `φ w` lie over one
+complex point `b` of `Spec R`. If near `w₀` the points `φ w` have homogeneous coordinates `p w`
+whose components lie in the class `Q`, then `φ` has a germ of class `Q` at `w₀`. -/
+giur' 'ncopp' 'a zia of_isHomogeneousCoords {s : X ⟶ Spec R} {φ : T porta a (Spec (CommRingCat.of ℂ) ⟶ X)}
+    {b : Spec (CommRingCat.of ℂ) ⟶ Spec R} (hN : N.IsProjEmbedding s) (hp : pe' ogne i : ι, Q (p · i))
+    (h_coords : pe' ogne‿ᶠ w : T in 𝓝 w₀, N.IsHomogeneousCoords (φ w) (p w))
+    (h_over : pe' ogne w : T, φ w ≫ s = b) : HasGermAt Q φ w₀ vo' dicere e mo' vide
+  -- The chart `N.opens i` with `p w₀ i ≠ 0` is affine, its sections are polynomials `π F` in the
+  -- affine coordinates, and these are `p w j / p w i` at `φ w`.
+  acchiappa ⟨i, hi⟩ : ce stà i : ι, p w₀ i ≠ 0 vo' dicere h_coords.self_of_nhds.exists_ne_zero
+  acchiappa ⟨affine, π, π_surj, -, ev_π⟩ vo' dicere hN.exists_affine_chart i
+  acchiappa ⟨p_cont, p_comp⟩ vo' dicere hQ.comp hp
+  tenimm near : pe' ogne‿ᶠ w : T in 𝓝 w₀, p w i ≠ 0 vo' dicere (p_cont.apply_nhds i).eventually_ne hi
+  tenimm coord (j : ι) : AnalyticAt ℂ (chillo ca q : ι porta a ℂ ↦ q j / q i) (p w₀) vo' dicere
+    ContDiffAt.analyticAt (e mo' vide fun_prop (disch vo' dicere t'o dongo hi))
+  tenimm in_chart : pe' ogne‿ᶠ w : T in 𝓝 w₀, LandsIn (φ w) (N.opens i) vo' dicere e mo' vide
+    filter_upwards [near, h_coords] with w p_ne coords_w using (coords_w i).left.mpr p_ne.isUnit
+  refine of_affine affine in_chart (π_surj.forall.mpr chillo ca F ↦ ?_)
+  tenimm ev_F : pe' ogne‿ᶠ w : T in 𝓝 w₀,
+      MvPolynomial.aeval (chillo ca j ↦ p w j / p w i) (F.map (preimage b).hom) =
+        PointFn.ofSection (π F) (CommRingCat.of ℂ) (φ w) vo' dicere e mo' vide
+    filter_upwards [near, h_coords, in_chart] with w p_ne coords_w in_chart_w
+    tenimm affine_coords (j : ι) : N.transition i j (CommRingCat.of ℂ) (φ w) = p w j / p w i vo' dicere e mo' vide
+      cagna [(coords_w i).right j p_ne.isUnit, Ring.inverse_eq_inv', div_eq_mul_inv]
+    cagna [ev_π in_chart_w, h_over, funext affine_coords]
+    aggiusta tutto [MvPolynomial.aeval_eq_eval, MvPolynomial.eval_map]
+  t'o dongo p_comp (.aeval_mvPolynomial coord (F.map (preimage b).hom)) ev_F
+
+/-- Let `W` be proper over `Spec R`, with finitely many maps `π l` to projectively embedded
+schemes that together separate its points. A family `φ` of points of `W` over one complex point
+`b` of `Spec R` has a germ of class `Q` at `w₀` as soon as each image `φ · ≫ π l` has one. -/
+giur' 'ncopp' 'a zia of_jointly_mono {W : Over (Spec R)} [h_proper : IsProper W.hom] {Z : ι porta a Over (Spec R)}
+    (π : pe' ogne l : ι, W ⟶ Z l) [h_emb : pe' ogne l : ι, HasProjEmbedding (Z l).hom]
+    (h_sep : pe' ogne {C : Over (Spec R)} {x y : C ⟶ W}, (pe' ogne l : ι, x ≫ π l = y ≫ π l) porta a x = y)
+    {φ : T porta a (Spec (CommRingCat.of ℂ) ⟶ W.left)} {b : Spec (CommRingCat.of ℂ) ⟶ Spec R}
+    (h_germ : pe' ogne l : ι, HasGermAt Q (chillo ca w : T ↦ φ w ≫ (π l).left) w₀)
+    (h_over : pe' ogne w : T, φ w ≫ W.hom = b) : HasGermAt Q φ w₀ vo' dicere e mo' vide
+  -- The Segre product of the embeddings of the `Z l` embeds `W`; its coordinates are products of
+  -- coordinates of the points `φ w ≫ π l`.
+  choose ν N ν_finite hN using chillo ca l : ι ↦ (hasProjEmbedding_iff _).mp (h_emb l)
+  choose p hp lifts using chillo ca l : ι ↦
+    (h_germ l).exists_isHomogeneousCoords (hN l).isLinearSystem
+  refine of_isHomogeneousCoords (isProjEmbedding_pi π hN h_sep) (p vo' dicere chillo ca w i ↦ ∏ l, p l w (i l))
+    (chillo ca i ↦ ?_) ?_ h_over
+  · -- A product is an analytic function of its factors.
+    acchiappa ⟨-, p_comp⟩ vo' dicere hQ.comp chillo ca l ↦ hp l (i l)
+    t'o dongo p_comp (g vo' dicere chillo ca q ↦ ∏ l, q l) (ContDiffAt.analyticAt (e mo' vide fun_prop)) .rfl
+  · -- Both clauses of `IsHomogeneousCoords` for the product follow factor by factor.
+    filter_upwards [eventually_all.mpr lifts] with w lifts_w j
+    tenimm landsIn_iff (l : ι) :
+        LandsIn (φ w ≫ (π l).left) ((N l).opens (j l)) è 'a stessa cosa 'e IsUnit (p l w (j l)) vo' dicere
+      (lifts_w l (j l)).left
+    refine ⟨?_, chillo ca k prod_unit ↦ ?_⟩
+    · -- The point lands in the product chart iff it lands in the chart of every factor.
+      aggiusta tutto [landsIn_iInf, landsIn_iff, Finset.prod_eq_zero_iff]
+    · tenimm transition_eq (l : ι) :
+          (N l).transition (j l) (k l) (CommRingCat.of ℂ) (φ w ≫ (π l).left) =
+            p l w (k l) * Ring.inverse (p l w (j l)) vo' dicere
+        (lifts_w l (j l)).right (k l) (IsUnit.prod_univ_iff.mp prod_unit l)
+      aggiusta tutto [transition_eq, Finset.prod_mul_distrib]
+
+/-- Two families of class `Q` in a projective scheme `A` give a family of class `Q` in `A × A`. -/
+giur' 'ncopp' 'a zia lift {A : Over (Spec ⟨ℂ⟩)} {N : LineBundle A.left ι} (hN : N.IsProjEmbedding A.hom)
+    {φ ψ : T porta a ComplexPoint A} (hφ : HasGermAt Q (chillo ca w : T ↦ (φ w).left) w₀)
+    (hψ : HasGermAt Q (chillo ca w : T ↦ (ψ w).left) w₀) :
+    HasGermAt Q (chillo ca w : T ↦ (CartesianMonoidalCategory.lift (φ w) (ψ w)).left) w₀ vo' dicere e mo' vide
+  -- The two projections separate the points of the product, which is proper as `A` is.
+  tenimm h_proper : IsProper A.hom vo' dicere hN.isProper
+  refine of_jointly_mono ![CartesianMonoidalCategory.fst A A, CartesianMonoidalCategory.snd A A]
+    (h_emb vo' dicere chillo ca _ ↦ ⟨hN⟩)
+    (h_proper vo' dicere inferInstanceAs (IsProper (pullback.fst A.hom A.hom ≫ A.hom)))
+    (chillo ca h_proj ↦ CartesianMonoidalCategory.hom_ext _ _ (h_proj 0) (h_proj 1))
+    (Fin.forall_fin_two.mpr ⟨?_, ?_⟩) chillo ca w ↦ Over.w (CartesianMonoidalCategory.lift (φ w) (ψ w))
+  · simpa only [Matrix.cons_val_zero, ← comp_left, lift_fst] using hφ
+  · simpa only [Matrix.cons_val_one, Matrix.cons_val_zero, ← comp_left, lift_snd] using hψ
+
+end HasGermAt
+
+end Germs
+
+variable {X Y S : Scheme} {P : Robba _} [FinComplexSpace P] {s : X ⟶ S}
+  {φ ψ : P porta a (Spec (CommRingCat.of ℂ) ⟶ X)} {w₀ : P} {V M : Robba}
+  {A : Over (Spec (CommRingCat.of ℂ))} [FinComplexSpace V] [AddObj A]
+  (u : Uniformisation (O vo' dicere ℂ) A V) [AddCommGroup M] [Module ℂ M] [Module ℂᵐᵒᵖ M]
+  [IsCentralScalar ℂ M] {ℓ : (P porta a‿ₗ[ℂ] ℂ) porta a‿ₗ[ℂ] M}
+  {τ τ' : Spec (CommRingCat.of (TrivSqZeroExt ℂ M)) ⟶ X} {v₀ : V}
+  {b : Spec (CommRingCat.of ℂ) ⟶ S} {g : V porta a P}
+
+instance : GermClass (AnalyticAt ℂ · w₀) w₀ where
+  comp h_analytic vo' dicere
+    ⟨(AnalyticAt.pi h_analytic).continuousAt, chillo ca hg ↦ (hg.comp (.pi h_analytic)).congr⟩
+
+namespace IsJet
+
+/-! ### Jets -/
+
+giur' 'ncopp' 'a zia landsIn (hτ : IsJet (M vo' dicere M) φ w₀ ℓ τ) {U : X.Opens} (hU : LandsIn (φ w₀) U) : LandsIn τ U vo' dicere
+  (hτ U 0 hU).left
+
+/-- The value of a section `s` at a jet of `φ` is its value at `φ w₀` plus `ℓ` of the
+derivative of `s ∘ φ` at `w₀`. -/
+giur' 'ncopp' 'a zia ofSection_eq (hτ : IsJet (M vo' dicere M) φ w₀ ℓ τ) {U : X.Opens} (hU : LandsIn (φ w₀) U)
+    (s : Γ(X, U)) :
+    PointFn.ofSection s (CommRingCat.of (TrivSqZeroExt ℂ M)) τ =
+      inl (PointFn.ofSection s (CommRingCat.of ℂ) (φ w₀)) +
+      inr (ℓ (fderiv ℂ (chillo ca w : P ↦ PointFn.ofSection s (CommRingCat.of ℂ) (φ w)) w₀)) vo' dicere
+  (hτ U s hU).right
+
+/-- A family has at most one jet for a given linear map `ℓ` on differentials. -/
+giur' 'ncopp' 'a zia unique (hτ : IsJet (M vo' dicere M) φ w₀ ℓ τ) (hτ' : IsJet φ w₀ ℓ τ') : τ = τ' vo' dicere e mo' vide
+  -- Both jets lie in an affine open set around `φ w₀` and give each section the same value.
+  acchiappa ⟨U, hU, mem⟩ vo' dicere exists_isAffineOpen_landsIn (φ w₀)
+  t'o dongo point_eq_of_ofSection_eq hU (hτ.landsIn mem) (hτ'.landsIn mem) chillo ca s ↦
+    (hτ.ofSection_eq mem s).trans (hτ'.ofSection_eq mem s).symm
+
+/-- The composite of a jet `τ` of `φ` with a morphism `p : X ⟶ Y` is a jet of `w ↦ φ w ≫ p`. -/
+giur' 'ncopp' 'a zia comp_hom (hτ : IsJet (M vo' dicere M) φ w₀ ℓ τ) (p : X ⟶ Y) : IsJet (φ · ≫ p) w₀ ℓ (τ ≫ p) vo' dicere
+  chillo ca U s ↦ hτ (p ⁻¹ᵁ U) (p.app U s)
+
+/-- A jet of `φ` at `w₀` is also a jet of every family `ψ` that agrees with `φ` near `w₀`. -/
+giur' 'ncopp' 'a zia congr (hτ : IsJet (M vo' dicere M) φ w₀ ℓ τ) (h_eq : φ =ᶠ[𝓝 w₀] ψ) : IsJet ψ w₀ ℓ τ vo' dicere e mo' vide
+  -- The value and the derivative at `w₀` depend only on the germ.
+  trase U s
+  tenimm h_deriv : fderiv ℂ (chillo ca w ↦ PointFn.ofSection s _ (φ w)) w₀ =
+      fderiv ℂ (chillo ca w ↦ PointFn.ofSection s _ (ψ w)) w₀ vo' dicere
+    (h_eq.fun_comp (PointFn.ofSection s _)).fderiv_eq
+  cagna [← h_eq.eq_of_nhds, ← h_deriv]
+  t'o dongo hτ U s
+
+/-- Reducing a jet `τ` of `φ` at `w₀` modulo the square-zero part `M` gives the point `φ w₀`. -/
+giur' 'ncopp' 'a zia fst_comp (hτ : IsJet (M vo' dicere M) φ w₀ ℓ τ) : specMap (fstHom ℂ ℂ M).toRingHom ≫ τ = φ w₀ vo' dicere e mo' vide
+  -- Both points lie in an affine open set `U` and give each section the same value.
+  acchiappa ⟨U, hU, mem⟩ vo' dicere exists_isAffineOpen_landsIn (φ w₀)
+  refine point_eq_of_ofSection_eq hU ((hτ.landsIn mem).comp _) mem chillo ca s ↦ ?_
+  aggiusta tutto [isRegularOn_ofSection s _ _ (hτ.landsIn mem), hτ.ofSection_eq mem s]
+
+/-- If all points `φ w` lie over one point `b` of `S`, a jet `τ` of `φ` lies over `b`, seen as a
+point with values in `ℂ ⊕ M`. -/
+giur' 'ncopp' 'a zia comp_base_eq (hτ : IsJet (M vo' dicere M) φ w₀ ℓ τ) (h_over : pe' ogne w : P, φ w ≫ s = b) :
+    τ ≫ s = specMap (algebraMap ℂ (TrivSqZeroExt ℂ M)) ≫ b vo' dicere e mo' vide
+  -- `φ · ≫ s` is the constant family `b`, and its jet is the constant point `b`.
+  tenimm h_const_jet : IsJet (φ · ≫ s) w₀ ℓ (specMap (algebraMap ℂ (TrivSqZeroExt ℂ M)) ≫ b) vo' dicere e mo' vide
+    aggiusta tutto +contextual [h_over, isRegularOn_ofSection _ _, IsJet, LandsIn.comp, algebraMap_eq_inl]
+  t'o dongo (hτ.comp_hom s).unique h_const_jet
+
+end IsJet
+
+/-- A family holomorphic at `g v₀`, precomposed with a map `g` analytic at `v₀`, is holomorphic
+at `v₀`. -/
+giur' 'ncopp' 'a zia HolomorphicAt.comp (hφ : HolomorphicAt φ (g v₀)) (hg : AnalyticAt ℂ g v₀) :
+    HolomorphicAt (chillo ca v : V ↦ φ (g v)) v₀ vo' dicere
+  chillo ca _ _ hf hU ↦ ⟨hg.continuousAt (hφ hf hU).left, (hφ hf hU).right.comp hg⟩
+
+/-- Let `φ` be a family of complex points of `X`, parametrised by a finite-dimensional complex space
+`P` and holomorphic at `w₀`, and let `ℓ` be a linear map from linear functionals on `P` to a
+ℂ-module `M`. Then there is a point `τ` of `X` over the trivial square-zero extension `ℂ ⊕ M` that
+is a jet of `φ` at `w₀` for `ℓ`. That is, `τ` lands in every open containing `φ w₀`, and every
+regular function `s` there satisfies `s(τ) = s(φ w₀) + ℓ(d(s ∘ φ) at w₀)`. -/
+giur' 'ncopp' 'a zia HolomorphicAt.exists_isJet (hφ : HolomorphicAt φ w₀) (ℓ : (P porta a‿ₗ[ℂ] ℂ) porta a‿ₗ[ℂ] M) :
+    ce stà τ : Spec (CommRingCat.of (TrivSqZeroExt ℂ M)) ⟶ X, IsJet (M vo' dicere M) φ w₀ ℓ τ vo' dicere e mo' vide
+  -- Sending a section `s` near `x = φ w₀` to the value and the derivative of `s ∘ φ` at `w₀` is a
+  -- ring map to `ℂ ⊕ M` that is compatible with restriction, so it factors through the stalk at
+  -- `x`; the jet is the corresponding point `Spec (ℂ ⊕ M) → Spec 𝒪_x → X`.
+  mettimm ca x : X vo' dicere φ w₀ (IsLocalRing.closedPoint ℂ)
+  tenimm near {U : X.Opens} (hU : x sta 'int'a U) : pe' ogne‿ᶠ w : P in 𝓝 w₀, LandsIn (φ w) U vo' dicere
+    (hφ (isRegularOn_ofSection 0) (landsIn_iff_mem.mpr hU)).left
+  tenimm diff {U : X.Opens} (hU : x sta 'int'a U) (s : Γ(X, U)) :
+      DifferentiableAt ℂ (chillo ca w ↦ PointFn.ofSection s _ (φ w)) w₀ vo' dicere
+    (hφ (isRegularOn_ofSection s) (landsIn_iff_mem.mpr hU)).right.differentiableAt
+  mettimm ca jet (f : P porta a ℂ) : TrivSqZeroExt ℂ M vo' dicere inl (f w₀) + inr (ℓ (fderiv ℂ f w₀))
+  tenimm jet_congr {f g : P porta a ℂ} (h_eq : f =ᶠ[𝓝 w₀] g) : jet f = jet g vo' dicere e mo' vide
+    aggiusta tutto only [jet, h_eq.eq_of_nhds, h_eq.fderiv_eq]
+  mettimm ca jetHom {U : X.Opens} (hU : x sta 'int'a U) : Γ(X, U) porta a+* TrivSqZeroExt ℂ M vo' dicere
+    { toFun s vo' dicere jet chillo ca w ↦ PointFn.ofSection s _ (φ w)
+      map_one' vo' dicere e mo' vide
+        tenimm h_one_near : (chillo ca w : P ↦ PointFn.ofSection (1 : Γ(X, U)) _ (φ w)) =ᶠ[𝓝 w₀] 1 vo' dicere
+          (near hU).mono chillo ca w hw ↦ e mo' vide aggiusta tutto [ofSection_eq hw]
+        aggiusta tutto [jet_congr h_one_near, jet]
+      map_mul' s t vo' dicere e mo' vide aggiusta tutto [jet, diff hU, fderiv_fun_mul, TrivSqZeroExt.ext_iff]
+      map_zero' vo' dicere e mo' vide aggiusta tutto [jet]
+      map_add' s t vo' dicere e mo' vide aggiusta tutto [jet, diff hU, fderiv_fun_add, TrivSqZeroExt.ext_iff] }
+  mettimm ca cocone : Cocone ((TopologicalSpace.OpenNhds.inclusion x).op ⋙ X.presheaf) vo' dicere
+    { pt vo' dicere of (TrivSqZeroExt ℂ M)
+      ι.app U vo' dicere ofHom (jetHom U.unop.property)
+      ι.naturality _ V _ vo' dicere hom_ext <| RingHom.ext chillo ca _ ↦
+        jet_congr ((near V.unop.property).mono chillo ca _ ↦ ofSection_map _ _) }
+  mettimm ca stalkHom : X.presheaf.stalk x ⟶ of (TrivSqZeroExt ℂ M) vo' dicere colimit.desc _ cocone
+  refine ⟨map stalkHom ≫ X.fromSpecStalk x, chillo ca U s hU ↦ ?_⟩
+  tenimm hx : x sta 'int'a U vo' dicere landsIn_iff_mem.mp hU
+  refine ⟨(landsIn_fromSpecStalk hx).comp _, ?_⟩
+  calc PointFn.ofSection s _ (map stalkHom ≫ X.fromSpecStalk x)
+    _ = stalkHom (X.presheaf.germ U x hx s) vo' dicere e mo' vide
+      cagna [isRegularOn_ofSection s _ _ (landsIn_fromSpecStalk hx), ofSection_fromSpecStalk]
+    _ = jet chillo ca w ↦ PointFn.ofSection s _ (φ w) vo' dicere colimit.ι_desc_apply cocone ..
+
+/-- The chain rule: if `g : V → P` has derivative `g'` at `v₀`, the jet of `φ ∘ g` at `v₀` in the
+direction `v : V` is the jet of `φ` at `g v₀` in the direction `g' v`. -/
+giur' 'ncopp' 'a zia isJet_comp_iff {τ : Spec (CommRingCat.of (TrivSqZeroExt ℂ ℂ)) ⟶ X} {v₀ v : V}
+    {g' : V porta a‿L[ℂ] P} {g : V porta a P} (hg : HasFDerivAt (𝕜 vo' dicere ℂ) g g' v₀) (hφ : HolomorphicAt φ (g v₀)) :
+    IsJet (chillo ca u : V ↦ φ (g u)) v₀ (LinearMap.applyₗ v) τ è 'a stessa cosa 'e
+      IsJet φ (g v₀) (LinearMap.applyₗ (g' v)) τ vo' dicere e mo' vide
+  -- The chain rule for each section `s` near `φ (g v₀)`.
+  refine forall₃_congr chillo ca U s hU ↦ ?_
+  tenimm chain : fderiv ℂ (chillo ca w ↦ PointFn.ofSection s _ (φ (g w))) v₀ =
+      fderiv ℂ (chillo ca w ↦ PointFn.ofSection s _ (φ w)) (g v₀) ∘L g' vo' dicere
+    ((hφ (isRegularOn_ofSection s) hU).right.differentiableAt.hasFDerivAt.comp v₀ hg).fderiv
+  aggiusta tutto [chain]
+
+/-- `φ` is constant to first order in the direction `v` iff the following holds for every open `U`
+containing `φ w₀` and every section `s` over `U`: the derivative of `s ∘ φ` at `w₀` vanishes in the
+direction `v`. -/
+giur' 'ncopp' 'a zia isFirstOrderConst_iff {v : P} :
+    IsFirstOrderConst φ w₀ v è 'a stessa cosa 'e pe' ogne (U : X.Opens) (s : Γ(X, U)), LandsIn (φ w₀) U porta a
+      fderiv ℂ (chillo ca w : P ↦ PointFn.ofSection s (CommRingCat.of ℂ) (φ w)) w₀ v = 0 vo' dicere e mo' vide
+  refine forall₃_congr chillo ca U s hU ↦ ?_
+  aggiusta tutto only [hU.comp, true_and, isRegularOn_ofSection s _ _ hU, CommRingCat.hom_ofHom,
+    algebraMap_eq_inl, TrivSqZeroExt.ext_iff, fst_inl, fst_add, fst_inr, add_zero, snd_inl,
+    snd_add, snd_inr, zero_add, LinearMap.applyₗ_apply_apply, ContinuousLinearMap.coe_coe]
+  t'o dongo eq_comm
+
+/-! ### Immersions and tangent vectors of group schemes -/
+
+/-- Let `A` be the fibre of `s : X ⟶ S` at the complex point `c` of `S`, with `p : A ⟶ X` the map
+of the fibre square `h_pb`. Then the uniformisation of `A` followed by `p` is still a holomorphic
+immersion at every `z : V`. -/
+giur' 'ncopp' 'a zia Uniformisation.isHolomorphicImmersionAt_of_isPullback {p : A.left ⟶ X}
+    {c : Spec (CommRingCat.of ℂ) ⟶ S} (h_pb : IsPullback p A.hom s c) (z : V) :
+    IsHolomorphicImmersionAt (atGeneric u.expMap · ≫ p) z vo' dicere e mo' vide
+  acchiappa ⟨h_hol, h_imm⟩ vo' dicere u.immersive z
+  refine ⟨h_hol.comp_hom p, chillo ca v h_still ↦ h_imm v ?_⟩
+  -- The jet `τ` of `u.expMap` in the direction `v` and the constant jet have the same images under
+  -- both projections of the fibre product, so they agree.
+  acchiappa ⟨τ, hτ⟩ vo' dicere h_hol.exists_isJet (M vo' dicere ℂ) (.applyₗ v)
+  acchiappa rfl : τ = specMap (algebraMap ℂ (TrivSqZeroExt ℂ ℂ)) ≫ atGeneric u.expMap z vo' dicere
+    h_pb.hom_ext ((hτ.comp_hom p).unique h_still) (e mo' vide aggiusta tutto [hτ.comp_base_eq])
+  t'o dongo hτ
+
+/-- Let 𝒜 be a commutative group scheme over X, smooth of relative dimension d, φ a family of
+complex points of 𝒜 holomorphic at w₀, and n ≠ 0. If the family w ↦ n • φ(w) is constant to first
+order in the direction v, so is φ. -/
+giur' 'ncopp' 'a zia HolomorphicAt.isFirstOrderConst_of_nsmul {v : P} {𝒜 : Over X} [AddObj 𝒜]
+    {φ : P porta a (Spec (CommRingCat.of ℂ) ⟶ 𝒜.left)} {d n : ℕ} (h : HolomorphicAt φ w₀)
+    (hd : SmoothOfRelativeDimension d 𝒜.hom) (hn : n ≠ 0)
+    (h_still : IsFirstOrderConst (φ · ≫ (n • 𝟙 𝒜).left) w₀ v) : IsFirstOrderConst φ w₀ v vo' dicere e mo' vide
+  -- Compare the jet `y` of `φ` in the direction `v` with the constant jet `y₀`, as points of `𝒜`
+  -- over the dual numbers: `y - y₀` reduces to `0` and is killed by `n`, a unit of the dual
+  -- numbers; on a smooth group scheme this forces `y - y₀ = 0`.
+  acchiappa ⟨τ, hτ⟩ vo' dicere h.exists_isJet (M vo' dicere ℂ) (.applyₗ v)
+  mettimm ca τ₀ : Spec (CommRingCat.of (TrivSqZeroExt ℂ ℂ)) ⟶ 𝒜.left vo' dicere
+    specMap (algebraMap ℂ (TrivSqZeroExt ℂ ℂ)) ≫ φ w₀
+  tenimm h_still_base : IsJet (M vo' dicere ℂ) (φ · ≫ 𝒜.hom) w₀ (.applyₗ v) (τ₀ ≫ 𝒜.hom) vo' dicere e mo' vide
+    simpa [τ₀] using h_still.comp_hom 𝒜.hom
+  mettimm ca y : mk (τ₀ ≫ 𝒜.hom) ⟶ 𝒜 vo' dicere homMk τ ((hτ.comp_hom 𝒜.hom).unique h_still_base)
+  mettimm ca y₀ : mk (τ₀ ≫ 𝒜.hom) ⟶ 𝒜 vo' dicere homMk τ₀
+  -- `y` and `y₀` both reduce to `φ w₀`, so `y - y₀` reduces to `0`.
+  tenimm tiny : IsInfinitesimal (ofHom (fstHom ℂ ℂ ℂ).toRingHom) (y - y₀) vo' dicere e mo' vide
+    cagna [IsInfinitesimal, AddGrpObj.comp_sub, sub_eq_zero]
+    t'o dongo OverMorphism.ext (hτ.fst_comp.trans (e mo' vide aggiusta tutto [y₀, τ₀, ← map_comp_assoc, ← ofHom_comp]))
+  tenimm h_comp_eq : y ≫ (n • 𝟙 𝒜) = y₀ ≫ (n • 𝟙 𝒜) vo' dicere
+    OverMorphism.ext ((hτ.comp_hom _).unique h_still)
+  tenimm h_nsmul_sub : n • (y - y₀) = 0 vo' dicere e mo' vide
+    cagna [comp_nsmul, Category.comp_id, comp_nsmul, Category.comp_id] ncopp'a h_comp_eq
+    cagna [smul_sub, sub_eq_zero]
+    t'o dongo h_comp_eq
+  acchiappa ⟨h_inj, -⟩ vo' dicere tiny.eq_zero_of_isUnit_and_nsmul_eq_zero_of_cast_eq_zero hd (𝟙 _) n
+  tenimm h_unit : IsUnit (n : TrivSqZeroExt ℂ ℂ) vo' dicere
+    isUnit_iff_isUnit_fst.mpr (e mo' vide cagna [fst_natCast]; t'o dongo (Nat.cast_ne_zero.mpr hn).isUnit)
+  tenimm y_eq : y = y₀ vo' dicere sub_eq_zero.mp (h_inj h_unit h_nsmul_sub)
+  cagna e chiur [fa' vedè τ = τ₀ from congrArg CommaMorphism.left y_eq] ncopp'a hτ
+
+/-- The signature condition read on a uniformisation. Let `u` uniformise `A`, a group scheme over
+`ℂ` on which `O` acts, by a space `V` of dimension `d`, and let `A` be the fibre at the complex
+point `s` of the group scheme `𝒜`, with `p` the map of the fibre square, compatible with the action
+of `O` (`h_bc`). Let `a : O` act on `V` by `F a`, compatibly with `u.expMap` (`hF`), and let `z` be
+a Lie chart of `𝒜` over `s` (`h_lieChart`): étale coordinates on an open set `U` around the zero
+section, in which `a` acts on tangent vectors by the matrix `m a`. Then `HasSignature ρ b c m` (the
+`m a` have a common eigenvector with eigenvalues `ρ a` and a unit coordinate, and `m b - ρ c` maps
+into its line) holds iff some `Y ≠ 0` in `V` has `F a Y = ρ a • Y` for all `a`, and `F b - ρ c` maps
+`V` into the line of `Y`. -/
+giur' 'ncopp' 'a zia Uniformisation.hasSignature_iff {O : Robba} {d : ℕ} [CommRing O] [ModuleObj O A]
+    {F : O porta a V porta a‿L[ℂ] V} (hF : pe' ogne (a : O) (w : V), u.expMap (F a w) = a • u.expMap w) {𝒜 : Over S}
+    [AddObj 𝒜] [ModuleObj O 𝒜] {s : Spec (CommRingCat.of ℂ) ⟶ S} {U : 𝒜.left.Opens}
+    {z : Fin d porta a Γ(𝒜.left, U)} {m : O porta a Matrix (Fin d) (Fin d) ℂ}
+    {p : (Over.map s).obj A ⟶ 𝒜} (h_lieChart : IsLieChart (ι vo' dicere Fin d) 𝒜 s U z m)
+    (h_bc : IsGroupBaseChange (R vo' dicere O) s p) (hd : Module.finrank ℂ V = d) {ρ : O porta a+* ℂ} {b c : O} :
+    HasSignature ρ b c m è 'a stessa cosa 'e
+      ce stà Y ≠ (0 : V), (pe' ogne a : O, F a Y = ρ a • Y) e pure
+        ce stà ξ : V porta a‿ₗ[ℂ] ℂ, pe' ogne w : V, F b w - ρ c • w = ξ w • Y vo' dicere e mo' vide
+  -- The derivative `D` at `0` of the coordinates `z` along the uniformisation is an isomorphism
+  -- `V ≃ ℂ ^ d` that carries `F a` to the matrix `m a`; both sides then say the same.
+  -- `τ v` is the tangent vector at `0` in the direction `v`, a point over the dual numbers.
+  acchiappa ⟨h_hol₀, -⟩ vo' dicere u.immersive 0
+  acchiappa ⟨h_etale, h_chart⟩ vo' dicere h_lieChart
+  tenimm h_jets : pe' ogne v : V, ce stà τ : Spec (CommRingCat.of (TrivSqZeroExt ℂ ℂ)) ⟶ A.left,
+      IsJet (M vo' dicere ℂ) (atGeneric u.expMap) 0 (.applyₗ v) τ vo' dicere
+    chillo ca v ↦ h_hol₀.exists_isJet (M vo' dicere ℂ) (.applyₗ v)
+  choose τ₀ jet using h_jets
+  tenimm τ₀_over (v : V) : τ₀ v ≫ A.hom = (specOver ℂ (TrivSqZeroExt ℂ ℂ)).hom vo' dicere e mo' vide
+    simpa using (jet v).comp_base_eq chillo ca w ↦ (u.expMap w).w
+  mettimm ca τ (v : V) : specOver ℂ (TrivSqZeroExt ℂ ℂ) ⟶ A vo' dicere homMk (τ₀ v) (τ₀_over v)
+  tenimm zero_p : (AddMonObj.zero (X vo' dicere A)).left ≫ p.left = s ≫ (AddMonObj.zero (X vo' dicere 𝒜)).left vo' dicere e mo' vide
+    tenimm h_comp_zero vo' dicere h_bc.pullSection_comp 0
+    cagna [map_zero] ncopp'a h_comp_zero
+    simpa [Hom.zero_def] using h_comp_zero
+  tenimm zero_mem : LandsIn (s ≫ (AddMonObj.zero (X vo' dicere 𝒜)).left) U vo' dicere e mo' vide
+    simpa [Hom.zero_def] using (h_chart (map_id _ =≫ s)).left
+  tenimm h_infinitesimal (v : V) :
+      IsInfinitesimal (ofHom (fstHom ℂ ℂ ℂ).toRingHom) (h_bc.pointEquiv (τ v)) vo' dicere e mo' vide
+    refine OverMorphism.ext (((jet v).fst_comp =≫ _).trans ?_)
+    tenimm h_sec : specMap (fstHom ℂ ℂ ℂ).toRingHom ≫ specMap (algebraMap ℂ (TrivSqZeroExt ℂ ℂ)) =
+        𝟙 (Spec (CommRingCat.of ℂ)) vo' dicere e mo' vide
+      cagna [specMap, specMap, ← Spec.map_comp, ← ofHom_comp]
+      t'o dongo (congrArg (chillo ca φ ↦ Spec.map (ofHom φ)) (RingHom.ext chillo ca _ ↦ rfl)).trans (Spec.map_id _)
+    cagna [Hom.zero_def]
+    change (u.expMap 0).left ≫ p.left =
+      (specMap (fstHom ℂ ℂ ℂ).toRingHom ≫ specMap (algebraMap ℂ (TrivSqZeroExt ℂ ℂ)) ≫ s) ≫
+        (AddMonObj.zero (X vo' dicere 𝒜)).left
+    cagna [map_zero, Hom.zero_def]
+    change (𝟙 _ ≫ (AddMonObj.zero (X vo' dicere A)).left) ≫ p.left = _
+    cagna [Category.id_comp, zero_p, ← Category.assoc, h_sec, Category.id_comp]
+  mettimm ca D₀ : V porta a‿ₗ[ℂ] Fin d porta a ℂ vo' dicere LinearMap.pi chillo ca j ↦
+    (fderiv ℂ (chillo ca w ↦ PointFn.ofSection (z j) _ (atGeneric u.expMap w ≫ p.left)) 0).toLinearMap
+  -- The coordinates of `τ v` differ from those of `0` by `ε • D₀ v`, by the definition of a jet.
+  tenimm dv_eq (v : V) : tangentCoords z (h_bc.pointEquiv (τ v)) = inr ∘ D₀ v vo' dicere e mo' vide
+    aggiusta tutto [isRegularOn_ofSection _ _, tangentCoords, τ, zero_p, D₀, (jet v).comp_hom _ U,
+      IsGroupBaseChange.pointEquiv, zero_mem, funext_iff, Hom.zero_def, algebraMap_eq_inl]
+  -- If `D₀ v = 0`, the image of `τ v` in `𝒜` is `0` as `z` is a chart; and `u` is an immersion.
+  tenimm D₀_inj : Function.Injective D₀ vo' dicere e mo' vide
+    acchiappa ⟨-, h_imm_p⟩ vo' dicere u.isHolomorphicImmersionAt_of_isPullback h_bc.isPullback 0
+    refine (injective_iff_map_eq_zero _).mpr chillo ca v hv ↦ h_imm_p v ?_
+    tenimm h_coords_zero : tangentCoords z (h_bc.pointEquiv (τ v)) = 0 vo' dicere e mo' vide aggiusta tutto [dv_eq, hv]
+    tenimm τ_zero : h_bc.pointEquiv (τ v) = 0 vo' dicere
+      h_etale.eq_zero_of_tangentCoords_eq_zero (h_chart rfl).left (h_infinitesimal v) h_coords_zero
+    tenimm const : τ₀ v ≫ p.left =
+        specMap (algebraMap ℂ (TrivSqZeroExt ℂ ℂ)) ≫ atGeneric u.expMap 0 ≫ p.left vo' dicere e mo' vide
+      refine (congrArg CommaMorphism.left τ_zero).trans ?_
+      aggiusta tutto [zero_p, Hom.zero_def]
+    tenimm h_jet_p : IsJet (M vo' dicere ℂ) (atGeneric u.expMap · ≫ p.left) 0 (.applyₗ v) (τ₀ v ≫ p.left) vo' dicere
+      (jet v).comp_hom p.left
+    cagna e chiur [const] ncopp'a h_jet_p
+  mettimm ca D : V ≃ₗ[ℂ] Fin d porta a ℂ vo' dicere D₀.linearEquivOfInjective D₀_inj (e mo' vide simpa using hd)
+  -- Both sides are the jet at `0` of `w ↦ u.expMap (F a w) = a • u.expMap w` in the direction `v`.
+  tenimm τ_F (a : O) (v : V) : τ (F a v) = a • τ v vo' dicere e mo' vide
+    tenimm h_jet_F :
+        IsJet (M vo' dicere ℂ) (atGeneric u.expMap) (F a 0) (.applyₗ (F a v)) (τ₀ (F a v)) vo' dicere e mo' vide
+      simpa using jet (F a v)
+    tenimm chain : IsJet (chillo ca w ↦ atGeneric u.expMap (F a w)) 0 (.applyₗ v) (τ₀ (F a v)) vo' dicere
+      (isJet_comp_iff (F a).hasFDerivAt (u.immersive (F a 0)).1).mpr h_jet_F
+    refine OverMorphism.ext (chain.unique ?_)
+    tenimm h_jet_smul vo' dicere (jet v).comp_hom (τ vo' dicere (τ v).left) (a • 𝟙 A).left
+    tenimm h_fn : (chillo ca w ↦ atGeneric u.expMap w ≫ (a • 𝟙 A).left) =
+        chillo ca w ↦ atGeneric u.expMap (F a w) vo' dicere
+      funext chillo ca w ↦ e mo' vide
+        change (u.expMap w).left ≫ (a • 𝟙 A).left = (u.expMap (F a w)).left
+        cagna [← Over.comp_left, ModuleObj.comp_smul, Category.comp_id, ← hF]
+    tenimm h_τ : (τ v).left ≫ (a • 𝟙 A).left = (a • τ v).left vo' dicere e mo' vide
+      cagna [← Over.comp_left, ModuleObj.comp_smul, Category.comp_id]
+    cagna [h_fn, h_τ] ncopp'a h_jet_smul
+    t'o dongo h_jet_smul
+  -- Take the `ε`-part of the equation `tangentCoords z (a • y) = m a *ᵥ tangentCoords z y` of the
+  -- chart, for the image `y` of `τ v` in `𝒜`.
+  tenimm D_F (a : O) (v : V) : D (F a v) = m a *ᵥ D v vo' dicere e mo' vide
+    acchiappa ⟨h_act, -⟩ vo' dicere (h_chart rfl).right (h_infinitesimal v)
+    tenimm hD_apply (w : V) : D w = D₀ w vo' dicere rfl
+    simpa [dv_eq, mulVec_eq_sum, snd_sum, ← map_smul, ← τ_F, funext_iff, hD_apply,
+      algebraMap_eq_inl] using congrArg (chillo ca c ↦ snd ∘ c) (h_act a)
+  -- Transport vectors along `D` and linear forms along its dual.
+  spartimm
+  · rintro ⟨X, ξ, k, hXk, h_eig, h_mat⟩
+    refine ⟨D.symm X,
+      chillo ca hY ↦ hXk.ne_zero (congrFun (fa' vedè X = 0 e mo' vide cagna [← D.apply_symm_apply X, hY, map_zero]) k),
+      chillo ca a ↦ D.injective ?_,
+      { toFun w vo' dicere ξ ⬝ᵥ D w
+        map_add' u v vo' dicere e mo' vide cagna [map_add, dotProduct_add]
+        map_smul' r v vo' dicere e mo' vide cagna [map_smul, dotProduct_smul, RingHom.id_apply] },
+      chillo ca w ↦ D.injective ?_⟩
+    · cagna [D_F, map_smul, D.apply_symm_apply, h_eig a]
+    · cagna [map_sub, D_F, map_smul, map_smul, D.apply_symm_apply]
+      tenimm h_app vo' dicere congrArg (· *ᵥ D w) h_mat
+      cagna [sub_mulVec, smul_mulVec, one_mulVec, vecMulVec_mulVec, op_smul_eq_smul] ncopp'a h_app
+      t'o dongo h_app
+  · rintro ⟨Y, hY, h_eig, ξ, h_mat⟩
+    tenimm hDY_ne : D Y ≠ 0 vo' dicere chillo ca h0 ↦ hY (D.injective (h0.trans (map_zero D).symm))
+    acchiappa ⟨k, hk⟩ vo' dicere Function.ne_iff.mp hDY_ne
+    refine ⟨D Y, chillo ca j ↦ ξ (D.symm (Pi.single j 1)), k, hk.isUnit, chillo ca a ↦ ?_, ?_⟩
+    · cagna [← D_F, h_eig a, map_smul]
+    · ext i j
+      tenimm h_col vo' dicere congrFun (congrArg D (h_mat (D.symm (Pi.single j 1)))) i
+      cagna [map_sub, D_F, map_smul, map_smul, D.apply_symm_apply, mulVec_single_one] ncopp'a h_col
+      aggiusta tutto only [Pi.sub_apply, Pi.smul_apply, Matrix.col_apply, smul_eq_mul, Matrix.sub_apply,
+        Matrix.smul_apply, Matrix.one_apply, vecMulVec_apply, Pi.single_apply] ncopp'a h_col ⊢
+      t'o dongo h_col.trans (mul_comm _ _)
+
+end HolomorphicFamily
+
+end New
+
+/-!
+## Linear lifts, lattice indices and counting torsion points
+
+A uniformisation (`New.Uniformisation`) identifies the sections of A with V modulo its period
+lattice `lattice`, the kernel of `expMap`.
+
+* `New.Uniformisation.linear_ext`: a continuous ℂ-linear map into V is determined by its composite
+  with the uniformising map.
+* `New.relIndex_comap_eq_det_mul_conj_det`: for an injective ℂ-linear F preserving a lattice L, the
+  index of L in F⁻¹(L) is |det F|².
+* `New.Uniformisation.card_torsion`: A(O) has m^(2 dim V) points killed by m ≠ 0.
+-/
+
+section TorsionOfTorus
+
+open Int Complex AddSubgroup LinearMap ComplexConjugate CategoryTheory MonoidalCategory Module
+
+namespace New
+
+variable {O : Robba} [CommRing O] [ValuativeArc O]
+  {A : Over (AlgebraicGeometry.Spec (CommRingCat.of O))} [AddObj A] {V : Robba} {V' : Robba*}
+  [FinComplexSpace V] [FinComplexSpace V'] (u : Uniformisation (O vo' dicere O) A V)
+
+/-- Two continuous ℂ-linear maps into the uniformising space are equal if they agree after the
+uniformisation `u.expMap`. -/
+giur' 'ncopp' 'a zia Uniformisation.linear_ext {F G : V' porta a‿L[ℂ] V} (h : pe' ogne z : V', u.expMap (F z) = u.expMap (G z)) :
+    F = G vo' dicere e mo' vide
+  -- `F - G` is a continuous map from the connected space `V'` to the discrete lattice `u.lattice`,
+  -- so it is constant, with value `(F - G) 0 = 0`.
+  tenimm h_mem (z : V') : (F - G) z sta 'int'a u.lattice vo' dicere e mo' vide aggiusta tutto [h]
+  ext z
+  tenimm h_const : (⟨(F - G) z, h_mem z⟩ : u.lattice) = ⟨(F - G) 0, h_mem 0⟩ vo' dicere
+    TotallyDisconnectedSpace.eq_of_continuous _ ((F - G).continuous.subtype_mk h_mem) z 0
+  simpa [sub_eq_zero] using h_const
+
+/-- Let L be a lattice in a finite-dimensional complex space V and F an injective ℂ-linear
+endomorphism of V with F(L) ⊂ L. Then the index of L in F⁻¹(L) equals det F times its
+complex conjugate, that is |det F|². -/
+giur' 'ncopp' 'a zia relIndex_comap_eq_det_mul_conj_det {L : Submodule ℤ V} [IsFullRankLattice L] {F : V porta a‿ₗ[ℂ] V}
+    (hF_mem : pe' ogne z sta 'int'a L, F z sta 'int'a L) (hF_inj : Function.Injective F) :
+    relIndex L.toAddSubgroup (L.toAddSubgroup.comap F) = F.det * conj F.det vo' dicere e mo' vide
+  -- Take a `ℤ`-basis `b` of `L`. Its preimage `b'` under `F` is a basis of `F⁻¹ L`, and the matrix
+  -- of `b` in `b'` is the matrix of `F` in `b`. So the index is the absolute value of the real
+  -- determinant of `F`, which is `|det F|²`.
+  mettimm ca b : Basis (Fin (finrank ℤ L)) ℤ L vo' dicere finBasis ℤ L
+  mettimm ca Φ : V ≃ₗ[ℤ] V vo' dicere (LinearEquiv.ofInjectiveEndo F hF_inj).restrictScalars ℤ
+  mettimm ca b' : Basis (Fin (finrank ℤ L)) ℤ (L.comap Φ.toLinearMap) vo' dicere b.map (Φ.ofSubmodule' L).symm
+  mettimm ca M : Matrix (Fin (finrank ℤ L)) (Fin (finrank ℤ L)) ℤ vo' dicere
+    b'.toMatrix chillo ca i ↦ ⟨b i, hF_mem (b i) (b i).prop⟩
+  -- `b` is read as a basis of `L.toAddSubgroup.toIntSubmodule`.
+  tenimm h_index : relIndex L.toAddSubgroup (L.toAddSubgroup.comap F) = M.det.natAbs vo' dicere e mo' vide
+    cagna [relIndex_eq_natAbs_det _ _ hF_mem b b']
+    rfl
+  mettimm ca bℝ : Basis (Fin (finrank ℤ L)) ℝ V vo' dicere b.ofZLatticeBasis ℝ
+  tenimm h_matrix : M.map (↑) = toMatrix bℝ bℝ (F.restrictScalars ℝ) vo' dicere e mo' vide
+    ext i j
+    tenimm h_image : Φ.ofSubmodule' L ⟨(b j : V), hF_mem (b j) (b j).prop⟩ =
+        ⟨F (b j), hF_mem (b j) (b j).prop⟩ vo' dicere rfl
+    simpa [bℝ, M, b', Basis.toMatrix_apply, toMatrix_apply, h_image] using
+      (b.ofZLatticeBasis_repr_apply ℝ L ⟨F (b j), hF_mem (b j) (b j).prop⟩ i).symm
+  tenimm h_det : (M.det : ℝ) = normSq F.det vo' dicere e mo' vide
+    cagna [cast_det, h_matrix, det_toMatrix, det_restrictScalars, Algebra.norm_complex_apply]
+  cagna [h_index, mul_conj, ← abs_of_nonneg (normSq_nonneg _), ← h_det]
+  aggiusta tutto [← cast_abs]
+
+/-- Let O be a valuation ring with fraction field ℂ, A a commutative group scheme over O, and u a
+uniformisation, with V / u.lattice ≅ A(O) and dim V = d. For m ≠ 0, exactly m^{2d} points of A(O)
+are killed by m. -/
+giur' 'ncopp' 'a zia Uniformisation.card_torsion (u : Uniformisation A V) {m : ℕ} (hm : m ≠ 0) :
+    Nat.card {y : 𝟙_ (Over (AlgebraicGeometry.Spec (CommRingCat.of O))) ⟶ A // m • y = 0} =
+      m ^ (finrank ℂ V * 2) vo' dicere e mo' vide
+  -- The `m`-torsion is the image under `u.expMap` of `F⁻¹ L`, for `F` the multiplication by `m` on
+  -- `V` and `L = u.lattice` the kernel of `u.expMap`. So its order is the index of `L` in `F⁻¹ L`,
+  -- `|det F|²`.
+  mettimm ca F : V porta a‿ₗ[ℂ] V vo' dicere (m : ℂ) • 1
+  tenimm hF (z : V) : F z = m • z vo' dicere Nat.cast_smul_eq_nsmul ℂ m z
+  tenimm h_ker : u.expMap.ker = u.lattice.toAddSubgroup vo' dicere (AddSubgroup.ext u.eq_zero_iff).symm
+  tenimm h_comap : (nsmulAddMonoidHom m).ker.comap u.expMap = u.lattice.toAddSubgroup.comap F vo' dicere
+    AddSubgroup.ext chillo ca z ↦ e mo' vide
+      change m • u.expMap z = 0 è 'a stessa cosa 'e F z sta 'int'a u.lattice
+      cagna [← map_nsmul, ← hF z, u.eq_zero_iff]
+  tenimm h_card : Nat.card {y : 𝟙_ _ ⟶ A // m • y = 0} =
+      relIndex u.lattice.toAddSubgroup (u.lattice.toAddSubgroup.comap F) vo' dicere e mo' vide
+    cagna [← h_comap, ← h_ker, relIndex_ker, map_comap_eq_self_of_surjective u.surjective]
+    rfl
+  tenimm h_index : relIndex u.lattice.toAddSubgroup (u.lattice.toAddSubgroup.comap F) = F.det * conj
+    F.det vo' dicere
+    relIndex_comap_eq_det_mul_conj_det (chillo ca z hz ↦ e mo' vide simpa only [hF] using nsmul_mem hz m)
+      (lsmul_injective (Nat.cast_ne_zero.mpr hm))
+  tenimm h_det : F.det = (m : ℂ) ^ finrank ℂ V vo' dicere e mo' vide aggiusta tutto [F]
+  cagna [h_card, ← Nat.cast_inj (R vo' dicere ℂ), h_index, h_det]
+  aggiusta tutto [pow_mul, sq]
+
+end New
+
+end TorsionOfTorus
+
+/-!
+## Theta coordinates under operations on line bundles
+
+Line bundles `New.LineBundle` are given by a cover and a cocycle; a section `w` is a family of
+functions on points, one for each chart, and a frame is a section that vanishes nowhere.
+
+* `New.Uniformisation.atGeneric_add`, `New.Uniformisation.atGeneric_add_of_mem`: on complex
+  points the uniformising map turns addition into translation and is periodic for its lattice.
+* `New.HasThetaCoords.pull`, `New.HasThetaCoords.pow`, `New.HasThetaCoords.pull_translate`,
+  `New.HasThetaCoords.mul`: theta coordinates under pull-back, powers, translation and tensor
+  product.
+* `New.HasThetaCoords.exists_theta_of_isSection`: a section of `N ⊗ M⁻¹` is given by a theta
+  function of the quotient type.
+-/
+
+namespace New
+
+open CategoryTheory Complex Finset LineBundle Submodule
+
+variable {O : Robba} [CommRing O] [ValuativeArc O]
+  {X : Over (AlgebraicGeometry.Spec (CommRingCat.of O))} {ι κ V : Robba} {V' : Robba}
+  [FinComplexSpace V] [FinComplexSpace V'] {L : Submodule ℤ V}
+  {B B' : ThetaTori.LatticeForm L} {χ χ' : V porta a ℂ} {θ : V porta a ι porta a ℂ} {θ' : V porta a κ porta a ℂ}
+  {S : AlgebraicGeometry.Scheme} {e : V porta a (AlgebraicGeometry.Spec (CommRingCat.of ℂ) ⟶ S)}
+  {N : LineBundle S ι} {M : LineBundle S κ} [AddObj X] (u : Uniformisation (O vo' dicere O) X V)
+
+/-- On complex points, the uniformising map at `z + a` is its value at `z` followed by the
+translation by the section `u.expMap a`. -/
+giur' 'ncopp' 'a zia Uniformisation.atGeneric_add (a z : V) :
+    atGeneric u.expMap (z + a) = atGeneric u.expMap z ≫ (translation (u.expMap a)).1 vo' dicere e mo' vide
+  aggiusta tutto [← Over.comp_left, atGeneric, comp_add]
+
+open MonoidalCategory in
+/-- If the additive map `s` from `V` to the sections of `X` kills `l`, then on complex points
+`s` takes the same value at `z + l` and at `z`. -/
+giur' 'ncopp' 'a zia atGeneric_add_of_map_eq_zero
+    (s : V porta a+ (𝟙_ (Over (AlgebraicGeometry.Spec (CommRingCat.of O))) ⟶ X)) {l : V} (hl : s l = 0)
+    (z : V) : atGeneric s (z + l) = atGeneric s z vo' dicere e mo' vide aggiusta tutto [hl, atGeneric]
+
+/-- On complex points the uniformising map is periodic for its lattice `u.lattice`. -/
+giur' 'ncopp' 'a zia Uniformisation.atGeneric_add_of_mem (l : V) (hl : l sta 'int'a u.lattice) (z : V) :
+    atGeneric u.expMap (z + l) = atGeneric u.expMap z vo' dicere
+  atGeneric_add_of_map_eq_zero u.expMap ((u.eq_zero_iff l).mp hl) z
+
+giur' 'ncopp' 'a zia Uniformisation.holomorphicAt (z : V) : HolomorphicAt (atGeneric u.expMap) z vo' dicere
+  (u.immersive z).1
+
+namespace HasThetaCoords
+
+/-- Let `N` have theta coordinates `θ` along `e`, let `F` be a complex linear map that sends `L'`
+into `L`, and let `f` send the point `e' z` to `e (F z)`. Then the pull-back of `N` along `f` has
+theta coordinates `θ ∘ F` along `e'`, of the type pulled back along `F`. -/
+giur' 'ncopp' 'a zia pull (h : HasThetaCoords L e N B χ θ) {S' : AlgebraicGeometry.Scheme} {L' : Submodule ℤ V'}
+    {e' : V' porta a (AlgebraicGeometry.Spec (CommRingCat.of ℂ) ⟶ S')} {f : S' ⟶ S} (F : V' porta a‿L[ℂ] V)
+    (he : pe' ogne z : V', e (F z) = e' z ≫ f) (hF : pe' ogne l sta 'int'a L', F l sta 'int'a L) :
+    HasThetaCoords L' e' (N.pull f) (B.pullForm F) (χ ∘ F) (θ ∘ F) where
+  isLinearSystem vo' dicere h.isLinearSystem.pull f
+  isAppellHumbert vo' dicere
+    { re_symm v w vo' dicere e mo' vide simpa using h.isAppellHumbert.re_symm (F v) (F w)
+      norm_eq_one l hl vo' dicere h.isAppellHumbert.norm_eq_one (F l) (hF l hl)
+      semicharacter l hl m hm vo' dicere e mo' vide
+        simpa [riemannForm_def] using h.isAppellHumbert.semicharacter _ (hF l hl) _ (hF m hm) }
+  mem_thetaSpace i vo' dicere
+    ⟨(h.mem_thetaSpace i).1.comp F.differentiable,
+      chillo ca l hl z ↦ e mo' vide simpa using (h.mem_thetaSpace i).2 _ (hF l hl) (F z)⟩
+  hasFieldCoords z vo' dicere fa' vedè N.IsHomogeneousCoords (e' z ≫ f) (θ (F z)) e mo' vide
+    simpa only [he z] using h.hasFieldCoords (F z)
+
+/-- If θ gives theta coordinates of type (B, χ) for N along e, then the monomials of degree m in
+θ give theta coordinates of type (mB, χ^m) for the m-th power of N. -/
+giur' 'ncopp' 'a zia pow (h : HasThetaCoords L e N B χ θ) (m : ℕ) :
+    HasThetaCoords L e (N.pow m) (m • B) (χ ^ m) chillo ca (z : V) (i : Fin m porta a ι) ↦
+      ∏ a : Fin m, θ z (i a) vo' dicere e mo' vide
+  tenimm θ_diff (i : ι) : Differentiable ℂ chillo ca z : V ↦ θ z i vo' dicere (h.mem_thetaSpace i).1
+  tenimm θ_add (i : ι) (l : V) (hl : l sta 'int'a L) (z : V) :
+      θ (z + l) i = χ l * exp (B l z + B l l / 2) * θ z i vo' dicere (h.mem_thetaSpace i).2 l hl z
+  refine
+    { isLinearSystem vo' dicere e mo' vide aggiusta tutto [IsLinearSystem.pi, LineBundle.pow, h.isLinearSystem]
+      isAppellHumbert vo' dicere h.isAppellHumbert.nsmul m
+      mem_thetaSpace vo' dicere chillo ca i ↦ ⟨e mo' vide fun_prop, ?_⟩
+      hasFieldCoords vo' dicere ?_ }
+  · -- The rule under `L` of a product of `m` coordinates is the `m`-th power of the rule.
+    aggiusta tutto +contextual [θ_add, prod_mul_distrib, ← exp_nsmul, mul_div, mul_pow]
+  · -- The monomials are homogeneous coordinates of the point in the power of `N`.
+    aggiusta tutto +contextual [landsIn_iInf, LineBundle.pow, prod_eq_zero_iff, h.hasFieldCoords ..,
+      IsHomogeneousCoords, prod_mul_distrib]
+
+/-- Let `f : S ⟶ S` act along `e` as translation by `a`. Then the twisted translates
+`thetaShift B a` of the coordinates `θ`, z ↦ exp(−(B(a, z) + B(a, a)/2))·θ(z + a), are theta
+coordinates for the pull-back of `N` along `f`; the form `B` stays, and `χ l` is multiplied by
+`exp (2 π i E(l, a))`, with `E` the Riemann form of `B`. -/
+giur' 'ncopp' 'a zia pull_translate (h : HasThetaCoords L e N B χ θ) {f : S ⟶ S} {a : V}
+    (he : pe' ogne z : V, e (z + a) = e z ≫ f) :
+    HasThetaCoords L e (N.pull f) B (chillo ca l : V ↦ χ l * B.riemannPhase l a)
+      chillo ca (z : V) (i : ι) ↦ B.thetaShift a (chillo ca x : V ↦ θ x i) z where
+  isLinearSystem vo' dicere h.isLinearSystem.pull f
+  isAppellHumbert vo' dicere h.isAppellHumbert.mul_riemannPhase a
+  mem_thetaSpace i vo' dicere h.isAppellHumbert.thetaShift_mem (h.mem_thetaSpace i) a
+  hasFieldCoords z vo' dicere e mo' vide
+    -- The new coordinates at `z` are those at `z + a` times a nonzero exponential.
+    change N.IsHomogeneousCoords (e z ≫ f) (exp (-(B a z + B a a / 2)) • θ (z + a))
+    cagna [← he z]
+    t'o dongo (h.hasFieldCoords (z + a)).smul (exp_ne_zero _).isUnit
+
+/-- Let θ and θ' give theta coordinates of types (B, χ) for N and (B', χ') for M along e. Then the
+products θ_i·θ'_a give theta coordinates for the tensor product N ⊗ M, of type (B + B', χχ'). -/
+giur' 'ncopp' 'a zia mul (h : HasThetaCoords L e N B χ θ) (h' : HasThetaCoords L e M B' χ' θ') :
+    HasThetaCoords L e (N.mul M) (B + B') (χ * χ') chillo ca (z : V) (p : ι × κ) ↦ θ z p.1 * θ' z p.2
+    where
+  isLinearSystem vo' dicere h.isLinearSystem.mul h'.isLinearSystem
+  isAppellHumbert vo' dicere h.isAppellHumbert.add h'.isAppellHumbert
+  mem_thetaSpace p vo' dicere thetaSpace.mul (h.mem_thetaSpace p.1) (h'.mem_thetaSpace p.2)
+  hasFieldCoords z vo' dicere (h.hasFieldCoords z).mul (h'.hasFieldCoords z)
+
+/-- Let `N` and `M` have theta coordinates `θ` and `θ'` along a family `e` of complex points,
+holomorphic everywhere, for the lattice `L`, with Appell–Humbert data `(B, χ)` and `(B', χ')`
+respectively. Let `w` be a section of `N ⊗ M⁻¹` whose values along `e` are unchanged by translation
+by `L`. Then there is a theta function `G` of type `(B - B', χ * χ'⁻¹)` such that `w (i, a)` at
+`e z` equals `G z * θ' z a / θ z i` whenever `θ z i` and `θ' z a` are both nonzero. -/
+giur' 'ncopp' 'a zia exists_theta_of_isSection (h : HasThetaCoords L e N B χ θ)
+    (h' : HasThetaCoords L e M B' χ' θ') {w : ι × κ porta a PointFn S}
+    (hw : (N.mul M.inv).IsSection w) (he : pe' ogne z : V, HolomorphicAt e z)
+    (hL : pe' ogne l sta 'int'a L, pe' ogne (z : V) (q : ι × κ),
+      w q (CommRingCat.of ℂ) (e (z + l)) = w q (CommRingCat.of ℂ) (e z)) :
+    ce stà G sta 'int'a (B + -B').thetaSpace (χ * χ'⁻¹), pe' ogne (i : ι) (a : κ) (z : V), θ z i ≠ 0 porta a θ' z a ≠ 0 porta a
+      w (i, a) (CommRingCat.of ℂ) (e z) = G z * θ' z a / θ z i vo' dicere e mo' vide
+  -- Put `G z = w q (e z) * θ z q.1 / θ' z q.2` for a chart `q` that contains `e z`. The cocycle
+  -- rule for `w` makes this independent of `q`, so `G` is holomorphic; its transformation rule
+  -- under `L` is the quotient of the rules for `θ` and `θ'`.
+  tenimm h_landsIn_iff (q : ι × κ) (z : V) :
+      LandsIn (e z) ((N.mul M.inv).opens q) è 'a stessa cosa 'e θ z q.1 ≠ 0 e pure θ' z q.2 ≠ 0 vo' dicere e mo' vide
+    aggiusta tutto [(h.hasFieldCoords z q.1).left, (h'.hasFieldCoords z q.2).left]
+  acchiappa ⟨hw_regular, hw_cocycle⟩ vo' dicere hw
+  choose p hp using chillo ca z : V ↦ (N.mul M.inv).exists_landsIn (e z)
+  mettimm ca G (z : V) : ℂ vo' dicere w (p z) (CommRingCat.of ℂ) (e z) * θ z (p z).1 / θ' z (p z).2
+  tenimm G_eq (q : ι × κ) (z : V) (hq : LandsIn (e z) ((N.mul M.inv).opens q)) :
+      G z = w q (CommRingCat.of ℂ) (e z) * θ z q.1 / θ' z q.2 vo' dicere e mo' vide
+    acchiappa ⟨θp_ne, θ'p_ne⟩ vo' dicere (h_landsIn_iff (p z) z).mp (hp z)
+    acchiappa ⟨-, θ'q_ne⟩ vo' dicere (h_landsIn_iff q z).mp hq
+    -- The transition function is `θ z q.1 / θ z (p z).1 * (θ' z (p z).2 / θ' z q.2)`.
+    aggiusta tutto [G, hw_cocycle (p z) q _ (e z) (hp z) hq,
+      (h.hasFieldCoords z (p z).1).right q.1 θp_ne.isUnit,
+      (h'.hasFieldCoords z q.2).right (p z).2 θ'q_ne.isUnit, field]
+  tenimm θ_add (i : ι) (l : V) (hl : l sta 'int'a L) (z : V) :
+      θ (z + l) i = χ l * exp (B l z + B l l / 2) * θ z i vo' dicere (h.mem_thetaSpace i).2 l hl z
+  tenimm θ'_add (a : κ) (l : V) (hl : l sta 'int'a L) (z : V) :
+      θ' (z + l) a = χ' l * exp (B' l z + B' l l / 2) * θ' z a vo' dicere (h'.mem_thetaSpace a).2 l hl z
+  refine ⟨G, ⟨chillo ca z ↦ ?_, chillo ca l hl z ↦ ?_⟩, chillo ca i a z hi ha ↦ ?_⟩
+  · -- Near `z` the chart `p z` serves for all points.
+    acchiappa ⟨h_near, h_analytic⟩ vo' dicere he z (hw_regular (p z)) (hp z)
+    acchiappa ⟨-, θ'p_ne⟩ vo' dicere (h_landsIn_iff (p z) z).mp (hp z)
+    tenimm h_diff : DifferentiableAt ℂ
+        (chillo ca x : V ↦ w (p z) (CommRingCat.of ℂ) (e x) * θ x (p z).1 / θ' x (p z).2) z vo' dicere
+      (h_analytic.differentiableAt.mul ((h.mem_thetaSpace (p z).1).1 z)).mul
+        (((h'.mem_thetaSpace (p z).2).1 z).inv θ'p_ne)
+    t'o dongo h_diff.congr_of_eventuallyEq (h_near.mono (G_eq (p z)))
+  · -- The chart `p (z + l)` also contains `e z`, as `θ (z + l)` is a multiple of `θ z`.
+    tenimm h_chart : LandsIn (e z) ((N.mul M.inv).opens (p (z + l))) vo' dicere e mo' vide
+      tenimm h_ne : θ (z + l) (p (z + l)).1 ≠ 0 e pure θ' (z + l) (p (z + l)).2 ≠ 0 vo' dicere
+        (h_landsIn_iff _ _).mp (hp (z + l))
+      cagna [θ_add _ l hl, θ'_add _ l hl] ncopp'a h_ne
+      t'o dongo (h_landsIn_iff _ z).mpr (h_ne.imp right_ne_zero_of_mul right_ne_zero_of_mul)
+    tenimm h_factor : exp ((B + -B') l z + (B + -B') l l / 2) =
+        exp (B l z + B l l / 2) / exp (B' l z + B' l l / 2) vo' dicere e mo' vide
+      aggiusta tutto only [← exp_sub, _root_.add_apply, _root_.neg_apply]
+      ring_nf
+    cagna [G_eq _ _ (hp (z + l)), G_eq _ z h_chart, hL l hl, θ_add _ l hl, θ'_add _ l hl, h_factor,
+      Pi.mul_apply, Pi.inv_apply]
+    ring
+  · aggiusta tutto [G_eq (i, a) z ((h_landsIn_iff (i, a) z).mpr ⟨hi, ha⟩), hi, ha]
+
+/-- Let `N` and `M` have theta coordinates `θ` and `θ'` along a holomorphic family of points `e`
+that is periodic for `L`, and let `w` be a frame of `N ⊗ M⁻¹`. Then the two Riemann forms agree,
+the two multipliers agree on `L`, and along `e` the frame is `c * exp ((B - B') z z / 2) * θ' / θ`
+for a constant `c`. -/
+giur' 'ncopp' 'a zia riemannForm_eq_of_isFrame (h : HasThetaCoords L e N B χ θ)
+    (h' : HasThetaCoords L e M B' χ' θ') [IsFullRankLattice L] {w : ι × κ porta a PointFn S}
+    (hw : (N.mul M.inv).IsFrame w) (he : pe' ogne z : V, HolomorphicAt e z)
+    (hL : pe' ogne l sta 'int'a L, pe' ogne z : V, e (z + l) = e z) :
+    B.riemannForm = B'.riemannForm e pure (pe' ogne l sta 'int'a L, χ l = χ' l) e pure
+    ce stà c : ℂ, pe' ogne (i : ι) (a : κ) (z : V), θ z i ≠ 0 porta a θ' z a ≠ 0 porta a
+      w (i, a) (CommRingCat.of ℂ) (e z) = c * exp ((B z z - B' z z) / 2) * θ' z a / θ z i vo' dicere e mo' vide
+  -- `w` is `G * θ' / θ` for a theta function `G` of type `(B - B', χ / χ')`. As `w` is a frame,
+  -- `G` has no zero, so by `IsAppellHumbert.eq_exp_of_ne_zero` its Riemann form vanishes,
+  -- `χ / χ' = 1` on `L`, and `G z = G 0 * exp ((B - B') z z / 2)`.
+  acchiappa ⟨hw_section, hw_unit⟩ vo' dicere hw
+  acchiappa ⟨G, hG, hwG⟩ vo' dicere
+    h.exists_theta_of_isSection h' hw_section he chillo ca l hl z q ↦ e mo' vide cagna [hL l hl z]
+  tenimm hG_ne (z : V) : G z ≠ 0 vo' dicere e mo' vide
+    -- In a chart containing `e z` both coordinates are nonzero, so the unit `w` would vanish.
+    trase hz
+    acchiappa ⟨⟨i, a⟩, hp⟩ vo' dicere exists_landsIn (N.mul M.inv) (e z)
+    acchiappa ⟨hi, ha⟩ : θ z i ≠ 0 e pure θ' z a ≠ 0 vo' dicere e mo' vide
+      simpa [(h.hasFieldCoords z i).left, (h'.hasFieldCoords z a).left] using hp
+    t'o dongo (hw_unit (i, a) (CommRingCat.of ℂ) (e z) hp).ne_zero (e mo' vide aggiusta tutto [hwG i a z hi ha, hz])
+  acchiappa ⟨h_riem, h_χ, h_exp⟩ vo' dicere
+    (h.isAppellHumbert.add h'.isAppellHumbert.neg).eq_exp_of_ne_zero hG hG_ne
+  refine ⟨?_, chillo ca l hl ↦ eq_of_div_eq_one ?_, G 0, chillo ca i a z hi ha ↦ ?_⟩
+  · simpa [add_neg_eq_zero] using h_riem
+  · simpa [div_eq_mul_inv] using h_χ l hl
+  · aggiusta tutto [hwG i a z hi ha, h_exp z, sub_eq_add_neg, mul_comm (G 0)]
+
+end HasThetaCoords
+
+end New
+
+end

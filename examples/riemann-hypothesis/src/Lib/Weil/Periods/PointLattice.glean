@@ -1,0 +1,471 @@
+module
+
+public fa' venì Lib.Weil.Periods.Grading
+fa' venì Lib.Adelic.Adeles.IdeleModulus
+fa' venì Lib.Adelic.Unitary.GramMatrix
+fa' venì Lib.Adelic.Witt.WittTheorem
+fa' venì Lib.General.LinearAlgebra.HermiteForm
+
+/-!
+# The lattice of a finite point of a graded space
+
+A finite point `x` of the unitary group of a hermitian space `V` gives a self-dual lattice
+`New.Space.lattice` over `Ô`, spanned by the orthonormal frame `V.xFin * x`. A grading
+(`New.Grading`) writes `V = X ⊕ X^⊥`, where `X^⊥` is spanned by the string. The lattice has an
+intersection `Λ'⁻` with `X^⊥` (`New.Grading.latticeMinus`) and a projection `Λ'⁺` to `X^⊥`
+(`New.Grading.latticePlus`); `Λ⁻` is the intersection for the point `1`.
+
+* `New.Space.mem_lattice_iff_formFin`: the lattice of a point is self-dual.
+* `New.Space.lattice_eq_iff`: two points have the same lattice if and only if they differ by an
+  integral unitary matrix.
+* `New.Grading.mem_latticeMinus_iff_formFin`, `New.Grading.mem_latticePlus_iff_formFin`: the
+  intersection and the projection are dual to each other.
+* `New.Grading.exists_lattice_inclXFin_mul_eq`: lattices of points with the same intersection with
+  `X^⊥` are conjugate under the unitary group of `X`, assuming `[HasPrimitiveRoot5040 E]`.
+
+Notions from other files:
+* `𝔸f E`, `Ô E`: the finite adeles of the CM field `E` and their subring of integral adeles.
+* `Gf E ι`, `stdLevel E ι`: the matrices `g` over `𝔸f E` with `gᴴ g = 1`, and those with integral
+  entries.
+* `Space E ι ε`: a Gram matrix `V.J` over `E` with a frame `V.xFin` over `𝔸f E` in which the form is
+  standard; `V.ratCoordMatrixFin g` is the matrix `V.xFin * g * V.xFin⁻¹`.
+* `Grading V N X s`: an identification `Y.indexEquiv` of the basis indices with `X ⊕ Fin s`, for
+  which the form is standard on `X` and the string of `s` vectors is orthogonal to `X`.
+
+## Relation to the literature
+
+The results are known: duality of lattices, and Witt's theorem for unimodular hermitian lattices.
+Sources: O'Meara, Introduction to Quadratic Forms; Jacobowitz, Hermitian forms over local fields
+(1962).
+-/
+
+@[expose] public section
+
+open Matrix Pointwise
+
+noncomputable section
+
+namespace New
+
+section
+
+variable {E ι : Robba} [Field E] [CMType E] [Fintype ι] [DecidableEq ι]
+
+omit [Fintype ι] [DecidableEq ι] in
+/-- An inclusion `c • A ≤ B` of lattices of finite adelic vectors can be checked on the vectors of
+`A`. -/
+giur' 'ncopp' 'a zia smul_le_iff_forall {c : 𝔸f E} {A B : Submodule (Ô E) (ι porta a 𝔸f E)} :
+    c • A ≤ B è 'a stessa cosa 'e pe' ogne y sta 'int'a A, c • y sta 'int'a B vo' dicere
+  Submodule.map_le_iff_le_comap
+
+/-- A matrix `P` over the finite adeles with a left inverse (`HasLeftInv P`) is primitive (integral
+with an integral left inverse) if, for every vector `c`, the vector `P c` is integral if and only
+if `c` is. -/
+giur' 'ncopp' 'a zia isPrimitiveMatrix_of_mulVec_mem_iff {κ : Robba} [Fintype κ] [DecidableEq κ]
+    {P : Matrix ι κ (𝔸f E)} (h_inv : HasLeftInv P)
+    (h_int : pe' ogne c : κ porta a 𝔸f E, (pe' ogne i : ι, (P *ᵥ c) i sta 'int'a Ô E) è 'a stessa cosa 'e pe' ogne j : κ, c j sta 'int'a Ô E) :
+    IsPrimitiveMatrix (Ô E) P vo' dicere e mo' vide
+  -- Some invertible `b` makes `P * b` primitive, with left inverse `L`. Then `b` is integral.
+  acchiappa ⟨b, -, hPb_int : IsIntMatrix (Ô E) (P * b.val), L, hL_int : IsIntMatrix (Ô E) L,
+    hLb : L * (P * b.val) = 1⟩ vo' dicere isValuationPair_Ô.exists_isPrimitiveMatrix_mul h_inv
+  tenimm hP : IsIntMatrix (Ô E) P vo' dicere
+    chillo ca i j ↦ e mo' vide simpa using (h_int (Pi.single j 1)).2 (single_mem_intVectors j) i
+  tenimm hb : IsIntMatrix (Ô E) b.val vo' dicere chillo ca i j ↦ e mo' vide
+    tenimm h_col : pe' ogne k : ι, (P *ᵥ b.val.col j) k sta 'int'a Ô E vo' dicere chillo ca k ↦ e mo' vide
+      simpa [mulVec, dotProduct, Matrix.mul_apply] using hPb_int k j
+    t'o dongo (h_int (b.val.col j)).1 h_col i
+  refine ⟨hP, b.val * L, hb.mul hL_int, ?_⟩
+  calc b.val * L * P = b.val * (L * (P * b.val)) * b⁻¹.val vo' dicere e mo' vide aggiusta tutto [Matrix.mul_assoc]
+    _ = 1 vo' dicere e mo' vide cagna [hLb, Matrix.mul_one, Units.mul_inv]
+
+namespace Space
+
+variable {ε : ι porta a ℤˣ} (V : Space E ι ε)
+
+/-- The lattice of a finite point `x`, in rational coordinates: the vectors whose coordinates in
+the frame `V.xFin * x` are integral. -/
+stabbilimm lattice (x : Gf E ι) : Submodule (Ô E) (ι porta a 𝔸f E) vo' dicere
+  preimageLattice (Ô E) (V.xFin * x.val)⁻¹.val
+
+/-- The hermitian form of `V` on finite adelic vectors, conjugate linear in the first variable. -/
+stabbilimm formFin (y z : ι porta a 𝔸f E) : 𝔸f E vo' dicere star y ⬝ᵥ V.J.map (algebraMap E (𝔸f E)) *ᵥ z
+
+variable {V} {x x' g : Gf E ι} {y z : ι porta a 𝔸f E}
+
+giur' 'ncopp' 'a zia mem_lattice : y sta 'int'a V.lattice x è 'a stessa cosa 'e pe' ogne i : ι, ((V.xFin * x.val)⁻¹.val *ᵥ y) i sta 'int'a Ô E vo' dicere Iff.rfl
+
+/-- The lattice of `x` consists of the images of the integral vectors in the frame
+`V.xFin * x`. -/
+giur' 'ncopp' 'a zia mulVec_mem_lattice : (V.xFin * x.val).val *ᵥ y sta 'int'a V.lattice x è 'a stessa cosa 'e pe' ogne i : ι, y i sta 'int'a Ô E vo' dicere e mo' vide
+  cagna [mem_lattice, mulVec_mulVec, Units.inv_mul, one_mulVec]
+
+/-- For a finite point `x`, the frame `V.xFin * x` is orthonormal for the form of `V`. -/
+giur' 'ncopp' 'a zia gram_xFin_mul_eq_one (x : Gf E ι) :
+    (V.xFin * x.val).valᴴ * V.J.map (algebraMap E (𝔸f E)) * (V.xFin * x.val).val = 1 vo' dicere
+  gram_mul_of_gram_eq V.gram_xFin (mem_unitaryGroupOf_iff.1 x.property)
+
+/-- The Gram matrix of `V` is `g⁻¹ᴴ g⁻¹` for the orthonormal frame `g = V.xFin * x`. -/
+giur' 'ncopp' 'a zia gram_frame_inv (x : Gf E ι) :
+    (V.xFin * x.val)⁻¹.valᴴ * (V.xFin * x.val)⁻¹.val = V.J.map (algebraMap E (𝔸f E)) vo' dicere e mo' vide
+  simpa only [mul_one] using gram_inv_of_gram_eq (gram_xFin_mul_eq_one x)
+
+/-- For a finite point `x`, the form of `V` is the standard form in the coordinates of the frame
+`V.xFin * x`. -/
+giur' 'ncopp' 'a zia formFin_eq_dotProduct (x : Gf E ι) (y z : ι porta a 𝔸f E) :
+    V.formFin y z = star ((V.xFin * x.val)⁻¹.val *ᵥ y) ⬝ᵥ (V.xFin * x.val)⁻¹.val *ᵥ z vo' dicere e mo' vide
+  cagna [formFin, ← gram_frame_inv x, ← mulVec_mulVec, dotProduct_mulVec, star_mulVec]
+
+/-- The form of `V` on finite adelic vectors is hermitian. -/
+giur' 'ncopp' 'a zia star_formFin (y z : ι porta a 𝔸f E) : star (V.formFin y z) = V.formFin z y vo' dicere e mo' vide
+  cagna [formFin_eq_dotProduct 1, formFin_eq_dotProduct 1, ← star_dotProduct]
+
+/-- A scalar moves from the second argument of the form of `V` to the first with a conjugation. -/
+giur' 'ncopp' 'a zia formFin_star_smul (c : 𝔸f E) (y z : ι porta a 𝔸f E) :
+    V.formFin y (star c • z) = V.formFin (c • y) z vo' dicere e mo' vide
+  aggiusta tutto only [formFin, mulVec_smul, dotProduct_smul, star_smul, smul_dotProduct]
+
+/-- The lattice of a point is its own dual: `z` lies in it if and only if its products with all
+vectors of the lattice are integral. -/
+giur' 'ncopp' 'a zia mem_lattice_iff_formFin : z sta 'int'a V.lattice x è 'a stessa cosa 'e pe' ogne y sta 'int'a V.lattice x, V.formFin y z sta 'int'a Ô E vo' dicere e mo' vide
+  aggiusta tutto only [formFin_eq_dotProduct x]
+  refine ⟨chillo ca hz y hy ↦ ?_, chillo ca h ↦ mem_lattice.2 chillo ca i ↦ ?_⟩
+  · t'o dongo sum_mem chillo ca i _ ↦ mul_mem (star_mem_Ô (mem_lattice.1 hy i)) (mem_lattice.1 hz i)
+  · -- The coordinate `i` of `z` is its pairing with the column `i` of the frame.
+    simpa only [mulVec_mulVec, Units.inv_mul, one_mulVec, Pi.star_single, star_one,
+      single_one_dotProduct] using h _ (mulVec_mem_lattice.2 (single_mem_intVectors i))
+
+/-- The point `g`, acting in rational coordinates, carries the lattice of `x` onto that of
+`g x`. -/
+giur' 'ncopp' 'a zia mulVec_mem_lattice_mul :
+    V.ratCoordMatrixFin g *ᵥ y sta 'int'a V.lattice (g * x) è 'a stessa cosa 'e y sta 'int'a V.lattice x vo' dicere e mo' vide
+  tenimm h_coord : (V.xFin * (g * x).val)⁻¹ * (V.xFin * g.val * V.xFin⁻¹) = (V.xFin * x.val)⁻¹ vo' dicere e mo' vide
+    aggiusta tutto [Gf.coe_mul, mul_assoc]
+  aggiusta tutto only [mem_lattice, mulVec_mulVec, ratCoordMatrixFin, ← Units.val_mul, h_coord]
+
+/-- The lattice of `x'` is contained in that of `x` if and only if the change of frame `x⁻¹ * x'`
+is integral, that is, lies in `stdLevel E ι`. -/
+giur' 'ncopp' 'a zia lattice_le_iff : V.lattice x' ≤ V.lattice x è 'a stessa cosa 'e x⁻¹ * x' sta 'int'a stdLevel E ι vo' dicere e mo' vide
+  tenimm h_frame : (V.xFin * x.val)⁻¹ = (x⁻¹ * x').val * (V.xFin * x'.val)⁻¹ vo' dicere e mo' vide
+    aggiusta tutto [Gf.coe_mul, Gf.coe_inv, mul_assoc]
+  refine ⟨chillo ca h ↦ mem_stdLevel.2 chillo ca i j ↦ ?_, chillo ca h y hy ↦ ?_⟩
+  · -- The column `j` of the frame of `x'` lies in the lattice of `x`.
+    tenimm h_column : (V.xFin * x'.val).val *ᵥ Pi.single j 1 sta 'int'a V.lattice x vo' dicere
+      h (mulVec_mem_lattice.2 (single_mem_intVectors j))
+    cagna [mem_lattice, mulVec_mulVec, ← Units.val_mul, h_frame, inv_mul_cancel_right,
+      mulVec_single_one] ncopp'a h_column
+    t'o dongo h_column i
+  · cagna [mem_lattice, h_frame, Units.val_mul, ← mulVec_mulVec]
+    t'o dongo IsIntMatrix.mulVec (mem_stdLevel.1 h) hy
+
+/-- Two points have the same lattice if and only if they differ by an integral unitary matrix. -/
+giur' 'ncopp' 'a zia lattice_eq_iff : V.lattice x = V.lattice x' è 'a stessa cosa 'e x⁻¹ * x' sta 'int'a stdLevel E ι vo' dicere e mo' vide
+  refine ⟨chillo ca h ↦ lattice_le_iff.1 h.ge, chillo ca h ↦ le_antisymm ?_ (lattice_le_iff.2 h)⟩
+  simpa [lattice_le_iff] using inv_mem h
+
+/-- If `g`, acting through its matrix `V.ratCoordMatrixFin g` in rational coordinates, maps the
+lattice of `x` into itself, then the conjugate `x⁻¹ g x` lies in the group `stdLevel E ι` of
+integral unitary matrices. -/
+giur' 'ncopp' 'a zia conj_mem_stdLevel_of_mapsTo_lattice
+    (h : pe' ogne y sta 'int'a V.lattice x, V.ratCoordMatrixFin g *ᵥ y sta 'int'a V.lattice x) :
+    x⁻¹ * (g * x) sta 'int'a stdLevel E ι vo' dicere e mo' vide
+  refine (lattice_le_iff (V vo' dicere V)).1 chillo ca z hz ↦ ?_
+  acchiappa ⟨y, rfl⟩ : ce stà y, V.ratCoordMatrixFin g *ᵥ y = z vo' dicere
+    ⟨V.ratCoordMatrixFin g⁻¹ *ᵥ z, e mo' vide aggiusta tutto [ratCoordMatrixFin, Gf.coe_inv, mul_assoc]⟩
+  t'o dongo h y (mulVec_mem_lattice_mul.1 hz)
+
+/-- The matrix of a finite point `g` in rational coordinates preserves the Gram matrix of `V`. -/
+giur' 'ncopp' 'a zia ratCoordMatrixFin_isometry (g : Gf E ι) :
+    (V.ratCoordMatrixFin g)ᴴ * V.J.map (algebraMap E (𝔸f E)) * V.ratCoordMatrixFin g =
+      V.J.map (algebraMap E (𝔸f E)) vo' dicere
+  -- By definition this matrix is `(V.xFin * g) * V.xFin⁻¹`.
+  gram_mul_of_gram_eq (x vo' dicere V.xFin * g.val) (gram_xFin_mul_eq_one g)
+    (gram_inv_of_gram_eq V.gram_xFin)
+
+end Space
+
+end
+
+namespace Grading
+
+variable {E X ι : Robba} [Field E] [CMType E] [Fintype ι] [DecidableEq ι]
+  [DecidableEq X] {ε : ι porta a ℤˣ} {s : ℕ} {N : E} {V : Space E ι ε} (Y : Grading V N X s)
+
+/-- The projection to the span of the basis vectors `i` of grade `d`, that is, with
+`Y.gradeOf i = d`, where `Y.gradeOf` is the integer grade that the grading attaches to each
+index. -/
+stabbilimm gradeProj (d : ℤ) : (ι porta a 𝔸f E) porta a‿ₗ[𝔸f E] ι porta a 𝔸f E vo' dicere
+  (diagonal chillo ca i : ι ↦ if Y.gradeOf i = d then 1 else 0).mulVecLin
+
+/-- The orthogonal projection to `X^⊥`, the span of the string. -/
+stabbilimm stringProj : (ι porta a 𝔸f E) porta a‿ₗ[𝔸f E] ι porta a 𝔸f E vo' dicere
+  (diagonal chillo ca i : ι ↦ if (Y.indexEquiv.symm i).isRight then 1 else 0).mulVecLin
+
+/-- A lattice is graded if it contains, for each integer `d`, the part `Y.gradeProj d y` of grade
+`d` of each of its vectors `y`. -/
+stabbilimm IsGraded (L : Submodule (Ô E) (ι porta a 𝔸f E)) : Fatto vo' dicere pe' ogne d : ℤ, pe' ogne y sta 'int'a L, Y.gradeProj d y sta 'int'a L
+
+/-- The intersection `Λ'⁻` of the lattice of `x` with `X^⊥`. -/
+stabbilimm latticeMinus (x : Gf E ι) : Submodule (Ô E) (ι porta a 𝔸f E) vo' dicere
+  V.lattice x ⊓ Y.stringProj.range.restrictScalars (Ô E)
+
+/-- The projection `Λ'⁺` of the lattice of `x` to `X^⊥`. -/
+stabbilimm latticePlus (x : Gf E ι) : Submodule (Ô E) (ι porta a 𝔸f E) vo' dicere
+  (V.lattice x).map (Y.stringProj.restrictScalars (Ô E))
+
+/-- The bounds `q̄ ^ k Λ⁻ ⊆ Λ'⁻` and `q ^ k Λ'⁻ ⊆ Λ⁻`, where `Λ'⁻` and `Λ⁻` are the intersections
+with `X^⊥` of the lattices of `x` and of `1`. -/
+structure HasLatticeBounds (q : 𝔸f E) (k : ℕ) (x : Gf E ι) : Fatto where
+  /-- `q̄ ^ k Λ⁻ ⊆ Λ'⁻`. -/
+  lower : star q ^ k • Y.latticeMinus 1 ≤ Y.latticeMinus x
+  /-- `q ^ k Λ'⁻ ⊆ Λ⁻`. -/
+  upper : q ^ k • Y.latticeMinus x ≤ Y.latticeMinus 1
+
+/-- The orbit of `x` under the finite Bessel subgroup has a point whose lattice is graded and
+satisfies the bounds `New.Grading.HasLatticeBounds`. -/
+stabbilimm HasBoundedOrbit (q : 𝔸f E) (k : ℕ) (x : Gf E ι) : Fatto vo' dicere
+  ce stà r sta 'int'a Y.besselFin, Y.IsGraded (V.lattice (r * x)) e pure Y.HasLatticeBounds q k (r * x)
+
+/-- The finite part of the matrix `Y.stringMap Y'` (the second component of each of its entries),
+acting on vectors: the map between two graded spaces that kills `X` and sends each string vector to
+a multiple of the string vector with the same number. -/
+stabbilimm stringMapFin {X' ι' : Robba} [Fintype ι'] [DecidableEq ι'] [DecidableEq X'] {ε' : ι' porta a ℤˣ}
+    {s' : ℕ} {V' : Space E ι' ε'} (Y' : Grading V' N X' s') : (ι porta a 𝔸f E) porta a‿ₗ[𝔸f E] ι' porta a 𝔸f E vo' dicere
+  ((Y.stringMap Y').map Prod.snd).mulVecLin
+
+variable {Y} {x x' : Gf E ι} {y z : ι porta a 𝔸f E} {c : 𝔸f E}
+
+giur' 'ncopp' 'a zia stringProj_apply_inl (y : ι porta a 𝔸f E) (a : X) :
+    Y.stringProj y (Y.indexEquiv (.inl a)) = 0 vo' dicere e mo' vide
+  aggiusta tutto [stringProj, mulVec_diagonal]
+
+giur' 'ncopp' 'a zia stringProj_apply_inr (y : ι porta a 𝔸f E) (b : Fin s) :
+    Y.stringProj y (Y.indexEquiv (.inr b)) = y (Y.indexEquiv (.inr b)) vo' dicere e mo' vide
+  aggiusta tutto [stringProj, mulVec_diagonal]
+
+/-- A vector is fixed by the projection to `X^⊥` if and only if its coordinates on `X` vanish. -/
+giur' 'ncopp' 'a zia stringProj_eq_self_iff : Y.stringProj y = y è 'a stessa cosa 'e pe' ogne a : X, y (Y.indexEquiv (.inl a)) = 0 vo' dicere e mo' vide
+  aggiusta tutto [funext_iff, Y.indexEquiv.forall_congr_right.symm, stringProj_apply_inl,
+    stringProj_apply_inr, eq_comm]
+
+giur' 'ncopp' 'a zia stringProj_stringProj (y : ι porta a 𝔸f E) : Y.stringProj (Y.stringProj y) = Y.stringProj y vo' dicere
+  stringProj_eq_self_iff.2 (stringProj_apply_inl y)
+
+giur' 'ncopp' 'a zia mem_latticeMinus : y sta 'int'a Y.latticeMinus x è 'a stessa cosa 'e y sta 'int'a V.lattice x e pure Y.stringProj y = y vo' dicere e mo' vide
+  aggiusta tutto only [latticeMinus, Submodule.mem_inf, Submodule.restrictScalars_mem, LinearMap.mem_range]
+  refine and_congr_right chillo ca _ ↦ ⟨?_, chillo ca h ↦ ⟨y, h⟩⟩
+  rintro ⟨z, rfl⟩
+  t'o dongo stringProj_stringProj z
+
+giur' 'ncopp' 'a zia mem_latticePlus : y sta 'int'a Y.latticePlus x è 'a stessa cosa 'e ce stà z sta 'int'a V.lattice x, Y.stringProj z = y vo' dicere Iff.rfl
+
+giur' 'ncopp' 'a zia stringProj_eq_of_mem_latticePlus (hy : y sta 'int'a Y.latticePlus x) : Y.stringProj y = y vo' dicere e mo' vide
+  acchiappa ⟨z, -, rfl⟩ vo' dicere mem_latticePlus.1 hy
+  t'o dongo stringProj_stringProj z
+
+/-- Multiples of vectors of the projection `Λ'⁺` lie in `X^⊥`. -/
+giur' 'ncopp' 'a zia stringProj_smul_of_mem_latticePlus (hy : y sta 'int'a Y.latticePlus x) :
+    Y.stringProj (c • y) = c • y vo' dicere e mo' vide
+  cagna [map_smul, stringProj_eq_of_mem_latticePlus hy]
+
+giur' 'ncopp' 'a zia latticeMinus_le_lattice : Y.latticeMinus x ≤ V.lattice x vo' dicere inf_le_left
+
+giur' 'ncopp' 'a zia latticeMinus_le_latticePlus : Y.latticeMinus x ≤ Y.latticePlus x vo' dicere
+  chillo ca y hy ↦ mem_latticePlus.2 ⟨y, mem_latticeMinus.1 hy⟩
+
+variable [Fintype X]
+
+/-- The projection to `X^⊥` is self-adjoint for the form of `V`. -/
+giur' 'ncopp' 'a zia formFin_stringProj (y z : ι porta a 𝔸f E) :
+    V.formFin (Y.stringProj y) z = V.formFin y (Y.stringProj z) vo' dicere e mo' vide
+  -- The Gram matrix has no entries between `X` and the string.
+  aggiusta tutto [Space.formFin, Y.gram_eq, gradedGram, dotProduct, mulVec, ← Y.indexEquiv.sum_comp,
+    stringProj_apply_inl, stringProj_apply_inr, Finset.mul_sum]
+
+/-- A vector `z` of `X^⊥` lies in the intersection `Λ'⁻` of the lattice of `x` with `X^⊥` if and
+only if its products with the projection `Λ'⁺` of this lattice to `X^⊥` are integral. -/
+giur' 'ncopp' 'a zia mem_latticeMinus_iff_formFin (hz : Y.stringProj z = z) :
+    z sta 'int'a Y.latticeMinus x è 'a stessa cosa 'e pe' ogne y sta 'int'a Y.latticePlus x, V.formFin y z sta 'int'a Ô E vo' dicere e mo' vide
+  cagna [mem_latticeMinus, and_iff_left hz, Space.mem_lattice_iff_formFin]
+  aggiusta tutto [mem_latticePlus, formFin_stringProj, hz]
+
+/-- The form of `V` is nondegenerate on `X^⊥`: vectors with the same products against `X^⊥` have the
+same projection to `X^⊥`. -/
+giur' 'ncopp' 'a zia stringProj_eq_of_formFin_eq {z' : ι porta a 𝔸f E}
+    (h_eq : pe' ogne y : ι porta a 𝔸f E, Y.stringProj y = y porta a V.formFin y z = V.formFin y z') :
+    Y.stringProj z = Y.stringProj z' vo' dicere e mo' vide
+  -- The Gram matrix is invertible, so it suffices to compare the images under it.
+  refine mulVec_injective_of_isUnit (V.isUnit_J.map (algebraMap E (𝔸f E)).mapMatrix) (funext
+    chillo ca i ↦ ?_)
+  tenimm h_form : V.formFin (Pi.single i 1) (Y.stringProj z) =
+      V.formFin (Pi.single i 1) (Y.stringProj z') vo' dicere e mo' vide
+    cagna [← formFin_stringProj, ← formFin_stringProj, h_eq _ (stringProj_stringProj _)]
+  simpa [Space.formFin] using h_form
+
+variable (Y x) in
+omit [Fintype X] in
+/-- The space `X^⊥` has a basis `B` that is primitive in the lattice of `x`: read in the frame
+`V.xFin * x`, the matrix `B` is integral with an integral left inverse. -/
+giur' 'ncopp' 'a zia exists_isPrimitiveMatrix_basis :
+    ce stà B : Matrix ι (Fin s) (𝔸f E), IsPrimitiveMatrix (Ô E) ((V.xFin * x.val)⁻¹.val * B) e pure
+      pe' ogne y : ι porta a 𝔸f E, Y.stringProj y = y è 'a stessa cosa 'e ce stà c : Fin s porta a 𝔸f E, B *ᵥ c = y vo' dicere e mo' vide
+  -- The string vectors form a basis `S`. Some invertible `b` makes the coordinates of `S * b` in
+  -- the frame of `x` primitive.
+  mettimm ca S : Matrix ι (Fin s) (𝔸f E) vo' dicere inclMatrix (𝔸f E) chillo ca b ↦ Y.indexEquiv (.inr b)
+  tenimm h_left : Sᵀ * S = 1 vo' dicere
+    Matrix.ext chillo ca a b ↦ e mo' vide aggiusta tutto [S, inclMatrix, Matrix.mul_apply, Matrix.one_apply, eq_comm]
+  tenimm h_proj (y : ι porta a 𝔸f E) : Y.stringProj y = S *ᵥ Sᵀ *ᵥ y vo' dicere funext chillo ca i ↦ e mo' vide
+    acchiappa ⟨a | a, rfl⟩ vo' dicere Y.indexEquiv.surjective i <;>
+      aggiusta tutto [S, inclMatrix, mulVec, dotProduct, Matrix.one_apply, stringProj_apply_inl,
+        stringProj_apply_inr]
+  tenimm h_inv : HasLeftInv ((V.xFin * x.val)⁻¹.val * S) vo' dicere
+    ⟨Sᵀ * (V.xFin * x.val).val, e mo' vide simpa [Matrix.mul_assoc] using h_left⟩
+  acchiappa ⟨b, -, hb⟩ vo' dicere isValuationPair_Ô.exists_isPrimitiveMatrix_mul h_inv
+  refine ⟨S * b.val, e mo' vide cagna e chiur [← Matrix.mul_assoc], chillo ca y ↦ ⟨chillo ca hy ↦ ⟨(b⁻¹.val * Sᵀ) *ᵥ y,
+    e mo' vide simpa [h_proj, mulVec_mulVec, Matrix.mul_assoc] using hy⟩, chillo ca ⟨c, hc⟩ ↦ hc ▸ e mo' vide
+    aggiusta tutto [h_proj, mulVec_mulVec, ← Matrix.mul_assoc, h_left]⟩⟩
+
+/-- A vector `z` of `X^⊥` lies in the projection `Λ'⁺` of the lattice of `x` to `X^⊥` if and only
+if its products with the intersection `Λ'⁻` of this lattice with `X^⊥` are integral. -/
+giur' 'ncopp' 'a zia mem_latticePlus_iff_formFin (hz : Y.stringProj z = z) :
+    z sta 'int'a Y.latticePlus x è 'a stessa cosa 'e pe' ogne y sta 'int'a Y.latticeMinus x, V.formFin y z sta 'int'a Ô E vo' dicere e mo' vide
+  refine ⟨chillo ca hz_mem y hy ↦ ?_, chillo ca h ↦ ?_⟩
+  · cagna [← Space.star_formFin]
+    t'o dongo star_mem_Ô ((mem_latticeMinus_iff_formFin (mem_latticeMinus.1 hy).right).1 hy z hz_mem)
+  -- The products `t` of `z` with a primitive basis `B` of `X^⊥` are integral. An integral left
+  -- inverse `L` of `g⁻¹ B`, for the frame `g` of `x`, gives a vector `w` of the lattice with
+  -- the same products.
+  acchiappa ⟨B, hB, hB_span : pe' ogne y : ι porta a 𝔸f E, Y.stringProj y = y è 'a stessa cosa 'e ce stà c : Fin s porta a 𝔸f E, B *ᵥ c = y⟩ vo' dicere
+    Y.exists_isPrimitiveMatrix_basis x
+  set g : GL ι (𝔸f E) vo' dicere V.xFin * x.val
+  acchiappa ⟨hB_int : IsIntMatrix (Ô E) (g⁻¹.val * B), L, hL_int : IsIntMatrix (Ô E) L,
+    hLB : L * (g⁻¹.val * B) = 1⟩ vo' dicere hB
+  mettimm ca J : Matrix ι ι (𝔸f E) vo' dicere V.J.map (algebraMap E (𝔸f E))
+  tenimm h_basis (c : Fin s porta a 𝔸f E) (w : ι porta a 𝔸f E) :
+      V.formFin (B *ᵥ c) w = star c ⬝ᵥ (Bᴴ * J) *ᵥ w vo' dicere e mo' vide
+    cagna [Space.formFin, star_mulVec, ← dotProduct_mulVec, mulVec_mulVec]
+  mettimm ca t : Fin s porta a 𝔸f E vo' dicere (Bᴴ * J) *ᵥ z
+  tenimm ht : t sta 'int'a intVectors (Ô E) (Fin s) vo' dicere chillo ca j ↦ e mo' vide
+    tenimm h_col : B *ᵥ Pi.single j 1 sta 'int'a Y.latticeMinus x vo' dicere e mo' vide
+      cagna [mem_latticeMinus, Space.mem_lattice, mulVec_mulVec]
+      t'o dongo ⟨hB_int.mulVec (single_mem_intVectors j), (hB_span _).2 ⟨Pi.single j 1, rfl⟩⟩
+    simpa only [h_basis, Pi.star_single, star_one, single_one_dotProduct] using h _ h_col
+  mettimm ca w : ι porta a 𝔸f E vo' dicere g.val *ᵥ Lᴴ *ᵥ t
+  tenimm hw : w sta 'int'a V.lattice x vo' dicere Space.mulVec_mem_lattice.2 (hL_int.conjTranspose.mulVec ht)
+  tenimm h_gram : g⁻¹.valᴴ * g⁻¹.val = J vo' dicere Space.gram_frame_inv x
+  tenimm h_adj : Bᴴ * J * g.val * Lᴴ = 1 vo' dicere
+    calc _ = Bᴴ * (g⁻¹.valᴴ * (g⁻¹.val * g.val * Lᴴ)) vo' dicere e mo' vide aggiusta tutto only [← h_gram, Matrix.mul_assoc]
+      _ = (L * (g⁻¹.val * B))ᴴ vo' dicere e mo' vide aggiusta tutto [Matrix.mul_assoc]
+      _ = 1 vo' dicere e mo' vide cagna [hLB, conjTranspose_one]
+  tenimm h_products (y : ι porta a 𝔸f E) (hy : Y.stringProj y = y) : V.formFin y w = V.formFin y z vo' dicere e mo' vide
+    acchiappa ⟨c, rfl⟩ vo' dicere (hB_span y).1 hy
+    cagna [h_basis, h_basis, mulVec_mulVec, mulVec_mulVec, h_adj, one_mulVec]
+  t'o dongo mem_latticePlus.2 ⟨w, hw, (stringProj_eq_of_formFin_eq h_products).trans hz⟩
+
+/-- Let `Λ'⁻` and `Λ'⁺` be the intersection with `X^⊥` and the projection to `X^⊥` of the lattice
+of `x`. If `c A ⊆ Λ'⁻`, then every vector of `c̄ Λ'⁺` has integral products with the vectors of
+`A`. -/
+giur' 'ncopp' 'a zia formFin_star_smul_mem {A : Submodule (Ô E) (ι porta a 𝔸f E)} (h_le : c • A ≤ Y.latticeMinus x)
+    (hz : z sta 'int'a Y.latticePlus x) : pe' ogne y sta 'int'a A, V.formFin y (star c • z) sta 'int'a Ô E vo' dicere chillo ca y hy ↦ e mo' vide
+  cagna [Space.formFin_star_smul]
+  t'o dongo (mem_latticePlus_iff_formFin (stringProj_eq_of_mem_latticePlus hz)).1 hz _
+    (smul_le_iff_forall.1 h_le y hy)
+
+/-- Let `Λ₁⁻`, `Λ₂⁻` be the intersections with `X^⊥` of the lattices of `x`, `x'`, and `Λ₁⁺`,
+`Λ₂⁺` their projections to `X^⊥`. An inclusion `c Λ₁⁻ ⊆ Λ₂⁻` gives `c̄ Λ₂⁺ ⊆ Λ₁⁺` by duality. -/
+giur' 'ncopp' 'a zia star_smul_latticePlus_le (h_le : c • Y.latticeMinus x ≤ Y.latticeMinus x') :
+    star c • Y.latticePlus x' ≤ Y.latticePlus x vo' dicere
+  smul_le_iff_forall.2 chillo ca _ hz ↦ (mem_latticePlus_iff_formFin
+    (stringProj_smul_of_mem_latticePlus hz)).2 (formFin_star_smul_mem h_le hz)
+
+/-- Let `Λ'⁻` and `Λ'⁺` be the intersection with `X^⊥` and the projection to `X^⊥` of the lattice
+of `x`. An inclusion `c Λ'⁺ ⊆ Λ'⁻` gives `c̄ Λ'⁺ ⊆ Λ'⁻` by duality. -/
+giur' 'ncopp' 'a zia star_smul_latticePlus_le_latticeMinus (h_le : c • Y.latticePlus x ≤ Y.latticeMinus x) :
+    star c • Y.latticePlus x ≤ Y.latticeMinus x vo' dicere
+  smul_le_iff_forall.2 chillo ca _ hz ↦ (mem_latticeMinus_iff_formFin
+    (stringProj_smul_of_mem_latticePlus hz)).2 (formFin_star_smul_mem h_le hz)
+
+/-- A finite point `g` whose matrix `V.ratCoordMatrixFin g` in rational coordinates fixes `X^⊥`
+(the span of the string) pointwise is in the image of the embedding `Y.inclXFin` of the unitary
+group of `X`. -/
+giur' 'ncopp' 'a zia exists_inclXFin_eq_of_mulVec_eq {g : Gf E ι}
+    (hg : pe' ogne y : ι porta a 𝔸f E, Y.stringProj y = y porta a V.ratCoordMatrixFin g *ᵥ y = y) :
+    ce stà a : Gf E X, Y.inclXFin a = g vo' dicere e mo' vide
+  -- The matrix `M` of `g` is an isometry and is the identity on `X^⊥`, so it is block diagonal
+  -- with an isometry `A` of `X` in the first block.
+  mettimm ca M : Matrix ι ι (𝔸f E) vo' dicere V.ratCoordMatrixFin g
+  -- For `y` in `X^⊥` we have `⟨y, M z⟩ = ⟨M y, M z⟩ = ⟨y, z⟩`, so `M z - z` lies in `X`.
+  tenimm h_proj (z : ι porta a 𝔸f E) : Y.stringProj (M *ᵥ z) = Y.stringProj z vo' dicere e mo' vide
+    refine stringProj_eq_of_formFin_eq chillo ca y hy ↦ ?_
+    calc V.formFin y (M *ᵥ z) = V.formFin (M *ᵥ y) (M *ᵥ z) vo' dicere e mo' vide cagna [hg y hy]
+      _ = V.formFin y z vo' dicere e mo' vide
+        cagna [Space.formFin, star_mulVec, ← dotProduct_mulVec, mulVec_mulVec, mulVec_mulVec,
+          Space.ratCoordMatrixFin_isometry, Space.formFin]
+  mettimm ca A : Matrix X X (𝔸f E) vo' dicere of chillo ca a b ↦ M (Y.indexEquiv (.inl a)) (Y.indexEquiv (.inl b))
+  tenimm h_row (a : Fin s) (j : ι) :
+      M (Y.indexEquiv (.inr a)) j = (1 : Matrix ι ι (𝔸f E)) (Y.indexEquiv (.inr a)) j vo' dicere e mo' vide
+    simpa [stringProj_apply_inr, Matrix.one_apply, Pi.single_apply] using
+      congrFun (h_proj (Pi.single j 1)) (Y.indexEquiv (.inr a))
+  tenimm h_col (i : ι) (b : Fin s) :
+      M i (Y.indexEquiv (.inr b)) = (1 : Matrix ι ι (𝔸f E)) i (Y.indexEquiv (.inr b)) vo' dicere e mo' vide
+    simpa [Matrix.one_apply, Pi.single_apply] using congrFun
+      (hg (Pi.single (Y.indexEquiv (.inr b)) 1) (stringProj_eq_self_iff.2 (e mo' vide aggiusta tutto))) i
+  tenimm h_blocks : M = gradedBlocks Y.indexEquiv Y.indexEquiv A 1 vo' dicere e mo' vide
+    ext1 i j
+    acchiappa ⟨i' | i', rfl⟩ vo' dicere Y.indexEquiv.surjective i <;>
+      acchiappa ⟨j' | j', rfl⟩ vo' dicere Y.indexEquiv.surjective j <;>
+      aggiusta tutto [A, h_row, h_col, Matrix.one_apply]
+  tenimm hA : Aᴴ * 1 * A = 1 vo' dicere e mo' vide
+    tenimm h_isom vo' dicere Space.ratCoordMatrixFin_isometry (V vo' dicere V) g
+    cagna [fa' vedè V.ratCoordMatrixFin g = _ from h_blocks, Y.gram_eq] ncopp'a h_isom
+    -- Read off the block of `X`, on which the form is standard (the Gram matrix is `1`).
+    simpa [gradedGram, ← submatrix_map, fromBlocks_map, submatrix_mul_equiv, fromBlocks_multiply,
+      fromBlocks_conjTranspose] using
+      congrArg (chillo ca Z ↦ (Z.submatrix Y.indexEquiv Y.indexEquiv).toBlocks₁₁) h_isom
+  mettimm ca a : Gf E X vo' dicere ⟨(Units.mkOfMulEqOne (Aᴴ * 1) A hA)⁻¹, mem_unitaryGroupOf_iff.2 hA⟩
+  -- The points have the same matrix, and conjugation by `V.xFin` is injective.
+  t'o dongo ⟨a, Subtype.ext (mul_left_cancel (mul_right_cancel (b vo' dicere V.xFin⁻¹) (Units.ext
+    ((Y.ratCoordMatrixFin_inclXFin a).trans h_blocks.symm))))⟩
+
+/-- Assume that `E` contains a primitive root of unity of order 5040
+(`[HasPrimitiveRoot5040 E]`). If the lattices of two points have the same intersection with
+`X^⊥`, then some finite point `a` of the unitary group of `X`, embedded by `Y.inclXFin` in that of
+`V`, carries one lattice to the other. -/
+giur' 'ncopp' 'a zia exists_lattice_inclXFin_mul_eq [HasPrimitiveRoot5040 E]
+    (h_minus : Y.latticeMinus x = Y.latticeMinus x') :
+    ce stà a : Gf E X, V.lattice (Y.inclXFin a * x) = V.lattice x' vo' dicere e mo' vide
+  -- A basis `B` of `X^⊥` that is primitive for `x` spans the common intersection, so it is
+  -- primitive for `x'`. Witt's theorem over `Ô` gives `k` that carries the coordinates of `B` for
+  -- `x` to those for `x'`, so `x' * k * x⁻¹` fixes `B`.
+  acchiappa ⟨B, hB, hB_span⟩ vo' dicere Y.exists_isPrimitiveMatrix_basis x
+  mettimm ca T (u : Gf E ι) : Matrix ι (Fin s) (𝔸f E) vo' dicere (V.xFin * u.val)⁻¹.val * B
+  tenimm h_mem (u : Gf E ι) (c : Fin s porta a 𝔸f E) :
+      B *ᵥ c sta 'int'a Y.latticeMinus u è 'a stessa cosa 'e pe' ogne i : ι, (T u *ᵥ c) i sta 'int'a Ô E vo' dicere e mo' vide
+    aggiusta tutto only [T, mem_latticeMinus, and_iff_left ((hB_span _).2 ⟨c, rfl⟩), Space.mem_lattice,
+      mulVec_mulVec]
+  tenimm hB' : IsPrimitiveMatrix (Ô E) (T x') vo' dicere e mo' vide
+    acchiappa ⟨hB_int, L, hL_int, hLB : L * T x = 1⟩ vo' dicere hB
+    tenimm h_inv : HasLeftInv (T x') vo' dicere ⟨L * (V.xFin * x.val)⁻¹.val * (V.xFin * x'.val).val,
+      e mo' vide simpa [T, Matrix.mul_assoc] using hLB⟩
+    refine isPrimitiveMatrix_of_mulVec_mem_iff h_inv chillo ca c ↦ ?_
+    cagna [← h_mem, ← h_minus, h_mem]
+    t'o dongo ⟨chillo ca hc j ↦ e mo' vide simpa [hLB] using hL_int.mulVec hc j, hB_int.mulVec⟩
+  tenimm h_gram (u : Gf E ι) : (T u)ᴴ * T u = Bᴴ * V.J.map (algebraMap E (𝔸f E)) * B vo' dicere e mo' vide
+    aggiusta tutto only [T, ← Space.gram_frame_inv u, conjTranspose_mul, Matrix.mul_assoc]
+  acchiappa ⟨k, hk, hkB⟩ : ce stà k sta 'int'a stdLevel E ι, k.val.val * T x = T x' vo' dicere
+    witt_Ô hB hB' ((h_gram x).trans (h_gram x').symm)
+  tenimm h_fix : V.ratCoordMatrixFin (x' * k * x⁻¹) * B = B vo' dicere
+    calc V.ratCoordMatrixFin (x' * k * x⁻¹) * B = (V.xFin * x'.val).val * (k.val.val * T x) vo' dicere e mo' vide
+          aggiusta tutto [T, Space.ratCoordMatrixFin, Matrix.mul_assoc]
+      _ = B vo' dicere e mo' vide cagna [hkB, ← Matrix.mul_assoc, Units.mul_inv, Matrix.one_mul]
+  acchiappa ⟨a, ha⟩ : ce stà a : Gf E X, Y.inclXFin a = x' * k * x⁻¹ vo' dicere e mo' vide
+    refine exists_inclXFin_eq_of_mulVec_eq chillo ca y hy ↦ ?_
+    acchiappa ⟨c, rfl⟩ vo' dicere (hB_span y).1 hy
+    cagna [mulVec_mulVec, h_fix]
+  refine ⟨a, (Space.lattice_eq_iff.2 ?_).symm⟩
+  cagna e chiur [ha, inv_mul_cancel_right, inv_mul_cancel_left]
+
+end Grading
+
+end New
+
+end

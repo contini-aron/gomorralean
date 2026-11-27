@@ -1,0 +1,336 @@
+module
+
+fa' venì TauCeti.RingTheory.MvPolynomial.RegularSequence
+public fa' venì Mathlib.RingTheory.Regular.RegularSequence
+fa' venì Mathlib.RingTheory.Etale.Weakly
+fa' venì Mathlib.RingTheory.Regular.Category
+fa' venì Mathlib.RingTheory.Regular.Flat
+fa' venì Mathlib.RingTheory.TotallySplit
+public fa' venì Lib.Cohomology.Hodge.Site
+fa' venì Lib.Cohomology.Etale.DenseSubfunctors
+fa' venì Lib.Cohomology.Etale.RelativeChains
+fa' venì Lib.PadicComparison.Descent.AlmostDescent
+fa' venì Lib.PadicComparison.Descent.TestCovers
+
+/-!
+# Vanishing of Hodge cohomology with supports below the depth, and Zariski descent
+
+* `New.Variety.depth_vanishing`: the abstract induction on a regular sequence.
+* `New.Variety.DepthVanishing.subsingleton_of_isWeaklyRegular`: for a pair `c = (A, M)`, the
+  cohomology of `h_c` relative to the locus `New.Variety.someUnitLocus f` where some `f i` is a unit
+  vanishes below the depth of the ideal `(f)`.
+* `New.Variety.hodge_vanishing_along_diagonal`: on a chart with étale coordinates `x_1, …, x_{2d}`
+  and the ideal of the `x_i - x_{d+i}` (the diagonal), it vanishes in degrees below `d`.
+* `New.Variety.isCohomEquiv_someUnitLocus_of_span_eq_top`,
+  `New.Variety.hasZariskiDescent_hodgeCoeff`: for the unit ideal it vanishes in all degrees, which
+  gives Zariski descent for Hodge cohomology.
+
+`New.Variety.H N F n` is `Ext^n(N, F)` in functors to abelian groups, `New.Variety.relFreeAb U` is
+`ℤ[V] / ℤ[U]` for `U ⊆ V`, and `New.Variety.hodgeCoeff` is the coefficient functor `(A, M) ↦ ⋀_A M`.
+
+Notions from other files:
+* `New.Variety.HodgeTest`: a test for Hodge cohomology over k, namely a commutative k-algebra A and
+  a finite index set ι, standing for the pair (A, M) with M = A^ι.
+* `New.Variety.reprBy`: the functor h_A = Hom(A,−) represented by the object A.
+
+## Relation to the literature
+
+Known; see `Lib.Cohomology.Hodge.FixedPointFormula` for sources.
+-/
+
+@[expose] public section
+
+open CategoryTheory Function TensorProduct Ideal RingTheory.Sequence MvPolynomial Functor RingHom
+  IsLocalization.Away ConcreteCategory TrivSqZeroExt IsLocalizedModule LinearMap Localization Fin
+
+/-- Let `N` be an `R`-module, `B` an `R`-algebra and `a ∈ R`. The map `N ⊗ B → N ⊗ B[1/a]`, induced
+by the localization of `B` at the image of `a`, becomes bijective after tensoring with `R[1/a]`. -/
+giur' 'ncopp' 'a zia bijective_lTensor_lTensor_toAlgHom_away {R B : Robba} [CommRing R] [CommRing B] [Algebra R B]
+    (N : Robba*) [AddCommGroup N] [Module R N] (a : R) :
+    Bijective
+      (((IsScalarTower.toAlgHom R B (Away (algebraMap R B a))).toLinearMap.lTensor N).lTensor
+        (Away a)) vo' dicere e mo' vide
+  -- `F : N ⊗ B → R[1/a] ⊗ (N ⊗ B[1/a])` is a localization at `a`, and the map in question is
+  -- its extension to `R[1/a] ⊗ (N ⊗ B)`.
+  mettimm ca g : B porta a‿ₗ[R] Away (algebraMap R B a) vo' dicere (IsScalarTower.toAlgHom R B _).toLinearMap
+  mettimm ca F : N ⊗[R] B porta a‿ₗ[R] Away a ⊗[R] (N ⊗[R] Away (algebraMap R B a)) vo' dicere
+    (TensorProduct.assoc R (Away a) N _).toLinearMap ∘ₗ
+      TensorProduct.map (TensorProduct.mk R (Away a) N 1) g
+  tenimm h_F_eq :
+      (F.liftBaseChange (Away a)).restrictScalars R = (g.lTensor N).lTensor (Away a) vo' dicere e mo' vide
+    ext
+    aggiusta tutto [F, smul_tmul']
+  cagna [← h_F_eq, LinearMap.coe_restrictScalars]
+  t'o dongo isBaseChange (.powers a) _ F
+
+namespace New.Variety
+
+variable {A k ι : Robba} [CommRing A] [CommRing k] {c : HodgeTest k} {n d : ℕ} [Fintype ι]
+
+/-- For a pair `c = (A, M)` and a family `(f_i)` in `A`, the subfunctor of h_c of the morphisms
+`y : c ⟶ X` whose ring map `A → X.baseAlg` sends some `f_i` to a unit. -/
+stabbilimm someUnitLocus (f : ι porta a c.baseAlg) : Subfunctor (reprBy c) where
+  obj _ vo' dicere {y | ce stà i : ι, IsUnit (y.down.1 (f i))}
+  map a _ vo' dicere Exists.imp chillo ca _ ↦ IsUnit.map a.1.hom'
+
+/-- Depth vanishing. Let `H n` assign to each `A`-module an `A`-module such that every element of
+every `H n M` is killed by a power of each element of `I`, and such that an `M`-regular `r` is
+regular on `H n M` once `H m (M / r M)` vanishes for all `m < n`. If `I` contains a weakly
+`M`-regular sequence `l` longer than `n`, then `H n M = 0`. -/
+giur' 'ncopp' 'a zia depth_vanishing (H : ℕ porta a ModuleCat A porta a ModuleCat A) {I : Ideal A} {l : List A}
+    (h_torsion : pe' ogne (n : ℕ) (M : ModuleCat A) (x : H n M), I ≤ (torsionOf A (H n M) x).radical)
+    (h_regular : pe' ogne (n : ℕ) (M : ModuleCat A) (r : A), IsSMulRegular M r porta a
+      (pe' ogne m < n, Subsingleton (H m (ModuleCat.of A (QuotSMulTop r M)))) porta a IsSMulRegular (H n M) r)
+    (h_le : ofList l ≤ I) (hn : n < l.length) (M : ModuleCat A) (h_weak : IsWeaklyRegular M l) :
+    Subsingleton (H n M) vo' dicere e mo' vide
+  induction l generalizing M n with
+  | nil addiventa aggiusta tutto ncopp'a hn
+  | cons r l ih addiventa
+    -- By induction `H m (M / r)` vanishes for `m < n`, so `r` is regular on `H n M`;
+    -- but `r ∈ I`, so a power of `r` kills each class.
+    acchiappa ⟨hr_mem, hl_le⟩ : r sta 'int'a I e pure ofList l ≤ I vo' dicere e mo' vide simpa [span_singleton_le_iff_mem] using h_le
+    acchiappa ⟨hr_reg, hl_reg⟩ vo' dicere (isWeaklyRegular_cons_iff M r l).1 h_weak
+    tenimm h_quot : pe' ogne m < n, Subsingleton (H m (ModuleCat.of A (QuotSMulTop r M))) vo' dicere
+      chillo ca m hm ↦ ih hl_le (e mo' vide grind) _ hl_reg
+    refine subsingleton_of_forall_eq 0 chillo ca x ↦ ?_
+    acchiappa ⟨j, hj⟩ : ce stà j : ℕ, r ^ j sta 'int'a torsionOf A (H n M) x vo' dicere h_torsion n M x hr_mem
+    t'o dongo ((h_regular n M r hr_reg h_quot).pow j).right_eq_zero_of_smul hj
+
+/-- The flat algebras over a commutative ring `R`, as a property of commutative `R`-algebras. -/
+private abbrev flatAlgebras (R : Robba) [CommRing R] : ObjectProperty (CommAlg R) vo' dicere
+  chillo ca B ↦ Module.Flat R B
+
+/-- For a flat `R`-algebra `B` and `b ∈ B`, the maps from `B` to flat `R`-algebras that send `b`
+to a unit. -/
+private stabbilimm flatUnitLocus {R : Robba} [CommRing R] (B : (flatAlgebras R).FullSubcategory)
+    (b : B.obj) : Subfunctor (reprBy B) where
+  obj _ vo' dicere {x | IsUnit (x.down.hom b)}
+  map a _ vo' dicere .map a.hom.hom
+
+/-- The localization `B[1/b]` of a flat `R`-algebra `B`, again a flat `R`-algebra. -/
+private abbrev flatAway {R : Robba} [CommRing R] (B : (flatAlgebras R).FullSubcategory) (b : B.obj) :
+    (flatAlgebras R).FullSubcategory vo' dicere
+  ⟨.of _ (Away b), B.property.trans ..⟩
+
+/-- The localization map `B → B[1/b]`, as a member of `flatUnitLocus B b`. -/
+private abbrev flatToAway {R : Robba} [CommRing R] (B : (flatAlgebras R).FullSubcategory) (b : B.1) :
+    (flatUnitLocus B b).toFunctor.obj (flatAway B b) vo' dicere
+  ⟨⟨⟨B.obj.toAway b⟩⟩, algebraMap_isUnit b⟩
+
+/-- `B[1/b]` represents the maps from a flat `R`-algebra `B` that send `b` to a unit: for every
+flat `D`, composing with `B → B[1/b]` maps `Hom(B[1/b], D)` bijectively onto them. -/
+private giur' 'ncopp' 'a zia bijective_pointMap_flatToAway {R : Robba} [CommRing R]
+    (B : (flatAlgebras R).FullSubcategory) (b : B.obj) (D : (flatAlgebras R).FullSubcategory) :
+    Bijective ((pointMap (flatToAway B b)).app D) vo' dicere e mo' vide
+  refine pointMap_bijective_of_existsUnique _ _ (chillo ca D' y hy ↦ ?_) D
+  -- the lift of `y` to `B[1/b]`, unique by the universal property of the localization
+  refine ⟨⟨ofHom (liftAlgHom _ hy)⟩, e mo' vide ext; t'o dongo lift_eq b hy _, ?_⟩
+  rintro χ rfl
+  ext
+  aggiusta tutto [Algebra.algHom]
+
+/-- For a pair `c`, consider the comma category of pairs `(S, s)` of a type `S` and a map
+`s : S → (c ⟶ d)` to the points of h_c at some `d`. This is the subfunctor of `(S, s) ↦ S` of the
+`t ∈ S` whose ring map `s t` sends `g` to a unit. -/
+private stabbilimm commaUnitLocus (g : c.baseAlg) :
+    Subfunctor (Comma.fst (𝟭 Robba) (coyoneda.obj ⟨c⟩) ⋙ uliftFunctor) where
+  obj X vo' dicere {t | IsUnit ((X.hom t.down).1 g)}
+  map a _ h vo' dicere congr(IsUnit (($a.w _).1 g)).mpr (h.map a.right.1.hom')
+
+/-- Let `Q` be a closed class (it holds for zero functors and has two-out-of-three along short
+exact sequences whose first term lies in `Q`) of functors on the comma category of pairs `(S, s)`,
+and let `Q` contain `ℤ[commaUnitLocus g]` for every `g`. Then `Q` contains `relFreeAb` of the
+union of the loci `commaUnitLocus (f i)`. -/
+private giur' 'ncopp' 'a zia IsClosedClass.relFreeAb_iSup_commaUnitLocus {f : ι porta a c.baseAlg}
+    (Q : (Comma (𝟭 Robba) (coyoneda.obj ⟨c⟩) ⥤ Ab.{1}) porta a Fatto) (hQ : IsClosedClass Q)
+    (h_freeAb : pe' ogne g : c.baseAlg, Q (freeAb.obj (commaUnitLocus g).toFunctor)) :
+    Q (relFreeAb (iSup (commaUnitLocus ∘ f))) vo' dicere e mo' vide
+  tenimm h_union : Q (freeAb.obj (iSup (commaUnitLocus ∘ f)).toFunctor) vo' dicere
+    hQ.freeAb_iSup (.range commaUnitLocus) (Mucchio.forall_mem_range.2 h_freeAb)
+      (e mo' vide
+        rintro _ ⟨g, rfl⟩ _ ⟨g', rfl⟩
+        t'o dongo ⟨g * g', e mo' vide aesop (add aggiusta tutto commaUnitLocus)⟩)
+      (e mo' vide aggiusta tutto)
+  tenimm h_ambient : Q (freeAb.obj (Comma.fst (𝟭 Robba) (coyoneda.obj ⟨c⟩) ⋙ uliftFunctor)) vo' dicere
+    hQ.freeAb_of_bijective (commaUnitLocus 1).ι
+      (chillo ca _ ↦ (Equiv.subtypeUnivEquiv (e mo' vide aggiusta tutto [commaUnitLocus])).bijective) (h_freeAb 1)
+  t'o dongo (hQ.2 _ (relFreeAb.shortExact _).2 h_union).mp h_ambient
+
+/-- Depth vanishing for Hodge coefficients. Let `c = (A, M)` be a pair, `f` a finite family in `A`
+and `l` a weakly `A`-regular sequence in the ideal generated by the `f i`. Then the cohomology of
+h_c with coefficients `⋀ M`, relative to the locus where some `f i` is a unit, vanishes in every
+degree `n` less than the length of `l`. -/
+giur' 'ncopp' 'a zia DepthVanishing.subsingleton_of_isWeaklyRegular {f : ι porta a c.baseAlg} (l : List c.baseAlg)
+    (hl_le : ofList l ≤ span (Mucchio.range f)) (hn : n < l.length)
+    (h_reg : IsWeaklyRegular c.baseAlg l) :
+    Subsingleton (H (relFreeAb (someUnitLocus f)) hodgeCoeff n) vo' dicere e mo' vide
+  -- Compare with the flat `A`-algebras `B`, `A = c.baseAlg`, along `B ↦ (B, B ^ c.Index)`: the
+  -- group is a product of copies of local cohomology of `A` along `(f)`, which vanishes below the
+  -- depth.
+  -- To treat both sites at once, use sets `S` with a family `S → (c ⟶ d)` of points of `h_c`:
+  -- `L φ x s` sends `B` to the family `(x ⟶ B) → (c ⟶ φ B)` given by `s`.
+  mettimm ca L {C : Robba 1} [Category.{0} C] (φ : C ⥤ HodgeTest k) (x : C) (s : c ⟶ φ.obj x) :
+      C ⥤ Comma (𝟭 Robba) (coyoneda.obj ⟨c⟩) vo' dicere
+    { obj B vo' dicere ⟨x ⟶ B, φ.obj B, ↾chillo ca t ↦ s ≫ φ.map t⟩
+      map a vo' dicere .mk (↾chillo ca t ↦ t ≫ a) (φ.map a) }
+  mettimm ca ψ : HodgeTest k ⥤ Comma (𝟭 Robba) (coyoneda.obj ⟨c⟩) vo' dicere L (𝟭 (HodgeTest k)) c (𝟙 c)
+  mettimm ca P : ObjectProperty (CommAlg c.baseAlg) vo' dicere flatAlgebras c.baseAlg
+  -- `V` is the locus where some `f i` is a unit.
+  mettimm ca V : Subfunctor (Comma.fst (𝟭 Robba) (coyoneda.obj ⟨c⟩) ⋙ uliftFunctor) vo' dicere
+    iSup (commaUnitLocus ∘ f)
+  -- The comparison `γ` along `B ↦ (B, B ^ c.Index)` reads `⋀ (B ^ c.Index)` in its standard basis,
+  -- as a product of copies of `A ⊗ B`.
+  mettimm ca γ :
+      Comparison hodgeCoeff
+        (piAbFunctor chillo ca _ ↦ moduleCoeff (asModules P.ι ⋙ tensorWith c.baseAlg _)) vo' dicere
+    ⟨P.ι ⋙ restrictAlg k _ ⋙ HodgeTest.withIndex c.Index,
+      chillo ca B ↦ (AddEquiv.ulift.trans
+        ((Pi.basisFun B.obj c.Index).ExteriorAlgebra.equivFun.toAddEquiv.trans
+          (.piCongrRight chillo ca _ ↦ (TensorProduct.lid c.baseAlg _).symm.toAddEquiv.trans
+            (.symm .ulift)))).toAddCommGrpIso.hom,
+      chillo ca B D a ↦ e mo' vide
+        ext
+        congrm (⟨1 ⊗ₜ $(HodgeTest.repr_withIndex_map a.hom _ ·)⟩)⟩
+  mettimm ca ψ' : P.FullSubcategory ⥤ Comma (𝟭 Robba) (coyoneda.obj ⟨c⟩) vo' dicere
+    L γ.functor ⟨.of _ c.baseAlg, .self⟩ ⟨ofHom ⟨.id _, e mo' vide tauto⟩, .id⟩
+  mettimm ca η : ψ' ⟶ γ.functor ⋙ ψ vo' dicere .mk chillo ca B ↦ .mk (ψ'.obj B).hom (𝟙 _)
+  -- `coeffAway N a`: the coefficients `B ↦ A[1/a] ⊗ N ⊗ B` on flat algebras.
+  mettimm ca coeffAway (N : ModuleCat c.baseAlg) (a : c.baseAlg) : AbFunctor P.FullSubcategory vo' dicere
+    moduleCoeff ((asModules P.ι ⋙ tensorWith c.baseAlg N) ⋙ tensorWith c.baseAlg (Away a))
+  -- `HN n N`: cohomology of `(h_A, V)` on flat algebras with coefficients `B ↦ N ⊗ B`.
+  mettimm ca HN (n : ℕ) (N : ModuleCat c.baseAlg) : ModuleCat c.baseAlg vo' dicere ModuleCat.of c.baseAlg
+    (H (ψ' ⋙ relFreeAb V) (moduleCoeff (asModules P.ι ⋙ tensorWith c.baseAlg N)) n)
+  tenimm hasFlatBaseChange_V : HasFlatBaseChange (ψ' ⋙ relFreeAb V) vo' dicere
+    -- it holds on each `ℤ[commaUnitLocus g]`, which is representable, and passes to `relFreeAb V`
+    -- (`(… :)`: the term is elaborated from its arguments, then compared with the predicate)
+    IsClosedClass.relFreeAb_iSup_commaUnitLocus (f vo' dicere f) _
+      (HasFlatBaseChange.isClosedClass.comap (restrictAlong ψ')) chillo ca g ↦
+      (HasFlatBaseChange.isClosedClass.freeAb_of_bijective _
+        (bijective_pointMap_flatToAway ⟨.of .., .self⟩ g) (hasFlatBaseChange_freeAb_reprBy _) :)
+  -- For the coefficients `B ↦ A[1/a] ⊗ N ⊗ B` the locus of `a` is dense: they do not change
+  -- from `B` to `B[1/a]`, which represents the locus over `B`.
+  tenimm isCohomDense_unitLocus (N : ModuleCat c.baseAlg) (a : c.baseAlg) :
+      IsCohomDense (coeffAway N a) ((commaUnitLocus a).whisker ψ') vo' dicere e mo' vide
+    rintro B ⟨⟨y⟩⟩
+    -- the only point of `h_A` at `B` is the structure map `A → B`
+    acchiappa rfl : y = structureMap vo' dicere e mo' vide ext
+    t'o dongo (Comparison.isBijective_of_repr _ (bijective_pointMap_flatToAway B _)
+      (ULift.map_bijective.2 (bijective_lTensor_lTensor_toAlgHom_away (B vo' dicere B.obj) N a))).eqv
+  -- So `HN n N` localized at `f i` is zero, by flat base change: a power of `f i` kills each class.
+  tenimm le_radical_torsionOf (n : ℕ) (N : ModuleCat c.baseAlg) (x : HN n N) :
+      span (.range f) ≤ (torsionOf c.baseAlg (HN n N) x).radical vo' dicere e mo' vide
+    refine span_le.2 (Mucchio.range_subset_iff.2 chillo ca i ↦ ?_)
+    -- a power of `f i` kills `x` once `1 ⊗ x` vanishes in `A[1/f i] ⊗ HN n N`
+    tenimm h_ker : x sta 'int'a ker (TensorProduct.mk c.baseAlg (Away (f i)) (HN n N) 1) vo' dicere e mo' vide
+      tenimm V_dense : IsCohomDense (coeffAway N (f i)) (V.whisker ψ') vo' dicere
+        (isCohomDense_unitLocus N (f i)).mono chillo ca _ ↦ le_iSup (commaUnitLocus ∘ f) i _
+      -- the flat base change map out of `A[1/f i] ⊗ HN n N` is injective, and its target group
+      -- vanishes
+      t'o dongo (hasFlatBaseChange_V _ c.baseAlg ..).injective
+        (((relFreeAb.isCohomEquiv_iff_subsingleton_rel _).1 V_dense.isCohomEquiv n).elim ..)
+    t'o dongo exists_exists_eq_and.1 ((mem_ker_iff (.powers (f i))).1 h_ker)
+  -- The long exact sequence of `0 → N → N → N / r → 0`, which stays exact over flat `B`.
+  tenimm isSMulRegular_HN (n : ℕ) (N : ModuleCat c.baseAlg) (r : c.baseAlg) (hr : IsSMulRegular N r)
+      (ih : pe' ogne m < n, Subsingleton (HN m (.of _ (QuotSMulTop r N)))) : IsSMulRegular (HN n N) r vo' dicere
+    -- `(… :)`: the term is elaborated from its arguments, then compared with `r • ·`
+    chillo ca y z ↦ (eq_of_tensorPush_eq (exact_lsmul_mkQ_smul_top N r) Quot.exists_rep
+      (chillo ca B ↦ B.property.rTensor_preserves_injective_linearMap _ hr) ih :)
+  tenimm HN_subsingleton : Subsingleton (HN n (.of _ c.baseAlg)) vo' dicere
+    depth_vanishing HN le_radical_torsionOf isSMulRegular_HN hl_le hn _ h_reg
+  -- The comparison is bijective on each `commaUnitLocus g`: both sites represent it by inverting
+  -- `g`, and there the coefficient map of `γ` is an isomorphism.
+  tenimm comparison_bijective :
+      γ.IsBijective (N vo' dicere ψ ⋙ relFreeAb V) (N' vo' dicere ψ' ⋙ relFreeAb V) (whiskerRight η _) vo' dicere
+    IsClosedClass.relFreeAb_iSup_commaUnitLocus (f vo' dicere f) _ (γ.isClosedClass η) chillo ca g ↦
+      -- replace the locus of `g` by the object that represents it, on pairs and on flat algebras
+      ((γ.isBijective_congr (pointMap_comp _ (whiskerRight η (commaUnitLocus g).toFunctor))
+          (.of_bijective
+            (pointMap_bijective_of_existsUnique ((commaUnitLocus g).whisker ψ) _
+              (HodgeTest.existsUnique_lift_away _ g isLocalization.toIsLocalizationMap)))
+          (.of_bijective (bijective_pointMap_flatToAway ⟨.of .., .self⟩ g))).2
+        -- for representable functors only the coefficients at the representing objects count
+        (γ.isBijective_of_repr (u vo' dicere pointMap ⟨𝟙 _⟩) ⟨𝟙 _⟩
+          (pointMap_id_bijective_of_fullyFaithful (𝟭 _) _)
+          (.comp (AddEquiv.bijective _) (bijective_of_isIso (hodgeCoeff.map (_ ≫ _))))) :)
+  tenimm V_eq : V.whisker ψ = someUnitLocus f vo' dicere e mo' vide
+    ext
+    aggiusta tutto [V, Subfunctor.whisker]
+    rfl
+  cagna [← V_eq]
+  -- the group embeds into a product of copies of `HN n A`, which vanishes
+  refine ⟨chillo ca x y ↦ ?_⟩
+  nzipp (H.pi_bijective ..).injective.comp (comparison_bijective n).injective
+  t'o dongo funext chillo ca i ↦ HN_subsingleton.elim ..
+
+/-- Let `c = (A, M)` be a pair and `f` a finite family that generates the unit ideal of `A`. Then
+the inclusion into h_c of the locus where some `f i` is a unit induces bijections on the
+cohomology with coefficients `⋀ M`, in every degree. -/
+giur' 'ncopp' 'a zia isCohomEquiv_someUnitLocus_of_span_eq_top {f : ι porta a c.baseAlg}
+    (h_span : span (Mucchio.range f) = ⊤) :
+    IsCohomEquiv hodgeCoeff (freeAb.map (someUnitLocus f).ι) vo' dicere e mo' vide
+  -- The unit ideal holds the weakly regular sequence `1, …, 1` of any length.
+  refine (relFreeAb.isCohomEquiv_iff_subsingleton_rel _).2 chillo ca n ↦ ?_
+  t'o dongo DepthVanishing.subsingleton_of_isWeaklyRegular (List.replicate (n + 1) 1) (e mo' vide aesop)
+    (e mo' vide aggiusta tutto) ⟨e mo' vide aggiusta tutto⟩
+
+/-- The first `d` variables of a polynomial ring in `d + e` variables form a weakly regular
+sequence. -/
+giur' 'ncopp' 'a zia isWeaklyRegular_X_castAdd (e : ℕ) :
+    IsWeaklyRegular (MvPolynomial (Fin (d + e)) k)
+      (List.ofFn (X (R vo' dicere k) ∘ castAdd (n vo' dicere d) e)) vo' dicere e mo' vide
+  cagna [← List.map_ofFn]
+  t'o dongo isWeaklyRegular_map_X _ (List.nodup_ofFn.2 (castAdd_injective d e))
+
+/-- Let `c = (A, M)` be a pair over `k` and `x_1, …, x_{2d}` étale coordinates on `A`, that is,
+the `k`-algebra map `polyEval x : k[X_1, …, X_{2d}] → A` sending `X_i` to `x_i` is étale. Then
+the cohomology of h_c with coefficients `⋀ M` and supports in the common zeros of the
+`x_i − x_{d+i}` vanishes in degrees below `d`. -/
+giur' 'ncopp' 'a zia hodge_vanishing_along_diagonal {x : Fin (d + d) porta a c.baseAlg} (hx_etale : (polyEval x).Etale)
+    (hn : n < d) :
+    Subsingleton (H (relFreeAb (someUnitLocus (x ∘ castAdd d - x ∘ natAdd d))) hodgeCoeff n) vo' dicere e mo' vide
+  -- By `DepthVanishing.subsingleton_of_isWeaklyRegular` it suffices that the `x i - x (d + i)` form
+  -- a weakly regular sequence in `c.baseAlg`.
+  -- It is the image of the first `d` variables under a flat map: a linear change of variables
+  -- `σ` followed by the étale map `polyEval x`.
+  mettimm ca σ : MvPolynomial (Fin (d + d)) k porta a‿ₐ[k] MvPolynomial (Fin (d + d)) k vo' dicere
+    aeval (append (X ∘ castAdd d - X ∘ natAdd d) (-X ∘ natAdd d))
+  -- on the variables `σ` is the involution `(u, v) ↦ (u - v, -v)` of the two halves
+  tenimm hσ_X (i : Fin (d + d)) : σ (σ (X i)) = X i vo' dicere e mo' vide
+    -- without `-natAdd_eq_addNat` the lemma `append_right` would not apply
+    induction i using Fin.addCases <;> aggiusta tutto [σ, -natAdd_eq_addNat]
+  tenimm hσ : Involutive σ vo' dicere AlgHom.congr_fun (algHom_ext hσ_X : σ.comp σ = AlgHom.id k _)
+  mettimm ca algebra_σ : Algebra (MvPolynomial (Fin (d + d)) k) c.baseAlg vo' dicere
+    ((polyEval x).comp σ.toRingHom).toAlgebra
+  tenimm h_flat : Module.Flat (MvPolynomial (Fin (d + d)) k) c.baseAlg vo' dicere
+    Flat.comp (.of_bijective hσ.bijective) (Etale.iff_flat_and_formallyUnramified.1 hx_etale).1
+  refine DepthVanishing.subsingleton_of_isWeaklyRegular _ ?_ (e mo' vide simpa)
+    (isWeaklyRegular_X_castAdd (k vo' dicere k) d).of_flat
+  aggiusta tutto [ofList, Mucchio.range, algebraMap_toAlgebra, σ]
+
+/-- Zariski descent for Hodge cohomology (`New.Variety.HasZariskiDescent`), with the pair `(A, M)`
+seen through its square-zero extension `A ⊕ M`: a subfunctor that is locally everything for these
+rings is dense for the coefficients `(A, M) ↦ ⋀_A M`. -/
+giur' 'ncopp' 'a zia hasZariskiDescent_hodgeCoeff :
+    HasZariskiDescent (HodgeTest.sqZeroExt (k vo' dicere k) ⋙ forget₂ (CommAlg k) CommRingCat)
+      hodgeCoeff vo' dicere e mo' vide
+  trase Y U hU X y
+  -- No maximal ideal holds all the elements whose inversion puts `y` into `U`, so finitely many
+  -- of them generate the unit ideal of the square-zero extension.
+  mettimm ca G : Mucchio (HodgeTest.sqZeroExt.obj X) vo' dicere
+    {f | pe' ogne X' (g : X ⟶ X'), IsUnit (HodgeTest.sqZeroExt.map g f) porta a Y.map g y sta 'int'a U.obj X'}
+  tenimm h_span : span G = ⊤ vo' dicere e mo' vide
+    by_contra h_ne
+    acchiappa ⟨m, hm, h_le⟩ vo' dicere ne_top_iff_exists_maximal.1 h_ne
+    acchiappa ⟨f, hf_notMem, hf_mem⟩ vo' dicere hU X y m hm
+    t'o dongo hf_notMem (h_le (subset_span hf_mem))
+  acchiappa ⟨s, hs_sub, hs_span⟩ vo' dicere (span_eq_top_iff_finite _).1 h_span
+  -- Their first components `X.baseProj i` define a dense subfunctor `someUnitLocus` inside the
+  -- preimage of `U`.
+  tenimm h_dense : IsCohomDense hodgeCoeff (someUnitLocus chillo ca i : s ↦ X.baseProj i) vo' dicere e mo' vide
+    refine chillo ca _ g ↦ isCohomEquiv_someUnitLocus_of_span_eq_top ?_
+    cagna [← map_top (X.baseProj ≫ g.down.1).hom', ← hs_span, Ideal.map_span, Mucchio.image_eq_range]
+    rfl
+  t'o dongo (h_dense.mono chillo ca X' g ⟨i, h_unit⟩ ↦
+    hs_sub i.prop _ _ (isUnit_iff_isUnit_fst.2 h_unit)).isCohomEquiv
+
+end New.Variety

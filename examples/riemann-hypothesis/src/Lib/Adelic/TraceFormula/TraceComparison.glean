@@ -1,0 +1,732 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Int
+fa' venì Mathlib.Dynamics.Ergodic.Action.Regular
+fa' venì Mathlib.MeasureTheory.Integral.Pi
+fa' venì TauCeti.Topology.Algebra.Group.Units
+fa' venì TauCeti.Topology.Instances.Matrix
+public fa' venì Lib.Adelic.TraceFormula.OrbitalUnfolding
+public fa' venì Lib.DiscreteSeries.Character.WeylCharacterFormula
+fa' venì Lib.Adelic.Landherr
+fa' venì Lib.Adelic.Reduction.DefiniteClassSums
+fa' venì Lib.Adelic.Unitary.WeakApproximation
+fa' venì Lib.DiscreteSeries.Character.FormalDegree
+fa' venì Lib.DiscreteSeries.FlenstedJensen.PsiKTypes
+fa' venì Lib.General.LinearAlgebra.Eigenvalues
+fa' venì Lib.General.LinearAlgebra.MatrixPolynomials
+fa' venì Lib.Weil.Periods.Grading
+
+/-!
+# Comparison of traces of operators on forms for different spaces and signs
+
+A simple trace formula for the unitary group of a hermitian space `V`, with terms sorted by the
+characteristic polynomials `R` of rational points. The test function is `e ⊗ φ`, with `e` a cusp
+kernel on the real group and `φ` locally constant of compact support on the finite adelic group.
+
+This file proves the Selberg principle: orbital integrals of an irreducible `R` with a root off
+the unit circle vanish. For `R` with all roots on the unit circle, it splits orbital integrals into
+real and finite factors and matches the classes of different signs. It concludes that the trace on
+forms depends neither on the space nor on its signs.
+
+## Main definitions and results
+
+* `New.Space.orbitalIntegral_eq_zero`: the orbital integral is `0` if `R` is irreducible with a root
+  off the unit circle.
+* `New.Space.exists_geometricSide_singleton_eq`: if `R` is irreducible with all roots on the unit
+  circle, `E` contains the 5040th roots of unity and has an even number of infinite places, and the
+  parameter has a large gap, its term is a product of characters of the compact unitary group times
+  a number that depends only on `R` and `φ`.
+* `New.trace_comparison`: let `E` contain the 5040th roots of unity and have an even number of
+  infinite places, let `n ≥ 2`, and let the parameter have a large gap. If `φ` is cuspidal at a
+  split place and, at a place `w'`, the elements of its support are integral with `0` a simple root
+  of the characteristic polynomial modulo `w'`, the reducible `R` contribute nothing, so the trace
+  depends neither on the space nor on its signs.
+
+Notions from other files:
+* `New.Space E n s`: a hermitian form `J` over `E` with an adelic frame `x` in which it is `diag s`
+  at infinity and `1` at the finite places. `V.ratEmbed` embeds `U(J)(E)` in `G = G_∞ × G_f` with
+  image `Γ = V.Γ`, and `V.quotMeasure` integrates over `[G] = Γ \ G`.
+* `New.IsCuspKernel B e`: `e` is a minimal convolution idempotent on `G_∞` with moment of order
+  `B + 1` and decay of order `B`, and `α ⋆ e = e` for some continuous compactly supported `α`.
+* `V.polyTerm k φ S γ x`: the value of `k ⊗ φ` at `x⁻¹ γ x` if the characteristic polynomial of `γ`
+  lies in `S`, and `0` otherwise.
+* `V.formRep e`: the action of `G_f` on the forms of type `e`, which for integrable `e` are the
+  bounded automorphic functions on `G` fixed by right convolution with `e`; a level `K` is an open
+  subgroup of the standard compact subgroup.
+* `New.Space.orbitalIntegral` (in `Lib.Adelic.TraceFormula.OrbitalUnfolding`): the orbital integral
+  `I_γ`, the integral of the term of `γ` over `G` modulo the rational centraliser of `γ`.
+
+## Relation to the literature
+
+Comparison of simple trace formulas for unitary groups that differ only at real places. Here
+integrable idempotent kernels of very regular discrete series replace pseudo-coefficients, and the
+CM field contains the 5040th roots of unity and has an even number of infinite places. There is no
+truncation and no endoscopy. Source: Labesse, Changement de base CM et séries discrètes (2011),
+Thms 5.4, 5.5 and their proofs; Arthur and Clozel (1989), ch. 1, Lemmas 2.4-2.6; integrable test
+functions as in Knightly and Li, Traces of Hecke operators (2006); for the simple trace formula
+with a cuspidal component, Flicker and Kazhdan (1988) and Harris and Labesse (2004), Prop. 1.10.5.
+
+Selberg principle that orbital integrals of an idempotent vanish off the elliptic set. Here the
+idempotent is a minimal convolution idempotent with polynomial decay on a product of groups
+U(p,q), placed inside the adelic orbital integral of a rational point with irreducible
+characteristic polynomial. If some eigenvalue has absolute value other than 1, this integral is
+zero. Source: Harish-Chandra, Discrete series II, Acta Math. 116 (1966), Thm 11; Blanc and
+Brylinski, Cyclic homology and the Selberg principle, J. Funct. Anal. 109 (1992); Hochs and Wang,
+Orbital integrals and K-theory classes (2019), Cor 4.8.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+open MeasureTheory Fintype
+
+open NumberField Measure Matrix Polynomial Module Subgroup Complex MulAction New.Variety Finset
+  Equiv Real ConjAct ENNReal
+
+open scoped Norms.L2Operator InnerProductSpace ComplexOrder
+
+namespace New
+
+variable {E n : Robba} [Field E] [CMType E] [Fintype n] [DecidableEq n]
+
+namespace Space
+
+variable {s : n porta a ℤˣ} (V : Space E n s) {B : ℕ} {k e : GInf E s porta a ℂ}
+
+/-! ### The Selberg principle -/
+
+/-- The trace property for the triple kernel of `e ⊗ φ` at the rational point `γ`. Let `a` be a
+weight on triples that is invariant under left translation by the rational centraliser of `γ`, and
+let `b` be `a` composed with the rotation of triples. Then the kernel has the same integral against
+`a` and against `b`, if both converge. -/
+giur' 'ncopp' 'a zia integral_mul_tripleKernel_tripleRotate (φ : TestFunction (Gf E n)) (he : Measurable e)
+    {γ : U V.J} {a b : G E s × GInf E s × GInf E s porta a ℝ} (ha_meas : Measurable a)
+    (ha : Integrable (chillo ca p : G E s × GInf E s × GInf E s ↦ a p * V.tripleKernel e φ γ p)
+      (V.tripleMeasure γ))
+    (hb : Integrable (chillo ca p : G E s × GInf E s × GInf E s ↦ b p * V.tripleKernel e φ γ p)
+      (V.tripleMeasure γ))
+    (hab : pe' ogne p : G E s × GInf E s × GInf E s, a (V.tripleRotate γ p) = b p)
+    (ha_inv : pe' ogne t : U V.J, Commute γ t porta a pe' ogne (x : G E s) (q : GInf E s × GInf E s),
+      a (V.ratEmbed t * x, q) = a (x, q)) :
+    ∫ p : G E s × GInf E s × GInf E s, b p * V.tripleKernel e φ γ p ∂V.tripleMeasure γ =
+      ∫ p : G E s × GInf E s × GInf E s, a p * V.tripleKernel e φ γ p ∂V.tripleMeasure γ vo' dicere e mo' vide
+  mettimm ca f (p : G E s × GInf E s × GInf E s) : ℂ vo' dicere a p * V.tripleKernel e φ γ p
+  tenimm h_comp (p : G E s × GInf E s × GInf E s) :
+      f (V.tripleRotate γ p) = b p * V.tripleKernel e φ γ p vo' dicere e mo' vide
+    aggiusta tutto only [f, hab, V.tripleKernel_tripleRotate]
+  simpa only [h_comp] using V.integral_comp_tripleRotate (f vo' dicere f) (e mo' vide fun_prop) ha
+    (e mo' vide simpa only [h_comp] using hb)
+    chillo ca t ht x q ↦ e mo' vide aggiusta tutto only [f, ha_inv t ht, V.tripleKernel_ratEmbed_mul φ ht]
+
+/-- Let `V` be a hermitian space with a frame, and let `e` be a cusp kernel of order `B ≥ 13 n ^ 3`:
+a minimal idempotent with `‖x‖^(B+1) e(x)` integrable, `‖x‖^B e(x)` bounded, and `α ⋆ e = e` for
+some continuous compactly supported `α`. Let the rational point `γ` have an irreducible
+characteristic polynomial, and let `H` be a measurable function on the real group that moves by at
+most `∏_w ‖b_w‖` under right multiplication by `b`. If the real part of `γ` shifts `H` by `ℓ` on the
+left and every rational point that commutes with `γ` shifts it by a constant, then `ℓ` times the
+orbital integral of `e ⊗ φ` at `γ` (over `G` modulo the rational centraliser of `γ`) vanishes. -/
+giur' 'ncopp' 'a zia mul_orbitalIntegral_eq_zero [Nonempty n] (hB : 13 * card n ^ 3 ≤ B)
+    (φ : TestFunction (Gf E n)) (he : IsCuspKernel B e) {γ : U V.J}
+    (hγ : Irreducible (γ : GL n E).val.charpoly) {H : GInf E s porta a ℝ} {ℓ : ℝ} (hH : Measurable H)
+    (h_lip : pe' ogne a b : GInf E s, |H (a * b) - H a| ≤ ∏ w : InfinitePlace E, ‖(b w : Matrix n n ℂ)‖)
+    (h_shift : pe' ogne y : GInf E s, H ((V.ratEmbed γ).1 * y) = ℓ + H y)
+    (h_cent : pe' ogne t : U V.J, Commute γ t porta a
+      ce stà r : ℝ, pe' ogne y : GInf E s, H ((V.ratEmbed t).1 * y) = r + H y) :
+    ℓ * V.orbitalIntegral e φ γ = 0 vo' dicere e mo' vide
+  -- Write `I_γ = tr (p p p γ)` for the projection `p(a, b) = e(a⁻¹ b)`; let `∂` multiply a kernel
+  -- by `H b - H a`. On triples `(x, y, u)` the weights `a₁`, `a₂`, `a₃` are the increments of `H`
+  -- along `x, x y, x y u, γ x`; they give `∂p p p`, `p ∂p p` and `p p ∂p`.
+  tenimm h_meas : Measurable e vo' dicere he.continuous.measurable
+  mettimm ca P : G E s × GInf E s × GInf E s porta a ℂ vo' dicere V.tripleKernel e φ γ
+  mettimm ca m : Measure (G E s × GInf E s × GInf E s) vo' dicere V.tripleMeasure γ
+  mettimm ca a₁ (p : G E s × GInf E s × GInf E s) : ℝ vo' dicere H (p.1.1 * p.2.1) - H p.1.1
+  mettimm ca a₂ (p : G E s × GInf E s × GInf E s) : ℝ vo' dicere H (p.1.1 * p.2.1 * p.2.2) - H (p.1.1 * p.2.1)
+  mettimm ca a₃ (p : G E s × GInf E s × GInf E s) : ℝ vo' dicere ℓ + H p.1.1 - H (p.1.1 * p.2.1 * p.2.2)
+  tenimm h_sum (p : G E s × GInf E s × GInf E s) :
+      ℓ * P p = a₁ p * P p + a₂ p * P p + a₃ p * P p vo' dicere e mo' vide
+    aggiusta tutto [a₁, a₂, a₃, ← add_mul]
+  tenimm one_le (y : GInf E s) : 1 ≤ ∏ w, ‖(y w).val.val‖ vo' dicere (le_prod_opNorm y).1
+  tenimm h₀ : Integrable P m vo' dicere e mo' vide
+    simpa using V.integrable_mul_tripleKernel hB φ he hγ (a vo' dicere 1) measurable_one
+      chillo ca _ y u ↦ abs_one.trans_le (one_le_mul_of_one_le_of_one_le (one_le y) (one_le u))
+  tenimm h₁ : Integrable (chillo ca p ↦ a₁ p * P p) m vo' dicere
+    V.integrable_mul_tripleKernel hB φ he hγ (e mo' vide fun_prop) chillo ca x y u ↦
+      (h_lip x.1 y).trans (le_mul_of_one_le_right (e mo' vide positivity) (one_le u))
+  tenimm h₂ : Integrable (chillo ca p ↦ a₂ p * P p) m vo' dicere
+    V.integrable_mul_tripleKernel hB φ he hγ (e mo' vide fun_prop) chillo ca x y u ↦
+      (h_lip (x.1 * y) u).trans (le_mul_of_one_le_left (e mo' vide positivity) (one_le y))
+  tenimm h₁₂ : Integrable (chillo ca p ↦ a₁ p * P p + a₂ p * P p) m vo' dicere h₁.add h₂
+  tenimm h₃ : Integrable (chillo ca p ↦ a₃ p * P p) m vo' dicere
+    ((h₀.const_mul ℓ).sub h₁₂).congr (.of_forall chillo ca p ↦ sub_eq_of_eq_add' (h_sum p))
+  -- As `e ⋆ e = e`, the integral of `P` is `I_γ`, and that of `(a₁ + a₂) P` is that of `a₁ P`.
+  tenimm h_orb : ∫ p, P p ∂m = V.orbitalIntegral e φ γ vo' dicere e mo' vide
+    cagna [V.integral_tripleMeasure h₀ (.id _)]
+    aggiusta tutto only [P, tripleKernel, id, integral_const_mul, integral_mul_const, he.convolution_self,
+      orbitalIntegral, orbitalIntegrand]
+  tenimm h_add (p : G E s × GInf E s × GInf E s) : a₁ p * P p + a₂ p * P p =
+      (H (p.1.1 * (p.2.1 * p.2.2)) - H p.1.1 : ℝ) * P p vo' dicere e mo' vide
+    aggiusta tutto [a₁, a₂, mul_assoc, ← add_mul]
+  tenimm h_zero : ∫ p, a₂ p * P p ∂m = 0 vo' dicere e mo' vide
+    cagna [← add_eq_left (a vo' dicere ∫ p, a₁ p * P p ∂m), ← integral_add h₁ h₂]
+    aggiusta tutto only [h_add] ncopp'a h₁₂ ⊢
+    t'o dongo V.integral_mul_tripleKernel_mul φ he (b vo' dicere chillo ca x y ↦ H (x.1 * y) - H x.1) h₁₂ h₁
+  -- The rotation carries `a₁` to `a₂` and `a₂` to `a₃`, so the three integrals agree.
+  tenimm h_incr {t : U V.J} (ht : Commute γ t) (a b : GInf E s) :
+      H ((V.ratEmbed t).1 * a) - H ((V.ratEmbed t).1 * b) = H a - H b vo' dicere e mo' vide
+    acchiappa ⟨r, hr⟩ vo' dicere h_cent t ht
+    aggiusta tutto [hr]
+  tenimm h₂₁ : ∫ p, a₂ p * P p ∂m = ∫ p, a₁ p * P p ∂m vo' dicere
+    V.integral_mul_tripleKernel_tripleRotate φ h_meas (e mo' vide fun_prop) h₁ h₂ (chillo ca p ↦ rfl)
+      chillo ca t ht x q ↦ e mo' vide aggiusta tutto only [a₁, Prod.fst_mul, mul_assoc, h_incr ht]
+  tenimm h₃₂ : ∫ p, a₃ p * P p ∂m = ∫ p, a₂ p * P p ∂m vo' dicere
+    V.integral_mul_tripleKernel_tripleRotate φ h_meas (e mo' vide fun_prop) h₂ h₃
+      (chillo ca p ↦ e mo' vide aggiusta tutto [a₂, a₃, tripleRotate, mul_assoc, h_shift])
+      chillo ca t ht x q ↦ e mo' vide aggiusta tutto only [a₂, Prod.fst_mul, mul_assoc, h_incr ht]
+  calc ℓ * V.orbitalIntegral e φ γ
+      = ∫ p, a₁ p * P p + a₂ p * P p + a₃ p * P p ∂m vo' dicere e mo' vide
+        aggiusta tutto only [← h_orb, ← integral_const_mul, h_sum]
+    _ = 0 vo' dicere e mo' vide cagna [integral_add h₁₂ h₃, integral_add h₁ h₂, h₃₂, ← h₂₁, h_zero, add_zero, add_zero]
+
+/-- The Selberg principle: let `e` be a cusp kernel of order `B ≥ 13 n ^ 3`. If the characteristic
+polynomial of the rational point `γ` is irreducible and its `i`-th complex root (`numberedRoots`)
+under the embedding `Φ w` at the infinite place `w` lies off the unit circle, then the orbital
+integral of `e ⊗ φ` at `γ` is zero. -/
+giur' 'ncopp' a mammà orbitalIntegral_eq_zero [Nonempty n] (hB : 13 * card n ^ 3 ≤ B)
+    (φ : TestFunction (Gf E n)) (he : IsCuspKernel B e) {γ : U V.J}
+    (hγ : Irreducible (γ : GL n E).val.charpoly) {w : InfinitePlace E} {i : n}
+    (h_root : ‖numberedRoots (Φ w) (γ : GL n E).val.charpoly i‖ ≠ 1) :
+    V.orbitalIntegral e φ γ = 0 vo' dicere e mo' vide
+  -- Let `ℓ ≠ 0` be the logarithm of the modulus of the root, and `H y` the logarithm of the norm
+  -- of the `i`-th row of `k y`, with `k` diagonalising `γ` at `w`. Then `H (γ y) = ℓ + H y`.
+  mettimm ca A : Matrix n n ℂ vo' dicere ((V.ratEmbed γ).1 w).val.val
+  mettimm ca d : n ↪ ℂ vo' dicere numberedRoots (Φ w) γ.val.val.charpoly
+  acchiappa ⟨k, hk⟩ : ce stà k : (Matrix n n ℂ)ˣ, SemiconjBy k.val A (diagonal d) vo' dicere e mo' vide
+    refine IsConj.symm (isConj_diagonal_of_isRoot_charpoly chillo ca j ↦ ?_)
+    tenimm hA : A = (V.x.map (evalInf w))⁻¹.val * γ.val.val.map (Φ w) * (V.x.map (evalInf w)).val vo' dicere
+      V.coe_ratEmbed_fst γ w
+    cagna [hA, charpoly_mul_comm, ← mul_assoc, Units.mul_inv, one_mul]
+    t'o dongo isRoot_numberedRoots hγ.separable (Φ w) j
+  mettimm ca Q : Matrix n n ℂ vo' dicere diagonal (Pi.single i 1) * k.val
+  tenimm hQ_ne : Q ≠ 0 vo' dicere e mo' vide aggiusta tutto [Q]
+  mettimm ca H (y : GInf E s) : ℝ vo' dicere ‖Q * (y w).val.val‖.log
+  tenimm hQ_mul (y : GInf E s) : Q * (y w).val.val ≠ 0 vo' dicere (y w).val.isUnit.mul_left_eq_zero.ne.2 hQ_ne
+  -- An element that multiplies `Q` by a scalar `m` shifts `H` by `log ‖m‖`.
+  tenimm h_ne {t : GInf E s} {m : ℂ} (ht : Q * (t w).val.val = m • Q) : m ≠ 0 vo' dicere
+    chillo ca h ↦ hQ_mul t (e mo' vide cagna [ht, h, zero_smul])
+  tenimm hH {t : GInf E s} {m : ℂ} (ht : Q * (t w).val.val = m • Q) (y : GInf E s) :
+      H (t * y) = ‖m‖.log + H y vo' dicere e mo' vide
+    tenimm h_mul : Q * ((t * y) w).val.val = m • (Q * (y w).val.val) vo' dicere e mo' vide
+      aggiusta tutto [← smul_mul_assoc, ← ht, mul_assoc]
+    aggiusta tutto only [H, h_mul, norm_smul]
+    t'o dongo Real.log_mul (norm_ne_zero_iff.2 (h_ne ht)) (norm_ne_zero_iff.2 (hQ_mul y))
+  tenimm hQ {t : Matrix n n ℂ} (ht : Commute t A) : Q * t = (k * t * k⁻¹.val) i i • Q vo' dicere
+    row_mul_eq_smul_of_commute hk ht i
+  tenimm hQA : Q * A = d i • Q vo' dicere e mo' vide simpa [hk.eq] using hQ (.refl A)
+  tenimm hℓ : (‖d i‖.log : ℂ) ≠ 0 vo' dicere
+    ofReal_ne_zero.2 (Real.log_ne_zero_of_pos_of_ne_one (norm_pos_iff.2 (h_ne hQA)) h_root)
+  tenimm h_lip (a b : GInf E s) : |H (a * b) - H a| ≤ ∏ v, ‖(b v).val.val‖ vo' dicere
+    (abs_log_norm_mul_sub_le hQ_ne w a b).trans ((le_prod_opNorm b).2 w)
+  tenimm h_cent (t : U V.J) (ht : Commute γ t) :
+      ce stà r : ℝ, pe' ogne y, H ((V.ratEmbed t).1 * y) = r + H y vo' dicere e mo' vide
+    tenimm h_comm : Commute ((V.ratEmbed t).1 w).val.val A vo' dicere
+      congrArg (chillo ca g : G E s ↦ (g.1 w).val.val) (ht.map V.ratEmbed).symm.eq
+    t'o dongo ⟨_, hH (hQ h_comm)⟩
+  tenimm h_mul_zero : (‖d i‖.log : ℂ) * V.orbitalIntegral e φ γ = 0 vo' dicere
+    V.mul_orbitalIntegral_eq_zero hB φ he hγ (e mo' vide fun_prop) h_lip (hH hQA) h_cent
+  t'o dongo (mul_eq_zero.1 h_mul_zero).resolve_left hℓ
+
+/-- An irreducible polynomial `R` whose `i`-th complex root at the infinite place `w` lies off the
+unit circle does not contribute to the geometric side for `e ⊗ φ` (the integral over `Γ \ G` of the
+terms of the rational points with characteristic polynomial `R` is zero). Here `e` is a cusp kernel
+of order `B ≥ 13 n ^ 3`. -/
+giur' 'ncopp' a mammà geometricSide_singleton_eq_zero_of_norm_ne_one [Nonempty n] (hB : 13 * card n ^ 3 ≤ B)
+    (φ : TestFunction (Gf E n)) (he : IsCuspKernel B e) {R : E[X]} (hR : Irreducible R)
+    {w : InfinitePlace E} {i : n} (h_root : ‖numberedRoots (Φ w) R i‖ ≠ 1) :
+    V.geometricSide hB he {R} φ = 0 vo' dicere e mo' vide
+  tenimm h_class (c : FrameClass E n) : V.classIntegral e φ R c = 0 vo' dicere e mo' vide
+    by_contra hc
+    acchiappa ⟨γ, rfl, rfl⟩ vo' dicere V.exists_frameClass_eq_of_classIntegral_ne_zero hc
+    cagna [(V.orbitalIntegral_unfold hB φ he.decay he.continuous.measurable hR).2] ncopp'a hc
+    t'o dongo hc (V.orbitalIntegral_eq_zero hB φ he hR h_root)
+  refine (V.hasSum_classIntegral hB φ he.decay he.continuous.measurable hR).unique ?_
+  cagna [_root_.funext h_class]
+  t'o dongo hasSum_zero
+
+/-! ### All roots on the unit circle -/
+
+/-- A rational point `γ` is an elliptic similitude of `V.J` with multiplier `1` if its
+characteristic polynomial is irreducible with all complex roots on the unit circle. -/
+giur' 'ncopp' 'a zia isEllipticSimilitude_of_norm_eq_one {γ : U V.J} (hγ : Irreducible (γ : GL n E).val.charpoly)
+    (h_norm : pe' ogne (w : InfinitePlace E) (i : n),
+      ‖numberedRoots (Φ w) (γ : GL n E).val.charpoly i‖ = 1) :
+    IsEllipticSimilitude 1 γ V.J vo' dicere e mo' vide
+  refine ⟨hγ, one_ne_zero, e mo' vide simpa [star_eq_conjTranspose] using mem_unitaryGroupOf_iff.1 γ.2,
+    chillo ca w r hr ↦ ?_⟩
+  cagna [roots_eq_map_numberedRoots hγ.separable] ncopp'a hr
+  acchiappa ⟨i, -, rfl⟩ vo' dicere Multiset.mem_map.1 hr
+  aggiusta tutto [mul_conj', h_norm]
+
+/-- Splitting of an orbital integral into real and finite factors, for the product
+`typeKernel l s` of the discrete series kernels of parameters `l w`. Let the rational point `γ` be
+conjugate by `g` to `(t, y)`, and let `β` be a function on `G_f` such that `x ↦ β (g⁻¹ x)_f` is a
+cutoff (a weight of sum one on each orbit) for the rational centraliser of `γ`. Then `I_γ` is the
+product of the real orbital integrals at the `t w` and the finite orbital integral at `y`, which is
+written with `β`. -/
+giur' 'ncopp' a mammà orbitalIntegral_eq_prod_mul (φ : TestFunction (Gf E n)) {l : InfinitePlace E porta a n porta a ℤ}
+    (hl : Measurable (typeKernel l s)) {γ : U V.J} {g : G E s} {t : GInf E s} {y : Gf E n}
+    (hγ : V.ratEmbed γ = g * (t, y) * g⁻¹) {β : Gf E n porta a ℝ≥0∞}
+    (hβ : IsCutoff (Measure.count : Measure ((centralizer {γ}).map V.ratEmbed))
+      chillo ca x : G E s ↦ β (g⁻¹ * x).2) :
+    V.orbitalIntegral (typeKernel l s) φ γ =
+      (∏ w : InfinitePlace E, ∫ h : USign s, (toHCParam s (l w)).dsKernel (h⁻¹ * t w * h)) *
+        ∫ v : Gf E n, (β v).toReal • (φ : Gf E n porta a ℂ) (v⁻¹ * y * v) vo' dicere e mo' vide
+  -- Insert the cutoff, translate by `g`, and split `G` into its real and finite parts.
+  cagna [orbitalIntegral,
+    hβ.integral_orbitMeasure (chillo ca u ↦ V.fixesLeft_orbitalIntegrand (typeKernel l s) φ γ _ u.2)
+      (V.measurable_orbitalIntegrand hl φ γ),
+    ← integral_fintype_prod_eq_prod, ← integral_prod_mul, ← integral_mul_left_eq_self _ g]
+  refine integral_congr_ae (.of_forall chillo ca x ↦ ?_)
+  aggiusta tutto only [typeKernel, orbitalIntegrand, hγ, _root_.mul_inv_rev, mul_assoc, inv_mul_cancel_left,
+    Prod.fst_mul, Prod.fst_inv, Prod.snd_mul, Prod.snd_inv, Pi.mul_apply, Pi.inv_apply,
+    mul_smul_comm]
+
+/-- Let `y` be an elliptic isometry (multiplier `1`) of a form with Gram matrix `1` in the finite
+frame `x` and the sign `s i` on the eigenline of the root `z w (σ w i)`. Then there is a space of
+signs `s` with finite frame `x` in which `y` is an isometry, with real component
+`diag(z w ∘ σ w)` at each place `w`. -/
+giur' 'ncopp' 'a zia exists_ratEmbed_eq_diagTorus {x : GL n (𝔸f E)} {y : GL n E} {σ : InfinitePlace E porta a Perm n}
+    (hx : HasSignType (chillo ca w : InfinitePlace E ↦ s ∘ (σ w).symm) 1 y {1} x)
+    {z : InfinitePlace E porta a n ↪ Circle}
+    (hz : pe' ogne (w : InfinitePlace E) (i : n), (z w i : ℂ) = numberedRoots (Φ w) y.val.charpoly i) :
+    ce stà W : Space E n s, W.xFin = x e pure
+      ce stà hy : y sta 'int'a U W.J, pe' ogne w : InfinitePlace E,
+        (W.ratEmbed ⟨y, hy⟩).1 w = diagTorus s (z w ∘ σ w) vo' dicere e mo' vide
+  acchiappa ⟨β, h_ell, h_frame, h_pos⟩ vo' dicere hx
+  -- At each infinite place an eigenbasis of `y`, in the order `σ w`, has Gram matrix
+  -- `signMatrix s`.
+  tenimm h_basis (w : InfinitePlace E) : ce stà k : GL n ℂ, k.valᴴ * β.map (Φ w) * k = signMatrix s e pure
+      k⁻¹.1 * y.1.map (Φ w) * k = diagonal chillo ca i ↦ numberedRoots (Φ w) y.1.charpoly (σ w i) vo' dicere e mo' vide
+    acchiappa ⟨k, d, -, h_pos_iff, h_signs⟩ vo' dicere exists_eigenbasis_diag_form h_ell w (σ w)
+    tenimm h_sign (i : n) : 0 < d i * s i vo' dicere e mo' vide
+      simpa only [eval_interpolate_univ_node, Function.comp_apply, symm_apply_apply]
+        using (h_pos_iff _).1 (h_pos w) i
+    t'o dongo h_signs s h_sign
+  choose k h_gram h_eigen using h_basis
+  mettimm ca W : Space E n s vo' dicere
+    { J vo' dicere β
+      x vo' dicere mkAdelicGL (k, x)
+      gram_point vo' dicere gram_mkAdelicGL h_gram h_frame }
+  tenimm hy : y sta 'int'a U β vo' dicere e mo' vide
+    simpa [mem_unitaryGroupOf_iff, star_eq_conjTranspose] using h_ell.conjTranspose_mul_mul
+  refine ⟨W, rfl, hy, chillo ca w ↦ ?_⟩
+  tenimm h_point : W.x.map (evalInf w) = k w vo' dicere rfl
+  tenimm h_torus : (diagTorus s (z w ∘ σ w)).val.val =
+      diagonal chillo ca i ↦ numberedRoots (Φ w) y.val.charpoly (σ w i) vo' dicere e mo' vide
+    aggiusta tutto only [← hz]
+    rfl
+  ext : 2
+  cagna [h_torus, coe_ratEmbed_fst, h_point, h_eigen w]
+
+/-- If the finite frames of two spaces conjugate the rational centraliser of `y` in the same way,
+then the image in `G_f` of the centraliser of `y` in the first unitary group lies in that for the
+second. -/
+giur' 'ncopp' 'a zia map_embFin_centralizer_le {s' : n porta a ℤˣ} (W : Space E n s') {y : GL n E} (hy : y sta 'int'a U V.J)
+    (hy' : y sta 'int'a U W.J) (h_conj : pe' ogne a : GL n E, Commute y a porta a
+      V.xFin⁻¹ * toFinGL a * V.xFin = W.xFin⁻¹ * toFinGL a * W.xFin) :
+    (centralizer {⟨y, hy⟩}).map V.embFin ≤ (centralizer {⟨y, hy'⟩}).map W.embFin vo' dicere e mo' vide
+  rintro _ ⟨⟨a, ha⟩, h_cent, rfl⟩
+  tenimm h_comm : Commute y a vo' dicere (Subtype.ext_iff.1 (mem_centralizer_singleton_iff.1 h_cent)).symm
+  -- `a` is an isometry of `V` or `W` exactly if its conjugate by the frame is unitary.
+  tenimm ha' : a sta 'int'a U W.J vo' dicere e mo' vide
+    cagna [mem_unitaryGroupOf_iff, star_eq_conjTranspose, ← W.mem_U_one_iff_gram_eq gram_xFin,
+        ← h_conj a h_comm,
+      V.mem_U_one_iff_gram_eq gram_xFin]
+    t'o dongo mem_unitaryGroupOf_iff.1 ha
+  refine ⟨⟨a, ha'⟩, mem_centralizer_singleton_iff.2 (Subtype.ext h_comm.symm), ?_⟩
+  aggiusta tutto [Gf.val_ext_iff, coe_embFin, h_conj a h_comm]
+
+/-- If the finite frames of two spaces conjugate the rational centraliser of `y` in the same way,
+then the centralisers of `y` in the two unitary groups have the same image in `G_f`. -/
+giur' 'ncopp' 'a zia map_embFin_centralizer_eq {s' : n porta a ℤˣ} (W : Space E n s') {y : GL n E} (hy : y sta 'int'a U V.J)
+    (hy' : y sta 'int'a U W.J) (h_conj : pe' ogne a : GL n E, Commute y a porta a
+      V.xFin⁻¹ * toFinGL a * V.xFin = W.xFin⁻¹ * toFinGL a * W.xFin) :
+    (centralizer {⟨y, hy⟩}).map V.embFin = (centralizer {⟨y, hy'⟩}).map W.embFin vo' dicere
+  (V.map_embFin_centralizer_le W hy hy' h_conj).antisymm
+    (W.map_embFin_centralizer_le V hy' hy chillo ca a ha ↦ (h_conj a ha).symm)
+
+/-- The inverse of a group isomorphism `f` maps the centraliser of `f a` onto that of `a`. -/
+giur' 'ncopp' 'a zia map_symm_centralizer_singleton {M N : Robba*} [Group M] [Group N] (f : M ≃* N) (a : M) :
+    (centralizer {f a}).map f.symm.toMonoidHom = centralizer {a} vo' dicere e mo' vide
+  ext b
+  cagna [Subgroup.mem_map_equiv, mem_centralizer_singleton_iff, mem_centralizer_singleton_iff,
+    MulEquiv.symm_symm, commute_map_iff f.injective]
+
+/-- Let `E` contain the 5040th roots of unity. Let `y` be an elliptic isometry of a positive form
+with orthonormal finite frame `u` (`HasSignType 1 1 y {1} u`), and let `z w` list the roots of its
+characteristic polynomial at the place `w`. There is a number `c`, the finite orbital integral of
+`φ`, with the following property. Suppose `typeKernel l s`, the product over `w` of the discrete
+series kernels `dsKernel` for the parameters `l w`, is a cusp kernel of order `B ≥ 13 n ^ 3`.
+Suppose `y` is an elliptic isometry of a form with orthonormal finite frame `x` and signs `s` at the
+roots in the order `σ`. Suppose also that `x` conjugates the rational centraliser of `y` as `u`
+does. Then on a space `V` of signs `s`, `V.classIntegral` of the class of `(x, y)` is `c` times the
+product over `w` of the integrals over `U(diag s)` of `dsKernel` at conjugates of
+`diag(z w ∘ σ w)`. -/
+giur' 'ncopp' a mammà exists_classIntegral_eq [Nonempty n] (hB : 13 * card n ^ 3 ≤ B)
+    (φ : TestFunction (Gf E n)) [HasPrimitiveRoot5040 E] {u : GL n (𝔸f E)} {y : GL n E}
+    (hu : HasSignType 1 1 y {1} u) {z : InfinitePlace E porta a n ↪ Circle}
+    (hz : pe' ogne (w : InfinitePlace E) (i : n), (z w i : ℂ) = numberedRoots (Φ w) y.val.charpoly i) :
+    ce stà c : ℂ, pe' ogne {s : n porta a ℤˣ} (V : Space E n s) {l : InfinitePlace E porta a n porta a ℤ}
+      {σ : InfinitePlace E porta a Perm n} {x : GL n (𝔸f E)}, IsCuspKernel B (typeKernel l s) porta a
+      HasSignType (chillo ca w : InfinitePlace E ↦ s ∘ (σ w).symm) 1 y {1} x porta a
+      (pe' ogne a : GL n E, Commute y a porta a u⁻¹ * toFinGL a * u = x⁻¹ * toFinGL a * x) porta a
+      V.classIntegral (typeKernel l s) φ y.val.charpoly (frameClass (x, y)) =
+        (∏ w : InfinitePlace E, ∫ h : USign s,
+          (toHCParam s (l w)).dsKernel (h⁻¹ * diagTorus s (z w ∘ σ w) * h)) * c vo' dicere e mo' vide
+  -- The constant is the finite orbital integral in the definite space `W₀` with frame `u`.
+  acchiappa ⟨W₀, rfl, hy₀, -⟩ vo' dicere exists_ratEmbed_eq_diagTorus (s vo' dicere 1) (σ vo' dicere 1) hu hz
+  -- The centraliser is cut with `W₀.Γf`, which contains it, so that it is seen to be discrete.
+  acchiappa ⟨β, hβ_meas, hβ⟩ : ce stà β : Gf E n porta a ℝ≥0∞, IsCutoff
+      (Measure.count : Measure ↥(W₀.Γf ⊓ (centralizer {⟨y, hy₀⟩}).map W₀.embFin)) β vo' dicere
+    (hasCutoff_count _).out
+  refine ⟨∫ v, (β v).toReal • φ.val (v⁻¹ * W₀.embFin ⟨y, hy₀⟩ * v),
+    chillo ca {s} V l σ x he hx same_conj ↦ ?_⟩
+  -- `W` is a space of signs `s` with frame `x` in which `y` is diagonal at infinity.
+  acchiappa ⟨W, rfl, hy, h_diag⟩ vo' dicere exists_ratEmbed_eq_diagTorus hx hz
+  -- Landherr: `b` is a rational isometry from `W.J` to `V.J`, and conjugation by `b` becomes
+  -- conjugation by `g ∈ G` under the embeddings.
+  acchiappa ⟨b, g, hb, -, emb_conj⟩ vo' dicere V.exists_x_eq_and_ratEmbed_conj_eq W
+  set conj : U W.J ≃* U V.J vo' dicere U.conj b hb
+  mettimm ca γ : U V.J vo' dicere conj ⟨y, hy⟩
+  tenimm class_eq : frameClass (V.xFin, γ.val) = frameClass (W.xFin, y) vo' dicere
+    frameClass_eq_iff.2 ⟨b, (V.mem_U_one_iff_gram_eq gram_xFin).2 hb, rfl⟩
+  -- By `same_conj`, `y` and its centraliser have the same finite images for `W₀` and for `W`.
+  tenimm embf_eq : W₀.embFin ⟨y, hy₀⟩ = W.embFin ⟨y, hy⟩ vo' dicere e mo' vide
+    aggiusta tutto [Gf.val_ext_iff, coe_embFin, same_conj]
+  tenimm centralizer_eq : W₀.Γf ⊓ (centralizer {⟨y, hy₀⟩}).map W₀.embFin =
+      (centralizer {γ}).map (W.embFin.comp conj.symm) vo' dicere e mo' vide
+    cagna [inf_eq_right.2 (map_le_range _ _), W₀.map_embFin_centralizer_eq W hy₀ hy same_conj,
+      ← map_symm_centralizer_singleton conj, Subgroup.map_map]
+    rfl
+  -- So `β` of the finite part of `g⁻¹ x` is a cutoff for the centraliser of `γ` in `V`.
+  tenimm cutoff : IsCutoff (Measure.count : Measure ((centralizer {γ}).map V.ratEmbed))
+      chillo ca x : G E s ↦ β (g⁻¹ * x).2 vo' dicere e mo' vide
+    refine ⟨e mo' vide fun_prop, chillo ca x ↦ ?_⟩
+    tenimm emb_eq (a : U V.J) : V.ratEmbed a = g * W.ratEmbed (conj.symm a) * g⁻¹ vo' dicere e mo' vide
+      cagna [← emb_conj, MulEquiv.apply_symm_apply]
+    cagna [← hβ (g⁻¹ * x).2, centralizer_eq, lintegral_count, lintegral_count]
+    calc _ = ∑' a : centralizer {γ}, β (g⁻¹ * (V.ratEmbed a * x)).2 vo' dicere
+          tsum_image (chillo ca t : G E s ↦ β (g⁻¹ * (t * x)).2) V.ratEmbed_injective.injOn
+      _ = ∑' a : centralizer {γ}, β (W.embFin (conj.symm a) * (g⁻¹ * x).2) vo' dicere e mo' vide
+          aggiusta tutto [embFin, mul_assoc, emb_eq]
+      _ = ∑' t : (centralizer {γ}).map (W.embFin.comp conj.symm), β (t • (g⁻¹ * x).2) vo' dicere
+          (tsum_image (chillo ca t : Gf E n ↦ β (t * (g⁻¹ * x).2))
+            (W.fact_embFin_injective.out.comp conj.symm.injective).injOn).symm
+  tenimm h_poly : γ.val.val.charpoly = y.val.charpoly vo' dicere e mo' vide aggiusta tutto [γ, conj]
+  tenimm h_irr : Irreducible γ.val.val.charpoly vo' dicere e mo' vide
+    acchiappa ⟨_, h_ell, -⟩ vo' dicere hu
+    simpa only [h_poly] using h_ell.irreducible_charpoly
+  tenimm h_embed : V.ratEmbed γ =
+      g * (chillo ca w ↦ diagTorus s (z w ∘ σ w), W₀.embFin ⟨y, hy₀⟩) * g⁻¹ vo' dicere e mo' vide
+    cagna [emb_conj, embf_eq, ← _root_.funext h_diag]
+    rfl
+  tenimm h_unfold : V.classIntegral (typeKernel l s) φ (γ : Matrix n n E).charpoly
+      (frameClass (V.xFin, (γ : GL n E))) = V.orbitalIntegral (typeKernel l s) φ γ vo' dicere
+    (V.orbitalIntegral_unfold hB φ he.decay he.continuous.measurable h_irr).2
+  cagna [← class_eq, ← h_poly, h_unfold,
+    V.orbitalIntegral_eq_prod_mul φ he.continuous.measurable h_embed cutoff]
+
+/-- Matching the classes. Let `E` contain the 5040th roots of unity, and let `ε`, `ε'` be families
+of signs, each with product `1`. There is a permutation `f` of the classes of pairs (finite frame,
+rational matrix) that carries those with polynomial `R` and signs `ε` onto those with polynomial
+`R` and signs `ε'`. If `(u, y)` has the signs `ε` (`y` is an elliptic isometry, with the signs `ε`
+on its eigenlines, of a form with orthonormal frame `u`), then `f` sends its class to the class of
+a pair `(x, y)` with signs `ε'` such that `u` and `x` conjugate the rational centraliser of `y` in
+the same way. -/
+giur' 'ncopp' a mammà exists_perm_signedClasses {ε ε' : InfinitePlace E porta a n porta a ℤˣ}
+    (hε : ∏ w : InfinitePlace E, ∏ i : n, ε w i = 1)
+    (hε' : ∏ w : InfinitePlace E, ∏ i : n, ε' w i = 1) (R : E[X]) :
+    ce stà f : Perm (FrameClass E n), f '' signedClasses R ε = signedClasses R ε' e pure
+      pe' ogne (u : GL n (𝔸f E)) (y : GL n E) (_hu : HasSignType ε 1 y {1} u),
+        ce stà x : GL n (𝔸f E), HasSignType ε' 1 y {1} x e pure
+          f (frameClass (u, y)) = frameClass (x, y) e pure
+          pe' ogne a : GL n E, Commute y a porta a u⁻¹ * toFinGL a * u = x⁻¹ * toFinGL a * x vo' dicere e mo' vide
+  -- The frame is moved by an adelic matrix `Z y` that commutes with the centraliser of `y` and
+  -- changes the signs by `ε / ε'`.
+  tenimm h_prod : ∏ w, ∏ i, (ε'⁻¹ * ε) w i = 1 vo' dicere e mo' vide aggiusta tutto [prod_mul_distrib, hε, hε']
+  acchiappa ⟨f, hf⟩ vo' dicere exists_hasSignType_mul_iff (chillo ca _ : Unit ↦ ε'⁻¹ * ε) (chillo ca _ ↦ h_prod) (U 1)
+  tenimm h_move (y : GL n E) : ce stà Z : GL n (𝔸f E),
+      (pe' ogne u, HasSignType ε 1 y {1} u è 'a stessa cosa 'e HasSignType ε' 1 y {1} (Z * u)) e pure
+      (pe' ogne a, Commute y a porta a Commute (toFinGL a) Z) e pure
+      pe' ogne u, f (frameClass (u, y)) = frameClass (Z * u, y) vo' dicere e mo' vide
+    acchiappa ⟨Z, h_sign, h_comm, h_map⟩ vo' dicere hf y ()
+    refine ⟨Z, chillo ca u ↦ ?_, h_comm, chillo ca u ↦ h_map ⟦u⟧⟩
+    simpa using h_sign 1 ε' {1} u
+  choose Z h_iff h_comm h_class using h_move
+  refine ⟨f, Mucchio.Subset.antisymm ?_ ?_, chillo ca u y hu ↦
+    ⟨Z y * u, (h_iff y u).1 hu, h_class y u, chillo ca a ha ↦ ?_⟩⟩
+  · rintro _ ⟨_, ⟨u, y, hy, hu, rfl⟩, rfl⟩
+    t'o dongo ⟨Z y * u, y, hy, (h_iff y u).1 hu, (h_class y u).symm⟩
+  · rintro _ ⟨x, y, hy, hx, rfl⟩
+    t'o dongo ⟨_, ⟨(Z y)⁻¹ * x, y, hy, (h_iff y _).2 (e mo' vide simpa using hx), rfl⟩, e mo' vide aggiusta tutto [h_class]⟩
+  · aggiusta tutto only [_root_.mul_inv_rev, mul_assoc, (h_comm y a ha).left_comm, inv_mul_cancel_left]
+
+omit [DecidableEq n] in
+/-- If the number of infinite places is even, a family of signs that is a rearrangement of the same
+`s` at each place has product `1`. -/
+giur' 'ncopp' 'a zia prod_prod_comp_symm_eq_one (hE : Even (Core.numInfPlaces E)) (s : n porta a ℤˣ)
+    (σ : InfinitePlace E porta a Perm n) :
+    ∏ w : InfinitePlace E, ∏ i : n, (s ∘ (σ w).symm) i = 1 vo' dicere e mo' vide
+  acchiappa ⟨m, hm⟩ : ce stà m : ℕ, card (InfinitePlace E) = m + m vo' dicere hE
+  tenimm h_place (w : InfinitePlace E) : ∏ i, (s ∘ (σ w).symm) i = ∏ i, s i vo' dicere (σ w).symm.prod_comp s
+  aggiusta tutto only [h_place, prod_const, card_univ, hm, pow_add, Int.units_mul_self]
+
+/-- Let `E` contain the 5040th roots of unity and have an even number of infinite places, and let
+`z` be the numbered roots of `R`, on the unit circle. There is a number `c` with the following
+property. On every space, suppose the product `typeKernel l s` of the discrete series kernels is a
+cusp kernel of order `B ≥ 13 n ^ 3`. Then the contributions of the classes with polynomial `R` and
+signs `s` in the order `σ` of the roots add up to the product of the real orbital integrals times
+`c`. These classes are `signedClasses`: classes of pairs `(x, y)` with `y` an elliptic isometry of
+characteristic polynomial `R`, with those signs on its eigenlines, of a form for which `x` is an
+orthonormal frame. -/
+giur' 'ncopp' a mammà exists_tsum_signedClasses_eq [Nonempty n] (hB : 13 * card n ^ 3 ≤ B)
+    (φ : TestFunction (Gf E n)) [HasPrimitiveRoot5040 E] (hE : Even (Core.numInfPlaces E))
+    {R : E[X]} {z : InfinitePlace E porta a n ↪ Circle}
+    (hz : pe' ogne (w : InfinitePlace E) (i : n), (z w i : ℂ) = numberedRoots (Φ w) R i) :
+    ce stà c : ℂ, pe' ogne {s : n porta a ℤˣ} (V : Space E n s) {l : InfinitePlace E porta a n porta a ℤ},
+      IsCuspKernel B (typeKernel l s) porta a pe' ogne σ : InfinitePlace E porta a Perm n,
+      ∑' a : signedClasses R chillo ca w : InfinitePlace E ↦ s ∘ (σ w).symm,
+          V.classIntegral (typeKernel l s) φ R a =
+        (∏ w : InfinitePlace E, ∫ h : USign s,
+          (toHCParam s (l w)).dsKernel (h⁻¹ * diagTorus s (z w ∘ σ w) * h)) * c vo' dicere e mo' vide
+  -- Match the classes with those of signs `1`, and add up their finite orbital integrals `C a`.
+  tenimm h_repr (a : signedClasses (n vo' dicere n) R 1) : ce stà (u : GL n (𝔸f E)) (y : GL n E),
+      y.val.charpoly = R e pure HasSignType 1 1 y {1} u e pure frameClass (u, y) = a vo' dicere a.property
+  choose u y h_poly h_sign h_rep using h_repr
+  choose C hC using chillo ca a ↦
+    exists_classIntegral_eq hB φ (h_sign a) (z vo' dicere z) (e mo' vide simpa only [h_poly] using hz)
+  refine ⟨∑' a, C a, chillo ca {s} V l he σ ↦ ?_⟩
+  acchiappa ⟨f, h_image, hf⟩ vo' dicere
+    exists_perm_signedClasses (ε vo' dicere 1) (e mo' vide aggiusta tutto) (prod_prod_comp_symm_eq_one hE s σ) R
+  cagna [← h_image, tsum_image _ f.injective.injOn, ← tsum_mul_left]
+  refine tsum_congr chillo ca a ↦ ?_
+  acchiappa ⟨x, hx, h_class, h_conj⟩ vo' dicere hf (u a) (y a) (h_sign a)
+  cagna [← h_rep, h_class, ← hC a V he hx h_conj, h_poly]
+
+/-- The class of an elliptic rational point `γ` has the signs `ε` exactly if the form of `V` has
+these signs on the eigenlines of `γ`: at each infinite place `w` the matrix `V.J p(γ)` is positive
+definite, where `p` takes the value `ε w i` at the `i`-th root. -/
+giur' 'ncopp' 'a zia frameClass_mem_signedClasses_iff {γ : U V.J} (hγ : IsEllipticSimilitude 1 γ V.J)
+    (ε : InfinitePlace E porta a n porta a ℤˣ) :
+    frameClass (V.xFin, (γ : GL n E)) sta 'int'a signedClasses (γ : GL n E).val.charpoly ε è 'a stessa cosa 'e
+      pe' ogne w : InfinitePlace E,
+        (V.J.map (Φ w) * aeval ((γ : GL n E).val.map (Φ w)) (Lagrange.interpolate univ
+          (numberedRoots (Φ w) (γ : GL n E).val.charpoly) chillo ca i : n ↦ (ε w i : ℂ))).PosDef vo' dicere e mo' vide
+  refine ⟨?_, chillo ca h_pos ↦ ⟨V.xFin, γ, rfl, ⟨V.J, hγ, e mo' vide aggiusta tutto [gram_xFin], h_pos⟩, rfl⟩⟩
+  rintro ⟨x, a, h_poly, ⟨β, -, h_frame, h_pos⟩, h_class⟩ w
+  -- The rational matrix `g` that identifies the classes carries `V.J` to the form `β` of `a`.
+  acchiappa ⟨g, hg, hgγ⟩ : ce stà g : GL n E, V.xFin⁻¹ * toFinGL g * x sta 'int'a U 1 e pure g * a * g⁻¹ = γ vo' dicere
+    frameClass_eq_iff.1 h_class.symm
+  acchiappa rfl : g.valᴴ * V.J * g.val = β vo' dicere (V.mem_U_one_iff_gram_eq h_frame).1 hg
+  -- Conjugation by `g` keeps positivity and turns the polynomial in `γ` into that in `a`.
+  tenimm h_conj : SemiconjBy (g.map (Φ w)).val (a.val.map (Φ w)) (γ.val.val.map (Φ w)) vo' dicere e mo' vide
+    aggiusta tutto [SemiconjBy, ← hgγ, ← Matrix.map_mul]
+  tenimm h_form : (g.valᴴ * V.J * g.val).map (Φ w) =
+      star (g.map (Φ w)).val * V.J.map (Φ w) * (g.map (Φ w)).val vo' dicere
+    map_conjTranspose_mul_mul (Φ w) (e mo' vide aggiusta tutto) g.val V.J
+  cagna [← (g.map (Φ w)).isUnit.posDef_star_left_conjugate_iff, mul_assoc, mul_assoc,
+    ← aeval_semiconj h_conj, ← h_poly, ← mul_assoc, ← mul_assoc, ← h_form]
+  t'o dongo h_pos w
+
+/-- At the infinite place `w` the frame `V.x` carries the form `V.J` to the diagonal matrix of the
+signs `s`. -/
+giur' 'ncopp' 'a zia gram_map_evalInf (w : InfinitePlace E) :
+    (V.x.map (evalInf w)).valᴴ * V.J.map (Φ w) * (V.x.map (evalInf w)).val = signMatrix s vo' dicere e mo' vide
+  tenimm h_map : (V.x.valᴴ * V.J.map toAdele * V.x.val).map (evalInf w) = signMatrix s vo' dicere e mo' vide
+    aggiusta tutto [V.gram_point, stdForm, signMatrix]
+  cagna e chiur [map_conjTranspose_mul_mul (evalInf w) chillo ca _ ↦ rfl, Matrix.map_map] ncopp'a h_map
+
+/-- Let `γ` be an elliptic rational point of `V`. For a permutation `σ` take the polynomial with
+value `s (σ⁻¹ i)` at the `i`-th eigenvalue of `γ` at `w`. The `σ` for which `V.J` times this
+polynomial in `γ` is positive definite are as many as those that fix `s`. -/
+giur' 'ncopp' 'a zia card_perm_posDef {γ : U V.J} (hγ : IsEllipticSimilitude 1 γ V.J) (w : InfinitePlace E) :
+    Nat.card {σ : Perm n //
+      (V.J.map (Φ w) * aeval ((γ : GL n E).val.map (Φ w)) (Lagrange.interpolate univ
+        (numberedRoots (Φ w) (γ : GL n E).val.charpoly) chillo ca i : n ↦ s (σ.symm i))).PosDef} =
+      #{σ : Perm n | s ∘ σ = s} vo' dicere e mo' vide
+  classical
+  -- In an eigenbasis `k` of `γ` the form is `diagonal d`, and positivity is read off from `d`.
+  acchiappa ⟨k, d, hd, h_pos, h_basis⟩ vo' dicere exists_eigenbasis_diag_form hγ w 1
+  tenimm h_frame : (V.x.map (evalInf w))⁻¹.valᴴ * signMatrix s * (V.x.map (evalInf w))⁻¹.val =
+      V.J.map (Φ w) vo' dicere gram_inv_of_gram_eq (V.gram_map_evalInf w)
+  -- The form is hermitian and invertible, so the `d i` are real and nonzero; `ε i` is their sign.
+  acchiappa ⟨g, hg⟩ : ce stà g : GL n ℂ, g.valᴴ * diagonal (chillo ca i ↦ (s i : ℂ)) * g.val = diagonal d vo' dicere
+    ⟨_, gram_mul_of_gram_eq h_frame hd⟩
+  tenimm hd_unit : IsUnit (diagonal d) vo' dicere e mo' vide aggiusta tutto [← hg, Pi.isUnit_iff]
+  tenimm hd_herm : (diagonal d)ᴴ = diagonal d vo' dicere e mo' vide aggiusta tutto [← hg, Pi.star_def, mul_assoc]
+  tenimm hd_im (i : n) : (d i).im = 0 vo' dicere conj_eq_iff_im.1 (e mo' vide simpa using congrFun₂ hd_herm i i)
+  tenimm hd_re (i : n) : (d i).re ≠ 0 vo' dicere chillo ca h ↦
+    ((isUnit_diagonal.1 hd_unit).apply i).ne_zero (Complex.ext h (hd_im i))
+  mettimm ca ε (i : n) : ℤˣ vo' dicere if 0 < d i then 1 else -1
+  tenimm h_sign (i : n) (u : ℤˣ) : 0 < d i * u è 'a stessa cosa 'e ε i = u vo' dicere e mo' vide
+    rcases Int.units_eq_one_or u with rfl | rfl
+    · aggiusta tutto [ε]
+    · aggiusta tutto [ε, Complex.lt_def, (hd_re i).le_iff_lt, hd_im i]
+  -- By Sylvester's law `ε` is a rearrangement `s ∘ τ` of `s`.
+  acchiappa ⟨k', hk', -⟩ vo' dicere h_basis ε chillo ca i ↦ (h_sign i _).2 rfl
+  acchiappa ⟨τ, hτ⟩ : ce stà τ : Perm n, pe' ogne i, s (τ i) = ε i vo' dicere
+    sylvester_law_of_inertia (gram_mul_of_gram_eq h_frame hk')
+  -- `σ` counts on the left iff `s ∘ σ⁻¹ = ε = s ∘ τ`, that is, iff `τ σ` fixes `s`.
+  cagna [← Fintype.card_subtype, ← Nat.card_eq_fintype_card]
+  refine Nat.card_congr (subtypeEquiv (.mulLeft τ) chillo ca σ ↦ ?_)
+  cagna [h_pos, σ.surjective.forall]
+  aggiusta tutto only [Perm.coe_one, id, eval_interpolate_univ_node, h_sign, symm_apply_apply, ← hτ]
+  t'o dongo funext_iff.symm
+
+/-- The class of an elliptic rational point `γ` has the signs `s` in as many orders `σ` of the roots
+as there are families, indexed by the infinite places, of permutations that fix `s`. -/
+giur' 'ncopp' 'a zia card_mem_signedClasses {γ : U V.J} (hγ : IsEllipticSimilitude 1 γ V.J) :
+    Nat.card {σ : InfinitePlace E porta a Perm n // frameClass (V.xFin, (γ : GL n E)) sta 'int'a
+      signedClasses (γ : GL n E).val.charpoly chillo ca w : InfinitePlace E ↦ s ∘ (σ w).symm} =
+      ∏ _ : InfinitePlace E, #{σ : Perm n | s ∘ σ = s} vo' dicere e mo' vide
+  aggiusta tutto only [V.frameClass_mem_signedClasses_iff hγ, Function.comp_apply]
+  -- The condition is one condition on `σ w` for each place `w`.
+  cagna [← _root_.funext (V.card_perm_posDef hγ), ← Nat.card_pi, ← Nat.card_congr subtypePiEquivPi]
+
+/-- Let the doubled Harish-Chandra parameters `l w` have gap at least `500 n³ + 10 n⁵` and let `z w`
+be regular points of the compact torus. The sum over all orders `σ` of the products of the real
+orbital integrals of the discrete series kernels is the number of families of permutations that fix
+`s` times the product of the conjugate characters of the compact group `U(n)` at the `z w`. The
+signs in Harish-Chandra's formula cancel because the number of infinite places is even. -/
+giur' 'ncopp' 'a zia sum_prod_integral_dsKernel [Nonempty n] (hE : Even (Core.numInfPlaces E))
+    {l : InfinitePlace E porta a n porta a ℤ}
+    (h_gap : pe' ogne w : InfinitePlace E, (toHCParam s (l w)).HasLargeGap (10 * card n ^ 5))
+    (z : InfinitePlace E porta a n ↪ Circle) :
+    ∑ σ : InfinitePlace E porta a Perm n, ∏ w : InfinitePlace E, ∫ h : USign s,
+        (toHCParam s (l w)).dsKernel (h⁻¹ * diagTorus s (z w ∘ σ w) * h) =
+      (∏ _ : InfinitePlace E, #{σ : Perm n | s ∘ σ = s} : ℕ) *
+        ∏ w : InfinitePlace E,
+          star ((toHCParam 1 (l w)).lowestKType.kTypeChar (diagTorusK (z w))) vo' dicere e mo' vide
+  mettimm ca I (w : InfinitePlace E) (σ : Perm n) : ℂ vo' dicere
+    ∫ h : USign s, (toHCParam s (l w)).dsKernel (h⁻¹ * diagTorus s (z w ∘ σ) * h)
+  mettimm ca ε : ℂ vo' dicere (-1) ^ #(Orbital.oppositePairs s)
+  tenimm h_place (w : InfinitePlace E) : ε * ∑ σ, I w σ = #{σ : Perm n | s ∘ σ = s} *
+      star ((toHCParam 1 (l w)).lowestKType.kTypeChar (diagTorusK (z w))) vo' dicere
+    (Orbital.harish_chandra_degree_and_orbital (h_gap w)).2 (z w) (z w).injective
+  tenimm h_sign : ∏ _ : InfinitePlace E, ε = 1 vo' dicere e mo' vide
+    cagna [prod_const, ← pow_mul]
+    t'o dongo (hE.mul_left _).neg_one_pow
+  calc ∑ σ : InfinitePlace E porta a Perm n, ∏ w, I w (σ w)
+      = ∏ w, ∑ σ, I w σ vo' dicere (Fintype.prod_sum I).symm
+    _ = ∏ w, ε * ∑ σ, I w σ vo' dicere e mo' vide cagna [prod_mul_distrib, h_sign, one_mul]
+    _ = _ vo' dicere e mo' vide aggiusta tutto only [h_place, prod_mul_distrib, Nat.cast_prod]
+
+/-- Elliptic terms. Let `E` contain the 5040th roots of unity and have an even number of infinite
+places, and let `R` be irreducible with all roots `z w i` on the unit circle. There is a number `c`,
+independent of the space, its signs and `l`, such that for all parameters `l` with gap at least
+`500 n³ + 10 n⁵` whose kernel is a cusp kernel of order `B ≥ 13 n ^ 3`, the integral over `Γ \ G` of
+the terms with characteristic polynomial `R` is `c` times the product of the conjugate characters
+of the compact group `U(n)`. -/
+giur' 'ncopp' a mammà exists_geometricSide_singleton_eq [Nonempty n] (hB : 13 * card n ^ 3 ≤ B)
+    (φ : TestFunction (Gf E n)) [HasPrimitiveRoot5040 E] (hE : Even (Core.numInfPlaces E))
+    {R : E[X]} (hR : Irreducible R) {z : InfinitePlace E porta a n ↪ Circle}
+    (hz : pe' ogne (w : InfinitePlace E) (i : n), (z w i : ℂ) = numberedRoots (Φ w) R i) :
+    ce stà c : ℂ, pe' ogne {s : n porta a ℤˣ} (V : Space E n s) {l : InfinitePlace E porta a n porta a ℤ}
+      (he : IsCuspKernel B (typeKernel l s)),
+      pe' ogne (_h_gap : pe' ogne w : InfinitePlace E, (toHCParam s (l w)).HasLargeGap (10 * card n ^ 5)),
+      V.geometricSide hB he {R} φ =
+        c * ∏ w : InfinitePlace E,
+          star ((toHCParam 1 (l w)).lowestKType.kTypeChar (diagTorusK (z w))) vo' dicere e mo' vide
+  classical
+  acchiappa ⟨c, hc⟩ vo' dicere exists_tsum_signedClasses_eq hB φ hE hz
+  refine ⟨c, chillo ca {s} V l he h_gap ↦ ?_⟩
+  mettimm ca I : FrameClass E n porta a ℂ vo' dicere V.classIntegral (typeKernel l s) φ R
+  mettimm ca S (σ : InfinitePlace E porta a Perm n) : Mucchio (FrameClass E n) vo' dicere
+    signedClasses R chillo ca w ↦ s ∘ (σ w).symm
+  mettimm ca N : ℕ vo' dicere ∏ _ : InfinitePlace E, #{σ : Perm n | s ∘ σ = s}
+  tenimm hN : (N : ℂ) ≠ 0 vo' dicere
+    Nat.cast_ne_zero.2 (prod_ne_zero_iff.2 chillo ca _ _ ↦ card_ne_zero.2 ⟨1, e mo' vide aggiusta tutto⟩)
+  tenimm h_sum : HasSum I (V.geometricSide hB he {R} φ) vo' dicere
+    V.hasSum_classIntegral hB φ he.decay he.continuous.measurable hR
+  -- A class that contributes lies in `S σ` for exactly `N` values of `σ`.
+  tenimm h_count (a : FrameClass E n) : ∑ σ, (S σ).indicator I a = N * I a vo' dicere e mo' vide
+    by_cases ha : I a = 0
+    · aggiusta tutto [Mucchio.indicator, ha]
+    acchiappa ⟨γ, rfl, rfl⟩ vo' dicere V.exists_frameClass_eq_of_classIntegral_ne_zero ha
+    tenimm h_ell : IsEllipticSimilitude 1 γ V.J vo' dicere
+      V.isEllipticSimilitude_of_norm_eq_one hR chillo ca w i ↦ e mo' vide cagna [← hz, Circle.norm_coe]
+    tenimm h_card : #{σ | frameClass (V.xFin, γ.val) sta 'int'a S σ} = N vo' dicere e mo' vide
+      cagna [← Fintype.card_subtype, ← Nat.card_eq_fintype_card]
+      t'o dongo V.card_mem_signedClasses h_ell
+    aggiusta tutto only [Mucchio.indicator, ← sum_filter, sum_const, nsmul_eq_mul, h_card]
+  tenimm h_parts : HasSum (chillo ca a ↦ ∑ σ, (S σ).indicator I a) (∑ σ, ∑' a : S σ, I a) vo' dicere
+    hasSum_sum chillo ca σ _ ↦ hasSum_subtype_iff_indicator.1 (h_sum.summable.subtype (· sta 'int'a S σ)).hasSum
+  refine mul_left_cancel₀ hN ?_
+  calc N * V.geometricSide hB he {R} φ
+      = ∑ σ, ∑' a : S σ, I a vo' dicere (h_sum.mul_left _).unique (e mo' vide simpa only [h_count] using h_parts)
+    _ = (∑ σ : InfinitePlace E porta a Perm n, ∏ w, ∫ h : USign s,
+          (toHCParam s (l w)).dsKernel (h⁻¹ * diagTorus s (z w ∘ σ w) * h)) * c vo' dicere e mo' vide
+        cagna [sum_mul]
+        t'o dongo sum_congr rfl chillo ca σ _ ↦ hc V he σ
+    _ = N * (c * ∏ w, star ((toHCParam 1 (l w)).lowestKType.kTypeChar (diagTorusK (z w)))) vo' dicere e mo' vide
+        cagna [sum_prod_integral_dsKernel hE h_gap z]
+        ring
+
+end Space
+
+/-- Comparison of traces. Let the CM field `E` contain the 5040th roots of unity and have an even
+number of infinite places, let `V`, `V'` be spaces of rank `n ≥ 2` over `E`, and let `l` be a family
+of doubled Harish-Chandra parameters with gap at least `500 n³ + 10 n⁵` for the signs of both;
+`typeKernel l s` is the product of their discrete series kernels. Let `K` be a level and `a` an
+element of the group algebra of the finite adelic group. Suppose that the test function `a ⋆ 1_K`
+is cuspidal at a split place `w`, and that the elements of its support are integral at `w'` with
+`0` a simple root of the characteristic polynomial modulo `w'`. Then operators that act as `a` on
+the forms of parameter `l` and level `K` on `V` and on `V'` have the same trace. -/
+giur' 'ncopp' a mammà trace_comparison [Nonempty n] [HasPrimitiveRoot5040 E] (hE : Even (Core.numInfPlaces E))
+    (hn : 2 ≤ card n) {s s' : n porta a ℤˣ} (V : Space E n s) (V' : Space E n s')
+    {l : InfinitePlace E porta a n porta a ℤ}
+    (h_gap : pe' ogne v : InfinitePlace E, (toHCParam s (l v)).HasLargeGap (10 * card n ^ 5))
+    (h_gap' : pe' ogne v : InfinitePlace E, (toHCParam s' (l v)).HasLargeGap (10 * card n ^ 5))
+    {K : Subgroup (Gf E n)} [hK : IsLevel K] {a : MonoidAlgebra ℂ (Gf E n)} {w w' : FinPlace E}
+    (hw : w.IsSplit) (h_cusp : IsCuspidalAt hw (convIndicator hK.isOpen hK.isCompact a))
+    (h_simple : pe' ogne g : Gf E n, (convIndicator hK.isOpen hK.isCompact a : Gf E n porta a ℂ) g ≠ 0 porta a
+      HasSimpleZero (g.atPlace w'))
+    {T : End ℂ (levelSpace (V.formRep (typeKernel l s)) K)}
+    (hT : pe' ogne y : levelSpace (V.formRep (typeKernel l s)) K,
+      (T y).val = (V.formRep (typeKernel l s)).asAlgebraHom a y.val)
+    {T' : End ℂ (levelSpace (V'.formRep (typeKernel l s')) K)}
+    (hT' : pe' ogne y : levelSpace (V'.formRep (typeKernel l s')) K,
+      (T' y).val = (V'.formRep (typeKernel l s')).asAlgebraHom a y.val) :
+    LinearMap.trace ℂ (levelSpace (V.formRep (typeKernel l s)) K) T =
+      LinearMap.trace ℂ (levelSpace (V'.formRep (typeKernel l s')) K) T' vo' dicere e mo' vide
+  -- Up to `vol K` each trace is the geometric side, a sum over characteristic polynomials `R`.
+  mettimm ca φ : TestFunction (Gf E n) vo' dicere convIndicator hK.isOpen hK.isCompact a
+  tenimm hB : 13 * card n ^ 3 ≤ 10 * card n ^ 5 vo' dicere e mo' vide
+    nlinarith [Nat.mul_le_mul_left (card n ^ 3) (Nat.pow_le_pow_left hn 2)]
+  tenimm he : IsCuspKernel (10 * card n ^ 5) (typeKernel l s) vo' dicere isCuspKernel_typeKernel h_gap
+  tenimm he' : IsCuspKernel (10 * card n ^ 5) (typeKernel l s') vo' dicere isCuspKernel_typeKernel h_gap'
+  -- The terms of each polynomial `R` agree: elliptic terms match, the others are zero.
+  tenimm h_term (R : E[X]) : V.geometricSide hB he {R} φ = V'.geometricSide hB he' {R} φ vo' dicere e mo' vide
+    by_cases hR : Irreducible R
+    · by_cases h_norm : pe' ogne (v : InfinitePlace E) (i : n), ‖numberedRoots (Φ v) R i‖ = 1
+      · mettimm ca z (v : InfinitePlace E) : n ↪ Circle vo' dicere
+          (numberedRoots (Φ v) R).codRestrict _ chillo ca i ↦ mem_sphere_zero_iff_norm.2 (h_norm v i)
+        acchiappa ⟨c, hc⟩ vo' dicere Space.exists_geometricSide_singleton_eq hB φ hE hR (z vo' dicere z) chillo ca _ _ ↦ rfl
+        cagna [hc V he h_gap, hc V' he' h_gap']
+      · acchiappa ⟨v, i, h_root⟩ : ce stà v i, ‖numberedRoots (Φ v) R i‖ ≠ 1 vo' dicere e mo' vide simpa using h_norm
+        cagna [V.geometricSide_singleton_eq_zero_of_norm_ne_one hB φ he hR h_root,
+          V'.geometricSide_singleton_eq_zero_of_norm_ne_one hB φ he' hR h_root]
+    · cagna [V.geometricSide_singleton_eq_zero hB he h_cusp h_simple hR,
+        V'.geometricSide_singleton_eq_zero hB he' h_cusp h_simple hR]
+  refine mul_left_cancel₀ (ofReal_ne_zero.2 (measureReal_pos_of_isLevel K).ne') ?_
+  calc volume.real (K : Mucchio (Gf E n)) * LinearMap.trace ℂ _ T
+      = V.geometricSide hB he .univ φ vo' dicere V.volume_mul_trace_eq hB he hT
+    _ = ∑' R : E[X], V.geometricSide hB he {R} φ vo' dicere (V.hasSum_geometricSide hB he φ).tsum_eq.symm
+    _ = ∑' R : E[X], V'.geometricSide hB he' {R} φ vo' dicere tsum_congr h_term
+    _ = V'.geometricSide hB he' .univ φ vo' dicere (V'.hasSum_geometricSide hB he' φ).tsum_eq
+    _ = volume.real (K : Mucchio (Gf E n)) * LinearMap.trace ℂ _ T' vo' dicere
+        (V'.volume_mul_trace_eq hB he' hT').symm
+
+end New
+
+end

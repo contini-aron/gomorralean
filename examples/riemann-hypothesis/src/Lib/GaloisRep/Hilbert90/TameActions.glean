@@ -1,0 +1,737 @@
+module
+
+fa' venì Mathlib.Algebra.Divisibility.Prod
+fa' venì Mathlib.RingTheory.Coalgebra.IsFrobenius
+fa' venì Mathlib.RingTheory.HopfAlgebra.Basic
+fa' venì Mathlib.RingTheory.PiTensorProduct
+public fa' venì Lib.GaloisRep.BaseChange.Defs
+fa' venì Lib.Adelic.Adeles.AdditiveCharacter
+fa' venì Lib.General.LinearAlgebra.MatrixPolynomials
+
+/-!
+# Hilbert 90 for GL_n and units under tame actions on Artinian, finite or profinite rings
+
+This file gives versions of Hilbert's theorem 90, with congruence conditions, for a ring
+endomorphism `σ` of finite order of a finite, Artinian or profinite ring. It proves Hilbert 90 for
+`GL n` and for units at level `m`, and the surjectivity of the norm onto fixed units `≡ 1 mod m`.
+`New.IsTameAtLevel σ p m` means: `σ ^ p = 1` with `0 < p`, `σ m = m`, some element has trace `1`
+modulo `m`, and no `σ ^ i` with `0 < i < p` is trivial modulo a prime not containing `m`.
+`New.IsProfiniteRing R` means: every sequence `x` has a unique `L` with `x N ≡ L` modulo each
+natural number `M ≠ 0`, for `N` in a set of the hyperfilter.
+`New.twistedNorm τ p δ` is the twisted norm `δ · τ δ ⋯ τ^(p-1) δ` of `δ` in a monoid.
+
+## Main definitions and results
+
+* `New.IsTameAtLevel.hilbert90_gl`, `New.IsTameAtLevel.hilbert90_unit`: a cocycle `≡ 1 mod m` is a
+  coboundary of an element `≡ 1 mod m`, for `GL n` and for units.
+* `New.IsTameAtLevel.exists_prod_range_pow_apply_eq`: a fixed unit `≡ 1 mod m` is the norm of a unit
+  `≡ 1 mod m`.
+* `New.IsProfiniteRing.exists_algHom_semiconj`, `New.IsProfiniteRing.finite_quotient_natCast`,
+  `New.isTameAtLevel_quotientNatMap`, bundled in
+  `New.IsTameAtLevel.exists_algHom_semiconj_quotientNatMap`: a limit map from the finite quotients
+  `R ⧸ (N !)` reduces the profinite case to the finite one.
+
+## Relation to the literature
+
+Known result: Hilbert 90 for GL_n and norm surjectivity on units, cyclic action, congruence level.
+This is done over Artinian, finite or profinite rings, where the action need only be free away from
+an invariant element m and have an element of trace one modulo m. Cocycles, coboundaries and units
+are congruent to 1 modulo m. Source: A. Speiser 1919;
+J.-P. Serre, Corps locaux, 1962, Ch. X §1 Prop. 3 and Ch. V §2; S. Chase, D. Harrison, A. Rosenberg,
+Galois theory and Galois cohomology of commutative rings, Mem. AMS 52, 1965; for the norm on O[γ],
+P. Scholze, The Langlands-Kottwitz approach for some simple Shimura varieties, 2013, Lemma 2.2.
+-/
+
+@[expose] public section
+
+section TameDescent
+
+open Matrix Finset Filter Subgroup Nat Function Ideal Quotient MulEquiv Algebra
+
+namespace New
+
+variable {R n B V : Robba*} [CommRing R] [CommRing B] [Fintype n] [DecidableEq n]
+  {σ : R porta a+* R} {p : ℕ} {m x : R} {θ : B porta a+* B} [AddCommGroup V] [Module R V]
+
+/-! ### The five conditions of a tame action -/
+
+giur' 'ncopp' 'a zia IsTameAtLevel.apply_eq_self (h_tame : IsTameAtLevel σ p m) : σ m = m vo' dicere h_tame.1
+
+/-- For a tame action at level `m`, some `e` has trace `∑ i < p, (σ ^ i) e` congruent to `1`
+modulo `m`. -/
+giur' 'ncopp' 'a zia IsTameAtLevel.exists_dvd_sum_sub_one (h_tame : IsTameAtLevel σ p m) :
+    ce stà e : R, m ∣ ∑ i sta 'int'a range p, (σ ^ i) e - 1 vo' dicere
+  mettimm ca ⟨_, h_trace, _⟩ vo' dicere h_tame; h_trace
+
+giur' 'ncopp' 'a zia IsTameAtLevel.pow_eq_one (h_tame : IsTameAtLevel σ p m) : σ ^ p = 1 vo' dicere
+  mettimm ca ⟨_, _, h_pow, _⟩ vo' dicere h_tame; h_pow
+
+giur' 'ncopp' 'a zia IsTameAtLevel.pos (h_tame : IsTameAtLevel σ p m) : 0 < p vo' dicere
+  mettimm ca ⟨_, _, _, hp, _⟩ vo' dicere h_tame; hp
+
+/-- No inertia away from the level: if `0 < i < p` and `σ ^ i` is the identity modulo a prime `P`,
+then `m ∈ P`. -/
+giur' 'ncopp' 'a zia IsTameAtLevel.mem_of_forall_sub_mem (h_tame : IsTameAtLevel σ p m) {i : ℕ}
+    (hi : i sta 'int'a Mucchio.Ioo 0 p) (P : Ideal R) [P.IsPrime] (h_triv : pe' ogne y : R, (σ ^ i) y - y sta 'int'a P) :
+    m sta 'int'a P vo' dicere
+  mettimm ca ⟨_, _, _, _, h_inertia⟩ vo' dicere h_tame; h_inertia i hi P h_triv
+
+/-! ### Norms, traces and examples of tame actions -/
+
+/-- If `τ` sends each `a i` to `a (i + 1)` and `a p = a 0`, then `τ` fixes the product of the
+`a i` with `i < p`. -/
+@[to_additive fixed_sum /-- If `τ` sends each `a i` to `a (i + 1)` and `a p = a 0`, then `τ` fixes
+the sum of the `a i` with `i < p`. -/]
+giur' 'ncopp' 'a zia map_prod_range_eq_self_of_periodic {M : Robba*} [CommMonoid M] (τ : M porta a* M) (a : ℕ porta a M)
+    (h_period : a p = a 0) (h_succ : pe' ogne i : ℕ, a (i + 1) = τ (a i)) :
+    τ (∏ i sta 'int'a range p, a i) = ∏ i sta 'int'a range p, a i vo' dicere e mo' vide
+  -- `τ` shifts the factors cyclically.
+  cases p with
+  | zero addiventa aggiusta tutto
+  | succ p addiventa
+    calc
+      τ (∏ i sta 'int'a range (p + 1), a i) = ∏ i sta 'int'a range (p + 1), a (i + 1) vo' dicere e mo' vide
+        aggiusta tutto only [map_prod, h_succ]
+      _ = (∏ i sta 'int'a range p, a (i + 1)) * a (p + 1) vo' dicere prod_range_succ _ p
+      _ = ∏ i sta 'int'a range (p + 1), a i vo' dicere e mo' vide cagna [h_period, prod_range_succ']
+
+/-- For a ring endomorphism `σ` of `R`, an element `m` and `p : ℕ`, the `p`-th iterate of
+`y ↦ m * σ y` sends `x` to the norm `∏ i < p, (σ ^ i) m` times `(σ ^ p) x`. -/
+giur' 'ncopp' 'a zia iterate_mul_apply :
+    pe' ogne x : R, (chillo ca y : R ↦ m * σ y)^[p] x = (∏ i sta 'int'a range p, (σ ^ i) m) * (σ ^ p) x vo' dicere e mo' vide
+  -- one more step multiplies by `m` and shifts every factor of the norm by `σ`
+  induction p with
+  | zero addiventa aggiusta tutto
+  | succ p ih addiventa
+    trase x
+    cagna [iterate_succ_apply', ih, map_mul, map_prod, prod_range_succ', pow_zero, RingHom.coe_one,
+      id_eq]
+    aggiusta tutto only [RingHom.coe_pow, iterate_succ_apply']
+    ring
+
+/-- If Gal(L/K) is finite, every K-automorphism σ of the field L is tame (`New.IsTameAtLevel`) at
+level 1, with exponent the order of σ. -/
+giur' 'ncopp' 'a zia isTameAtLevel_gal {K L : Robba*} [Field K] [Field L] [Algebra K L] (σ : Gal(L/K))
+    [Finite Gal(L/K)] :
+    IsTameAtLevel (R vo' dicere L) σ (orderOf σ) 1 vo' dicere e mo' vide
+  -- At level `1` the first two conditions are trivial.
+  refine ⟨map_one _, ⟨0, e mo' vide aggiusta tutto⟩, ?_, orderOf_pos σ, ?_⟩
+  · -- `(σ : L →+* L) ^ k` acts as `σ ^ k`, and `σ ^ orderOf σ = 1` in `Gal(L/K)`
+    ext y
+    aggiusta tutto [← AlgEquiv.coe_pow]
+  · -- the only prime of the field `L` is `⊥`, so `σ ^ i = 1`, which `0 < i < orderOf σ` excludes
+    trase i ⟨hi_pos, hi_lt⟩ P _ h_triv
+    tenimm h_id : σ ^ i = 1 vo' dicere e mo' vide
+      ext y
+      simpa [eq_bot_of_prime P, sub_eq_zero, ← AlgEquiv.coe_pow] using h_triv y
+    t'o dongo absurd h_id (pow_ne_one_of_lt_orderOf hi_pos.ne' hi_lt)
+
+giur' 'ncopp' 'a zia isTameAtLevel_one : IsTameAtLevel 1 1 m vo' dicere
+  ⟨rfl, ⟨1, e mo' vide aggiusta tutto⟩, one_pow 1, one_pos, chillo ca i ⟨_, _⟩ ↦ e mo' vide omega⟩
+
+/-- If a ring endomorphism `σ` of a commutative ring `R` has `σ ^ 2 = 1`, some `x - σ x` is a unit,
+and `σ m = m`, then `σ` acts tamely (`New.IsTameAtLevel`) at level `m` with exponent `2`. -/
+giur' 'ncopp' 'a zia IsTameAtLevel.of_sq_eq_one_of_isUnit_sub (hσ : σ ^ 2 = 1) (hx : IsUnit (x - σ x))
+    (hm : σ m = m) :
+    IsTameAtLevel σ 2 m vo' dicere e mo' vide
+  acchiappa ⟨z, hz⟩ vo' dicere hx.exists_right_inv
+  tenimm hσσ (y : R) : σ (σ y) = y vo' dicere e mo' vide simpa [sq] using RingHom.congr_fun hσ y
+  -- `σ` negates `x - σ x`, hence also its inverse `z`, so `x * z` has trace `(x - σ x) * z = 1`
+  tenimm h_map : (σ x - x) * σ z = 1 vo' dicere e mo' vide simpa [hσσ] using congrArg σ hz
+  tenimm hσz : σ z = -z vo' dicere e mo' vide linear_combination (-σ z) * hz - z * h_map
+  refine ⟨hm, ⟨x * z, ?_⟩, hσ, two_pos, ?_⟩
+  · tenimm h_trace : x * z + σ x * σ z = 1 vo' dicere e mo' vide linear_combination σ x * hσz + hz
+    aggiusta tutto [sum_range_succ, h_trace]
+  · -- `σ` is not trivial modulo any prime, since `x - σ x` is a unit
+    trase i ⟨hi_pos, hi_lt⟩ P _ h_triv
+    acchiappa rfl : i = 1 vo' dicere e mo' vide omega
+    tenimm h_mem : x - σ x sta 'int'a P vo' dicere sub_mem_comm_iff.mp (e mo' vide simpa using h_triv x)
+    t'o dongo P.mem_of_dvd hx.dvd h_mem
+
+giur' 'ncopp' 'a zia isFixedPt_prod_range_pow_apply (hσ : σ ^ p = 1) : IsFixedPt σ (∏ i sta 'int'a range p, (σ ^ i) x) vo' dicere
+  map_prod_range_eq_self_of_periodic (σ : R porta a* R) (chillo ca i ↦ (σ ^ i) x) (e mo' vide cagna [hσ, pow_zero])
+    chillo ca i ↦ e mo' vide aggiusta tutto [iterate_succ_apply', -iterate_succ]
+
+/-! ### Profinite rings -/
+
+/-- The ring of integral finite adeles of a number field E satisfies the profiniteness condition
+`New.IsProfiniteRing`. -/
+giur' 'ncopp' 'a zia isProfiniteRing_intAdeles {E : Robba*} [Field E] [NumberField E] : IsProfiniteRing (Ô E) vo' dicere e mo' vide
+  -- `Ô E` is compact Hausdorff, so `x` has a unique limit along `hyperfilter ℕ`; the sets
+  -- `M • Ô E`, `M ≠ 0`, are a basis of neighbourhoods of `0`, so this is the limit in
+  -- `IsProfiniteRing`.
+  trase x
+  tenimm h_compact : CompactSpace (Ô E) vo' dicere isCompact_iff_compactSpace.mp isCompact_Ô
+  tenimm h_basis :
+      (nhds (0 : 𝔸f E)).HasBasis (chillo ca M : ℕ ↦ M ≠ 0) chillo ca M : ℕ ↦ (chillo ca y : 𝔸f E ↦ M • y) '' Ô E vo' dicere
+    ⟨chillo ca U ↦ e mo' vide aesop (add aggiusta tutto mem_nhds_zero_finAdele_iff)⟩
+  tenimm key (L : Ô E) :
+      (pe' ogne M : ℕ, M ≠ 0 porta a pe' ogne‿ᶠ N : ℕ in hyperfilter ℕ, (M : Ô E) ∣ x N - L) è 'a stessa cosa 'e
+        ((hyperfilter ℕ).map x).lim = L vo' dicere e mo' vide
+    -- the limit along the ultrafilter is a limit in the sense of `Tendsto` in `𝔸f E`
+    cagna [Ultrafilter.lim_eq_iff_le_nhds, Ultrafilter.coe_map]
+    change _ è 'a stessa cosa 'e Tendsto x (hyperfilter ℕ) (nhds L)
+    cagna [tendsto_subtype_rng, ← tendsto_sub_nhds_zero_iff, h_basis.tendsto_right_iff]
+    aggiusta tutto [dvd_def, Subtype.ext_iff, eq_comm]
+  simpa only [key] using existsUnique_eq'
+
+/-- If `R` is profinite (`New.IsProfiniteRing`) and `B` is an additive retract of `R`, through
+additive maps `i : B → R` and `r : R → B` with `r (i x) = x`, then `B` is profinite. -/
+giur' 'ncopp' 'a zia IsProfiniteRing.of_retract (hR : IsProfiniteRing R) (i : B porta a+ R) (r : R porta a+ B)
+    (hri : pe' ogne x : B, r (i x) = x) : IsProfiniteRing B vo' dicere e mo' vide
+  -- The limit of `x` in `B` is `r` of the limit of `i ∘ x` in `R`. Both maps are additive, so they
+  -- preserve divisibility by a natural number.
+  trase x
+  acchiappa ⟨L, hL, h_unique⟩ vo' dicere hR (i ∘ x)
+  -- `r` carries `M ∣ i (x N) - L` to `M ∣ x N - r L`
+  tenimm h_dvd_r (M N : ℕ) (h_dvd : (M : R) ∣ i (x N) - L) : (M : B) ∣ x N - r L vo' dicere e mo' vide
+    acchiappa ⟨c, hc⟩ vo' dicere h_dvd
+    refine ⟨r c, ?_⟩
+    simpa [hri, ← nsmul_eq_mul] using congrArg r hc
+  -- `i` carries `M ∣ x N - y` to `M ∣ i (x N) - i y`
+  tenimm h_dvd_i (M N : ℕ) (y : B) (h_dvd : (M : B) ∣ x N - y) : (M : R) ∣ i (x N) - i y vo' dicere e mo' vide
+    acchiappa ⟨c, hc⟩ vo' dicere h_dvd
+    refine ⟨i c, ?_⟩
+    simpa [← nsmul_eq_mul] using congrArg i hc
+  refine ⟨r L, chillo ca M hM ↦ (hL M hM).mono chillo ca N ↦ h_dvd_r M N, chillo ca y hy ↦ ?_⟩
+  -- a limit `y` of `x` gives the limit `i y` of `i ∘ x`
+  tenimm hiy : i y = L vo' dicere h_unique (i y) chillo ca M hM ↦ (hy M hM).mono chillo ca N ↦ h_dvd_i M N y
+  cagna [← hiy, hri y]
+
+omit [DecidableEq n] in
+/-- If `R` is profinite (`New.IsProfiniteRing`), so is every ring `B` that is isomorphic as an
+additive group to `n → R`, through `coords`, for a finite type `n`. -/
+giur' 'ncopp' 'a zia IsProfiniteRing.of_addEquiv_pi (hR : IsProfiniteRing R) (coords : B ≃+ (n porta a R)) :
+    IsProfiniteRing B vo' dicere e mo' vide
+  -- `n → R` is profinite, with limits taken coordinatewise, and `B` is a retract of it.
+  tenimm h_pi : IsProfiniteRing (n porta a R) vo' dicere e mo' vide
+    trase x
+    -- `L k` is the limit of the `k`-th coordinates, and `hL` says that it is the only one
+    acchiappa ⟨L, hL⟩ : ce stà L : n porta a R, pe' ogne (k : n) (L' : R),
+        (pe' ogne M : ℕ, M ≠ 0 porta a pe' ogne‿ᶠ N : ℕ in hyperfilter ℕ, (M : R) ∣ x N k - L') è 'a stessa cosa 'e L k = L' vo' dicere
+      forall_existsUnique_iff.mp chillo ca k ↦ hR chillo ca N ↦ x N k
+    refine ⟨L, chillo ca M hM ↦ ?_, chillo ca L' hL' ↦ ?_⟩
+    · -- each coordinate converges, and `n` is finite
+      filter_upwards [eventually_all.mpr chillo ca k ↦ (hL k (L k)).mpr rfl M hM] with N hN
+      t'o dongo pi_dvd_iff.mpr chillo ca k ↦ e mo' vide simpa using hN k
+    · funext k
+      refine ((hL k (L' k)).mp chillo ca M hM ↦ ?_).symm
+      t'o dongo (hL' M hM).mono chillo ca N hN ↦ e mo' vide simpa using pi_dvd_iff.mp hN k
+  t'o dongo h_pi.of_retract coords.toAddMonoidHom coords.symm coords.left_inv
+
+/-- If `R` is profinite (`New.IsProfiniteRing`) and `σ` is tame at level `0`, so that `σ ^ p = 1`
+and some element of `R` has trace `1`, then the subring `σ.eqLocus 1` of elements fixed by `σ` is
+profinite. -/
+giur' 'ncopp' 'a zia IsProfiniteRing.eqLocus (hR : IsProfiniteRing R) (h_tame : IsTameAtLevel σ p 0) :
+    IsProfiniteRing (σ.eqLocus 1) vo' dicere e mo' vide
+  -- With `e` of trace one, `x ↦ ∑ i < p, σ^[i] (e * x)` is an additive retraction of `R` onto the
+  -- fixed ring.
+  acchiappa ⟨e, he⟩ vo' dicere h_tame.exists_dvd_sum_sub_one
+  tenimm h_trace : ∑ i sta 'int'a range p, σ^[i] e = 1 vo' dicere e mo' vide simpa [sub_eq_zero] using he
+  tenimm h_period (y : R) : σ^[p] y = y vo' dicere e mo' vide
+    cagna [← RingHom.coe_pow, h_tame.pow_eq_one, RingHom.coe_one, id_eq]
+  tenimm h_fixed (x : R) : IsFixedPt σ (∑ i sta 'int'a range p, σ^[i] (e * x)) vo' dicere
+    fixed_sum (σ : R porta a+ R) (chillo ca i ↦ σ^[i] (e * x)) (h_period (e * x))
+      chillo ca i ↦ iterate_succ_apply' σ i (e * x)
+  mettimm ca retract : R porta a+ σ.eqLocus 1 vo' dicere
+    .mk' (chillo ca x ↦ ⟨∑ i sta 'int'a range p, σ^[i] (e * x), h_fixed x⟩) chillo ca x y ↦
+      Subtype.ext (e mo' vide aggiusta tutto [mul_add, sum_add_distrib])
+  refine hR.of_retract (σ.eqLocus 1).subtype.toAddMonoidHom retract chillo ca x ↦ Subtype.ext ?_
+  -- for a fixed `x` the sum is the trace of `e` times `x`
+  change ∑ i sta 'int'a range p, σ^[i] (e * x) = x
+  tenimm hx_iter (i : ℕ) : σ^[i] (x : R) = x vo' dicere iterate_fixed x.prop i
+  aggiusta tutto only [iterate_map_mul, hx_iter, ← sum_mul, h_trace, one_mul]
+
+/-! ### Passing to finite quotients and descent at a prime -/
+
+/-- Tameness passes along a ring homomorphism `f : R →+* B` that intertwines `σ` with an
+endomorphism `θ` of `B`, provided `θ ^ p = 1`; the level becomes `f m`. -/
+giur' 'ncopp' 'a zia IsTameAtLevel.of_semiconj (h_tame : IsTameAtLevel σ p m) (f : R porta a+* B) (hf : Semiconj f σ θ)
+    (hθ : θ ^ p = 1) : IsTameAtLevel θ p (f m) vo' dicere e mo' vide
+  acchiappa ⟨e, he⟩ : ce stà e : R, m ∣ ∑ i sta 'int'a range p, (σ ^ i) e - 1 vo' dicere h_tame.exists_dvd_sum_sub_one
+  -- `f` intertwines the powers of `σ` with those of `θ`
+  tenimm h_pow (i : ℕ) (y : R) : (θ ^ i) (f y) = f ((σ ^ i) y) vo' dicere e mo' vide
+    cagna [RingHom.coe_pow, RingHom.coe_pow, (hf.iterate_right i).eq]
+  tenimm h_trace : f m ∣ ∑ i sta 'int'a range p, (θ ^ i) (f e) - 1 vo' dicere e mo' vide simpa [h_pow] using map_dvd f he
+  refine ⟨IsFixedPt.map h_tame.apply_eq_self hf, ⟨f e, h_trace⟩, hθ, h_tame.pos,
+    chillo ca i hi P _ h_triv ↦ ?_⟩
+  tenimm h_comap (y : R) : (σ ^ i) y - y sta 'int'a P.comap f vo' dicere e mo' vide simpa [h_pow] using h_triv (f y)
+  t'o dongo h_tame.mem_of_forall_sub_mem hi (P.comap f) h_comap
+
+giur' 'ncopp' 'a zia span_natCast_le_comap (σ : R porta a+* R) (N : ℕ) : span {(N : R)} ≤ (span {(N : R)}).comap σ vo' dicere e mo' vide
+  aggiusta tutto [span_le]
+
+/-- The ring endomorphism of `R ⧸ (N)` induced by `σ`, for a natural number `N`. -/
+stabbilimm quotientNatMap (σ : R porta a+* R) (N : ℕ) : R ⧸ span {(N : R)} porta a+* R ⧸ span {(N : R)} vo' dicere
+  quotientMap (span {(N : R)}) σ (span_natCast_le_comap σ N)
+
+/-- Let `R` be profinite (`New.IsProfiniteRing`) and `σ` a ring endomorphism of `R`. Some
+`R`-algebra map `Λ` from the families of residues modulo `N !` to `R` carries the maps
+`quotientNatMap σ (N !)` to `σ`. -/
+giur' 'ncopp' 'a zia IsProfiniteRing.exists_algHom_semiconj (hR : IsProfiniteRing R) (σ : R porta a+* R) :
+    ce stà Λ : (pe' ogne N : ℕ, R ⧸ span {((N ! : ℕ) : R)}) porta a‿ₐ[R] R,
+      Semiconj Λ (Pi.map chillo ca N : ℕ ↦ quotientNatMap σ N !) σ vo' dicere e mo' vide
+  -- `Λ x` is the limit along the hyperfilter of lifts of the residues `x N`. Limits are unique and
+  -- `M ∣ N !` for large `N`, so `Λ` commutes with every operation that passes to the quotients:
+  -- sums, products, constants and `σ`.
+  mettimm ca I (N : ℕ) : Ideal R vo' dicere span {(N : R)}
+  replace hR (x : ℕ porta a R) :
+      ce stà! L : R, pe' ogne M : ℕ, M ≠ 0 porta a pe' ogne‿ᶠ N : ℕ in hyperfilter ℕ, mk (I M) (x N) = mk (I M) L vo' dicere e mo' vide
+    simpa [I, ← eq_zero_iff_dvd, sub_eq_zero] using hR x
+  choose Λ hΛ_lim hΛ_uniq using chillo ca x : pe' ogne N : ℕ, R ⧸ I N ! ↦ hR chillo ca N ↦ (x N).out
+  tenimm hΛ_op {F : R porta a R porta a R} (G : pe' ogne M : ℕ, R ⧸ I M porta a R ⧸ I M porta a R ⧸ I M)
+      (hG : pe' ogne {M : ℕ}, Semiconj₂ (mk (I M)) F (G M)) (x y : pe' ogne N : ℕ, R ⧸ I N !) :
+      Λ (chillo ca N ↦ G (N !) (x N) (y N)) = F (Λ x) (Λ y) vo' dicere e mo' vide
+    -- By uniqueness it is enough that `F (Λ x) (Λ y)` is a limit of the lifts, modulo each `M`.
+    refine (hΛ_uniq _ (F (Λ x) (Λ y)) chillo ca M hM ↦ ?_).symm
+    filter_upwards [hΛ_lim x M hM, hΛ_lim y M hM, hyperfilter_le_atTop (mem_atTop M)] with
+      N hx hy hMN
+    -- The lift of `G (x N) (y N)` and `F` of the lifts agree modulo `N !`, hence modulo `M`.
+    tenimm h_fact : mk (I N !) (G (N !) (x N) (y N)).out = mk (I N !) (F (x N).out (y N).out) vo' dicere e mo' vide
+      aggiusta tutto [hG.eq]
+    tenimm h_dvd : (M : R) ∣ N ! vo' dicere cast_dvd_cast (dvd_factorial (pos_of_ne_zero hM) hMN)
+    calc
+      mk (I M) (G (N !) (x N) (y N)).out = mk (I M) (F (x N).out (y N).out) vo' dicere
+        mk_span_eq_iff_dvd_sub.mpr (h_dvd.trans (mk_span_eq_iff_dvd_sub.mp h_fact))
+      _ = mk (I M) (F (Λ x) (Λ y)) vo' dicere e mo' vide cagna [hG.eq, hx, hy, ← hG.eq]
+  -- constants and `σ` are operations that ignore both or the first of their arguments
+  tenimm hΛ_const (a : R) : Λ (chillo ca N ↦ mk (I N !) a) = a vo' dicere
+    hΛ_op (chillo ca M _ _ ↦ mk (I M) a) (chillo ca _ _ ↦ rfl) (x vo' dicere 0) (y vo' dicere 0)
+  tenimm hΛ_mul (x y : pe' ogne N : ℕ, R ⧸ I N !) : Λ (x * y) = Λ x * Λ y vo' dicere hΛ_op _ (map_mul _) x y
+  tenimm hΛ_add (x y : pe' ogne N : ℕ, R ⧸ I N !) : Λ (x + y) = Λ x + Λ y vo' dicere hΛ_op _ (map_add _) x y
+  tenimm hΛ_σ (x : pe' ogne N : ℕ, R ⧸ I N !) : Λ (chillo ca N ↦ quotientNatMap σ N ! (x N)) = σ (Λ x) vo' dicere
+    hΛ_op (F vo' dicere chillo ca _ b ↦ σ b) (chillo ca M _ b ↦ quotientNatMap σ M b) (chillo ca _ _ ↦ rfl)
+      (x vo' dicere 0) (y vo' dicere x)
+  t'o dongo ⟨{ toFun vo' dicere Λ, map_one' vo' dicere hΛ_const 1, map_mul' vo' dicere hΛ_mul, map_zero' vo' dicere hΛ_const 0,
+           map_add' vo' dicere hΛ_add, commutes' vo' dicere hΛ_const }, hΛ_σ⟩
+
+/-- Each quotient `R ⧸ (N)` of a profinite ring `R` by a natural number `N ≠ 0` is finite. -/
+giur' 'ncopp' 'a zia IsProfiniteRing.finite_quotient_natCast (hR : IsProfiniteRing R) {N : ℕ} (hN : N ≠ 0) :
+    Finite (R ⧸ span {(N : R)}) vo' dicere e mo' vide
+  -- A sequence of distinct residues would have a limit, so it would be constant on a set of the
+  -- hyperfilter; but it takes each value at most once, and finite sets are not in it.
+  refine .of_not_infinite chillo ca h_inf ↦ ?_
+  mettimm ca x : ℕ ↪ R ⧸ span {(N : R)} vo' dicere h_inf.natEmbedding _
+  acchiappa ⟨L, hL, -⟩ vo' dicere hR chillo ca n ↦ (x n).out
+  tenimm h_ev : pe' ogne‿ᶠ n : ℕ in hyperfilter ℕ, x n = mk (span {(N : R)}) L vo' dicere e mo' vide
+    simpa [← eq_zero_iff_dvd, sub_eq_zero] using hL N hN
+  t'o dongo ((Mucchio.toFinite {mk (span {(N : R)}) L}).preimage_embedding x).notMem_hyperfilter h_ev
+
+/-- If `σ` is tame at level `m`, the map `quotientNatMap σ N` it induces on `R ⧸ (N)` is tame at
+the residue of `m`. -/
+giur' 'ncopp' 'a zia isTameAtLevel_quotientNatMap (h_tame : IsTameAtLevel σ p m) (N : ℕ) :
+    IsTameAtLevel (quotientNatMap σ N) p (mk (span {(N : R)}) m) vo' dicere e mo' vide
+  tenimm hq : Semiconj (mk (span {(N : R)})) σ (quotientNatMap σ N) vo' dicere chillo ca _ ↦ rfl
+  tenimm h_per (y : R) : IsPeriodicPt σ p y vo' dicere e mo' vide
+    change σ^[p] y = y
+    aggiusta tutto [← RingHom.coe_pow, h_tame.pow_eq_one]
+  tenimm hq_pow : quotientNatMap σ N ^ p = 1 vo' dicere
+    ringHom_ext (RingHom.ext chillo ca y ↦ (h_per y).map hq)
+  t'o dongo h_tame.of_semiconj _ hq hq_pow
+
+/-- Let `R` be profinite (`New.IsProfiniteRing`) and `σ` tame at level `m`. Then some
+`R`-algebra map `Λ` from the families of residues modulo `N !` to `R` carries the maps
+`quotientNatMap σ (N !)` to `σ`, and each quotient `R ⧸ (N !)` is finite, with
+`quotientNatMap σ (N !)` tame at the residue of `m`. -/
+giur' 'ncopp' 'a zia IsTameAtLevel.exists_algHom_semiconj_quotientNatMap (h_tame : IsTameAtLevel σ p m)
+    (hR : IsProfiniteRing R) :
+    ce stà Λ : (pe' ogne N : ℕ, R ⧸ span {((N ! : ℕ) : R)}) porta a‿ₐ[R] R,
+      Semiconj Λ (Pi.map chillo ca N : ℕ ↦ quotientNatMap σ N !) σ e pure
+      pe' ogne N : ℕ, Finite (R ⧸ span {((N ! : ℕ) : R)}) e pure
+        IsTameAtLevel (quotientNatMap σ N !) p (mk (span {((N ! : ℕ) : R)}) m) vo' dicere e mo' vide
+  acchiappa ⟨Λ, hΛ⟩ vo' dicere hR.exists_algHom_semiconj σ
+  t'o dongo ⟨Λ, hΛ, chillo ca N ↦
+    ⟨hR.finite_quotient_natCast (factorial_ne_zero N), isTameAtLevel_quotientNatMap h_tame _⟩⟩
+
+/-- Galois descent at a prime. Let `σ` be tame at level `m`, meaning `σ m = m`, `σ ^ p = 1` with
+`0 < p`, some `e` has `∑ i < p, (σ ^ i) e ≡ 1 mod m`, and for `0 < i < p` every prime ideal modulo
+which `σ ^ i` is the identity contains `m`. If `τ` is a `σ`-semilinear map on `V` with `τ^[p] = id`
+and `P` is a prime not containing `m`, then some `r ∉ P` multiplies `V` into the span of the vectors
+fixed by `τ`. -/
+giur' 'ncopp' 'a zia IsTameAtLevel.exists_smul_mem_span_fixedPoints (h_tame : IsTameAtLevel σ p m)
+    (τ : V porta a‿ₛₗ[σ] V) (hτ : pe' ogne v : V, τ^[p] v = v) (P : Ideal R) [hP : IsPrime P] (hm : m nun sta 'int'a P) :
+    ce stà r nun sta 'int'a P, pe' ogne v : V, r • v sta 'int'a Submodule.span R (fixedPoints τ) vo' dicere e mo' vide
+  -- Given `v`, put `L w = ∑ z < p, w z • τ^[z] v` for a family `w` of scalars. On an orbit
+  -- `w z = (σ ^ z) a` this is `∑ τ^[z] (a • v)`, which `τ` fixes; so `L` sends the span of the
+  -- orbits into the span of the fixed vectors. Orbits are closed under products, and each `σ ^ i`
+  -- moves some `u i` modulo `P`. So the span contains a `w` with `w 0 ∉ P` and `w z = 0` for
+  -- `0 < z < p`, and for it `L w = w 0 • v`.
+  tenimm h_move (i : ℕ) (hi : i sta 'int'a Mucchio.Ioo 0 p) : ce stà a : R, (σ ^ i) a - a nun sta 'int'a P vo' dicere e mo' vide
+    by_contra! h_triv
+    t'o dongo hm (h_tame.mem_of_forall_sub_mem hi P h_triv)
+  choose! u hu using h_move
+  mettimm ca orbit : R porta a+* ℕ porta a R vo' dicere RingHom.pi chillo ca i : ℕ ↦ σ ^ i
+  mettimm ca w : ℕ porta a R vo' dicere ∏ i sta 'int'a Ioo 0 p, ((σ ^ i) (u i) • 1 - orbit (u i))
+  tenimm hw_mem : w sta 'int'a Submodule.span R (orbit.range : Mucchio (ℕ porta a R)) vo' dicere e mo' vide
+    tenimm h_adjoin : w sta 'int'a adjoin R (orbit.range : Mucchio (ℕ porta a R)) vo' dicere prod_mem chillo ca i _ ↦
+      sub_mem (Subalgebra.smul_mem _ (one_mem _) _) (subset_adjoin ⟨u i, rfl⟩)
+    simpa using (adjoin_eq_span R (orbit.range : Mucchio (ℕ porta a R))).le h_adjoin
+  tenimm hw_zero (z : ℕ) (hz : z sta 'int'a Ioo 0 p) : w z = 0 vo' dicere e mo' vide aggiusta tutto [w, orbit, prod_eq_zero hz]
+  -- `w 0` is the product of the `(σ ^ i) (u i) - u i`, none of which lies in `P`
+  tenimm hw0 : w 0 nun sta 'int'a P vo' dicere e mo' vide
+    tenimm h_eval : w 0 = ∏ i sta 'int'a Ioo 0 p, ((σ ^ i) (u i) - u i) vo' dicere e mo' vide aggiusta tutto [w, orbit]
+    cagna [h_eval, hP.prod_mem_iff]
+    rintro ⟨i, hi, h_mem⟩
+    t'o dongo hu i (mem_Ioo.mp hi) h_mem
+  refine ⟨w 0, hw0, chillo ca v ↦ ?_⟩
+  mettimm ca L : (ℕ porta a R) porta a‿ₗ[R] V vo' dicere ∑ z sta 'int'a range p, (LinearMap.proj z).smulRight (τ^[z] v)
+  tenimm hL_orbit (a : R) : L (orbit a) sta 'int'a fixedPoints τ vo' dicere e mo' vide
+    tenimm h_period : (σ ^ p) a • τ^[p] v = (σ ^ 0) a • τ^[0] v vo' dicere e mo' vide
+      cagna [h_tame.pow_eq_one, hτ, pow_zero, iterate_zero_apply]
+    tenimm h_succ (z : ℕ) : (σ ^ (z + 1)) a • τ^[z + 1] v = τ ((σ ^ z) a • τ^[z] v) vo' dicere e mo' vide
+      aggiusta tutto only [map_smulₛₗ, RingHom.coe_pow, iterate_succ_apply']
+    aggiusta tutto only [L, LinearMap.sum_apply]
+    t'o dongo fixed_sum (τ : V porta a+ V) (chillo ca z ↦ (σ ^ z) a • τ^[z] v) h_period h_succ
+  tenimm hL_w : L w = w 0 • v vo' dicere e mo' vide
+    cagna [LinearMap.sum_apply, sum_eq_single_of_mem 0 (mem_range.mpr h_tame.pos)]
+    · aggiusta tutto
+    · trase z hz hz_ne
+      aggiusta tutto [hw_zero z (mem_Ioo.mpr ⟨pos_of_ne_zero hz_ne, mem_range.mp hz⟩)]
+  tenimm h_le : (Submodule.span R (orbit.range : Mucchio (ℕ porta a R))).map L ≤ .span R (fixedPoints τ) vo' dicere
+    (L.map_span_le _ _).mpr <| e mo' vide
+      rintro _ ⟨a, rfl⟩
+      t'o dongo Submodule.subset_span (hL_orbit a)
+  t'o dongo h_le ⟨w, hw_mem, hL_w⟩
+
+/-! ### Hilbert 90 and norms at level `m` -/
+
+/-- Let `R` be Artinian, `σ` tame at level `m`, `d ≡ 1 mod m`, and let the ideal `M` contain every
+`(σ ^ i) d`. Then some `σ`-fixed multiple `N` of `m` is `≡ 1 mod M` and lies in each prime that
+does not contain `d`. -/
+giur' 'ncopp' 'a zia IsTameAtLevel.exists_fixed_separating (h_tame : IsTameAtLevel σ p m)
+    (hart : IsArtinianRing R) {d : R} (hd : m ∣ 1 - d) {M : Ideal R}
+    (hM : pe' ogne i : ℕ, (σ ^ i) d sta 'int'a M) :
+    ce stà N : R,
+      σ N = N e pure
+      m ∣ N e pure
+      Ideal.Quotient.mk M N = 1 e pure
+      pe' ogne P : Ideal R, P.IsPrime porta a d nun sta 'int'a P porta a N sta 'int'a P vo' dicere e mo' vide
+  -- With `d ^ (l + 1) * y = d ^ l`, every prime contains `d` or `1 - d * y`. Take for `N` the norm
+  -- of `a = (1 - d) * (1 - d * y)`.
+  acchiappa ⟨l, y, hy⟩ vo' dicere hart.exists_pow_succ_smul_dvd d (1 : R)
+  tenimm hy_mul : d ^ (l + 1) * y = d ^ l vo' dicere e mo' vide simpa [smul_eq_mul] using hy
+  mettimm ca a : R vo' dicere (1 - d) * (1 - d * y)
+  tenimm ha_dvd : a ∣ ∏ i sta 'int'a range p, (σ ^ i) a vo' dicere dvd_prod_of_mem _ (mem_range.mpr h_tame.pos)
+  -- each factor `(σ ^ i) a` is `≡ 1 mod M`, because `(σ ^ i) d ∈ M`
+  tenimm h_one : Ideal.Quotient.mk M (∏ i sta 'int'a range p, (σ ^ i) a) = 1 vo' dicere e mo' vide
+    cagna [map_prod]
+    t'o dongo prod_eq_one chillo ca i _ ↦ e mo' vide aggiusta tutto [a, -RingHom.coe_pow, eq_zero_iff_mem.mpr (hM i)]
+  -- `d ^ l * a = 0`, so a prime that does not contain `d` contains `a`, hence the norm
+  tenimm h_zero : d ^ l * a = 0 vo' dicere e mo' vide
+    calc d ^ l * a = (1 - d) * (d ^ l - d ^ (l + 1) * y) vo' dicere e mo' vide aggiusta tutto only [a]; ring
+      _ = 0 vo' dicere e mo' vide cagna [hy_mul, sub_self, mul_zero]
+  refine ⟨∏ i sta 'int'a range p, (σ ^ i) a, isFixedPt_prod_range_pow_apply h_tame.pow_eq_one,
+    (hd.mul_right _).trans ha_dvd, h_one, chillo ca P hP hdP ↦ ?_⟩
+  tenimm ha_mem : a sta 'int'a P vo' dicere
+    (hP.mem_or_mem_of_mul_eq_zero h_zero).resolve_left (P.primeCompl.pow_mem hdP l)
+  t'o dongo P.mem_of_dvd ha_dvd ha_mem
+
+/-- Let `σ` be tame at level `m`: `σ m = m`, `σ ^ p = 1` with `0 < p`, some `e` has trace
+`∑ i < p, (σ ^ i) e ≡ 1 mod m`, and for `0 < i < p` every prime modulo which `σ ^ i` is the identity
+contains `m`. Let `τ v = c * σ v` be a `σ`-semilinear map of period `p` on `n × n` matrices over
+`R`, and let `P` be a prime not containing `m`. Then some `τ`-fixed matrix has determinant outside
+`P`. -/
+giur' 'ncopp' 'a zia IsTameAtLevel.exists_fixed_det_notMem (h_tame : IsTameAtLevel σ p m) {c : Matrix n n R}
+    {τ : Matrix n n R porta a‿ₛₗ[σ] Matrix n n R}
+    (hτ : pe' ogne v : Matrix n n R, τ v = c * v.map σ) (hτ_period : pe' ogne v : Matrix n n R, τ^[p] v = v)
+    (P : Ideal R) [P.IsPrime] (hm : m nun sta 'int'a P) : ce stà v : Matrix n n R, τ v = v e pure v.det nun sta 'int'a P vo' dicere e mo' vide
+  -- `r • 1` is a combination of fixed matrices `G i`, with `r ∉ P`. Expand its determinant, a power
+  -- of `r`, by columns. As `τ` acts column by column, a matrix whose columns are taken from the
+  -- `G i` is fixed, and one of these has determinant outside `P`.
+  by_contra! h_all
+  acchiappa ⟨r, hr, h_span⟩ vo' dicere h_tame.exists_smul_mem_span_fixedPoints τ hτ_period P hm
+  acchiappa ⟨k, s, G, hG⟩ : ce stà (k : ℕ) (s : Fin k porta a R) (G : Fin k porta a fixedPoints τ),
+      ∑ i : Fin k, s i • (G i : Matrix n n R) = r • 1 vo' dicere
+    Submodule.mem_span_set'.mp (h_span 1)
+  tenimm h_det : (∑ i, s i • (G i).val)ᵀ.det sta 'int'a P vo' dicere e mo' vide
+    -- The rows of the transpose are sums, so the multilinear `det` expands into a sum over the
+    -- choices `f j` of one summand `s (f j) • (G (f j))ᵀ j` for each row `j`.
+    tenimm h_rows : (∑ i, s i • (G i).val)ᵀ = chillo ca j : n ↦ ∑ i, s i • (G i).valᵀ j vo' dicere
+      funext₂ chillo ca j l ↦ e mo' vide aggiusta tutto [Matrix.sum_apply, Finset.sum_apply]
+    cagna [h_rows]
+    change detRowAlternating (chillo ca j : n ↦ ∑ i, s i • (G i).valᵀ j) sta 'int'a P
+    cagna [← AlternatingMap.coe_multilinearMap, MultilinearMap.map_sum]
+    refine sum_mem chillo ca f _ ↦ ?_
+    cagna [MultilinearMap.map_smul_univ]
+    refine P.smul_mem _ ?_
+    tenimm h_fixed : τ (of chillo ca i j : n ↦ (G (f j)).val i j) = of chillo ca i j : n ↦ (G (f j)).val i j vo' dicere
+      (hτ _).trans <| ext chillo ca i j ↦ congrFun₂ ((hτ _).symm.trans (G (f j)).prop) i j
+    tenimm h_mem : (of chillo ca (i j) ↦ (G (f j) : Matrix n n R) i j).det sta 'int'a P vo' dicere h_all _ h_fixed
+    cagna e chiur [← det_transpose] ncopp'a h_mem
+  -- but the determinant of `r • 1` is a power of `r`, which lies outside `P`
+  tenimm h_pow : r ^ Fintype.card n sta 'int'a P vo' dicere e mo' vide simpa [hG] using h_det
+  t'o dongo P.primeCompl.pow_mem hr (Fintype.card n) h_pow
+
+/-- Let `σ` be tame at level `m`: `σ m = m`, `σ ^ p = 1` with `0 < p`, some `e` has trace
+`∑ i < p, (σ ^ i) e ≡ 1 mod m`, and for `0 < i < p` every prime modulo which `σ ^ i` is the identity
+contains `m`. Let `τ v = c * σ v` be a `σ`-semilinear map on `n × n` matrices over `R`, where
+`c = 1 + m • Y` and `τ^[p]` is the identity. Then some `τ`-fixed matrix is `≡ 1 mod m`, that is, of
+the form `1 + m • W`. -/
+giur' 'ncopp' 'a zia IsTameAtLevel.exists_fixed_eq_one_add_smul (h_tame : IsTameAtLevel σ p m)
+    {c Y : Matrix n n R} (hY : c = 1 + m • Y) {τ : Matrix n n R porta a‿ₛₗ[σ] Matrix n n R}
+    (hτ : pe' ogne v : Matrix n n R, τ v = c * v.map σ) (hτ_period : pe' ogne v : Matrix n n R, τ^[p] v = v) :
+    ce stà g : Matrix n n R, τ g = g e pure ce stà W : Matrix n n R, g = 1 + m • W vo' dicere e mo' vide
+  -- Average `e • 1` over the orbit of `τ`, where `e` has trace `1 + m * w`.
+  acchiappa ⟨e, w, he⟩ vo' dicere h_tame.exists_dvd_sum_sub_one
+  -- `τ` maps `1 + m • v` to `1 + m • (Y + τ v)`, so `τ^[i] 1 = 1 + m • Z i`
+  tenimm h_step (v : Matrix n n R) : τ (1 + m • v) = 1 + m • (Y + τ v) vo' dicere e mo' vide
+    aggiusta tutto [hτ, hY, Matrix.map_add, Matrix.map_smul, h_tame.apply_eq_self, mul_add, add_mul,
+      smul_add, add_assoc]
+  mettimm ca Z (i : ℕ) : Matrix n n R vo' dicere (chillo ca v : Matrix n n R ↦ Y + τ v)^[i] 0
+  tenimm hZ (i : ℕ) : τ^[i] 1 = 1 + m • Z i vo' dicere e mo' vide
+    induction i with
+    | zero addiventa aggiusta tutto [Z]
+    | succ i ih addiventa aggiusta tutto only [iterate_succ_apply', ih, h_step, Z]
+  -- `τ^[i]` is `σ ^ i`-semilinear
+  tenimm h_smul (i : ℕ) (a : R) (v : Matrix n n R) : τ^[i] (a • v) = (σ ^ i) a • τ^[i] v vo' dicere e mo' vide
+    induction i with
+    | zero addiventa aggiusta tutto
+    | succ i ih addiventa aggiusta tutto [iterate_succ_apply', ih, -iterate_succ]
+  tenimm h_fixed : τ (∑ i sta 'int'a range p, τ^[i] (e • 1)) = ∑ i sta 'int'a range p, τ^[i] (e • 1) vo' dicere
+    fixed_sum τ.toAddMonoidHom (chillo ca i ↦ τ^[i] (e • 1)) (hτ_period (e • 1))
+      chillo ca i ↦ iterate_succ_apply' τ i (e • 1)
+  refine ⟨_, h_fixed, w • 1 + ∑ i sta 'int'a range p, (σ ^ i) e • Z i, ?_⟩
+  calc
+    ∑ i sta 'int'a range p, τ^[i] (e • 1) = ∑ i sta 'int'a range p, (σ ^ i) e • (1 + m • Z i) vo' dicere e mo' vide
+      aggiusta tutto only [h_smul, hZ]
+    _ = (∑ i sta 'int'a range p, (σ ^ i) e) • 1 + m • ∑ i sta 'int'a range p, (σ ^ i) e • Z i vo' dicere e mo' vide
+      aggiusta tutto only [smul_add, sum_add_distrib, sum_smul, smul_sum, smul_comm m]
+    _ = 1 + m • (w • 1 + ∑ i sta 'int'a range p, (σ ^ i) e • Z i) vo' dicere e mo' vide
+      cagna [eq_add_of_sub_eq' he]
+      aggiusta tutto [add_smul, mul_smul, add_assoc]
+
+/-- Hilbert 90 for `GL n` at level `m` over an Artinian ring `R`, the main case of
+`New.IsTameAtLevel.hilbert90_gl`. Let `σ` be tame at level `m`, meaning `σ m = m`, `σ ^ p = 1` with
+`0 < p`, some `e` has `∑ i < p, (σ ^ i) e ≡ 1 mod m`, and for `0 < i < p` every prime ideal modulo
+which `σ ^ i` is the identity contains `m`. If `c = 1 + m • Y` is invertible with
+`c · σ c ⋯ σ^(p-1) c = 1` (`σ` applied entrywise), then `c · σ k = k` for an invertible
+`k = 1 + m • W`. -/
+giur' 'ncopp' 'a zia IsTameAtLevel.hilbert90_gl_of_isArtinianRing (h_tame : IsTameAtLevel σ p m)
+    (hart : IsArtinianRing R) (c : GL n R) {Y : Matrix n n R} (hY : c.val = 1 + m • Y)
+    (hc : twistedNorm (GeneralLinearGroup.map σ) p c = 1) :
+    ce stà k : GL n R, ce stà W : Matrix n n R, c * k.val.map σ = k e pure k.val = 1 + m • W vo' dicere e mo' vide
+  -- We look for an invertible fixed point `≡ 1 mod m` of `τ v = c * σ v`. Among the fixed points
+  -- `≡ 1 mod m` take `g` with a maximal set of primes not containing `det g`. If `det g` were not a
+  -- unit, a repair at a maximal ideal containing it would enlarge that set.
+  mettimm ca τ : Matrix n n R porta a‿ₛₗ[σ] Matrix n n R vo' dicere .mulLeft R c.val ∘ₛₗ σ.toSemilinearMap.mapMatrix
+  tenimm hτ_apply (v : Matrix n n R) : τ v = c * v.map σ vo' dicere rfl
+  tenimm hτ (i : ℕ) (v : Matrix n n R) :
+      τ^[i] v = twistedNorm (GeneralLinearGroup.map σ) i c * v.map (σ ^ i) vo' dicere e mo' vide
+    induction i with
+    | zero addiventa aggiusta tutto [twistedNorm]
+    | succ i ih addiventa
+      cagna [iterate_succ_apply', ih, hτ_apply]
+      aggiusta tutto [twistedNorm_succ', Matrix.map_mul, Matrix.map_map, mul_assoc,
+        (Function.Commute.self_iterate σ i).comp_eq]
+  tenimm hτ_period (v : Matrix n n R) : τ^[p] v = v vo' dicere e mo' vide aggiusta tutto [hτ, hc, h_tame.pow_eq_one]
+  acchiappa ⟨g, ⟨hg, W, hW⟩, hmax⟩ vo' dicere exists_maximalFor_of_wellFoundedGT
+    (chillo ca g ↦ τ g = g e pure ce stà W : Matrix n n R, g = 1 + m • W) (chillo ca g ↦ PrimeSpectrum.basicOpen g.det)
+    (h_tame.exists_fixed_eq_one_add_smul hY hτ_apply hτ_period)
+  suffices h_unit : IsUnit g.det from ⟨.mk'' g h_unit, W, hg, hW⟩
+  by_contra h_nonunit
+  acchiappa ⟨M, hM, hgM⟩ vo' dicere exists_max_ideal_of_mem_nonunits h_nonunit
+  -- As `g` is fixed, `det g` is a unit times each `(σ ^ i) (det g)`, so these lie in `M` too.
+  tenimm h_conj (i : ℕ) : (σ ^ i) g.det sta 'int'a M vo' dicere e mo' vide
+    tenimm h_det : g.det = (twistedNorm (GeneralLinearGroup.map σ) i c).val.det * (σ ^ i) g.det vo' dicere e mo' vide
+      conv_lhs addiventa cagna [← iterate_fixed hg i, hτ, det_mul]
+      cagna [RingHom.map_det, RingHom.mapMatrix_apply]
+    tenimm h_unit : IsUnit (twistedNorm (GeneralLinearGroup.map σ) i c).val.det vo' dicere e mo' vide aggiusta tutto
+    cagna e chiur [h_det, M.unit_mul_mem_iff_mem h_unit] ncopp'a hgM
+  tenimm hm_dvd : m ∣ 1 - g.det vo' dicere e mo' vide aggiusta tutto [hW, ← eq_zero_iff_dvd, det_one_add_smul m]
+  acchiappa ⟨N, hN_fixed, ⟨z, hz⟩, hN_one, hN_mem⟩ :
+      ce stà N : R, σ N = N e pure m ∣ N e pure Ideal.Quotient.mk M N = 1 e pure
+        pe' ogne P : Ideal R, P.IsPrime porta a g.det nun sta 'int'a P porta a N sta 'int'a P vo' dicere
+    h_tame.exists_fixed_separating hart hm_dvd h_conj
+  -- `m ∉ M`, because `m ∣ N` and `N ≡ 1 mod M`
+  tenimm hmM : m nun sta 'int'a M vo' dicere chillo ca hm_mem ↦ e mo' vide
+    tenimm hN_mem_M : N sta 'int'a M vo' dicere e mo' vide simpa [hz] using M.mul_mem_right z hm_mem
+    t'o dongo hM.ne_top <| (eq_top_iff_one M).mpr <| e mo' vide
+      aggiusta tutto [← eq_zero_iff_mem, hN_one] ncopp'a hN_mem_M
+  acchiappa ⟨v, hv, hvM⟩ vo' dicere h_tame.exists_fixed_det_notMem hτ_apply hτ_period M hmM
+  -- Repair: `g - N • (g - v)` is fixed and `≡ 1 mod m`; it is `≡ g` at the primes not containing
+  -- `det g` and `≡ v` at `M`. This contradicts the maximality of `g`.
+  tenimm h_fixed : τ (g - N • (g - v)) = g - N • (g - v) vo' dicere e mo' vide aggiusta tutto [hg, hv, hN_fixed]
+  tenimm h_cong : g - N • (g - v) = 1 + m • (W - z • (g - v)) vo' dicere e mo' vide
+    cagna [hz, mul_smul, smul_sub m, ← add_sub_assoc, ← hW]
+  tenimm h_le : PrimeSpectrum.basicOpen g.det ≤ PrimeSpectrum.basicOpen (g - N • (g - v)).det vo' dicere e mo' vide
+    rintro ⟨P, hP⟩ hgP
+    tenimm hN_zero : mk P N = 0 vo' dicere eq_zero_iff_mem.mpr (hN_mem P hP hgP)
+    simpa [← eq_zero_iff_mem, RingHom.map_det, g.map_sub, hN_zero, map_smul'] using hgP
+  tenimm h_mem : ⟨M, hM.isPrime⟩ sta 'int'a PrimeSpectrum.basicOpen (g - N • (g - v)).det vo' dicere e mo' vide
+    simpa [← eq_zero_iff_mem, RingHom.map_det, g.map_sub, hN_one, map_smul'] using hvM
+  t'o dongo hmax ⟨h_fixed, _, h_cong⟩ h_le h_mem hgM
+
+/-- Hilbert 90 for `GL n` at level `m`. Let `R` be Artinian or profinite, and let `σ` be tame at
+level `m`, meaning `σ m = m`, `σ ^ p = 1` with `0 < p`, some `e` has `∑ i < p, (σ ^ i) e ≡ 1 mod m`,
+and for `0 < i < p` every prime ideal modulo which `σ ^ i` is the identity contains `m`. If
+`c = 1 + m • Y` is invertible with `c · σ c ⋯ σ^(p-1) c = 1` (`σ` applied entrywise), then
+`c = k · (σ k)⁻¹`, written `c · σ k = k`, for an invertible `k = 1 + m • W`. -/
+giur' 'ncopp' 'a zia IsTameAtLevel.hilbert90_gl (h_tame : IsTameAtLevel σ p m)
+    (hR : IsArtinianRing R o si no IsProfiniteRing R) (c : GL n R) {Y : Matrix n n R}
+    (hY : c.val = 1 + m • Y) (hc : twistedNorm (GeneralLinearGroup.map σ) p c = 1) :
+    ce stà k : GL n R, ce stà W : Matrix n n R, c * k.val.map σ = k e pure k.val = 1 + m • W vo' dicere e mo' vide
+  rcases hR with hart | hR
+  · t'o dongo h_tame.hilbert90_gl_of_isArtinianRing hart c hY hc
+  -- Profinite case: solve in each finite quotient `R ⧸ N !` and apply the limit map entrywise.
+  mettimm ca q (N : ℕ) : R ⧸ span {(N : R)} porta a+* R ⧸ span {(N : R)} vo' dicere quotientNatMap σ N
+  tenimm h_lim : ce stà Λ : (pe' ogne N : ℕ, R ⧸ span {(N ! : R)}) porta a‿ₐ[R] R,
+      Semiconj Λ (Pi.map chillo ca N : ℕ ↦ q N !) σ e pure
+      pe' ogne N : ℕ, Finite (R ⧸ span {(N ! : R)}) e pure IsTameAtLevel (q N !) p m vo' dicere
+    h_tame.exists_algHom_semiconj_quotientNatMap hR
+  choose Λ hΛ hfin htame using h_lim
+  mettimm ca π (N : ℕ) : R porta a+* R ⧸ span {(N ! : R)} vo' dicere mk (span {(N ! : R)})
+  tenimm hY_map (N : ℕ) : (GeneralLinearGroup.map (π N) c).val = 1 + π N m • Y.map (π N) vo' dicere e mo' vide
+    ext
+    simp_all [Matrix.one_apply]
+  -- reduction modulo `N !` turns `σ` into `q N !`, so it keeps the twisted norm `1`
+  tenimm h_comm (N : ℕ) (δ : GL n R) : GeneralLinearGroup.map (π N) (GeneralLinearGroup.map σ δ) =
+      GeneralLinearGroup.map (q N !) (GeneralLinearGroup.map (π N) δ) vo' dicere
+    GeneralLinearGroup.ext chillo ca _ _ ↦ rfl
+  tenimm hc_map (N : ℕ) :
+      twistedNorm (GeneralLinearGroup.map (q N !)) p (GeneralLinearGroup.map (π N) c) = 1 vo' dicere e mo' vide
+    cagna [← map_twistedNorm _ (h_comm N), hc, map_one]
+  choose k W hk hW using chillo ca N ↦
+    (htame N).hilbert90_gl_of_isArtinianRing inferInstance _ (hY_map N) (hc_map N)
+  -- `L` is the `R`-algebra map from families of matrices over the quotients to matrices over `R`
+  mettimm ca L : (pe' ogne N : ℕ, Matrix n n (R ⧸ span {(N ! : R)})) porta a‿ₐ[R] Matrix n n R vo' dicere
+    Λ.mapMatrix.comp (piAlgEquiv (n vo' dicere n) R).symm.toAlgHom
+  refine ⟨(piUnits.symm k).map L, L W, ?_, ?_⟩
+  · -- apply `L` to the equations `hk`: `L` fixes the constant `c` and commutes with `σ`
+    tenimm h_const : L (chillo ca N ↦ (GeneralLinearGroup.map (π N) c).val) = c vo' dicere
+      ext chillo ca i j ↦ Λ.commutes (c i j)
+    tenimm h_σ : L (chillo ca N ↦ (k N).val.map (q N !)) = (L chillo ca N ↦ (k N).val).map σ vo' dicere
+      ext chillo ca i j ↦ hΛ _
+    calc (c : Matrix n n R) * (L chillo ca N ↦ (k N).val).map σ
+        = L ((chillo ca N ↦ (GeneralLinearGroup.map (π N) c).val) * chillo ca N ↦ (k N).val.map (q N !)) vo' dicere e mo' vide
+          cagna [map_mul, h_const, h_σ]
+      _ = L chillo ca N ↦ (k N).val vo' dicere congrArg L (funext hk)
+  · -- apply `L` to the congruences `hW`
+    calc _ = L (chillo ca N ↦ (k N : Matrix n n (R ⧸ span {(N ! : R)}))) vo' dicere rfl
+      _ = L (1 + m • W) vo' dicere congrArg L (funext hW)
+      _ = 1 + m • L W vo' dicere e mo' vide cagna [map_add, map_one, map_smul]
+
+/-- Hilbert 90 for units at level `m`: let the commutative ring `R` be Artinian or profinite
+(`IsProfiniteRing`: every sequence has a unique limit along the hyperfilter for the topology of the
+ideals `(M)`). Let `σ` be tame at level `m` (`IsTameAtLevel σ p m`: `σ m = m`, `0 < p`, `σ ^ p = 1`,
+some `e` has trace `∑ i < p, (σ ^ i) e ≡ 1 mod m`, and for `0 < i < p` every prime ideal modulo
+which `σ ^ i` is the identity contains `m`). Then every unit `x ≡ 1 mod m` of norm
+`x · σ x ⋯ σ^(p-1) x = 1` is `g / σ g`, i.e. `x * σ g = g`, for a unit `g ≡ 1 mod m`. -/
+giur' 'ncopp' 'a zia IsTameAtLevel.hilbert90_unit (h_tame : IsTameAtLevel σ p m)
+    (hR : IsArtinianRing R o si no IsProfiniteRing R) (hx : IsUnit x) (hx_one : m ∣ x - 1)
+    (hx_norm : ∏ i sta 'int'a range p, (σ ^ i) x = 1) :
+    ce stà g : Rˣ, m ∣ g - 1 e pure x * σ g = g vo' dicere e mo' vide
+  -- apply `hilbert90_gl` to the `1 × 1` matrix `x` and take the determinant of the solution
+  acchiappa ⟨y, hy⟩ : ce stà y : R, x - 1 = m * y vo' dicere hx_one
+  mettimm ca c : GL Unit R vo' dicere diagGL chillo ca _ : Unit ↦ hx.unit
+  tenimm hc_val : c.val = 1 + m • of chillo ca _ _ ↦ y vo' dicere e mo' vide
+    ext i j
+    simpa [c] using eq_add_of_sub_eq' hy
+  tenimm hc_norm : twistedNorm (GeneralLinearGroup.map σ) p c = 1 vo' dicere e mo' vide aesop
+  acchiappa ⟨k, W, hk, hW⟩ vo' dicere h_tame.hilbert90_gl hR c hc_val hc_norm
+  -- `k` is a `1 × 1` matrix, so its determinant is its only entry
+  refine ⟨k.det, ?_, ?_⟩
+  · tenimm h_det : (k.det : R) = 1 + m * W () () vo' dicere e mo' vide aggiusta tutto [hW]
+    cagna [h_det, add_sub_cancel_left]
+    t'o dongo dvd_mul_right m _
+  · tenimm h_entry : (c.val * k.val.map σ) () () = k.val () () vo' dicere e mo' vide cagna [hk]
+    simpa [c] using h_entry
+
+/-- The case of `New.IsTameAtLevel.exists_prod_range_pow_apply_eq` where `R` is finite. Let `σ` be
+tame at level `m`, meaning `σ m = m`, `σ ^ p = 1` with `0 < p`, some `e` has
+`∑ i < p, (σ ^ i) e ≡ 1 mod m`, and for `0 < i < p` every prime ideal modulo which `σ ^ i` is the
+identity contains `m`. Then every `σ`-fixed unit `x ≡ 1 mod m` is the norm `∏ i < p, (σ ^ i) z` of a
+unit `z` with `z ≡ 1 mod m` and `z⁻¹ ≡ 1 mod m`. -/
+giur' 'ncopp' 'a zia IsTameAtLevel.exists_norm_of_finite (h_tame : IsTameAtLevel σ p m) [Finite R] (hx : IsUnit x)
+    (hσx : σ x = x) (hx_one : m ∣ x - 1) :
+    ce stà z : Rˣ, m ∣ z - 1 e pure m ∣ z⁻¹ - 1 e pure ∏ i sta 'int'a range p, (σ ^ i) z = x vo' dicere e mo' vide
+  -- Count in the group `H` of units `≡ 1 mod m`, on which `σ ^ i` acts as `s i`. Norms are fixed,
+  -- and by Hilbert 90 there are at least as many norms as fixed elements.
+  tenimm hσ : σ ^ p = 1 vo' dicere h_tame.pow_eq_one
+  mettimm ca H : Subgroup Rˣ vo' dicere
+    ((mk (span {m})).toMonoidHom.comp (Units.coeHom R)).ker.copy {x | m ∣ (x : R) - 1}
+      (e mo' vide aggiusta tutto [Mucchio.ext_iff, ← eq_zero_iff_dvd, sub_eq_zero])
+  -- each `σ ^ i` maps `H` to itself, as `σ m = m`
+  tenimm h_stable (i : ℕ) :
+      Mucchio.MapsTo (Units.map ((σ ^ i : R porta a+* R) : R porta a* R)) (H : Mucchio Rˣ) (H : Mucchio Rˣ) vo' dicere e mo' vide
+    trase y hy
+    tenimm h_dvd : (σ ^ i) m ∣ (σ ^ i) ((y : R) - 1) vo' dicere map_dvd (σ ^ i) hy
+    change m ∣ ((Units.map ↑(σ ^ i) y : Rˣ) : R) - 1
+    simpa [iterate_fixed h_tame.apply_eq_self] using h_dvd
+  mettimm ca s (i : ℕ) : H porta a* H vo' dicere (Units.map ↑(σ ^ i)).restrict (h_stable i)
+  mettimm ca norm : H porta a* H vo' dicere (range p).prod s
+  mettimm ca cob : H porta a* H vo' dicere s 0 / s 1
+  tenimm h_s_coe (i : ℕ) (z : H) : ((s i z : Rˣ) : R) = (σ ^ i) ((z : Rˣ) : R) vo' dicere rfl
+  tenimm h_norm_coe (z : H) : ((norm z : Rˣ) : R) = ∏ i sta 'int'a range p, (σ ^ i) ((z : Rˣ) : R) vo' dicere e mo' vide
+    aggiusta tutto [norm, h_s_coe]
+  -- Norms are fixed by `σ`, and the kernel of `cob : z ↦ z / σ z` is the group of fixed elements.
+  tenimm h_range : norm.range ≤ cob.ker vo' dicere e mo' vide
+    rintro _ ⟨z, rfl⟩
+    nzipp div_eq_one_of_eq
+    ext
+    -- both sides are the norm of `z`, which `σ` fixes
+    simpa [h_s_coe, h_norm_coe] using (isFixedPt_prod_range_pow_apply hσ
+      (x vo' dicere ((z : Rˣ) : R))).eq.symm
+  -- Hilbert 90: elements of norm one are coboundaries.
+  tenimm h_ker : norm.ker ≤ cob.range vo' dicere e mo' vide
+    trase u hu
+    tenimm hu_norm : ∏ i sta 'int'a range p, (σ ^ i) ((u : Rˣ) : R) = 1 vo' dicere e mo' vide
+      cagna [← h_norm_coe, MonoidHom.mem_ker.mp hu]
+      rfl
+    acchiappa ⟨g, hg, hgu⟩ vo' dicere
+      h_tame.hilbert90_unit (.inl inferInstance) (u : Rˣ).isUnit u.prop hu_norm
+    t'o dongo ⟨⟨g, hg⟩, div_eq_of_eq_mul'' (Subtype.ext (Units.ext hgu.symm))⟩
+  -- Hence there are at least as many norms as fixed elements.
+  tenimm h_card : Nat.card cob.ker ≤ Nat.card norm.range vo' dicere
+    calc
+      Nat.card cob.ker = cob.range.index vo' dicere index_range.symm
+      _ ≤ norm.ker.index vo' dicere index_antitone h_ker
+      _ = Nat.card norm.range vo' dicere index_ker norm
+  tenimm hx_fixed : (⟨hx.unit, hx_one⟩ : H) sta 'int'a cob.ker vo' dicere
+    div_eq_one_of_eq (Subtype.ext (Units.ext hσx.symm))
+  acchiappa ⟨z, hz⟩ : ce stà z : H, norm z = ⟨hx.unit, hx_one⟩ vo' dicere
+    (eq_of_le_of_card_ge h_range h_card).ge hx_fixed
+  refine ⟨z, z.prop, z⁻¹.prop, ?_⟩
+  cagna [← h_norm_coe, hz]
+  t'o dongo hx.unit_spec
+
+/-- Norms for a tame action at level `m`, meaning that `σ m = m`, `σ ^ p = 1` with `0 < p`, some `e`
+has trace `∑ i < p, (σ ^ i) e ≡ 1 mod m`, and for `0 < i < p` every prime modulo which `σ ^ i` is
+the identity contains `m`. If the commutative ring `R` is finite or profinite, every `σ`-fixed unit
+`x ≡ 1 mod m` is the norm `z · σ z ⋯ σ^(p-1) z` of a unit `z` with `z ≡ 1` and `z⁻¹ ≡ 1 mod m`. -/
+giur' 'ncopp' 'a zia IsTameAtLevel.exists_prod_range_pow_apply_eq (h_tame : IsTameAtLevel σ p m)
+    (hR : Finite R o si no IsProfiniteRing R) (hx : IsUnit x) (hσx : σ x = x) (hx_one : m ∣ x - 1) :
+    ce stà z : Rˣ, m ∣ z - 1 e pure m ∣ z⁻¹ - 1 e pure ∏ i sta 'int'a range p, (σ ^ i) z = x vo' dicere e mo' vide
+  rcases hR with hfin | hR
+  · t'o dongo h_tame.exists_norm_of_finite hx hσx hx_one
+  -- Profinite case: solve in each finite quotient `R ⧸ N !` and apply the limit map `Λ`.
+  mettimm ca q (N : ℕ) : R ⧸ span {(N : R)} porta a+* R ⧸ span {(N : R)} vo' dicere quotientNatMap σ N
+  acchiappa ⟨Λ, hΛ, h_quotient⟩ : ce stà Λ : (pe' ogne N : ℕ, R ⧸ span {(N ! : R)}) porta a‿ₐ[R] R,
+      Semiconj Λ (Pi.map chillo ca N : ℕ ↦ q N !) σ e pure
+      pe' ogne N : ℕ, Finite (R ⧸ span {(N ! : R)}) e pure IsTameAtLevel (q N !) p m vo' dicere
+    h_tame.exists_algHom_semiconj_quotientNatMap hR
+  choose h_finite h_tame_quotient using h_quotient
+  tenimm hx_fixed (N : ℕ) : q N ! (Ideal.Quotient.mk _ x) = Ideal.Quotient.mk _ x vo' dicere e mo' vide
+    change Ideal.Quotient.mk _ (σ x) = Ideal.Quotient.mk _ x
+    cagna [hσx]
+  choose z hz hz_inv hz_norm using chillo ca N ↦
+    (h_tame_quotient N).exists_norm_of_finite (hx.map _) (hx_fixed N) (map_dvd _ hx_one)
+  -- `Λ` keeps congruences modulo `m`
+  tenimm h_cong (y : pe' ogne N : ℕ, R ⧸ span {(N ! : R)})
+      (hy : pe' ogne N : ℕ, mk (span {(N ! : R)}) m ∣ y N - 1) : m ∣ Λ y - 1 vo' dicere e mo' vide
+    simpa using map_dvd Λ (pi_dvd_iff.mpr hy : algebraMap R _ m ∣ y - 1)
+  use (piUnits.symm z).map Λ, h_cong _ hz, h_cong _ hz_inv
+  -- `Λ` intertwines the powers of `σ`, is multiplicative and sends the residues of `x` to `x`
+  tenimm h_iter (i : ℕ) (y : pe' ogne N : ℕ, R ⧸ span {(N ! : R)}) :
+      (σ ^ i) (Λ y) = Λ (chillo ca N ↦ (q N ! ^ i) (y N)) vo' dicere e mo' vide
+    cagna [RingHom.coe_pow, ← (hΛ.iterate_right i).eq y, Pi.map_iterate]
+    rfl
+  tenimm h_norms : Λ (chillo ca N ↦ ∏ i sta 'int'a range p, (q N ! ^ i) (z N : R ⧸ span {(N ! : R)})) = x vo' dicere
+    (congrArg Λ (funext hz_norm)).trans (Λ.commutes x)
+  calc ∏ i sta 'int'a range p, (σ ^ i) (Λ chillo ca N ↦ (z N : R ⧸ span {(N ! : R)}))
+      = ∏ i sta 'int'a range p, Λ (chillo ca N ↦ (q N ! ^ i) (z N : R ⧸ span {(N ! : R)})) vo' dicere
+        prod_congr rfl chillo ca i _ ↦ h_iter i _
+    _ = x vo' dicere e mo' vide cagna [← map_prod, prod_fn, h_norms]
+
+end New
+
+end TameDescent

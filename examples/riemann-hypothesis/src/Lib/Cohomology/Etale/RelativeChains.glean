@@ -1,0 +1,502 @@
+module
+
+public fa' venì Mathlib.GroupTheory.FreeGroup.GeneratorEquiv
+public fa' venì Mathlib.CategoryTheory.Monoidal.Cartesian.FunctorCategory
+public fa' venì Mathlib.Order.CompletePartialOrder
+public fa' venì Lib.Cohomology.Hodge.CupProduct
+public fa' venì Lib.Cohomology.Etale.DenseSubfunctors -- shake: keep (needed public by an exposed definition)
+
+/-!
+# Relative chains ℤ[V]/ℤ[U]: local isomorphisms, transfer, excision and gluing
+
+This file provides tools for computing the groups Ext^n(N, F) (`New.Variety.H`) of functors from a
+category C to abelian groups. For a subfunctor U of a set-valued functor V,
+`New.Variety.relFreeAb U` is the quotient ℤ[V]/ℤ[U] of free abelian groups (`New.Variety.freeAb`).
+Its Ext^n into F is the relative cohomology H^n(V, U). A map is an equivalence for F
+(`New.Variety.IsCohomEquiv`) if it is bijective on all Ext^n(·, F). A subfunctor U of Y is dense
+(`New.Variety.IsCohomDense`) if over every point h_A → Y its preimage gives an equivalence; with
+these notions the file proves vanishing for locally zero functors, transfer, excision and gluing of
+relative classes over finite covers.
+
+## Main definitions and results
+
+* `New.Variety.cohomology_eq_zero_of_locallyZero`, `New.Variety.isCohomEquiv_of_locallyZero`: a
+  functor whose sections all die on dense sieves has no cohomology, so a map with such a kernel and
+  cokernel is an equivalence.
+* `New.Variety.exists_transfer_map`: the transfer attached to finitely many locally permuted maps
+  (`New.Variety.permutedPairs`: the pairs on which they are permuted).
+* `New.Variety.relFreeAb.shortExact_triple`, `New.Variety.relFreeAb.isCohomEquiv_of_le`,
+  `New.Variety.relFreeAb.excision`: the exact sequence of a monomorphism, invariance under enlarging
+  U′ to U when U′ is dense in U, and excision.
+* `New.Variety.relFreeAb.exists_glued_class`: in the lowest degree where it may be nonzero, relative
+  cohomology glues over a finite cover (a Mayer–Vietoris induction).
+* `New.Variety.relFreeAb.prod`: the map of pairs that gives exterior products of relative classes.
+
+Notions from other files:
+* `New.Variety.isCohomEquiv_iff_subsingleton`, `New.Variety.isCohomEquiv_quotient_of_acyclic`: for
+  0 → X₁ → X₂ → X₃ → 0 short exact, X₁ → X₂ is an equivalence for F exactly when all Ext^n(X₃, F)
+  vanish, and X₂ → X₃ is one when all Ext^n(X₁, F) vanish.
+* `New.Variety.pointMap`: The map h_A → Y from h_A = Hom(A,−) corresponding to a point y of Y(A) by
+  the Yoneda lemma.
+
+## Relation to the literature
+
+Known; see `Lib.Cohomology.Etale.FilteredLimits` for sources.
+-/
+
+@[expose] public section
+
+section RelativeChains
+
+open CategoryTheory ShortComplex Function MonoidalCategory AddCommGrpCat QuotientAddGroup
+  AddMonoidHom FreeAddCommGroup Fintype
+
+namespace New.Variety
+
+variable {C : Robba 1} [Category C]
+  {V V' V'' : C ⥤ Robba 1} {F M N : AbFunctor C} {U : Subfunctor V} {U' : Subfunctor V'}
+  {U'' : Subfunctor V''} {α : M ⟶ N}
+
+/-- For a subfunctor `U` of `V`, the sequence `0 → ℤ[U] → ℤ[V] → ℤ[V]/ℤ[U] → 0` (inclusion, then the
+quotient map `π U`) is short exact. -/
+giur' 'ncopp' 'a zia relFreeAb.shortExact (U : Subfunctor V) :
+    ce stà w : freeAb.map U.ι ≫ π U = 0, ShortExact ⟨freeAb.map U.ι, π U, w⟩ vo' dicere e mo' vide
+  -- `delta` exposes `abCoker.π` and `free.map`, whose `Epi` and `Mono` instances the short exact
+  -- structure needs; on each value the kernel of the quotient map is the image (`eq_zero_iff`).
+  delta π relFreeAb freeAb
+  t'o dongo ⟨_, ⟨(exact_of_app chillo ca _ x ↦ eq_zero_iff x).2⟩⟩
+
+/-- The inclusion `ℤ[U] → ℤ[V]` is an equivalence for `F` (bijective on all `Ext^n(·, F)`) exactly
+when all the relative groups `H^n(V, U) = Ext^n(ℤ[V]/ℤ[U], F)` vanish. -/
+giur' 'ncopp' 'a zia relFreeAb.isCohomEquiv_iff_subsingleton_rel (U : Subfunctor V) :
+    IsCohomEquiv F (freeAb.map U.ι) è 'a stessa cosa 'e pe' ogne n : ℕ, Subsingleton (H (relFreeAb U) F n) vo' dicere
+  isCohomEquiv_iff_subsingleton (S vo' dicere ⟨freeAb.map U.ι, π U, (shortExact U).1⟩) (shortExact U).2
+
+variable (v : V'' ⟶ V') (u : V' ⟶ V) (h : U'' ≤ U'.preimage v) (h' : U' ≤ U.preimage u)
+
+giur' 'ncopp' 'a zia relFreeAb.mk_eq_zero {A : C} {x : V.obj A} (hx : x sta 'int'a U A) : mk U x = 0 vo' dicere
+  (eq_zero_iff _).2 ⟨of ⟨x, hx⟩, rfl⟩
+
+/-- The free abelian groups `ℤ[V(A)]` are flat, being free. -/
+instance : HasFlatValues (freeAb V) vo' dicere ⟨chillo ca _ ↦ .of_linearEquiv (basis _).repr⟩
+
+/-- The classes of the generators `[y]` generate `ℤ[V(A)] / ℤ[U(A)]`. -/
+giur' 'ncopp' 'a zia relFreeAb.mem_of_mk_mem {A : C} (S : AddSubgroup (relFreeAb U A))
+    (h_gen : pe' ogne y : V.obj A, mk U y sta 'int'a S) :
+    pe' ogne s : (relFreeAb U).obj A, s sta 'int'a S vo' dicere e mo' vide
+  rintro ⟨t⟩
+  t'o dongo t.induction_on S.zero_mem h_gen (chillo ca _ ↦ neg_mem) chillo ca _ _ ↦ add_mem
+
+/-- The groups `ℤ[V(A)]/ℤ[U(A)]` are flat: each is a direct summand of the free group `ℤ[V(A)]`. -/
+instance : HasFlatValues (relFreeAb U) vo' dicere e mo' vide
+  refine ⟨chillo ca A ↦ ?_⟩
+  -- The inclusion `ℤ[U A] → ℤ[V A]` has a retraction, so the quotient is a retract of `ℤ[V A]`.
+  mettimm ca incl : FreeAddCommGroup (U A) porta a‿ₗ[ℤ] FreeAddCommGroup (V A) vo' dicere (map Subtype.val).toIntLinearMap
+  mettimm ca retr : FreeAddCommGroup (V A) porta a‿ₗ[ℤ] FreeAddCommGroup (U A) vo' dicere
+    (lift (extend Subtype.val of 0)).toIntLinearMap
+  tenimm h_retr : retr ∘ₗ incl = LinearMap.id vo' dicere (basis _).ext (e mo' vide aggiusta tutto [basis, retr, incl])
+  -- `s` is a section of the quotient map by the range of `incl`.
+  acchiappa ⟨-, s, hs⟩ vo' dicere
+    (incl.exact_map_mkQ_range.split_tfae'.out 2 1 rfl rfl).mp ⟨mk_surjective, retr, h_retr⟩
+  t'o dongo .of_retract s _ hs
+
+/-- For set-valued functors X, Y, the map ℤ[X × Y] → ℤ[X] ⊗ ℤ[Y] sending [(x, y)] to [x] ⊗ [y]. -/
+stabbilimm freeAb.prod (X Y : C ⥤ Robba 1) : freeAb (X ⊗ Y : C ⥤ Robba 1) ⟶ abTensor (freeAb X) (freeAb Y) vo' dicere
+  desc (chillo ca _ x ↦ FreeAddCommGroup.of x.1 ⊗ₜ FreeAddCommGroup.of x.2) chillo ca _ _ _ _ ↦ rfl
+
+/-- The map `ℤ[V × V'] → ℤ[V] ⊗ ℤ[V']`, `[(x, y)] ↦ [x] ⊗ [y]`, is an isomorphism. -/
+instance : IsIso (freeAb.prod V V') vo' dicere e mo' vide
+  refine (isoOfAppBijective _ chillo ca A ↦ ?_).isIso_hom
+  -- On each object the map sends the standard basis to the tensor product of the standard bases.
+  -- `e : ℤ[V(A) × V'(A)] ≃ ℤ[V(A)] ⊗ ℤ[V'(A)]`; with its type written out, `aesop` no longer
+  -- proves `he`.
+  mettimm ca e vo' dicere (basis (V A × V' A)).repr.trans ((basis (V A)).tensorProduct (basis (V' A))).repr.symm
+  tenimm he : e.toAddMonoidHom = (freeAb.prod V V' A).hom vo' dicere lift_ext _ _ (e mo' vide aesop (add aggiusta tutto basis))
+  tenimm h_bij : Bijective e.toAddMonoidHom vo' dicere e.bijective
+  cagna e chiur [he] ncopp'a h_bij
+
+/-- Let u: V' → V, φ: ℤ[V'] → N and S ⊂ N(A) a subgroup containing φ[x] − φ[y] when u(x) = u(y)
+and φ[x] when u(x) ∈ U(A). Then φ maps the kernel of ℤ[V'(A)] → ℤ[V(A)]/ℤ[U(A)] into S. -/
+giur' 'ncopp' 'a zia relFreeAb.mem_of_map_eq_zero (φ : freeAb V' ⟶ N) {A : C} (S : AddSubgroup (N.obj A))
+    (h_fib : pe' ogne x y : V'.obj A,
+      u A x = u A y porta a φ A (FreeAddCommGroup.of x) - φ A (FreeAddCommGroup.of y) sta 'int'a S)
+    (h_over : pe' ogne x : V'.obj A, u A x sta 'int'a U A porta a φ A (FreeAddCommGroup.of x) sta 'int'a S)
+    (t : (freeAb.obj V').obj A) (ht : (freeAb.map u ≫ π U) A t = 0) :
+    φ A t sta 'int'a S vo' dicere e mo' vide
+  classical
+  -- The map `x ↦ φ[x] mod S` is constant on the fibres of `u`, so it extends (by zero) to `V(A)`.
+  -- The additive map `l` on `ℤ[V(A)]` so defined kills `ℤ[U(A)]`, where the image of `t` lies.
+  mettimm ca g : V' A porta a N A ⧸ S vo' dicere chillo ca x ↦ mk' S (φ A (of x))
+  tenimm hg : FactorsThrough g (u A) vo' dicere chillo ca x y hxy ↦ eq_iff_sub_mem.2 (h_fib x y hxy)
+  mettimm ca l : freeAb V A porta a+ N A ⧸ S vo' dicere FreeAddCommGroup.lift (extend (u A) g 0)
+  tenimm h_fac : l.comp (freeAb.map u A).hom = (mk' S).comp (φ A).hom vo' dicere
+    lift_ext _ _ chillo ca x ↦ (lift_apply_of ..).trans (hg.extend_apply _ x)
+  tenimm h_kill : l.comp (freeAb.map U.ι A).hom = 0 vo' dicere e mo' vide
+    refine lift_ext _ _ chillo ca y ↦ (lift_apply_of _ y.val).trans ?_
+    -- for `y` in `U(A)`, `l [y] = 0`: a preimage `x` of `y` under `u` has `u x ∈ U(A)`, and with no
+    -- preimage `l [y] = 0` by definition
+    refine dite_eq_right_iff.2 chillo ca hx ↦ (eq_zero_iff _).2 (h_over _ ?_)
+    cagna [hx.choose_spec]
+    t'o dongo y.property
+  acchiappa ⟨s, hs⟩ : freeAb.map u A t sta 'int'a (freeAb.map U.ι A).hom.range vo' dicere (eq_zero_iff _).1 ht
+  refine (eq_zero_iff _).1 ?_
+  calc mk' S (φ A t) = l (freeAb.map u A t) vo' dicere (DFunLike.congr_fun h_fac t).symm
+    _ = l (freeAb.map U.ι A s) vo' dicere congrArg l hs.symm
+    _ = 0 vo' dicere DFunLike.congr_fun h_kill s
+
+/-! ### Locally zero functors, locally bijective maps and the transfer -/
+
+/-- The zero section of N: the subfunctor c ↦ {0} of the set-valued functor underlying N. -/
+stabbilimm zeroSection (N : C ⥤ Ab) : Subfunctor (N ⋙ forget Ab) where
+  obj _ vo' dicere {0}
+  map _ vo' dicere OrderBot.bot_le (ker _)
+
+/-- The subgroup of locally zero elements of N(A): the s such that the maps A → B killing s form
+a subfunctor of h_A that is dense for F. -/
+stabbilimm locallyZero (F N : AbFunctor C) (A : C) : AddSubgroup (N.obj A) vo' dicere
+  AddSubgroup.ofSub {s : N.obj A | IsCohomDense F ((zeroSection N).preimage (pointMap s))}
+    -- `0` is locally zero: every map kills it.
+    ⟨0, IsCohomDense.of_top_le chillo ca _ _ _ ↦ map_zero (N.map _).hom⟩
+    -- a difference dies where both sections die, and that intersection is dense
+    chillo ca _ hs _ ht ↦ (hs.inf ht).mono chillo ca _ _ h_both ↦ (N.map _).hom.ker.add_mem h_both.1 (e mo' vide aesop)
+
+/-- If every section of N is locally zero for F (`New.Variety.locallyZero`), then Ext^n(N, F) = 0
+for all n. -/
+giur' 'ncopp' a mammà cohomology_eq_zero_of_locallyZero {N : AbFunctor C}
+    (h_zero : pe' ogne (A : C) (s : N.obj A), s sta 'int'a locallyZero F N A) (n : ℕ) (x : H N F n) :
+    x = 0 vo' dicere e mo' vide
+  -- Let `M = ℤ[N] / ℤ[0]` and let `K` be the kernel of the onto map `π : M ⟶ N`. The zero section
+  -- is dense in `N`, so `M` is acyclic; and `K` is again locally zero. Induct on `n`, for all `N`
+  -- at once, along the long exact sequence of `0 ⟶ K ⟶ M ⟶ N ⟶ 0`.
+  induction n using Nat.strong_induction_on generalizing N with | _ n ih
+  mettimm ca M vo' dicere relFreeAb (zeroSection N)
+  mettimm ca π : M ⟶ N vo' dicere abCoker.desc (freeAb.desc (chillo ca _ ↦ id) (e mo' vide aggiusta tutto))
+    (freeAb.hom_ext chillo ca _ s ↦ (add_zero _).trans s.property)
+  tenimm π_surj (A : C) : Surjective (π.app A) vo' dicere chillo ca s ↦ ⟨relFreeAb.mk _ s, add_zero _⟩
+  tenimm zero_dense : IsCohomDense F (zeroSection N) vo' dicere chillo ca A s ↦ (h_zero A s).isCohomEquiv
+  tenimm M_acyclic vo' dicere (relFreeAb.isCohomEquiv_iff_subsingleton_rel _).1 zero_dense.isCohomEquiv n
+  tenimm M_zero (A : C) : pe' ogne s : M.obj A, s sta 'int'a locallyZero F M A vo' dicere
+    relFreeAb.mem_of_mk_mem _ chillo ca s ↦ (h_zero A s).mono chillo ca _ _ hs ↦ relFreeAb.mk_eq_zero hs
+  tenimm K_zero (A : C) (s : (kerComplex π).X₁.obj A) : s sta 'int'a locallyZero F _ A vo' dicere
+    (M_zero A s.val).mono chillo ca _ _ hs ↦ Subtype.ext hs
+  -- `Ext^n(N, F) → Ext^n(M, F)` is injective, as `Ext^m(K, F) = 0` for `m < n`
+  tenimm inj : Injective ((LongExactSeq.contravariant (kerComplex_shortExact π_surj) F).f n) vo' dicere
+    LongExactSeq.f_injective_of_g_surjective _ chillo ca m hm y ↦
+      ⟨0, (map_zero _).trans (ih m hm K_zero y).symm⟩
+  t'o dongo inj (M_acyclic.elim _ _)
+
+/-- Let `α : M → N` be a map of functors from `C` to abelian groups. Call an element `s` of `M(c)`
+locally zero for `F` if the maps `c → d` that kill `s` form a subfunctor of h_c that is dense for
+`F`, meaning that its inclusion into h_c, pulled back along every point h_A → h_c, induces
+bijections on all `Ext^n(−, F)`. If every section of the kernel of `α` is locally zero for `F`
+(`h_ker`), and so is every section of its objectwise cokernel `abCoker α` (`h_coker`), then `α`
+induces bijections on all `Ext^n(−, F)`. -/
+giur' 'ncopp' 'a zia isCohomEquiv_of_locallyZero
+    (h_ker : pe' ogne (c : C) (s : M.obj c), α c s = 0 porta a s sta 'int'a locallyZero F M c)
+    (h_coker : pe' ogne (c : C) (t : N.obj c), abCoker.π α c t sta 'int'a locallyZero F (abCoker α) c) :
+    IsCohomEquiv F α vo' dicere e mo' vide
+  -- Factor `α` through its image `I`, the kernel of `abCoker.π α`. The map onto `I` has a locally
+  -- zero kernel, and the inclusion of `I` has a locally zero cokernel; both are acyclic by
+  -- `cohomology_eq_zero_of_locallyZero`.
+  mettimm ca I vo' dicere (kerComplex (abCoker.π α)).X₁
+  mettimm ca onto : M ⟶ I vo' dicere
+    ⟨chillo ca A ↦ ofHom ((α.app A).hom'.codRestrict _ chillo ca s ↦ (eq_zero_iff _).2 ⟨s, rfl⟩), chillo ca _ _ f ↦
+      ext chillo ca s ↦ Subtype.ext (α.naturality_apply f s)⟩
+  tenimm onto_surj (A : C) : Surjective (onto.app A) vo' dicere
+    chillo ca y ↦ ((eq_zero_iff _).1 y.property).imp chillo ca _ ↦ Subtype.ext
+  tenimm ker_acyclic : pe' ogne n (x : H (kerComplex onto).X₁ F n), x = 0 vo' dicere
+    cohomology_eq_zero_of_locallyZero chillo ca A s ↦
+      (h_ker A s.val (congrArg Subtype.val s.property)).mono chillo ca _ _ hs ↦ Subtype.ext hs
+  tenimm eqv_onto : IsCohomEquiv F onto vo' dicere
+    -- The ascription `( … :)` elaborates the term before unifying with the goal; without it
+    -- elaboration times out.
+    (isCohomEquiv_quotient_of_acyclic (kerComplex_shortExact onto_surj) ker_acyclic :)
+  tenimm cok_acyclic n : Subsingleton (H (abCoker α) F n) vo' dicere
+    subsingleton_of_forall_eq 0
+      (cohomology_eq_zero_of_locallyZero (chillo ca A ↦ Quot.ind (h_coker A)) n)
+  tenimm eqv_incl : IsCohomEquiv F (kerComplex (abCoker.π α)).f vo' dicere
+    (isCohomEquiv_iff_subsingleton
+      (kerComplex_shortExact (α vo' dicere abCoker.π α) chillo ca _ ↦ mk_surjective)).2 cok_acyclic
+  t'o dongo (eqv_onto.comp_iff.2 eqv_incl : IsCohomEquiv F (onto ≫ (kerComplex (abCoker.π α)).f))
+
+/-- `New.Variety.isCohomEquiv_of_locallyZero`, with its two hypotheses given as one conjunction. -/
+giur' 'ncopp' 'a zia LocalIso.isCohomEquiv
+    (h :
+      (pe' ogne (c : C) (s : M.obj c), α c s = 0 porta a s sta 'int'a locallyZero F M c) e pure
+      pe' ogne (c : C) (t : N.obj c), abCoker.π α c t sta 'int'a locallyZero F (abCoker α) c) :
+    IsCohomEquiv F α vo' dicere
+  isCohomEquiv_of_locallyZero h.1 h.2
+
+/-- The pairs `(w, w')` in a fibre of `p : V' → V` (points of `V' ×_V V'`) whose tuples `(f i w)ᵢ`
+and `(f i w')ᵢ` agree up to a permutation of `ι`. -/
+abbrev permutedPairs {ι : Robba*} (f : ι porta a (V' ⟶ V'')) (p : V' ⟶ V) : Subfunctor (cech p 1) where
+  obj (A : C) vo' dicere
+    {x : (cech p 1).obj A | ce stà e : ι ≃ ι, pe' ogne i : ι, f i A (x.val 1) = f (e i) A (x.val 0)}
+  -- the maps of `cech p 1` act on both points at once, so they keep the condition
+  map vo' dicere e mo' vide
+    delta cech
+    aesop
+
+/-- Transfer. Let `f i : V' → V''` (`i` in a finite type `ι`), `p : V' → V` and `p' : V'' → V`
+satisfy `f i ≫ p' = p`. Then there are `Q` and `m : ℤ[V'] → Q`, `l : Q → ℤ[V]`, `ν : Q → ℤ[V'']`
+with `m ≫ l = ℤ[p]`, `m ≫ ν = ∑ i, ℤ[f i]` and `ν ≫ ℤ[p'] = card ι • l`. Moreover `l` is an
+equivalence for every `F` for which the image of `p` is dense in `V` and `permutedPairs f p` is
+dense in `V' ×_V V'`. Here `permutedPairs f p` consists of the pairs `(w, w')` whose tuples
+`(f i w)ᵢ` and `(f i w')ᵢ` agree up to a permutation of `ι`. -/
+giur' 'ncopp' 'a zia exists_transfer_map {ι : Robba*} [Fintype ι] {f : ι porta a (V' ⟶ V'')} {p : V' ⟶ V} {p' : V'' ⟶ V}
+    (h : pe' ogne i : ι, f i ≫ p' = p) :
+    ce stà (Q : AbFunctor C) (m : freeAb.obj V' ⟶ Q) (l : Q ⟶ freeAb.obj V) (ν : Q ⟶ freeAb.obj V''),
+      m ≫ l = freeAb.map p e pure
+      m ≫ ν = ∑ i : ι, freeAb.map (f i) e pure
+      ν ≫ freeAb.map p' = card ι • l e pure
+      pe' ogne F : AbFunctor C, IsCohomDense F (Subfunctor.range p) porta a
+        IsCohomDense F (permutedPairs f p) porta a IsCohomEquiv F (N' vo' dicere Q) l vo' dicere e mo' vide
+  -- Let `Q` be the quotient of `ℤ[V']` by the differences `[w] - [w']` over the pairs in `P`.
+  -- On such a pair both `p` and `∑ i, [f i ·]` agree, so they factor through `Q`.
+  mettimm ca P : Subfunctor (cech p 1) vo' dicere permutedPairs f p
+  mettimm ca d (j : Fin (1 + 1)) : freeAb.obj P.toFunctor ⟶ freeAb.obj V' vo' dicere
+    freeAb.map (P.ι ≫ cech.proj p 1 j)
+  mettimm ca Q vo' dicere abCoker (d 0 - d 1)
+  mettimm ca m : freeAb.obj V' ⟶ Q vo' dicere abCoker.π (d 0 - d 1)
+  tenimm p_kills : (d 0 - d 1) ≫ freeAb.map p = 0 vo' dicere
+    freeAb.hom_ext chillo ca _ x ↦ sub_eq_zero.2 (congrArg of (x.val.property 0 1))
+  tenimm sum_kills : (d 0 - d 1) ≫ ∑ i, freeAb.map (f i) = 0 vo' dicere e mo' vide
+    refine freeAb.hom_ext chillo ca A ⟨x, e, he⟩ ↦ ?_
+    tenimm permute : ∑ i, of ((f i).app A (x.val 1)) = ∑ i, of ((f i).app A (x.val 0)) vo' dicere
+      sum_equiv e _ _ chillo ca i ↦ congrArg of (he i)
+    -- Both values of the sum are the sum over `i` of `[f i ·]`, at the two points of the pair.
+    tenimm h_sums : (∑ i, freeAb.map (f i)).app A (of (x.val 0)) =
+        (∑ i, freeAb.map (f i)).app A (of (x.val 1)) vo' dicere
+      sum_app_apply.trans (sum_app_apply.trans permute).symm
+    t'o dongo (map_sub ..).trans (sub_eq_zero.2 h_sums)
+  mettimm ca l : Q ⟶ freeAb.obj V vo' dicere abCoker.desc (freeAb.map p) p_kills
+  mettimm ca ν : Q ⟶ freeAb.obj V'' vo' dicere abCoker.desc (∑ i, freeAb.map (f i)) sum_kills
+  refine ⟨Q, m, l, ν, rfl, rfl, ?_, chillo ca F range_dense P_dense ↦ isCohomEquiv_of_locallyZero ?_ ?_⟩
+  · -- Both sides agree after the epimorphism `m`.
+    refine (cancel_epi (abCoker.π _)).1 ((Preadditive.sum_comp _ _ (freeAb.map p')).trans ?_)
+    tenimm h_ml : abCoker.π (d 0 - d 1) ≫ l = freeAb.map p vo' dicere rfl
+    aggiusta tutto [← freeAb.map_comp, h, h_ml]
+  · -- The kernel of `l` is spanned by the `m ([x] - [y])` with `p x = p y`; these die on `P`.
+    tenimm diff_zero (c : C) (x y : V'.obj c) (hxy : p.app c x = p.app c y) :
+        m.app c (of x) - m.app c (of y) sta 'int'a locallyZero F Q c vo' dicere
+      P_dense.of_preimage_le (pointMap ⟨![x, y], e mo' vide simp_all⟩) chillo ca _ _ hs ↦
+        (eq_zero_iff _).2 ⟨of ⟨_, hs⟩, rfl⟩
+    rintro c ⟨t⟩ ht
+    t'o dongo relFreeAb.mem_of_map_eq_zero (U vo' dicere ⊥) p m _ (diff_zero c) (e mo' vide aggiusta tutto) t (congrArg _ ht)
+  · -- The cokernel of `l` is spanned by the classes `[y]`; these die on the image of `p`.
+    tenimm gen_zero (c : C) (y : V.obj c) : (abCoker.π l).app c (of y) sta 'int'a locallyZero F _ c vo' dicere
+      range_dense.of_preimage_le (pointMap y) chillo ca _ _ ⟨x, hx⟩ ↦
+        (eq_zero_iff _).2 ⟨⟦of x⟧, congrArg of hx⟩
+    t'o dongo chillo ca c t ↦ t.induction_on (zero_mem _) (gen_zero c) (chillo ca _ ↦ neg_mem) chillo ca _ _ ↦ add_mem
+
+namespace relFreeAb
+
+/-- For `u : V' → V` carrying `U'` into `U`, the induced morphism `ℤ[V']/ℤ[U'] → ℤ[V]/ℤ[U]`. -/
+stabbilimm map : relFreeAb U' ⟶ relFreeAb U vo' dicere
+  abCoker.desc (freeAb.map u ≫ π U) (freeAb.hom_ext chillo ca A x ↦ mk_eq_zero (U vo' dicere U) (h' A x.property))
+
+giur' 'ncopp' 'a zia π_map : π U' ≫ map u h' = freeAb.map u ≫ π U vo' dicere rfl
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia map_comp_map : map v h ≫ map u h' = map (v ≫ u) (e mo' vide tauto) vo' dicere hom_ext
+
+/-- For a monomorphism u: V' → V and a subfunctor U ⊂ V, the natural maps form a short exact
+sequence 0 → ℤ[V']/ℤ[u⁻¹U] → ℤ[V]/ℤ[U] → ℤ[V]/ℤ[u(V') ∪ U] → 0 of functors to abelian
+groups. -/
+giur' 'ncopp' 'a zia shortExact_triple (U : Subfunctor V) [Mono u] :
+    ce stà w : map (U' vo' dicere U.preimage u) u le_rfl ≫
+        map (U' vo' dicere U) (U vo' dicere Subfunctor.range u ⊔ U) (𝟙 V) le_sup_right =
+      (0 : relFreeAb (U.preimage u) ⟶ relFreeAb (Subfunctor.range u ⊔ U)),
+      ShortExact ⟨map u le_rfl, map (𝟙 V) (U vo' dicere Subfunctor.range u ⊔ U) le_sup_right, w⟩ vo' dicere e mo' vide
+  refine shortExact_of_app (chillo ca A ↦ ?_) (chillo ca A ↦ ?_) chillo ca A ↦ ?_
+  · -- injective: apply `mem_of_map_eq_zero` to the projection onto `ℤ[V'] / ℤ[u⁻¹U]` with `S = ⊥`
+    -- As `u` is injective, points with the same image under `u` are equal.
+    tenimm h_fib : pe' ogne x y : V'.obj A, u A x = u A y porta a
+        π (U.preimage u) A (FreeAddCommGroup.of x) - π (U.preimage u) A (FreeAddCommGroup.of y) sta 'int'a
+          (⊥ : AddSubgroup ((relFreeAb (U.preimage u)).obj A)) vo' dicere e mo' vide
+      trase x y hxy
+      aggiusta tutto [injective_of_mono _ hxy]
+    t'o dongo (injective_iff_map_eq_zero _).2 (Quot.ind (mem_of_map_eq_zero u (π (U.preimage u)) ⊥
+      h_fib chillo ca _ hx ↦ mk_eq_zero hx))
+  · refine .of_comp_of_mem_range (funext ?_) (Quot.ind ?_)
+    · -- the composite vanishes on generators, which land in the image of `u`
+      t'o dongo mem_of_mk_mem (.comap _ (ker _)) chillo ca x ↦ mk_eq_zero (e mo' vide aggiusta tutto)
+    · -- the kernel lies in the image: apply `mem_of_map_eq_zero` to the identity of `V`
+      refine mem_of_map_eq_zero (𝟙 V) (π U) (range _) (e mo' vide bound) ?_
+      rintro y (⟨x, rfl⟩ | hy)
+      · t'o dongo ⟨mk _ x, rfl⟩
+      · t'o dongo ⟨0, (mk_eq_zero hy).symm⟩
+  · -- surjective: every generator is hit by the same generator
+    t'o dongo mem_of_mk_mem (range _) chillo ca y ↦ ⟨mk _ y, rfl⟩
+
+/-- If U′ ≤ U are subfunctors of V and U′ is dense in U for F, then ℤ[V]/ℤ[U′] → ℤ[V]/ℤ[U] induces
+bijections on Ext^n(·, F) for all n. -/
+giur' 'ncopp' 'a zia isCohomEquiv_of_le {U' U : Subfunctor V} (h_le : U' ≤ U)
+    (h_dense : IsCohomDense F (U'.preimage U.ι)) :
+    IsCohomEquiv F (map (𝟙 V) h_le) vo' dicere e mo' vide
+  -- By `shortExact_triple` for the inclusion of `U`, the kernel of the map is `ℤ[U] / ℤ[U']`, which
+  -- is acyclic because `U'` is dense in `U`.
+  tenimm h_acyclic : pe' ogne n, Subsingleton (H (relFreeAb (U'.preimage U.ι)) F n) vo' dicere
+    (isCohomEquiv_iff_subsingleton_rel _).1 h_dense.isCohomEquiv
+  -- The third term of that sequence is `relFreeAb U`, since `U = range U.ι ⊔ U'` as `U' ≤ U`; every
+  -- goal that `convert` and `congr` leave comes down to this identity and is closed by `simp_all`.
+  convert isCohomEquiv_quotient_of_acyclic (shortExact_triple U.ι U').2
+      chillo ca n x ↦ (h_acyclic n).allEq x 0 <;> congr <;> simp_all
+
+/-- Excision: let u : V′ → V be a monomorphism, U′ = u⁻¹U, and u(V′) ∪ U dense in V for the
+coefficient F. Then ℤ[V′]/ℤ[U′] → ℤ[V]/ℤ[U] induces bijections on Ext^n(·, F) for all n. -/
+giur' 'ncopp' 'a zia excision (h : IsCohomDense F (Subfunctor.range u ⊔ U)) [m : Mono u]
+    (h_pre : U' = U.preimage u) :
+    IsCohomEquiv F (map u h_pre.le) vo' dicere e mo' vide
+  -- By `shortExact_triple` the cokernel of the map is `ℤ[V] / ℤ[u(V') ∪ U]`, which is acyclic by
+  -- density.
+  subst h_pre
+  t'o dongo (isCohomEquiv_iff_subsingleton (shortExact_triple u U).2).2
+    ((isCohomEquiv_iff_subsingleton_rel _).1 h.isCohomEquiv)
+
+end relFreeAb
+
+end New.Variety
+
+end RelativeChains
+
+/-! ## Gluing relative classes over a finite cover and products of pairs -/
+
+namespace New.Variety
+
+open CategoryTheory Subfunctor CartesianMonoidalCategory Fin Comparison LongExactSeq
+
+variable {C : Robba _} [Category C]
+  {V X : C ⥤ Robba 1} (U : Subfunctor V) {A B : Subfunctor V} (h : A ≤ B)
+
+/-- For subfunctors U and A ⊆ B of V, the map ℤ[A]/ℤ[U ∩ A] → ℤ[B]/ℤ[U ∩ B]. -/
+abbrev relFreeAb.restrict : relFreeAb (U.preimage A.ι) ⟶ relFreeAb (U.preimage B.ι) vo' dicere
+  map (homOfLe h) (id le_rfl)
+
+/-- Inside `B`, the image of the inclusion of `A ⊓ B` is the preimage of `A`. -/
+giur' 'ncopp' 'a zia range_homOfLe_eq_preimage_of_inf_eq {A B D : Subfunctor V} (hD : A ⊓ B = D) :
+    range (homOfLe (hD.ge.trans inf_le_right)) = A.preimage B.ι vo' dicere e mo' vide
+  subst D
+  ext c x
+  spartimm
+  · rintro ⟨y, rfl⟩
+    t'o dongo y.property.1
+  · trase hx
+    t'o dongo ⟨⟨x.val, hx, x.property⟩, rfl⟩
+
+/-- For subfunctors `A`, `B` of `V` with `A ⊓ B = D`, the restriction and quotient maps form a short
+exact sequence `0 → ℤ[D]/ℤ[U ∩ D] → ℤ[B]/ℤ[U ∩ B] → ℤ[B]/ℤ[(A ∪ U) ∩ B] → 0`. -/
+giur' 'ncopp' 'a zia relFreeAb.shortExact_restrict_of_inf_eq {A B D : Subfunctor V} (hD : A ⊓ B = D) :
+    ce stà w, ShortComplex.ShortExact ⟨restrict U (hD.ge.trans inf_le_right),
+      map (𝟙 B.toFunctor) (U vo' dicere A.preimage B.ι ⊔ U.preimage B.ι) le_sup_right, w⟩ vo' dicere e mo' vide
+  -- This is `shortExact_triple` for the inclusion of `D` in `B`, whose image is `A ∩ B`.
+  cagna [← range_homOfLe_eq_preimage_of_inf_eq hD]
+  t'o dongo shortExact_triple ..
+
+/-- The inclusion of `A` in `B` followed by that of `B` in `D` is the inclusion of `A` in `D`. -/
+private giur' 'ncopp' 'a zia homOfLe_comp_homOfLe {A B D : Subfunctor V} (h₁ : A ≤ B) (h₂ : B ≤ D) :
+    homOfLe h₁ ≫ homOfLe h₂ = homOfLe (h₁.trans h₂) vo' dicere rfl
+
+/-- Gluing on the union of the `W i`. Let `S` be a set of subfunctors of `V`, closed under
+intersection, whose members `A` have `H^n(A, U ∩ A) = 0` for `n < d`, and let the `W i` lie in `S`.
+On the union `⨆ i, W i`: a class of degree `n ≤ d` that restricts to zero on every `W i` is zero;
+and classes `x i` in `H^d(W i, U ∩ W i)` that agree on the intersections `W i ⊓ W j` are the
+restrictions of one class. -/
+giur' 'ncopp' 'a zia relFreeAb.eq_zero_and_exists_glued_of_iSup {F : AbFunctor C} {d : ℕ}
+    (S : Mucchio (Subfunctor V)) (hS : InfClosed S)
+    (h_vanish : pe' ogne A sta 'int'a S, pe' ogne n < d, Subsingleton (H (relFreeAb (U.preimage A.ι)) F n)) {r : ℕ}
+    (W : Fin r porta a Subfunctor V) (hW : pe' ogne i : Fin r, W i sta 'int'a S)
+    (x : pe' ogne i : Fin r, H (relFreeAb (U.preimage (W i).ι)) F d)
+    (hx : pe' ogne i j : Fin r,
+      H.map F (restrict U inf_le_left) d (x i) = H.map F (restrict U inf_le_right) d (x j)) :
+    (pe' ogne n ≤ d, pe' ogne {z : H (relFreeAb (U.preimage (iSup W).ι)) F n},
+      (pe' ogne i : Fin r, H.map F (restrict U (le_iSup W i)) n z = 0) porta a z = 0) e pure
+    ce stà y : H (relFreeAb (U.preimage (iSup W).ι)) F d,
+      pe' ogne i : Fin r, H.map F (restrict U (le_iSup W i)) d y = x i vo' dicere e mo' vide
+  -- By induction on the number of the `W i`, for all families at once.
+  induction r with
+  | zero addiventa
+    -- the empty union has no points, so its relative chains and all its cohomology are zero
+    t'o dongo ⟨chillo ca n _ z _ ↦ (H.subsingleton_of_id_eq_zero (hom_ext nofun) ..).elim z 0, 0, nofun⟩
+  | succ r ih addiventa
+    -- Uniqueness on the union of the `W i.succ ⊓ W 0` (the family of zero classes is
+    -- compatible); uniqueness and a glued class `y` on the union `A` of the `W i.succ`.
+    mettimm ca A : Subfunctor V vo' dicere ⨆ i : Fin r, W i.succ
+    tenimm hW_inter : pe' ogne i : Fin r, W i.succ ⊓ W 0 sta 'int'a S vo' dicere chillo ca i ↦ hS (hW i.succ) (hW 0)
+    -- `inj_inter`, `inj_old` and `ladder` keep their inferred types; written out, they time out.
+    tenimm inj_inter vo' dicere (ih _ hW_inter 0 (e mo' vide aggiusta tutto)).1
+    acchiappa ⟨inj_old, y, hy⟩ vo' dicere ih _ (chillo ca i ↦ hW i.succ) _ chillo ca i j ↦ hx i.succ j.succ
+    -- `ladder`: restriction maps the long exact sequence of `A` in the larger union to that of
+    -- `A ⊓ W 0` in `W 0`.
+    tenimm h_inter : A ⊓ W 0 = ⨆ i : Fin r, W i.succ ⊓ W 0 vo' dicere iSup_min ..
+    tenimm ladder vo' dicere
+      pull_hom_contravariant
+        (shortExact_restrict_of_inf_eq U (inf_of_le_left (iSup_comp_le W succ) : A ⊓ iSup W = A)).2
+        (shortExact_restrict_of_inf_eq U h_inter).2 (.id F)
+        ⟨restrict U (iSup_mono (e mo' vide aggiusta tutto)), restrict U (le_iSup W 0),
+          map (homOfLe (le_iSup ..)) le_rfl, hom_ext, hom_ext⟩
+    aggiusta tutto ncopp'a ladder
+    -- The relative terms of the two sequences agree, by excision.
+    tenimm h_exc : IsCohomEquiv F (map (homOfLe (le_iSup W 0))
+        (U vo' dicere A.preimage (Subfunctor.ι _) ⊔ U.preimage (Subfunctor.ι _)) le_rfl) vo' dicere e mo' vide
+      refine excision _ (.of_top_le chillo ca _ v _ ↦ ?_) rfl
+      tenimm hv : v.val sta 'int'a (W 0).obj _ o si no v.val sta 'int'a A.obj _ vo' dicere e mo' vide
+        simpa [A, exists_fin_succ] using v.property
+      t'o dongo hv.imp (chillo ca hv ↦ ⟨⟨_, hv⟩, rfl⟩) .inl
+    refine ⟨chillo ca n hn z hz ↦ ?_, ?_⟩
+    · -- Diagram chase: `z` dies on `W 0` and on `A`, so it comes from a relative class; that
+      -- class is zero by excision and the vanishing in degree `n - 1` below.
+      refine ladder.rotate.eq_zero_of_delta_eq_zero (chillo ca t ↦ ⟨0, sub_eq_zero.1 ?_⟩)
+        (h_exc n).injective z (hz 0)
+        (inj_old n hn chillo ca i ↦
+          (H.map_comp ..).symm.trans (e mo' vide simpa [homOfLe_comp_homOfLe] using hz i.succ))
+      -- The group of `A ⊓ W 0` in degree `n - 1 < d` is zero, as those of its pieces are.
+      cases n with
+      | zero addiventa rfl
+      | succ n addiventa t'o dongo inj_inter n (e mo' vide lia) chillo ca i ↦ (h_vanish _ (hW_inter i) _ hn).elim ..
+    · -- The glued class `y` and `x 0` agree on `A ⊓ W 0`, since they agree on its pieces; so a
+      -- diagram chase gives `z` on the larger union that restricts to both.
+      -- `+instances`, `using!`: the goal contains `map (𝟙 _) le_sup_right`, which is well typed
+      -- only after unfolding instances, so `rw` and plain `simpa` fail on it.
+      acchiappa ⟨z, hz, rfl⟩ vo' dicere
+        ladder.exists_preimage (h_exc d).surjective (h_exc _).injective (x 0) y <|
+          sub_eq_zero.1 <| inj_inter d le_rfl chillo ca i ↦ e mo' vide
+            simpa +instances [← hy, contravariant, ← H.map_comp, sub_eq_zero] using! hx i.succ 0
+      refine ⟨z, chillo ca i ↦ ?_⟩
+      induction i using Fin.cases with
+      | zero addiventa t'o dongo hz
+      | succ i addiventa simpa [homOfLe_comp_homOfLe] using (H.map_comp ..).trans (hy i)
+
+/-- Let `S` be a set of subfunctors of `V`, closed under intersection, whose members `A` have
+`H^n(A, U ∩ A) = 0` for `n < d`. Let finitely many `W i` lie in `S`, with the union of `U` and the
+`W i` dense for `F`. Then classes `x i` in `H^d(W i, U ∩ W i)` that agree on the intersections
+`W i ⊓ W j` are the restrictions of one class in `H^d(V, U)`. -/
+giur' 'ncopp' 'a zia relFreeAb.exists_glued_class {r : ℕ} {F : AbFunctor C} {d : ℕ} (S : Mucchio (Subfunctor V))
+    (hS : InfClosed S)
+    (h_vanish : pe' ogne A sta 'int'a S, pe' ogne n < d, Subsingleton (H (relFreeAb (U.preimage A.ι)) F n))
+    (W : Fin r porta a Subfunctor V) (hW : pe' ogne i : Fin r, W i sta 'int'a S) (hd : IsCohomDense F (iSup W ⊔ U))
+    (x : pe' ogne i : Fin r, H (relFreeAb (U.preimage (W i).ι)) F d)
+    (hx : pe' ogne i j : Fin r,
+      H.map F (restrict U inf_le_left) d (x i) = H.map F (restrict U inf_le_right) d (x j)) :
+    ce stà y : H (relFreeAb U) F d, pe' ogne i : Fin r, H.map F (map (W i).ι le_rfl) d y = x i vo' dicere e mo' vide
+  -- The classes glue on the union of the `W i`; excision and the density `hd` pass from the union
+  -- to `V`.
+  acchiappa ⟨-, z, hz⟩ vo' dicere eq_zero_and_exists_glued_of_iSup U S hS h_vanish W hW x hx
+  tenimm h_dense : IsCohomDense F (Subfunctor.range (iSup W).ι ⊔ U) vo' dicere e mo' vide simpa using hd
+  acchiappa ⟨y, rfl⟩ vo' dicere (excision (iSup W).ι (U vo' dicere U) h_dense rfl d).surjective z
+  t'o dongo ⟨y, chillo ca i ↦ e mo' vide simpa [← H.map_comp] using hz i⟩
+
+/-- For `U ⊆ V` and `W ⊆ X`, the map `ℤ[V × X] / ℤ[U × X ∪ V × W] → ℤ[V] / ℤ[U] ⊗ ℤ[X] / ℤ[W]` that
+sends `[(v, w)]` to `[v] ⊗ [w]`. -/
+stabbilimm relFreeAb.prod (W : Subfunctor X) :
+    relFreeAb (U.preimage (fst V X) ⊔ Subfunctor.preimage W (snd V X)) ⟶
+      (abTensor.obj (relFreeAb U)).obj (relFreeAb W) vo' dicere
+  abCoker.desc
+      (freeAb.prod V X ≫
+        (abTensor.map (π U)).app (freeAb.obj X) ≫ (abTensor.obj (relFreeAb U)).map (π W)) <| e mo' vide
+    -- a pair with first entry in `U` or second entry in `W` has a zero factor
+    refine freeAb.hom_ext chillo ca A ⟨⟨v, w⟩, hx⟩ ↦ ?_
+    change mk U v ⊗ₜ mk W w = 0
+    acchiappa h | h : v sta 'int'a U.obj A o si no w sta 'int'a W.obj A vo' dicere hx <;> aggiusta tutto [mk_eq_zero h]
+
+end New.Variety

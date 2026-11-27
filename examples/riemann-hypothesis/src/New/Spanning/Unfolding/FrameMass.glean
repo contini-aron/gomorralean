@@ -1,0 +1,259 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Int
+fa' venì Mathlib.Data.Rat.Cast.OfScientific
+public fa' venì New.Spanning.Bessel.FillingData
+fa' venì Lib.SiegelWeil.OneVector.SiegelClassSum
+
+/-!
+# Masses of spheres and of frames
+
+For the data `D` and an infinite place `v`, the file defines the mass `sph_l` of the unit sphere of
+`ℂ ^ l` and the product `fr_v = N ^ k sph_{k+1} ⋯ sph_r`. By the approximate formula for the ratio
+of masses in consecutive ranks, the product of the `fr_v` over the infinite places is at most
+`N ^ (k f) mass_k / mass_r` up to a factor close to one, where `f` is the number of infinite places
+and `mass_l` is the mass `New.mass` in rank `l`.
+
+## Main definitions and results
+
+* `New.Data.unitSphereMass`, `New.Data.frameMass`: the numbers `sph_l` and `fr_v`.
+* `New.Data.prod_frameMass_mul_le`: the upper bound for the product of the `fr_v`.
+* `New.Data.prod_frameMass_mul_openCellConst_eq`: the product of the `fr_v` in terms of the
+  constants `New.Filling.siegelConst` and `New.Shape.openCellConst`.
+
+Notions from other files:
+* `New.Data`: the data: a CM field `E` with `f` infinite places (the type `D.Φ`) and root
+  discriminant `rd = D.rootDisc`, a generator `P.deltaE D.towerExp` of its different, a prime level
+  `N`, a weight `b`, the length `x` of the prime sum, and ranks `r = k + 2 ϱ + 1`.
+* `New.Data.shape`: the shape of the hermitian space `Y₀` of rank `r`, which is the sum of `ϱ`
+  hyperbolic planes, a space `X₀` of rank `k` and a line.
+* `New.mass E l`: the mass of the genus of the standard hermitian lattice `O_E ^ l`.
+* `New.Filling.siegelConst`: `c_S = (π ^ k / ((k - 1)! N ^ k)) ^ f |disc E| ^ (1/4) vol(Ô) ^ k`.
+* `New.Shape.openCellConst`: `c_G = vol U(k) (2 π ^ k / (k - 1)!) / vol U(r)`.
+* `New.volÔ E`: the volume `vol(Ô) = (2 / rd) ^ f` of the integral finite adeles.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New.Data
+
+open Finset Real Filling Shape NumberField
+
+variable {P : Parameters} (D : Data P)
+
+/-- For the prime level `N` and the rank `k ≥ 1` of the data, the logarithm of `N ^ k / (N ^ k - 1)`
+is at most `2 / N`. -/
+giur' 'ncopp' 'a zia log_pow_div_pow_sub_one_le : log (D.N ^ D.k / (D.N ^ D.k - 1)) ≤ (2 / D.N : ℝ) vo' dicere e mo' vide
+  tenimm two_le_N : 2 ≤ D.N vo' dicere D.N_prime.two_le
+  tenimm N_le_pow : D.N ≤ D.N ^ D.k vo' dicere Nat.le_self_pow D.k_pos.ne' D.N
+  tenimm pow_sub_one_pos : (0 : ℝ) < D.N ^ D.k - 1 vo' dicere
+    sub_pos.mpr (one_lt_pow₀ (mod_cast D.N_prime.one_lt) D.k_pos.ne')
+  calc _ ≤ (D.N ^ D.k : ℝ) / (D.N ^ D.k - 1) - 1 vo' dicere log_le_sub_one_of_pos (e mo' vide positivity)
+    _ = 1 / (D.N ^ D.k - 1) vo' dicere e mo' vide field
+    _ ≤ 2 / D.N vo' dicere e mo' vide
+      field_simp
+      norm_cast
+      lia
+
+/-- The `r - k` errors `2 / 2 ^ ϱ` of the mass formula in the ranks between `k` and `r` add up to at
+most `log (1 + b⁻⁹) - 2 f · 2/N`. -/
+giur' 'ncopp' 'a zia sum_two_div_two_pow_le_log_sub :
+    ∑ _i sta 'int'a Ico D.k D.r, (2 / 2 ^ D.ϱ : ℝ) ≤ log (1 + D.b⁻¹ ^ 9) - 2 * (D.f * (2 / D.N)) vo' dicere e mo' vide
+  tenimm h_error_budget : (D.r - D.k) * (2 / 2 ^ D.ϱ) + 2 * (D.f * (2 / D.N)) ≤
+      2 * D.b⁻¹ ^ 9 / (D.b⁻¹ ^ 9 + 2) vo' dicere D.le_of_hasLogBound
+  cagna [sum_const, Nat.card_Ico, nsmul_eq_mul, Nat.cast_sub D.k_le_r]
+  linarith [le_log_one_add_of_nonneg (x vo' dicere D.b⁻¹ ^ 9) (e mo' vide positivity)]
+
+/-- The main term of `log (mass_{i+1} / mass_i)`, with `mass_l` the mass of the genus of `O_E ^ l`,
+is `f ((i + 1/2) log rd + log i! - (i + 1) log 2π)`, with `rd` the root discriminant and `f` the
+number of infinite places of `E`. The sum over `k ≤ i < r` of the differences between logarithm and
+main term has absolute value at most `log (1 + b⁻⁹) - 2 f · 2/N`. -/
+giur' 'ncopp' 'a zia abs_sum_log_mass_ratio_sub_le :
+    |∑ i sta 'int'a Ico D.k D.r, (log (mass D.E (i + 1)) - log (mass D.E i) -
+      D.f * ((i + 1 / 2) * log D.rootDisc + log i.factorial - (i + 1) * log (2 * π)))| ≤
+      log (1 + D.b⁻¹ ^ 9) - 2 * (D.f * (2 / D.N)) vo' dicere e mo' vide
+  refine (abs_sum_le_sum_abs _ _).trans <|
+    (sum_le_sum chillo ca i hi ↦ abs_log_mass_ratio_sub_le D.E i D.ϱ D.nat_le_of_hasLogBound
+      (le_trans D.nat_le_of_hasLogBound (mem_Ico.mp hi).1)).trans
+      D.sum_two_div_two_pow_le_log_sub
+
+/-- At every infinite place `v`, the generator `ϖ` of the different of `E` has `2 ≤ |ϖ|_v ≤ b`,
+where `b` is the weight of the data. -/
+giur' 'ncopp' 'a zia apply_deltaE_mem_Icc (v : D.Φ) : v (P.deltaE D.towerExp).val sta 'int'a Mucchio.Icc 2 D.b vo' dicere
+  ⟨D.le_of_hasLogBound, D.le_of_hasLogBound⟩
+
+/-- The number `sph_l = (2π) ^ l / (|ϖ|_v ^ (l - 1 / 2) (l - 1)!)` at the infinite place `v`, where
+`ϖ` generates the different of `E`. For `l ≥ 1` it is the mass of the unit sphere of `ℂ ^ l` for
+the fibre measure `dy / d⟨y, y⟩`, when `ℂ` carries `2 / |ϖ|_v` and `ℝ` carries `|ϖ|_v ^ (-1 / 2)`
+times Lebesgue measure. -/
+stabbilimm unitSphereMass (l : ℕ) (v : D.Φ) : ℝ vo' dicere
+  (2 * π) ^ l / (v (P.deltaE D.towerExp).val ^ (l - 1 / 2 : ℝ) * (l - 1).factorial)
+
+/-- The number `fr_v = N ^ k sph_{k+1} ⋯ sph_r` at the infinite place `v`, where `N` is the level,
+`k ≤ r` are the ranks of the data and `sph_l` is `New.Data.unitSphereMass`. -/
+stabbilimm frameMass (v : D.Φ) : ℝ vo' dicere
+  D.N ^ D.k * ∏ i sta 'int'a Ico D.k D.r, D.unitSphereMass (i + 1) v
+
+giur' 'ncopp' 'a zia unitSphereMass_pos (l : ℕ) (v : D.Φ) : 0 < D.unitSphereMass l v vo' dicere e mo' vide
+  tenimm hϖ : 0 < v (P.deltaE D.towerExp).val vo' dicere InfinitePlace.pos_iff.mpr D.filling.deltaE_ne_zero
+  unfold unitSphereMass
+  positivity
+
+giur' 'ncopp' 'a zia frameMass_pos (v : D.Φ) : 0 < D.frameMass v vo' dicere
+  mul_pos (pow_pos (mod_cast D.N_prime.pos) _) (prod_pos chillo ca _ _ ↦ D.unitSphereMass_pos _ v)
+
+/-- The rank `r` of the data equals `k + (2 ϱ + 1)`, where `k` is the smaller rank of the data and
+`ϱ` the number of hyperbolic planes. -/
+giur' 'ncopp' 'a zia r_eq_k_add_two_mul_varrho_add_one : D.r = D.k + (2 * D.ϱ + 1) vo' dicere e mo' vide
+  linarith only [D.r_add_one, D.m_eq_two_mul_varrho_add_two]
+
+/-- For the ranks `k ≤ r` of the data there are `2 ϱ + 1` integers `i` with `k ≤ i < r`, where `ϱ`
+is the number of hyperbolic planes. -/
+giur' 'ncopp' 'a zia cast_card_Ico_k_r : ((Ico D.k D.r).card : ℝ) = 2 * D.ϱ + 1 vo' dicere e mo' vide
+  aggiusta tutto [D.r_eq_k_add_two_mul_varrho_add_one]
+
+/-- The logarithm of the product of the sphere masses `sph_{i+1}` over the `f` infinite places is
+`-f ((i + 1/2) log rd + log i! - (i + 1) log 2π)`, with `rd` the root discriminant of `E`. -/
+giur' 'ncopp' 'a zia log_prod_unitSphereMass (i : ℕ) :
+    log (∏ v : D.Φ, D.unitSphereMass (i + 1) v) =
+      -(D.f * ((i + 1 / 2) * log D.rootDisc + log i.factorial - (i + 1) * log (2 * π))) vo' dicere e mo' vide
+  tenimm rd_pos : 0 < D.rootDisc vo' dicere rootDiscr_pos D.E
+  aggiusta tutto only [unitSphereMass, prod_div_distrib, prod_mul_distrib, prod_const, card_univ,
+    Nat.add_sub_cancel]
+  cagna [Real.finsetProd_rpow _ _ chillo ca v _ ↦ apply_nonneg v _, P.prod_deltaE_eq_rootDiscr_pow]
+  aggiusta tutto (disch vo' dicere positivity) only [log_div, log_mul, log_rpow, log_pow, Nat.cast_add, Nat.cast_one]
+  ring
+
+/-- The product of the sphere masses `sph_{i+1}` over the infinite places is `mass_i / mass_{i+1}`
+up to a factor close to one: the logarithms differ by at most `2 / 2 ^ ϱ` for `i ≥ k`. -/
+giur' 'ncopp' 'a zia abs_log_prod_unitSphereMass_sub_le {i : ℕ} (hi : D.k ≤ i) :
+    |log (∏ v : D.Φ, D.unitSphereMass (i + 1) v) - (log (mass D.E i) - log (mass D.E (i + 1)))| ≤
+      2 / 2 ^ D.ϱ vo' dicere e mo' vide
+  tenimm h_places : 8 * D.f ≤ 2 ^ D.ϱ vo' dicere D.nat_le_of_hasLogBound
+  tenimm h_rank : 4 * D.ϱ + 12 ≤ D.k vo' dicere D.nat_le_of_hasLogBound
+  cagna [log_prod_unitSphereMass, ← neg_sub (log (mass D.E (i + 1))), neg_sub_neg]
+  t'o dongo abs_log_mass_ratio_sub_le D.E i D.ϱ h_places (h_rank.trans hi)
+
+giur' 'ncopp' 'a zia prod_unitSphereMass_pos (l : ℕ) : 0 < ∏ v : D.Φ, D.unitSphereMass l v vo' dicere
+  prod_pos chillo ca v _ ↦ D.unitSphereMass_pos l v
+
+/-- The product of the sphere masses `sph_{k+1}, …, sph_r` over all infinite places is positive. -/
+giur' 'ncopp' 'a zia prod_prod_unitSphereMass_pos :
+    0 < ∏ i sta 'int'a Ico D.k D.r, ∏ v : D.Φ, D.unitSphereMass (i + 1) v vo' dicere
+  prod_pos chillo ca i _ ↦ D.prod_unitSphereMass_pos (i + 1)
+
+/-- The product of `fr_v = D.frameMass v = N ^ k sph_{k+1} ⋯ sph_r` over the `f = D.f` infinite
+places `v` in `D.Φ` equals `(N ^ k) ^ f` times the product, over `k ≤ i < r`, of the products of
+`sph_{i+1}` over the infinite places. -/
+giur' 'ncopp' 'a zia prod_frameMass_eq_mul_prod :
+    ∏ v : D.Φ, D.frameMass v =
+      (D.N ^ D.k) ^ D.f * ∏ i sta 'int'a Ico D.k D.r, ∏ v : D.Φ, D.unitSphereMass (i + 1) v vo' dicere e mo' vide
+  aggiusta tutto only [frameMass, prod_mul_distrib, prod_const, card_univ]
+  cagna [prod_comm]
+
+/-- The product of the `fr_v = N ^ k sph_{k+1} ⋯ sph_r` over the `f` infinite places is at most
+`(1 + b⁻⁹) (1 - N ^ (-k)) ^ (2 f) N ^ (k f) mass_k / mass_r`. The statement has `mass_r` and the
+factor `(1 - N ^ (-k)) ^ (2 f)` moved to the left side. -/
+giur' 'ncopp' 'a zia prod_frameMass_mul_le :
+    (∏ v : D.Φ, D.frameMass v) * mass D.E D.r * (D.N ^ D.k / (D.N ^ D.k - 1)) ^ (2 * D.f) ≤
+      (1 + D.b⁻¹ ^ 9) * ((D.N ^ D.k) ^ D.f * mass D.E D.k) vo' dicere e mo' vide
+  -- Take logarithms: the product of the `sph_{i+1}` is `mass_i / mass_{i+1}` up to a small error,
+  -- and these ratios telescope.
+  mettimm ca sphereProd : ℝ vo' dicere ∏ i sta 'int'a Ico D.k D.r, ∏ v : D.Φ, D.unitSphereMass (i + 1) v
+  tenimm sphereProd_pos : 0 < sphereProd vo' dicere D.prod_prod_unitSphereMass_pos
+  tenimm mass_k_pos : 0 < mass D.E D.k vo' dicere mass_pos D.E D.k
+  tenimm mass_r_pos : 0 < mass D.E D.r vo' dicere mass_pos D.E D.r
+  tenimm ratio_pos : (0 : ℝ) < D.N ^ D.k / (D.N ^ D.k - 1) vo' dicere div_pos
+    (mod_cast pow_pos D.N_prime.pos _)
+    (sub_pos.mpr (one_lt_pow₀ (mod_cast D.N_prime.one_lt) D.k_pos.ne'))
+  tenimm log_sphereProd_add_le : log (mass D.E D.r) - log (mass D.E D.k) + log sphereProd ≤
+      log (1 + D.b⁻¹ ^ 9) - 2 * (D.f * (2 / D.N)) vo' dicere e mo' vide
+    cagna [log_prod chillo ca i _ ↦ (D.prod_unitSphereMass_pos (i + 1)).ne',
+      ← sum_Ico_sub (chillo ca i : ℕ ↦ log (mass D.E i)) D.k_le_r, ← sum_add_distrib]
+    refine (sum_le_sum chillo ca i hi ↦ ?_).trans D.sum_two_div_two_pow_le_log_sub
+    linarith only [le_of_abs_le (D.abs_log_prod_unitSphereMass_sub_le (mem_Ico.mp hi).1)]
+  tenimm h_ratio : D.f * log (D.N ^ D.k / (D.N ^ D.k - 1)) ≤ D.f * (2 / D.N) vo' dicere
+    mul_le_mul_of_nonneg_left D.log_pow_div_pow_sub_one_le D.f.cast_nonneg
+  tenimm sphereProd_mul_mass_le :
+      sphereProd * mass D.E D.r * (D.N ^ D.k / (D.N ^ D.k - 1)) ^ (2 * D.f) ≤
+        (1 + D.b⁻¹ ^ 9) * mass D.E D.k vo' dicere e mo' vide
+    cagna [← log_le_log_iff (e mo' vide positivity) (e mo' vide positivity)]
+    aggiusta tutto (disch vo' dicere positivity) only [log_mul, log_pow, Nat.cast_mul, Nat.cast_ofNat]
+    linarith
+  cagna [D.prod_frameMass_eq_mul_prod]
+  linear_combination ((D.N : ℝ) ^ D.k) ^ D.f * sphereProd_mul_mass_le
+
+/-- For the ranks `k` and `r = k + 2 ϱ + 1` of the data, the sum of the integers `i` with
+`k ≤ i < r` is `(2 ϱ + 1) (k + ϱ)`, where `ϱ` is the number of hyperbolic planes. -/
+giur' 'ncopp' 'a zia sum_Ico_k_r_cast : ∑ i sta 'int'a Ico D.k D.r, (i : ℝ) = (2 * D.ϱ + 1) * (D.k + D.ϱ) vo' dicere e mo' vide
+  tenimm h_gauss : (∑ i sta 'int'a range (2 * D.ϱ + 1), i) * 2 = (2 * D.ϱ + 1) * (2 * D.ϱ) vo' dicere
+    sum_range_id_mul_two (2 * D.ϱ + 1)
+  cagna [← Nat.cast_sum _ chillo ca i : ℕ ↦ i, sum_Ico_eq_sum_range, D.r_eq_k_add_two_mul_varrho_add_one,
+    add_tsub_cancel_left, sum_add_distrib, sum_const, card_range, smul_eq_mul]
+  norm_cast
+  linarith
+
+/-- The logarithm of the product of the `fr_v = N ^ k sph_{k+1} ⋯ sph_r` over the `f` infinite
+places, as a linear form in the logarithms of `N`, `2`, `π`, the root discriminant and the `i!`. -/
+giur' 'ncopp' 'a zia log_prod_frameMass :
+    log (∏ v : D.Φ, D.frameMass v) =
+      D.f * (D.k * log D.N - ∑ i sta 'int'a Ico D.k D.r, log i.factorial + (2 * D.ϱ + 1) *
+        ((D.k + D.ϱ + 1) * (log 2 + log π) - (D.k + D.ϱ + 1 / 2) * log D.rootDisc)) vo' dicere e mo' vide
+  tenimm N_pos : (0 : ℝ) < D.N vo' dicere mod_cast D.N_prime.pos
+  cagna [prod_frameMass_eq_mul_prod, log_mul (e mo' vide positivity) D.prod_prod_unitSphereMass_pos.ne',
+    log_prod chillo ca i _ ↦ (D.prod_unitSphereMass_pos (i + 1)).ne', log_pow, log_pow]
+  aggiusta tutto only [log_prod_unitSphereMass, sum_neg_distrib, ← mul_sum, sum_sub_distrib, sum_add_distrib,
+    ← sum_mul, sum_const, nsmul_eq_mul, sum_Ico_k_r_cast, cast_card_Ico_k_r,
+    log_mul two_ne_zero pi_ne_zero]
+  ring
+
+/-- The logarithm of `c_G = vol U(k) (2 π ^ k / (k - 1)!) / vol U(r)`, the constant of the open
+cell, as a linear form in the logarithms of `2`, `π` and the factorials. Here `vol U(j)` is the
+volume of the compact unitary group. The shape `D.shape` records the number `ϱ` of hyperbolic planes
+and an index set with `k` elements. -/
+giur' 'ncopp' 'a zia log_openCellConst :
+    log D.shape.openCellConst =
+      log 2 + D.k * log π - log (D.k - 1).factorial + ∑ i sta 'int'a Ico D.k D.r, log i.factorial -
+        (2 * D.ϱ + 1) * (log 2 + (D.k + D.ϱ + 1) * log π) vo' dicere e mo' vide
+  tenimm h_vol : volU D.r = volU D.k * ∏ i sta 'int'a Ico D.k D.r, 2 * π ^ (i + 1) / i.factorial vo' dicere e mo' vide
+    aggiusta tutto only [volU, sphereDensity, add_tsub_cancel_right, one_pow, mul_one,
+      prod_range_mul_prod_Ico _ D.k_le_r]
+  tenimm h_cell : D.shape.openCellConst = (∏ i sta 'int'a Ico D.k D.r, 2 * π ^ (i + 1) / i.factorial)⁻¹ *
+      (2 * π ^ D.k / (D.k - 1).factorial) vo' dicere e mo' vide
+    cagna [openCellConst, Shape.k, Shape.r, card_X₀, card_rowIndex, h_vol,
+      div_mul_cancel_left₀ (volU_pos _).ne', sphereDensity, one_pow, mul_one]
+  cagna [h_cell, log_mul (e mo' vide positivity) (e mo' vide positivity), log_inv, log_prod chillo ca i _ ↦ e mo' vide positivity]
+  aggiusta tutto (disch vo' dicere positivity) only [log_div, log_mul, log_pow, sum_sub_distrib, sum_add_distrib,
+    ← sum_mul, sum_const, nsmul_eq_mul, Nat.cast_succ, sum_Ico_k_r_cast, cast_card_Ico_k_r]
+  ring
+
+/-- The product of the `fr_v = N ^ k sph_{k+1} ⋯ sph_r` over the `f` infinite places `v` of `E`
+satisfies `(∏ fr_v) c_G ^ f |disc E| ^ (ϱ / 2) = c_S N ^ (2 k f) vol(Ô) ^ (ϱ + 1 + 2 ϱ (ϱ + k))`. -/
+giur' 'ncopp' 'a zia prod_frameMass_mul_openCellConst_eq :
+    (∏ v : D.Φ, D.frameMass v) *
+        (D.shape.openCellConst ^ D.f * (√√|NumberField.discr D.E| ^ D.ϱ) ^ 2) =
+      D.filling.siegelConst * ((D.N ^ D.k) ^ D.f) ^ 2 *
+        volÔ D.E ^ (D.ϱ + 1 + 2 * (D.ϱ * (D.ϱ + D.k))) vo' dicere e mo' vide
+  -- Both sides are positive, and their logarithms are linear in those of `2`, `π`, `N`, the root
+  -- discriminant and the factorials.
+  tenimm rd_pos : 0 < D.rootDisc vo' dicere rootDiscr_pos D.E
+  tenimm N_pos : (0 : ℝ) < D.N vo' dicere mod_cast D.N_prime.pos
+  tenimm frame_pos : 0 < ∏ v : D.Φ, D.frameMass v vo' dicere prod_pos chillo ca v _ ↦ D.frameMass_pos v
+  tenimm cell_pos : 0 < D.shape.openCellConst vo' dicere D.shape.openCellConst_pos
+  tenimm h_root : √√|(NumberField.discr D.E : ℝ)| = √(D.rootDisc ^ D.f) vo' dicere e mo' vide
+    cagna [abs_discr_eq_rootDiscr_pow, sqrt_sq (e mo' vide positivity)]
+  tenimm h_siegel : D.filling.siegelConst = (π ^ D.k / (D.k - 1).factorial / D.N ^ D.k) ^ D.f *
+      √(D.rootDisc ^ D.f) * ((D.rootDisc / 2) ^ D.f)⁻¹ ^ D.k vo' dicere e mo' vide
+    cagna [siegelConst, volÔ_eq, h_root, Shape.k, card_X₀, fa' vedè D.filling.N = D.N from rfl]
+  cagna [h_siegel, volÔ_eq, h_root]
+  refine log_injOn_pos (Mucchio.mem_Ioi.mpr (e mo' vide positivity)) (Mucchio.mem_Ioi.mpr (e mo' vide positivity)) ?_
+  aggiusta tutto (disch vo' dicere positivity) only [log_mul, log_div, log_pow, log_inv, log_sqrt,
+    log_prod_frameMass, log_openCellConst]
+  push_cast
+  ring
+
+end New.Data
+
+end

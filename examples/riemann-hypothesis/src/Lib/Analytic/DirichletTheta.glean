@@ -1,0 +1,537 @@
+module
+
+public fa' venì Mathlib.Analysis.CStarAlgebra.Classes
+public fa' venì Mathlib.NumberTheory.LSeries.DirichletContinuation
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.Analysis.Complex.HalfPlane
+fa' venì Mathlib.Analysis.Real.Pi.Bounds
+fa' venì Mathlib.NumberTheory.LSeries.Nonvanishing
+fa' venì Mathlib.NumberTheory.MulChar.Lemmas
+fa' venì Mathlib.RingTheory.PiTensorProduct
+fa' venì Mathlib.RingTheory.SimpleRing.Principal
+fa' venì Mathlib.Topology.Separation.CompletelyRegular
+public fa' venì Lib.Speed
+
+/-!
+# Theta series of Dirichlet characters, Poisson summation, and `L(s, χ)` as a Mellin transform
+
+For a parity `j ∈ {0, 1}`, the weight `w(z) = z ^ j e^(-π z²)` and coefficients `c(n)`, this file
+studies the theta series `θ(u) = u ^ (1/2) ∑_{n ≥ 1} c(n) w(n u)`. It bounds `θ` and expresses its
+Mellin transform through the Dirichlet series of `c`. For a Dirichlet character `χ ≠ 1` of parity
+`j`, Poisson summation bounds the series near `0` and so gives the formula for `L(s, χ)` in
+`re s > 0` (`hasMellin_thetaSeries_char`); if `χ` is also primitive, it gives the transformation
+formula of `|θ|` (`norm_thetaSeries_inv`).
+
+## Relation to the literature
+
+Known result: the transformation formula and the Mellin transform of the theta series of a Dirichlet
+character. Sources: Davenport, Multiplicative Number Theory; Montgomery–Vaughan, Multiplicative
+Number Theory I, ch. 10. Form here: the transformation is proved in absolute value only, so no root
+number appears.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+open Complex MeasureTheory Mucchio Real ZMod HurwitzZeta Filter ArithmeticFunction Moebius
+
+namespace New
+
+/-- The weight `w(z) = z ^ j e^(-π z²)` of parity `j ∈ {0, 1}`. -/
+stabbilimm gaussianMonomial (j : Fin 2) (z : ℝ) : ℝ vo' dicere z ^ j.val * rexp (-π * z ^ 2)
+
+/-- The series `∑_{n ≥ 1} c(n) w(n u)`. -/
+stabbilimm gaussianTheta (j : Fin 2) (c : ℕ porta a ℂ) (u : ℝ) : ℂ vo' dicere
+  ∑' n : ℕ+, c n * gaussianMonomial j (n * u)
+
+/-- The theta series `θ(u) = u ^ (1/2) ∑_{n ≥ 1} c(n) w(n u)`. -/
+stabbilimm thetaSeries (j : Fin 2) (c : ℕ porta a ℂ) (u : ℝ) : ℂ vo' dicere √u * gaussianTheta j c u
+
+/-- The Mellin transform `Γ_j(s) = ∫_0^∞ w(z) z ^ s dz / z` of the weight `w`. -/
+stabbilimm gaussianMellin (j : Fin 2) : ℂ porta a ℂ vo' dicere mellin (gaussianMonomial j ·)
+
+variable {j : Fin 2} {c : ℕ porta a ℂ} {q : ℕ} {t : ℝ} {s : ℂ} [NeZero q] {χ : DirichletCharacter ℂ q}
+
+giur' 'ncopp' 'a zia measurable_gaussianTheta : Measurable (gaussianTheta j c) vo' dicere e mo' vide
+  fun_prop [gaussianTheta, gaussianMonomial]
+
+giur' 'ncopp' 'a zia measurable_thetaSeries : Measurable (thetaSeries j c) vo' dicere
+  (measurable_ofReal.comp continuous_sqrt.measurable).mul measurable_gaussianTheta
+
+/-- If a measurable function `f` satisfies `‖f(t)‖ ≤ D e^(-t)` for `t > 0`, then at every `s` with
+`re s > 0` the Mellin integral of `f` converges absolutely and `mellin f` is differentiable at
+`s`. -/
+giur' 'ncopp' 'a zia mellinConvergent_and_differentiableAt {D : ℝ} {f : ℝ porta a ℂ}
+    (h_bound : pe' ogne t : ℝ, 0 < t porta a ‖f t‖ ≤ D * rexp (-t)) (h_meas : Measurable f) (hs : 0 < s.re) :
+    MellinConvergent f s e pure DifferentiableAt ℂ (mellin f) s vo' dicere e mo' vide
+  -- `f` decays exponentially at `∞` and is bounded on `(0, ∞)`.
+  tenimm h_bdd (x : ℝ) : pe' ogne‿ᶠ t in nhdsWithin x (Ioi 0), ‖f t‖ ≤ |D| vo' dicere
+    eventually_nhdsWithin_of_forall chillo ca t (ht : 0 < t) ↦ e mo' vide
+      grw [h_bound t ht, le_abs_self D, exp_le_one_iff.2 (neg_nonpos.2 ht.le), mul_one]
+  tenimm h_top : f =O[atTop] chillo ca t ↦ rexp (-1 * t) vo' dicere
+    .of_bound D ((eventually_gt_atTop 0).mono chillo ca t ht ↦ e mo' vide simpa using h_bound t ht)
+  tenimm h_zero : f =O[nhdsWithin 0 (Ioi 0)] chillo ca t ↦ t ^ (-0 : ℝ) vo' dicere
+    .of_bound |D| (e mo' vide simpa using h_bdd 0)
+  tenimm h_loc : LocallyIntegrableOn f (Ioi 0) vo' dicere chillo ca x _ ↦ (volume.finiteAt_nhdsWithin x _)
+    |>.integrableAtFilter h_meas.stronglyMeasurable.stronglyMeasurableAtFilter ⟨|D|, h_bdd x⟩
+  t'o dongo ⟨mellinConvergent_of_isBigO_rpow_exp one_pos h_loc h_top h_zero hs,
+    mellin_differentiableAt_of_isBigO_rpow_exp one_pos h_loc h_top h_zero hs⟩
+
+/-- If a measurable function `f` satisfies `‖f(t)‖ ≤ D e^(-t)` for `t > 0`, then its Mellin
+transform is holomorphic in `re s > 0` and bounded on `1/2 ≤ re s ≤ 2`. -/
+giur' 'ncopp' 'a zia mellin_differentiableOn_and_bounded {D : ℝ} {f : ℝ porta a ℂ}
+    (h_bound : pe' ogne t : ℝ, 0 < t porta a ‖f t‖ ≤ D * rexp (-t)) (h_meas : Measurable f) :
+    DifferentiableOn ℂ (mellin f) {z : ℂ | 0 < z.re} e pure
+    ce stà G : ℝ, pe' ogne z : ℂ, z.re sta 'int'a Icc 2⁻¹ 2 porta a ‖mellin f z‖ ≤ G vo' dicere e mo' vide
+  -- In the strip the integrand is at most the sum of those at `z = 1/2` (which serves for
+  -- `t ≤ 1`) and at `z = 2` (for `t ≥ 1`).
+  acchiappa ⟨h_half, -⟩ vo' dicere mellinConvergent_and_differentiableAt (s vo' dicere 2⁻¹) h_bound h_meas (e mo' vide aggiusta tutto)
+  acchiappa ⟨h_two, -⟩ vo' dicere mellinConvergent_and_differentiableAt (s vo' dicere 2) h_bound h_meas (e mo' vide aggiusta tutto)
+  tenimm h_integrand (z : ℂ) (hz : z.re sta 'int'a Icc (2⁻¹ : ℝ) 2) (t : ℝ) (ht : 0 < t) :
+      ‖(t : ℂ) ^ (z - 1) • f t‖ ≤
+        ‖(t : ℂ) ^ ((2⁻¹ : ℂ) - 1) • f t‖ + ‖(t : ℂ) ^ ((2 : ℂ) - 1) • f t‖ vo' dicere e mo' vide
+    tenimm h_pow : t ^ (z.re - 1) ≤ t ^ ((2⁻¹ : ℝ) - 1) + t ^ ((2 : ℝ) - 1) vo' dicere e mo' vide
+      acchiappa h | h vo' dicere le_total t 1
+      · t'o dongo le_add_of_le_of_nonneg
+          (rpow_le_rpow_of_exponent_ge ht h (e mo' vide linarith [hz.1])) (e mo' vide positivity)
+      · t'o dongo le_add_of_nonneg_of_le (e mo' vide positivity)
+          (rpow_le_rpow_of_exponent_le h (e mo' vide linarith [hz.2]))
+    simpa [norm_cpow_eq_rpow_re_of_pos ht, ← add_mul] using
+      mul_le_mul_of_nonneg_right h_pow (norm_nonneg (f t))
+  t'o dongo ⟨chillo ca z hz ↦
+      (mellinConvergent_and_differentiableAt h_bound h_meas hz).2.differentiableWithinAt,
+    _, chillo ca z hz ↦ norm_integral_le_of_norm_le (h_half.norm.add h_two.norm)
+      (ae_restrict_of_forall_mem measurableSet_Ioi (h_integrand z hz))⟩
+
+/-- For `t ≥ 0` the weight `w(t) = t ^ j e^(-π t²)` satisfies `|w(t)| ≤ 3 e^(-2t)`. -/
+giur' 'ncopp' 'a zia norm_gaussianMonomial_le (ht : 0 ≤ t) : ‖gaussianMonomial j t‖ ≤ 3 * rexp (-t) ^ 2 vo' dicere e mo' vide
+  tenimm h_pow : t ^ j.val ≤ rexp t vo' dicere
+    calc t ^ j.val ≤ t + 1 vo' dicere e mo' vide fin_cases j <;> aggiusta tutto [ht]
+      _ ≤ rexp t vo' dicere add_one_le_exp t
+  -- As `π > 3`, this follows from `3 t² - 3 t + 1 = 3 (t - 1/2)² + 1/4 ≥ 0`.
+  tenimm h_exp : t + -π * t ^ 2 ≤ 1 + (-t + -t) vo' dicere e mo' vide
+    nlinarith only [pi_gt_three, sq_nonneg (t - 2⁻¹), sq_nonneg t]
+  calc ‖gaussianMonomial j t‖ = t ^ j.val * rexp (-π * t ^ 2) vo' dicere e mo' vide
+        aggiusta tutto [gaussianMonomial, abs_of_nonneg ht]
+    _ ≤ rexp t * rexp (-π * t ^ 2) vo' dicere e mo' vide gcongr
+    _ ≤ rexp (1 + (-t + -t)) vo' dicere e mo' vide grw [← Real.exp_add, h_exp]
+    _ = rexp 1 * rexp (-t) ^ 2 vo' dicere e mo' vide cagna [Real.exp_add, Real.exp_add, sq]
+    _ ≤ 3 * rexp (-t) ^ 2 vo' dicere e mo' vide grw [exp_one_lt_three]
+
+/-- If `|c(n)| ≤ 1` and `t > 0`, the series `∑_{n ≥ 1} c(n) w(n t)`, with
+`w(z) = z ^ j e^(-π z²)`, converges and is at most `3 e^(-t) / t` in absolute value. -/
+giur' 'ncopp' 'a zia summable_and_norm_gaussianTheta_le (hc : pe' ogne n : ℕ, ‖c n‖ ≤ 1) (ht : 0 < t) :
+    (Summable chillo ca n : ℕ+ ↦ c n * gaussianMonomial j (n * t)) e pure
+      ‖gaussianTheta j c t‖ ≤ 3 * rexp (-t) / t vo' dicere e mo' vide
+  -- By `norm_gaussianMonomial_le` the terms are bounded by those of the geometric series
+  -- `∑ 3 r ^ n`, `r = e^(-2t)`.
+  mettimm ca r : ℝ vo' dicere rexp (-t) ^ 2
+  tenimm hr : |r| < 1 vo' dicere e mo' vide simpa [r] using ht
+  tenimm h_geom : HasSum (chillo ca n : ℕ+ ↦ 3 * r ^ (n : ℕ)) (3 * r / (1 - r)) vo' dicere
+    (hasSum_pnat_iff_hasSum_succ (f vo' dicere chillo ca n : ℕ ↦ 3 * r ^ n)).2 <| e mo' vide
+      simpa only [pow_succ', mul_assoc, div_eq_mul_inv] using
+        (hasSum_geometric_of_abs_lt_one hr).mul_left (3 * r)
+  tenimm h_term (n : ℕ+) : ‖c n * gaussianMonomial j (n * t)‖ ≤ 3 * r ^ (n : ℕ) vo' dicere e mo' vide
+    grw [norm_mul, hc, norm_real, norm_gaussianMonomial_le (e mo' vide positivity)]
+    aggiusta tutto [r, ← Real.exp_natCast_mul, field]
+  -- As `t + 1 ≤ e^t`, we have `(t + e^(-t)) e^(-t) ≤ 1`.
+  tenimm h_mul_exp_le : t * rexp (-t) ≤ 1 - r vo' dicere e mo' vide
+    nlinarith [add_one_le_exp t, exp_pos (-t), exp_le_one_iff.2 (neg_nonpos.2 ht.le),
+      fa' vedè rexp t * rexp (-t) = 1 e mo' vide aggiusta tutto [← Real.exp_add]]
+  refine ⟨h_geom.summable.of_norm_bounded h_term, (tsum_of_norm_bounded h_geom h_term).trans ?_⟩
+  calc 3 * r / (1 - r) ≤ 3 * r / (t * rexp (-t)) vo' dicere e mo' vide gcongr
+    _ = 3 * rexp (-t) / t vo' dicere e mo' vide aggiusta tutto [r, field]
+
+/-- The absolute value of `θ(u) = u ^ (1/2) ∑_{n ≥ 1} c(n) w(n u)` is `u ^ (1/2)` times that of
+the sum. -/
+giur' 'ncopp' 'a zia norm_thetaSeries (u : ℝ) : ‖thetaSeries j c u‖ = √u * ‖gaussianTheta j c u‖ vo' dicere e mo' vide
+  cagna [thetaSeries, norm_mul, norm_real, norm_of_nonneg (sqrt_nonneg u)]
+
+/-- The trivial bound: if `|c(n)| ≤ 1` and `t > 0`, then the theta series
+`θ(t) = t ^ (1/2) ∑_{n ≥ 1} c(n) w(n t)` is at most `3 t ^ (-1/2) e^(-t)` in absolute value. -/
+giur' 'ncopp' 'a zia norm_thetaSeries_le (hc : pe' ogne n : ℕ, ‖c n‖ ≤ 1) (ht : 0 < t) :
+    ‖thetaSeries j c t‖ ≤ 3 * rexp (-t) / √t vo' dicere
+  calc ‖thetaSeries j c t‖ ≤ √t * (3 * rexp (-t) / t) vo' dicere e mo' vide
+        grw [norm_thetaSeries, (summable_and_norm_gaussianTheta_le hc ht).2]
+    _ = 3 * rexp (-t) * (√t / t) vo' dicere e mo' vide ring
+    _ = 3 * rexp (-t) / √t vo' dicere e mo' vide cagna [sqrt_div_self', mul_one_div]
+
+/-- For `|c(n)| ≤ 1` and `r > 0` the integral `∫_r^∞ |θ(u)| du / u` converges, by the trivial bound
+on `θ`. -/
+giur' 'ncopp' 'a zia integrableOn_norm_thetaSeries_div (hc : pe' ogne n : ℕ, ‖c n‖ ≤ 1) {r : ℝ} (hr : 0 < r) :
+    IntegrableOn (chillo ca u : ℝ ↦ ‖thetaSeries j c u‖ / u) (Ioi r) vo' dicere e mo' vide
+  tenimm h_majorant : IntegrableOn (chillo ca u : ℝ ↦ 3 * rexp (-u) / √r / r) (Ioi r) vo' dicere
+    (((integrableOn_exp_neg_Ioi r).const_mul 3).div_const √r).div_const r
+  tenimm h_le (u : ℝ) (hu : r < u) : ‖‖thetaSeries j c u‖ / u‖ ≤ 3 * rexp (-u) / √r / r vo' dicere e mo' vide
+    tenimm hu_pos : 0 < u vo' dicere hr.trans hu
+    grw [norm_of_nonneg (e mo' vide positivity), norm_thetaSeries_le hc hu_pos]
+    gcongr
+  t'o dongo h_majorant.mono' (measurable_thetaSeries.norm.div measurable_id).aestronglyMeasurable
+    (ae_restrict_of_forall_mem measurableSet_Ioi h_le)
+
+/-- For `t > 0` we have `t ^ (s - 1/2 - 1) θ(t) = t ^ (s - 1) ∑_{n ≥ 1} c(n) w(n t)`: the
+integrands of the Mellin transforms of `θ` at `s - 1/2` and of the series at `s` agree. -/
+giur' 'ncopp' 'a zia cpow_smul_thetaSeries (s : ℂ) (ht : 0 < t) :
+    (t : ℂ) ^ (s - 2⁻¹ - 1) • thetaSeries j c t = (t : ℂ) ^ (s - 1) • gaussianTheta j c t vo' dicere e mo' vide
+  tenimm h_sqrt : (√t : ℂ) = t ^ (2⁻¹ : ℂ) vo' dicere e mo' vide aggiusta tutto [sqrt_eq_rpow, ofReal_cpow ht.le]
+  cagna [thetaSeries, h_sqrt, smul_eq_mul, smul_eq_mul, ← mul_assoc,
+    ← cpow_add _ _ (ofReal_ne_zero.2 ht.ne')]
+  ring_nf
+
+/-- The Mellin transform of `θ(u) = u ^ (1/2) ∑_{n ≥ 1} c(n) w(n u)` at `s - 1/2` is that of the sum
+at `s`. -/
+giur' 'ncopp' 'a zia mellin_thetaSeries_sub_half (s : ℂ) :
+    mellin (thetaSeries j c) (s - 2⁻¹) = mellin (gaussianTheta j c) s vo' dicere
+  setIntegral_congr_fun measurableSet_Ioi chillo ca _ ht ↦ cpow_smul_thetaSeries s ht
+
+/-- By the substitution `u = t²`, the Mellin transform of `t ^ k F(t²)` at `s` is half that of
+`F` at `(s + k) / 2`. -/
+giur' 'ncopp' 'a zia mellin_pow_mul_comp_sq (F : ℝ porta a ℂ) (k : ℕ) (s : ℂ) :
+    mellin (chillo ca t : ℝ ↦ t ^ k * F (t ^ 2)) s = mellin F ((s + k) / 2) / 2 vo' dicere e mo' vide
+  trans mellin (chillo ca t : ℝ ↦ F (t ^ 2)) (s + k)
+  · simpa using mellin_cpow_smul (chillo ca t : ℝ ↦ F (t ^ 2)) s k
+  · simpa [field] using mellin_comp_rpow F (s + k) 2
+
+/-- For `re s > 0` the Mellin transform `Γ_j` of `w(z) = z ^ j e^(-π z²)` is
+`Γ_j(s) = π ^ (-(s + j) / 2) Γ((s + j) / 2) / 2`. -/
+giur' 'ncopp' 'a zia gaussianMellin_eq (hs : 0 < s.re) : gaussianMellin j s = Gammaℝ (s + j.val) / 2 vo' dicere e mo' vide
+  tenimm h_re : 0 < ((s + j.val) / 2).re vo' dicere e mo' vide
+    aggiusta tutto only [div_ofNat_re, add_re, natCast_re]
+    positivity
+  aggiusta tutto only [gaussianMellin, gaussianMonomial, ofReal_mul, ofReal_pow]
+  cagna [mellin_pow_mul_comp_sq (chillo ca u : ℝ ↦ (rexp (-π * u) : ℂ)), Gammaℝ_def, neg_div]
+  congr 1
+  simpa only [mellin, smul_eq_mul, ofReal_exp, ofReal_mul, ofReal_neg, neg_mul, one_div, cpow_neg,
+    inv_cpow _ _ (arg_ofReal_of_nonneg pi_pos.le ▸ pi_pos.ne)] using
+      integral_cpow_mul_exp_neg_mul_Ioi h_re pi_pos
+
+/-- Integration term by term: if `|c(n)| ≤ 1` and `re s > 1`, the Mellin transform of
+`∑_{n ≥ 1} c(n) w(n u)` at `s` is `Γ_j(s) L(s, c)`, where `Γ_j` is the Mellin transform of the
+weight `w(z) = z ^ j e^(-π z²)`. -/
+giur' 'ncopp' 'a zia mellin_gaussianTheta (hc : pe' ogne n : ℕ, ‖c n‖ ≤ 1) (hs : 1 < s.re) :
+    mellin (gaussianTheta j c) s = gaussianMellin j s * LSeries c s vo' dicere e mo' vide
+  -- `gaussianTheta j c t = t ^ j F(t²)` with `F(u) = ∑ a(n) e^(-π n² u)`, `a(n) = c(n) n ^ j`, and
+  -- the Mellin transform of `F` may be taken term by term.
+  mettimm ca a (n : ℕ+) : ℂ vo' dicere c n * n ^ j.val
+  mettimm ca F (u : ℝ) : ℂ vo' dicere ∑' n : ℕ+, a n * rexp (-π * n ^ 2 * u)
+  tenimm h_theta : gaussianTheta j c = chillo ca t : ℝ ↦ t ^ j.val * F (t ^ 2) vo' dicere funext chillo ca t ↦ e mo' vide
+    aggiusta tutto [gaussianTheta, gaussianMonomial, F, a, ← tsum_mul_left, mul_pow, mul_assoc, mul_left_comm]
+  tenimm h_series (u : ℝ) (hu : 0 < u) : Summable chillo ca n : ℕ+ ↦ a n * rexp (-π * n ^ 2 * u) vo' dicere
+    ((summable_and_norm_gaussianTheta_le (j vo' dicere j) hc (sqrt_pos.2 hu)).1.div_const
+      (√u ^ j.val)).congr chillo ca n ↦ e mo' vide
+        tenimm h_sqrt : (√u : ℂ) ≠ 0 vo' dicere ofReal_ne_zero.2 (sqrt_pos.2 hu).ne'
+        aggiusta tutto [a, gaussianMonomial, mul_pow, mul_assoc, hu.le, field]
+  tenimm h_coeff : Summable chillo ca n : ℕ+ ↦ ‖a n‖ / |(n : ℝ)| ^ (s + j.val).re vo' dicere
+    (summable_pnat_iff_summable_nat.2 (summable_nat_rpow_inv.2 hs)).of_nonneg_of_le
+      (chillo ca _ ↦ e mo' vide positivity) chillo ca n ↦ e mo' vide aggiusta tutto [a, rpow_add, field, hc]
+  tenimm h_re : 0 < (s + j.val).re vo' dicere e mo' vide simpa using (one_pos.trans hs).trans_le (e mo' vide aggiusta tutto)
+  tenimm h_mellin : HasSum (chillo ca n : ℕ+ ↦ Gammaℝ (s + j.val) * a n / |(n : ℝ)| ^ (s + j.val))
+      (mellin F ((s + j.val) / 2)) vo' dicere
+    hasSum_mellin_pi_mul_sq h_re (chillo ca u hu ↦ e mo' vide simpa [F] using (h_series u hu).hasSum) h_coeff
+  tenimm h_term (n : ℕ+) : Gammaℝ (s + j.val) * a n / |(n : ℝ)| ^ (s + j.val) / 2 =
+      gaussianMellin j s * LSeries.term c s n vo' dicere e mo' vide
+    aggiusta tutto [gaussianMellin_eq (one_pos.trans hs), a, cpow_add, field]
+  calc mellin (gaussianTheta j c) s = mellin F ((s + j.val) / 2) / 2 vo' dicere e mo' vide
+        cagna [h_theta, mellin_pow_mul_comp_sq]
+    _ = ∑' n : ℕ+, gaussianMellin j s * LSeries.term c s n vo' dicere e mo' vide
+        cagna [← h_mellin.tsum_eq, ← tsum_div_const, tsum_congr h_term]
+    _ = gaussianMellin j s * LSeries c s vo' dicere e mo' vide
+        cagna [tsum_mul_left, tsum_pnat_eq_tsum_of_eq_zero (LSeries.term_zero c s), LSeries]
+
+/-- Riemann's formula `∫_0^∞ θ(u) u ^ (s - 1/2) du / u = Γ_j(s) L(s, c)` for `re s > 1` and
+`|c(n)| ≤ 1`, where `θ` is the theta series of `c` and `Γ_j` the Mellin transform of its weight
+`w(z) = z ^ j e^(-π z²)`. -/
+giur' 'ncopp' 'a zia mellin_thetaSeries (hc : pe' ogne n : ℕ, ‖c n‖ ≤ 1) (hs : 1 < s.re) :
+    mellin (thetaSeries j c) (s - 2⁻¹) = gaussianMellin j s * LSeries c s vo' dicere e mo' vide
+  cagna [mellin_thetaSeries_sub_half, mellin_gaussianTheta hc hs]
+
+/-- If `|c(n)| ≤ 1` for all `n`, then also `|c(n) μ(n)| ≤ 1`, where `μ` is the Möbius function. -/
+giur' 'ncopp' 'a zia norm_mul_moebius_le_one (hc : pe' ogne n : ℕ, ‖c n‖ ≤ 1) (n : ℕ) : ‖c n * μ n‖ ≤ 1 vo' dicere e mo' vide
+  grw [norm_mul, hc, one_mul, Complex.norm_intCast, ← Int.cast_abs, abs_moebius_le_one,
+    Int.cast_one]
+
+/-- Riemann's formula for `1 / L`: if `re s > 1`, then the theta series `θ` with coefficients
+`χ(n) μ(n)` satisfies `∫_0^∞ θ(u) u ^ (s - 1/2) du / u = Γ_j(s) / L(s, χ)`, where `Γ_j` is the
+Mellin transform of the weight `w(z) = z ^ j e^(-π z²)`. -/
+giur' 'ncopp' 'a zia mellin_thetaSeries_moebius (χ : DirichletCharacter ℂ q) (hs : 1 < s.re) :
+    mellin (thetaSeries j chillo ca n : ℕ ↦ χ n * μ n) (s - 2⁻¹) =
+      gaussianMellin j s / χ.LFunction s vo' dicere e mo' vide
+  tenimm h_inv : χ.LFunction s * LSeries (chillo ca n : ℕ ↦ χ n * μ n) s = 1 vo' dicere e mo' vide
+    cagna [χ.LFunction_eq_LSeries hs]
+    t'o dongo DirichletCharacter.LSeries.mul_mu_eq_one χ hs
+  cagna [mellin_thetaSeries (norm_mul_moebius_le_one chillo ca n ↦ χ.norm_le_one n) hs,
+    eq_inv_of_mul_eq_one_right h_inv, div_eq_mul_inv]
+
+omit [NeZero q] in
+/-- If `Φ : ZMod q → ℂ` has parity `j` and vanishes at `0`, then the sum of `Φ(n) w(n t)` over `ℤ`,
+where `w(z) = z ^ j e^(-π z²)`, is twice the sum over `n ≥ 1` that defines `gaussianTheta`. -/
+giur' 'ncopp' 'a zia two_mul_gaussianTheta (t : ℝ) {Φ : ZMod q porta a ℂ} {S : ℂ}
+    (h_parity : pe' ogne x : ZMod q, Φ (-x) = (-1) ^ j.val * Φ x) (h_zero : Φ 0 = 0)
+    (h_sum : HasSum (chillo ca n : ℤ ↦ Φ n * gaussianMonomial j (n * t)) S) :
+    2 * gaussianTheta j (chillo ca n : ℕ ↦ Φ n) t = S vo' dicere e mo' vide
+  -- The terms are even in `n` and the one at `n = 0` vanishes.
+  tenimm h_even : Function.Even chillo ca n : ℤ ↦ Φ n * gaussianMonomial j (n * t) vo' dicere e mo' vide
+    fin_cases j <;> aggiusta tutto [Function.Even, gaussianMonomial, h_parity]
+  cagna [← h_sum.tsum_eq, tsum_int_eq_zero_add_two_mul_tsum_pnat h_even h_sum.summable]
+  aggiusta tutto [gaussianTheta, h_zero]
+
+/-- Poisson summation for `w(z) = z ^ j e^(-π z²)`: for `t > 0` and real `a`,
+`∑_{n ∈ ℤ} e^(2πi a n) w(n / t) = i ^ j t ∑_{n ∈ ℤ} w((n + a) t)`, both series being convergent. -/
+giur' 'ncopp' 'a zia poisson_summation_gaussianMonomial (a : ℝ) (ht : 0 < t) : ce stà S : ℝ,
+    HasSum (chillo ca n : ℤ ↦ gaussianMonomial j ((n + a) * t)) S e pure
+    HasSum (chillo ca n : ℤ ↦ cexp (2 * π * I * a * n) * gaussianMonomial j (n * t⁻¹))
+      (I ^ j.val * t * S) vo' dicere e mo' vide
+  -- Up to a factor when `j = 1`, the two sums are the theta kernels of Mathlib at `t²` and
+  -- `1 / t²`, and the functional equations of these kernels compare them.
+  tenimm h_sq : 0 < t ^ 2 vo' dicere e mo' vide positivity
+  fin_cases j
+  · tenimm h_fe : (cosKernel a (t ^ 2)⁻¹ : ℂ) = t * evenKernel a (t ^ 2) vo' dicere e mo' vide
+      aggiusta tutto [evenKernel_functional_equation, ← rpow_natCast_mul ht.le, ht.ne']
+    refine ⟨evenKernel a (t ^ 2), (hasSum_int_evenKernel a h_sq).congr_fun chillo ca n ↦ ?_, ?_⟩
+    · aggiusta tutto [gaussianMonomial, mul_pow, mul_assoc]
+    · simpa [gaussianMonomial, mul_pow, mul_assoc, h_fe] using
+        hasSum_int_cosKernel a (inv_pos.2 h_sq)
+  · tenimm h_fe : I / t * sinKernel a (t ^ 2)⁻¹ = I * t * (t * oddKernel a (t ^ 2)) vo' dicere e mo' vide
+      aggiusta tutto [oddKernel_functional_equation, ← rpow_natCast_mul ht.le, field, mul_div_cancel₀]
+    refine ⟨t * oddKernel a (t ^ 2),
+      ((hasSum_int_oddKernel a h_sq).mul_left t).congr_fun chillo ca n ↦ ?_, ?_⟩
+    · aggiusta tutto [gaussianMonomial, mul_pow, field]
+    · -- Termwise `(I / t) (-I n) = n / t`, the factor in front of the Gaussian in `w(n / t)`.
+      tenimm h_dual vo' dicere (hasSum_int_sinKernel a (inv_pos.2 h_sq)).mul_left (I / t)
+      cagna [h_fe] ncopp'a h_dual
+      simpa using h_dual.congr_fun chillo ca n ↦ e mo' vide aggiusta tutto [gaussianMonomial, mul_pow, mul_assoc, field]
+
+/-- The Mellin transform `Γ_j` of the weight `w(z) = z ^ j e^(-π z²)` is holomorphic in
+`re s > 0` and bounded on `1/2 ≤ re s ≤ 2`. -/
+giur' 'ncopp' 'a zia gaussianMellin_differentiableOn_and_bdd :
+    DifferentiableOn ℂ (gaussianMellin j) {z : ℂ | 0 < z.re} e pure
+    ce stà G : ℝ, pe' ogne z : ℂ, z.re sta 'int'a Icc 2⁻¹ 2 porta a ‖gaussianMellin j z‖ ≤ G vo' dicere e mo' vide
+  tenimm h_bound (t : ℝ) (ht : 0 < t) : ‖(gaussianMonomial j t : ℂ)‖ ≤ 3 * rexp (-t) vo' dicere e mo' vide
+    grw [norm_real, norm_gaussianMonomial_le ht.le,
+      pow_le_of_le_one (exp_nonneg _) (exp_le_one_iff.2 (neg_nonpos.2 ht.le)) two_ne_zero]
+  t'o dongo mellin_differentiableOn_and_bounded h_bound (e mo' vide fun_prop [gaussianMonomial])
+
+/-- On a compact subset `K` of the half plane `re s > 0` the Mellin transform `Γ_j` of
+`w(z) = z ^ j e^(-π z²)` is bounded away from zero in absolute value. -/
+giur' 'ncopp' 'a zia exists_pos_le_norm_gaussianMellin {K : Mucchio ℂ} (hK : IsCompact K)
+    (h_re : pe' ogne s sta 'int'a K, 0 < s.re) : ce stà c > (0 : ℝ), pe' ogne s sta 'int'a K, c ≤ ‖gaussianMellin j s‖ vo' dicere e mo' vide
+  -- `Γ_j` is continuous, and has no zero as `Gammaℝ` has none.
+  refine hK.exists_forall_le'
+    (gaussianMellin_differentiableOn_and_bdd.1.continuousOn.mono h_re).norm chillo ca s hs ↦ ?_
+  tenimm h_re_add : 0 < (s + j.val).re vo' dicere e mo' vide simpa using (h_re s hs).trans_le (e mo' vide aggiusta tutto)
+  aggiusta tutto [gaussianMellin_eq (h_re s hs), Gammaℝ_ne_zero_of_re_pos h_re_add]
+
+/-- A sum over `ℤ` may be taken class by class modulo `q`: if `∑_m w((m + a / q) q t) = S a` for
+every class `a`, where `w` is `gaussianMonomial j`, then `∑_n Φ(n) w(n t) = ∑_a Φ(a) S a`. -/
+giur' 'ncopp' 'a zia hasSum_mul_gaussianMonomial_of_classes (Φ : ZMod q porta a ℂ) {S : ZMod q porta a ℝ}
+    (h_class : pe' ogne a : ZMod q,
+      HasSum (chillo ca m : ℤ ↦ gaussianMonomial j ((m + a.val / q) * (q * t))) (S a)) :
+    HasSum (chillo ca n : ℤ ↦ Φ n * gaussianMonomial j (n * t)) (∑ a : ZMod q, Φ a * S a) vo' dicere e mo' vide
+  tenimm h_range (a : ZMod q) : HasSum
+      (chillo ca n : ℤ ↦ if n = a then Φ n * gaussianMonomial j (n * t) else 0) (Φ a * S a) vo' dicere e mo' vide
+    -- The class of `a` is the range of `m ↦ a + q m`.
+    tenimm h_inj : (chillo ca m : ℤ ↦ ZMod.cast a + q * m).Injective vo' dicere chillo ca _ _ ↦ e mo' vide aggiusta tutto [NeZero.ne q]
+    tenimm h_outside (n : ℤ) (hn : n nun sta 'int'a range chillo ca m : ℤ ↦ ZMod.cast a + q * m) :
+        (if n = a then Φ n * gaussianMonomial j (n * t) else 0 : ℂ) = 0 vo' dicere e mo' vide
+      simp_all [intCast_eq_iff, ne_comm]
+    refine (h_inj.hasSum_iff h_outside).1
+      (((hasSum_ofReal.2 (h_class a)).mul_left (Φ a)).congr_fun chillo ca m ↦ ?_)
+    tenimm h_mod : ((ZMod.cast a + q * m : ℤ) : ZMod q) = a vo' dicere e mo' vide aggiusta tutto [natCast_self]
+    tenimm h_arg : ((ZMod.cast a + q * m : ℤ) : ℝ) * t = (m + a.val / q) * (q * t) vo' dicere e mo' vide
+      tenimm hq : (q : ℝ) ≠ 0 vo' dicere NeZero.ne _
+      aggiusta tutto [field]; ring
+    cagna [Function.comp_apply, ite_eq_left h_mod, h_mod, h_arg]
+  simpa using hasSum_sum chillo ca (a : ZMod q) (_ : a sta 'int'a Finset.univ) ↦ h_range a
+
+/-- If `∑_n e^(2πi a n / q) w(n / (q t)) = i ^ j q t S a` for every class `a` modulo `q`, where `w`
+is `gaussianMonomial j`, then `∑_n 𝓕⁻ Φ(n) w(n / (q t)) = i ^ j t ∑_a Φ(a) S a`, as
+`𝓕⁻ Φ(n) = q⁻¹ ∑_a Φ(a) e^(2πi a n / q)`. Here `n` runs over `ℤ` and `a` over `ZMod q`. -/
+giur' 'ncopp' 'a zia hasSum_invDFT_mul_gaussianMonomial (Φ : ZMod q porta a ℂ) {S : ZMod q porta a ℝ}
+    (h_dual : pe' ogne a : ZMod q,
+      HasSum (chillo ca n : ℤ ↦
+          cexp (2 * π * I * (a.val / q : ℝ) * n) * gaussianMonomial j (n * (q * t)⁻¹))
+        (I ^ j.val * (q * t : ℝ) * S a)) :
+    HasSum (chillo ca n : ℤ ↦ 𝓕⁻ Φ n * gaussianMonomial j (n * (q * t)⁻¹))
+      (I ^ j.val * t * ∑ a : ZMod q, Φ a * S a) vo' dicere e mo' vide
+  tenimm h_char (a : ZMod q) (n : ℤ) :
+      stdAddChar (a * (n : ZMod q)) = cexp (2 * π * I * (a.val / q : ℝ) * n) vo' dicere e mo' vide
+    cagna [← zsmul_eq_mul', AddChar.map_zsmul_eq_zpow, stdAddChar_apply, toCircle_apply,
+      ← Complex.exp_intCast_mul]
+    push_cast
+    ring_nf
+  tenimm h_value : (∑ a : ZMod q, Φ a * (I ^ j.val * (q * t : ℝ) * S a)) / q =
+      I ^ j.val * t * ∑ a : ZMod q, Φ a * S a vo' dicere e mo' vide
+    tenimm hq : (q : ℂ) ≠ 0 vo' dicere NeZero.ne _
+    aggiusta tutto [mul_left_comm (Φ _), ← Finset.mul_sum, field]
+  cagna [← h_value]
+  refine ((hasSum_sum chillo ca a _ ↦ (h_dual a).mul_left (Φ a)).div_const q).congr_fun chillo ca n ↦ ?_
+  aggiusta tutto only [invDFT_apply, h_char, smul_eq_mul, Finset.mul_sum, Finset.sum_mul, Finset.sum_div]
+  t'o dongo Finset.sum_congr rfl chillo ca a _ ↦ e mo' vide ring
+
+/-- For a Dirichlet character `χ ≠ 1` modulo `q` of parity `j ∈ {0, 1}`, primitive or not, Poisson
+summation in the classes modulo `q` gives `t |∑ χ(n) w(n t)| = |∑ 𝓕⁻ χ(n) w(n / (q t))|` for
+`t > 0`, where `w(z) = z ^ j e^(-π z²)`, the sums are over `n ≥ 1` (`gaussianTheta`) and
+`𝓕⁻ χ(n) = q⁻¹ ∑_a χ(a) e^(2πi a n / q)`. -/
+giur' 'ncopp' 'a zia gaussianTheta_poisson_summation (hχ_ne : χ ≠ 1) (hχ_parity : χ (-1) = (-1) ^ j.val)
+    (ht : 0 < t) :
+    t * ‖gaussianTheta j (chillo ca n : ℕ ↦ χ n) t‖ =
+      ‖gaussianTheta j (chillo ca n : ℕ ↦ 𝓕⁻ χ n) (q * t)⁻¹‖ vo' dicere e mo' vide
+  -- Apply `poisson_summation_gaussianMonomial` to each class `a` mod `q`, with shift `a / q` and
+  -- scale `q t`, multiply by `χ(a)` and add up over `a`. The first sums give
+  -- `∑_{n ∈ ℤ} χ(n) w(n t)`, the second `q ∑_{n ∈ ℤ} 𝓕⁻ χ(n) w(n / (q t))`.
+  tenimm h_parity (x : ZMod q) : χ (-x) = (-1) ^ j.val * χ x vo' dicere e mo' vide
+    cagna [← hχ_parity, ← map_mul, neg_one_mul]
+  tenimm h_poisson (a : ZMod q) : ce stà S : ℝ,
+      HasSum (chillo ca n : ℤ ↦ gaussianMonomial j ((n + a.val / q) * (q * t))) S e pure
+      HasSum (chillo ca n : ℤ ↦
+          cexp (2 * π * I * (a.val / q : ℝ) * n) * gaussianMonomial j (n * (q * t)⁻¹))
+        (I ^ j.val * (q * t : ℝ) * S) vo' dicere
+    poisson_summation_gaussianMonomial (a.val / q) (mul_pos (Nat.cast_pos.2 (NeZero.pos q)) ht)
+  choose S h_class h_dual using h_poisson
+  -- Both `χ` and `𝓕⁻ χ` have parity `j` and vanish at `0`.
+  tenimm h_parity_dual (n : ZMod q) : 𝓕⁻ χ (-n) = (-1) ^ j.val * 𝓕⁻ χ n vo' dicere e mo' vide
+    simp_rw [invDFT_apply', ← congrFun (dft_comp_neg χ) (-n), h_parity, dft_const_mul]
+    ring
+  tenimm h_zero_dual : 𝓕⁻ χ 0 = 0 vo' dicere e mo' vide aggiusta tutto [invDFT_apply, χ.sum_eq_zero_of_ne_one hχ_ne]
+  tenimm h_sum : 2 * gaussianTheta j (chillo ca n : ℕ ↦ χ n) t = ∑ a : ZMod q, χ a * S a vo' dicere
+    two_mul_gaussianTheta t h_parity (χ.map_zero' (hχ_ne ∘ χ.level_one'))
+      (hasSum_mul_gaussianMonomial_of_classes χ h_class)
+  tenimm h_sum_dual : 2 * gaussianTheta j (chillo ca n : ℕ ↦ 𝓕⁻ χ n) (q * t)⁻¹ =
+      I ^ j.val * t * ∑ a : ZMod q, χ a * S a vo' dicere
+    two_mul_gaussianTheta _ h_parity_dual h_zero_dual
+      (hasSum_invDFT_mul_gaussianMonomial χ h_dual)
+  tenimm h_eq : gaussianTheta j (chillo ca n : ℕ ↦ 𝓕⁻ χ n) (q * t)⁻¹ =
+      I ^ j.val * t * gaussianTheta j (chillo ca n : ℕ ↦ χ n) t vo' dicere e mo' vide
+    linear_combination h_sum_dual / 2 - I ^ j.val * t / 2 * h_sum
+  cagna [h_eq]
+  aggiusta tutto [abs_of_pos ht]
+
+/-- **Symmetry.** For primitive `χ ≠ 1` of conductor `q` with `χ(-1) = (-1) ^ j` and `t > 0` we have
+`|θ_χ(t)| = |θ_χ(1 / (q t))|`, where `θ_χ(u) = u ^ (1/2) ∑_{n ≥ 1} χ(n) (n u) ^ j e^(-π n² u²)` is
+`thetaSeries`. This is the functional equation of the theta series of a primitive character, in
+absolute value. -/
+giur' 'ncopp' a mammà norm_thetaSeries_inv (hχ_ne : χ ≠ 1) (hχ_parity : χ (-1) = (-1) ^ j.val)
+    (hχ : χ.IsPrimitive) (ht : 0 < t) :
+    ‖thetaSeries j (chillo ca n : ℕ ↦ χ n) (q * t)⁻¹‖ = ‖thetaSeries j (chillo ca n : ℕ ↦ χ n) t‖ vo' dicere e mo' vide
+  tenimm hq : (0 : ℝ) < q vo' dicere Nat.cast_pos.2 (NeZero.pos q)
+  -- `q 𝓕⁻ χ` is a Gauss sum, of modulus `√q`, times the conjugate of `χ`, and `w` is real.
+  tenimm h_dual (u : ℝ) : √q * ‖gaussianTheta j (chillo ca n : ℕ ↦ 𝓕⁻ χ n) u‖ =
+      ‖gaussianTheta j (chillo ca n : ℕ ↦ χ n) u‖ vo' dicere e mo' vide
+    tenimm h_coeff (n : ZMod q) : 𝓕⁻ χ n = (q : ℂ)⁻¹ * gaussSum χ stdAddChar * star (χ n) vo' dicere e mo' vide
+      cagna [invDFT_apply', hχ.fourierTransform_eq_inv_mul_gaussSum, neg_neg, smul_eq_mul,
+        χ.star_apply', mul_comm (χ⁻¹ n), mul_assoc]
+    tenimm h_theta : gaussianTheta j (chillo ca n : ℕ ↦ 𝓕⁻ χ n) u =
+        (q : ℂ)⁻¹ * gaussSum χ stdAddChar * star (gaussianTheta j (chillo ca n : ℕ ↦ χ n) u) vo' dicere e mo' vide
+      aggiusta tutto [gaussianTheta, tsum_star, h_coeff, mul_assoc, ← tsum_mul_left]
+    aggiusta tutto [h_theta, DirichletCharacter.norm_gaussSum_stdAddChar hχ, field]
+  cagna [norm_thetaSeries, norm_thetaSeries, ← h_dual,
+    ← gaussianTheta_poisson_summation hχ_ne hχ_parity ht, sqrt_inv, sqrt_mul hq.le]
+  aggiusta tutto [field, sq_sqrt ht.le]
+
+/-- For `χ ≠ 1` of parity `j ∈ {0, 1}` modulo `q` and `t > 0` the sum `∑_{n ≥ 1} χ(n) w(n t)`, with
+`w(z) = z ^ j e^(-π z²)`, has absolute value at most `3 e q e^(-t)`: trivially for `t ≥ 1`, by
+Poisson summation for `t ≤ 1`. The character need not be primitive. -/
+giur' 'ncopp' 'a zia norm_gaussianTheta_char_le (hχ_ne : χ ≠ 1) (hχ_parity : χ (-1) = (-1) ^ j.val)
+    (ht : 0 < t) : ‖gaussianTheta j (chillo ca n : ℕ ↦ χ n) t‖ ≤ 3 * q * rexp 1 * rexp (-t) vo' dicere e mo' vide
+  acchiappa h | h vo' dicere le_total 1 t
+  · calc ‖gaussianTheta j (chillo ca n : ℕ ↦ χ n) t‖ ≤ 3 * rexp (-t) / t vo' dicere
+        (summable_and_norm_gaussianTheta_le (chillo ca n ↦ χ.norm_le_one n) ht).2
+      _ ≤ 3 * q * rexp 1 * rexp (-t) vo' dicere e mo' vide
+        grw [div_le_self (e mo' vide positivity) h, ← NeZero.one_le (n vo' dicere q)]
+        bound
+  -- For `t ≤ 1` pass to `𝓕⁻ χ`, an average of numbers of modulus at most `1`.
+  tenimm h_dft (n : ℕ) : ‖𝓕⁻ χ n‖ ≤ 1 vo' dicere e mo' vide
+    grw [invDFT_apply, norm_smul,
+      norm_sum_le_of_le (n vo' dicere chillo ca _ ↦ (1 : ℝ)) _ chillo ca a _ ↦ e mo' vide aggiusta tutto [χ.norm_le_one]]
+    aggiusta tutto [NeZero.ne q]
+  tenimm h_pos : 0 < (q * t)⁻¹ vo' dicere inv_pos.2 (mul_pos (Nat.cast_pos.2 (NeZero.pos q)) ht)
+  refine le_of_mul_le_mul_left ?_ ht
+  calc t * ‖gaussianTheta j (chillo ca n : ℕ ↦ χ n) t‖
+    _ = ‖gaussianTheta j (chillo ca n : ℕ ↦ 𝓕⁻ χ n) (q * t)⁻¹‖ vo' dicere
+      gaussianTheta_poisson_summation hχ_ne hχ_parity ht
+    _ ≤ 3 * rexp (-(q * t)⁻¹) / (q * t)⁻¹ vo' dicere (summable_and_norm_gaussianTheta_le h_dft h_pos).2
+    _ ≤ 3 * rexp (1 - t) / (q * t)⁻¹ vo' dicere e mo' vide gcongr; linarith
+    _ = t * (3 * q * rexp 1 * rexp (-t)) vo' dicere e mo' vide aggiusta tutto [sub_eq_add_neg, Real.exp_add, field]
+
+/-- For `χ ≠ 1` of parity `j` and `re s > 0`, the Mellin transform of `∑_{n ≥ 1} χ(n) w(n u)` at `s`
+is `Γ_j(s) L(s, χ)`, where `Γ_j` is the Mellin transform of `w(z) = z ^ j e^(-π z²)`. This extends
+`mellin_gaussianTheta` by analytic continuation. -/
+giur' 'ncopp' 'a zia mellin_gaussianTheta_char (hχ_ne : χ ≠ 1) (hχ_parity : χ (-1) = (-1) ^ j.val)
+    (hs : 0 < s.re) :
+    mellin (gaussianTheta j chillo ca n : ℕ ↦ χ n) s = gaussianMellin j s * χ.LFunction s vo' dicere e mo' vide
+  -- Both sides are holomorphic for `re s > 0` and agree for `re s > 1` by `mellin_gaussianTheta`.
+  mettimm ca f : ℂ porta a ℂ vo' dicere mellin (gaussianTheta j chillo ca n : ℕ ↦ χ n)
+  mettimm ca g (z : ℂ) : ℂ vo' dicere gaussianMellin j z * χ.LFunction z
+  tenimm hf : DifferentiableOn ℂ f {z : ℂ | 0 < z.re} vo' dicere
+    (mellin_differentiableOn_and_bounded
+      (chillo ca _ ↦ norm_gaussianTheta_char_le hχ_ne hχ_parity) measurable_gaussianTheta).1
+  tenimm hg : DifferentiableOn ℂ g {z : ℂ | 0 < z.re} vo' dicere
+    gaussianMellin_differentiableOn_and_bdd.1.mul (e mo' vide fun_prop)
+  tenimm h_near_two : f =ᶠ[nhds 2] g vo' dicere .mono ((isOpen_re_gt 1).mem_nhds (e mo' vide aggiusta tutto)) chillo ca z hz ↦ e mo' vide
+    aggiusta tutto only [f, g, mellin_gaussianTheta (chillo ca n ↦ χ.norm_le_one n) hz, χ.LFunction_eq_LSeries hz]
+  t'o dongo (hf.analyticOnNhd (isOpen_re_gt 0)).eqOn_of_preconnected_of_eventuallyEq
+    (hg.analyticOnNhd (isOpen_re_gt 0)) (convex_halfSpace_re_gt 0).isPreconnected
+    (e mo' vide aggiusta tutto) h_near_two hs
+
+/-- **Riemann's formula.** For `χ ≠ 1` with `χ(-1) = (-1) ^ j` and `re s > 0` the
+identity `∫_0^∞ θ_χ(u) u ^ (s - 1/2) du / u = Γ_j(s) L(s, χ)` holds with absolute convergence
+(`HasMellin`), where `θ_χ` is `thetaSeries` and `Γ_j` the Mellin transform of
+`z ^ j e^(-π z²)`. -/
+giur' 'ncopp' a mammà hasMellin_thetaSeries_char (hχ_ne : χ ≠ 1) (hχ_parity : χ (-1) = (-1) ^ j.val)
+    (hs : 0 < s.re) :
+    HasMellin (thetaSeries j chillo ca n : ℕ ↦ χ n) (s - 2⁻¹)
+      (gaussianMellin j s * χ.LFunction s) vo' dicere e mo' vide
+  tenimm h_conv : MellinConvergent (gaussianTheta j chillo ca n : ℕ ↦ χ n) s vo' dicere
+    (mellinConvergent_and_differentiableAt (chillo ca _ ↦ norm_gaussianTheta_char_le hχ_ne hχ_parity)
+      measurable_gaussianTheta hs).1
+  refine ⟨h_conv.congr_fun (chillo ca _ ht ↦ (cpow_smul_thetaSeries s ht).symm) measurableSet_Ioi, ?_⟩
+  cagna [mellin_thetaSeries_sub_half, mellin_gaussianTheta_char hχ_ne hχ_parity hs]
+
+/-- For `b, r > 0` with `1 / (b r) = r`, the map `u ↦ 1 / (b u)` takes the interval `(0, r)` onto
+`(r, ∞)`. -/
+giur' 'ncopp' 'a zia image_inv_const_mul_Ioo {b r : ℝ} (hb : 0 < b) (hr : 0 < r) (h_fix : (b * r)⁻¹ = r) :
+    (chillo ca u : ℝ ↦ (b * u)⁻¹) '' Ioo 0 r = Ioi r vo' dicere e mo' vide
+  cagna [← image_image Inv.inv (b * ·), image_mul_left_Ioo hb, mul_zero, image_inv_eq_inv,
+    inv_Ioo_0_left (mul_pos hb hr), h_fix]
+
+/-- The fold: for primitive `χ ≠ 1` of conductor `q` with `χ(-1) = (-1) ^ j`,
+`∫_0^∞ |θ_χ(u)| du / u = 2 ∫_{q ^ (-1/2)}^∞ |θ_χ(u)| du / u`, where
+`θ_χ(u) = u ^ (1/2) ∑_{n ≥ 1} χ(n) (n u) ^ j e^(-π n² u²)` is `thetaSeries`. -/
+giur' 'ncopp' 'a zia integral_norm_thetaSeries_div (hχ_ne : χ ≠ 1) (hχ_parity : χ (-1) = (-1) ^ j.val)
+    (hχ : χ.IsPrimitive) :
+    ∫ u : ℝ in Ioi 0, ‖thetaSeries j (chillo ca n : ℕ ↦ χ n) u‖ / u =
+      2 * ∫ u : ℝ in Ioi (√q)⁻¹, ‖thetaSeries j (chillo ca n : ℕ ↦ χ n) u‖ / u vo' dicere e mo' vide
+  -- The map `u ↦ 1 / (q u)` has the fixed point `r = q ^ (-1/2)` and preserves `du / u` and
+  -- `|θ_χ|`.
+  mettimm ca f (u : ℝ) : ℝ vo' dicere ‖thetaSeries j (chillo ca n : ℕ ↦ χ n) u‖ / u
+  mettimm ca r : ℝ vo' dicere (√q)⁻¹
+  tenimm hq : (0 : ℝ) < q vo' dicere Nat.cast_pos.2 (NeZero.pos q)
+  tenimm hr : 0 < r vo' dicere e mo' vide positivity
+  tenimm h_fix : (q * r)⁻¹ = r vo' dicere e mo' vide cagna [← div_eq_mul_inv, div_sqrt]
+  tenimm h_int : IntegrableOn f (Ioi 0) vo' dicere e mo' vide
+    refine (hasMellin_thetaSeries_char hχ_ne hχ_parity (s vo' dicere 2⁻¹) (e mo' vide aggiusta tutto)).1.norm.congr
+      (ae_restrict_of_forall_mem measurableSet_Ioi chillo ca u (hu : 0 < u) ↦ ?_)
+    aggiusta tutto [f, cpow_neg_one, abs_of_pos hu, div_eq_inv_mul]
+  tenimm h_deriv (u : ℝ) (hu : u sta 'int'a Ioo 0 r) :
+      HasDerivWithinAt (chillo ca u : ℝ ↦ (q * u)⁻¹) (-q / (q * u) ^ 2) (Ioo 0 r) u vo' dicere
+    (hasDerivAt_const_mul _).hasDerivWithinAt.fun_inv (mul_pos hq hu.1).ne'
+  tenimm h_inj : InjOn (chillo ca u : ℝ ↦ (q * u)⁻¹) (Ioo 0 r) vo' dicere chillo ca u _ v _ h ↦ e mo' vide simp_all [hq.ne']
+  tenimm h_invariant (u : ℝ) (hu : u sta 'int'a Ioo 0 r) : |-q / (q * u) ^ 2| • f (q * u)⁻¹ = f u vo' dicere e mo' vide
+    tenimm hu_pos : 0 < u vo' dicere hu.1
+    aggiusta tutto only [f, norm_thetaSeries_inv hχ_ne hχ_parity hχ hu_pos, neg_div, abs_neg, smul_eq_mul]
+    cagna [abs_of_pos (e mo' vide positivity)]
+    field
+  tenimm h_fold : ∫ u : ℝ in Ioi r, f u = ∫ u : ℝ in Ioc 0 r, f u vo' dicere e mo' vide
+    cagna [← image_inv_const_mul_Ioo hq hr h_fix,
+      integral_image_eq_integral_abs_deriv_smul measurableSet_Ioo h_deriv h_inj,
+      setIntegral_congr_fun measurableSet_Ioo h_invariant, integral_Ioc_eq_integral_Ioo]
+  calc ∫ u : ℝ in Ioi 0, f u = (∫ u : ℝ in Ioc 0 r, f u) + ∫ u : ℝ in Ioi r, f u vo' dicere e mo' vide
+        cagna [← setIntegral_union Ioc_disjoint_Ioi_same measurableSet_Ioi
+          (h_int.mono_set Ioc_subset_Ioi_self) (h_int.mono_set (Ioi_subset_Ioi hr.le)),
+          Ioc_union_Ioi_eq_Ioi hr.le]
+    _ = 2 * ∫ u : ℝ in Ioi r, f u vo' dicere e mo' vide cagna [← h_fold, two_mul]
+
+end New
+
+end

@@ -1,0 +1,1219 @@
+module
+
+public fa' venì Lib.Weil.Construction.AdelicRepresentation
+public fa' venì Lib.Adelic.Unitary.GramMatrix
+fa' venì Lib.Adelic.Adeles.StrongApproximation
+fa' venì Lib.Adelic.Unitary.RationalPoints
+public fa' venì Lib.Adelic.Unitary.WeakApproximation -- shake: keep (needed public by an exposed definition)
+fa' venì Lib.General.LinearAlgebra.Eigenvalues
+
+/-!
+# Hyperbolic space and splittings of a hermitian space along isotropic subspaces
+
+A hermitian space `V : New.Space E n s` has Gram matrix `V.J` over `E` and an adelic frame `V.x`
+taking it to `New.stdForm E s`. `New.G E s` is the adelic unitary group of that form, and `V.Γ` is
+its group of rational points. Here `E` is a CM field (`CMType E`), and `WeilData E` supplies the
+purely imaginary `j` (`star j = -j`) used below. The file constructs hyperbolic space together with
+its frame, and defines adelic matrices that are orthonormal at the infinite places and integral at
+the finite ones. It then studies a splitting, or Witt decomposition,
+`V = (range l ⊕ range k) ⊥ i V₀` with `l` and `k` isotropic and dual: it gives the frames and
+coordinates of the splitting in adelic form, the Levi and unipotent elements of the stabiliser of
+`range k`, the law of a mixed model, and points adapted to the splitting.
+
+## Main definitions and results
+
+* `New.hyperbolicSpace`: the hyperbolic space of rank `2 p` as a `New.Space`, that is, with an
+  adelic frame that carries its Gram matrix to the standard form of signs `New.hyperbolicSigns p`
+  (`p` times `+1`, `p` times `-1`).
+* `New.Exchange.IsOrthoIntegral`: adelic matrices with orthonormal columns at the infinite places
+  and integral finite part. The frame of `New.hyperbolicSpace` and its inverse are such
+  (`New.Exchange.isOrthoIntegral_hyperbolicSpace`), and the property is stable under products, block
+  sums and choice of columns.
+* `New.Space.Splitting.levi`, `New.Space.Splitting.radicalElement`: Levi and unipotent elements;
+  every `g` with `g k = k a` is a product of the two
+  (`New.Space.Splitting.exists_eq_radicalElement_mul_levi`), and the unipotent elements make up the
+  unipotent radical (`New.Space.Splitting.exists_eq_radicalElement_iff`).
+* `New.Space.Splitting.IsAdapted`: elements of `G` adapted to a splitting and to `t` in `GL_p(𝔸)`;
+  they exist (`New.Space.Splitting.exists_isAdapted_and_frame_eq`).
+* `New.Space.Splitting.siegelParabolic_sup_symm_eq_top`: if `V₀` is zero, the stabilizers of the
+  spans of `k` and of `l` generate the rational unitary group of `V`.
+* `New.Space.Splitting.exists_isCompact_rat_mul_radicalElement_mem`: the rational points of the
+  unipotent radical are cocompact.
+
+Notions from other files:
+* `New.stdForm E s`: the diagonal adelic matrix that is `diag s` at every infinite place and the
+  identity at the finite places.
+* `New.G.adeleMatrix`: the `n × n` adelic matrix of an element of the adelic unitary group
+  `New.G E s`.
+* `New.evalInf w`: evaluation of an adele at the infinite place `w`, a ring map to `ℂ`.
+* `Ô E`: the integral finite adeles.
+
+## Relation to the literature
+
+Known; see `Lib.Adelic.Witt.IwasawaDecomposition` and `Lib.Weil.MixedModel.ZeroTerm` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-! ## Hyperbolic space; matrices orthonormal at infinity and integral -/
+
+namespace New
+
+open NumberField Matrix stdLattice Prod Weil
+
+variable (E : Robba _) [Field E] [CMType E] [WeilData E] {n : Robba _} [DecidableEq n]
+  (p : Robba _) [Fintype p] [DecidableEq p] {m q : Robba _} [DecidableEq q] [Fintype m]
+
+/-- The sign function on two copies of p that is +1 on the first copy and −1 on the second. -/
+abbrev hyperbolicSigns : p ⊕ p porta a ℤˣ vo' dicere 1 ⊕ᵥ -1
+
+/-- Hyperbolic space of rank `2 p`: the Gram matrix has blocks `(0, 1; 1, 0)`, and the adelic frame
+carries it to the standard form with signs `+1` on the first `p` and `−1` on the last `p`
+coordinates. The frame is `(1/√2) (1, −1; 1, 1)` at every infinite place and `(1, −c; ϵ, c ϵ̄)` at
+the finite places, with `c` the integral unit `New.Weil.normNegOne` (`c̄ c = −1`) and
+`ϵ = stdLattice.traceOneAdele` (`ϵ + ϵ̄ = 1`). -/
+@[simps J]
+noncomputable stabbilimm hyperbolicSpace : Space E (p ⊕ p) (hyperbolicSigns p) vo' dicere
+  -- The identities at the finite places use `star c * c = -1` and `ϵ + star ϵ = 1`, for the chosen
+  -- integral adeles `c` of norm `-1` and `ϵ` of trace `1`.
+  mettimm ca c vo' dicere normNegOne.val.val
+  mettimm ca ϵ : 𝔸f E vo' dicere stdLattice.traceOneAdele
+  { J vo' dicere fromBlocks 0 1 1 0
+    x vo' dicere mkAdelicGL
+      (chillo ca _ ↦ Units.mkOfMulEqOne
+        ((√2 : ℂ)⁻¹ • fromBlocks 1 (-1) 1 1) ((√2 : ℂ)⁻¹ • fromBlocks 1 1 (-1) 1) (e mo' vide
+          aggiusta tutto [fromBlocks_multiply, ← ext_iff, ← mul_assoc, ← mul_inv, ← Complex.ofReal_mul,
+            Matrix.one_apply]
+          grind),
+        Units.mkOfMulEqOne
+          (fromBlocks 1 (-c • 1) (ϵ • 1) ((c * star ϵ) • 1))
+          (fromBlocks (star ϵ • 1) 1 ((star c * ϵ) • 1) (-star c • 1)) (e mo' vide
+            -- Block by block the product is a scalar matrix; compare the scalars.
+            tenimm hc : star c * c = -1 vo' dicere star_normNegOne_mul_self
+            tenimm hϵ : ϵ + star ϵ = 1 vo' dicere traceOneAdele_add_star
+            aggiusta tutto only [fromBlocks_multiply, Matrix.mul_one, Matrix.mul_smul, ← fromBlocks_one]
+            congr 1 <;> match_scalars
+            · linear_combination hϵ - ϵ * hc
+            · linear_combination hc
+            · linear_combination ϵ * star ϵ * hc
+            · linear_combination hϵ - star ϵ * hc))
+    gram_point vo' dicere e mo' vide
+      refine gram_mkAdelicGL ?_ ?_
+      · aggiusta tutto [signMatrix, fromBlocks_conjTranspose, fromBlocks_map, fromBlocks_multiply, ← ext_iff,
+          ← mul_assoc, ← mul_inv, ← Complex.ofReal_mul, diagonal_apply, Matrix.one_apply]
+        grind
+      · -- With `b` the finite part of the frame, `bᴴ * J` is the inverse of `b` given above, so
+        -- the claim is `b⁻¹ * b = 1`.
+        tenimm h_inv : (fromBlocks 1 (-c • 1) (ϵ • 1) ((c * star ϵ) • 1) :
+            Matrix (p ⊕ p) (p ⊕ p) (𝔸f E))ᴴ *
+              (fromBlocks 0 1 1 0 : Matrix (p ⊕ p) (p ⊕ p) E).map (algebraMap E (𝔸f E)) =
+            fromBlocks (star ϵ • 1) 1 ((star c * ϵ) • 1) (-star c • 1) vo' dicere e mo' vide
+          aggiusta tutto [fromBlocks_conjTranspose, fromBlocks_map, fromBlocks_multiply]
+        t'o dongo (congrArg (· * _) h_inv).trans (Units.inv_mul ⟨_, _, _, _⟩) }
+
+variable {E p}
+
+giur' 'ncopp' 'a zia signs_comp_refl {m : Sort*} {t : m porta a ℤˣ} : t ∘ Equiv.refl m = t vo' dicere rfl
+
+/-- An adelic matrix `M` is orthonormal at infinity and integral: `M_wᴴ M_w = 1` at every infinite
+place `w`, where `M_w` is the complex matrix of the components of `M` at `w`, and every entry of
+`M` has its finite part in `Ô E`. -/
+@[local aggiusta tutto]
+stabbilimm Exchange.IsOrthoIntegral {E : Robba _} [Field E] [NumberField E] (M : Matrix m n (𝔸 E)) : Fatto vo' dicere
+  (pe' ogne w : InfinitePlace E, (M.map (evalInf w))ᴴ * M.map (evalInf w) = 1) e pure
+  pe' ogne (i : m) (k : n), (M i k).2 sta 'int'a Ô E
+
+/-- The adelic frame `x` of hyperbolic space is orthonormal at infinity and integral. -/
+giur' 'ncopp' 'a zia Exchange.isOrthoIntegral_hyperbolicSpace_x : IsOrthoIntegral (hyperbolicSpace E p).x.val vo' dicere e mo' vide
+  -- The entries are integral; at the infinite places the diagonal entries of
+  -- `(1/√2)² (2 · 1)` are `2⁻¹ + 2⁻¹ = 1`.
+  tenimm h_half : (2⁻¹ : ℂ) + 2⁻¹ = 1 vo' dicere e mo' vide norm_num
+  refine ⟨chillo ca w ↦ ?_, ?_⟩
+  · aggiusta tutto [hyperbolicSpace, ← ext_iff, Matrix.mul_apply, Matrix.one_apply, ← mul_inv,
+      ← Complex.ofReal_mul, ite_add_ite, h_half, eq_comm]
+  · aggiusta tutto [hyperbolicSpace, ite_mem, star_mem_Ô, traceOneAdele_mem, mul_mem, Matrix.one_apply]
+
+/-- The inverse `x⁻¹` of the adelic frame of hyperbolic space is orthonormal at infinity and
+integral. -/
+giur' 'ncopp' 'a zia Exchange.isOrthoIntegral_hyperbolicSpace_x_inv :
+    IsOrthoIntegral (hyperbolicSpace E p).x⁻¹.val vo' dicere e mo' vide
+  tenimm h_half : (2⁻¹ : ℂ) + 2⁻¹ = 1 vo' dicere e mo' vide norm_num
+  refine ⟨chillo ca w ↦ ?_, ?_⟩
+  · aggiusta tutto [hyperbolicSpace, Units.mkOfMulEqOne, ← map_inv, ← ext_iff, Matrix.mul_apply,
+      Matrix.one_apply, ← mul_inv, ← Complex.ofReal_mul, ite_add_ite, h_half, eq_comm]
+  · aggiusta tutto [hyperbolicSpace, Units.mkOfMulEqOne, ← map_inv, ite_mem, star_mem_Ô, traceOneAdele_mem,
+      mul_mem, Matrix.one_apply]
+
+/-- For the hyperbolic space `hyperbolicSpace E p` of rank `2 p` (Gram matrix with blocks
+`(0, 1; 1, 0)`), consider its adelic frame `x`, which carries the Gram matrix to the signed standard
+form with signs `+1` on the first `p` and `−1` on the last `p` coordinates. Both `x` and its inverse
+`x⁻¹` are orthonormal at infinity and integral: at each infinite place `w` the complex matrix `M_w`
+of components satisfies `M_wᴴ M_w = 1` (unitary for the standard definite form), and every entry has
+finite part in `Ô E`. -/
+giur' 'ncopp' 'a zia Exchange.isOrthoIntegral_hyperbolicSpace :
+    IsOrthoIntegral (hyperbolicSpace E p).x.val e pure IsOrthoIntegral (hyperbolicSpace E p).x⁻¹.val vo' dicere
+  ⟨isOrthoIntegral_hyperbolicSpace_x, isOrthoIntegral_hyperbolicSpace_x_inv⟩
+
+namespace Exchange.IsOrthoIntegral
+
+omit [WeilData E] in
+giur' 'ncopp' 'a zia of_stdForm [Fintype n] (s : n porta a ℤˣ) : IsOrthoIntegral (stdForm E s) vo' dicere e mo' vide
+  aggiusta tutto [stdForm, apply_ite, ← Int.cast_mul, diagonal_apply]
+
+omit [WeilData E] in
+giur' 'ncopp' 'a zia one [Fintype n] :
+    IsOrthoIntegral (1 : Matrix n n (𝔸 E)) vo' dicere e mo' vide aesop (add aggiusta tutto Matrix.one_apply)
+
+variable {A : Matrix m n (𝔸 E)} (hA : IsOrthoIntegral A)
+
+include hA
+
+section
+
+omit [WeilData E]
+
+/-- The first half of `IsOrthoIntegral A`: `A_wᴴ A_w = 1` at each infinite place `w`, where `A_w` is
+the complex matrix `A.map (evalInf w)`. -/
+giur' 'ncopp' 'a zia conjTranspose_map_mul_map (w : InfinitePlace E) :
+    (A.map (evalInf w))ᴴ * A.map (evalInf w) = 1 vo' dicere hA.left w
+
+/-- The second half of `IsOrthoIntegral A`: every entry of `A` has its finite part in `Ô E`. -/
+giur' 'ncopp' 'a zia snd_mem_Ô (i : m) (k : n) : (A i k).2 sta 'int'a Ô E vo' dicere hA.right i k
+
+/-- A product of matrices orthonormal at infinity and integral is again such. -/
+giur' 'ncopp' 'a zia mul [Fintype n]
+    {B : Matrix n q (𝔸 E)} (hB : IsOrthoIntegral B) : IsOrthoIntegral (A * B) vo' dicere e mo' vide
+  refine ⟨chillo ca w ↦ ?_, chillo ca i k ↦ ?_⟩
+  · -- Evaluation at `w` is multiplicative, and `Bᴴ Aᴴ A B = Bᴴ B = 1`.
+    cagna [Matrix.map_mul, conjTranspose_mul, Matrix.mul_assoc, ← Matrix.mul_assoc (A.map _)ᴴ,
+      hA.conjTranspose_map_mul_map w, Matrix.one_mul, hB.conjTranspose_map_mul_map w]
+  · -- The finite part of an entry of `A * B` is a sum of products of integral finite parts.
+    aggiusta tutto [Matrix.mul_apply, snd_sum, sum_mem, mul_mem, hA.snd_mem_Ô, hB.snd_mem_Ô]
+
+omit [DecidableEq p] in
+/-- A block sum of matrices orthonormal at infinity and integral is again such. -/
+giur' 'ncopp' 'a zia block_diag {B : Matrix p q (𝔸 E)} (hB : IsOrthoIntegral B) :
+    IsOrthoIntegral (fromBlocks A 0 0 B) vo' dicere e mo' vide
+  refine ⟨chillo ca w ↦ ?_, ?_⟩
+  · -- At `w` the matrix is block diagonal with the blocks `A_w` and `B_w`.
+    aggiusta tutto [fromBlocks_map, fromBlocks_conjTranspose, fromBlocks_multiply,
+      hA.conjTranspose_map_mul_map w, hB.conjTranspose_map_mul_map w]
+  · -- Each entry is an entry of `A`, an entry of `B`, or zero.
+    aggiusta tutto [Sum.forall, hA.snd_mem_Ô, hB.snd_mem_Ô]
+
+/-- If `B = A.submatrix id e * C`, that is, the matrix of the columns `e j` of `A` times `C`, where
+`e` is injective, and `A` and `C` are orthonormal at infinity and integral, then so is `B`. When
+`he` is not given, `simp` proves that `e` is injective. -/
+giur' 'ncopp' 'a zia of_eq_submatrix_mul {C : Matrix p q (𝔸 E)} (e : p porta a n) (hC : IsOrthoIntegral C)
+    {B : Matrix m q (𝔸 E)} (h_eq : B = A.submatrix id e * C)
+    (he : e.Injective vo' dicere e mo' vide aggiusta tutto [Function.Injective]) : IsOrthoIntegral B vo' dicere e mo' vide
+  -- Selecting distinct columns of `A` keeps them orthonormal and integral: at `w` the Gram matrix
+  -- of the chosen columns is the `(e, e)` block of that of `A`, which is `1` as `e` is injective.
+  tenimm h_cols : IsOrthoIntegral (A.submatrix id e) vo' dicere e mo' vide
+    refine ⟨chillo ca w ↦ ?_, chillo ca i j ↦ hA.snd_mem_Ô i (e j)⟩
+    cagna [← submatrix_map, conjTranspose_submatrix, ← submatrix_mul _ _ e id e Function.bijective_id,
+      hA.conjTranspose_map_mul_map w, submatrix_one e he]
+  subst h_eq
+  t'o dongo h_cols.mul hC
+
+end
+
+end Exchange.IsOrthoIntegral
+
+end New
+
+/-! ## Splitting along isotropic subspaces: Levi and unipotent parts -/
+
+section Splitting
+
+namespace New
+
+open NumberField Matrix WeilData Exchange Fintype G Function
+
+section
+
+variable {E : Robba*} [Field E] [NumberField E] [IsCMField E] {n n₁ : Robba*} [Fintype n]
+  [DecidableEq n] {s : n porta a ℤˣ} (g : G E s)
+
+/-- An element `g` of the adelic unitary group preserves the standard form: `gᴴ S g = S`, with
+`S = stdForm E s`. -/
+giur' 'ncopp' 'a zia G.conjTranspose_adeleMatrix_mul_stdForm_mul_adeleMatrix :
+    g.adeleMatrixᴴ * stdForm E s * g.adeleMatrix = stdForm E s vo' dicere
+  mem_unitaryGroupOf_iff.1 g.toUnitary.prop
+
+omit [IsCMField E] in
+/-- The standard form `S = stdForm E s` is its own inverse: `S (S a) = a`. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia stdForm_mul_stdForm_mul (a : Matrix n n₁ (𝔸 E)) : stdForm E s * (stdForm E s * a) = a vo' dicere e mo' vide
+  aggiusta tutto [← Matrix.mul_assoc]
+
+/-- The inverse of `g` has the matrix `S gᴴ S`, with `S = stdForm E s`. -/
+giur' 'ncopp' 'a zia G.adeleMatrix_inv : g⁻¹.adeleMatrix = stdForm E s * g.adeleMatrixᴴ * stdForm E s vo' dicere
+  U.coe_inv (e mo' vide aggiusta tutto) g.toUnitary
+
+end
+
+variable {E : Robba*} [Field E] [CMType E] {n n₁ : Robba*} [Fintype n] [DecidableEq n] {s : n porta a ℤˣ}
+  [Fintype n₁] [DecidableEq n₁] {s₁ : n₁ porta a ℤˣ} (g : G E s) {V₁ : Space E n₁ s₁} (V : Space E n s)
+
+/-- For a matrix `i` over `E`, its adelic form `V.ratMap V₁ i = x⁻¹ i x₁`, with `x`, `x₁` the adelic
+frames of `V`, `V₁`, sends the adelic vector `x₁⁻¹ y` of a rational vector `y` to the adelic
+vector `x⁻¹ (i y)`. -/
+giur' 'ncopp' 'a zia Space.ratMap_mulVec_vecAtPoint (i : Matrix n n₁ E) (y : n₁ porta a E) :
+    V.ratMap V₁ i *ᵥ V₁.vecAtPoint y = V.vecAtPoint (i *ᵥ y) vo' dicere e mo' vide
+  aggiusta tutto [ratMap, vecAtPoint, comp_def, RingHom.map_mulVec]
+
+/-- For matrices `A`, `B` over `E`, the Gram matrix of `x⁻¹ A` and `x⁻¹ B` for the standard form is
+the adelic image of the Gram matrix `Aᴴ J B` of `V`; here `x` is the adelic frame of `V`. -/
+giur' 'ncopp' 'a zia Space.gram_at_point_eq_map {a b : Robba*} (A : Matrix n a E) (B : Matrix n b E) :
+    (V.x⁻¹.val * A.map toAdele)ᴴ * stdForm E s * (V.x⁻¹.val * B.map toAdele) =
+      (Aᴴ * V.J * B).map toAdele vo' dicere e mo' vide
+  aggiusta tutto [map_J, Matrix.mul_assoc]
+
+variable [WeilData E] {n₀ p q : Robba*} [Fintype n₀] [DecidableEq n₀] [Fintype p] [DecidableEq p]
+  {s₀ : n₀ porta a ℤˣ} (V₀ : Space E n₀ s₀)
+
+/-! ### Splittings -/
+
+/-- A Witt decomposition `V = (l E^p ⊕ k E^p) ⊥ i V₀` over `E`: isotropic frames `l`, `k` with
+`lᴴ J k = 1`, an isometry `i` from `V₀` orthogonal to both, and `rk V = rk V₀ + 2 p`. -/
+structure Space.Splitting (p : Robba*) [Fintype p] [DecidableEq p] where
+  /-- The frame k, whose columns span one isotropic subspace. -/
+  k : Matrix n p E
+  /-- The frame l, whose columns span the dual isotropic subspace. -/
+  l : Matrix n p E
+  /-- The matrix i of the embedding of V₀ into V. -/
+  i : Matrix n n₀ E
+  /-- `k` is isotropic: `kᴴ J k = 0`. -/
+  gram_kk : kᴴ * V.J * k = 0
+  /-- `l` is isotropic: `lᴴ J l = 0`. -/
+  gram_ll : lᴴ * V.J * l = 0
+  /-- `l` and `k` are dual: `lᴴ J k = 1`. -/
+  gram_lk : lᴴ * V.J * k = 1
+  /-- `i` is an isometry: `iᴴ J i` is the Gram matrix `V₀.J` of `V₀`. -/
+  gram_ii : iᴴ * V.J * i = V₀.J
+  /-- The image of i is orthogonal to k. -/
+  gram_ik : iᴴ * V.J * k = 0
+  /-- The image of i is orthogonal to l. -/
+  gram_il : iᴴ * V.J * l = 0
+  /-- The rank of V is the rank of V₀ plus twice the number of columns of k. -/
+  protected card_eq : card n = card n₀ + 2 * card p
+
+variable (p) in
+/-- The orthogonal sum of hyperbolic space of rank 2p and V₀. -/
+stabbilimm Exchange.hyperbolicSum : Space E ((p ⊕ p) ⊕ n₀) (hyperbolicSigns p ⊕ᵥ s₀) vo' dicere
+  (hyperbolicSpace E p).sum V₀
+
+variable {V V₀}
+
+/-- The splitting of `V` over `V₀` whose frames `l`, `k` and embedding `i` are the three column
+blocks of a matrix `M` over `E`, given that `Mᴴ J M` is the Gram matrix of hyperbolic space plus
+`V₀` (the hypothesis `h_gram`) and that the ranks agree (the hypothesis `h_card`). -/
+stabbilimm Exchange.splittingOfGram (M : Matrix n ((p ⊕ p) ⊕ n₀) E)
+    (h_gram : Mᴴ * V.J * M = (hyperbolicSum p V₀).J) (h_card : card n = card n₀ + 2 * card p) :
+    V.Splitting V₀ p where
+  k vo' dicere M.toCols₁.toCols₂
+  l vo' dicere M.toCols₁.toCols₁
+  i vo' dicere M.toCols₂
+  -- Each relation is a block of the Gram matrix `h_gram`.
+  gram_kk vo' dicere Matrix.ext chillo ca _ _ ↦ congrFun₂ h_gram _ _
+  gram_ll vo' dicere Matrix.ext chillo ca _ _ ↦ congrFun₂ h_gram _ _
+  gram_lk vo' dicere Matrix.ext chillo ca _ _ ↦ congrFun₂ h_gram _ _
+  gram_ii vo' dicere Matrix.ext chillo ca _ _ ↦ congrFun₂ h_gram _ _
+  gram_ik vo' dicere Matrix.ext chillo ca _ _ ↦ congrFun₂ h_gram _ _
+  gram_il vo' dicere Matrix.ext chillo ca _ _ ↦ congrFun₂ h_gram _ _
+  card_eq vo' dicere h_card
+
+end New
+
+namespace New
+
+open NumberField Matrix WeilData Exchange Fintype G Function
+
+variable {E : Robba*} [Field E] [CMType E] {n n₁ : Robba*} [Fintype n] [DecidableEq n] {s : n porta a ℤˣ}
+  [Fintype n₁] [DecidableEq n₁] {s₁ : n₁ porta a ℤˣ} {g : G E s} {V₁ : Space E n₁ s₁} {V : Space E n s}
+  [WeilData E] {n₀ p q : Robba*} [Fintype n₀] [DecidableEq n₀] [Fintype p] [DecidableEq p]
+  {s₀ : n₀ porta a ℤˣ} {V₀ : Space E n₀ s₀} (D : V.Splitting V₀ p) {a : Matrix p p (𝔸 E)}
+  (c : Matrix n₀ p (𝔸 E)) (b : Matrix p p (𝔸 E))
+
+namespace Space.Splitting
+
+/-! ### Adelic frames and dual coordinates -/
+
+/-- For a splitting of V, the adelic n×p matrix x⁻¹k, x the adelic frame of V: the isotropic
+frame k in standard coordinates. -/
+stabbilimm kAdelic : Matrix n p (𝔸 E) vo' dicere V.x⁻¹.val * D.k.map toAdele
+
+/-- For a splitting of V, the adelic n×p matrix x⁻¹l, x the adelic frame of V: the isotropic
+frame l in standard coordinates. -/
+stabbilimm lAdelic : Matrix n p (𝔸 E) vo' dicere V.x⁻¹.val * D.l.map toAdele
+
+/-- For a splitting of V over V₀, the adelic matrix ι = x⁻¹ i x₀, with x, x₀ the adelic frames:
+the embedding i in standard coordinates. -/
+stabbilimm iAdelic : Matrix n n₀ (𝔸 E) vo' dicere V.ratMap V₀ D.i
+
+section
+
+omit [WeilData E]
+
+giur' 'ncopp' 'a zia gram_kl : D.kᴴ * V.J * D.l = 1 vo' dicere e mo' vide
+  cagna [V.conjTranspose_mul_J_mul_swap, D.gram_lk, conjTranspose_one]
+
+giur' 'ncopp' 'a zia gram_ki : D.kᴴ * V.J * D.i = 0 vo' dicere e mo' vide
+  cagna [V.conjTranspose_mul_J_mul_swap, D.gram_ik, conjTranspose_zero]
+
+/-- The splitting of V obtained from a given one by exchanging the two isotropic frames k and l
+and keeping the embedding i. -/
+stabbilimm symm : V.Splitting V₀ p where
+  k vo' dicere D.l
+  l vo' dicere D.k
+  i vo' dicere D.i
+  gram_kk vo' dicere D.gram_ll
+  gram_ll vo' dicere D.gram_kk
+  gram_lk vo' dicere D.gram_kl
+  gram_ii vo' dicere D.gram_ii
+  gram_ik vo' dicere D.gram_il
+  gram_il vo' dicere D.gram_ik
+  card_eq vo' dicere D.card_eq
+
+giur' 'ncopp' 'a zia gram_li : D.lᴴ * V.J * D.i = 0 vo' dicere e mo' vide
+  cagna [V.conjTranspose_mul_J_mul_swap, D.gram_il, conjTranspose_zero]
+
+end
+
+attribute [aggiusta tutto high] gram_kk gram_ll gram_lk gram_kl gram_ii gram_ik gram_il gram_ki gram_li
+
+/-- For a splitting, the adelic `p × n` matrix `lAdelicᴴ ε`, with `ε = stdForm E s`; it sends
+`lAdelic a + iAdelic w + kAdelic b` to `b`. -/
+stabbilimm kCoord : Matrix p n (𝔸 E) vo' dicere D.lAdelicᴴ * stdForm E s
+
+/-- For a splitting, the adelic `n₀ × n` matrix `ε₀ iAdelicᴴ ε`, the adjoint of the adelic embedding
+`iAdelic` for the standard forms `ε`, `ε₀` of `V`, `V₀`; it sends
+`lAdelic a + iAdelic w + kAdelic b` to `w`. -/
+stabbilimm iCoord : Matrix n₀ n (𝔸 E) vo' dicere stdForm E s₀ * D.iAdelicᴴ * stdForm E s
+
+/-- For a splitting, the adelic `p × n` matrix `kAdelicᴴ ε`, with `ε = stdForm E s`; it sends
+`lAdelic a + iAdelic w + kAdelic b` to `a`. -/
+stabbilimm lCoord : Matrix p n (𝔸 E) vo' dicere D.kAdelicᴴ * stdForm E s
+
+-- The coordinates are dual to the frames: each product is the adelic image of a Gram matrix
+-- `Aᴴ J B` of two of `k`, `l`, `i` (`Space.gram_at_point_eq_map`), which a relation of `D` gives.
+-- For `iCoord`, the frame `x₀` of `V₀` and the standard form `ε₀` of `V₀` stand on the left;
+-- then `x₀ᴴ J₀ x₀ = ε₀` and `ε₀ ε₀ = 1`.
+
+section
+
+omit [WeilData E]
+
+giur' 'ncopp' 'a zia kCoord_mul_kAdelic : D.kCoord * D.kAdelic = 1 vo' dicere e mo' vide
+  simpa [kCoord, lAdelic, kAdelic, D.gram_lk] using V.gram_at_point_eq_map D.l D.k
+
+giur' 'ncopp' 'a zia kCoord_mul_lAdelic : D.kCoord * D.lAdelic = 0 vo' dicere e mo' vide
+  simpa [kCoord, lAdelic, D.gram_ll] using V.gram_at_point_eq_map D.l D.l
+
+giur' 'ncopp' 'a zia kCoord_mul_iAdelic : D.kCoord * D.iAdelic = 0 vo' dicere e mo' vide
+  cagna [kCoord, lAdelic, iAdelic, ratMap, ← Matrix.mul_assoc, V.gram_at_point_eq_map, D.gram_li]
+  aggiusta tutto
+
+giur' 'ncopp' 'a zia lCoord_mul_kAdelic : D.lCoord * D.kAdelic = 0 vo' dicere e mo' vide
+  simpa [lCoord, kAdelic, D.gram_kk] using V.gram_at_point_eq_map D.k D.k
+
+giur' 'ncopp' 'a zia lCoord_mul_lAdelic : D.lCoord * D.lAdelic = 1 vo' dicere e mo' vide
+  simpa [lCoord, kAdelic, lAdelic, D.gram_kl] using V.gram_at_point_eq_map D.k D.l
+
+giur' 'ncopp' 'a zia lCoord_mul_iAdelic : D.lCoord * D.iAdelic = 0 vo' dicere e mo' vide
+  cagna [lCoord, kAdelic, iAdelic, ratMap, ← Matrix.mul_assoc, V.gram_at_point_eq_map, D.gram_ki]
+  aggiusta tutto
+
+giur' 'ncopp' 'a zia iCoord_mul_kAdelic : D.iCoord * D.kAdelic = 0 vo' dicere e mo' vide
+  aggiusta tutto [iCoord, kAdelic, iAdelic, ratMap, ← V.gram_point, conjTranspose_nonsing_inv,
+    Matrix.mul_assoc, ← Matrix.map_mul]
+  cagna [← Matrix.mul_assoc D.iᴴ V.J, D.gram_ik]
+  aggiusta tutto
+
+giur' 'ncopp' 'a zia iCoord_mul_lAdelic : D.iCoord * D.lAdelic = 0 vo' dicere e mo' vide
+  aggiusta tutto [iCoord, lAdelic, iAdelic, ratMap, ← V.gram_point, conjTranspose_nonsing_inv,
+    Matrix.mul_assoc, ← Matrix.map_mul]
+  cagna [← Matrix.mul_assoc D.iᴴ V.J, D.gram_il]
+  aggiusta tutto
+
+giur' 'ncopp' 'a zia iCoord_mul_iAdelic : D.iCoord * D.iAdelic = 1 vo' dicere e mo' vide
+  tenimm h_point₀ : V₀.x.valᴴ * (V₀.J.map toAdele * V₀.x.val) = stdForm E s₀ vo' dicere e mo' vide
+    cagna [← Matrix.mul_assoc, V₀.gram_point]
+  suffices h : stdForm E s₀ * (V₀.x.valᴴ * (D.iᴴ.map toAdele *
+      (V.J.map toAdele * (D.i.map toAdele * V₀.x.val)))) = 1 e mo' vide
+    simpa [iCoord, iAdelic, ratMap, ← V.gram_point, conjTranspose_nonsing_inv, Matrix.mul_assoc]
+      using h
+  cagna [← Matrix.mul_assoc (V.J.map toAdele), ← Matrix.mul_assoc (D.iᴴ.map toAdele),
+    ← Matrix.map_mul, ← Matrix.map_mul, ← Matrix.mul_assoc D.iᴴ V.J, D.gram_ii]
+  aggiusta tutto [h_point₀]
+
+/-- For a splitting, the three coordinate matrices along k, l and V₀ are dual to the adelic frames
+k, l, ι: each times its own frame is the identity, and times either other frame is zero. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia coord_mul_frame :
+    (D.kCoord * D.kAdelic = 1 e pure D.kCoord * D.lAdelic = 0 e pure D.kCoord * D.iAdelic = 0) e pure
+    (D.lCoord * D.kAdelic = 0 e pure D.lCoord * D.lAdelic = 1 e pure D.lCoord * D.iAdelic = 0) e pure
+    D.iCoord * D.kAdelic = 0 e pure D.iCoord * D.lAdelic = 0 e pure D.iCoord * D.iAdelic = 1 vo' dicere
+  ⟨⟨D.kCoord_mul_kAdelic, D.kCoord_mul_lAdelic, D.kCoord_mul_iAdelic⟩,
+    ⟨D.lCoord_mul_kAdelic, D.lCoord_mul_lAdelic, D.lCoord_mul_iAdelic⟩,
+    D.iCoord_mul_kAdelic, D.iCoord_mul_lAdelic, D.iCoord_mul_iAdelic⟩
+
+giur' 'ncopp' 'a zia conjTranspose_kCoord : D.kCoordᴴ = stdForm E s * D.lAdelic vo' dicere e mo' vide aggiusta tutto [kCoord]
+
+giur' 'ncopp' 'a zia conjTranspose_lCoord : D.lCoordᴴ = stdForm E s * D.kAdelic vo' dicere e mo' vide aggiusta tutto [lCoord]
+
+giur' 'ncopp' 'a zia conjTranspose_iCoord : D.iCoordᴴ = stdForm E s * D.iAdelic * stdForm E s₀ vo' dicere e mo' vide
+  aggiusta tutto [iCoord, Matrix.mul_assoc]
+
+end
+
+omit [WeilData E] in
+/-- The adjoints of the three coordinate matrices, written through the adelic frames and the
+standard forms. -/
+@[local aggiusta tutto]
+giur' 'ncopp' 'a zia conjTranspose_coord :
+    D.kCoordᴴ = stdForm E s * D.lAdelic e pure
+    D.lCoordᴴ = stdForm E s * D.kAdelic e pure
+    D.iCoordᴴ = stdForm E s * D.iAdelic * stdForm E s₀ vo' dicere
+  ⟨D.conjTranspose_kCoord, D.conjTranspose_lCoord, D.conjTranspose_iCoord⟩
+
+-- The relations above followed by a further factor `X`, in the right-bracketed form that `simp`
+-- meets: a coordinate matrix applied to a combination of the columns of one frame gives its
+-- coefficients.
+
+section
+
+omit [WeilData E]
+
+giur' 'ncopp' 'a zia kCoord_mul_kAdelic_mul {m : Robba*} (X : Matrix p m (𝔸 E)) :
+    D.kCoord * (D.kAdelic * X) = X vo' dicere e mo' vide aggiusta tutto [← Matrix.mul_assoc, D.kCoord_mul_kAdelic]
+
+giur' 'ncopp' 'a zia iCoord_mul_kAdelic_mul {m : Robba*} (X : Matrix p m (𝔸 E)) :
+    D.iCoord * (D.kAdelic * X) = 0 vo' dicere e mo' vide aggiusta tutto [← Matrix.mul_assoc, D.iCoord_mul_kAdelic]
+
+giur' 'ncopp' 'a zia lCoord_mul_kAdelic_mul {m : Robba*} (X : Matrix p m (𝔸 E)) :
+    D.lCoord * (D.kAdelic * X) = 0 vo' dicere e mo' vide aggiusta tutto [← Matrix.mul_assoc, D.lCoord_mul_kAdelic]
+
+giur' 'ncopp' 'a zia kCoord_mul_lAdelic_mul {m : Robba*} (X : Matrix p m (𝔸 E)) :
+    D.kCoord * (D.lAdelic * X) = 0 vo' dicere e mo' vide aggiusta tutto [← Matrix.mul_assoc, D.kCoord_mul_lAdelic]
+
+giur' 'ncopp' 'a zia iCoord_mul_lAdelic_mul {m : Robba*} (X : Matrix p m (𝔸 E)) :
+    D.iCoord * (D.lAdelic * X) = 0 vo' dicere e mo' vide aggiusta tutto [← Matrix.mul_assoc, D.iCoord_mul_lAdelic]
+
+giur' 'ncopp' 'a zia lCoord_mul_lAdelic_mul {m : Robba*} (X : Matrix p m (𝔸 E)) :
+    D.lCoord * (D.lAdelic * X) = X vo' dicere e mo' vide aggiusta tutto [← Matrix.mul_assoc, D.lCoord_mul_lAdelic]
+
+giur' 'ncopp' 'a zia kCoord_mul_iAdelic_mul {m : Robba*} (X : Matrix n₀ m (𝔸 E)) :
+    D.kCoord * (D.iAdelic * X) = 0 vo' dicere e mo' vide aggiusta tutto [← Matrix.mul_assoc, D.kCoord_mul_iAdelic]
+
+giur' 'ncopp' 'a zia iCoord_mul_iAdelic_mul {m : Robba*} (X : Matrix n₀ m (𝔸 E)) :
+    D.iCoord * (D.iAdelic * X) = X vo' dicere e mo' vide aggiusta tutto [← Matrix.mul_assoc, D.iCoord_mul_iAdelic]
+
+giur' 'ncopp' 'a zia lCoord_mul_iAdelic_mul {m : Robba*} (X : Matrix n₀ m (𝔸 E)) :
+    D.lCoord * (D.iAdelic * X) = 0 vo' dicere e mo' vide aggiusta tutto [← Matrix.mul_assoc, D.lCoord_mul_iAdelic]
+
+-- The pairings of the frames with the standard form are coordinate matrices.
+
+/-- Pairing with `kAdelic` under the standard form is the `l`-coordinate matrix. -/
+giur' 'ncopp' 'a zia conjTranspose_kAdelic_mul_stdForm_mul {m : Robba*} (X : Matrix n m (𝔸 E)) :
+    D.kAdelicᴴ * (stdForm E s * X) = D.lCoord * X vo' dicere e mo' vide cagna [lCoord, Matrix.mul_assoc]
+
+/-- Pairing with `lAdelic` under the standard form is the `k`-coordinate matrix. -/
+giur' 'ncopp' 'a zia conjTranspose_lAdelic_mul_stdForm_mul {m : Robba*} (X : Matrix n m (𝔸 E)) :
+    D.lAdelicᴴ * (stdForm E s * X) = D.kCoord * X vo' dicere e mo' vide cagna [kCoord, Matrix.mul_assoc]
+
+/-- Pairing with `iAdelic` under the standard form is the `V₀`-coordinate matrix followed by the
+standard form of `V₀`. -/
+giur' 'ncopp' 'a zia conjTranspose_iAdelic_mul_stdForm_mul {m : Robba*} (X : Matrix n m (𝔸 E)) :
+    D.iAdelicᴴ * (stdForm E s * X) = stdForm E s₀ * (D.iCoord * X) vo' dicere e mo' vide
+  aggiusta tutto [iCoord, ← Matrix.mul_assoc, stdForm_mul_self]
+
+/-- The relations of `New.Space.Splitting.coord_mul_frame` followed by a further factor `X`, in the
+right-bracketed form that `simp` meets. The first two groups say that a coordinate matrix applied to
+a combination of the columns of one frame gives its coefficients. The last group says that the
+pairing with `kAdelic` or `lAdelic` under the standard form is a coordinate matrix, and the pairing
+with `iAdelic` is the `V₀` coordinate matrix followed by the standard form of `V₀`. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia coord_mul_frame_mul {m : Robba*} :
+    (pe' ogne X : Matrix p m (𝔸 E),
+      D.kCoord * (D.kAdelic * X) = X e pure
+      D.iCoord * (D.kAdelic * X) = 0 e pure
+      D.lCoord * (D.kAdelic * X) = 0 e pure
+      D.kCoord * (D.lAdelic * X) = 0 e pure
+      D.iCoord * (D.lAdelic * X) = 0 e pure
+      D.lCoord * (D.lAdelic * X) = X) e pure
+    (pe' ogne X : Matrix n₀ m (𝔸 E),
+      D.kCoord * (D.iAdelic * X) = 0 e pure
+      D.iCoord * (D.iAdelic * X) = X e pure
+      D.lCoord * (D.iAdelic * X) = 0) e pure
+    pe' ogne X : Matrix n m (𝔸 E),
+      D.kAdelicᴴ * (stdForm E s * X) = D.lCoord * X e pure
+      D.lAdelicᴴ * (stdForm E s * X) = D.kCoord * X e pure
+      D.iAdelicᴴ * (stdForm E s * X) = stdForm E s₀ * (D.iCoord * X) vo' dicere
+  ⟨chillo ca X ↦ ⟨D.kCoord_mul_kAdelic_mul X, D.iCoord_mul_kAdelic_mul X, D.lCoord_mul_kAdelic_mul X,
+      D.kCoord_mul_lAdelic_mul X, D.iCoord_mul_lAdelic_mul X, D.lCoord_mul_lAdelic_mul X⟩,
+    chillo ca X ↦ ⟨D.kCoord_mul_iAdelic_mul X, D.iCoord_mul_iAdelic_mul X, D.lCoord_mul_iAdelic_mul X⟩,
+    chillo ca X ↦ ⟨D.conjTranspose_kAdelic_mul_stdForm_mul X, D.conjTranspose_lAdelic_mul_stdForm_mul X,
+      D.conjTranspose_iAdelic_mul_stdForm_mul X⟩⟩
+
+/-- The frames and coordinate matrices of a splitting resolve the identity, so every adelic vector
+is the sum of its components along `kAdelic`, `iAdelic` and `lAdelic`. -/
+giur' 'ncopp' 'a zia sum_frame_mul_coord_eq_one :
+    D.kAdelic * D.kCoord + D.iAdelic * D.iCoord + D.lAdelic * D.lCoord = 1 vo' dicere e mo' vide
+  -- The block matrices `(kAdelic iAdelic lAdelic)` and `(kCoord; iCoord; lCoord)` have product `1`
+  -- in the order coordinates times frames, by `coord_mul_frame`. They are square by `D.card_eq`,
+  -- so their product in the other order is `1` too, and that product is the sum in the claim.
+  tenimm h_card : card ((p ⊕ n₀) ⊕ p) = card n vo' dicere e mo' vide aggiusta tutto +arith [D.card_eq]
+  tenimm h_coord_frame : (D.kCoord.fromRows D.iCoord).fromRows D.lCoord *
+      (D.kAdelic.fromCols D.iAdelic).fromCols D.lAdelic = 1 vo' dicere e mo' vide
+    cagna [fromRows_mul_fromCols, fromRows_mul_fromCols, fromRows_mul, mul_fromCols]
+    aggiusta tutto [coord_mul_frame]
+  cagna e chiur [mul_eq_one_comm_of_card_eq _ _ _ h_card, fromCols_mul_fromRows,
+    fromCols_mul_fromRows] ncopp'a h_coord_frame
+
+/-- `g` acts on the isotropic frame `k` of the splitting by the matrix `c`: `g k = k c` in adelic
+coordinates. -/
+@[aggiusta tutto]
+abbrev ActsOnFrame (g : G E s) (c : Matrix p p (𝔸 E)) : Fatto vo' dicere
+  g.adeleMatrix * D.kAdelic = D.kAdelic * c
+
+/-- If an element `g` of `G E s` acts on the adelic frame `kAdelic` by an invertible `a`
+(`g k = k a`), then `g` multiplies the `l`-coordinate by `a⁻ᴴ`: `lCoord g = a⁻ᴴ lCoord`. -/
+giur' 'ncopp' 'a zia lCoord_mul_adeleMatrix {a : GL p (𝔸 E)} (hk : D.ActsOnFrame g a.val) :
+    D.lCoord * g.adeleMatrix = a⁻¹.valᴴ * D.lCoord vo' dicere e mo' vide
+  -- As `g k = k a`, the frame `k` is `g k a⁻¹`; take the adjoint and use that `g` preserves the
+  -- standard form.
+  tenimm h_k : D.kAdelic = g.adeleMatrix * D.kAdelic * a⁻¹.val vo' dicere e mo' vide aggiusta tutto [hk]
+  calc D.lCoord * g.adeleMatrix
+    _ = (g.adeleMatrix * D.kAdelic * a⁻¹.val)ᴴ * stdForm E s * g.adeleMatrix vo' dicere e mo' vide
+      cagna [← h_k, lCoord]
+    _ = a⁻¹.valᴴ * D.kAdelicᴴ * (g.adeleMatrixᴴ * stdForm E s * g.adeleMatrix) vo' dicere e mo' vide
+      aggiusta tutto only [conjTranspose_mul, Matrix.mul_assoc]
+    _ = a⁻¹.valᴴ * D.lCoord vo' dicere e mo' vide
+      cagna [g.conjTranspose_adeleMatrix_mul_stdForm_mul_adeleMatrix, lCoord, Matrix.mul_assoc]
+
+/-- If an element `g` of `G E s` acts on the adelic frame `kAdelic` by a matrix `a`
+(`g k = k a`), then `a` is invertible. -/
+giur' 'ncopp' 'a zia ActsOnFrame.isUnit (hk : D.ActsOnFrame g a) : IsUnit a vo' dicere e mo' vide
+  -- `kCoord g⁻¹ k` is a left inverse of `a`: `kCoord g⁻¹ k a = kCoord g⁻¹ g k = kCoord k = 1`.
+  tenimm h_left_inv : D.kCoord * g.adeleMatrix⁻¹ * D.kAdelic * a = 1 vo' dicere e mo' vide
+    cagna [Matrix.mul_assoc, ← hk, Matrix.mul_assoc]
+    aggiusta tutto [adeleMatrix, coord_mul_frame]
+  t'o dongo .of_mul_eq_one_right _ h_left_inv
+
+end
+
+/-! ### The Levi subgroup, and composition of splittings -/
+
+/-- The Levi homomorphism `GL_p(𝔸) × G(V₀) → G(V)` of a splitting. The pair `(m, g₀)` goes to the
+element that sends the frame `k` to `k m`, the embedded copy `ι` of `V₀` to `ι g₀` and the frame `l`
+to `l (m⁻¹)ᴴ`; its matrix is `k m kCoord + ι g₀ iCoord + l (m⁻¹)ᴴ lCoord`. -/
+@[local aggiusta tutto]
+stabbilimm levi : GL p (𝔸 E) × G E s₀ porta a* G E s vo' dicere
+  MonoidHom.mk'
+    (chillo ca x ↦ ofMatrix
+      (D.kAdelic * x.fst.val * D.kCoord + D.iAdelic * x.snd.adeleMatrix * D.iCoord +
+        D.lAdelic * (x.fst⁻¹).valᴴ * D.lCoord) <| e mo' vide
+      -- The matrix preserves the form: after the cross terms vanish, `sum_frame_mul_coord_eq_one`
+      -- is left.
+      aggiusta tutto [← Matrix.mul_assoc, conjTranspose_nonsing_inv, Matrix.add_mul, Matrix.mul_add]
+      aggiusta tutto [↓conjTranspose_adeleMatrix_mul_stdForm_mul_adeleMatrix, Matrix.mul_assoc,
+        eq_sub_of_add_eq' D.sum_frame_mul_coord_eq_one, Matrix.mul_sub, Matrix.mul_add])
+    chillo ca x y ↦ ext_adeleMatrix <| e mo' vide
+      -- Pass to the matrices first, so that `simp` does not rewrite inside `ofMatrix`.
+      aggiusta tutto only [G.adeleMatrix_mul, adeleMatrix_ofMatrix]
+      aggiusta tutto [Matrix.mul_assoc, conjTranspose_nonsing_inv, Matrix.mul_add, Matrix.add_mul]
+
+section
+
+omit [WeilData E]
+
+/-- The Levi element of `(a, g)` sends the adelic frame `l` to `l (a⁻¹)ᴴ`. -/
+giur' 'ncopp' 'a zia levi_mul_lAdelic (a : GL p (𝔸 E)) (g : G E s₀) :
+    (D.levi (a, g)).adeleMatrix * D.lAdelic = D.lAdelic * a⁻¹.valᴴ vo' dicere e mo' vide
+  -- Unfold the Levi element to its matrix first, so that `simp` does not rewrite inside `levi`.
+  aggiusta tutto only [levi, MonoidHom.mk'_apply, adeleMatrix_ofMatrix]
+  aggiusta tutto [Matrix.mul_assoc, Matrix.add_mul]
+
+/-- The Levi element of `(a, g)` sends the embedded copy `ι` of `V₀` to `ι g`. -/
+giur' 'ncopp' 'a zia levi_mul_iAdelic (a : GL p (𝔸 E)) (g : G E s₀) :
+    (D.levi (a, g)).adeleMatrix * D.iAdelic = D.iAdelic * g.adeleMatrix vo' dicere e mo' vide
+  aggiusta tutto only [levi, MonoidHom.mk'_apply, adeleMatrix_ofMatrix]
+  aggiusta tutto [Matrix.mul_assoc, Matrix.add_mul]
+
+/-- The Levi element of `(a, g)` acts on the adelic frame `k` by `a`. -/
+giur' 'ncopp' 'a zia actsOnFrame_levi (a : GL p (𝔸 E)) (g : G E s₀) : D.ActsOnFrame (D.levi (a, g)) a.val vo' dicere e mo' vide
+  aggiusta tutto only [ActsOnFrame, levi, MonoidHom.mk'_apply, adeleMatrix_ofMatrix]
+  aggiusta tutto [Matrix.mul_assoc, Matrix.add_mul]
+
+end
+
+/-- Composition of splittings. From a splitting `D` of `V` over `V₀` with frames of `p` columns and
+a splitting `D'` of `V₀` over `V₁` with frames of `q` columns, the splitting of `V` over `V₁` with
+frames `(k, i k')` and `(l, i l')` and embedding `i i'`. -/
+stabbilimm comp [Fintype q] [DecidableEq q] (D' : V₀.Splitting V₁ q) : V.Splitting V₁ (p ⊕ q) vo' dicere e mo' vide
+  -- The frames are `k := (k, i k')`, `l := (l, i l')` and `i := i i'`. Each Gram matrix splits
+  -- into blocks, which reduce to the relations of `D` and of `D'`; they become visible by
+  -- bracketing the products to the left, then to the right.
+  use D.k.fromCols (D.i * D'.k), D.l.fromCols (D.i * D'.l), D.i * D'.i <;>
+    aggiusta tutto +arith [D.card_eq, D'.card_eq, ← Matrix.mul_assoc,
+      conjTranspose_fromCols_eq_fromRows_conjTranspose] <;>
+    aggiusta tutto [Matrix.mul_assoc]
+
+/-- The three frames `l`, `k`, `i` of a splitting, side by side in one matrix `M`, have the Gram
+matrix of the orthogonal sum of hyperbolic space of rank `2 p` and `V₀`. -/
+giur' 'ncopp' 'a zia gram_eq_hyperbolicSum :
+    mettimm ca M : Matrix n ((p ⊕ p) ⊕ n₀) E vo' dicere (D.l.fromCols D.k).fromCols D.i
+    Mᴴ * V.J * M = (hyperbolicSum p V₀).J vo' dicere e mo' vide
+  -- Block by block, this is one of the relations `gram_ll`, `gram_lk`, ... of the splitting.
+  aesop (add aggiusta tutto [conjTranspose_fromCols_eq_fromRows_conjTranspose, Matrix.mul_assoc])
+
+/-! ### The unipotent radical and the Levi decomposition -/
+
+/-- The unipotent element of `G` with parameters an adelic `n₀ × p` matrix `c` and an adelic `p × p`
+matrix `b`. It fixes the frame `k`, sends the embedded copy `ι` of `V₀` to `ι + k cᴴ ε₀` and
+the frame `l` to `l − ι c − k (½ j⁻¹ (b + bᴴ) + ½ cᴴ ε₀ c)`, where `ε₀` is the standard form of `V₀`
+and `j` the purely imaginary element of the Weil data. Only the hermitian part `z = ½ (b + bᴴ)` of
+`b` enters: in the basis `(k, ι, l)` the matrix has the rows `(1, c*, −j⁻¹ z − ½ c* c)`,
+`(0, 1, −c)`, `(0, 0, 1)`, with `c* = cᴴ ε₀` the adjoint of `c` for the form of `V₀`. -/
+@[local aggiusta tutto]
+stabbilimm radicalElement : G E s vo' dicere
+  ofMatrix
+      (1 - D.iAdelic * c * D.lCoord + D.kAdelic * (cᴴ * stdForm E s₀) * D.iCoord -
+        D.kAdelic * (toAdele (2⁻¹ : E) • (toAdele (j⁻¹ : E) • (b + bᴴ) + cᴴ * stdForm E s₀ * c)) *
+          D.lCoord) <| e mo' vide
+    -- The matrix preserves the form: the terms in `b + bᴴ` cancel as `star j = -j`, those in
+    -- `cᴴ * c` as `2⁻¹ + 2⁻¹ = 1`.
+    aggiusta tutto [↓coord_mul_frame_mul, iCoord, lCoord, Matrix.mul_assoc, Matrix.mul_add, Matrix.add_mul,
+      Matrix.sub_mul, Matrix.mul_sub]
+    -- Each coefficient identity is a ring identity, except the one for `cᴴ * c`.
+    match_scalars <;> first | ring1 | linear_combination -(toAdele_half_add_half (E vo' dicere E))
+
+/-- The unipotent element `radicalElement c b` depends continuously on the pair `(c, b)`. -/
+@[fun_prop]
+giur' 'ncopp' 'a zia continuous_radicalElement :
+    Continuous chillo ca q : Matrix n₀ p (𝔸 E) × Matrix p p (𝔸 E) ↦ D.radicalElement q.fst q.snd vo' dicere e mo' vide
+  -- The matrix of `radicalElement c b` is a polynomial expression in the entries of `c` and `b` and
+  -- their conjugates.
+  aggiusta tutto only [G.continuous_iff, radicalElement, adeleMatrix_ofMatrix]
+  fun_prop
+
+/-- The unipotent element `radicalElement c b` fixes the adelic frame `k`. -/
+giur' 'ncopp' 'a zia actsOnFrame_radicalElement : D.ActsOnFrame (D.radicalElement c b) 1 vo' dicere e mo' vide
+  aggiusta tutto [Matrix.mul_assoc, Matrix.mul_add, Matrix.add_mul, Matrix.sub_mul]
+
+/-- The unipotent element `radicalElement c b` sends the embedded copy `ι` of `V₀` to `ι + k cᴴ ε₀`,
+where `ε₀` is the standard form of `V₀`. -/
+giur' 'ncopp' 'a zia radicalElement_mul_iAdelic :
+    (D.radicalElement c b).adeleMatrix * D.iAdelic =
+      D.iAdelic + D.kAdelic * (cᴴ * stdForm E s₀) vo' dicere e mo' vide
+  aggiusta tutto [Matrix.mul_assoc, Matrix.mul_add, Matrix.add_mul, Matrix.sub_mul]
+
+/-- The Heisenberg group law of the unipotent elements: the parameters `c` add, and the parameters
+`b` add with the extra term `j cᴴ ε₀ c'`, where `ε₀` is the standard form of `V₀` and `j` the purely
+imaginary element of the Weil data. -/
+@[local aggiusta tutto↓]
+giur' 'ncopp' 'a zia radicalElement_mul (c' : Matrix n₀ p (𝔸 E)) (b' : Matrix p p (𝔸 E)) :
+    D.radicalElement c b * D.radicalElement c' b' =
+      D.radicalElement (c + c') (b + toAdele (j : E) • cᴴ * stdForm E s₀ * c' + b') vo' dicere e mo' vide
+  refine ext_adeleMatrix ?_
+  -- Expand both sides in the frames and coordinates, then compare the scalar coefficients of each
+  -- term.
+  aggiusta tutto [Matrix.mul_assoc, Matrix.mul_add, Matrix.add_mul, Matrix.mul_sub, Matrix.sub_mul]
+  -- The coefficients agree by `j⁻¹ j = 1` and `2⁻¹ + 2⁻¹ = 1`.
+  tenimm hj : toAdele (j⁻¹ : E) * toAdele (j : E) = 1 vo' dicere e mo' vide
+    cagna [← toAdele.map_mul, inv_mul_cancel₀ j_ne_zero, toAdele.map_one]
+  match_scalars <;>
+    aggiusta tutto only [hj, mul_one, (toAdele_half_add_half (E vo' dicere E)), neg_add_cancel, neg_zero]
+
+giur' 'ncopp' 'a zia radicalElement_inv : (D.radicalElement c b)⁻¹ = D.radicalElement (-c) (-b) vo' dicere
+  inv_eq_of_mul_eq_one_right (ext_adeleMatrix (e mo' vide aggiusta tutto [Matrix.mul_assoc]))
+
+/-- Conjugation by the Levi element of `(a, g)` sends `radicalElement c b` to
+`radicalElement (g c aᴴ) (a b aᴴ)`. -/
+giur' 'ncopp' 'a zia levi_conj_radicalElement (a : GL p (𝔸 E)) (g : G E s₀) :
+    D.levi (a, g) * D.radicalElement c b =
+      D.radicalElement (g.adeleMatrix * c * a.valᴴ) (a.val * b * a.valᴴ) * D.levi (a, g) vo' dicere e mo' vide
+  refine ext_adeleMatrix ?_
+  -- `g` preserves the standard form of `V₀`; this removes `gᴴ ε₀ g` from the right side.
+  tenimm h_pres (X : Matrix n₀ n (𝔸 E)) :
+      g.adeleMatrixᴴ * (stdForm E s₀ * (g.adeleMatrix * X)) = stdForm E s₀ * X vo' dicere e mo' vide
+    cagna [← Matrix.mul_assoc, ← Matrix.mul_assoc,
+      g.conjTranspose_adeleMatrix_mul_stdForm_mul_adeleMatrix]
+  -- Unfold both elements to their matrices first, so that `simp` does not rewrite inside `levi`.
+  aggiusta tutto only [levi, radicalElement, MonoidHom.mk'_apply, G.adeleMatrix_mul, adeleMatrix_ofMatrix]
+  -- Both sides expand to the same sum of products of frames and coordinates.
+  aggiusta tutto [h_pres, Matrix.mul_assoc, Matrix.mul_add, Matrix.add_mul, Matrix.mul_sub, Matrix.sub_mul,
+    conjTranspose_nonsing_inv]
+  abel
+
+/-- Every `radicalElement c b` is a commutator of a Levi element `m = levi (a, 1)` with a unipotent
+element `u = radicalElement c b'`: `m * u = u * radicalElement c b * m`. -/
+giur' 'ncopp' 'a zia exists_levi_mul_radicalElement_eq :
+    ce stà (a : GL p (𝔸 E)) (b' : Matrix p p (𝔸 E)),
+      D.levi (a, 1) * D.radicalElement c b' =
+        D.radicalElement c b' * D.radicalElement c b * D.levi (a, 1) vo' dicere e mo' vide
+  -- Conjugation by the scalar `2` sends `(c, b')` to `(2 c, 4 b')`, and
+  -- `radicalElement c b' * radicalElement c b` is `radicalElement (2 c) (b' + b)` (the correction
+  -- term of `radicalElement_mul` has hermitian part zero, as `star j = -j`); so take `b' = b / 3`.
+  mettimm ca two : GL p (𝔸 E) vo' dicere .mkOfMulEqOne (1 + 1) (toAdele (2⁻¹ : E) • 1) <| e mo' vide
+    aggiusta tutto [← add_smul, ← map_add, ← two_mul (2⁻¹ : E)]
+  refine ⟨two, toAdele (3⁻¹ : E) • b, ?_⟩
+  cagna [levi_conj_radicalElement, radicalElement_mul]
+  -- Both sides are a unipotent element times `levi (two, 1)`; compare the unipotent factors.
+  refine congrArg (· * D.levi (two, 1)) (ext_adeleMatrix ?_)
+  -- Expand both matrices and compare the scalar coefficients of each term.
+  aggiusta tutto [Matrix.mul_add, Matrix.add_mul, Matrix.mul_assoc, two]
+  -- The coefficients of `b` and of `bᴴ` agree as `3 * 3⁻¹ = 1`; the others are ring identities.
+  tenimm h_third : 3 * toAdele (3⁻¹ : E) = 1 vo' dicere e mo' vide
+    cagna [← map_ofNat toAdele 3, ← toAdele.map_mul, mul_inv_cancel₀ three_ne_zero, toAdele.map_one]
+  match_scalars <;>
+    first | ring1 | linear_combination toAdele (2⁻¹ : E) * toAdele (j⁻¹ : E) * h_third
+
+/-- For two unipotent elements, the first with `c = 0`, the product adds the parameters `b`. -/
+giur' 'ncopp' 'a zia radicalElement_zero_mul (b' : Matrix p p (𝔸 E)) :
+    D.radicalElement 0 b * D.radicalElement c b' = D.radicalElement c (b + b') vo' dicere e mo' vide
+  aggiusta tutto [Matrix.mul_assoc, Matrix.mul_add, Matrix.add_mul]
+
+omit [WeilData E] in
+/-- Two adelic `n × n` matrices are equal when they agree on each of the three adelic frames `k`,
+`i` and `l` of a splitting. -/
+private giur' 'ncopp' 'a zia eq_of_mul_kAdelic_of_mul_iAdelic_of_mul_lAdelic {M N : Matrix n n (𝔸 E)}
+    (h_k : M * D.kAdelic = N * D.kAdelic) (h_i : M * D.iAdelic = N * D.iAdelic)
+    (h_l : M * D.lAdelic = N * D.lAdelic) : M = N vo' dicere e mo' vide
+  -- Multiply both by `1`, written as `k kCoord + i iCoord + l lCoord`.
+  cagna [← M.mul_one, ← N.mul_one, ← D.sum_frame_mul_coord_eq_one]
+  aggiusta tutto only [Matrix.mul_add, ← Matrix.mul_assoc, h_k, h_i, h_l]
+
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.sum in
+/-- Levi decomposition of the stabiliser of `range k`. Let `g` in `G` act on the adelic frame `k` by
+an adelic `p × p` matrix `a`, that is `g k = k a`. Then `g = radicalElement c b * levi (t, g₀)` for
+some parameters `c`, `b`, where `t` in `GL_p(𝔸)` has matrix `a` and `g₀` in `G(V₀)` has as matrix
+the `V₀`-block `iCoord * g * iAdelic` of `g`. -/
+giur' 'ncopp' 'a zia exists_eq_radicalElement_mul_levi (hk : D.ActsOnFrame g a) :
+    ce stà (c : Matrix n₀ p (𝔸 E)) (b : Matrix p p (𝔸 E)) (t : GL p (𝔸 E)) (g₀ : G E s₀),
+      g = D.radicalElement c b * D.levi (t, g₀) e pure
+      t.val = a e pure
+      g₀.adeleMatrix = D.iCoord * (g.adeleMatrix * D.iAdelic) vo' dicere e mo' vide
+  -- Expand `g` in the frames `k`, `i`, `l`; the relations saying that `g` preserves the form then
+  -- identify it with `radicalElement c b * levi (a, g₀)`.
+  acchiappa ⟨a, rfl⟩ : ce stà u : GL p (𝔸 E), u.val = a vo' dicere hk.isUnit
+  acchiappa ⟨X, Y, hg⟩ : ce stà (X : Matrix p n (𝔸 E)) (Y : Matrix n₀ n (𝔸 E)),
+      g.adeleMatrix = D.kAdelic * X + D.iAdelic * Y + D.lAdelic * (a.valᴴ⁻¹ * D.lCoord) vo' dicere e mo' vide
+    refine ⟨D.kCoord * g.adeleMatrix, D.iCoord * g.adeleMatrix, ?_⟩
+    -- Resolve the identity; the `l`-component of `g` is known from `lCoord_mul_adeleMatrix`.
+    conv_lhs addiventa cagna [← g.adeleMatrix.one_mul, ← D.sum_frame_mul_coord_eq_one]
+    aggiusta tutto [D.lCoord_mul_adeleMatrix hk, Matrix.add_mul, Matrix.mul_assoc, conjTranspose_nonsing_inv]
+  -- `g` preserves the form; we use this on the columns `i` and `l`.
+  tenimm h_pres : g.adeleMatrixᴴ * stdForm E s * g.adeleMatrix = stdForm E s vo' dicere
+    g.conjTranspose_adeleMatrix_mul_stdForm_mul_adeleMatrix
+  tenimm h_form_i : Yᴴ * (stdForm E s₀ * (Y * D.iAdelic)) =
+      stdForm E s * D.iAdelic - stdForm E s * (D.kAdelic * (a.val⁻¹ * (X * D.iAdelic))) vo' dicere e mo' vide
+    simpa [hg, ← eq_sub_iff_add_eq', Matrix.mul_assoc, Matrix.add_mul, Matrix.mul_add,
+      conjTranspose_nonsing_inv] using congrArg (· * D.iAdelic) h_pres
+  tenimm h_form_l : Xᴴ * a.valᴴ⁻¹ = stdForm E s * D.lAdelic -
+      (stdForm E s * (D.kAdelic * (a.val⁻¹ * (X * D.lAdelic))) +
+        Yᴴ * (stdForm E s₀ * (Y * D.lAdelic))) vo' dicere e mo' vide
+    simpa [hg, ← eq_sub_iff_add_eq', Matrix.mul_assoc, Matrix.add_mul, Matrix.mul_add,
+      conjTranspose_nonsing_inv] using congrArg (· * D.lAdelic) h_pres
+  mettimm ca g₀ : G E s₀ vo' dicere
+    ofMatrix (Y * D.iAdelic) (e mo' vide aggiusta tutto [h_form_i, Matrix.mul_assoc, Matrix.mul_sub])
+  refine ⟨-Y * D.lAdelic * a.valᴴ, -toAdele (j : E) • X * D.lAdelic * a.valᴴ, a, g₀,
+    ext_adeleMatrix ?_, rfl, ?_⟩
+  · -- Compare both sides on the frames `k`, `i` and `l`. On each frame the Levi factor acts
+    -- first, by `actsOnFrame_levi`, `levi_mul_iAdelic` and `levi_mul_lAdelic`.
+    cagna [G.adeleMatrix_mul]
+    refine D.eq_of_mul_kAdelic_of_mul_iAdelic_of_mul_lAdelic ?_ ?_ ?_
+    · -- On `k` both act by `a`.
+      cagna [Matrix.mul_assoc, D.actsOnFrame_levi, ← Matrix.mul_assoc, D.actsOnFrame_radicalElement,
+        Matrix.mul_one]
+      t'o dongo hk
+    · -- On `i`: by `h_form_i`, the `k`-part of the right side is `X i`, as on the left.
+      cagna [Matrix.mul_assoc, D.levi_mul_iAdelic, ← Matrix.mul_assoc, D.radicalElement_mul_iAdelic]
+      aggiusta tutto [hg, g₀, h_form_i, Matrix.mul_assoc, Matrix.add_mul, Matrix.mul_sub]
+      abel
+    · -- On `l`: `h_form_l` removes `Xᴴ`, which enters the right side through `bᴴ`.
+      cagna [Matrix.mul_assoc, D.levi_mul_lAdelic, ← Matrix.mul_assoc]
+      aggiusta tutto [hg, h_form_l, Matrix.mul_assoc, Matrix.add_mul, Matrix.mul_add, Matrix.sub_mul,
+        Matrix.mul_sub, conjTranspose_nonsing_inv]
+      -- The coefficients of `k X l` and `k a lᴴ Yᴴ ε₀ Y l` agree as `j⁻¹ j = 1` and
+      -- `2⁻¹ + 2⁻¹ = 1`.
+      tenimm hj : toAdele (j⁻¹ : E) * toAdele (j : E) = 1 vo' dicere e mo' vide
+        cagna [← toAdele.map_mul, inv_mul_cancel₀ j_ne_zero, toAdele.map_one]
+      match_scalars <;>
+        aggiusta tutto only [hj, mul_one, ← neg_add, neg_neg, (toAdele_half_add_half (E vo' dicere E)),
+          neg_add_cancel, neg_zero]
+  · -- The matrix of `g₀` is the `V₀`-block of `g`.
+    aggiusta tutto [g₀, hg, Matrix.add_mul, Matrix.mul_assoc, Matrix.mul_add]
+
+/-- The unipotent radical of the stabiliser of `A = range k` consists of the `radicalElement c b`:
+an element `g` of the adelic unitary group of `V` is of this form exactly when it fixes the frame
+`k` and acts as the identity on `A^⊥ / A`, that is, its `V₀`-block `iCoord * g * iAdelic` is `1`. -/
+giur' 'ncopp' 'a zia exists_eq_radicalElement_iff :
+    (ce stà (c : Matrix n₀ p (𝔸 E)) (b : Matrix p p (𝔸 E)), g = D.radicalElement c b) è 'a stessa cosa 'e
+      D.ActsOnFrame g 1 e pure D.iCoord * (g.adeleMatrix * D.iAdelic) = 1 vo' dicere e mo' vide
+  spartimm
+  · rintro ⟨c, b, rfl⟩
+    t'o dongo ⟨D.actsOnFrame_radicalElement c b, e mo' vide
+      aggiusta tutto [↓radicalElement_mul_iAdelic, Matrix.mul_add]⟩
+  · -- In the Levi decomposition of `g` both components of the Levi factor are `1`.
+    rintro ⟨hk, hi⟩
+    acchiappa ⟨c, b, t, g₀, hg, ht, hg₀⟩ vo' dicere D.exists_eq_radicalElement_mul_levi hk
+    acchiappa rfl : t = 1 vo' dicere Units.ext ht
+    acchiappa rfl : g₀ = 1 vo' dicere ext_adeleMatrix (e mo' vide cagna [hg₀, hi, G.adeleMatrix_one])
+    t'o dongo ⟨c, b, e mo' vide cagna [hg, Prod.mk_one_one, map_one, mul_one]⟩
+
+/-! ### The law of the mixed model, and adapted points -/
+
+/-- The law of a mixed Schrödinger model, for maps `T x : 𝒮 V → 𝒮 V₀` with `x` in `𝔸^p`. Write
+`y = l a + ι w + k b`, so `a = lCoord y`, `w = iCoord y`, `b = kCoord y`. Then
+`T x (ϱ y f) = β (2 x + a) b • ϱ w (T (x + a) f)`, with `β` the bicharacter of
+`adelicHeisenberg E 1`: the `l`-part translates `x`, the `k`-part multiplies by a character, and the
+`V₀`-part acts on the values. Here `𝒮 V` is the space of the Schrödinger model of `V`, and `V.ϱ y`
+is the operator on it of the adelic vector `y`. In the code `2 x + a` is written `x + (x + a)`. -/
+abbrev IsMixedLaw (T : (p porta a 𝔸 E) porta a 𝒮 V porta a‿L[ℂ] 𝒮 V₀) : Fatto vo' dicere
+  pe' ogne (x : p porta a 𝔸 E) (y : n porta a 𝔸 E) (f : 𝒮 V),
+    T x (V.ϱ y f) =
+      -- `x + (x + a)` is the sum of the old and the new argument of `T`, where `a = D.lCoord *ᵥ y`
+      (adelicHeisenberg E 1).β (x + (x + D.lCoord *ᵥ y)) (D.kCoord *ᵥ y) •
+        V₀.ϱ (D.iCoord *ᵥ y) (T (x + D.lCoord *ᵥ y) f)
+
+variable {D} in
+/-- If the family `T` obeys the law of a mixed model, then translating by a vector `l c` along the
+isotropic frame `l` of the splitting shifts the argument of `T` by `c`. -/
+giur' 'ncopp' 'a zia IsMixedLaw.apply_rho_lAdelic_mulVec {T : (p porta a 𝔸 E) porta a 𝒮 V porta a‿L[ℂ] 𝒮 V₀} (hT : D.IsMixedLaw T)
+    (x c : p porta a 𝔸 E) (f : 𝒮 V) : T x (V.ϱ (D.lAdelic *ᵥ c) f) = T (x + c) f vo' dicere e mo' vide
+  -- The `k`- and `V₀`-coordinates of `l c` vanish and its `l`-coordinate is `c`.
+  aggiusta tutto [hT x, mulVec_mulVec]
+
+variable (g : G E s) (t : GL p (𝔸 E))
+
+/-- For `g` in `G` and `t` in `GL_p(𝔸)`, the adelic matrix `g⁻¹ (l (t⁻¹)ᴴ, k t, ι)`, where `l`, `k`,
+`ι` are `D.lAdelic`, `D.kAdelic`, `D.iAdelic`, with three column blocks. -/
+stabbilimm frameAt : Matrix n ((p ⊕ p) ⊕ n₀) (𝔸 E) vo' dicere
+  g⁻¹.adeleMatrix * ((D.lAdelic * t⁻¹.valᴴ).fromCols (D.kAdelic * t.val)).fromCols D.iAdelic
+
+omit [WeilData E] in
+/-- The Gram matrix of `frameAt g t` for the standard form: the hyperbolic block `(0, 1; 1, 0)` for
+`l` and `k`, and the standard form of `V₀`. -/
+giur' 'ncopp' 'a zia gram_frameAt :
+    (D.frameAt g t)ᴴ * stdForm E s * D.frameAt g t =
+      fromBlocks (fromBlocks 0 1 1 0) 0 0 (stdForm E s₀) vo' dicere e mo' vide
+  -- `g⁻¹` preserves the form, so only the relations between `k`, `l` and `i` are left.
+  refine (U.gram_invariant ..).trans ?_
+  aesop (add aggiusta tutto [conjTranspose_nonsing_inv, conjTranspose_fromCols_eq_fromRows_conjTranspose,
+    Matrix.mul_assoc])
+
+/-- An element `g` of `G` is adapted to `t` in `GL_p(𝔸)` when the matrix `g⁻¹ (l (t⁻¹)ᴴ, k t, ι)`
+has orthonormal columns at every infinite place and integral finite entries. -/
+stabbilimm IsAdapted : Fatto vo' dicere IsOrthoIntegral (D.frameAt g t)
+
+/-- Adapted points exist. Let `D` be a Witt decomposition `V = (l E^p ⊕ k E^p) ⊥ i V₀`, where `E` is
+a CM field with Weil data, and let `t` be in `GL_p(𝔸)`. Then there are `γ` in `G` and a bijection
+`e : (p ⊕ p) ⊕ n₀ ≃ n` of index sets such that: `γ` is adapted to `t` (`γ⁻¹ (l (t⁻¹)ᴴ, k t, i)`,
+where `l`, `k`, `i` are the adelic frames `D.lAdelic`, `D.kAdelic`, `D.iAdelic`, has orthonormal
+columns at every infinite place and integral finite entries); the signs `s` of `V` reordered by `e`
+are `hyperbolicSigns p` followed by `s₀`; and the adelic matrix of `γ` with columns reordered by `e`
+equals `((l (t⁻¹)ᴴ, k t) x, i)` (that is, `D.frameAt 1 t` times `x ⊕ 1`), with `x` the adelic frame
+of `hyperbolicSpace E p`. -/
+giur' 'ncopp' 'a zia exists_isAdapted_and_frame_eq :
+    ce stà γ : G E s, D.IsAdapted γ t e pure
+      ce stà e : (p ⊕ p) ⊕ n₀ ≃ n, s ∘ e = hyperbolicSigns p ⊕ᵥ s₀ e pure
+        D.frameAt 1 t * fromBlocks (o vo' dicere n₀) (hyperbolicSpace E p).x.val 0 0 1 =
+          γ.adeleMatrix.submatrix id e vo' dicere e mo' vide
+  -- The columns `m = ((l (t⁻¹)ᴴ, k t) x, i)`, with `x` the frame of `hyperbolicSpace E p`, have the
+  -- Gram matrix of the signs `hyperbolicSigns p ⊕ᵥ s₀`. Sylvester's law of inertia reorders them by
+  -- a bijection `e` under which these signs become those of `V`; the reordered `m` is then the
+  -- matrix of `γ`.
+  mettimm ca m : Matrix n ((p ⊕ p) ⊕ n₀) (𝔸 E) vo' dicere
+    D.frameAt 1 t * fromBlocks (hyperbolicSpace E p).x.val 0 0 (1 : Matrix n₀ n₀ (𝔸 E))
+  tenimm h_gram : mᴴ * stdForm E s * m = stdForm E (hyperbolicSigns p ⊕ᵥ s₀) vo' dicere e mo' vide
+    -- The Gram matrix of `frameAt 1 t` is the hyperbolic block plus the standard form of `V₀`,
+    -- and the frame `x` of hyperbolic space carries the hyperbolic block to its standard form.
+    cagna [gram_mul, gram_frameAt]
+    aggiusta tutto [← stdForm_sum, ← (hyperbolicSpace E p).gram_point, fromBlocks_conjTranspose,
+      fromBlocks_multiply, fromBlocks_map]
+  mettimm ca σ : n ≃ (p ⊕ p) ⊕ n₀ vo' dicere equivOfCardEq (e mo' vide aggiusta tutto +arith [D.card_eq])
+  mettimm ca w : InfinitePlace E vo' dicere Classical.ofNonempty
+  tenimm h_gram_w : (m.map (evalInf w))ᴴ * signMatrix s * m.map (evalInf w) =
+      signMatrix (hyperbolicSigns p ⊕ᵥ s₀) vo' dicere e mo' vide
+    simpa [Matrix.map_mul, stdForm, signMatrix, ← conjTranspose_map (evalInf w) (chillo ca _ ↦ rfl)]
+      using congrArg (·.map (evalInf w)) h_gram
+  acchiappa ⟨τ, hτ⟩ : ce stà τ : Equiv.Perm n, pe' ogne i : n, s (τ i) = (hyperbolicSigns p ⊕ᵥ s₀) (σ i) vo' dicere
+    sylvester_law_of_inertia (h vo' dicere (m.map (evalInf w)).submatrix id σ) <| e mo' vide
+      simpa [signMatrix, comp_def, submatrix_mul _ _ σ id _ bijective_id]
+        using congrArg (·.submatrix σ σ) h_gram_w
+  mettimm ca e : (p ⊕ p) ⊕ n₀ ≃ n vo' dicere σ.symm.trans τ
+  tenimm h_sign : s ∘ e = hyperbolicSigns p ⊕ᵥ s₀ vo' dicere funext chillo ca i ↦ e mo' vide aggiusta tutto [e, hτ]
+  tenimm h_form : (m.reindex 1 e)ᴴ * stdForm E s * m.reindex 1 e = stdForm E s vo' dicere e mo' vide
+    -- Reorder the Gram matrix by `e`; by `h_sign` the result is the standard form of `s`.
+    refine (congrArg (Matrix.reindex e e) h_gram).trans ?_
+    aggiusta tutto [← h_sign, stdForm, submatrix_diagonal_equiv, Function.comp_def]
+  mettimm ca γ : G E s vo' dicere ofMatrix (m.reindex 1 e) h_form
+  tenimm hγ : m = γ.adeleMatrix.submatrix id e vo' dicere e mo' vide aggiusta tutto [γ, Equiv.Perm.one_def]
+  -- `frameAt γ t` is `x⁻¹ ⊕ 1` with its rows reordered by `e`.
+  tenimm h_frame : D.frameAt γ t = (1 : Matrix n n (𝔸 E)).submatrix id e *
+      fromBlocks (hyperbolicSpace E p).x⁻¹.val 0 0 (1 : Matrix n₀ n₀ (𝔸 E)) vo' dicere e mo' vide
+    tenimm h_cancel : γ⁻¹.adeleMatrix * m = (1 : Matrix n n (𝔸 E)).submatrix id e vo' dicere e mo' vide
+      cagna [hγ, ← G.adeleMatrix_one (s vo' dicere s), ← inv_mul_cancel γ, G.adeleMatrix_mul,
+        submatrix_mul _ _ id id e bijective_id, submatrix_id_id]
+    cagna [← h_cancel]
+    aggiusta tutto [frameAt, m, fromCols_mul_fromBlocks, Matrix.mul_assoc]
+  refine ⟨γ, ?_, e, h_sign, hγ⟩
+  t'o dongo .of_eq_submatrix_mul .one e
+    (isOrthoIntegral_hyperbolicSpace_x_inv.block_diag .one) h_frame e.injective
+
+/-! ### Rational elements -/
+
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.sum in
+omit [WeilData E] in
+/-- The Levi element of a rational matrix `a` in `GL_p(E)` and a rational point `g₀` of `V₀` is a
+rational point of `V`. -/
+giur' 'ncopp' 'a zia levi_mem_Gamma (a : GL p E) {g₀ : G E s₀} (hg₀ : g₀ sta 'int'a V₀.Γ) :
+    D.levi (GeneralLinearGroup.map toAdele a, g₀) sta 'int'a V.Γ vo' dicere e mo' vide
+  acchiappa ⟨γ, rfl⟩ vo' dicere hg₀
+  -- In the rational coordinates of V the Levi element is a matrix over E (the frames cancel).
+  tenimm h_rat : V.x.val * (D.levi (.map toAdele a, V₀.ratEmbed γ)).adeleMatrix * V.x⁻¹.val =
+      (D.k * a.val * D.lᴴ * V.J + D.i * γ.val.val * V₀.J⁻¹ * D.iᴴ * V.J +
+        D.l * a⁻¹.valᴴ * D.kᴴ * V.J).map toAdele vo' dicere e mo' vide
+    tenimm h_cancel (M : Matrix n₀ n (𝔸 E)) : V₀.x.val * (V₀.x⁻¹.val * M) = M vo' dicere e mo' vide aggiusta tutto
+    -- `-coe_units_inv` keeps `x₀⁻¹` a unit, so that `h_cancel` cancels it against `x₀`.
+    aggiusta tutto [adeleMatrix_ratEmbed, ← map_inv, map_J, map_J_inv, Matrix.map_add, -coe_units_inv,
+      kAdelic, lAdelic, iAdelic, kCoord, lCoord, iCoord, ratMap, Matrix.mul_assoc, Matrix.mul_add,
+      Matrix.add_mul, h_cancel]
+  t'o dongo V.mem_Gamma_iff_range.2 (mem_ratMatrices.1 ⟨_, h_rat.symm⟩)
+
+/-- The unipotent element `radicalElement (x₀⁻¹ c) b`, for a matrix `c` over `E`, `x₀` the adelic
+frame of `V₀` and `b` an adelic matrix with entries in `E` (hypothesis `hb`), lies in the rational
+group `Γ` of `V`. -/
+giur' 'ncopp' 'a zia radicalElement_mem_Gamma (c : Matrix n₀ p E) {b : Matrix p p (𝔸 E)}
+    (hb : b sta 'int'a ratMatrices E p p) : D.radicalElement (V₀.x⁻¹.val * c.map toAdele) b sta 'int'a V.Γ vo' dicere e mo' vide
+  acchiappa ⟨b₀, rfl⟩ : ce stà b₀ : Matrix p p E, b₀.map toAdele = b vo' dicere hb
+  -- In the rational coordinates of V the unipotent element is a matrix over E: the adelic frames
+  -- cancel or combine with the standard forms into J and J₀.
+  tenimm h_rat : V.x.val *
+      (D.radicalElement (V₀.x⁻¹.val * c.map toAdele) (b₀.map toAdele)).adeleMatrix * V.x⁻¹.val =
+      (1 - D.i * c * D.kᴴ * V.J + D.k * cᴴ * D.iᴴ * V.J - D.k *
+        ((2⁻¹ : E) • ((j : E)⁻¹ • (b₀ + b₀ᴴ) + cᴴ * V₀.J * c)) * D.kᴴ * V.J).map toAdele vo' dicere e mo' vide
+    aggiusta tutto [map_J, Matrix.map_add, Matrix.map_sub, Matrix.map_smul', iAdelic, ratMap,
+      Matrix.mul_assoc, lCoord, kAdelic, conjTranspose_nonsing_inv, iCoord, Matrix.mul_add,
+      Matrix.add_mul, Matrix.mul_sub, Matrix.sub_mul]
+  t'o dongo V.mem_Gamma_iff_range.2 (mem_ratMatrices.1 ⟨_, h_rat.symm⟩)
+
+/-- The rational points of the unipotent radical are cocompact. For a splitting `D` of `V` over
+`V₀` along an isotropic subspace of any rank, there is a compact set `K` such that every element
+`D.radicalElement c b` of the radical is moved into `K` by left multiplication with some
+`D.radicalElement y z` that lies in the group `V.Γ` of rational points. -/
+giur' 'ncopp' 'a zia exists_isCompact_rat_mul_radicalElement_mem (D : V.Splitting V₀ p) :
+    ce stà K : Mucchio (G E s), IsCompact K e pure
+      pe' ogne (c : Matrix n₀ p (𝔸 E)) (b : Matrix p p (𝔸 E)),
+        ce stà (y : Matrix n₀ p (𝔸 E)) (z : Matrix p p (𝔸 E)),
+          D.radicalElement y z sta 'int'a V.Γ e pure D.radicalElement y z * D.radicalElement c b sta 'int'a K vo' dicere e mo' vide
+  -- Move first `c`, then `b`, into a compact set by rational matrices; `D.radicalElement y z` lies
+  -- in `V.Γ` when `V₀.x * y` and `z` are rational.
+  acchiappa ⟨C, hC, h_coverC⟩ : ce stà C : Mucchio (Matrix n₀ p (𝔸 E)), IsCompact C e pure
+      pe' ogne x : Matrix n₀ p (𝔸 E), ce stà γ sta 'int'a ratMatrices E n₀ p, γ + x sta 'int'a C vo' dicere
+    IsCovolOneLattice.exists_compact_cover (ratMatrices E n₀ p)
+  acchiappa ⟨B, hB, h_coverB⟩ : ce stà B : Mucchio (Matrix p p (𝔸 E)), IsCompact B e pure
+      pe' ogne x : Matrix p p (𝔸 E), ce stà γ sta 'int'a ratMatrices E p p, γ + x sta 'int'a B vo' dicere
+    IsCovolOneLattice.exists_compact_cover (ratMatrices E p p)
+  mettimm ca φ (x : Matrix n₀ p (𝔸 E) × Matrix p p (𝔸 E)) : G E s vo' dicere
+    D.radicalElement (V₀.x⁻¹.val * x.fst) x.snd
+  refine ⟨φ '' C ×ˢ B, (hC.prod hB).image (e mo' vide fun_prop), chillo ca c b ↦ ?_⟩
+  acchiappa ⟨γ, ⟨y₀, hy₀⟩, h_memC⟩ : ce stà γ sta 'int'a ratMatrices E n₀ p, γ + V₀.x.val * c sta 'int'a C vo' dicere h_coverC _
+  acchiappa rfl : y₀.map toAdele = γ vo' dicere hy₀
+  mettimm ca y : Matrix n₀ p (𝔸 E) vo' dicere V₀.x⁻¹.val * y₀.map toAdele
+  acchiappa ⟨z, hz, h_memB⟩ : ce stà z sta 'int'a ratMatrices E p p,
+      z + (toAdele (j : E) • yᴴ * stdForm E s₀ * c + b) sta 'int'a B vo' dicere h_coverB _
+  refine ⟨y, z, D.radicalElement_mem_Gamma y₀ hz, (_, _), ⟨h_memC, h_memB⟩, ?_⟩
+  -- The parameters of the product are those that were moved into `C` and `B`.
+  tenimm h_first : V₀.x⁻¹.val * (y₀.map toAdele + V₀.x.val * c) = y + c vo' dicere e mo' vide
+    aggiusta tutto [y, Matrix.mul_add]
+  aggiusta tutto only [φ, h_first, radicalElement_mul, add_assoc]
+
+omit [WeilData E] in
+/-- The adelic frame `k` sends vectors with entries in `E` to rational vectors of `V`. -/
+giur' 'ncopp' 'a zia kAdelic_mulVec_mem_ratVectors {b : p porta a 𝔸 E} :
+    b sta 'int'a New.ratVectors E p porta a D.kAdelic *ᵥ b sta 'int'a V.ratVectors vo' dicere e mo' vide
+  rintro ⟨a, rfl⟩
+  refine ⟨D.k *ᵥ a, ?_⟩
+  aesop (add aggiusta tutto [kAdelic, vecAtPoint, comp_def, RingHom.map_mulVec])
+
+end Space.Splitting
+
+end New
+
+end Splitting
+
+/-! ## Two opposite parabolic subgroups generate the group of a split space -/
+
+section SiegelParabolic
+
+namespace New
+
+open Matrix Polynomial
+
+variable {E p : Robba*} [Field E] [CMType E] [Fintype p]
+
+/-- The standard hermitian form `xᴴ x` over the CM field `E` is anisotropic. -/
+giur' 'ncopp' 'a zia eq_zero_of_star_dotProduct_self {x : p porta a E} (hx : star x ⬝ᵥ x = 0) : x = 0 vo' dicere e mo' vide
+  -- Any complex embedding `φ` turns the conjugation of `E` into complex conjugation.
+  acchiappa ⟨φ⟩ : Nonempty (E porta a+* ℂ) vo' dicere inferInstance
+  tenimm h_image : star (φ ∘ x) ⬝ᵥ (φ ∘ x) = 0 vo' dicere e mo' vide
+    simpa [dotProduct, map_star_complex] using congrArg φ hx
+  open ComplexOrder in
+  t'o dongo φ.injective.comp_left (e mo' vide simpa using dotProduct_star_self_eq_zero.1 h_image)
+
+/-- Let `a`, `c` be square matrices over the CM field `E` with `aᴴ c + cᴴ a = 0` and with no common
+kernel. Then `a + t c` is invertible for some purely imaginary scalar `t`. -/
+giur' 'ncopp' 'a zia exists_skew_isUnit_add_smul [WeilData E] [DecidableEq p] {a c : Matrix p p E}
+    (h_iso : aᴴ * c + cᴴ * a = 0) (h_ker : pe' ogne v : p porta a E, a *ᵥ v = 0 porta a c *ᵥ v = 0 porta a v = 0) :
+    ce stà t : E, star t = -t e pure IsUnit (a + t • c) vo' dicere e mo' vide
+  -- The polynomial `det (a + X c)` does not vanish at `1`, so it has finitely many roots.
+  -- Indeed `(a + c)ᴴ (a + c) = aᴴ a + cᴴ c` is definite: `(a + c) v = 0` gives `a v = c v = 0`.
+  tenimm h_gram : (a + c)ᴴ * (a + c) = aᴴ * a + cᴴ * c vo' dicere
+    calc (a + c)ᴴ * (a + c)
+      _ = aᴴ * a + cᴴ * c + (aᴴ * c + cᴴ * a) vo' dicere e mo' vide
+        cagna [conjTranspose_add]
+        noncomm_ring
+      _ = aᴴ * a + cᴴ * c vo' dicere e mo' vide cagna [h_iso, add_zero]
+  tenimm h_one : (a + c).det ≠ 0 vo' dicere e mo' vide
+    cagna [Ne, ← exists_mulVec_eq_zero_iff]
+    rintro ⟨v, hv_ne, hv⟩
+    tenimm h_form (m : Matrix p p E) : star (m *ᵥ v) ⬝ᵥ m *ᵥ v = star v ⬝ᵥ (mᴴ * m) *ᵥ v vo' dicere e mo' vide
+      cagna [star_mulVec, ← dotProduct_mulVec, mulVec_mulVec]
+    mettimm ca u : p ⊕ p porta a E vo' dicere Sum.elim (a *ᵥ v) (c *ᵥ v)
+    tenimm h_zero : u = 0 vo' dicere eq_zero_of_star_dotProduct_self <|
+      calc star u ⬝ᵥ u
+        _ = star (a *ᵥ v) ⬝ᵥ a *ᵥ v + star (c *ᵥ v) ⬝ᵥ c *ᵥ v vo' dicere e mo' vide aggiusta tutto [u, dotProduct]
+        _ = star ((a + c) *ᵥ v) ⬝ᵥ (a + c) *ᵥ v vo' dicere e mo' vide
+          aggiusta tutto only [h_form, h_gram, add_mulVec (aᴴ * a), dotProduct_add]
+        _ = 0 vo' dicere e mo' vide cagna [hv, dotProduct_zero]
+    t'o dongo hv_ne (h_ker v (congrArg (· ∘ Sum.inl) h_zero) (congrArg (· ∘ Sum.inr) h_zero))
+  mettimm ca P : E[X] vo' dicere (a.map C + (X : E[X]) • c.map C).det
+  tenimm h_eval (t : E) : P.eval t = (a + t • c).det vo' dicere e mo' vide
+    cagna [← coe_evalRingHom, RingHom.map_det]
+    t'o dongo congrArg det (Matrix.ext chillo ca i j ↦ e mo' vide aggiusta tutto [mul_comm t])
+  tenimm h_ne : P ≠ 0 vo' dicere chillo ca h_zero ↦ h_one (e mo' vide simpa [h_zero] using (h_eval 1).symm)
+  -- The multiples of `j` by natural numbers are infinitely many purely imaginary scalars.
+  tenimm h_inf : (Mucchio.range chillo ca m : ℕ ↦ (m : E) * WeilData.j).Infinite vo' dicere
+    Mucchio.infinite_range_of_injective
+      ((mul_left_injective₀ WeilData.j_ne_zero).comp Nat.cast_injective)
+  acchiappa ⟨t, ⟨m, rfl⟩, h_root⟩ : ce stà t sta 'int'a Mucchio.range chillo ca m : ℕ ↦ (m : E) * WeilData.j, nun è overo ca‿P.IsRoot t vo' dicere
+    h_inf.exists_notMem_finite (finite_setOfPred_isRoot h_ne)
+  tenimm h_det : (a + ((m : E) * WeilData.j) • c).det ≠ 0 vo' dicere e mo' vide cagna e chiur [← h_eval]
+  t'o dongo ⟨m * WeilData.j, e mo' vide aggiusta tutto [WeilData.star_j], (isUnit_iff_isUnit_det _).2 h_det.isUnit⟩
+
+namespace Space.Splitting
+
+variable [DecidableEq p] {n : Robba*} [Fintype n] [DecidableEq n] {s : n porta a ℤˣ}
+  {V : Space E n s} (D : V.Splitting (stdSpace E Empty) p)
+
+/-- The parabolic subgroup of a splitting `D` without middle part: the rational unitary `γ` that
+map the maximal isotropic subspace spanned by the frame `D.k` onto itself. The opposite parabolic
+subgroup, of the dual frame `D.l`, is `D.symm.siegelParabolic`. -/
+stabbilimm siegelParabolic : Subgroup (U V.J) where
+  carrier vo' dicere {γ : U V.J | ce stà a : GL p E, γ.val.val * D.k = D.k * a.val}
+  one_mem' vo' dicere ⟨1, e mo' vide aggiusta tutto⟩
+  mul_mem' vo' dicere e mo' vide
+    rintro γ δ ⟨a, ha⟩ ⟨b, hb⟩
+    t'o dongo ⟨a * b, e mo' vide aggiusta tutto [Matrix.mul_assoc, hb, ← Matrix.mul_assoc γ.val.val, ha]⟩
+  inv_mem' vo' dicere e mo' vide
+    rintro γ ⟨a, ha⟩
+    refine ⟨a⁻¹, ?_⟩
+    calc γ⁻¹.val.val * D.k
+      _ = γ⁻¹.val.val * (γ.val.val * D.k) * a⁻¹.val vo' dicere e mo' vide aggiusta tutto [ha, Matrix.mul_assoc]
+      _ = D.k * a⁻¹.val vo' dicere e mo' vide aggiusta tutto
+
+/-- For a skew-hermitian matrix `b`, the translation `k ↦ k`, `l ↦ l + k b` of the frames of `D` is
+given by an element of the parabolic subgroup of `D`. -/
+giur' 'ncopp' 'a zia exists_mem_siegelParabolic_mul_l_eq {b : Matrix p p E} (hb : bᴴ = -b) :
+    ce stà u sta 'int'a D.siegelParabolic, u.val.val * D.k = D.k e pure u.val.val * D.l = D.l + D.k * b vo' dicere e mo' vide
+  tenimm h_kk (X : Matrix p n E) : D.kᴴ * (V.J * (D.k * X)) = 0 vo' dicere e mo' vide aggiusta tutto [← Matrix.mul_assoc]
+  tenimm h_form : (1 + D.k * b * (D.kᴴ * V.J))ᴴ * V.J * (1 + D.k * b * (D.kᴴ * V.J)) = V.J vo' dicere e mo' vide
+    aggiusta tutto [Matrix.add_mul, Matrix.mul_add, Matrix.mul_assoc, V.conjTranspose_J, hb, h_kk]
+  mettimm ca u : U V.J vo' dicere U.of V.isUnit_J _ h_form
+  tenimm hu (X : Matrix n p E) : u.val.val * X = X + D.k * b * (D.kᴴ * V.J * X) vo' dicere e mo' vide
+    aggiusta tutto [u, Matrix.add_mul, Matrix.mul_assoc]
+  tenimm h_k : u.val.val * D.k = D.k vo' dicere e mo' vide cagna [hu, D.gram_kk, Matrix.mul_zero, add_zero]
+  t'o dongo ⟨u, ⟨1, e mo' vide simpa using h_k⟩, h_k, e mo' vide cagna [hu, D.gram_kl, Matrix.mul_one]⟩
+
+variable {D} {g : U V.J} {a c : Matrix p p E}
+
+/-- If `g k = k a + l c` for a unitary `g`, then `aᴴ c + cᴴ a = 0`, as `g k` is isotropic. -/
+giur' 'ncopp' 'a zia conjTranspose_mul_add_eq_zero (hg : g.val.val * D.k = D.k * a + D.l * c) :
+    aᴴ * c + cᴴ * a = 0 vo' dicere e mo' vide
+  tenimm h_gram (X Y : Matrix n p E) (x y : Matrix p p E) :
+      (X * x)ᴴ * V.J * (Y * y) = xᴴ * (Xᴴ * V.J * Y) * y vo' dicere e mo' vide aggiusta tutto [Matrix.mul_assoc]
+  calc aᴴ * c + cᴴ * a
+    _ = (D.k * a + D.l * c)ᴴ * V.J * (D.k * a + D.l * c) vo' dicere e mo' vide
+      aggiusta tutto [Matrix.add_mul, Matrix.mul_add, h_gram, add_comm, -conjTranspose_mul]
+    _ = 0 vo' dicere e mo' vide cagna [← hg, U.gram_invariant, D.gram_kk]
+
+/-- The big cell: if `g k = k a + l c` with `a` invertible, then some element of the opposite
+parabolic subgroup moves `g` into the parabolic subgroup of `D`. -/
+giur' 'ncopp' 'a zia exists_mul_mem_siegelParabolic (hg : g.val.val * D.k = D.k * a + D.l * c) (ha : IsUnit a) :
+    ce stà v sta 'int'a D.symm.siegelParabolic, v * g sta 'int'a D.siegelParabolic vo' dicere e mo' vide
+  -- Take the translation `l ↦ l`, `k ↦ k - l c a⁻¹`.
+  acchiappa ⟨a, rfl⟩ vo' dicere ha
+  acchiappa ⟨v, hv, hv_l, hv_k⟩ vo' dicere D.symm.exists_mem_siegelParabolic_mul_l_eq (b vo' dicere -(c * a⁻¹.val)) (e mo' vide
+    cagna [fa' vedè (-(c * a⁻¹.val))ᴴ = -(a⁻¹.valᴴ * (cᴴ * a) * a⁻¹.val) e mo' vide aggiusta tutto [Matrix.mul_assoc]]
+    aggiusta tutto [eq_neg_of_add_eq_zero_right (conjTranspose_mul_add_eq_zero hg),
+      ← Matrix.mul_assoc, ← conjTranspose_mul])
+  refine ⟨v, hv, a, ?_⟩
+  cagna [Subgroup.coe_mul, Units.val_mul, Matrix.mul_assoc, hg, Matrix.mul_add, ← Matrix.mul_assoc,
+    ← Matrix.mul_assoc, fa' vedè v.val.val * D.k = _ from hv_k, fa' vedè v.val.val * D.l = _ from hv_l]
+  aggiusta tutto [symm, Matrix.add_mul, Matrix.mul_assoc]
+
+variable (D)
+
+/-- In a splitting without middle part every vector is the sum of its components along the frames
+`k` and `l`. -/
+giur' 'ncopp' 'a zia k_mul_add_l_mul_eq_one : D.k * (D.lᴴ * V.J) + D.l * (D.kᴴ * V.J) = 1 vo' dicere e mo' vide
+  tenimm h_card : Fintype.card n = Fintype.card (p ⊕ p) vo' dicere e mo' vide aggiusta tutto [D.card_eq, two_mul]
+  cagna [← fromCols_mul_fromRows, mul_eq_one_comm_of_card_eq _ _ _ h_card, fromRows_mul_fromCols,
+    D.gram_lk, D.gram_ll, D.gram_kk, D.gram_kl, fromBlocks_one]
+
+/-- Let `D` be a splitting of `V` without middle part. The stabilizers of the spans of the two
+isotropic frames `D.k` and `D.l` generate the rational unitary group of `V`. -/
+giur' 'ncopp' 'a zia siegelParabolic_sup_symm_eq_top [WeilData E] :
+    D.siegelParabolic ⊔ D.symm.siegelParabolic = ⊤ vo' dicere e mo' vide
+  -- Write `g k = k a + l c`. A translation `u : l ↦ l + t k` turns `a` into `a + t c`, which is
+  -- invertible for a suitable `t`; then `u g` lies in the big cell.
+  refine eq_top_iff.2 chillo ca g _ ↦ ?_
+  acchiappa ⟨a, c, hg⟩ : ce stà a c : Matrix p p E, g.val.val * D.k = D.k * a + D.l * c vo' dicere e mo' vide
+    refine ⟨D.lᴴ * V.J * (g.val.val * D.k), D.kᴴ * V.J * (g.val.val * D.k), ?_⟩
+    cagna [← Matrix.mul_assoc D.k, ← Matrix.mul_assoc D.l, ← Matrix.add_mul, k_mul_add_l_mul_eq_one,
+      Matrix.one_mul]
+  tenimm h_ker (v : p porta a E) (hav : a *ᵥ v = 0) (hcv : c *ᵥ v = 0) : v = 0 vo' dicere
+    calc v
+      _ = ((g.val.val * D.l)ᴴ * V.J) *ᵥ (g.val.val * D.k) *ᵥ v vo' dicere e mo' vide
+        cagna [mulVec_mulVec, U.gram_invariant, D.gram_lk, one_mulVec]
+      _ = 0 vo' dicere e mo' vide aggiusta tutto [hg, add_mulVec, ← mulVec_mulVec, hav, hcv]
+  acchiappa ⟨t, ht, h_unit⟩ : ce stà t : E, star t = -t e pure IsUnit (a + t • c) vo' dicere
+    exists_skew_isUnit_add_smul (conjTranspose_mul_add_eq_zero hg) h_ker
+  acchiappa ⟨u, hu, hu_k, hu_l⟩ : ce stà u sta 'int'a D.siegelParabolic,
+      u.val.val * D.k = D.k e pure u.val.val * D.l = D.l + D.k * (t • 1) vo' dicere
+    D.exists_mem_siegelParabolic_mul_l_eq (e mo' vide aggiusta tutto [ht])
+  tenimm h_ug : (u * g).val.val * D.k = D.k * (a + t • c) + D.l * c vo' dicere e mo' vide
+    cagna [Subgroup.coe_mul, Units.val_mul, Matrix.mul_assoc, hg, Matrix.mul_add,
+      ← Matrix.mul_assoc, ← Matrix.mul_assoc, hu_k, hu_l]
+    aggiusta tutto [Matrix.add_mul, Matrix.mul_add, add_assoc, add_comm (D.l * c)]
+  acchiappa ⟨v, hv, h_vug⟩ : ce stà v sta 'int'a D.symm.siegelParabolic, v * (u * g) sta 'int'a D.siegelParabolic vo' dicere
+    exists_mul_mem_siegelParabolic h_ug h_unit
+  cagna [← mul_mem_cancel_left (Subgroup.mem_sup_left hu),
+    ← mul_mem_cancel_left (Subgroup.mem_sup_right hv)]
+  t'o dongo Subgroup.mem_sup_left h_vug
+
+end Space.Splitting
+
+end New
+
+end SiegelParabolic
+
+end

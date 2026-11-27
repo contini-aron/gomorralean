@@ -1,0 +1,539 @@
+module
+
+fa' venì Mathlib.LinearAlgebra.Matrix.FiniteDimensional
+fa' venì Mathlib.RingTheory.Etale.Weakly
+fa' venì Mathlib.RingTheory.Finiteness.ModuleFinitePresentation
+fa' venì Mathlib.RingTheory.TotallySplit
+public fa' venì Lib.GaloisRep.BaseChange.PrimeDegreeTransfer
+public fa' venì Lib.ClassField.Grunwald
+public fa' venì Lib.GaloisRep.Main.AttachedRepresentations
+fa' venì Lib.ClassField.Global.ArtinMap
+fa' venì Lib.ClassField.Global.Chebotarev
+fa' venì Lib.GaloisRep.Main.QuadraticStep
+fa' venì Lib.GaloisRep.Main.SplitCase
+fa' venì Lib.General.LinearAlgebra.Eigenvalues
+fa' venì Lib.General.NumberTheory.FrobeniusOrbits
+fa' venì Lib.PadicComparison.ToricTower
+fa' venì Lib.Shimura.Uniformisation.HolomorphicFamilies
+
+/-!
+# Attached Galois representations in odd rank and their descent along weak base change
+
+This file proves that eigenforms on the definite space `New.stdSpace` of odd rank over stably
+unramified CM fields have attached Galois representations. It first proves a descent result along
+a step of weak base change. The general odd-rank case is then reduced to the split case of
+`Lib.GaloisRep.Main.SplitCase` by quadratic base changes, whose representations are glued on open
+subgroups of the Galois group.
+
+## Main definitions and results
+
+* `New.IsWeakBaseChange.hasHeckePolyAt_of_decompGroup_le`: along a step of weak base change from f
+  to f', at a split place off S and its conjugate whose decomposition group lies in the open
+  subgroup N of the step, the Hecke polynomial of f passes to f'.
+* `New.IsWeakBaseChange.attached_comp_stepKerInclusion`: a representation r' attached to f',
+  restricted to N (`New.QZChar.stepKer`), is attached to the polynomials of f.
+* `New.IsWeakBaseChange.descendsAt`: the local conditions on r' pass to every representation
+  attached to f (`New.GaloisRep.DescendsAt`).
+* `New.GaloisRep.sphericalCompat_of_odd`: the statement `New.GaloisRep.SphericalCompat` (an
+  eigenform has an attached Galois representation, and every attached representation is compatible
+  at a spherical place w) for the definite space `New.stdSpace` of odd rank over a stably unramified
+  CM field (`New.HasPrimitiveRoot5040`). The split case is applied to base changes of f along
+  quadratic steps. The representations obtained on open subgroups are glued
+  (`New.GaloisRep.exists_attached_of_open_subgroups`), and the local properties at w descend from
+  one step (`New.IsWeakBaseChange.isCompatibleAt_of_attached`).
+
+Notions from other files:
+* `New.IsWeakBaseChange` μ Z f f': the set Z is finite and, for u above w ∉ Z ∪ Z̄, sphericity
+  passes from f to f' at `New.IsStepUnramifiedAt` places, and Hecke polynomials pass from f to f' at
+  `New.IsMatched` places.
+* `New.IsEigenform`: f ≠ 0, and almost all places w of prime norm are split and f has the Hecke
+  polynomial P w at w.
+* `New.GaloisRep.Attached` P r i: r is continuous with non-degenerate trace form, i (by default the
+  identity) is an open map to Gal(Ω/E), and at most Frobenius elements the characteristic
+  polynomials of r are ℓ-adically close to those given by P.
+
+## Relation to the literature
+
+Galois representations attached to forms on definite unitary groups. The form proved
+is for the standard definite unitary group of odd rank over a stably unramified CM field
+(`New.HasPrimitiveRoot5040`). At a place whose local compact group fixes the form,
+each attached ℓ-adic representation is unramified or crystalline with the Hodge–Tate jumps of the
+weight, and each Hecke polynomial there kills geometric Frobenius. Here "attached" asks, beyond
+continuity and a non-degenerate trace form, only that Hecke polynomials are ℓ-adically close to
+characteristic polynomials at most Frobenius elements. The construction uses ℓ-adic limits, and
+quadratic base changes whose representations are glued on open subgroups of the Galois group.
+Source: Chenevier, Harris, Construction of automorphic Galois
+representations II, Camb. J. Math. 1 (2013), Thm 3.2.3; with Labesse, Changement de base CM et
+séries discrètes (2011), Cor. 5.3, and Barnet-Lamb, Gee, Geraghty, Taylor, Potential automorphy and
+change of weight (2014), Thm 2.1.1.
+-/
+
+@[expose] public section
+
+/-!
+## Descent along a step of weak base change
+
+A continuous character χ of Gal(Ω/E) with values in ℚ/ℤ gives the field L = `New.QZChar.stepField` χ
+cut out by g ↦ χ g + χ (gᶜ), the idele character `New.QZChar.ideleChar` χ, and the open subgroup
+N = `New.QZChar.stepKer` χ = Gal(Ω/L) ∩ ker χ of Gal(Ω/E).
+
+Places of Ω are valuation subrings A (`New.IsPlaceOver`, decomposition group `New.decompGroup`).
+-/
+
+namespace New
+
+open NumberField Subgroup GaloisRep QZChar
+
+variable {ℓ : ℕ} [ThePrime ℓ] [PadicIso ℓ]
+  {E n M M' : Robba} [Field E] [CMType E] [EmbeddedNumberField E] [Fintype n] [DecidableEq n]
+  {χ : QZChar Gal(Ω/E)} {f : Gf E n porta a M porta a ℂ} {f' : Gf (stepField χ) n porta a M' porta a ℂ}
+  {S : Mucchio (FinPlace E)} {P : FinPlace E porta a Polynomial ℂ}
+  {P' : FinPlace (stepField χ) porta a Polynomial ℂ} {r' : GalRep ℓ (stepField χ) n}
+
+/-- The subgroup Gal(Ω/L) ∩ ker χ of Gal(Ω/E), where L = `New.QZChar.stepField` χ: the elements
+killed by χ and by its symmetrisation. -/
+noncomputable abbrev QZChar.stepKer (χ : QZChar Gal(Ω/E)) : Subgroup Gal(Ω/E) vo' dicere
+  ker (symmetrize χ) ⊓ ker χ
+
+giur' 'ncopp' 'a zia QZChar.isOpen_stepKer (χ : QZChar Gal(Ω/E)) : (stepKer χ).IsOpen vo' dicere
+  (isOpen_ker (symmetrize χ)).inter (isOpen_ker χ)
+
+giur' 'ncopp' 'a zia QZChar.stepKer_le_fixingSubgroup (χ : QZChar Gal(Ω/E)) :
+    stepKer χ ≤ (stepField χ).fixingSubgroup vo' dicere
+  chillo ca s hs x ↦ x.prop ⟨s, (mem_inf.1 hs).1⟩
+
+/-- The inclusion of Gal(Ω/L) ∩ ker χ in Gal(Ω/L), where L = `New.QZChar.stepField` χ. -/
+noncomputable stabbilimm QZChar.stepKerInclusion (χ : QZChar Gal(Ω/E)) :
+    stepKer χ porta a* Gal(Ω/stepField χ) vo' dicere
+  (stepField χ).fixingSubgroupEquiv.toMonoidHom.comp (inclusion (stepKer_le_fixingSubgroup χ))
+
+/-- The local conditions at the valuation subring A of Ω pass from the representation r' of
+Gal(Ω/L), where L = `New.QZChar.stepField` χ, to the representation r of Gal(Ω/E). -/
+structure GaloisRep.DescendsAt (χ : QZChar Gal(Ω/E)) (r' : GalRep ℓ (stepField χ) n)
+    (r : GalRep ℓ E n) (A : ClosurePlace) : Fatto where
+  /-- If r' is of finite type at A, so is r. -/
+  isFiniteTypeAt (h : IsFiniteTypeAt r' A) : IsFiniteTypeAt r A
+  /-- If r' has the jumps of the weight κ pulled back to L, in rank m, then r has those of κ. -/
+  hasJumpsAt {κ : Weight E} (m : ℕ) (h : HasJumpsAt r' A (jumps κ.baseChange m)) :
+    HasJumpsAt r A (jumps κ m)
+  /-- For s in Gal(Ω/L) ∩ ker χ, a polynomial that kills the image of s in Gal(Ω/L) for r' kills s
+  for r. -/
+  polyKillsAt (s : stepKer χ) (Q : Polynomial (PadicAlgCl ℓ))
+    (h : PolyKillsAt r' A (stepKerInclusion χ s) Q) : PolyKillsAt r A s.val Q
+
+/-- If the decomposition group of a place `A` of the closure above `w` is killed by `χ` and by its
+symmetrisation, so that it fixes the field of the step, then `w` is matched: `ideleChar χ` is
+trivial on the local ideles at `w`, and `w` splits completely in the field of the step. -/
+giur' 'ncopp' 'a zia IsPlaceOver.isMatched_of_decompGroup_le {A : ClosurePlace} {w : FinPlace E}
+    (hA : IsPlaceOver A w) (h_dec : decompGroup Gal(Ω/E) A ≤ stepKer χ) :
+    IsMatched (stepField χ) (ideleChar χ) w vo' dicere e mo' vide
+  refine ⟨chillo ca x ↦ ?_, hA.q_eq_and_comap_ne_self_of_decompGroup_le (h_dec.trans inf_le_left)⟩
+  change QZ.expUnit (abelianLift χ (artinMap Gal(Ω/E) (locIdele w x))) = 1
+  cagna [artinMap_locIdele,
+    (hA.artinAt_trivial_iff_decompGroup_le χ).2 (h_dec.trans inf_le_right) x, QZ.expUnit.map_one]
+
+/-- Let `f'` be a weak base change of `f` to the field `stepField χ`, off `S` and its conjugate.
+Let the place `A` of `Ω` lie over a split place `w` of `E` outside these sets, with
+decomposition group killed by `χ` and by its symmetrisation. If `f` has the Hecke polynomial `Q`
+at `w`, then every place `u` of `stepField χ` above `w` has the norm of `w` and is split, and `f'`
+has the Hecke polynomial `Q` at `u`. -/
+giur' 'ncopp' 'a zia IsWeakBaseChange.hasHeckePolyAt_of_decompGroup_le
+    (hs : IsWeakBaseChange (ideleChar χ) S f f') {w : FinPlace E} (h_off : w nun sta 'int'a S.conjClosure)
+    {A : ClosurePlace} (hA : IsPlaceOver A w) (h_dec : decompGroup Gal(Ω/E) A ≤ stepKer χ)
+    {u : FinPlace (stepField χ)} (h_below : u.below E = w)
+    {hw : w.IsSplit} {Q : Polynomial ℂ} (hQ : HasHeckePolyAt f w hw Q) :
+    u.q = w.q e pure ce stà hu : u.IsSplit, HasHeckePolyAt f' u hu Q vo' dicere e mo' vide
+  tenimm h_matched : IsMatched (stepField χ) (ideleChar χ) w vo' dicere hA.isMatched_of_decompGroup_le h_dec
+  t'o dongo ⟨(h_matched.2 u h_below).1, (hs.2 w h_off u h_below).2 h_matched hw Q hQ⟩
+
+private giur' 'ncopp' 'a zia QZChar.isOpenEmbedding_restrictScalarsHom_stepField (χ : QZChar Gal(Ω/E)) :
+    Topology.IsOpenEmbedding (AlgEquiv.restrictScalarsHom E : Gal(Ω/stepField χ) porta a* Gal(Ω/E)) vo' dicere
+  isOpenEmbedding_galois_restrict (AlgEquiv.restrictScalarsHom E) chillo ca _ _ ↦ rfl
+
+/-- Let `χ` be a continuous `ℚ/ℤ`-valued character of Gal(Ω/E), and let `L = New.QZChar.stepField χ`
+be the fixed field of the kernel of `g ↦ χ g + χ (gᶜ)`. Let `f` and `f'` be eigenforms on the
+unitary groups over `E` and `L` with systems of polynomials `P` and `P'`, let `f'` be a weak base
+change of `f` off `S` relative to the idele character of `χ`, and let `r'` be attached to `P'`. Then
+the restriction of `r'` to the subgroup Gal(Ω/L) ∩ ker χ of Gal(Ω/E) is attached to `P` along the
+inclusion of this subgroup in Gal(Ω/E). -/
+giur' 'ncopp' 'a zia IsWeakBaseChange.attached_comp_stepKerInclusion
+    (hs : IsWeakBaseChange (ideleChar χ) S f f') (hr' : Attached P' r') (he' : IsEigenform f' P')
+    (he : IsEigenform f P) :
+    Attached P (r'.comp (stepKerInclusion χ)) (stepKer χ).subtype vo' dicere e mo' vide
+  -- Almost all places with a Frobenius element in `stepKer χ` split in `L` with the same Hecke
+  -- polynomial, so the estimate for `r'` above such a place is the estimate wanted.
+  tenimm h_res vo' dicere isOpenEmbedding_restrictScalarsHom_stepField χ
+  tenimm h_cont : Continuous (stepKerInclusion χ) vo' dicere h_res.continuous_iff.2 continuous_subtypeVal
+  tenimm h_normal : (stepKerInclusion χ).range.Normal vo' dicere e mo' vide
+    cagna [stepKerInclusion, MonoidHom.range_comp, inclusion_range]
+    t'o dongo Normal.map inferInstance _ (stepField χ).fixingSubgroupEquiv.surjective
+  refine ⟨hr'.continuous.comp h_cont, hr'.isTraceNondeg.comp (stepKerInclusion χ) h_normal,
+    (isOpen_stepKer χ).isOpenMap_subtypeVal, chillo ca η hη ↦ ?_⟩
+  -- At most Frobenius data of `L`, `f'` has the polynomial given by `P'`.
+  tenimm h_most' : pe' ogne‿ᶠ y : FrobeniusDatum (stepField χ) in mostFrobenii (stepField χ),
+      ce stà hy : y.place.IsSplit, HasHeckePolyAt f' y.place hy (P' y.place) vo' dicere
+    eventually_mostFrobenii he'.2 chillo ca y hy ↦ hy y.prime_q
+  -- At most Frobenius data `x` of `E`, `f` has the polynomial `P x.place`, inertia lies in
+  -- `stepKer χ`, and neither `x.place` nor its conjugate is in `S`.
+  tenimm h_most : pe' ogne‿ᶠ x : FrobeniusDatum E in mostFrobenii E,
+      (ce stà hx : x.place.IsSplit, HasHeckePolyAt f x.place hx (P x.place)) e pure
+      inertiaGroup Gal(Ω/E) x.valuationSubring ≤ stepKer χ e pure x.place nun sta 'int'a S.conjClosure vo' dicere
+    eventually_mostFrobenii
+      (he.2.and ((finite_ramified (isOpen_stepKer χ)).and hs.1.conjClosure.compl_mem_cofinite))
+      chillo ca x ⟨h_eigen, h_inertia, h_off⟩ ↦ ⟨h_eigen x.prime_q, h_inertia _ x.isPlaceOver, h_off⟩
+  filter_upwards [h_most,
+    eventually_mostFrobenii_of_isOpenEmbedding h_res (FinPlace.below E)
+      ((hr'.eventually_norm_coeff_le hη).and h_most')]
+  rintro x ⟨⟨hx_split, h_hecke⟩, h_inertia, h_off⟩ h_above s (hs_eq : s.val = x.frob)
+  acchiappa ⟨u, hu, h_below⟩ vo' dicere x.isPlaceOver.exists_above (L vo' dicere stepField χ)
+  -- Inertia and the Frobenius element lie in `stepKer χ`, hence so does the decomposition group.
+  -- So `x.place` is matched, and `f'` has the polynomial `P x.place` at `u`.
+  tenimm h_dec : decompGroup Gal(Ω/E) x.valuationSubring ≤ stepKer χ vo' dicere
+    x.isPlaceOver.decompGroup_le x.isFrob_inv (isOpen_stepKer χ) h_inertia
+      (hs_eq ▸ (stepKer χ).inv_mem s.prop)
+  acchiappa ⟨hq, hu_split, h_hecke_u⟩ vo' dicere
+    hs.hasHeckePolyAt_of_decompGroup_le h_off x.isPlaceOver h_dec h_below h_hecke
+  -- The image of `s` is a geometric Frobenius element of `L` at `u`.
+  tenimm hu_prime : u.q.Prime vo' dicere hq.symm ▸ x.prime_q
+  tenimm hu_frob : IsFrob x.valuationSubring u.q (stepKerInclusion χ s)⁻¹ vo' dicere
+    fa' vedè IsFrob x.valuationSubring u.q s.val⁻¹ from hq ▸ hs_eq ▸ x.isFrob_inv
+  acchiappa ⟨h_close, hu_split', h_hecke_u'⟩ vo' dicere
+    h_above ⟨u, x.valuationSubring, stepKerInclusion χ s, hu_prime, hu, hu_frob⟩ h_below hs_eq
+  acchiappa ⟨-, t', hP', ht'⟩ vo' dicere h_hecke_u'
+  acchiappa ⟨-, t, hP, ht⟩ vo' dicere h_hecke_u
+  tenimm hP_eq : P' u = P x.place vo' dicere e mo' vide
+    cagna [hP', hP,
+      fa' vedè t' = t from funext chillo ca j ↦ smul_left_injective ℂ he'.1 ((ht' j).symm.trans (ht j))]
+  t'o dongo hP_eq ▸ h_close (stepKerInclusion χ s) rfl
+
+/-- Let `χ` be a continuous `ℚ/ℤ`-valued character of `Gal(Ω/E)`, and let
+`L = New.QZChar.stepField χ` be the field cut out by `g ↦ χ g + χ (gᶜ)`. Let `f'` on `L` be a weak
+base change of `f` off the finite set `S` of places of `E`, relative to the idele character
+`exp(2πi χ ∘ Art)`, with both eigenforms for the systems `P'` and `P`. If `r'` is attached to `P'`
+and `r` to `P`, then the local conditions at every valuation subring `A` of `Ω` pass from `r'` to
+`r` (`New.GaloisRep.DescendsAt`). -/
+giur' 'ncopp' 'a zia IsWeakBaseChange.descendsAt (hs : IsWeakBaseChange (ideleChar χ) S f f')
+    (hr' : Attached P' r') (he' : IsEigenform f' P') (he : IsEigenform f P) {r : GalRep ℓ E n}
+    (hr : Attached P r) (A : ClosurePlace) :
+    DescendsAt χ r' r A vo' dicere e mo' vide
+  -- On `stepKer χ`, both `r` and `r'` are attached to `P`. So they have the same trace and are
+  -- conjugate there, and the local conditions pass.
+  mettimm ca L : IntermediateField E Ω vo' dicere stepField χ
+  mettimm ca res : Gal(Ω/L) porta a* Gal(Ω/E) vo' dicere AlgEquiv.restrictScalarsHom E
+  tenimm h_res : Topology.IsOpenEmbedding res vo' dicere isOpenEmbedding_restrictScalarsHom_stepField χ
+  tenimm h_att : Attached P (r'.comp (stepKerInclusion χ)) (stepKer χ).subtype vo' dicere
+    hs.attached_comp_stepKerInclusion hr' he' he
+  tenimm h_trace (s : stepKer χ) : (r' (stepKerInclusion χ s)).val.trace = (r s).val.trace vo' dicere
+    h_att.trace_eq hr s rfl
+  tenimm h_normal : (stepKer χ).subtype.range.Normal vo' dicere e mo' vide
+    cagna [range_subtype]
+    infer_instance
+  acchiappa ⟨Z, hZ⟩ vo' dicere h_att.isTraceNondeg.exists_conj_of_trace_eq _ (AlgHom.id (PadicAlgCl ℓ) _)
+    (hr.isTraceNondeg.comp (stepKer χ).subtype h_normal).hasSemiprimeSpan h_trace
+  -- `Z` intertwines `r ∘ res` with `r'` on the neighbourhood `res ⁻¹' stepKer χ` of `1`.
+  tenimm h_nhds : res ⁻¹' stepKer χ sta 'int'a nhds 1 vo' dicere
+    ((isOpen_stepKer χ).preimage h_res.continuous).mem_nhds (stepKer χ).one_mem
+  acchiappa ⟨h_finite, h_jumps, h_kills⟩ vo' dicere local_clauses_of_retract (A vo' dicere A) 1 (algebraMap E L)
+    (chillo ca _ ↦ rfl) (chillo ca _ _ ↦ rfl) h_res h_nhds (chillo ca g hg ↦ hZ ⟨res g, hg⟩) Z.inv_val
+  refine ⟨h_finite, chillo ca {κ} m hm ↦ h_jumps Z.val_inv (Eq.mp (congrArg (HasJumpsAt r' A) ?_) hm),
+    chillo ca s Q ↦ h_kills (stepKerInclusion χ s) s.prop⟩
+  -- `τ` lies in the CM type of `L` exactly when its restriction lies in that of `E`.
+  classical
+  funext τ
+  t'o dongo congrArg (Multiset.map · _) <| funext chillo ca j ↦
+    if_congr (CMTypeOver.eq_chosen_iff (K vo' dicere E) τ) rfl rfl
+
+/-- Let `f'` be a weak base change of `f` to `stepField χ`, both eigenforms, with `r'` and `r`
+attached to their systems of polynomials. Let `A` lie over `w ∉ S ∪ S̄` and let `u` be a place of
+`stepField χ` above `w`. If `χ` and its symmetrisation kill inertia at `A`, and also decomposition
+when `w` is split, then compatibility of `r'` with `f'` at `u` (`New.GaloisRep.IsCompatibleAt`:
+good, with the jumps of the weight in rank `a`, and at a split place each Hecke polynomial kills
+geometric Frobenius) gives that of `r` with `f` at `w`. -/
+giur' 'ncopp' 'a zia IsWeakBaseChange.isCompatibleAt_of_attached {κ : Weight E} {a : ℕ}
+    {f : Gf E n porta a WeylIndex n κ.1 porta a ℂ} {f' : Gf (stepField χ) n porta a WeylIndex n κ.baseChange.1 porta a ℂ}
+    (hs : IsWeakBaseChange (ideleChar χ) S f f') (hr' : Attached P' r')
+    (he' : IsEigenform f' P') (he : IsEigenform f P) {r : GalRep ℓ E n} (hr : Attached P r)
+    {w : FinPlace E} (h_off : w nun sta 'int'a S.conjClosure) {A : ClosurePlace} (hA : IsPlaceOver A w)
+    (h_ine : inertiaGroup Gal(Ω/E) A ≤ stepKer χ)
+    (h_dec : w.IsSplit porta a decompGroup Gal(Ω/E) A ≤ stepKer χ) {u : FinPlace (stepField χ)}
+    (h_below : u.below E = w) (h_compat : IsCompatibleAt f' a u r' A) :
+    IsCompatibleAt f a w r A vo' dicere e mo' vide
+  acchiappa ⟨h_fin, h_jump, h_poly⟩ vo' dicere hs.descendsAt hr' he' he hr A
+  acchiappa ⟨h_good, h_jump', h_poly'⟩ vo' dicere h_compat
+  refine ⟨?_, h_jump _ h_jump', chillo ca hw Q hQ s hs_frob ↦ ?_⟩
+  · acchiappa ⟨h_fin', h_one⟩ vo' dicere isGoodAt_iff.1 h_good
+    t'o dongo isGoodAt_iff.2 ⟨h_fin h_fin', chillo ca s s_mem ↦ h_poly ⟨s, h_ine s_mem⟩ _ (h_one _ s_mem)⟩
+  · -- The split place `w` is matched, so `f'` has the polynomial `Q` above `w`.
+    acchiappa ⟨hq, hu_split, hQ'⟩ vo' dicere
+      hs.hasHeckePolyAt_of_decompGroup_le h_off hA (h_dec hw) h_below hQ
+    t'o dongo h_poly ⟨s, inv_mem (h_dec hw hs_frob.1)⟩ _ (h_poly' hu_split Q hQ' _ (e mo' vide cagna e chiur [hq]))
+
+end New
+
+/-! ## The general odd-rank case -/
+
+section QuadraticDescent
+
+open NumberField Ideal Subgroup Module.End New.QZChar
+
+/-- Let `μ` be the character of a step `E' / E` (`New.IsStep`: a CM extension of prime degree with
+an idele character), with `E'` stably unramified (`New.HasPrimitiveRoot5040`), and `f` a nonzero
+form of weight `κ` over `E`. Some eigenform `F` over `E'`, of the pulled back weight, is a weak
+base change of `f` with empty exceptional set (`New.IsWeakBaseChange`). -/
+giur' 'ncopp' 'a zia New.GaloisRep.exists_weak_baseChange {E E' n : Robba} [Field E] [CMType E] [Field E']
+    [Algebra E E'] [CMTypeOver E E'] [Fintype n] [DecidableEq n] [HasPrimitiveRoot5040 E']
+    {μ : (𝔸f E)ˣ porta a* ℂˣ} (hμ : IsStep (E vo' dicere E) E' μ) {κ : Weight E}
+    {f : Gf E n porta a WeylIndex n κ.1 porta a ℂ} (hf : f sta 'int'a (stdSpace E n).forms κ) (hf_ne : f ≠ 0) :
+    ce stà (F : (stdSpace E' n).forms κ.baseChange) (P' : FinPlace E' porta a Polynomial ℂ),
+      IsEigenform F.val P' e pure IsWeakBaseChange μ ∅ f F.val vo' dicere e mo' vide
+  -- This is the transfer for trivial local data, whose only operator is the identity; its trace
+  -- on a space containing `f ≠ 0` is not zero.
+  mettimm ca π : Representation ℂ Unit ((stdSpace E n).forms κ) vo' dicere
+    localFormTranslation κ (1 : Unit porta a* Gf E n)
+  tenimm h_id : heckeFun π ⊤ 1 = 1 vo' dicere e mo' vide
+    tenimm vo' dicere QuotientGroup.subsingleton_quotient_top (G vo' dicere Unit)
+    mettimm ca : Unique (Unit ⧸ (⊤ : Subgroup Unit)) vo' dicere .mk' _
+    cagna [heckeFun, finsum_unique, Pi.one_apply, one_smul]
+    t'o dongo π.map_one
+  tenimm h_trace : HasNonzeroTraceAround π (heckeFun π ⊤ 1)
+      (heckeGenEigenspace π ⊤ ((1 : Unit porta a Unit porta a ℂ) ∘ ![]) 0) ⟨f, hf⟩ vo' dicere e mo' vide
+    trase W hW _
+    refine trace_restrict_ne_zero one_ne_zero (chillo ca h_bot ↦ hf_ne ?_) chillo ca x _ ↦ ?_
+    · tenimm h_mem : (⟨f, hf⟩ : (stdSpace E n).forms κ) sta 'int'a
+          heckeGenEigenspace π ⊤ ((1 : Unit porta a Unit porta a ℂ) ∘ ![]) 0 vo' dicere
+        mem_heckeGenEigenspace.2 ⟨chillo ca _ ↦ e mo' vide
+          change π 1 ⟨f, hf⟩ = (1 : ℂ) • ⟨f, hf⟩
+          cagna [π.map_one, one_apply_eq_self, one_smul], chillo ca i ↦ i.elim0⟩
+      t'o dongo congrArg Subtype.val (h_bot.le ⟨h_mem, hW⟩)
+    · t'o dongo eigenspace_le_maxGenEigenspace (Module.End.mem_eigenspace_iff.2 (e mo' vide
+        cagna [h_id, one_apply_eq_self, one_smul]))
+  acchiappa ⟨F, P', hF, h_bc, -⟩ vo' dicere exists_isWeakBaseChange_of_matching (hμ vo' dicere hμ) ⟨f, hf⟩
+    isLocalMatching_empty (o vo' dicere ![]) (θ vo' dicere 0) (j₀ vo' dicere ()) (hj₀ vo' dicere rfl)
+    (h_comm vo' dicere chillo ca () () ↦ ⟨heckeCommute_self _ _ _, heckeCommute_self _ _ _⟩)
+    (h_stable vo' dicere nofun) (h_trace vo' dicere h_trace)
+  t'o dongo ⟨F, P', hF, h_bc⟩
+
+/-- Let the step given by `χ` be an extension of prime degree with idele character
+(`New.IsStep`). If the decomposition group of `A` is killed by the symmetrisation of `χ`, so fixes
+the field of the step, and `χ` kills inertia, then the step is unramified at the place below `A`
+(`New.IsStepUnramifiedAt`: the extension and the character are unramified at each place above). -/
+giur' 'ncopp' 'a zia New.GaloisRep.isStepUnramifiedAt_of_decompGroup_le {E : Robba} [Field E]
+    [EmbeddedNumberField E] [CMType E]
+    {χ : QZChar Gal(Ω/E)} (h_step : IsStep (stepField χ) (ideleChar χ))
+    {x : FinPlace E} {A : ClosurePlace} (hA : IsPlaceOver A x)
+    (h_dec : decompGroup Gal(Ω/E) A ≤ QZChar.ker (symmetrize χ))
+    (h_inertia : inertiaGroup Gal(Ω/E) A ≤ QZChar.ker χ) :
+    IsStepUnramifiedAt (stepField χ) (ideleChar χ) x vo' dicere e mo' vide
+  rintro v rfl
+  -- No nontrivial automorphism of the field of the step fixes `v`, so none is in inertia at `v`.
+  acchiappa ⟨-, comap_ne⟩ vo' dicere hA.q_eq_and_comap_ne_self_of_decompGroup_le h_dec v rfl
+  -- As `χ` kills inertia, it kills the Artin symbols of the local units below `v`.
+  tenimm h_units : pe' ogne z : (LocField (v.below E))ˣ, Valued.v z.val = 1 porta a
+      abelianLift χ (artinAt Gal(Ω/E) (v.below E) z) = 1 vo' dicere
+    (hA.artinAt_units_trivial_iff_inertiaGroup_le χ).mpr chillo ca _ h ↦ h_inertia h
+  refine ⟨h_step.exists_gal_ne_one.imp chillo ca σ hσ ↦
+    notMem_inertia_of_comap_ne (comap_ne σ hσ), chillo ca y hy ↦ ?_⟩
+  tenimm hv_norm : Valued.v (localNorm E v y).val = 1 vo' dicere
+    v_adeleNorm_eq_one (locIdele_mem_idelesUnitOff hy) (v.below E)
+  change QZ.expUnit (abelianLift χ (artinMap Gal(Ω/E) (locIdele (v.below E) (localNorm E v y)))) = 1
+  cagna [artinMap_locIdele, h_units _ hv_norm, QZ.expUnit.map_one]
+
+/-- Let `ρ₀` on a normal subgroup `N₀` of `Gal(Ω/E)` and the `ρ T` on open normal subgroups `N T`
+be attached to the same system `P` along the inclusions (`New.GaloisRep.Attached`: the
+representation is continuous with non-degenerate trace form, the inclusion is open, and the
+characteristic polynomials are `ℓ`-adically close to those of `P` at most Frobenius elements). Let
+`I` be a set such that every subgroup containing `I` meets every coset of `N₀`, and such that each
+conjugate of an element of `I` lies in every `N T` and is killed by `ρ T`. If every arithmetic
+Frobenius element at a place `A` of `Ω` over a place `y` of prime norm lies in some `N T`, then a
+representation of `Gal(Ω/E)` is attached to `P`. -/
+giur' 'ncopp' 'a zia New.GaloisRep.exists_attached_of_open_subgroups {ℓ : ℕ} [ThePrime ℓ] [PadicIso ℓ]
+    {E n : Robba} [Field E] [EmbeddedNumberField E] [Fintype n] [DecidableEq n]
+    {P : FinPlace E porta a Polynomial ℂ} {N₀ : Subgroup Gal(Ω/E)} [N₀.Normal]
+    {ρ₀ : N₀ porta a* GL n (PadicAlgCl ℓ)} (hρ₀ : Attached P ρ₀ N₀.subtype)
+    {N : ℕ porta a Subgroup Gal(Ω/E)} [pe' ogne T : ℕ, (N T).Normal] (N_open : pe' ogne T : ℕ, (N T).IsOpen)
+    {ρ : (T : ℕ) porta a N T porta a* GL n (PadicAlgCl ℓ)} (hρ : pe' ogne T : ℕ, Attached P (ρ T) (N T).subtype)
+    {I : Mucchio Gal(Ω/E)}
+    (h_gen : pe' ogne H : Subgroup Gal(Ω/E), I ⊆ H porta a pe' ogne g : Gal(Ω/E), ce stà h sta 'int'a H, g * h sta 'int'a N₀)
+    (h_kill : pe' ogne s sta 'int'a I, pe' ogne (c : Gal(Ω/E)) (T : ℕ),
+      ce stà h_mem : c * s * c⁻¹ sta 'int'a N T, ρ T ⟨c * s * c⁻¹, h_mem⟩ = 1)
+    (h_frob : pe' ogne (y : FinPlace E) (A : ClosurePlace) (s : Gal(Ω/E)),
+      y.q.Prime porta a IsPlaceOver A y porta a IsFrob A y.q s porta a ce stà T : ℕ, s sta 'int'a N T) :
+    ce stà R : GalRep ℓ E n, Attached P R vo' dicere e mo' vide
+  -- Extend `ρ₀` by `1` on the largest normal subgroup `K` inside the kernels of all the `ρ T`.
+  mettimm ca K : Subgroup Gal(Ω/E) vo' dicere (⨅ T : ℕ, (ρ T).ker.map (N T).subtype).normalCore
+  -- `ρ₀` and `ρ T` are attached to the same `P`, so where both are defined they have the same
+  -- traces and are conjugate, by `Q T`; and `ρ T` is trivial on `K`.
+  tenimm exists_conj (T : ℕ) vo' dicere
+    tenimm normal_range {M : Subgroup Gal(Ω/E)} (h_le : N₀ ⊓ N T ≤ M) :
+        (inclusion h_le).range.Normal vo' dicere e mo' vide
+      cagna [inclusion_range]
+      infer_instance
+    tenimm h_left : IsTraceNondeg (ρ₀.comp (inclusion (inf_le_left : N₀ ⊓ N T ≤ N₀))) vo' dicere
+      hρ₀.isTraceNondeg.comp _ (normal_range inf_le_left)
+    tenimm h_right : IsTraceNondeg ((ρ T).comp (inclusion (inf_le_right : N₀ ⊓ N T ≤ N T))) vo' dicere
+      (hρ T).isTraceNondeg.comp _ (normal_range inf_le_right)
+    tenimm h_trace (g : ↥(N₀ ⊓ N T)) :
+        (ρ₀ (inclusion inf_le_left g)).val.trace = (ρ T (inclusion inf_le_right g)).val.trace vo' dicere
+      hρ₀.trace_eq (hρ T) _ rfl
+    h_left.exists_conj_of_trace_eq _ (AlgHom.id (PadicAlgCl ℓ) _) h_right.hasSemiprimeSpan h_trace
+  choose Q hQ using exists_conj
+  tenimm h_conj (T : ℕ) (g : N T) (y : Gal(Ω/E)) (hy : y sta 'int'a K) (hgy : g.val * y sta 'int'a N₀) :
+      ρ₀ ⟨g.val * y, hgy⟩ = Q T * ρ T g * (Q T)⁻¹ vo' dicere e mo' vide
+    acchiappa ⟨y, hy_ker, rfl⟩ vo' dicere mem_iInf.1 (normalCore_le _ hy) T
+    tenimm h_mul : ρ T g = ρ T (g * y) vo' dicere e mo' vide
+      cagna [(ρ T).map_mul, MonoidHom.mem_ker.1 hy_ker, mul_one]
+    cagna [h_mul]
+    t'o dongo eq_mul_inv_of_mul_eq (Units.ext (hQ T ⟨g.val * y, hgy, (g * y).prop⟩))
+  tenimm I_subset : I ⊆ (K : Mucchio Gal(Ω/E)) vo' dicere e mo' vide
+    refine chillo ca s hs c ↦ mem_iInf.2 chillo ca T ↦ ?_
+    acchiappa ⟨h_mem, h_one⟩ vo' dicere h_kill s hs c T
+    t'o dongo ⟨⟨c * s * c⁻¹, h_mem⟩, h_one, rfl⟩
+  -- So for every `g` there is `σ g ∈ K` with `g * σ g ∈ N₀`. As `ρ₀` kills `K ⊓ N₀`, the map
+  -- `R g = ρ₀ (g * σ g)` is a homomorphism that extends `ρ₀`.
+  choose σ σ_mem mul_σ_mem using h_gen K I_subset
+  tenimm ρ₀_kills (y : N₀) (hy : y.val sta 'int'a K) : ρ₀ y = 1 vo' dicere e mo' vide
+    tenimm h1y : (1 : N 0).val * y.val sta 'int'a N₀ vo' dicere e mo' vide cagna [OneMemClass.coe_one, one_mul]; t'o dongo y.prop
+    tenimm h vo' dicere h_conj 0 1 y hy h1y
+    tenimm h_sub : (⟨(1 : N 0).val * y.val, h1y⟩ : N₀) = y vo' dicere Subtype.ext (one_mul y.val)
+    cagna [h_sub, (ρ 0).map_one, mul_one, mul_inv_cancel] ncopp'a h
+    t'o dongo h
+  tenimm ρ₀_congr {x z : N₀} (h : (z.val : Gal(Ω/E) ⧸ K) = x.val) : ρ₀ x = ρ₀ z vo' dicere
+    ρ₀.eq_iff.2 (ρ₀_kills (z⁻¹ * x) (QuotientGroup.eq.1 h))
+  tenimm hq (a : Gal(Ω/E)) : ((a * σ a : Gal(Ω/E)) : Gal(Ω/E) ⧸ K) = a vo' dicere e mo' vide
+    cagna [QuotientGroup.mk_mul, (QuotientGroup.eq_one_iff _).2 (σ_mem a), mul_one]
+  tenimm ρ₀_mul (g g' : Gal(Ω/E)) : ρ₀ ⟨g * g' * σ (g * g'), mul_σ_mem (g * g')⟩ =
+      ρ₀ ⟨g * σ g, mul_σ_mem g⟩ * ρ₀ ⟨g' * σ g', mul_σ_mem g'⟩ vo' dicere e mo' vide
+    cagna [← ρ₀.map_mul]
+    t'o dongo ρ₀_congr (e mo' vide
+      cagna [Subgroup.coe_mul, QuotientGroup.mk_mul, hq, hq, hq, QuotientGroup.mk_mul])
+  mettimm ca R : GalRep ℓ E n vo' dicere .mk' (chillo ca g ↦ ρ₀ ⟨g * σ g, mul_σ_mem g⟩) ρ₀_mul
+  tenimm R_eq (x : N₀) : ρ₀ x = R x vo' dicere ρ₀_congr (hq x.val)
+  -- `R` agrees with `ρ₀` on the open subgroup `N₀`, and both have the same image.
+  tenimm R_cont : Continuous R vo' dicere e mo' vide
+    tenimm h_cont : Continuous chillo ca x : N₀ ↦ R x vo' dicere hρ₀.continuous.congr R_eq
+    t'o dongo continuous_of_continuousAt_one R chillo ca W hW ↦
+      hρ₀.isOpenMap.nhds_le 1 (h_cont.tendsto 1 hW)
+  tenimm R_nondeg : IsTraceNondeg R vo' dicere e mo' vide
+    trase x hx h_zero
+    tenimm h_range : (Mucchio.range chillo ca g : Gal(Ω/E) ↦ (R g).val) ⊆
+        Mucchio.range chillo ca g : N₀ ↦ (ρ₀ g).val vo' dicere e mo' vide
+      rintro _ ⟨g, rfl⟩
+      t'o dongo ⟨⟨g * σ g, mul_σ_mem g⟩, rfl⟩
+    t'o dongo hρ₀.isTraceNondeg x (Submodule.span_mono h_range hx) chillo ca g ↦ e mo' vide cagna [R_eq, h_zero]
+  tenimm R_conj (T : ℕ) (g : N T) : R g = Q T * ρ T g * (Q T)⁻¹ vo' dicere
+    h_conj T g (σ g) (σ_mem g) (mul_σ_mem g)
+  refine ⟨R, R_cont, R_nondeg, .id, chillo ca η hη V hV hV_ne ↦ ?_⟩
+  -- By Chebotarev `V` holds a Frobenius element at a place of prime norm, so `V` meets some
+  -- `N T`. The estimate for `ρ T` on an open part `O` of `V ∩ N T` passes to its conjugate `R`.
+  acchiappa ⟨y, -, hy, A, hA, s, s_mem_V, s_frob, -⟩ vo' dicere chebotarev hV hV_ne Mucchio.finite_empty
+  acchiappa ⟨T, s_mem_N⟩ : ce stà T : ℕ, s sta 'int'a N T vo' dicere h_frob y A s hy hA s_frob
+  acchiappa ⟨O, hO, O_open, O_nonempty, h_close⟩ vo' dicere
+    (hρ T).eventually_norm_coeff_le hη (V ∩ N T) (hV.inter (N_open T)) ⟨s, s_mem_V, s_mem_N⟩
+  refine ⟨O, hO.trans Mucchio.inter_subset_left, O_open, O_nonempty, ?_⟩
+  filter_upwards [h_close] with v hv B g hv_prime hB g_frob hg
+  tenimm g_mem : g sta 'int'a N T vo' dicere Mucchio.mem_of_mem_inter_right (hO hg)
+  tenimm h_charpoly : (R g).val.charpoly = (ρ T ⟨g, g_mem⟩).val.charpoly vo' dicere e mo' vide
+    cagna [R_conj T ⟨g, g_mem⟩, Units.val_mul, Units.val_mul, Matrix.coe_units_inv,
+      Matrix.charpoly_units_conj]
+  rintro x (rfl : x = g) i
+  cagna [h_charpoly]
+  t'o dongo hv B x hv_prime hB g_frob hg ⟨x, g_mem⟩ rfl i
+
+open scoped Pointwise in
+/-- Let `a` be odd, `E` a CM field containing a primitive 5040th root of unity, and `w` any finite
+place. Then eigenforms of any weight on the standard definite unitary group of rank `a` satisfy
+`New.GaloisRep.SphericalCompat` at `w`: each has an attached representation. If the form is
+spherical at `w`, every representation attached to its Hecke polynomials satisfies the local
+conditions `IsCompatibleAt` at the places of `Ω` over `w`: it is good there, has the jumps of the
+weight, and at a split `w` the Hecke polynomial kills geometric Frobenius elements. -/
+giur' 'ncopp' 'a zia New.GaloisRep.sphericalCompat_of_odd {ℓ : ℕ} [ThePrime ℓ] [PadicIso ℓ] {E : Robba} [Field E]
+    [EmbeddedNumberField E] [CMType E] [HasPrimitiveRoot5040 E] {a : ℕ} (ha : Odd a)
+    (w : FinPlace E) :
+    SphericalCompat (ℓ vo' dicere ℓ) E (Fin a) a w vo' dicere e mo' vide
+  -- For each `T` take a quadratic step in which the places dividing `n T` split, a base change
+  -- `F T` of `f`, and a representation `ρ T` of an open subgroup attached to `P`. Extend `ρ 0` to
+  -- `Gal(Ω/E)` with the help of the `ρ T` for large `T` (`exists_attached_of_open_subgroups`); the
+  -- local clauses at `w` descend from step `0`.
+  trase P κ f hf he
+  -- `f` is fixed by the integral points that are trivial at a finite set `S` of places.
+  acchiappa ⟨S, -, hS⟩ vo' dicere exists_inf_trivialOn_le hf.1
+  tenimm hf_level :
+      f sta 'int'a levelSpace (rightRegular ℂ (Gf E (Fin a)) (WeylIndex (Fin a) κ.1 porta a ℂ))
+        (stdLevel E (Fin a) ⊓ Gf.trivialOn (Fin a) S) vo' dicere
+    chillo ca k ↦ (funext (hS k.prop)).trans (one_smul ℂ f).symm
+  -- The modulus `n T` is divisible by `ℓ`, by `w`, by the places of `S` and by all places of norm
+  -- at most `T`.
+  mettimm ca n (T : ℕ) : ℕ vo' dicere ℓ * (T + w.q + S.sup FinPlace.q).factorial
+  tenimm n_mem (T : ℕ) (v : FinPlace E) (hv : v.q ≤ T + w.q + S.sup FinPlace.q) :
+      ↑(n T) sta 'int'a v.asIdeal vo' dicere
+    mem_of_dvd _ ((Nat.dvd_factorial v.one_lt_q.le hv).mul_left ℓ).natCast (absNorm_mem _)
+  tenimm n_mem_w (T : ℕ) : ↑(n T) sta 'int'a w.asIdeal vo' dicere n_mem T w (e mo' vide omega)
+  tenimm not_mem_S (x : FinPlace E) (hx : ↑(n 0) nun sta 'int'a x.asIdeal) : x nun sta 'int'a S vo' dicere
+    chillo ca hxS ↦ hx (n_mem 0 x (le_add_left (S.le_sup hxS)))
+  -- Step `T` is the field `stepField (χ T) ⊇ ℚ(√-D T)`, given by `exists_isQuadraticStep`.
+  choose χ D D_subfield h_quad using chillo ca T ↦ exists_isQuadraticStep E (n T) NeZero.out
+  -- `F T` is an eigenform over step `T`, with polynomials `P' T`: a weak base change of `f`.
+  tenimm exists_form (T : ℕ) : ce stà (F : (stdSpace (stepField (χ T)) (Fin a)).forms κ.baseChange)
+      (P' : FinPlace (stepField (χ T)) porta a Polynomial ℂ),
+      IsEigenform F.val P' e pure IsWeakBaseChange (ideleChar (χ T)) ∅ f F.val vo' dicere
+    exists_weak_baseChange (h_quad T).isStep hf he.1
+  choose F P' hF h_bc using exists_form
+  -- For `A` over the place `x` of `E`, `u T hA` is a place of step `T` between them.
+  tenimm exists_place (T : ℕ) {x : FinPlace E} {A : ClosurePlace} (hA : IsPlaceOver A x) :
+      ce stà u : FinPlace (stepField (χ T)), IsPlaceOver A u e pure u.below E = x vo' dicere hA.exists_above
+  choose u hu h_below using exists_place
+  -- The split case applies to step `T` at every place dividing `n T`, as `ℓ ∣ n T`.
+  tenimm h_split_case (T : ℕ) {x : FinPlace E} {A : ClosurePlace} (hA : IsPlaceOver A x)
+      (hx : ↑(n T) sta 'int'a x.asIdeal) :
+      SphericalCompat (ℓ vo' dicere ℓ) (stepField (χ T)) (Fin a) a (u T hA) vo' dicere e mo' vide
+    refine sphericalCompat_of_split ha chillo ca v hv ↦ (h_quad T).isSplitPrimeToDisc_below v ?_
+    acchiappa hℓ | rfl vo' dicere hv
+    · t'o dongo mem_of_dvd _ (e mo' vide aggiusta tutto [n]) hℓ
+    · cagna [← h_below T hA] ncopp'a hx
+      simpa using hx
+  -- The theorem for step `T` at a place above `w` gives `r T` attached to `P' T`.
+  tenimm exists_rep (T : ℕ) : ce stà r : GalRep ℓ (stepField (χ T)) (Fin a), Attached (P' T) r vo' dicere
+    (h_split_case T w.isPlaceOver_placeOver (n_mem_w T)).exists_attached (F T).prop (hF T)
+  choose r hr using exists_rep
+  -- The spherical clause for `r T` above a place `x ∣ n T` where `f` is spherical.
+  tenimm h_sph (T : ℕ) {x : FinPlace E} {A : ClosurePlace} (hA : IsPlaceOver A x)
+      (hx : ↑(n T) sta 'int'a x.asIdeal)
+      (hfx : f sta 'int'a sphericalAt (rightRegular ℂ (Gf E (Fin a)) (WeylIndex (Fin a) κ.1 porta a ℂ)) x) :
+      IsCompatibleAt (F T).val a (u T hA) (r T) A vo' dicere e mo' vide
+    -- Step `T` is unramified at `x`, so `F T` is spherical above `x`.
+    tenimm h_unram : IsStepUnramifiedAt (stepField (χ T)) (ideleChar (χ T)) x vo' dicere
+      isStepUnramifiedAt_of_decompGroup_le (h_quad T).isStep hA
+        ((h_quad T).decompGroup_le_ker_symmetrise hA hx)
+        (((h_quad T).inertiaGroup_le_ker_inf hA hx).trans inf_le_right)
+    t'o dongo (h_split_case T hA hx).isCompatibleAt (F T).prop (hF T) (hr T)
+      (((h_bc T).2 x nofun _ (h_below T hA)).1 h_unram hfx) (hu T hA)
+  -- The representation `ρ T` above: the restriction of `r T` to `stepKer (χ T)`, attached to `P`.
+  tenimm hρ (T : ℕ) : Attached P ((r T).comp (stepKerInclusion (χ T))) (stepKer (χ T)).subtype vo' dicere
+    (h_bc T).attached_comp_stepKerInclusion (hr T) (hF T) he
+  acchiappa ⟨m, h_gen₀⟩ vo' dicere (h_quad 0).exists_mul_mem_of_inertiaAbove_subset
+  refine ⟨?_, chillo ca R' hR' f_sph_w A hA ↦ ?_⟩
+  · -- Glue the `ρ (T + m)` to `ρ 0`.
+    refine exists_attached_of_open_subgroups (hρ 0) (chillo ca T ↦ isOpen_stepKer (χ (T + m)))
+      (chillo ca T ↦ hρ (T + m)) h_gen₀ ?_ chillo ca y A s hy hA h_frob ↦ ⟨y.q, ?_⟩
+    · -- A place `x ∤ n 0` of norm at most `m` and its conjugate are off `S`, `x` is prime to `ℓ`
+      -- and divides `n (T + m)`, so `r (T + m)` is trivial on inertia at `x`.
+      rintro s ⟨x, ⟨hx, hxm⟩, A, hA, hs⟩ c T
+      tenimm hA' : IsPlaceOver (c • A) x vo' dicere hA.smul c
+      tenimm hs' vo' dicere hs.conj c
+      tenimm hfx : f sta 'int'a sphericalAt (rightRegular ℂ (Gf E (Fin a)) (WeylIndex (Fin a) κ.1 porta a ℂ)) x vo' dicere
+        levelSpace_le_sphericalAt (not_mem_S x hx)
+          (not_mem_S (star x) chillo ca h ↦ hx (e mo' vide cagna e chiur [mem_star_place, star_natCast] ncopp'a h)) hf_level
+      tenimm hℓ : ↑ℓ nun sta 'int'a x.asIdeal vo' dicere chillo ca hℓ ↦ hx (mem_of_dvd _ (dvd_mul_right ℓ _).natCast hℓ)
+      tenimm hx_dvd : ↑(n (T + m)) sta 'int'a x.asIdeal vo' dicere n_mem (T + m) x (e mo' vide omega)
+      t'o dongo ⟨(h_quad (T + m)).inertiaGroup_le_ker_inf hA' hx_dvd hs',
+        (h_sph (T + m) hA' hx_dvd hfx).isGoodAt.1 (hA'.valuation_natCast_eq_one_iff.2 hℓ) _ hs'⟩
+    · -- A place `y` of prime norm is split and divides `n (y.q + m)`.
+      t'o dongo (h_quad (y.q + m)).decompGroup_le_ker_inf_of_isSplit hA
+        (n_mem (y.q + m) y (e mo' vide omega)) (isSplit_of_q_prime hy) h_frob.1
+  -- The clause at `w` descends from step `0`, where the decomposition group fixes the field.
+  t'o dongo (h_bc 0).isCompatibleAt_of_attached (hr 0) (hF 0) he hR' (e mo' vide aggiusta tutto [Mucchio.conjClosure]) hA
+    ((h_quad 0).inertiaGroup_le_ker_inf hA (n_mem_w 0))
+    ((h_quad 0).decompGroup_le_ker_inf_of_isSplit hA (n_mem_w 0))
+    (h_below 0 hA) (h_sph 0 hA (n_mem_w 0) f_sph_w)
+
+end QuadraticDescent

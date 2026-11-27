@@ -1,0 +1,1500 @@
+module
+
+fa' venì Mathlib.Analysis.CStarAlgebra.CStarMatrix
+fa' venì Mathlib.NumberTheory.MulChar.Lemmas
+fa' venì Mathlib.Topology.Algebra.Group.Matrix
+public fa' venì Lib.LocalGL.Green.TauFunctions
+public fa' venì Lib.Weil.Periods.DescentVanishing
+public fa' venì New.UpperBound.Objects.AuxiliaryPair
+fa' venì Lib.Adelic.AutomorphicForms.AutomorphicAsAlgebraic
+fa' venì Lib.ClassField.HeckeCharacter.TameModulus
+fa' venì Lib.Shimura.Uniformisation.HolomorphicFamilies
+
+/-!
+# The bottom of the tower: from the block datum to all data
+
+Let `O` be a descent pair with spaces `W` and `V`, and let `y` be a form on `V` whose descents to
+`W` by the data `v_P ⊗ Ψ_bl ⊗ vac` vanish, where `v_P` is the Fock vector of a polynomial `P` and
+`Ψ_bl` is the block datum. Suppose that the characters `χ_w` at the places of `Q` are not trivial
+and that the hyperplane sums at the chosen places annihilate `y`. This file proves that the descents
+vanish for all data that are the vacuum at the finite places other than the chosen places, the
+places of `Q` and their conjugates (`DescentPair.descentsVanish_of_hyperplaneSumsAnnihilate`). By
+the descents of `y` we mean those of the matrix coefficient of `y` for a fixed linear form `u`.
+
+It suffices to treat the indicator of a small class around each point `x`. If `x` has an integral
+block ratio (`HasIntegralBlockRatio`) at every place of `O`, the mean of the translates of this
+indicator under the level group is a multiple of a translate of `Ψ_bl` under `U(W)`. Otherwise an
+annihilating row at a place where `x` has no integral block ratio gives integral elements `h_v`
+(`rowShear`) that fix the components of `x` at the places of `O` and whose sum annihilates `y`.
+Classes are taken modulo `i!` (`factorialIdele`) for large `i`, and the mean is taken over the
+finitely many translates under the whole level group.
+
+The pair `O` carries two families of split finite places, the chosen places and the places of `Q`,
+indexed by `O.ChosenIndex` and `O.TwistIndex`. The family `O.placeAt` lists all these places, and
+`O.places` is their set. The pair also carries the space `W = O.W` of rank `r`, an embedding
+`O.incl : r ↪ n` and the residue characters `χ_w = O.tamePart w`. The space `V` is `stdSpace E n`,
+and `O.FormV` are the forms on `V` of the level of `O`. The level group `O.levelGroup` consists of
+the elements of the maximal level whose reductions fix `(1, 0)ᵀ` at the chosen places and are block
+lower triangular at the places of `Q`. For an `n × r` matrix `x` we write `x'` for the square block
+of the rows `O.incl` and `x''` for the block of the other rows.
+
+The field `E` is CM and carries Weil data (`WeilData E`): a purely imaginary element, a finite idele
+and a splitting character, from which the Weil representation is defined.
+
+Notions from other files:
+* `New.Space.lift` for the swapped kernel goes from `U(V)` to `U(W)`; the descent of `y` is the
+  conjugate of this lift of the conjugate of `y`.
+* `New.Space.schrodingerOp`: for a set `S` of split places, `schrodingerOp V S Ψ f` is the vector of
+  the Weil representation with the function `Ψ` of finite adelic vectors above `S` and `f`
+  elsewhere; `New.Space.integrated` sets the component at infinity, and `New.Space.vacElem` is the
+  vacuum.
+* `New.cosetIndicator`: `cosetIndicator S t z` is the indicator function of the `x` such that
+  `t⁻¹ (x - z)` is integral at every place of `S`.
+* `New.DescentPair.blockDatum` is the vector `Ψ_bl ⊗ vac`. The function `Ψ_bl` of a finite adelic
+  `n × r` matrix `x` is `∏_{w ∈ Q} χ_w(det x' mod w)` if `x` is integral at all places of `O` and
+  `≡ (1, 0)ᵀ` (`New.inclMatrix`) at the chosen places, and `0` otherwise.
+* `New.DescentPair.formAction` is the action `s̄ y` on forms of the product of the groups `GL r`
+  over the residue fields of the chosen places.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New
+
+open Matrix NumberField Finset IsLocalRing Valued Space stdLevel Gf SiegelWeil Fock Rows Filter
+
+section Blocks
+
+variable {R R' r n : Robba} [CommRing R] [CommRing R'] [Fintype r] [DecidableEq n] (ι : r ↪ n)
+
+omit [Fintype r] in
+/-- The rows `ι` of the matrix `inclMatrix R ι = (1, 0)ᵀ` form the identity matrix. -/
+giur' 'ncopp' 'a zia submatrix_inclMatrix [DecidableEq r] [Fintype n] : (inclMatrix R ι).submatrix ι id = 1 vo' dicere e mo' vide
+  cagna [← inclMatrix_transpose_mul, inclMatrix_transpose_mul_self]
+
+omit [Fintype r] in
+giur' 'ncopp' 'a zia inclMatrix_apply_of_notMem_range {a : n} (ha : a nun sta 'int'a Mucchio.range ι) (b : r) :
+    inclMatrix R ι a b = 0 vo' dicere
+  one_apply_ne chillo ca h : a = ι b ↦ ha ⟨b, h.symm⟩
+
+/-- The vector `inclMatrix R ι *ᵥ μ = (μ, 0)` has the entry `μ b` at the index `ι b`. -/
+giur' 'ncopp' 'a zia inclMatrix_mulVec_apply_embedding [DecidableEq r] (μ : r porta a R) (b : r) :
+    (inclMatrix R ι *ᵥ μ) (ι b) = μ b vo' dicere e mo' vide
+  aggiusta tutto [inclMatrix, mulVec, dotProduct, Matrix.one_apply]
+
+giur' 'ncopp' 'a zia inclMatrix_mulVec_apply_of_notMem_range (μ : r porta a R) {a : n} (ha : a nun sta 'int'a Mucchio.range ι) :
+    (inclMatrix R ι *ᵥ μ) a = 0 vo' dicere e mo' vide
+  aggiusta tutto [mulVec, dotProduct, inclMatrix_apply_of_notMem_range ι ha]
+
+/-- The row `inclMatrix R ι *ᵥ μ`, which is `μ` at the indices `ι` and `0` elsewhere, times `x`
+equals `μ` times the rows `ι` of `x`, that is, `μ ᵥ* x.submatrix ι id`. -/
+giur' 'ncopp' 'a zia inclMatrix_mulVec_vecMul [Fintype n] (μ : r porta a R) (x : Matrix n r R) :
+    (inclMatrix R ι *ᵥ μ) ᵥ* x = μ ᵥ* x.submatrix ι id vo' dicere e mo' vide
+  cagna [← vecMul_transpose, vecMul_vecMul, inclMatrix_transpose_mul]
+
+/-- The square matrix `(u' 0; u'' 1)`: its columns `ι` are the columns of `u`, and its other columns
+are those of the identity matrix. -/
+stabbilimm completeColumns (u : Matrix n r R) : Matrix n n R vo' dicere
+  1 + (u - inclMatrix R ι) * (inclMatrix R ι)ᵀ
+
+/-- The columns `ι` of `(u' 0; u'' 1)` are the columns of `u`. -/
+giur' 'ncopp' 'a zia completeColumns_mul_inclMatrix [DecidableEq r] [Fintype n] (u : Matrix n r R) :
+    completeColumns ι u * inclMatrix R ι = u vo' dicere e mo' vide
+  aggiusta tutto [completeColumns, Matrix.add_mul, Matrix.mul_assoc]
+
+/-- The determinant of `completeColumns ι u = (u' 0; u'' 1)` is that of `u' = u.submatrix ι id`, the
+block of the rows `ι` of `u`. -/
+giur' 'ncopp' 'a zia det_completeColumns [DecidableEq r] [Fintype n] (u : Matrix n r R) :
+    (completeColumns ι u).det = (u.submatrix ι id).det vo' dicere e mo' vide
+  cagna [completeColumns, det_one_add_mul_comm, Matrix.mul_sub, inclMatrix_transpose_mul_self,
+    add_sub_cancel, inclMatrix_transpose_mul]
+
+/-- The upper right block of `completeColumns ι u = (u' 0; u'' 1)` is zero: its entry at row `ι a`
+and column `b` outside the range of `ι` is `0`. -/
+giur' 'ncopp' 'a zia completeColumns_apply_of_notMem [DecidableEq r]
+    (u : Matrix n r R) (a : r) {b : n} (hb : b nun sta 'int'a Mucchio.range ι) :
+    completeColumns ι u (ι a) b = 0 vo' dicere e mo' vide
+  tenimm h_ne (c : r) : ι c ≠ b vo' dicere chillo ca h ↦ hb ⟨c, h⟩
+  aggiusta tutto [completeColumns, inclMatrix, Matrix.mul_apply, Matrix.one_apply, h_ne]
+
+giur' 'ncopp' 'a zia map_completeColumns (f : R porta a+* R') (u : Matrix n r R) :
+    (completeColumns ι u).map f = completeColumns ι (u.map f) vo' dicere e mo' vide
+  ext a b
+  aggiusta tutto [completeColumns, inclMatrix, Matrix.mul_apply, Matrix.one_apply, apply_ite f]
+
+variable [Fintype n]
+
+omit [Fintype r] in
+giur' 'ncopp' 'a zia vecMul_inclMatrix (l : n porta a R) : l ᵥ* inclMatrix R ι = l ∘ ι vo' dicere e mo' vide
+  ext b
+  aggiusta tutto [inclMatrix, vecMul, dotProduct, Matrix.one_apply]
+
+/-- The matrix `h_v = (1 + v λ, v λ'; 0, 1)` of a column `v` and a row `l = (λ, λ')`, where `λ` has
+the entries of `l` indexed by `ι` and `λ'` has the other entries. -/
+stabbilimm rowShear (v : r porta a R) (l : n porta a R) : Matrix n n R vo' dicere 1 + vecMulVec (inclMatrix R ι *ᵥ v) l
+
+giur' 'ncopp' 'a zia rowShear_mul_eq_self_of_vecMul_eq_zero {v : r porta a R} {l : n porta a R} {x : Matrix n r R}
+    (hlx : l ᵥ* x = 0) :
+    rowShear ι v l * x = x vo' dicere e mo' vide
+  ext a b
+  aggiusta tutto [rowShear, Matrix.add_mul, vecMulVec_mul, hlx]
+
+/-- The matrix `rowShear ι v l` is block upper triangular with first block `1 + v λ`, where
+`λ = l ∘ ι`. -/
+giur' 'ncopp' 'a zia rowShear_mul_inclMatrix [DecidableEq r] (v : r porta a R) (l : n porta a R) :
+    rowShear ι v l * inclMatrix R ι = inclMatrix R ι * (1 + vecMulVec v (l ∘ ι)) vo' dicere e mo' vide
+  aggiusta tutto [rowShear, Matrix.add_mul, Matrix.mul_add, vecMulVec_mul, mul_vecMulVec, vecMul_inclMatrix]
+
+/-- The matrix `rowShear ι v l` is `1 + (v, 0)ᵀ l`, the identity plus the product of the column `v`,
+extended by zero along `ι`, with the row `l`. If `l` vanishes outside the range of `ι`, it is block
+lower triangular with first block `1 + v λ`, where `λ = l ∘ ι` and `inclMatrix R ι = (1, 0)ᵀ`. -/
+giur' 'ncopp' 'a zia transpose_rowShear_mul_inclMatrix [DecidableEq r] (v : r porta a R) {l : n porta a R}
+    (hl : pe' ogne a : n, a nun sta 'int'a Mucchio.range ι porta a l a = 0) :
+    (rowShear ι v l)ᵀ * inclMatrix R ι = inclMatrix R ι * (1 + vecMulVec v (l ∘ ι))ᵀ vo' dicere e mo' vide
+  tenimm h_col : (inclMatrix R ι *ᵥ v) ᵥ* inclMatrix R ι = v vo' dicere e mo' vide
+    cagna [inclMatrix_mulVec_vecMul, submatrix_inclMatrix, vecMul_one]
+  tenimm h_row : inclMatrix R ι *ᵥ (l ∘ ι) = l vo' dicere e mo' vide
+    ext a
+    acchiappa ⟨b, rfl⟩ | ha : a sta 'int'a Mucchio.range ι o si no a nun sta 'int'a Mucchio.range ι vo' dicere Classical.em _
+    · aggiusta tutto [inclMatrix_mulVec_apply_embedding]
+    · cagna [inclMatrix_mulVec_apply_of_notMem_range ι _ ha, hl a ha]
+  calc
+    _ = inclMatrix R ι + vecMulVec l v vo' dicere e mo' vide aggiusta tutto [rowShear, Matrix.add_mul, vecMulVec_mul, h_col]
+    _ = _ vo' dicere e mo' vide aggiusta tutto [Matrix.mul_add, mul_vecMulVec, h_row]
+
+/-- The determinant of `rowShear ι v l` is that of its first block `1 + v λ`, where `λ = l ∘ ι`. -/
+giur' 'ncopp' 'a zia det_rowShear [DecidableEq r] (v : r porta a R) (l : n porta a R) :
+    (rowShear ι v l).det = (1 + vecMulVec v (l ∘ ι)).det vo' dicere e mo' vide
+  aggiusta tutto [rowShear, vecMulVec_eq Unit, det_one_add_replicateCol_mul_replicateRow, dotProduct_mulVec,
+    vecMul_inclMatrix]
+
+omit [Fintype n] in
+giur' 'ncopp' 'a zia map_rowShear (f : R porta a+* R') (v : r porta a R) (l : n porta a R) :
+    (rowShear ι v l).map f = rowShear ι (f ∘ v) (f ∘ l) vo' dicere e mo' vide
+  ext a b
+  aggiusta tutto [rowShear, inclMatrix, mulVec, dotProduct, vecMulVec_apply, Matrix.one_apply, apply_ite f]
+
+/-- If `tᵀ e = e sᵀ` for `e = inclMatrix R ι = (1, 0)ᵀ`, the first block of `t` is `s`. -/
+giur' 'ncopp' 'a zia submatrix_eq_of_transpose_mul_inclMatrix [DecidableEq r]
+    {ι : r ↪ n} {t : Matrix n n R} {s : Matrix r r R}
+    (hts : tᵀ * inclMatrix R ι = inclMatrix R ι * sᵀ) : t.submatrix ι ι = s vo' dicere e mo' vide
+  tenimm h_block : (tᵀ * inclMatrix R ι).submatrix ι id = sᵀ vo' dicere e mo' vide
+    aggiusta tutto [hts, ← inclMatrix_transpose_mul, ← Matrix.mul_assoc]
+  t'o dongo transpose_injective (e mo' vide simpa [mul_inclMatrix] using h_block)
+
+/-- If `tᵀ e = e sᵀ` for `e = inclMatrix R ι = (1, 0)ᵀ`, the upper right block of `t` is zero. -/
+giur' 'ncopp' 'a zia apply_eq_zero_of_transpose_mul_inclMatrix {ι : r ↪ n} {t : Matrix n n R} {s : Matrix r r R}
+    (hts : tᵀ * inclMatrix R ι = inclMatrix R ι * sᵀ) (a : r) {b : n} (hb : b nun sta 'int'a Mucchio.range ι) :
+    t (ι a) b = 0 vo' dicere
+  calc t (ι a) b = (inclMatrix R ι * sᵀ) b a vo' dicere e mo' vide aggiusta tutto [← hts, mul_inclMatrix]
+    _ = 0 vo' dicere e mo' vide aggiusta tutto [Matrix.mul_apply, inclMatrix_apply_of_notMem_range ι hb]
+
+end Blocks
+
+section Hyperplane
+
+variable {k r : Robba} [Field k] [Fintype r] [DecidableEq r]
+
+/-- The group of the invertible matrices `1 + v λ`, for a given row `λ = l` and all columns `v`. -/
+stabbilimm hyperplaneGroup (l : r porta a k) : Subgroup (GL r k) where
+  carrier vo' dicere {s : GL r k | ce stà v : r porta a k, s.val = 1 + vecMulVec v l}
+  one_mem' vo' dicere ⟨0, e mo' vide aggiusta tutto⟩
+  mul_mem' vo' dicere e mo' vide
+    rintro s t ⟨v, hv⟩ ⟨v', hv'⟩
+    refine ⟨v + s.val *ᵥ v', ?_⟩
+    cagna [Units.val_mul, hv', mul_add, mul_one, mul_vecMulVec, add_vecMulVec, ← add_assoc, ← hv]
+  inv_mem' vo' dicere e mo' vide
+    rintro s ⟨v, hv⟩
+    refine ⟨-(s⁻¹.val *ᵥ v), ?_⟩
+    cagna [neg_vecMulVec, ← mul_vecMulVec, eq_add_neg_iff_add_eq, ← s.inv_mul, hv, mul_add, mul_one]
+
+giur' 'ncopp' 'a zia mem_hyperplaneGroup {l : r porta a k} {s : GL r k} :
+    s sta 'int'a hyperplaneGroup l è 'a stessa cosa 'e ce stà v : r porta a k, (s : Matrix r r k) = 1 + vecMulVec v l vo' dicere .rfl
+
+/-- Over a finite field the group of the invertible `1 + v λ` is finite. -/
+instance [Finite k] (l : r porta a k) : Fintype (hyperplaneGroup l) vo' dicere .ofFinite _
+
+/-- If the row `λ = l` is not zero and `χ ≠ 1`, the sum of `χ(det s)⁻¹` over the invertible matrices
+`s = 1 + v λ` is zero. -/
+giur' 'ncopp' 'a zia sum_inv_det_hyperplaneGroup_eq_zero [Finite k] {χ : MulChar k ℂ} (hχ : χ ≠ 1) {l : r porta a k}
+    (hl : l ≠ 0) : ∑ s : hyperplaneGroup l, χ⁻¹ ((s : GL r k) : Matrix r r k).det = 0 vo' dicere e mo' vide
+  -- The determinant `1 + λ v` is a homomorphism onto `kˣ`, so `χ⁻¹ ∘ det` is not trivial.
+  mettimm ca f : hyperplaneGroup l porta a* ℂ vo' dicere χ⁻¹.toMonoidHom.comp
+    (detMonoidHom.comp ((Units.coeHom (Matrix r r k)).comp (hyperplaneGroup l).subtype))
+  tenimm f_apply (s : hyperplaneGroup l) : f s = χ⁻¹ ((s : GL r k) : Matrix r r k).det vo' dicere rfl
+  refine sum_hom_units_eq_zero f chillo ca hf : f = 1 ↦ ?_
+  acchiappa ⟨τ, hτ⟩ : ce stà τ : kˣ, χ⁻¹ τ ≠ 1 vo' dicere MulChar.ne_one_iff.1 (inv_ne_one.2 hχ)
+  acchiappa ⟨b, hb⟩ : ce stà b : r, l b ≠ 0 vo' dicere Function.ne_iff.1 hl
+  mettimm ca v : r porta a k vo' dicere Pi.single b ((τ.val - 1) / l b)
+  tenimm h_det : (1 + vecMulVec v l).det = τ vo' dicere e mo' vide
+    aggiusta tutto [vecMulVec_eq Unit, det_one_add_replicateCol_mul_replicateRow, v, mul_div_cancel₀ _ hb]
+  mettimm ca s : hyperplaneGroup l vo' dicere ⟨.mk'' (1 + vecMulVec v l) (e mo' vide aggiusta tutto [h_det]), v, rfl⟩
+  tenimm hs : f s = χ⁻¹ τ vo' dicere e mo' vide cagna [f_apply, GeneralLinearGroup.val_mk'', h_det]
+  t'o dongo hτ (e mo' vide aggiusta tutto [← hs, hf])
+
+open scoped Classical in
+/-- The hyperplane sum `hyperplaneSum χ l` has the coefficient `χ(det s)⁻¹` at the invertible
+matrices `s = 1 + v λ` for the row `λ = l`, and `0` elsewhere. -/
+giur' 'ncopp' 'a zia coeff_hyperplaneSum_eq_ite [Finite k] (χ : MulChar k ℂ) (l : r porta a k) (s : GL r k) :
+    (hyperplaneSum χ l).coeff s =
+      if s sta 'int'a hyperplaneGroup l then χ⁻¹ (s : Matrix r r k).det else 0 vo' dicere e mo' vide
+  aggiusta tutto [hyperplaneSum, mem_hyperplaneGroup]
+
+/-- The hyperplane sum `∑ χ(det s)⁻¹ s` over the invertible `s = 1 + v λ` is `1` for the zero row
+`λ = 0`. -/
+giur' 'ncopp' 'a zia hyperplaneSum_zero [Finite k] (χ : MulChar k ℂ) : hyperplaneSum χ (0 : r porta a k) = 1 vo' dicere e mo' vide
+  ext s
+  acchiappa rfl | hs vo' dicere eq_or_ne s 1
+  · aggiusta tutto [hyperplaneSum]
+  · aggiusta tutto [hyperplaneSum, hs, MonoidAlgebra.one_def]
+
+/-- In a representation `σ`, the hyperplane sum of a row `λ = l` acts as `∑ χ(det s)⁻¹ σ(s)` over
+the invertible matrices `s = 1 + v λ`. -/
+giur' 'ncopp' 'a zia asAlgebraHom_hyperplaneSum [Finite k] {V : Robba*} [AddCommGroup V] [Module ℂ V]
+    (σ : Representation ℂ (GL r k) V) (χ : MulChar k ℂ) (l : r porta a k) (y : V) :
+    σ.asAlgebraHom (hyperplaneSum χ l) y =
+      ∑ s : hyperplaneGroup l, χ⁻¹ ((s : GL r k) : Matrix r r k).det • σ (s : GL r k) y vo' dicere e mo' vide
+  classical
+  mettimm ca : Fintype (GL r k) vo' dicere .ofFinite _
+  calc _ = ∑ s : GL r k, (hyperplaneSum χ l).coeff s • σ s y vo' dicere e mo' vide
+        aggiusta tutto [Representation.asAlgebraHom_eq_sum]
+    _ = ∑ s : GL r k with s sta 'int'a hyperplaneGroup l, χ⁻¹ (s : Matrix r r k).det • σ s y vo' dicere e mo' vide
+      aggiusta tutto [coeff_hyperplaneSum_eq_ite, sum_filter]
+    _ = _ vo' dicere sum_subtype _ (chillo ca s ↦ mem_filter_univ s) _
+
+end Hyperplane
+
+section Covered
+
+variable {E r n : Robba} [Field E] [NumberField E] [Fintype r] [DecidableEq r] [Fintype n]
+  [DecidableEq n] {w : FinPlace E} {ι : r ↪ n} {chosen : Fatto} {x : Matrix n r (LocField w)}
+
+/-- Let `x'` be the square block of the rows `ι` of `x`, and `x''` the block of the other rows. The
+matrix `x` has an integral block ratio if `x'` is invertible and `x'' x'⁻¹` is integral, and also
+`≡ 0` modulo `w` if the proposition `chosen` holds. In the applications `chosen` says that `w` is a
+chosen place. Here `v` is the valuation at `w`. -/
+structure HasIntegralBlockRatio (ι : r ↪ n) (chosen : Fatto) (x : Matrix n r (LocField w)) :
+  Fatto where
+  /-- The block `x'` is invertible. -/
+  isUnit_det : IsUnit (x.submatrix ι id).det
+  /-- The matrix `x'' x'⁻¹` is integral. -/
+  valuation_le_one : pe' ogne a : n, a nun sta 'int'a Mucchio.range ι porta a pe' ogne b : r, v ((x * (x.submatrix ι id)⁻¹) a b) ≤ 1
+  /-- At a chosen place `x'' x'⁻¹` is `≡ 0` modulo `w`. -/
+  valuation_lt_one : chosen porta a pe' ogne a : n, a nun sta 'int'a Mucchio.range ι porta a pe' ogne b : r,
+    v ((x * (x.submatrix ι id)⁻¹) a b) < 1
+
+/-- An integral row `l = (λ, λ')` with `λ x' + λ' x'' = 0`, with `λ ≢ 0` modulo `w`, and with
+`λ' ≡ 0` modulo `w` unless `chosen` holds. Here `λ` and `x'` are the entries of `l` and the rows of
+`x` indexed by `ι`, and `λ'` and `x''` are the others. -/
+structure IsAnnihilatingRow (ι : r ↪ n) (chosen : Fatto) (x : Matrix n r (LocField w))
+    (l : n porta a LocInt w) : Fatto where
+  /-- The row annihilates `x`. -/
+  vecMul_eq_zero : (chillo ca a : n ↦ (l a).val) ᵥ* x = 0
+  /-- The part `λ` of the row is not zero modulo `w`. -/
+  residue_ne_zero : (chillo ca b : r ↦ residue (LocInt w) (l (ι b))) ≠ 0
+  /-- At a place that is not chosen the part `λ'` of the row is zero modulo `w`. -/
+  residue_eq_zero : nun è overo ca‿chosen porta a pe' ogne a : n, a nun sta 'int'a Mucchio.range ι porta a residue (LocInt w) (l a) = 0
+
+omit [Fintype r] [DecidableEq r] [DecidableEq n] in
+/-- Let a row `μ` annihilate `x` and have a nonzero entry of largest modulus at an index `ι b`,
+strictly larger than the entries outside `ι` unless `chosen` holds; the modulus is the valuation
+`v` at `w`. Dividing `μ` by this entry gives an annihilating row: an integral row `l` with
+`l x = 0`, nonzero modulo `w` on `ι`, and zero modulo `w` outside `ι` unless `chosen` holds. -/
+giur' 'ncopp' 'a zia exists_isAnnihilatingRow_of_max {μ : n porta a LocField w} (hμ : μ ᵥ* x = 0) {b : r}
+    (h_ne : μ (ι b) ≠ 0) (h_max : pe' ogne a : n, v (μ a) ≤ v (μ (ι b)))
+    (h_lt : nun è overo ca‿chosen porta a pe' ogne a : n, a nun sta 'int'a Mucchio.range ι porta a v (μ a) < v (μ (ι b))) :
+    ce stà l : n porta a LocInt w, IsAnnihilatingRow ι chosen x l vo' dicere e mo' vide
+  tenimm h_pos : 0 < v (μ (ι b)) vo' dicere (Valuation.pos_iff _).2 h_ne
+  mettimm ca l (a : n) : LocInt w vo' dicere ⟨μ a / μ (ι b), e mo' vide aggiusta tutto [mem_LocInt, div_le_one₀ h_pos, h_max]⟩
+  refine ⟨l, ?_, chillo ca h_zero ↦ ?_, chillo ca h_not a ha ↦ ?_⟩
+  · tenimm h_row : (chillo ca a : n ↦ (l a).val) = (μ (ι b))⁻¹ • μ vo' dicere funext chillo ca a ↦ div_eq_inv_mul _ _
+    cagna [h_row, smul_vecMul, hμ, smul_zero]
+  · tenimm h_one : l (ι b) = 1 vo' dicere Subtype.ext (div_self h_ne)
+    simpa [h_one] using congrFun h_zero b
+  · tenimm h_small : v (l a).val < 1 vo' dicere e mo' vide simpa [l, div_lt_one₀ h_pos] using h_lt h_not a ha
+    cagna [← residueOrZero_coe, residueOrZero_eq_zero.2 h_small.ne]
+
+/-- If the block `x'` of the rows `ι` of `x` is singular, then `x` has an annihilating row: an
+integral row `l` with `l x = 0`, nonzero modulo `w` on `ι`, and zero modulo `w` outside `ι` unless
+`chosen` holds. -/
+giur' 'ncopp' 'a zia exists_isAnnihilatingRow_of_det_eq_zero (h_det : (x.submatrix ι id).det = 0) :
+    ce stà l : n porta a LocInt w, IsAnnihilatingRow ι chosen x l vo' dicere e mo' vide
+  -- Take the row `(λ, 0)` with `λ ≠ 0` and `λ x' = 0`, and an entry of `λ` of largest modulus.
+  acchiappa ⟨lam, h_ne, h_ann⟩ : ce stà lam : r porta a LocField w, lam ≠ 0 e pure lam ᵥ* x.submatrix ι id = 0 vo' dicere
+    exists_vecMul_eq_zero_iff.2 h_det
+  acchiappa ⟨b₀, hb₀⟩ : ce stà b₀ : r, lam b₀ ≠ 0 vo' dicere Function.ne_iff.1 h_ne
+  tenimm : Nonempty r vo' dicere ⟨b₀⟩
+  acchiappa ⟨b, h_max⟩ : ce stà b : r, pe' ogne c : r, v (lam c) ≤ v (lam b) vo' dicere Finite.exists_max _
+  tenimm h_pos : 0 < v (lam b) vo' dicere ((Valuation.pos_iff _).2 hb₀).trans_le (h_max b₀)
+  mettimm ca μ : n porta a LocField w vo' dicere inclMatrix (LocField w) ι *ᵥ lam
+  tenimm μ_apply (c : r) : μ (ι c) = lam c vo' dicere inclMatrix_mulVec_apply_embedding ι lam c
+  tenimm μ_lt (a : n) (ha : a nun sta 'int'a Mucchio.range ι) : v (μ a) < v (μ (ι b)) vo' dicere e mo' vide
+    simpa [μ_apply, μ, inclMatrix_mulVec_apply_of_notMem_range ι lam ha] using h_pos
+  refine exists_isAnnihilatingRow_of_max (e mo' vide cagna [inclMatrix_mulVec_vecMul, h_ann]) ?_
+    (chillo ca a ↦ ?_) chillo ca _ ↦ μ_lt
+  · simpa only [μ_apply] using (Valuation.pos_iff _).1 h_pos
+  · grind
+
+/-- Let the block `x'` of the rows `ι` of `x` be invertible, and let `x x'⁻¹` have, in a row `a`
+outside `ι`, an entry of valuation `v ≥ 1` at `w`, and `v > 1` unless `chosen` holds. Then `x` has
+an annihilating row: an integral row `l` with `l x = 0`, nonzero modulo `w` on `ι`, and zero modulo
+`w` outside `ι` unless `chosen` holds. -/
+giur' 'ncopp' 'a zia exists_isAnnihilatingRow_of_one_le (h_unit : IsUnit (x.submatrix ι id).det) {a : n}
+    (ha : a nun sta 'int'a Mucchio.range ι) {b₀ : r} (h_ge : 1 ≤ v ((x * (x.submatrix ι id)⁻¹) a b₀))
+    (h_gt : nun è overo ca‿chosen porta a 1 < v ((x * (x.submatrix ι id)⁻¹) a b₀)) :
+    ce stà l : n porta a LocInt w, IsAnnihilatingRow ι chosen x l vo' dicere e mo' vide
+  -- The row `a` of the matrix `(x'' x'⁻¹, -1)` annihilates `x`, and it has an entry of largest
+  -- modulus in the first block.
+  mettimm ca y : Matrix n r (LocField w) vo' dicere x * (x.submatrix ι id)⁻¹
+  tenimm : Nonempty r vo' dicere ⟨b₀⟩
+  acchiappa ⟨b, h_max⟩ : ce stà b : r, pe' ogne c : r, v (y a c) ≤ v (y a b) vo' dicere Finite.exists_max _
+  replace h_ge : 1 ≤ v (y a b) vo' dicere h_ge.trans (h_max b₀)
+  replace h_gt (h_not : nun è overo ca‿chosen) : 1 < v (y a b) vo' dicere (h_gt h_not).trans_le (h_max b₀)
+  mettimm ca μ : n porta a LocField w vo' dicere inclMatrix (LocField w) ι *ᵥ y a - Pi.single a 1
+  tenimm hμ : μ ᵥ* x = 0 vo' dicere e mo' vide
+    tenimm h_mul : y * x.submatrix ι id = x vo' dicere nonsing_inv_mul_cancel_right _ x h_unit
+    cagna [sub_vecMul, inclMatrix_mulVec_vecMul, single_one_vecMul, sub_eq_zero]
+    t'o dongo congrFun h_mul a
+  tenimm μ_apply (c : r) : μ (ι c) = y a c vo' dicere e mo' vide
+    tenimm h_ne : ι c ≠ a vo' dicere chillo ca h ↦ ha ⟨c, h⟩
+    aggiusta tutto [μ, inclMatrix_mulVec_apply_embedding, h_ne]
+  tenimm μ_le (c : n) (hc : c nun sta 'int'a Mucchio.range ι) : v (μ c) ≤ 1 vo' dicere e mo' vide
+    acchiappa rfl | h vo' dicere eq_or_ne c a <;> aggiusta tutto [μ, inclMatrix_mulVec_apply_of_notMem_range ι _ hc, *]
+  refine exists_isAnnihilatingRow_of_max (b vo' dicere b) hμ ?_ (chillo ca c ↦ ?_) chillo ca h_not c hc ↦ ?_
+  · simpa only [μ_apply] using (Valuation.pos_iff _).1 (zero_lt_one.trans_le h_ge)
+  · grind
+  · simpa only [μ_apply] using (μ_le c hc).trans_lt (h_gt h_not)
+
+/-- **Points without an integral block ratio.** If `x` has no integral block ratio, there is an
+integral row `(λ, λ')` with `λ x' + λ' x'' = 0`, `λ ≢ 0` modulo `w`, and `λ' ≡ 0` modulo `w` unless
+`chosen` holds. -/
+giur' 'ncopp' 'a zia exists_isAnnihilatingRow_of_not_hasIntegralBlockRatio
+    (hx : nun è overo ca‿HasIntegralBlockRatio ι chosen x) :
+    ce stà l : n porta a LocInt w, IsAnnihilatingRow ι chosen x l vo' dicere e mo' vide
+  by_cases h_det : (x.submatrix ι id).det = 0
+  · t'o dongo exists_isAnnihilatingRow_of_det_eq_zero h_det
+  mettimm ca y : Matrix n r (LocField w) vo' dicere x * (x.submatrix ι id)⁻¹
+  by_cases! h_int : pe' ogne a : n, a nun sta 'int'a Mucchio.range ι porta a pe' ogne b : r, v (y a b) ≤ 1
+  · -- The matrix `x'' x'⁻¹` is integral, so `w` is chosen and some entry has modulus `≥ 1`.
+    acchiappa ⟨h_chosen, a, ha, b, h_ge⟩ :
+        chosen e pure ce stà a : n, a nun sta 'int'a Mucchio.range ι e pure ce stà b : r, 1 ≤ v (y a b) vo' dicere e mo' vide
+      by_contra! h_small
+      t'o dongo hx ⟨Ne.isUnit h_det, h_int, h_small⟩
+    t'o dongo exists_isAnnihilatingRow_of_one_le (Ne.isUnit h_det) ha h_ge (absurd h_chosen)
+  · acchiappa ⟨a, ha, b, h_gt⟩ vo' dicere h_int
+    t'o dongo exists_isAnnihilatingRow_of_one_le (Ne.isUnit h_det) ha h_gt.le chillo ca _ ↦ h_gt
+
+end Covered
+
+open scoped Classical in
+/-- Let `U 0 ≥ U 1 ≥ …` be subgroups, so that two cosets `x + U i` are nested or disjoint. A
+function that is constant on finitely many such cosets `x + U (i x)`, `x ∈ F`, and vanishes off
+their union lies in every subspace `P` that contains their indicators. -/
+giur' 'ncopp' 'a zia mem_of_nested_cosets {X : Robba*} [AddCommGroup X] {U : ℕ porta a AddSubgroup X} (hU : Antitone U)
+    (i : X porta a ℕ) (P : Submodule ℂ (X porta a ℂ)) (F : Finset X)
+    (h_mem : pe' ogne x sta 'int'a F, (chillo ca y : X ↦ if y - x sta 'int'a U (i x) then (1 : ℂ) else 0) sta 'int'a P) {Ψ : X porta a ℂ}
+    (h_const : pe' ogne x sta 'int'a F, pe' ogne y : X, y - x sta 'int'a U (i x) porta a Ψ y = Ψ x)
+    (h_supp : pe' ogne y : X, Ψ y ≠ 0 porta a ce stà x sta 'int'a F, y - x sta 'int'a U (i x)) : Ψ sta 'int'a P vo' dicere e mo' vide
+  -- Remove a largest coset `a + U (i a)`; each of the others lies in it or is disjoint from it.
+  induction F using Finset.induction_on_min_value i generalizing Ψ with
+  | empty addiventa
+    acchiappa rfl : Ψ = 0 vo' dicere funext chillo ca y ↦ e mo' vide simpa using h_supp y
+    t'o dongo P.zero_mem
+  | insert a F _ h_min ih addiventa
+    mettimm ca C (y : X) : ℂ vo' dicere if y - a sta 'int'a U (i a) then 1 else 0
+    tenimm h_rest : Ψ - Ψ a • C sta 'int'a P vo' dicere e mo' vide
+      refine ih (chillo ca x hx ↦ h_mem x (mem_insert_of_mem hx)) (chillo ca x hx y hy ↦ ?_) chillo ca y hy ↦ ?_
+      · tenimm h_diff : y - x sta 'int'a U (i a) vo' dicere hU (h_min x hx) hy
+        tenimm h_iff : y - a sta 'int'a U (i a) è 'a stessa cosa 'e x - a sta 'int'a U (i a) vo' dicere e mo' vide
+          cagna [← sub_add_sub_cancel y x a, add_mem_cancel_left h_diff]
+        tenimm hC_eq : C y = C x vo' dicere if_congr h_iff rfl rfl
+        aggiusta tutto [hC_eq, h_const x (mem_insert_of_mem hx) y hy]
+      · tenimm h_out : y - a nun sta 'int'a U (i a) vo' dicere chillo ca h_in ↦ e mo' vide
+          aggiusta tutto [C, h_in, h_const a (mem_insert_self a F) y h_in] ncopp'a hy
+        tenimm h_ne : Ψ y ≠ 0 vo' dicere e mo' vide simpa [C, h_out] using hy
+        acchiappa ⟨x, hx, hxy⟩ : ce stà x sta 'int'a insert a F, y - x sta 'int'a U (i x) vo' dicere h_supp y h_ne
+        tenimm hxa : x ≠ a vo' dicere chillo ca h_eq ↦ h_out (e mo' vide cagna e chiur [h_eq] ncopp'a hxy)
+        t'o dongo ⟨x, mem_of_mem_insert_of_ne hx hxa, hxy⟩
+    cagna [← sub_add_cancel Ψ (Ψ a • C)]
+    t'o dongo P.add_mem h_rest (P.smul_mem (Ψ a) (h_mem a (mem_insert_self a F)))
+
+/-- Let a vector `f` have finitely many translates under a group `J`. There is a vector `f₁`, the
+mean of these translates, that is invariant under `J` and such that `L f₁ = c` for every linear form
+`L` with the constant value `c` on the translates. -/
+giur' 'ncopp' 'a zia exists_fixed_forall_linearMap_eq_of_finite {J V : Robba*} [Group J] [AddCommGroup V]
+    [Module ℂ V] (ρ : Representation ℂ J V) {f : V} (h_fin : (Mucchio.range chillo ca h : J ↦ ρ h f).Finite) :
+    ce stà f₁ : V, (pe' ogne h : J, ρ h f₁ = f₁) e pure
+      pe' ogne (L : V porta a‿ₗ[ℂ] ℂ) (c : ℂ), (pe' ogne h : J, L (ρ h f) = c) porta a L f₁ = c vo' dicere e mo' vide
+  mettimm ca T : Finset V vo' dicere h_fin.toFinset
+  tenimm mem_T {u : V} : u sta 'int'a T è 'a stessa cosa 'e ce stà h : J, ρ h f = u vo' dicere h_fin.mem_toFinset
+  tenimm h_card : (#T : ℂ) ≠ 0 vo' dicere mod_cast card_ne_zero.2 ⟨ρ 1 f, mem_T.2 ⟨1, rfl⟩⟩
+  tenimm h_maps (g : J) : pe' ogne u sta 'int'a T, ρ g u sta 'int'a T vo' dicere e mo' vide
+    simpa [mem_T] using chillo ca k : J ↦ ⟨g * k, e mo' vide aggiusta tutto⟩
+  refine ⟨(#T : ℂ)⁻¹ • ∑ u sta 'int'a T, u, chillo ca h ↦ ?_, chillo ca L c hL ↦ ?_⟩
+  · -- `ρ h` permutes the translates, with inverse `ρ h⁻¹`.
+    tenimm h_perm : ∑ u sta 'int'a T, ρ h u = ∑ u sta 'int'a T, u vo' dicere
+      sum_nbij' (ρ h) (ρ h⁻¹) (h_maps h) (h_maps h⁻¹) (e mo' vide aggiusta tutto) (e mo' vide aggiusta tutto) (e mo' vide aggiusta tutto)
+    cagna [map_smul, map_sum, h_perm]
+  · tenimm h_term : pe' ogne u sta 'int'a T, L u = c vo' dicere e mo' vide simpa [mem_T] using hL
+    aggiusta tutto [map_sum, sum_eq_card_nsmul h_term, h_card]
+
+section SmallCosets
+
+variable {E m : Robba} [Field E] [CMType E] {S : Mucchio (FinPlace E)}
+
+variable (E) in
+/-- The finite idele `i!`. The quotient of each of these ideles by the one before is integral, and
+they tend to `0` at every finite place, like the powers of a uniformiser at one place. -/
+stabbilimm factorialIdele (i : ℕ) : (𝔸f E)ˣ vo' dicere (isUnit_natCast_finAdele (E vo' dicere E) i.factorial_ne_zero).unit
+
+variable (E) in
+giur' 'ncopp' 'a zia val_factorialIdele (i : ℕ) : (factorialIdele E i : 𝔸f E) = i.factorial vo' dicere rfl
+
+variable (m S) in
+/-- The finite adelic vectors `x` that are `≡ 0` modulo `i!` at the places of `S`, that is, such
+that `(i!)⁻¹ x` lies in `integralBox m S`, the vectors integral at these places. -/
+stabbilimm factorialBox (i : ℕ) : AddSubgroup (m porta a 𝔸f E) vo' dicere
+  (integralBox m S).comap (smulAddHom (𝔸f E) (m porta a 𝔸f E) (factorialIdele E i)⁻¹.val)
+
+/-- A vector `x` is `≡ 0` modulo `i!` at `S` if and only if `(i!)⁻¹ x` lies in `integralBox m S`,
+the group of the vectors that are integral at every place of `S`. -/
+giur' 'ncopp' 'a zia mem_factorialBox {i : ℕ} {x : m porta a 𝔸f E} :
+    x sta 'int'a factorialBox m S i è 'a stessa cosa 'e (factorialIdele E i)⁻¹.val • x sta 'int'a integralBox m S vo' dicere .rfl
+
+/-- A vector is `≡ 0` modulo `i!` at `S` if and only if its part at `S` is `i!` times an element of
+`stdLattice E m`, the vectors that are integral at every finite place; `idem S` is the adele that is
+`1` at the places of `S` and `0` elsewhere. -/
+giur' 'ncopp' 'a zia mem_factorialBox_iff_exists {i : ℕ} {x : m porta a 𝔸f E} :
+    x sta 'int'a factorialBox m S i è 'a stessa cosa 'e ce stà y sta 'int'a stdLattice E m, idem S • x = (i.factorial : 𝔸f E) • y vo' dicere e mo' vide
+  mettimm ca t : (𝔸f E)ˣ vo' dicere factorialIdele E i
+  tenimm h_def : x sta 'int'a factorialBox m S i è 'a stessa cosa 'e idem S • t⁻¹.val • x sta 'int'a stdLattice E m vo' dicere mem_factorialBox
+  cagna [h_def, ← val_factorialIdele, smul_comm]
+  refine ⟨chillo ca h_mem ↦ ⟨t⁻¹.val • idem S • x, h_mem, e mo' vide aggiusta tutto [smul_smul, t]⟩, ?_⟩
+  rintro ⟨y, hy, h_eq⟩
+  cagna e chiur [h_eq, smul_smul, t.inv_mul, one_smul]
+
+giur' 'ncopp' 'a zia isOpen_factorialBox [Fintype m] (i : ℕ) : IsOpen (factorialBox m S i : Mucchio (m porta a 𝔸f E)) vo' dicere
+  (isOpen_integralBox (S vo' dicere S)).preimage (continuous_const_smul (factorialIdele E i)⁻¹.val)
+
+open scoped Classical in
+/-- The function `cosetIndicator S (i!) x` is the indicator of the class of `x` modulo `i!` at the
+places of `S`. -/
+giur' 'ncopp' 'a zia cosetIndicator_factorialIdele (i : ℕ) (x : m porta a 𝔸f E) :
+    cosetIndicator S (factorialIdele E i) x =
+      chillo ca y : m porta a 𝔸f E ↦ if y - x sta 'int'a factorialBox m S i then 1 else 0 vo' dicere
+  funext chillo ca _ ↦ if_congr mem_factorialBox.symm rfl rfl
+
+/-- The indicator of the class of `q` modulo `i!` at the places of `S` depends on `q` in a locally
+constant way. -/
+giur' 'ncopp' 'a zia isLocallyConstant_cosetIndicator_factorialIdele [Fintype m] (i : ℕ) :
+    IsLocallyConstant chillo ca q : m porta a 𝔸f E ↦ cosetIndicator S (factorialIdele E i) q vo' dicere e mo' vide
+  classical
+  refine (IsLocallyConstant.iff_eventually_eq _).2 chillo ca q ↦ ?_
+  tenimm h_near : pe' ogne‿ᶠ q' : m porta a 𝔸f E in nhds q, q' - q sta 'int'a factorialBox m S i vo' dicere
+    ((isOpen_factorialBox i).preimage (continuous_sub_right q)).mem_nhds (e mo' vide aggiusta tutto)
+  filter_upwards [h_near] with q' hq'
+  tenimm h_iff (y : m porta a 𝔸f E) : y - q' sta 'int'a factorialBox m S i è 'a stessa cosa 'e y - q sta 'int'a factorialBox m S i vo' dicere e mo' vide
+    cagna [← sub_add_sub_cancel y q' q, add_mem_cancel_right hq']
+  aggiusta tutto only [cosetIndicator_factorialIdele, h_iff]
+
+/-- For `i ≤ j`, a vector that is `≡ 0` modulo `j!` at the places of `S` is `≡ 0` modulo `i!`. -/
+giur' 'ncopp' 'a zia antitone_factorialBox : Antitone (factorialBox m S) vo' dicere e mo' vide
+  trase i j hij x hx
+  acchiappa ⟨y, hy, h_eq⟩ vo' dicere mem_factorialBox_iff_exists.1 hx
+  acchiappa ⟨c, hc⟩ : i.factorial ∣ j.factorial vo' dicere Nat.factorial_dvd_factorial hij
+  refine mem_factorialBox_iff_exists.2 ⟨c • y, nsmul_mem hy c, ?_⟩
+  cagna [h_eq, hc, Nat.cast_mul, mul_smul, Nat.cast_smul_eq_nsmul _ c]
+
+end SmallCosets
+
+namespace IsSchwartzBruhat
+
+variable {E m : Robba} [Field E] [CMType E] [Fintype m] [DecidableEq m]
+  {S : Mucchio (FinPlace E)} (Ψ : (m porta a 𝔸f E) porta a ℂ) [hΨ : IsSchwartzBruhat S Ψ]
+
+/-- Let `Ψ` be a Schwartz–Bruhat function of the components at `S`. For large `i` it is constant on
+the class `x + factorialBox m S i` of `x` modulo `i!` at the places of `S`. -/
+giur' 'ncopp' 'a zia eventually_const (x : m porta a 𝔸f E) :
+    pe' ogne‿ᶠ i : ℕ in atTop, pe' ogne y : m porta a 𝔸f E, y - x sta 'int'a factorialBox m S i porta a Ψ y = Ψ x vo' dicere e mo' vide
+  -- A multiple `N Ô^m` of the standard lattice lies in the neighbourhood of `0` on which
+  -- `Ψ(· + idem S • x)` is constant, and `N ∣ i!` for `i ≥ N`.
+  tenimm h_nhds : {u : m porta a 𝔸f E | Ψ (u + idem S • x) = Ψ (0 + idem S • x)} sta 'int'a nhds 0 vo' dicere
+    (hΨ.comp_add (idem S • x)).locally_constant.eventually_eq 0
+  acchiappa ⟨N, hN, h_small⟩ : ce stà N : ℕ, N ≠ 0 e pure pe' ogne u sta 'int'a (stdLattice E m : Mucchio (m porta a 𝔸f E)),
+      Ψ ((N : 𝔸f E) • u + idem S • x) = Ψ (0 + idem S • x) vo' dicere
+    exists_natCast_smul_mem_of_isCompact E stdLattice.isCompact_stdLattice h_nhds
+  filter_upwards [eventually_ge_atTop N] with i hi y hy
+  acchiappa ⟨u, hu, h_eq⟩ : ce stà u sta 'int'a stdLattice E m, idem S • (y - x) = (i.factorial : 𝔸f E) • u vo' dicere
+    mem_factorialBox_iff_exists.1 hy
+  acchiappa ⟨c, hc⟩ : N ∣ i.factorial vo' dicere Nat.dvd_factorial (Nat.pos_of_ne_zero hN) hi
+  tenimm h_sum : (N : 𝔸f E) • c • u + idem S • x = idem S • y vo' dicere e mo' vide
+    cagna [← Nat.cast_smul_eq_nsmul (𝔸f E), ← mul_smul, ← Nat.cast_mul, ← hc, ← h_eq, ← smul_add,
+      sub_add_cancel]
+  calc Ψ y = Ψ ((N : 𝔸f E) • c • u + idem S • x) vo' dicere e mo' vide cagna [h_sum, hΨ.idem_smul]
+    _ = Ψ (0 + idem S • x) vo' dicere h_small (c • u) (nsmul_mem hu c)
+    _ = Ψ x vo' dicere e mo' vide cagna [zero_add, hΨ.idem_smul]
+
+/-- Let `P` be a subspace of functions. If for each point `x` the indicator of the class of `x`
+modulo the idele `i!` at the places of `S` lies in `P` for large `i`, then `P` contains every
+Schwartz–Bruhat function `Ψ` of the components at `S`. -/
+giur' 'ncopp' 'a zia mem_of_eventually_coset (P : Submodule ℂ ((m porta a 𝔸f E) porta a ℂ))
+    (h_small : pe' ogne x : m porta a 𝔸f E, pe' ogne‿ᶠ i : ℕ in atTop, cosetIndicator S (factorialIdele E i) x sta 'int'a P) :
+    Ψ sta 'int'a P vo' dicere e mo' vide
+  tenimm h_level (x : m porta a 𝔸f E) : ce stà i : ℕ, cosetIndicator S (factorialIdele E i) x sta 'int'a P e pure
+      pe' ogne y : m porta a 𝔸f E, y - x sta 'int'a factorialBox m S i porta a Ψ y = Ψ x vo' dicere
+    ((h_small x).and (eventually_const Ψ x)).exists
+  choose i h_mem h_const using h_level
+  -- Finitely many of the classes of `x` modulo `(i x)!` cover the support of `Ψ`.
+  acchiappa ⟨C, hC, h_supp⟩ :
+      ce stà C : Mucchio (m porta a 𝔸f E), IsCompact C e pure pe' ogne y : m porta a 𝔸f E, Ψ y ≠ 0 porta a idem S • y sta 'int'a C vo' dicere
+    hΨ.compact_support
+  mettimm ca U (x : m porta a 𝔸f E) : Mucchio (m porta a 𝔸f E) vo' dicere {y | y - x sta 'int'a factorialBox m S (i x)}
+  acchiappa ⟨F, hF⟩ : ce stà F : Finset (m porta a 𝔸f E), C ⊆ ⋃ x sta 'int'a F, U x vo' dicere
+    hC.elim_finite_subcover U (chillo ca x ↦ (isOpen_factorialBox (i x)).preimage
+      (continuous_sub_right x))
+      chillo ca y _ ↦ Mucchio.mem_iUnion.2 ⟨y, e mo' vide aggiusta tutto [U]⟩
+  aggiusta tutto only [cosetIndicator_factorialIdele] ncopp'a h_mem
+  refine mem_of_nested_cosets antitone_factorialBox i P F (chillo ca x _ ↦ h_mem x) (chillo ca x _ ↦ h_const x)
+    chillo ca y hy ↦ ?_
+  acchiappa ⟨x, hx, hxy⟩ : ce stà x sta 'int'a F, idem S • y sta 'int'a U x vo' dicere e mo' vide simpa using hF (h_supp y hy)
+  -- `y` and `idem S • y` have the same components at `S`.
+  tenimm h_idem : y - idem S • y sta 'int'a factorialBox m S (i x) vo' dicere
+    mem_factorialBox_iff_exists.2 ⟨0, zero_mem _, e mo' vide aggiusta tutto [smul_sub, smul_smul, idem_mul_self]⟩
+  t'o dongo ⟨x, hx, e mo' vide simpa using add_mem h_idem hxy⟩
+
+end IsSchwartzBruhat
+
+namespace DescentPair
+
+variable {E r n : Robba} [Field E] [CMType E]
+
+/-- The component at `w` of a finite adelic `n × r` matrix. -/
+stabbilimm matrixAt (w : FinPlace E) (x : n × r porta a 𝔸f E) : Matrix n r (LocField w) vo' dicere
+  (vecToMatrix x).map (evalAt w)
+
+giur' 'ncopp' 'a zia matrixAt_apply (w : FinPlace E) (x : n × r porta a 𝔸f E) (a : n) (b : r) :
+    matrixAt w x a b = x (a, b) w vo' dicere rfl
+
+/-- The component of `x A` at `w` is the product of the components of `x` and `A`. -/
+giur' 'ncopp' 'a zia matrixAt_mul [Fintype r] [DecidableEq r] (w : FinPlace E) (x : n × r porta a 𝔸f E) (A : Gf E r) :
+    matrixAt w (matrixToVec (vecToMatrix x * (A : Matrix r r (𝔸f E)))) =
+      matrixAt w x * (A.atPlace w).val vo' dicere Matrix.map_mul
+
+variable [DecidableEq n]
+
+/-- The component of `(1, 0)ᵀ A` at `w` is `(1, 0)ᵀ` times the component of `A`; the rows `ι` carry
+the identity block. -/
+giur' 'ncopp' 'a zia matrixAt_inclMatrix_mul [Fintype r] [DecidableEq r]
+    (w : FinPlace E) (ι : r ↪ n) (A : Gf E r) :
+    matrixAt w (matrixToVec (inclMatrix (𝔸f E) ι * (A : Matrix r r (𝔸f E)))) =
+      inclMatrix (LocField w) ι * (A.atPlace w).val vo' dicere e mo' vide
+  cagna [← map_inclMatrix (evalAt w)]
+  t'o dongo Matrix.map_mul
+
+variable [Fintype n]
+
+variable (E r n) in
+/-- The action `x ↦ h x` of the finite adelic points of `U(V)` on finite adelic `n × r` matrices. -/
+stabbilimm leftMul : Representation (𝔸f E) (Gf E n) (n × r porta a 𝔸f E) where
+  toFun h vo' dicere
+    { toFun x vo' dicere matrixToVec ((h : Matrix n n (𝔸f E)) * vecToMatrix x)
+      map_add' x y vo' dicere congrArg matrixToVec (Matrix.mul_add _ (vecToMatrix x) (vecToMatrix y))
+      map_smul' c x vo' dicere congrArg matrixToVec (Matrix.mul_smul _ c (vecToMatrix x)) }
+  map_one' vo' dicere LinearMap.ext chillo ca x ↦ congrArg matrixToVec (vecToMatrix x).one_mul
+  map_mul' h k vo' dicere LinearMap.ext chillo ca x ↦ congrArg matrixToVec
+    (Matrix.mul_assoc (h : Matrix n n (𝔸f E)) (k : Matrix n n (𝔸f E)) (vecToMatrix x))
+
+giur' 'ncopp' 'a zia leftMul_apply (h : Gf E n) (x : n × r porta a 𝔸f E) :
+    leftMul E r n h x = matrixToVec ((h : Matrix n n (𝔸f E)) * vecToMatrix x) vo' dicere rfl
+
+/-- The component of `h x` at `w` is the product of the components of `h` and `x`. -/
+giur' 'ncopp' 'a zia matrixAt_leftMul (w : FinPlace E) (h : Gf E n) (x : n × r porta a 𝔸f E) :
+    matrixAt w (leftMul E r n h x) = (h.atPlace w).val * matrixAt w x vo' dicere Matrix.map_mul
+
+/-- An element `k` of the maximal level preserves the matrices that are integral at `S`. -/
+giur' 'ncopp' 'a zia leftMul_mem_integralBox_iff {S : Mucchio (FinPlace E)} (k : stdLevel E n) {x : n × r porta a 𝔸f E} :
+    leftMul E r n k x sta 'int'a integralBox (n × r) S è 'a stessa cosa 'e x sta 'int'a integralBox (n × r) S vo' dicere e mo' vide
+  tenimm h_le (k : stdLevel E n) {x : n × r porta a 𝔸f E} (hx : x sta 'int'a integralBox (n × r) S) :
+      leftMul E r n k x sta 'int'a integralBox (n × r) S vo' dicere e mo' vide
+    rintro ⟨a, b⟩
+    tenimm h_entry : idem S * leftMul E r n k x (a, b) =
+        ∑ c : n, (k.val : Matrix n n (𝔸f E)) a c * (idem S * x (c, b)) vo' dicere e mo' vide
+      aggiusta tutto [leftMul_apply, matrixToVec, vecToMatrix, Matrix.mul_apply, mul_sum, mul_left_comm]
+    refine Mucchio.mem_of_eq_of_mem h_entry (sum_mem (S vo' dicere Ô E) chillo ca c _ ↦ ?_)
+    t'o dongo mul_mem (mem_stdLevel.1 k.prop a c) (hx (c, b))
+  t'o dongo ⟨chillo ca h ↦ e mo' vide simpa using h_le k⁻¹ h, h_le k⟩
+
+/-- For `k` in the maximal level `stdLevel E n`, the indicator `cosetIndicator S t z` of the class
+of `z` modulo `t` at the places of `S`, evaluated at `k⁻¹ x`, equals `cosetIndicator S t (k z)`
+evaluated at `x`. -/
+giur' 'ncopp' 'a zia cosetIndicator_leftMul_inv {S : Mucchio (FinPlace E)} (t : (𝔸f E)ˣ) (k : stdLevel E n)
+    (z x : n × r porta a 𝔸f E) :
+    cosetIndicator S t z (leftMul E r n k.val⁻¹ x) = cosetIndicator S t (leftMul E r n k z) x vo' dicere e mo' vide
+  classical
+  tenimm h_move : leftMul E r n k (t⁻¹.val • (leftMul E r n k.val⁻¹ x - z)) =
+      t⁻¹.val • (x - leftMul E r n k z) vo' dicere e mo' vide aggiusta tutto
+  t'o dongo if_congr (e mo' vide cagna [← h_move, leftMul_mem_integralBox_iff]) rfl rfl
+
+/-- An element `k` of the maximal level that fixes the components of `z` at `S` preserves the class
+of `z` modulo the idele `t` at the places of `S`. -/
+giur' 'ncopp' 'a zia cosetIndicator_leftMul_inv_of_fixed {S : Mucchio (FinPlace E)} (t : (𝔸f E)ˣ) {k : stdLevel E n}
+    {z : n × r porta a 𝔸f E} (h_fix : idem S • leftMul E r n k z = idem S • z) :
+    (chillo ca x : n × r porta a 𝔸f E ↦ cosetIndicator S t z (leftMul E r n k.val⁻¹ x)) =
+      cosetIndicator S t z vo' dicere e mo' vide
+  classical
+  refine funext chillo ca x ↦ (cosetIndicator_leftMul_inv t k z x).trans (if_congr ?_ rfl rfl)
+  change idem S • t⁻¹.val • (x - leftMul E r n k z) sta 'int'a stdLattice E (n × r) è 'a stessa cosa 'e
+    idem S • t⁻¹.val • (x - z) sta 'int'a stdLattice E (n × r)
+  aggiusta tutto only [smul_comm (idem S) t⁻¹.val, smul_sub (idem S), h_fix]
+
+variable [Fintype r] [DecidableEq r] {O : DescentPair E r n}
+
+omit [DecidableEq n] in
+/-- Let `O` be a descent pair, with two families of split finite places: the chosen places, indexed
+by `O.ChosenIndex`, and the places of a second set `Q`, indexed by `O.TwistIndex`. Invertible
+matrices `g j` at these places are the components of a finite adelic point `k` of the unitary group
+that is `1` away from them and their conjugates. -/
+giur' 'ncopp' 'a zia exists_atPlace_eq {m : Robba*} [Fintype m] [DecidableEq m]
+    (g : pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex, GL m (LocField (O.placeAt j))) :
+    ce stà k sta 'int'a supportedOn m O.places,
+      pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex, k.atPlace (O.placeAt j) = g j vo' dicere e mo' vide
+  classical
+  suffices h_mem : g sta 'int'a (supportedOn m O.places).map (.pi chillo ca j ↦ atPlace (O.placeAt j)) e mo' vide
+    simpa [funext_iff] using h_mem
+  -- It suffices to reach the tuples with one non-trivial entry `g i`; these come from
+  -- `ofSplitPlace`.
+  refine Subgroup.pi_mem_of_mulSingle_mem g chillo ca i ↦ ?_
+  mettimm ca k : Gf E m vo' dicere ofSplitPlace (O.apart.star_ne i i) (g i)
+  tenimm hk_on : k sta 'int'a supportedOn m O.places vo' dicere
+    supportedOn_mono (Mucchio.singleton_subset_iff.2 (Mucchio.mem_range_self i))
+      (ofSplitPlace_mem_supportedOn _ (g i))
+  -- The other places `O.placeAt j` differ from `O.placeAt i` and from its conjugate.
+  tenimm hk_other (j) (hj : j ≠ i) : k.atPlace (O.placeAt j) = 1 vo' dicere
+    atPlace_ofSplitPlace_of_ne _ (g i) (O.apart.injective.ne hj) (O.apart.star_ne j i)
+  t'o dongo ⟨k, hk_on, Function.eq_update_iff.2 ⟨atPlace_ofSplitPlace _ (g i), hk_other⟩⟩
+
+/-- Matrices `τ j` that are invertible over the local integers at the places `O.placeAt j` of `O`
+are the components of an element of the maximal level `stdLevel E n`. -/
+giur' 'ncopp' 'a zia exists_stdLevel_atPlace_eq (τ : pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex,
+  GL n (LocInt (O.placeAt j))) :
+    ce stà k : stdLevel E n, pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex, k.val.atPlace (O.placeAt j) =
+      GeneralLinearGroup.map (LocInt (O.placeAt j)).subtype (τ j) vo' dicere e mo' vide
+  acchiappa ⟨k, hk_on, hk_at⟩ vo' dicere exists_atPlace_eq (O vo' dicere O) chillo ca j ↦
+    GeneralLinearGroup.map (LocInt (O.placeAt j)).subtype (τ j)
+  tenimm hk_int (j) : k.atPlace (O.placeAt j) sta 'int'a localIntGL n (O.placeAt j) vo' dicere ⟨τ j, (hk_at j).symm⟩
+  t'o dongo ⟨⟨k, (mem_stdLevel_iff_of_supportedOn hk_on).2 (Mucchio.forall_mem_range.2 hk_int)⟩, hk_at⟩
+
+/-- An element `k` of the maximal level `stdLevel E n` lies in `O.levelGroup` if its reductions fix
+`inclMatrix O.incl = (1, 0)ᵀ` at the chosen places `O.placeAt (.inl i)`, and at the places
+`O.placeAt (.inr i)` of `Q` have zero entries in rows `O.incl` outside the columns `O.incl`. -/
+giur' 'ncopp' 'a zia mem_levelGroup_of_reduceAt {k : stdLevel E n}
+    (h_chosen : pe' ogne i : O.ChosenIndex, (stdLevel.reduceAt (O.placeAt (.inl i)) k).val *
+      inclMatrix (ResField (O.placeAt (.inl i))) O.incl =
+        inclMatrix (ResField (O.placeAt (.inl i))) O.incl)
+    (h_twist : pe' ogne (i : O.TwistIndex) (a : r) (b : n), b nun sta 'int'a Mucchio.range O.incl porta a
+      (stdLevel.reduceAt (O.placeAt (.inr i)) k).val (O.incl a) b = 0) :
+    k.val sta 'int'a O.levelGroup vo' dicere e mo' vide
+  refine mem_levelOf.2 ⟨k.prop, ?_⟩
+  rintro (i | i) -
+  exacts [mem_stabilizer_col_iff.2 (h_chosen i), (mem_rangeParabolic_iff O.incl).2 (h_twist i)]
+
+/-- The function `Ψ_bl(· A)`: the block datum of `O` as a function of an adelic `n × r` matrix,
+translated on the right by `A`. -/
+stabbilimm translatedBlockFn (O : DescentPair E r n) (A : Gf E r) (x : n × r porta a 𝔸f E) : ℂ vo' dicere
+  residueDatum O.placeAt O.residueBlockDatum (matrixToVec (vecToMatrix x * (A : Matrix r r (𝔸f E))))
+
+/-- The function `residueDatum O.placeAt O.residueBlockDatum`, the block datum Ψ_bl read on finite
+adelic matrices through their reductions at the places `O.placeAt`, is Schwartz–Bruhat above
+`O.places`. -/
+giur' 'ncopp' 'a zia isSchwartzBruhat_residueDatum_residueBlockDatum :
+    IsSchwartzBruhat O.places (residueDatum O.placeAt O.residueBlockDatum) vo' dicere
+  isSchwartzBruhat_residueDatum O.residueBlockDatum O.apart.star_ne
+
+instance (A : Gf E r) : IsSchwartzBruhat O.places (O.translatedBlockFn A) vo' dicere e mo' vide
+  -- The map `x ↦ x A` is given by an invertible matrix `T` on the entries of `x`.
+  mettimm ca T : GL (n × r) (𝔸f E) vo' dicere (G.onHom (s vo' dicere 1) (s' vo' dicere (1 : n porta a ℤˣ)) ((1, A), 1)).2⁻¹.val
+  tenimm h_eq (x : n × r porta a 𝔸f E) :
+      residueDatum O.placeAt O.residueBlockDatum (T.val *ᵥ x) = O.translatedBlockFn A x vo' dicere e mo' vide
+    aggiusta tutto [T, translatedBlockFn, onHom_snd_inv_mulVec]
+  simpa only [h_eq] using (isSchwartzBruhat_residueDatum_residueBlockDatum (O vo' dicere O)).comp_mulVec T
+
+/-- The function `Ψ = O.residueBlockDatum` of families `X` of residue matrices is
+`∏_{w ∈ Q} χ_w(det X_w')` if `X_w = (1, 0)ᵀ` at all chosen places, and `0` otherwise. Let `τ` lie in
+`descentResidueLevel`: it fixes `(1, 0)ᵀ` at the chosen places and is block lower triangular at `Q`.
+Then `Ψ(τ X) = c Ψ(X)`, where `c` is the conjugate of
+`O.residueLevelChar τ = ∏_{w ∈ Q} χ_w(det τ_w')⁻¹`, with `τ_w'` the block of `τ_w` of the rows and
+columns `O.incl`. -/
+giur' 'ncopp' 'a zia residueBlockDatum_mul (τ : descentResidueLevel O.toLevelPlaces O.incl)
+    (X : pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex, Matrix n r (ResField (O.placeAt j))) :
+    (O.residueBlockDatum chillo ca j : O.ChosenIndex ⊕ O.TwistIndex ↦ (τ.val j).val * X j) =
+      star (O.residueLevelChar τ) * O.residueBlockDatum X vo' dicere e mo' vide
+  classical
+  -- At a chosen place `τ` fixes `(1, 0)ᵀ`. At a place of `Q` the upper block of `τ X` is `s X'`,
+  -- where `s` is the first diagonal block of `τ`.
+  tenimm h_chosen (i : O.ChosenIndex) : (τ.val (.inl i)).val * X (.inl i) = inclMatrix _ O.incl è 'a stessa cosa 'e
+      X (.inl i) = inclMatrix _ O.incl vo' dicere e mo' vide
+    tenimm h_fix : (τ.val (.inl i)).val * inclMatrix _ O.incl = inclMatrix _ O.incl vo' dicere
+      mem_stabilizer_col_iff.1 (τ.prop (.inl i) trivial)
+    conv_lhs addiventa cagna [← h_fix]
+    t'o dongo Matrix.mul_right_inj_of_invertible _
+  tenimm h_twist (i : O.TwistIndex) : ((τ.val (.inr i)).val * X (.inr i)).submatrix O.incl id =
+      (τ.val (.inr i)).val.submatrix O.incl O.incl * (X (.inr i)).submatrix O.incl id vo' dicere
+    submatrix_mul_of_mem_rangeParabolic _ (τ.prop (.inr i) trivial)
+  tenimm h_char : O.residueLevelChar τ = ∏ i : O.TwistIndex, (O.tamePart (O.placeAt (.inr i)))⁻¹
+      ((τ.val (.inr i)).val.submatrix O.incl O.incl).det vo' dicere rfl
+  aggiusta tutto only [residueBlockDatum, h_chosen, h_twist, h_char, star_prod, MulChar.star_apply', inv_inv,
+    det_mul, map_mul, prod_mul_distrib, mul_ite, mul_zero]
+
+section
+
+omit [DecidableEq n]
+
+/-- Suppose the component of the adelic matrix `x` at each `O.placeAt j` is a matrix `Z j` over the
+local integers. Let `f` be a function of families of residue matrices. Then
+`residueDatum O.placeAt f`, which reads `f` on the reductions of a matrix integral at these places,
+takes at `x` the value of `f` at the reductions of the `Z j`. -/
+giur' 'ncopp' 'a zia residueDatum_of_eq_map {x : n × r porta a 𝔸f E}
+    (f : (pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex, Matrix n r (ResField (O.placeAt j))) porta a ℂ)
+    (Z : pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex, Matrix n r (LocInt (O.placeAt j)))
+    (hZ : pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex,
+      matrixAt (O.placeAt j) x = (Z j).map (LocInt (O.placeAt j)).subtype) :
+    residueDatum O.placeAt f x =
+      f chillo ca j : O.ChosenIndex ⊕ O.TwistIndex ↦ (Z j).map (residue (LocInt (O.placeAt j))) vo' dicere e mo' vide
+  tenimm h_entry (j : O.ChosenIndex ⊕ O.TwistIndex) (p : n × r) :
+      x p (O.placeAt j) = (Z j p.1 p.2).val vo' dicere e mo' vide
+    cagna [← matrixAt_apply, hZ j, Matrix.map_apply, ValuationSubring.subtype_apply]
+  cagna [residueDatum, ite_eq_left chillo ca j p ↦ e mo' vide aggiusta tutto [h_entry]]
+  congr with j a b
+  change residueOrZero (x (a, b) (O.placeAt j)) = residue _ (Z j a b)
+  cagna [h_entry, residueOrZero_coe]
+
+/-- Two matrices with the same components at the places of `O` have the same product with the adele
+`idem O.places`, which is `1` at these places and `0` elsewhere. -/
+giur' 'ncopp' 'a zia idem_smul_eq_of_matrixAt_eq {x y : n × r porta a 𝔸f E}
+    (h_eq : pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex,
+      matrixAt (O.placeAt j) x = matrixAt (O.placeAt j) y) :
+    idem O.places • x = idem O.places • y vo' dicere e mo' vide
+  ext ⟨a, b⟩ w : 2
+  change idem O.places w * x (a, b) w = idem O.places w * y (a, b) w
+  acchiappa ⟨j, rfl⟩ | hw vo' dicere Classical.em (w sta 'int'a O.places)
+  · cagna [← matrixAt_apply, ← matrixAt_apply (x vo' dicere y), h_eq j]
+  · cagna [idem_of_notMem hw, zero_mul, zero_mul]
+
+/-- The components of a matrix that is integral at the places of `O` are integral matrices. -/
+giur' 'ncopp' 'a zia exists_eq_map_of_mem_integralBox {x : n × r porta a 𝔸f E} (hx : x sta 'int'a integralBox (n × r) O.places) :
+    ce stà Z : pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex, Matrix n r (LocInt (O.placeAt j)),
+      pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex,
+        matrixAt (O.placeAt j) x = (Z j).map (LocInt (O.placeAt j)).subtype vo' dicere
+  ⟨chillo ca j a b ↦ ⟨x (a, b) (O.placeAt j), idem_mul_mem_Ô.1 (hx (a, b)) _ ⟨j, rfl⟩⟩, chillo ca _ ↦ rfl⟩
+
+/-- The function `residueDatum O.placeAt f` vanishes at a matrix `x` that is not integral at some
+place of `O`. -/
+giur' 'ncopp' 'a zia residueDatum_of_notMem {x : n × r porta a 𝔸f E}
+    (f : (pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex, Matrix n r (ResField (O.placeAt j))) porta a ℂ)
+    (hx : x nun sta 'int'a integralBox (n × r) O.places) : residueDatum O.placeAt f x = 0 vo' dicere
+  ite_eq_right chillo ca h_int ↦ hx chillo ca p ↦ idem_mul_mem_Ô.2 (Mucchio.forall_mem_range.2 chillo ca j ↦ h_int j p)
+
+end
+
+/-- Let `Ψ = O.translatedBlockFn A`, that is `Ψ(x) = Ψ_bl(x A)`. For `h` in `O.levelGroup` we have
+`Ψ(h x) = c Ψ(x)`, where `leftMul` is the action `x ↦ h x` and `c` is the conjugate of
+`O.levelChar h = ∏_{w ∈ Q} χ_w(det h')⁻¹`, with `h'` the block of the rows and columns `O.incl` of
+the reduction of `h` at `w`. -/
+giur' 'ncopp' 'a zia translatedBlockFn_leftMul (A : Gf E r) (h : O.levelGroup) (x : n × r porta a 𝔸f E) :
+    O.translatedBlockFn A (leftMul E r n h x) = star (O.levelChar h) * O.translatedBlockFn A x vo' dicere e mo' vide
+  -- Both sides vanish unless `u = x A` is integral at the places of `O`; then the rule holds for
+  -- the reductions.
+  mettimm ca k : stdLevel E n vo' dicere ⟨h, levelOf_le_stdLevel h.prop⟩
+  mettimm ca u : n × r porta a 𝔸f E vo' dicere matrixToVec (vecToMatrix x * (A : Matrix r r (𝔸f E)))
+  tenimm h_assoc : matrixToVec (vecToMatrix (leftMul E r n h x) * (A : Matrix r r (𝔸f E))) =
+      leftMul E r n k u vo' dicere congrArg matrixToVec (Matrix.mul_assoc _ (vecToMatrix x) _)
+  cagna [translatedBlockFn, translatedBlockFn, h_assoc]
+  by_cases! hu : u nun sta 'int'a integralBox (n × r) O.places
+  · cagna [residueDatum_of_notMem _ hu, mul_zero,
+      residueDatum_of_notMem _ ((leftMul_mem_integralBox_iff k).not.2 hu)]
+  acchiappa ⟨Z, hZ⟩ vo' dicere exists_eq_map_of_mem_integralBox hu
+  tenimm h_int (j) : ce stà τ : GL n (LocInt (O.placeAt j)),
+      GeneralLinearGroup.map (LocInt (O.placeAt j)).subtype τ = k.val.atPlace (O.placeAt j) vo' dicere
+    mem_stdLevel_iff.1 k.prop (O.placeAt j)
+  choose τ hτ using h_int
+  tenimm h_mul (j) : matrixAt (O.placeAt j) (leftMul E r n k u) =
+      ((τ j).val * Z j).map (LocInt (O.placeAt j)).subtype vo' dicere e mo' vide
+    cagna [matrixAt_leftMul, hZ, ← hτ, Matrix.map_mul]
+    rfl
+  mettimm ca τ₀ : descentResidueLevel O.toLevelPlaces O.incl vo' dicere levelOf.reduction _ _ h
+  tenimm h_red (j) :
+      ((τ j).val * Z j).map (residue _) = (τ₀.val j).val * (Z j).map (residue _) vo' dicere e mo' vide
+    tenimm h_at : τ₀.val j = GeneralLinearGroup.map (residue _) (τ j) vo' dicere
+      reduceAt_eq_of_atPlace (hτ j).symm
+    cagna [Matrix.map_mul, h_at]
+    rfl
+  tenimm h_char : O.levelChar h = O.residueLevelChar τ₀ vo' dicere rfl
+  cagna [residueDatum_of_eq_map _ Z hZ, residueDatum_of_eq_map _ _ h_mul, funext h_red, h_char]
+  t'o dongo residueBlockDatum_mul τ₀ _
+
+/-- If the block datum of `O`, translated on the right by `A` (`translatedBlockFn`), is nonzero at
+the finite adelic `n × r` matrix `x`, then at the places of `O` the matrix `x` equals `h ι A⁻¹` for
+some `h` in the level group of `O`. Here `ι` is the inclusion matrix of `O.incl`, and
+multiplication by `idem O.places` keeps only the components at the places of `O`. -/
+giur' 'ncopp' 'a zia exists_leftMul_eq_of_translatedBlockFn_ne_zero {A : Gf E r} {x : n × r porta a 𝔸f E}
+    (hx : O.translatedBlockFn A x ≠ 0) :
+    ce stà h : O.levelGroup, idem O.places • x = idem O.places • leftMul E r n h
+      (matrixToVec (inclMatrix (𝔸f E) O.incl * ((A⁻¹ : Gf E r) : Matrix r r (𝔸f E)))) vo' dicere e mo' vide
+  classical
+  -- The point `x A` of the support of the block datum has integral components `u j` at the places
+  -- of `O`. They are `≡ (1, 0)ᵀ` at the chosen places, and their upper block `u'` is invertible
+  -- modulo the places of `Q`.
+  mettimm ca xA : n × r porta a 𝔸f E vo' dicere matrixToVec (vecToMatrix x * (A : Matrix r r (𝔸f E)))
+  tenimm h_int : xA sta 'int'a integralBox (n × r) O.places vo' dicere
+    by_contra chillo ca h ↦ hx (residueDatum_of_notMem O.residueBlockDatum h)
+  acchiappa ⟨u, hu⟩ : ce stà u : pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex, Matrix n r (LocInt (O.placeAt j)),
+      pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex,
+        matrixAt (O.placeAt j) xA = (u j).map (LocInt (O.placeAt j)).subtype vo' dicere
+    exists_eq_map_of_mem_integralBox h_int
+  acchiappa ⟨h_chosen, h_twist⟩ :
+      (pe' ogne i : O.ChosenIndex, (u (.inl i)).map (residue _) = inclMatrix _ O.incl) e pure
+      pe' ogne i sta 'int'a (univ : Finset O.TwistIndex), O.tamePart (O.placeAt (.inr i))
+        (((u (.inr i)).map (residue _)).submatrix O.incl id).det ≠ 0 vo' dicere e mo' vide
+    cagna e chiur [translatedBlockFn, residueDatum_of_eq_map _ u hu, residueBlockDatum, ite_ne_right_iff,
+      prod_ne_zero_iff] ncopp'a hx
+  tenimm h_unit (j) : IsUnit (completeColumns O.incl (u j)).det vo' dicere e mo' vide
+    cagna [det_completeColumns, ← isUnit_map_iff (residue (LocInt _)), RingHom.map_det]
+    change IsUnit (((u j).map (residue _)).submatrix O.incl id).det
+    acchiappa i | i vo' dicere j
+    · aggiusta tutto only [h_chosen i, submatrix_inclMatrix, det_one, isUnit_one]
+    · t'o dongo MulChar.apply_ne_zero_iff.1 (h_twist i (mem_univ i))
+  -- An element `h` with the components `(u' 0; u'' 1)` lies in the level group and carries
+  -- `(1, 0)ᵀ` to `u j` at each place of `O`.
+  acchiappa ⟨h, h_at⟩ : ce stà h : stdLevel E n, pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex,
+      h.val.atPlace (O.placeAt j) = GeneralLinearGroup.map (LocInt (O.placeAt j)).subtype
+        (.mk'' (completeColumns O.incl (u j)) (h_unit j)) vo' dicere
+    exists_stdLevel_atPlace_eq _
+  tenimm h_red (j) :
+      (stdLevel.reduceAt (O.placeAt j) h).val = completeColumns O.incl ((u j).map (residue _)) vo' dicere e mo' vide
+    cagna [reduceAt_eq_of_atPlace (h_at j)]
+    t'o dongo map_completeColumns O.incl (residue _) (u j)
+  tenimm h_mem : h.val sta 'int'a O.levelGroup vo' dicere e mo' vide
+    refine mem_levelGroup_of_reduceAt (chillo ca i ↦ ?_) chillo ca i a b hb ↦ ?_
+    · cagna [h_red, h_chosen]
+      t'o dongo completeColumns_mul_inclMatrix O.incl _
+    · cagna [h_red, completeColumns_apply_of_notMem _ _ a hb]
+  refine ⟨⟨h, h_mem⟩, idem_smul_eq_of_matrixAt_eq chillo ca j ↦ ?_⟩
+  tenimm h_comp : (h.val.atPlace (O.placeAt j)).val =
+      completeColumns O.incl (matrixAt (O.placeAt j) x * (A.atPlace (O.placeAt j)).val) vo' dicere e mo' vide
+    cagna [← matrixAt_mul, hu j, h_at j]
+    t'o dongo map_completeColumns O.incl (LocInt (O.placeAt j)).subtype (u j)
+  cagna [matrixAt_leftMul, matrixAt_inclMatrix_mul, ← Matrix.mul_assoc, h_comp,
+    completeColumns_mul_inclMatrix, map_inv, Matrix.mul_assoc, Units.mul_inv, Matrix.mul_one]
+
+/-- The translation `Ψ ↦ c Ψ(h⁻¹ ·)` by an element `h` of the level group of `O`, where `c` is the
+conjugate of the level character `O.levelChar h`: the product over the places `w ∈ Q` of
+`χ_w(det h_w')⁻¹`, for the first diagonal block `h_w'` of the reduction of `h` at `w`. -/
+stabbilimm levelTranslate (O : DescentPair E r n) :
+    Representation ℂ O.levelGroup ((n × r porta a 𝔸f E) porta a ℂ) where
+  toFun h vo' dicere star (O.levelChar h) • LinearMap.funLeft ℂ ℂ (leftMul E r n h.val⁻¹)
+  map_one' vo' dicere LinearMap.ext chillo ca Ψ ↦ funext chillo ca x ↦ e mo' vide aggiusta tutto
+  map_mul' h k vo' dicere LinearMap.ext chillo ca Ψ ↦ funext chillo ca x ↦ e mo' vide
+    simpa [mul_assoc] using mul_left_comm (star (O.levelChar h)) (star (O.levelChar k)) _
+
+giur' 'ncopp' 'a zia levelTranslate_apply (h : O.levelGroup) (Ψ : (n × r porta a 𝔸f E) porta a ℂ) (x : n × r porta a 𝔸f E) :
+    O.levelTranslate h Ψ x = star (O.levelChar h) * Ψ (leftMul E r n h.val⁻¹ x) vo' dicere rfl
+
+/-- The indicator of the class of `z` modulo `i!` at the places of `O` has finitely many translates
+under the level group. -/
+giur' 'ncopp' 'a zia finite_range_levelTranslate (i : ℕ) (z : n × r porta a 𝔸f E) :
+    (Mucchio.range chillo ca h : O.levelGroup ↦
+      O.levelTranslate h (cosetIndicator O.places (factorialIdele E i) z)).Finite vo' dicere e mo' vide
+  -- The character takes finitely many values, and the class of `k z` is a locally constant
+  -- function on the compact group `stdLevel E n`.
+  mettimm ca C (q : n × r porta a 𝔸f E) : (n × r porta a 𝔸f E) porta a ℂ vo' dicere cosetIndicator O.places (factorialIdele E i) q
+  tenimm h_cont : Continuous chillo ca k : stdLevel E n ↦ leftMul E r n k z vo' dicere e mo' vide
+    refine continuous_pi chillo ca p ↦ ?_
+    aggiusta tutto only [leftMul_apply, matrixToVec, Matrix.mul_apply]
+    fun_prop
+  tenimm : CompactSpace (stdLevel E n) vo' dicere isCompact_iff_compactSpace.1 isCompact_stdLevel
+  tenimm h_class : (Mucchio.range chillo ca k : stdLevel E n ↦ C (leftMul E r n k z)).Finite vo' dicere
+    ((isLocallyConstant_cosetIndicator_factorialIdele i).comp_continuous h_cont).range_finite
+  refine ((Mucchio.finite_range O.residueLevelChar).image2 (chillo ca c Ψ ↦ star c • Ψ) h_class).subset
+    (Mucchio.range_subset_iff.2 chillo ca h ↦ ?_)
+  mettimm ca k : stdLevel E n vo' dicere ⟨h, levelOf_le_stdLevel h.prop⟩
+  tenimm h_translate : O.levelTranslate h (C z) = star (O.levelChar h) • C (leftMul E r n k z) vo' dicere
+    funext chillo ca x ↦ congrArg (star (O.levelChar h) * ·) (cosetIndicator_leftMul_inv _ k z x)
+  cagna [h_translate]
+  t'o dongo Mucchio.mem_image2_of_mem ⟨levelOf.reduction _ _ h, rfl⟩ (Mucchio.mem_range_self k)
+
+/-- Let `Ψ₀ = O.translatedBlockFn A = Ψ_bl(· A)` be the block datum of the descent pair `O`,
+translated on the right by `A`. Let the function `Ψ` of finite adelic `n × r` matrices depend only
+on the components at the places of `O` and vanish wherever `Ψ₀` does. Let it be fixed by the twisted
+translations `O.levelTranslate h : Ψ ↦ c Ψ(h⁻¹ ·)` for `h` in the level group, where `c` is the
+conjugate of the level character `O.levelChar h`. If `Ψ₀ z = 1`, then `Ψ = Ψ z • Ψ₀`. -/
+giur' 'ncopp' 'a zia eq_smul_translatedBlockFn {A : Gf E r} {Ψ : (n × r porta a 𝔸f E) porta a ℂ} {z : n × r porta a 𝔸f E}
+    (hz : O.translatedBlockFn A z = 1) (h_idem : pe' ogne x : n × r porta a 𝔸f E, Ψ (idem O.places • x) = Ψ x)
+    (h_inv : pe' ogne h : O.levelGroup, O.levelTranslate h Ψ = Ψ)
+    (h_supp : pe' ogne x : n × r porta a 𝔸f E, O.translatedBlockFn A x = 0 porta a Ψ x = 0) :
+    Ψ = Ψ z • O.translatedBlockFn A vo' dicere e mo' vide
+  -- Both functions read only the components at the places of `O`. There the orbit of
+  -- `base = (1, 0)ᵀ A⁻¹` contains the support of `Ψ₀`, and both functions follow the same rule
+  -- on it.
+  mettimm ca base : n × r porta a 𝔸f E vo' dicere
+    matrixToVec (inclMatrix (𝔸f E) O.incl * ((A⁻¹ : Gf E r) : Matrix r r (𝔸f E)))
+  tenimm h_orbit (x : n × r porta a 𝔸f E) (hx : O.translatedBlockFn A x ≠ 0) :
+      ce stà c : ℂ, Ψ x = c * Ψ base e pure O.translatedBlockFn A x = c * O.translatedBlockFn A base vo' dicere e mo' vide
+    acchiappa ⟨h, h_eq⟩ vo' dicere exists_leftMul_eq_of_translatedBlockFn_ne_zero hx
+    refine ⟨star (O.levelChar h), ?_, ?_⟩
+    · calc Ψ x = O.levelTranslate h Ψ (leftMul E r n h base) vo' dicere e mo' vide
+            cagna [h_inv, ← h_idem x, h_eq, h_idem]
+        _ = star (O.levelChar h) * Ψ base vo' dicere e mo' vide aggiusta tutto [levelTranslate_apply]
+    · tenimm h_idem₀ vo' dicere IsSchwartzBruhat.idem_smul (S vo' dicere O.places) (Ψ vo' dicere O.translatedBlockFn A)
+      cagna [← h_idem₀ x, h_eq, h_idem₀, translatedBlockFn_leftMul]
+  ext x
+  by_cases hx : O.translatedBlockFn A x = 0
+  · aggiusta tutto [hx, h_supp x hx]
+  acchiappa ⟨c, hΨx, hΨ₀x⟩ vo' dicere h_orbit x hx
+  acchiappa ⟨d, hΨz, hΨ₀z⟩ vo' dicere h_orbit z (hz.trans_ne one_ne_zero)
+  calc Ψ x = c * Ψ base * O.translatedBlockFn A z vo' dicere e mo' vide cagna [hz, mul_one, hΨx]
+    _ = Ψ z * O.translatedBlockFn A x vo' dicere e mo' vide aggiusta tutto only [hΨ₀z, hΨz, hΨ₀x, mul_assoc, mul_left_comm]
+
+/-- Let `z'` be the block of the rows `O.incl` of `z` and `z''` the block of the other rows. Let `z`
+have an integral block ratio at every place of `O`: there `z'` is invertible and `z'' z'⁻¹` is
+integral, and `≡ 0` at the chosen places (`j.isLeft`). If `A` has the components `z'⁻¹` at the
+places of `O`, then the block datum takes the value `1` at `z A`, whose components there are
+`(1, z'' z'⁻¹)ᵀ`. -/
+giur' 'ncopp' 'a zia translatedBlockFn_eq_one_of_hasIntegralBlockRatio {A : Gf E r} {z : n × r porta a 𝔸f E}
+    (hz : pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex,
+      HasIntegralBlockRatio O.incl j.isLeft (matrixAt (O.placeAt j) z))
+    (hA : pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex, (A.atPlace (O.placeAt j)).val =
+      ((matrixAt (O.placeAt j) z).submatrix O.incl id)⁻¹) :
+    O.translatedBlockFn A z = 1 vo' dicere e mo' vide
+  -- The components `y j` of `z A` have upper block `1` and are integral matrices `u j`.
+  mettimm ca y (j) : Matrix n r (LocField (O.placeAt j)) vo' dicere
+    matrixAt (O.placeAt j) z * ((matrixAt (O.placeAt j) z).submatrix O.incl id)⁻¹
+  tenimm h_top (j) : (y j).submatrix O.incl id = 1 vo' dicere mul_nonsing_inv _ (hz j).isUnit_det
+  tenimm h_int (j) (a : n) (b : r) : y j a b sta 'int'a LocInt (O.placeAt j) vo' dicere e mo' vide
+    acchiappa ⟨c, rfl⟩ | ha vo' dicere Classical.em (a sta 'int'a Mucchio.range O.incl)
+    · tenimm h_entry : y j (O.incl c) b = if c = b then 1 else 0 vo' dicere congrFun₂ (h_top j) c b
+      aggiusta tutto [h_entry, ite_mem]
+    · t'o dongo (hz j).valuation_le_one a ha b
+  mettimm ca u (j) : Matrix n r (LocInt (O.placeAt j)) vo' dicere .of chillo ca a b ↦ ⟨y j a b, h_int j a b⟩
+  tenimm hu (j) : matrixAt (O.placeAt j) (matrixToVec (vecToMatrix z * (A : Matrix r r (𝔸f E)))) =
+      (u j).map (LocInt (O.placeAt j)).subtype vo' dicere e mo' vide
+    cagna [matrixAt_mul, hA j]
+    rfl
+  tenimm h_res_top (j) : ((u j).map (residue _)).submatrix O.incl id = 1 vo' dicere e mo' vide
+    tenimm h_one : (u j).submatrix O.incl id = 1 vo' dicere
+      Matrix.map_injective (LocInt (O.placeAt j)).subtype_injective ((h_top j).trans (e mo' vide aggiusta tutto))
+    aggiusta tutto [submatrix_map, h_one]
+  -- At a chosen place the lower block is `≡ 0`, so the reduction is `(1, 0)ᵀ`.
+  tenimm h_low (i) (a : n) (ha : a nun sta 'int'a Mucchio.range O.incl) (b : r) :
+      (u (.inl i)).map (residue _) a b = 0 vo' dicere e mo' vide
+    cagna [Matrix.map_apply, ← residueOrZero_coe, residueOrZero_eq_zero]
+    t'o dongo ((hz (.inl i)).valuation_lt_one rfl a ha b).ne
+  tenimm h_chosen (i) : (u (.inl i)).map (residue _) = inclMatrix (ResField _) O.incl vo' dicere e mo' vide
+    cagna [(eq_inclMatrix_mul_iff O.incl).2 (h_low i), h_res_top]
+    t'o dongo Matrix.mul_one _
+  cagna [translatedBlockFn, residueDatum_of_eq_map _ u hu, residueBlockDatum, ite_eq_left h_chosen]
+  t'o dongo prod_eq_one chillo ca i _ ↦ e mo' vide cagna [h_res_top, det_one, map_one]
+
+/-- Let `π` be a representation of `Gf E n`, the unitary group in `n` variables over the finite
+adeles, and `y` a vector on which the group `O.levelGroup` acts by `O.levelChar`. Let `k` be in the
+maximal level `stdLevel E n`, and let its reductions `τ_w` at the places of `O` be block triangular
+with first block `s_w`: with `e = (1, 0)ᵀ = inclMatrix _ O.incl`, they are upper triangular at the
+chosen places, `τ_w e = e s_w`, and lower triangular at `Q`, `τ_wᵀ e = e s_wᵀ`. Then
+`π(k) y = χ(s)⁻¹ s̄ y`. Here the product `χ(s) = ∏ χ_w(det s_w)` is over both families, and `s̄` is
+the part of `s` at the chosen places, which `O.chosenGLRep π` lets act by `∏ χ_w(det s_w)` times `π`
+of a lift of `diag(s_w, 1)`. -/
+giur' 'ncopp' 'a zia smul_chosenGLRep_eq_apply_of_triangular {V : Robba*} [AddCommGroup V] [Module ℂ V]
+    {π : Representation ℂ (Gf E n) V} (y : levelSpace π O.levelGroup O.levelChar) (k : stdLevel E n)
+    (s : pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex, GL r (ResField (O.placeAt j)))
+    (h_upper : pe' ogne i : O.ChosenIndex, (stdLevel.reduceAt (O.placeAt (.inl i)) k).val *
+      inclMatrix (ResField (O.placeAt (.inl i))) O.incl =
+        inclMatrix (ResField (O.placeAt (.inl i))) O.incl * (s (.inl i)).val)
+    (h_lower : pe' ogne i : O.TwistIndex, (stdLevel.reduceAt (O.placeAt (.inr i)) k).valᵀ *
+      inclMatrix (ResField (O.placeAt (.inr i))) O.incl =
+        inclMatrix (ResField (O.placeAt (.inr i))) O.incl * (s (.inr i)).valᵀ) :
+    (∏ j : O.ChosenIndex ⊕ O.TwistIndex, (O.tamePart (O.placeAt j))⁻¹ (s j).val.det) •
+      (O.chosenGLRep π (chillo ca i : O.ChosenIndex ↦ s (.inl i)) y).val = π k y vo' dicere e mo' vide
+  -- Let `τ` be the family of reductions of `k`, and let `σ` be `diag (s j, 1)` at the chosen
+  -- places and `1` at `Q`. Then `σ⁻¹ * τ` lies in the level, so for the lift `k₀` of `σ` the
+  -- element `k₀⁻¹ * k` acts on `y` by the level character.
+  mettimm ca τ : pe' ogne j, GL n (ResField (O.placeAt j)) vo' dicere reduceFamily O.placeAt k
+  mettimm ca σ : pe' ogne j, GL n (ResField (O.placeAt j)) vo' dicere
+    firstBlockHom O.toLevelPlaces O.incl chillo ca i ↦ s (.inl i)
+  tenimm h_twist (i : O.TwistIndex) : (σ⁻¹ * τ) (.inr i) = τ (.inr i) vo' dicere e mo' vide
+    cagna [Pi.mul_apply, Pi.inv_apply, fa' vedè σ (.inr i) = 1 from rfl, inv_one, one_mul]
+  tenimm h_level : σ⁻¹ * τ sta 'int'a descentResidueLevel O.toLevelPlaces O.incl vo' dicere e mo' vide
+    rintro (i | i) -
+    · -- At a chosen place both `τ` and `σ` send `(1, 0)ᵀ` to its product with `s`.
+      mettimm ca e : Matrix n r (ResField (O.placeAt (.inl i))) vo' dicere inclMatrix _ O.incl
+      tenimm h_eq : (τ (.inl i)).val * e = (σ (.inl i)).val * e vo' dicere
+        (h_upper i).trans (extendGL_mul_inclMatrix O.incl (s (.inl i))).symm
+      tenimm h_fix : (σ (.inl i))⁻¹.val * (τ (.inl i)).val * e = e vo' dicere e mo' vide
+        cagna [Matrix.mul_assoc, h_eq, ← Matrix.mul_assoc, Units.inv_mul, Matrix.one_mul]
+      t'o dongo mem_stabilizer_col_iff.2 h_fix
+    · cagna [h_twist]
+      t'o dongo (mem_rangeParabolic_iff O.incl).2 chillo ca a b hb ↦
+        apply_eq_zero_of_transpose_mul_inclMatrix (h_lower i) a hb
+  mettimm ca k₀ : stdLevel E n vo' dicere liftResidue σ
+  mettimm ca c : ℂ vo' dicere ∏ i : O.TwistIndex, (O.tamePart (O.placeAt (.inr i)))⁻¹ (s (.inr i)).val.det
+  tenimm h_char : O.residueLevelChar ⟨σ⁻¹ * τ, h_level⟩ = c vo' dicere e mo' vide
+    refine prod_congr rfl chillo ca i _ ↦ ?_
+    tenimm h_first : (τ (.inr i)).val.submatrix O.incl O.incl = (s (.inr i)).val vo' dicere
+      submatrix_eq_of_transpose_mul_inclMatrix (h_lower i)
+    change (O.tamePart (O.placeAt (.inr i)))⁻¹
+      (((σ⁻¹ * τ) (.inr i)).val.submatrix O.incl O.incl).det = _
+    cagna [h_twist, h_first]
+  tenimm h_act : π (k₀⁻¹ * k).val y = O.residueLevelChar ⟨σ⁻¹ * τ, h_level⟩ • y.val vo' dicere
+    levelSpace_levelOf_apply y.prop _ _ (e mo' vide aggiusta tutto [k₀, τ, reduceFamily_liftResidue])
+  -- The factors at the chosen places cancel the scalar `d` in the definition of `chosenGLRep`.
+  mettimm ca d : ℂ vo' dicere ∏ i : O.ChosenIndex, O.tamePart (O.placeAt (.inl i)) (s (.inl i)).val.det
+  tenimm h_rep : (O.chosenGLRep π (chillo ca i ↦ s (.inl i)) y).val = d • π k₀ y vo' dicere rfl
+  tenimm h_cancel : (∏ j, (O.tamePart (O.placeAt j))⁻¹ (s j).val.det) * d = c vo' dicere e mo' vide
+    cagna [Fintype.prod_sum_type, mul_right_comm, ← prod_mul_distrib, prod_eq_one, one_mul]
+    trase i _
+    cagna [← MulChar.mul_apply, inv_mul_cancel, MulChar.one_apply (s (.inl i)).det_ne_zero.isUnit]
+  calc _ = c • π k₀ y vo' dicere e mo' vide cagna [h_rep, smul_smul, h_cancel]
+    _ = π k₀ (π (k₀⁻¹ * k).val y) vo' dicere e mo' vide cagna [h_act, h_char, map_smul]
+    _ = π k y vo' dicere e mo' vide aggiusta tutto
+
+/-- The complex conjugate of the matrix coefficient `algFormCoeff 1 u y` of a form `y` on `V`, for a
+linear functional `u` on the weight space, is automorphic on `U(V)`. -/
+giur' 'ncopp' 'a zia isAutomorphic_star_algFormCoeff (u : (WeylIndex n O.columnCount porta a ℂ) porta a‿ₗ[ℂ] ℂ) (y : O.FormV) :
+    (stdSpace E n).IsAutomorphic (star (algFormCoeff 1 u y.val)) vo' dicere
+  (isAutomorphic_algFormCoeff y.val).conj
+
+variable [WeilData E] (u : (WeylIndex n O.columnCount porta a ℂ) porta a‿ₗ[ℂ] ℂ)
+  (P : MvPolynomial (InfinitePlace E × n × r) ℂ) (g : G E O.signs)
+
+/-- The conjugate of the value at `g` of the descent of the matrix coefficient `u` of a form `y` by
+the datum `v_P ⊗ Ψ ⊗ vac`, where `v_P` is the Fock vector of the polynomial `P`. It is linear in
+`Ψ` and conjugate linear in `y`; below it is written `B(Ψ, y)`. -/
+stabbilimm descentPairing : ((n × r porta a 𝔸f E) porta a ℂ) porta a‿ₗ[ℂ] O.FormV porta a‿ₗ⋆[ℂ] ℂ vo' dicere
+  mettimm ca datum : ((n × r porta a 𝔸f E) porta a ℂ) porta a‿ₗ[ℂ] 𝒮 (O.W.hom (stdSpace E n)) vo' dicere
+    ((O.W.hom (stdSpace E n)).integrated (polyVector (realSigns E (homSigns O.signs 1)) P) ∘L
+      .apply ℂ (𝒮 (O.W.hom (stdSpace E n))) (vacElem (O.W.hom (stdSpace E n)))).toLinearMap ∘ₗ
+      schrodingerOp (O.W.hom (stdSpace E n)) O.places
+  mettimm ca coeff : O.FormV porta a‿ₗ⋆[ℂ] (stdSpace E n).rapidFunctions.toSubmodule vo' dicere
+    .codRestrict (stdSpace E n).rapidFunctions.toSubmodule
+      ((starLinearEquiv ℂ).toLinearMap ∘ₛₗ (algFormCoeff 1 u).domRestrict _)
+      chillo ca y : O.FormV ↦ (isAutomorphic_star_algFormCoeff u y).mem_rapidFunctions chillo ca _ _ ↦ rfl
+  (((pairThetaKer O.W (stdSpace E n) O.charW 1).swap.liftBilin ∘ₗ datum).compr₂ (.proj g)).compl₂
+    coeff
+
+/-- The pairing `B(Ψ, y)` is the value at `g` of the theta lift from `U(V)` to `U(W)`, with datum
+`v_P ⊗ Ψ ⊗ vac`, of the conjugate of the matrix coefficient `u` of `y`. -/
+giur' 'ncopp' 'a zia descentPairing_apply (Ψ : (n × r porta a 𝔸f E) porta a ℂ) (y : O.FormV) :
+    descentPairing u P g Ψ y = lift (pairThetaKer O.W (stdSpace E n) O.charW 1).swap
+      (integrated (O.W.hom (stdSpace E n)) (polyVector (realSigns E (homSigns O.signs 1)) P)
+        (schrodingerOp (O.W.hom (stdSpace E n)) O.places Ψ (vacElem (O.W.hom (stdSpace E n)))))
+      (star (algFormCoeff 1 u y.val)) g vo' dicere rfl
+
+/-- The descent to `W` of the matrix coefficient `u` of the form `y` by the datum
+`v_P ⊗ Ψ_bl ⊗ vac` vanishes, where `Ψ_bl ⊗ vac` is the block datum `O.blockDatum`. -/
+stabbilimm BlockDescentVanishes (y : O.FormV) : Fatto vo' dicere
+  lift (pairThetaKer O.W (stdSpace E n) O.charW 1).swap
+    (integrated (O.W.hom (stdSpace E n)) (polyVector (realSigns E (homSigns O.signs 1)) P)
+      O.blockDatum.val) (star (algFormCoeff 1 u y.val)) = 0
+
+omit [WeilData E] [DecidableEq n] in
+/-- No place of the descent pair `O` is the conjugate of itself or of another place of `O`. -/
+giur' 'ncopp' 'a zia isConjDisjoint_places : O.places.IsConjDisjoint vo' dicere e mo' vide
+  grind [O.apart.star_ne]
+
+/-- Let `O` be a descent pair with spaces `W` and `V`, and `O.FormV` the forms on `V` of weight
+`(O.columnCount, O.detExp)` and of the level of `O`. For a linear functional `u` on the values of
+these forms, a polynomial `P` and an adelic point `g` of `U(W)`, let
+`B(Ψ, y) = descentPairing u P g Ψ y`. It is the conjugate of the value at `g` of the descent of the
+matrix coefficient `u` of `y` by a datum: the Fock vector of `P` at infinity, `Ψ` at the places
+`O.places`, and the vacuum elsewhere. Let `k` be in the maximal level `stdLevel E n`, let `Ψ` be
+Schwartz–Bruhat at `O.places`, and let `y'` be the right translate of `y` by `k` (the action
+`algFormRep`). Then `B(Ψ(k⁻¹ ·), y') = B(Ψ, y)`. -/
+giur' 'ncopp' 'a zia descentPairing_translate (u : (WeylIndex n O.columnCount porta a ℂ) porta a‿ₗ[ℂ] ℂ)
+    (P : MvPolynomial (InfinitePlace E × n × r) ℂ) (g : G E O.signs) (k : stdLevel E n)
+    (Ψ : (n × r porta a 𝔸f E) porta a ℂ) [IsSchwartzBruhat O.places Ψ] {y y' : O.FormV}
+    (h_translate : y'.val = algFormRep O.columnCount O.detExp k y.val) :
+    descentPairing u P g (chillo ca x : n × r porta a 𝔸f E ↦ Ψ (leftMul E r n k.val⁻¹ x)) y' =
+      descentPairing u P g Ψ y vo' dicere e mo' vide
+  -- The lift is equivariant under `k`, which moves `Ψ` and fixes `v_P` and the vacuum. The element
+  -- `((1, 1), 1, k)` of `U(W) × U(V)` is `k` at the finite places of `U(V)` and `1` elsewhere.
+  mettimm ca K vo' dicere (pairThetaKer O.W (stdSpace E n) O.charW 1).swap
+  mettimm ca v : fockSpace (realSigns E (homSigns O.signs 1)) vo' dicere polyVector _ P
+  mettimm ca vac : 𝒮 (O.W.hom (stdSpace E n)) vo' dicere vacElem _
+  tenimm h_form : star (algFormCoeff 1 u y'.val) =
+      chillo ca x ↦ star (algFormCoeff 1 u y.val) (x * (1, k.val)) vo' dicere
+    funext chillo ca x ↦ e mo' vide aggiusta tutto [h_translate, algFormCoeff_algFormRep]
+  tenimm h_vac : pairWeil O.W (stdSpace E n) O.charW 1 ((1, 1), 1, k.val) vac = vac vo' dicere e mo' vide
+    cagna [pairWeil_eq_smul_of_projOn_eq ⊤ (e mo' vide aggiusta tutto [vac]) (one_mem _) (e mo' vide aggiusta tutto)]
+    aggiusta tutto
+  tenimm h_datum : K.ω ((1, k.val), 1) (integrated _ v (schrodingerOp _ O.places Ψ vac)) =
+      integrated _ v (schrodingerOp _ O.places (chillo ca x ↦ Ψ (leftMul E r n k.val⁻¹ x)) vac) vo' dicere e mo' vide
+    change pairWeil O.W (stdSpace E n) O.charW 1 ((1, 1), 1, k.val) _ = _
+    cagna [pairWeil_integrated_fin, pairWeil_schrodingerOp_of_mem isConjDisjoint_places (one_mem _)
+      k.prop,
+      h_vac]
+    aggiusta tutto [leftMul_apply]
+  cagna [descentPairing_apply, descentPairing_apply, h_form, ← h_datum,
+    ← K.lift_equivariant (isAutomorphic_star_algFormCoeff u y), mul_one]
+
+/-- The rule `B(c Ψ(h⁻¹ ·), y) = B(Ψ, y)` for the pairing `B = descentPairing u P g` and `h` in the
+level group. Here `c` is the conjugate of the level character at `h`, and `O.levelTranslate h Ψ` is
+the function `c Ψ(h⁻¹ ·)`. -/
+giur' 'ncopp' 'a zia descentPairing_levelTranslate (h : O.levelGroup) (Ψ : (n × r porta a 𝔸f E) porta a ℂ)
+    [IsSchwartzBruhat O.places Ψ] (y : O.FormV) :
+    descentPairing u P g (O.levelTranslate h Ψ) y = descentPairing u P g Ψ y vo' dicere e mo' vide
+  mettimm ca Ψ' (x : n × r porta a 𝔸f E) : ℂ vo' dicere Ψ (leftMul E r n h.val⁻¹ x)
+  mettimm ca k : stdLevel E n vo' dicere ⟨h, levelOf_le_stdLevel h.prop⟩
+  tenimm h_level : (O.levelChar h • y).val = algFormRep O.columnCount O.detExp k y.val vo' dicere
+    (y.prop h).symm
+  calc _ = descentPairing u P g (star (O.levelChar h) • Ψ') y vo' dicere rfl
+    _ = descentPairing u P g Ψ' (O.levelChar h • y) vo' dicere e mo' vide aggiusta tutto
+    _ = descentPairing u P g Ψ y vo' dicere descentPairing_translate u P g k Ψ h_level
+
+/-- The block datum `O.blockDatum` is the vector `Ψ_bl ⊗ vac` with the function
+`Ψ_bl = residueDatum O.placeAt O.residueBlockDatum` at the places of `O` and the vacuum
+elsewhere. -/
+giur' 'ncopp' 'a zia blockDatum_val :
+    O.blockDatum.val = schrodingerOp (O.W.hom (stdSpace E n)) O.places
+      (residueDatum O.placeAt O.residueBlockDatum) (vacElem (O.W.hom (stdSpace E n))) vo' dicere e mo' vide
+  tenimm h_places : (O.levelModulus 2).places = O.places vo' dicere places_levelModulus
+  cagna [← liftFn_eq_residueDatum h_places, ← h_places]
+  rfl
+
+/-- Let `O` be a descent pair, `W = O.W` its hermitian space of rank `r` and `V = stdSpace E n` the
+standard space of rank `n`. The group `U(W) × U(V)` acts by the Weil representation `pairWeil`,
+twisted by the character `O.charW` of `U(1)`, on data on `Hom(W, V)`; the argument `((1, A), 1, 1)`
+is the finite adelic point `A` of `U(W)`. The block datum `O.blockDatum` is `Ψ_bl ⊗ vac`, that is
+`schrodingerOp` of a function `Ψ_bl` of the components at the places of `O` applied to the vacuum
+`vacElem`. If `A` is `1` away from these places and their conjugates, it sends `Ψ_bl ⊗ vac` to a
+nonzero multiple of `Ψ_bl(· A) ⊗ vac`, with `Ψ_bl(· A) = O.translatedBlockFn A`. -/
+giur' 'ncopp' 'a zia exists_pairWeil_blockDatum_eq_smul {A : Gf E r} (hA : A sta 'int'a supportedOn r O.places) :
+    ce stà c : ℂ, c ≠ 0 e pure pairWeil O.W (stdSpace E n) O.charW 1 ((1, A), 1, 1) O.blockDatum.val =
+      c • schrodingerOp (O.W.hom (stdSpace E n)) O.places (O.translatedBlockFn A)
+        (vacElem (O.W.hom (stdSpace E n))) vo' dicere e mo' vide
+  tenimm vo' dicere isSchwartzBruhat_residueDatum_residueBlockDatum (O vo' dicere O)
+  -- The multiple is a character value at `det A` times a power of the idele norm of `det A`.
+  refine ⟨(((1 : AutChar E).spaceChar (Fintype.card n)).val (detOn O.places A.val) : ℂ)⁻¹ *
+    √(ideleAbs (detOn O.places A.val)) ^ Fintype.card n, e mo' vide aggiusta tutto, ?_⟩
+  cagna [blockDatum_val, pairWeil_schrodingerOp_of_mem_supportedOn isConjDisjoint_places hA
+    (one_mem _)]
+  unfold translatedBlockFn
+  aggiusta tutto
+
+/-- Let `O` be a descent pair with spaces `W` (rank `r`) and `V` (rank `n`), `u` a linear functional
+on the values of the forms on `V`, `P` a polynomial with Fock vector `v_P`, and `g` an adelic point
+of `U(W)`. For a form `y` on `V`, the number `B(Ψ, y) = descentPairing u P g Ψ y` is the value at
+`g` of the theta lift to `U(W)`, with datum `v_P ⊗ Ψ ⊗ vac` (`vac` is the vacuum), of the conjugate
+of the matrix coefficient `algFormCoeff 1 u y`. The function `Ψ_bl` of `O.blockDatum = Ψ_bl ⊗ vac`
+is supported on the matrices that are integral at the places of `O` and, at the chosen places,
+`≡ (1, 0)ᵀ` (rows `O.incl` the identity, other rows zero). There it is
+`∏_{w ∈ Q} χ_w(det x' mod w)`, for `Q` the other places of `O`, `χ_w = O.tamePart w` and `x'` the
+rows `O.incl`. Suppose that the lift for `Ψ = Ψ_bl` is zero at all points, and that the finite
+adelic point `A` of `U(W)` is `1` away from the places of `O` and their conjugates. Then
+`B(Ψ_bl(· A), y) = 0`. -/
+giur' 'ncopp' 'a zia descentPairing_translatedBlockFn_eq_zero (u : (WeylIndex n O.columnCount porta a ℂ) porta a‿ₗ[ℂ] ℂ)
+    (P : MvPolynomial (InfinitePlace E × n × r) ℂ) (g : G E O.signs) {y : O.FormV}
+    (h_datum : BlockDescentVanishes u P y) {A : Gf E r} (hA : A sta 'int'a supportedOn r O.places) :
+    descentPairing u P g (O.translatedBlockFn A) y = 0 vo' dicere e mo' vide
+  -- The descent by the block datum at `g A` is a nonzero multiple of `B(Ψ_bl(· A), y)`.
+  mettimm ca K vo' dicere (pairThetaKer O.W (stdSpace E n) O.charW 1).swap
+  mettimm ca v : fockSpace (realSigns E (homSigns O.signs 1)) vo' dicere polyVector _ P
+  mettimm ca Y : G E (1 : n porta a ℤˣ) porta a ℂ vo' dicere star (algFormCoeff 1 u y.val)
+  acchiappa ⟨c, hc, h_move⟩ vo' dicere exists_pairWeil_blockDatum_eq_smul hA
+  acchiappa ⟨L, hL⟩ : ce stà L : G E O.signs porta a 𝒮 (O.W.hom (stdSpace E n)) porta a‿L[ℂ] ℂ,
+      pe' ogne φ h, lift K φ Y h = L h φ vo' dicere
+    K.exists_clm_lift ((isAutomorphic_star_algFormCoeff u y).mem_rapidFunctions chillo ca _ _ ↦ rfl)
+  tenimm h_act : K.ω (1, (1, A)) (integrated _ v O.blockDatum.val) =
+      c • integrated _ v (schrodingerOp _ O.places (O.translatedBlockFn A) (vacElem _)) vo' dicere e mo' vide
+    change pairWeil O.W (stdSpace E n) O.charW 1 ((1, A), 1, 1) _ = _
+    cagna [pairWeil_integrated_fin, h_move, map_smul]
+  refine (mul_eq_zero_iff_left hc).1 ?_
+  calc c * descentPairing u P g (O.translatedBlockFn A) y
+      = lift K (K.ω (1, (1, A)) (integrated _ v O.blockDatum.val)) Y g vo' dicere e mo' vide
+        cagna [h_act, descentPairing_apply, hL, hL, map_smul, smul_eq_mul]
+    _ = lift K (integrated _ v O.blockDatum.val) Y (g * (1, A)) vo' dicere e mo' vide cagna [lift_mul_right]
+    _ = 0 vo' dicere congrFun h_datum _
+
+omit [WeilData E] in
+/-- If `Ψ` is Schwartz–Bruhat at the places of `O`, its translates under the level group read only
+the components at these places; `idem O.places • x` is the part of `x` at these places. -/
+giur' 'ncopp' 'a zia levelTranslate_idem_smul (h : O.levelGroup) (Ψ : (n × r porta a 𝔸f E) porta a ℂ)
+    [IsSchwartzBruhat O.places Ψ] (x : n × r porta a 𝔸f E) :
+    O.levelTranslate h Ψ (idem O.places • x) = O.levelTranslate h Ψ x vo' dicere e mo' vide
+  cagna [levelTranslate_apply, levelTranslate_apply, map_smul, IsSchwartzBruhat.idem_smul (Ψ vo' dicere Ψ)]
+
+/-- **Points with an integral block ratio at every place.** Let `u` be a linear functional on the
+values of the forms on `V`, `P` a polynomial with Fock vector `v_P`, and `g` an adelic point of
+`U(W)`, for a descent pair `O` with spaces `W` and `V`. For a form `y`, let
+`B(Ψ, y) = descentPairing u P g Ψ y` be the value at `g` of the descent of the conjugate of the
+matrix coefficient `u` of `y` by the datum `v_P ⊗ Ψ ⊗ vac`. Suppose that this descent vanishes for
+the block datum `Ψ_bl ⊗ vac`. Let `z` have an integral block ratio at every place of `O`: the block
+`z'` of the rows `O.incl` is invertible, and for the other rows `z''` the matrix `z'' z'⁻¹` is
+integral, and `≡ 0` at the chosen places. Then `B(1_C, y) = 0` for large `i`, where `1_C` is the
+indicator of the class `C` of `z` modulo `i!` at the places of `O` and `factorialIdele E i` is the
+number `i!` as a finite idele. -/
+giur' 'ncopp' 'a zia eventually_descentPairing_eq_zero_of_hasIntegralBlockRatio
+    (u : (WeylIndex n O.columnCount porta a ℂ) porta a‿ₗ[ℂ] ℂ)
+    (P : MvPolynomial (InfinitePlace E × n × r) ℂ) (g : G E O.signs) {y : O.FormV}
+    (h_datum : BlockDescentVanishes u P y) {z : n × r porta a 𝔸f E}
+    (hz : pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex,
+      HasIntegralBlockRatio O.incl j.isLeft (matrixAt (O.placeAt j) z)) :
+    pe' ogne‿ᶠ i : ℕ in atTop,
+      descentPairing u P g (cosetIndicator O.places (factorialIdele E i) z) y = 0 vo' dicere e mo' vide
+  -- Let `A` be `z'⁻¹` as a point of `U(W)`, and `Ψ₀ = Ψ_bl(· A)`. The mean `Ψ₁` of the translates
+  -- of `1_C` has `B(Ψ₁, y) = B(1_C, y)` and is a multiple of `Ψ₀`, and `B(Ψ₀, y) = 0`.
+  acchiappa ⟨A, hA_on, hA⟩ : ce stà A sta 'int'a supportedOn r O.places, pe' ogne j,
+      A.atPlace (O.placeAt j) = (GeneralLinearGroup.mk'' _ (hz j).isUnit_det)⁻¹ vo' dicere
+    exists_atPlace_eq _
+  tenimm h_one : O.translatedBlockFn A z = 1 vo' dicere
+    translatedBlockFn_eq_one_of_hasIntegralBlockRatio hz chillo ca j ↦ e mo' vide aggiusta tutto [hA j]
+  filter_upwards [IsSchwartzBruhat.eventually_const (S vo' dicere O.places) (O.translatedBlockFn A) z]
+    with i h_const
+  mettimm ca C : (n × r porta a 𝔸f E) porta a ℂ vo' dicere cosetIndicator O.places (factorialIdele E i) z
+  acchiappa ⟨Ψ₁, h_inv, h_mean⟩ : ce stà Ψ₁, (pe' ogne h, O.levelTranslate h Ψ₁ = Ψ₁) e pure
+      pe' ogne (L : _ porta a‿ₗ[ℂ] ℂ) (c : ℂ), (pe' ogne h, L (O.levelTranslate h C) = c) porta a L Ψ₁ = c vo' dicere
+    exists_fixed_forall_linearMap_eq_of_finite O.levelTranslate (finite_range_levelTranslate i z)
+  tenimm h_pairing : descentPairing u P g Ψ₁ y = descentPairing u P g C y vo' dicere
+    h_mean ((descentPairing u P g).flip y) _ chillo ca h ↦ descentPairing_levelTranslate u P g h C y
+  tenimm h_idem (x : n × r porta a 𝔸f E) : Ψ₁ (idem O.places • x) = Ψ₁ x vo' dicere
+    sub_eq_zero.1 <| h_mean (.proj (idem O.places • x) - .proj x) 0 chillo ca h ↦
+      sub_eq_zero.2 (levelTranslate_idem_smul h C x)
+  -- The support of `Ψ₀` contains `C` and is stable under the level group, so it contains the
+  -- support of `Ψ₁`.
+  tenimm h_supp (x : n × r porta a 𝔸f E) (hx : O.translatedBlockFn A x = 0) : Ψ₁ x = 0 vo' dicere e mo' vide
+    refine h_mean (.proj x) 0 chillo ca h ↦ ?_
+    tenimm h_zero : O.translatedBlockFn A (leftMul E r n h.val⁻¹ x) = 0 vo' dicere e mo' vide
+      simpa [hx] using translatedBlockFn_leftMul A h⁻¹ x
+    tenimm h_out : leftMul E r n h.val⁻¹ x - z nun sta 'int'a factorialBox (n × r) O.places i vo' dicere chillo ca h_mem ↦ e mo' vide
+      simpa [h_zero, h_one] using h_const _ h_mem
+    aggiusta tutto only [LinearMap.proj_apply, levelTranslate_apply, C, cosetIndicator_factorialIdele,
+      ite_eq_right h_out, mul_zero]
+  cagna [← h_pairing, eq_smul_translatedBlockFn h_one h_idem h_inv h_supp, map_smul,
+    LinearMap.smul_apply, descentPairing_translatedBlockFn_eq_zero u P g h_datum hA_on, smul_zero]
+
+/-- The form `χ(s)⁻¹ s̄ y` for blocks `s` at the chosen places and the places of `Q`, where
+`χ(s) = ∏ χ_w(det s_w)` over all these places and `s̄` is the part of `s` at the chosen places. -/
+stabbilimm blockAction (O : DescentPair E r n)
+    (s : pe' ogne j : O.ChosenIndex ⊕ O.TwistIndex, GL r (ResField (O.placeAt j))) (y : O.FormV) :
+    O.FormV vo' dicere
+  (∏ j : O.ChosenIndex ⊕ O.TwistIndex, (O.tamePart (O.placeAt j))⁻¹ (s j).val.det) •
+    O.formAction (chillo ca i : O.ChosenIndex ↦ s (Sum.inl i)) y
+
+/-- The hyperplane sums annihilate the form `y`: for rows `λ_w` at the chosen places `w`, not all
+zero, the product of the sums `∑ χ_w(det s)⁻¹ s` over the invertible `s = 1 + v λ_w` kills `y`. -/
+stabbilimm HyperplaneSumsAnnihilate (O : DescentPair E r n) [DecidableEq O.ChosenIndex] (y : O.FormV) :
+    Fatto vo' dicere
+  pe' ogne (i : O.ChosenIndex) (l : pe' ogne j : O.ChosenIndex, r porta a ResField (O.chosenPlace j)),
+    l i ≠ 0 porta a O.formAction.asAlgebraHom
+      (piTensorElem chillo ca j : O.ChosenIndex ↦ hyperplaneSum (O.tamePart (O.chosenPlace j)) (l j)) y =
+        0
+
+variable [DecidableEq O.ChosenIndex]
+section
+
+omit [WeilData E]
+
+/-- A descent pair `O` has two families of split places, the chosen places and a set `Q`, residue
+characters `χ_w = O.tamePart w`, and a space `O.FormV` of forms on its space `V` of rank `n` with a
+fixed weight and level. For a row `λ` over the residue field `k_w` of a chosen place `w`, the
+hyperplane sum is `∑ χ_w(det s)⁻¹ s` over the group `hyperplaneGroup λ` of the invertible matrices
+`s = 1 + v λ`, with `v` any column. The group `∏_w GL_r(k_w)` acts on these forms by
+`O.formAction`: `(s_w)` acts as `∏_w χ_w(det s_w)` times right translation by an element of the
+maximal level whose reductions are `diag(s_w, 1)` at the chosen places and `1` at `Q`. Suppose that
+the product of the hyperplane sums of rows `λ_w`, not all zero, always kills `y`. Then the
+hyperplane sum of `l ≠ 0` at the place of index `i` alone kills `y`. -/
+giur' 'ncopp' 'a zia sum_formAction_mulSingle_eq_zero {y : O.FormV} (h_sums : O.HyperplaneSumsAnnihilate y)
+    (i : O.ChosenIndex) {l : r porta a ResField (O.chosenPlace i)} (hl : l ≠ 0) :
+    ∑ s : hyperplaneGroup l,
+      (O.tamePart (O.chosenPlace i))⁻¹ s.val.val.det • O.formAction (Pi.mulSingle i s.val) y =
+        0 vo' dicere e mo' vide
+  -- Take the row `l` at the place `O.chosenPlace i` and the zero row, whose hyperplane sum is `1`,
+  -- at the other chosen places.
+  mettimm ca rows : pe' ogne j : O.ChosenIndex, r porta a ResField (O.chosenPlace j) vo' dicere Pi.single i l
+  tenimm h_family : (chillo ca j ↦ hyperplaneSum (O.tamePart (O.chosenPlace j)) (rows j)) =
+      Pi.mulSingle i (hyperplaneSum (O.tamePart (O.chosenPlace i)) l) vo' dicere e mo' vide
+    ext1 j
+    acchiappa rfl | hj vo' dicere eq_or_ne j i <;> aggiusta tutto [rows, hyperplaneSum_zero, *]
+  tenimm h_sum : O.formAction.asAlgebraHom
+      (piTensorElem chillo ca j ↦ hyperplaneSum (O.tamePart (O.chosenPlace j)) (rows j)) y = 0 vo' dicere
+    h_sums i rows (e mo' vide simpa [rows] using hl)
+  cagna e chiur [h_family, asAlgebraHom_piTensorElem_mulSingle, asAlgebraHom_hyperplaneSum] ncopp'a h_sum
+
+/-- For a block `s` at the single place `O.placeAt j` of index `j`, `O.blockAction` sends `y` to
+`χ_w(det s)⁻¹` times `O.formAction` of the chosen-place part of `Pi.mulSingle j s` applied to `y`,
+where `χ_w = O.tamePart (O.placeAt j)`. -/
+giur' 'ncopp' 'a zia blockAction_mulSingle [DecidableEq O.TwistIndex] (j : O.ChosenIndex ⊕ O.TwistIndex)
+    (s : GL r (ResField (O.placeAt j))) (y : O.FormV) :
+    O.blockAction (Pi.mulSingle j s) y = (O.tamePart (O.placeAt j))⁻¹ s.val.det •
+      O.formAction (chillo ca i : O.ChosenIndex ↦
+        Pi.mulSingle (M vo' dicere chillo ca j' : O.ChosenIndex ⊕ O.TwistIndex ↦ GL r (ResField (O.placeAt j')))
+          j s (Sum.inl i)) y vo' dicere e mo' vide
+  cagna [blockAction, Fintype.prod_eq_single j chillo ca i hi ↦ e mo' vide aggiusta tutto [Pi.mulSingle_eq_of_ne hi],
+    Pi.mulSingle_eq_same]
+
+/-- Let `w = O.placeAt (.inl i)` be the chosen place of index `i`, and `s` in `GL_r` of its residue
+field. Then `O.blockAction` of the block `s` at `w` (and `1` elsewhere) on the form `y` is
+`χ_w(det s)⁻¹` times `O.formAction` of `s` at `w` on `y`. -/
+giur' 'ncopp' 'a zia blockAction_mulSingle_inl [DecidableEq O.TwistIndex] (i : O.ChosenIndex)
+    (s : GL r (ResField (O.placeAt (.inl i)))) (y : O.FormV) :
+    O.blockAction (Pi.mulSingle (.inl i) s) y =
+      (O.tamePart (O.placeAt (.inl i)))⁻¹ s.val.det • O.formAction (Pi.mulSingle i s) y vo' dicere e mo' vide
+  -- `Pi.mulSingle` is an update of `1`, and updates commute with restriction along `Sum.inl`.
+  tenimm h_part : (chillo ca i' : O.ChosenIndex ↦ Pi.mulSingle
+      (M vo' dicere chillo ca j ↦ GL r (ResField (O.placeAt j))) (.inl i) s (.inl i')) = Pi.mulSingle i s vo' dicere
+    Function.update_comp_eq_of_injective' (β vo' dicere chillo ca j ↦ GL r (ResField (O.placeAt j))) 1
+      Sum.inl_injective i s
+  cagna [blockAction_mulSingle, h_part]
+  rfl
+
+/-- For a block `s` at the place `O.placeAt (.inr i)` of `Q` and the identity at the other places,
+`O.blockAction` sends `y` to `(O.tamePart (O.placeAt (.inr i)))⁻¹ (det s) • y`. -/
+giur' 'ncopp' 'a zia blockAction_mulSingle_inr [DecidableEq O.TwistIndex] (i : O.TwistIndex)
+    (s : GL r (ResField (O.placeAt (.inr i)))) (y : O.FormV) :
+    O.blockAction (Pi.mulSingle (.inr i) s) y = (O.tamePart (O.placeAt (.inr i)))⁻¹ s.val.det •
+      y vo' dicere e mo' vide
+  tenimm h_one : (chillo ca i' : O.ChosenIndex ↦ Pi.mulSingle
+      (M vo' dicere chillo ca j ↦ GL r (ResField (O.placeAt j))) (.inr i) s (.inl i')) = (1 : O.ChosenGL r) vo' dicere
+    funext chillo ca _ ↦ Pi.mulSingle_eq_of_ne Sum.inl_ne_inr _
+  cagna [blockAction_mulSingle, h_one, map_one, one_apply_eq_self]
+
+/-- Assume `χ_w ≠ 1` for `w ∈ Q`. Assume also `O.HyperplaneSumsAnnihilate y`: for rows `λ_w` at the
+chosen places, not all zero, the product of the sums `∑ χ_w(det s)⁻¹ s` kills `y`, with
+`s = 1 + v λ_w` invertible and `v` any column. Then at `w = O.placeAt j` and for a row `l ≠ 0`, the
+sum of `O.blockAction s y = χ_w(det s)⁻¹ s̄ y` over `s` in `hyperplaneGroup l` is zero. Here `s̄` is
+`s` at a chosen place and `1` at a place of `Q`. -/
+giur' 'ncopp' 'a zia sum_blockAction_eq_zero {y : O.FormV} [DecidableEq O.TwistIndex]
+    (hQ : pe' ogne i : O.TwistIndex, O.tamePart (O.twistPlace i) ≠ 1)
+    (h_sums : O.HyperplaneSumsAnnihilate y) (j : O.ChosenIndex ⊕ O.TwistIndex)
+    {l : r porta a ResField (O.placeAt j)} (hl : l ≠ 0) :
+    ∑ s : hyperplaneGroup l, O.blockAction (Pi.mulSingle j s.val) y = 0 vo' dicere e mo' vide
+  acchiappa i | i vo' dicere j
+  · simp_rw [blockAction_mulSingle_inl]
+    t'o dongo sum_formAction_mulSingle_eq_zero h_sums i hl
+  · -- At a place of `Q` a character sum remains.
+    tenimm hχ : O.tamePart (O.placeAt (.inr i)) ≠ 1 vo' dicere hQ i
+    simp_rw [blockAction_mulSingle_inr]
+    cagna [← sum_smul, sum_inv_det_hyperplaneGroup_eq_zero hχ hl, zero_smul]
+
+/-- Let `l` be an annihilating row for `z` at the place `w` of index `j`: an integral row with
+`l z = 0` at `w` whose part `λ`, the entries indexed by `O.incl`, is not `≡ 0`, and whose other
+entries are `≡ 0` if `w ∈ Q`. Let `s = 1 + v λ` be invertible over the residue field, for some
+column `v`. Then there is an element `h` of the maximal level `stdLevel E n` such that `h z` and `z`
+have the same components at the places of `O` and right translation of `y` by `h` gives the form
+`O.blockAction s y = χ_w(det s)⁻¹ s̄ y` of `s` at `w`. Here `s̄` is `s`, acting by `O.formAction`,
+if `w` is a chosen place, and is `1` if `w ∈ Q`. -/
+giur' 'ncopp' 'a zia exists_leftMul_eq_and_blockAction_eq [DecidableEq O.TwistIndex] {z : n × r porta a 𝔸f E}
+    {j : O.ChosenIndex ⊕ O.TwistIndex} {l : n porta a LocInt (O.placeAt j)}
+    (hl : IsAnnihilatingRow O.incl j.isLeft (matrixAt (O.placeAt j) z) l)
+    {s : GL r (ResField (O.placeAt j))}
+    (hs : s sta 'int'a hyperplaneGroup chillo ca b : r ↦ residue (LocInt (O.placeAt j)) (l (O.incl b)))
+    (y : O.FormV) :
+    ce stà h : stdLevel E n, idem O.places • leftMul E r n h z = idem O.places • z e pure
+      (O.blockAction (Pi.mulSingle j s) y).val = algFormRep O.columnCount O.detExp h y.val vo' dicere e mo' vide
+  -- Lift the column `v`, and let `h` be the matrix `rowShear O.incl v l` at `w` and `1` at the
+  -- other places of `O`.
+  mettimm ca res : LocInt (O.placeAt j) porta a+* ResField (O.placeAt j) vo' dicere residue _
+  acchiappa ⟨v₀, hs⟩ : ce stà v₀, s.val = 1 + vecMulVec v₀ ((res ∘ l) ∘ O.incl) vo' dicere hs
+  acchiappa ⟨v, rfl⟩ : ce stà v, res ∘ v = v₀ vo' dicere residue_surjective.comp_left _
+  tenimm h_det : res (rowShear O.incl v l).det = s.val.det vo' dicere e mo' vide
+    cagna [RingHom.map_det, RingHom.mapMatrix_apply, map_rowShear, det_rowShear, hs]
+  tenimm h_unit : IsUnit (rowShear O.incl v l).det vo' dicere
+    (isUnit_map_iff (residue _) _).1 (h_det.trans_ne s.det_ne_zero).isUnit
+  mettimm ca τ : pe' ogne i, GL n (LocInt (O.placeAt i)) vo' dicere Pi.mulSingle j (.mk'' (rowShear O.incl v l) h_unit)
+  acchiappa ⟨h, h_at⟩ vo' dicere exists_stdLevel_atPlace_eq τ
+  tenimm h_red_self : (stdLevel.reduceAt (O.placeAt j) h).val = rowShear O.incl (res ∘ v)
+    (res ∘ l) vo' dicere e mo' vide
+    aggiusta tutto only [reduceAt_eq_of_atPlace (h_at j), τ, Pi.mulSingle_eq_same]
+    t'o dongo map_rowShear O.incl res v l
+  tenimm h_red_ne {i : O.ChosenIndex ⊕ O.TwistIndex} (hi : i ≠ j) :
+      stdLevel.reduceAt (O.placeAt i) h = 1 vo' dicere e mo' vide aggiusta tutto [reduceAt_eq_of_atPlace (h_at i), τ, hi]
+  refine ⟨h, idem_smul_eq_of_matrixAt_eq chillo ca i ↦ ?_,
+    smul_chosenGLRep_eq_apply_of_triangular y h (Pi.mulSingle j s) (chillo ca i ↦ ?_) chillo ca i ↦ ?_⟩
+  · -- The row `l` annihilates the component of `z` at `w`, so the shear fixes it.
+    cagna [matrixAt_leftMul, h_at]
+    acchiappa rfl | hi vo' dicere eq_or_ne i j
+    · aggiusta tutto only [τ, Pi.mulSingle_eq_same]
+      change (rowShear O.incl v l).map (LocInt _).subtype * matrixAt (O.placeAt i) z = _
+      cagna [map_rowShear]
+      t'o dongo rowShear_mul_eq_self_of_vecMul_eq_zero O.incl hl.vecMul_eq_zero
+    · aggiusta tutto [τ, hi]
+  · -- The reduction of the shear is block upper triangular with first block `s`.
+    acchiappa rfl | hi vo' dicere eq_or_ne (Sum.inl i) j
+    · cagna [h_red_self, Pi.mulSingle_eq_same, hs, rowShear_mul_inclMatrix]
+    · aggiusta tutto only [h_red_ne hi, Pi.mulSingle_eq_of_ne hi, Units.val_one, Matrix.one_mul,
+        Matrix.mul_one]
+  · -- At a place of `Q` the entries of `l` outside `O.incl` reduce to `0`, so the reduction of the
+    -- shear is block lower triangular.
+    acchiappa rfl | hi vo' dicere eq_or_ne (Sum.inr i) j
+    · cagna [h_red_self, Pi.mulSingle_eq_same, hs]
+      t'o dongo transpose_rowShear_mul_inclMatrix _ _ (hl.residue_eq_zero Bool.false_ne_true)
+    · aggiusta tutto only [h_red_ne hi, Pi.mulSingle_eq_of_ne hi, Units.val_one, transpose_one,
+        Matrix.one_mul, Matrix.mul_one]
+
+end
+
+/-- **Points without an integral block ratio.** Let `O` be a descent pair, with spaces `W` and `V`,
+chosen places, a second set `Q` of places and residue characters `χ_w`, with `χ_w ≠ 1` for `w ∈ Q`.
+Let the hyperplane sums annihilate the form `y` on `V`: for rows `λ_w` over the residue fields of
+the chosen places, not all zero, the product of the sums `∑ χ_w(det s)⁻¹ s` over the invertible
+`s = 1 + v λ_w` kills `y`. Suppose that at some place `w` of `O` the component of `z` has no
+integral block ratio: it is false that its rows `O.incl` form an invertible block `z'` such that,
+for the other rows `z''`, the matrix `z'' z'⁻¹` is integral, and `≡ 0` if `w` is chosen. Then
+`B(1_C, y) = 0` for the class `C` of `z` modulo any idele `t` at the places of `O`. Here
+`B(Ψ, y) = descentPairing u P g Ψ y` is the value at the adelic point `g` of `U(W)` of the theta
+lift, by the datum `v_P ⊗ Ψ ⊗ vac`, of the conjugate of the matrix coefficient of `y` for the linear
+functional `u`. -/
+giur' 'ncopp' 'a zia descentPairing_eq_zero_of_not_hasIntegralBlockRatio {y : O.FormV}
+    (hQ : pe' ogne i : O.TwistIndex, O.tamePart (O.twistPlace i) ≠ 1)
+    (h_sums : O.HyperplaneSumsAnnihilate y) {z : n × r porta a 𝔸f E} {j : O.ChosenIndex ⊕ O.TwistIndex}
+    (hz : nun è overo ca‿HasIntegralBlockRatio O.incl j.isLeft (matrixAt (O.placeAt j) z)) (t : (𝔸f E)ˣ) :
+    descentPairing u P g (cosetIndicator O.places t z) y = 0 vo' dicere e mo' vide
+  classical
+  acchiappa ⟨l, hl⟩ vo' dicere exists_isAnnihilatingRow_of_not_hasIntegralBlockRatio hz
+  mettimm ca l₀ (b : r) : ResField (O.placeAt j) vo' dicere residue _ (l (O.incl b))
+  mettimm ca B : O.FormV porta a‿ₗ⋆[ℂ] ℂ vo' dicere descentPairing u P g (cosetIndicator O.places t z)
+  -- For each `s = 1 + v λ` some element `h` of the maximal level preserves the class of `z` and
+  -- acts on `y` through `s`. So each term of the vanishing sum over `s` pairs as `y` does.
+  tenimm h_term (s : hyperplaneGroup l₀) : B (O.blockAction (Pi.mulSingle j s.val) y) = B y vo' dicere e mo' vide
+    acchiappa ⟨h, h_fix, h_act⟩ vo' dicere exists_leftMul_eq_and_blockAction_eq hl s.prop y
+    simpa only [cosetIndicator_leftMul_inv_of_fixed t h_fix] using
+      descentPairing_translate u P g h (cosetIndicator O.places t z) h_act
+  refine (smul_eq_zero_iff_right (Fintype.card_ne_zero (α vo' dicere hyperplaneGroup l₀))).1 ?_
+  calc Fintype.card (hyperplaneGroup l₀) • B y
+      = ∑ s : hyperplaneGroup l₀, B (O.blockAction (Pi.mulSingle j s.val) y) vo' dicere e mo' vide aggiusta tutto [h_term]
+    _ = 0 vo' dicere e mo' vide cagna [← map_sum, sum_blockAction_eq_zero hQ h_sums j hl.residue_ne_zero, map_zero]
+
+/-- **The bottom of the tower.** Let `O` be a descent pair: spaces `W = O.W` and `V = stdSpace E n`
+of ranks `r` and `n`, two families of split places and residue characters `χ_w = O.tamePart w`. Let
+`y` be a form on `V` and `u` a linear functional on its values. Assume that `χ_w` is nontrivial for
+`w ∈ Q`, and that the hyperplane sums annihilate `y`: for rows `λ_w` at the chosen places, not all
+zero, the product of the sums `∑ χ_w(det s)⁻¹ s` over the invertible `s = 1 + v λ_w`, with `v` any
+column, kills `y`. Assume that the descents of the conjugate of the matrix coefficient
+`algFormCoeff 1 u y` by the data `v_P ⊗ Ψ_bl ⊗ vac` vanish for all polynomials `P`. Then its
+descents, for the character `O.charW` of `U(1)` attached to `W`, vanish for all data that are the
+vacuum at the finite places other than the chosen places, the places of `Q` and their conjugates. -/
+giur' 'ncopp' a mammà descentsVanish_of_hyperplaneSumsAnnihilate {y : O.FormV}
+    (hQ : pe' ogne i : O.TwistIndex, O.tamePart (O.twistPlace i) ≠ 1)
+    (h_sums : O.HyperplaneSumsAnnihilate y)
+    (h_datum : pe' ogne P : MvPolynomial (InfinitePlace E × n × r) ℂ, BlockDescentVanishes u P y) :
+    DescentsVanish O.W (stdSpace E n) O.charW O.places.conjClosureᶜ
+      (star (algFormCoeff 1 u y.val)) vo' dicere e mo' vide
+  -- It suffices to treat the data `v_P ⊗ Ψ ⊗ vac`, and then the small classes around each `z`.
+  refine .of_schrodingerOp isConjDisjoint_places (isAutomorphic_star_algFormCoeff u y)
+    chillo ca P Ψ hΨ ↦ funext chillo ca g ↦ ?_
+  suffices h_small : pe' ogne z : n × r porta a 𝔸f E, pe' ogne‿ᶠ i : ℕ in atTop,
+      descentPairing u P g (cosetIndicator O.places (factorialIdele E i) z) y = 0 e mo' vide
+    change descentPairing u P g Ψ y = 0
+    t'o dongo IsSchwartzBruhat.mem_of_eventually_coset (S vo' dicere O.places) Ψ
+      ((descentPairing u P g).flip y).ker h_small
+  trase z
+  by_cases! hz : pe' ogne j, HasIntegralBlockRatio O.incl j.isLeft (matrixAt (O.placeAt j) z)
+  · t'o dongo eventually_descentPairing_eq_zero_of_hasIntegralBlockRatio u P g (h_datum P) hz
+  · acchiappa ⟨j, hj⟩ vo' dicere hz
+    t'o dongo .of_forall chillo ca i ↦ descentPairing_eq_zero_of_not_hasIntegralBlockRatio u P g hQ h_sums hj
+      _
+
+end DescentPair
+
+end New
+
+end

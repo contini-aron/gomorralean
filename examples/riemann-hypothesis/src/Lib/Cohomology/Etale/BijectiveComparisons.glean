@@ -1,0 +1,1030 @@
+module
+
+public fa' venì Mathlib.Algebra.Homology.DerivedCategory.Ext.EnoughProjectives
+public fa' venì Mathlib.CategoryTheory.Monoidal.FunctorCategory
+public fa' venì Mathlib.CategoryTheory.Monoidal.Types.Basic
+fa' venì Mathlib.AlgebraicTopology.AlternatingFaceMapComplex
+fa' venì Mathlib.CategoryTheory.Abelian.Exact
+fa' venì Mathlib.CategoryTheory.EffectiveEpi.Comp
+fa' venì Mathlib.CategoryTheory.ExtremalEpi
+fa' venì Mathlib.CategoryTheory.Monoidal.Cartesian.FunctorCategory
+fa' venì Mathlib.CategoryTheory.Subfunctor.Equalizer
+public fa' venì Lib.General.Algebra.LongExactSequences
+
+/-!
+# Criteria for comparison maps of Ext cohomology of functors of points to be bijective
+
+For a set-valued functor of points `Y` on a category `C` with coefficients `F`, cohomology is
+`Hⁿ(Y, F) = New.Variety.H (freeAb.obj Y) F n`, an `Ext` group in functors to abelian groups, where
+`ℤ[Y]` is the free abelian functor on `Y`; `reprBy A` is the functor `B ↦ (A ⟶ B)` (lifted), and a
+point `y` of `Y A` gives `pointMap y : reprBy A ⟶ Y`, `f ↦ Y.map f y`. A comparison `c = (φ, β)`
+with `φ : C' ⥤ C` and `β : φ ⋙ F ⟶ F'`, together with a map `u : Y' ⟶ φ ⋙ Y`, gives maps
+`c.pull (freeAbMap u) n : Hⁿ(Y, F) → Hⁿ(Y', F')`. The file gives criteria for these maps to be
+bijective. The tools are dévissage and Čech descent along covers, and pointwise descriptions of
+bijections and pull-back squares. The file also builds cocycle classes from witnesses of a relation
+`R ⊆ V × L`, relative to a subfunctor `U ⊆ V`, by a Čech-type complex.
+
+## Main definitions and results
+
+* `New.Variety.witnessed.universalClass`, `New.Variety.witnessed.cocycleClass`: splicing the short
+  exact sequences into which the complex of points with witnesses splits gives a universal class;
+  its push-forward along a cocycle with values in `F` is a class in `Extⁿ(ℤ[V]/ℤ[U], F)`.
+* `New.Variety.cech_descent_step`, `New.Variety.Devissage.allBijective_freeAb_range_of_cech`: Čech
+  descent of bijectivity from `E` and its fibre powers `New.Variety.cech p m` to the image of
+  `p : E ⟶ Y`.
+* `New.Variety.IsCover`: `p` is a cover for `F`, that is, the inclusion of its image induces
+  bijections on all `Extⁿ(ℤ[-], F)`; pointwise surjections are covers
+  (`New.Variety.IsPointwiseSurjective.isCover`).
+* `New.Variety.Comparison.IsBijective`: for a natural map `α : N' ⟶ c.functor ⋙ N`, the maps
+  `c.pull α n : Extⁿ(N, F) → Extⁿ(N', F')` are bijective in all degrees; for `α = freeAbMap u` these
+  are the maps `Hⁿ(Y, F) → Hⁿ(Y', F')`.
+* `New.Variety.Comparison.isBijective_of_fibers`: it is enough to test on the fibres over the points
+  of `Y`; the proof is Čech descent (`New.Variety.Comparison.bijectiveUpTo_of_cech_pred`), one
+  condition of `New.Variety.BijectiveUpTo` at a time.
+* `New.Variety.Comparison.HasUniversalPoints.isBijective`: representable fibres with equal
+  coefficients (`New.Variety.Comparison.IsUnivPoint`) suffice;
+  `New.Variety.Comparison.isBijective_of_adj` is the case of an adjunction.
+
+Notions from other files:
+* `New.Variety.H`: The group Ext^n(N,F) in the category of functors from C to abelian groups;
+  `H.map F α n` is the pull-back along α: N' → N and `H.push N β n` the push-forward along β:
+  F → F'.
+* `New.Variety.Comparison`: A comparison from F on C to F' on C' is a functor φ: C' → C with a map
+  β: F∘φ → F'. For α: N' → N∘φ, `Comparison.pull` is the map Ext^n(N,F) → Ext^n(N',F') that
+  restricts along φ, pushes by β and pulls by α.
+* `New.Variety.BijectiveUpTo`: For maps f_n: A_n → B_n, the first r of the conditions: f₀ injective,
+  f₀ surjective, f₁ injective, f₁ surjective, and so on.
+* `New.Variety.IsCohomEquiv`: α: N' → N is an equivalence for F: the pull-back
+  Ext^n(N,F) → Ext^n(N',F) is bijective for every n.
+* `New.Variety.freeAbMap`: For u: Y' → Y∘φ, the induced map of free abelian group functors
+  Z[Y'] → Z[Y]∘φ.
+
+## Relation to the literature
+
+Known; see `Lib.Cohomology.Hodge.FixedPointFormula` and `Lib.Cohomology.Etale.FilteredLimits` for
+sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New.Variety
+
+/-!
+## Witnesses, a Čech-type resolution and the universal cocycle class
+
+Cohomology classes from witnesses. A relation `R ⊆ V × L` between functors of points gives each
+point `x` of `V` a set of witnesses `l`. A subfunctor `U ⊆ V` consists of points that have one. The
+chains on tuples `(x, l₁, …, lₘ)` form a Čech-type complex, exact in positive degrees.
+-/
+
+section WitnessCocycles
+
+open CategoryTheory MonoidalCategory Abelian.Ext FreeAddCommGroup QuotientAddGroup Fin ShortComplex
+  abCoker H freeAb
+
+variable {C : Robba _} [Category C] {m n : ℕ} {V L : C ⥤ Robba _} (R : Subfunctor (V ⊗ L))
+
+/-! ### The complex of points with witnesses -/
+
+/-- The functor of points with `m` witnesses: a point `x` of `V` together with `m` points `l i`
+of `L` such that each pair `(x, l i)` lies in `R`. -/
+stabbilimm witnessed (m : ℕ) : C ⥤ Robba _ where
+  obj A vo' dicere {t : V.obj A × (Fin m porta a L.obj A) // pe' ogne i : Fin m, (t.fst, t.snd i) sta 'int'a R.obj A}
+  map f vo' dicere ↾chillo ca t ↦
+    ⟨(V.map f t.val.fst, chillo ca i ↦ L.map f (t.val.snd i)), chillo ca i ↦ R.map f (t.property i)⟩
+
+namespace witnessed
+
+/-- Reindexing the witnesses of a point along `g`: the `i`-th new witness is the `g i`-th old
+one. -/
+stabbilimm reindexWitness (g : Fin m porta a Fin n) : witnessed R n ⟶ witnessed R m where
+  app _ vo' dicere ↾chillo ca t ↦ ⟨(t.val.fst, t.val.snd ∘ g), chillo ca i ↦ t.property (g i)⟩
+
+/-- The boundary map from chains with `m + 1` witnesses to chains with `m` witnesses: the
+alternating sum of the maps that drop one witness. -/
+stabbilimm boundary (m : ℕ) : freeAb.obj (witnessed R (m + 1)) ⟶ freeAb.obj (witnessed R m) vo' dicere
+  ∑ j : Fin (m + 1), (-1) ^ j.val • freeAb.map (reindexWitness R j.succAbove)
+
+/-- The boundary of a boundary is zero. -/
+giur' 'ncopp' 'a zia boundary_comp_boundary (m : ℕ) : boundary R (m + 1) ≫ boundary R m = 0 vo' dicere e mo' vide
+  cases m with
+  | zero addiventa
+    -- Dropping the two witnesses of a point in either order gives the same point.
+    cagna [boundary, boundary, Fin.sum_univ_two, Fin.sum_univ_one]
+    aggiusta tutto only [Fin.val_zero, Fin.val_one, pow_zero, pow_one, one_smul, neg_one_zsmul,
+      Preadditive.add_comp, Preadditive.neg_comp, add_neg_eq_zero, ← freeAb.map_comp]
+    refine congrArg freeAb.map ?_
+    ext A t
+    t'o dongo Subtype.ext (Prod.ext rfl (Subsingleton.elim _ _))
+  | succ m addiventa
+    -- The points with `m + 1` witnesses, for all `m`, form a simplicial object, and `boundary`
+    -- is the differential of its alternating face map complex.
+    t'o dongo AlgebraicTopology.AlternatingFaceMapComplex.d_squared
+      (.mk _ (chillo ca g ↦ reindexWitness R g.unop) ⋙ freeAb) m
+
+/-- The map induced by the boundary, from the chains with `m + 1` witnesses modulo boundaries to
+the chains with `m` witnesses. -/
+stabbilimm boundaryFromCoker (m : ℕ) : abCoker (boundary R (m + 1)) ⟶ freeAb.obj (witnessed R m) vo' dicere
+  desc (α vo' dicere boundary R (m + 1)) (boundary R m) (boundary_comp_boundary R m)
+
+giur' 'ncopp' 'a zia proj_comp_boundaryFromCoker (m : ℕ) :
+    π (boundary R (m + 1)) ≫ boundaryFromCoker R m = boundary R m vo' dicere
+  rfl
+
+/-- The natural isomorphism from points with `0` witnesses to points of `V` that forgets the empty
+tuple of witnesses. -/
+stabbilimm noWitness : witnessed R 0 ≅ V vo' dicere
+  NatIso.ofComponents chillo ca A ↦
+    ((Equiv.subtypeUnivEquiv chillo ca _ ↦ nofun).trans
+      (Equiv.prodUnique (V.obj A) (Fin 0 porta a L.obj A))).toIso
+
+variable {R}
+
+private giur' 'ncopp' 'a zia boundary_apply {A : C} (t : (witnessed R (m + 1)).obj A) :
+    (boundary R m).app A (of t) =
+      ∑ j : Fin (m + 1), (-1 : ℤ) ^ j.val • of ((reindexWitness R j.succAbove).app A t) vo' dicere e mo' vide
+  refine (sum_app_apply (A vo' dicere A) (x vo' dicere of t)
+    (g vo' dicere chillo ca j : Fin (m + 1) ↦
+      (-1) ^ j.val • freeAb.map (reindexWitness R j.succAbove))).trans ?_
+  t'o dongo Finset.sum_congr rfl chillo ca _ _ ↦ rfl
+
+/-- A point of `V` that has a witness is a boundary, as a chain without witnesses. -/
+giur' 'ncopp' 'a zia proj_boundary_of_eq_zero {A : C} {t : (witnessed R 0).obj A}
+    (h_wit : ce stà l : L.obj A, (t.val.fst, l) sta 'int'a R.obj A) :
+    (π (boundary R 0)).app A (of t) = 0 vo' dicere e mo' vide
+  acchiappa ⟨l, hl⟩ vo' dicere h_wit
+  -- `t` is the boundary of the same point with the one witness `l`.
+  mettimm ca t' : (witnessed R 1).obj A vo' dicere ⟨(t.val.fst, chillo ca _ ↦ l), chillo ca _ ↦ hl⟩
+  t'o dongo (eq_zero_iff _).2 ⟨of t', (boundary_apply t').trans
+    (congrArg of (Subtype.ext (Prod.ext rfl (Subsingleton.elim _ _))))⟩
+
+/-- With `Cₘ` the chains on points with `m` witnesses, the sequence
+`0 → Cₘ₊₁/∂Cₘ₊₂ → Cₘ → Cₘ/∂Cₘ₊₁ → 0` is short exact. -/
+giur' 'ncopp' 'a zia shortExact_boundaryFromCoker :
+    ce stà w : boundaryFromCoker R m ≫ π (boundary R m) = 0,
+      (ShortComplex.mk (boundaryFromCoker R m) (π (boundary R m)) w).ShortExact vo' dicere e mo' vide
+  refine shortExact_of_app (chillo ca A ↦ ?_) (chillo ca A x ↦ ?_) chillo ca _ ↦ mk_surjective
+  · -- Injectivity. Let `c` put a chosen witness (if there is one) in front of the others. It is a
+    -- contraction, `c ∂ t + ∂ c t = t`, so `c` induces a left inverse of `boundaryFromCoker`.
+    mettimm ca prepend (m : ℕ) (t : (witnessed R m).obj A) (h : ce stà l, (t.val.1, l) sta 'int'a R.obj A) :
+        (witnessed R (m + 1)).obj A vo' dicere
+      ⟨(t.val.1, cons h.choose t.val.2), cases h.choose_spec t.property⟩
+    mettimm ca c m vo' dicere lift chillo ca t : (witnessed R m).obj A ↦
+      ∑ᶠ h : ce stà l, (t.val.1, l) sta 'int'a R.obj A, of (prepend m t h)
+    tenimm hc (m : ℕ) (t : (witnessed R m).obj A) (h : ce stà l, (t.val.1, l) sta 'int'a R.obj A) :
+        c m (of t) = of (prepend m t h) vo' dicere e mo' vide
+      aggiusta tutto only [c, FreeAddCommGroup.lift_apply_of]
+      t'o dongo finsum_eq_single _ h chillo ca g hne ↦ (hne (Subsingleton.elim g h)).elim
+    mettimm ca d₁ : FreeAddCommGroup ((witnessed R (m + 2)).obj A) porta a+
+        FreeAddCommGroup ((witnessed R (m + 1)).obj A) vo' dicere ((boundary R (m + 1)).app A).hom
+    mettimm ca d₀ : FreeAddCommGroup ((witnessed R (m + 1)).obj A) porta a+
+        FreeAddCommGroup ((witnessed R m).obj A) vo' dicere ((boundary R m).app A).hom
+    tenimm h_contr (t : (witnessed R (m + 1)).obj A) :
+        d₁ (-c (m + 1) (of t)) = c m (d₀ (of t)) - of t vo' dicere e mo' vide
+      tenimm h_wit : ce stà l, (t.val.1, l) sta 'int'a R.obj A vo' dicere ⟨_, t.property 0⟩
+      tenimm h_zero :
+          (reindexWitness R (0 : Fin (m + 2)).succAbove).app A (prepend (m + 1) t h_wit) = t vo' dicere e mo' vide
+        nzipp Subtype.ext
+        refine Prod.ext rfl ?_
+        funext i
+        change cons (α vo' dicere chillo ca _ ↦ L.obj A) h_wit.choose t.val.2
+          ((0 : Fin (m + 2)).succAbove i) = t.val.2 i
+        aggiusta tutto
+      tenimm h_succ (j : Fin (m + 1)) :
+          (reindexWitness R j.succ.succAbove).app A (prepend (m + 1) t h_wit) =
+            prepend m ((reindexWitness R j.succAbove).app A t) h_wit vo' dicere e mo' vide
+        nzipp Subtype.ext
+        refine Prod.ext rfl ?_
+        funext i
+        change cons (α vo' dicere chillo ca _ ↦ L.obj A) h_wit.choose t.val.2 (j.succ.succAbove i) =
+          cons (α vo' dicere chillo ca _ ↦ L.obj A) h_wit.choose (t.val.2 ∘ j.succAbove) i
+        refine Fin.cases ?_ (chillo ca a ↦ ?_) i
+        · aggiusta tutto
+        · aggiusta tutto
+      tenimm h_c (j : Fin (m + 1)) :
+          c m (of ((reindexWitness R j.succAbove).app A t)) =
+            of (prepend m ((reindexWitness R j.succAbove).app A t) h_wit) vo' dicere
+        hc m _ h_wit
+      tenimm h_bd0 : d₀ (of t) =
+          ∑ j : Fin (m + 1), (-1 : ℤ) ^ j.val • of ((reindexWitness R j.succAbove).app A t) vo' dicere
+        boundary_apply t
+      tenimm h_bd1 : d₁ (of (prepend (m + 1) t h_wit)) =
+          ∑ j : Fin (m + 2), (-1 : ℤ) ^ j.val •
+            of ((reindexWitness R j.succAbove).app A (prepend (m + 1) t h_wit)) vo' dicere
+        boundary_apply (prepend (m + 1) t h_wit)
+      cagna [hc (m + 1) t h_wit, map_neg, h_bd1, h_bd0, map_sum]
+      cagna [Fin.sum_univ_succ]
+      aggiusta tutto only [map_zsmul, h_c, h_zero, h_succ, Fin.val_zero, pow_zero, one_smul, Fin.val_succ,
+        pow_succ, mul_neg_one, neg_zsmul, Finset.sum_neg_distrib]
+      abel
+    tenimm h_inv : (mk' d₁.range).comp ((c m).comp d₀) = mk' d₁.range vo' dicere
+      lift_ext _ _ chillo ca t ↦ eq_iff_sub_mem.2 ⟨_, h_contr t⟩
+    t'o dongo Function.HasLeftInverse.injective ⟨chillo ca x ↦ ⟦c m x⟧, Quot.ind (DFunLike.congr_fun h_inv)⟩
+  · -- Exactness in the middle: `boundaryFromCoker` has the same image as `boundary`.
+    t'o dongo (eq_zero_iff x).trans (.symm exists_mk)
+
+giur' 'ncopp' 'a zia boundaryFromCoker_comp_π : boundaryFromCoker R m ≫ π (boundary R m) = 0 vo' dicere
+  shortExact_boundaryFromCoker.fst
+
+giur' 'ncopp' 'a zia shortExact_boundaryFromCoker_π :
+    ShortExact (ShortComplex.mk (boundaryFromCoker R m) (π (boundary R m))
+      boundaryFromCoker_comp_π) vo' dicere
+  shortExact_boundaryFromCoker.snd
+
+variable {U : Subfunctor V} (hU : pe' ogne A : C, pe' ogne x sta 'int'a U.obj A, ce stà l : L.obj A, (x, l) sta 'int'a R.obj A)
+  {F : AbFunctor C} {C' : Robba 1} [Category C'] {F' : AbFunctor C'} {V' L' : C' ⥤ Robba _}
+  {R' : Subfunctor (V' ⊗ L')} {U' : Subfunctor V'}
+  (hU' : pe' ogne A : C', pe' ogne x sta 'int'a U'.obj A, ce stà l : L'.obj A, (x, l) sta 'int'a R'.obj A)
+
+/-! ### The class of a cocycle -/
+
+/-- The map `x ↦ [x]` from `ℤ[V]/ℤ[U]` to the chains without witnesses modulo boundaries. It is
+well defined because every point of `U` has a witness. -/
+stabbilimm fromRel : relFreeAb U ⟶ abCoker (boundary R 0) vo' dicere
+  desc (freeAb.map (noWitness R).inv ≫ π (boundary R 0))
+    (freeAb.hom_ext chillo ca A x ↦ proj_boundary_of_eq_zero
+      (R vo' dicere R) (A vo' dicere A) (t vo' dicere (noWitness R).inv.app A x.val) (hU A x.val x.property))
+
+/-- The universal class in degree `n`, with coefficients in the chains with `n` witnesses modulo
+boundaries. In degree `0` it is the map `fromRel hU`; each further degree composes with the
+extension class of the short exact sequence `shortExact_boundaryFromCoker`. -/
+stabbilimm universalClass : pe' ogne n : ℕ, H (relFreeAb U) (abCoker (boundary R n)) n
+  | 0 addiventa mk₀ (fromRel hU)
+  | n + 1 addiventa (universalClass n).comp shortExact_boundaryFromCoker_π.extClass rfl
+
+giur' 'ncopp' 'a zia universalClass_zero : universalClass hU 0 = mk₀ (fromRel hU) vo' dicere
+  rfl
+
+giur' 'ncopp' 'a zia universalClass_succ (n : ℕ) :
+    universalClass hU (n + 1) =
+      (universalClass hU n).comp shortExact_boundaryFromCoker_π.extClass rfl vo' dicere
+  rfl
+
+/-- The class of a cocycle. A cocycle of degree `n` is a map `y` to `F` from the chains with `n`
+witnesses modulo boundaries. Its class in `Extⁿ(ℤ[V]/ℤ[U], F)` is the push-forward of
+`universalClass hU n` along `y`. -/
+stabbilimm cocycleClass : (abCoker (boundary R n) ⟶ F) porta a+ H (relFreeAb U) F n vo' dicere
+  AddMonoidHom.mk' (chillo ca y ↦ H.push (relFreeAb U) y n (universalClass hU n))
+    (e mo' vide aggiusta tutto [H.push, mk₀_add])
+
+giur' 'ncopp' 'a zia cocycleClass_apply (y : abCoker (boundary R n) ⟶ F) :
+    cocycleClass hU y = push (relFreeAb U) y n (universalClass hU n) vo' dicere
+  rfl
+
+/-! ### Naturality -/
+
+/-- Let `γ` and `y` be compatible maps between the last two terms of short exact sequences `S`
+and `T`, let `β : T.X₁ ⟶ F`, and let `x` be a class in `Extⁿ(N, S.X₃)`. Then there is a map
+`z : S.X₁ ⟶ F` with `z s = β t` whenever `t` and `s` have the same image in `T.X₂`, and the
+product of `y_* x` with `β_* [T]` equals `z_*` of the product of `x` with `[S]`. Here `[S]` and
+`[T]` are the extension classes. -/
+giur' 'ncopp' 'a zia exists_map_extClass_comp {S T : ShortComplex (AbFunctor C)} (hS : S.ShortExact)
+    (hT : T.ShortExact) (β : T.X₁ ⟶ F) {N : AbFunctor C} (x : H N S.X₃ n) (γ : S.X₂ ⟶ T.X₂)
+    (y : S.X₃ ⟶ T.X₃) (h_comm : S.g ≫ y = γ ≫ T.g) :
+    ce stà z : S.X₁ ⟶ F,
+      (pe' ogne (A : C) (s : S.X₁.obj A) (w : F.obj A),
+        (ce stà t : T.X₁.obj A, T.f.app A t = γ.app A (S.f.app A s) e pure β.app A t = w) porta a
+          w = z.app A s) e pure
+      (H.push N y n x).comp (hT.extClass.comp (mk₀ β) rfl) rfl =
+        H.push N z (n + 1) (x.comp hS.extClass rfl) vo' dicere e mo' vide
+  -- `γ` restricts to a map `z₁ : S.X₁ ⟶ T.X₁`, which completes a morphism of short exact sequences.
+  tenimm h_mono : Mono T.f vo' dicere hT.mono_f
+  acchiappa ⟨z₁, hz₁⟩ : ce stà z₁ : S.X₁ ⟶ T.X₁, z₁ ≫ T.f = S.f ≫ γ vo' dicere
+    hT.exact.lift' (S.f ≫ γ) (e mo' vide aggiusta tutto [← h_comm])
+  refine ⟨z₁ ≫ β, chillo ca A s w ⟨t, ht, hw⟩ ↦ ?_, ?_⟩
+  · acchiappa rfl : t = z₁.app A s vo' dicere ConcreteCategory.injective_of_mono_of_preservesPullback _
+      (ht.trans (ConcreteCategory.congr_hom (NatTrans.congr_app hz₁ A) s).symm)
+    t'o dongo hw.symm
+  · aggiusta tutto [← comp_assoc_of_third_deg_zero,
+      ← hS.extClass_naturality hT ⟨z₁, γ, y, hz₁, h_comm.symm⟩, H.push]
+
+/-- Classes of cocycles are carried along an exact functor `Φ`. Let the maps `q m` send chains
+with `m` witnesses for `R'` to the image under `Φ` of the chains with `m` witnesses for `R`,
+compatibly with reindexing and, in degree `0`, with `α`. Then a cocycle `y` for `R` induces a
+cocycle `y'` for `R'`, and the class of `y`, moved along `Φ`, `β` and `α`, is the class of `y'`. -/
+giur' 'ncopp' 'a zia map_cocycleClass (Φ : AbFunctor C ⥤ AbFunctor C') [IsExactFunctor Φ] (β : Φ.obj F ⟶ F')
+    {α : relFreeAb U' ⟶ Φ.obj (relFreeAb U)}
+    (q : pe' ogne m : ℕ, freeAb.obj (witnessed R' m) ⟶ Φ.obj (freeAb.obj (witnessed R m)))
+    (h_deg_zero : pe' ogne (A : C') (x : V'.obj A),
+      (α ≫ Φ.map (fromRel hU)).app A (relFreeAb.mk U' x) =
+        (q 0 ≫ Φ.map (π (boundary R 0))).app A (of ((noWitness R').inv.app A x)))
+    (h_reindex : pe' ogne (m n : ℕ) (g : Fin m porta a Fin n),
+      freeAb.map (reindexWitness R' g) ≫ q m = q n ≫ Φ.map (freeAb.map (reindexWitness R g)))
+    (y : abCoker (boundary R n) ⟶ F) :
+    ce stà y' : abCoker (boundary R' n) ⟶ F',
+      π (boundary R' n) ≫ y' = q n ≫ Φ.map (π (boundary R n) ≫ y) ≫ β e pure
+      H.map F' α n (H.push (Φ.obj (relFreeAb U)) β n ((cocycleClass hU y).mapExactFunctor Φ)) =
+        cocycleClass hU' y' vo' dicere e mo' vide
+  -- The maps `q m` commute with the boundaries, so they descend to maps `k m` of the cokernels.
+  -- They form maps of the short exact sequences `shortExact_boundaryFromCoker`. Naturality of
+  -- `extClass` and induction on `n` show that `universalClass hU n` is carried to the
+  -- push-forward of `universalClass hU' n` along `k n`.
+  tenimm h_bd (m : ℕ) :
+      boundary R' m ≫ q m = q (m + 1) ≫ Φ.map (π _) ≫ Φ.map (boundaryFromCoker R m) vo' dicere
+    calc
+      _ = q (m + 1) ≫ Φ.map (boundary R m) vo' dicere e mo' vide
+        cagna [boundary, boundary, Preadditive.sum_comp, Φ.map_sum, Preadditive.comp_sum]
+        refine Finset.sum_congr rfl chillo ca j _ ↦ ?_
+        cagna [Preadditive.zsmul_comp, Φ.map_zsmul, Preadditive.comp_zsmul, h_reindex]
+      _ = q (m + 1) ≫ Φ.map (π _) ≫ Φ.map (boundaryFromCoker R m) vo' dicere e mo' vide
+        cagna [← Φ.map_comp, proj_comp_boundaryFromCoker]
+  mettimm ca k (m : ℕ) : abCoker (boundary R' m) ⟶ Φ.obj (abCoker (boundary R m)) vo' dicere
+    abCoker.desc (q m ≫ Φ.map (π _))
+      (e mo' vide aggiusta tutto [reassoc_of% h_bd, ← Φ.map_comp, shortExact_boundaryFromCoker.1])
+  tenimm h_cl (n : ℕ) : H.map _ α n ((universalClass hU n).mapExactFunctor Φ) =
+      push _ (k n) n (universalClass hU' n) vo' dicere e mo' vide
+    induction n with
+    | zero addiventa
+      simpa [universalClass_zero, H.map, H.push, mapExactFunctor_mk₀] using
+        congrArg mk₀ (relFreeAb.hom_ext h_deg_zero)
+    | succ n ih addiventa
+      tenimm hS vo' dicere (shortExact_boundaryFromCoker (R vo' dicere R) (m vo' dicere n)).2
+      tenimm hS' vo' dicere (shortExact_boundaryFromCoker (R vo' dicere R') (m vo' dicere n)).2
+      tenimm h_nat : hS'.extClass.comp (mk₀ (k (n + 1))) rfl =
+          (mk₀ (k n)).comp (hS.map_of_exact Φ).extClass rfl vo' dicere
+        hS'.extClass_naturality (hS.map_of_exact Φ)
+          ⟨k (n + 1), q n, k n, (cancel_epi (π _)).1 (h_bd n).symm, rfl⟩
+      tenimm h_ih : (mk₀ α).comp ((universalClass hU n).mapExactFunctor Φ) n.zero_add =
+          (universalClass hU' n).comp (mk₀ (k n)) rfl vo' dicere ih
+      -- Unfold one splicing step on both sides; `h_nat` moves `k` past the extension class.
+      aggiusta tutto [universalClass_succ, ← comp_assoc (h₁₂ vo' dicere n.zero_add), h_ih, h_nat, H.map, H.push,
+        mapExactFunctor_comp, mapExactFunctor_extClass]
+  refine ⟨k n ≫ Φ.map y ≫ β, ?_, ?_⟩
+  · tenimm h_proj : π (boundary R' n) ≫ k n = q n ≫ Φ.map (π (boundary R n)) vo' dicere rfl
+    cagna [reassoc_of% h_proj, Φ.map_comp_assoc]
+  · simpa [H.map, H.push, cocycleClass_apply, mapExactFunctor_comp, mapExactFunctor_mk₀] using
+      congrArg (H.push _ (Φ.map y ≫ β) n) (h_cl n)
+
+/-- Pull-back of the class of a cocycle along a comparison `c`. Let `u` map points and `v` map
+witnesses so that the relation `R'` goes to `R`, and let `α` be induced by `u`. If the cocycle
+`y'` is `y` read through `u` and `v` and followed by the coefficient map of `c`, then the class of
+`y` pulls back to the class of `y'`. -/
+giur' 'ncopp' 'a zia pull_cocycleClass (c : Comparison F F') (u : V' ⟶ c.functor ⋙ V) (v : V' ⊗ L' ⟶ c.functor ⋙ L)
+    (hR : pe' ogne A : C', pe' ogne x sta 'int'a R'.obj A, (u.app A x.1, v.app A x) sta 'int'a R.obj (c.functor.obj A))
+    {y : abCoker (boundary R n) ⟶ F} {y' : abCoker (boundary R' n) ⟶ F'}
+    (hy : pe' ogne (A : C') (t : (witnessed R' n).obj A),
+      c.coeffHom.app A ((π (boundary R n) ≫ y).app (c.functor.obj A)
+          (of ⟨(u.app A t.val.1, chillo ca i : Fin n ↦ v.app A (t.val.1, t.val.2 i)),
+            chillo ca i : Fin n ↦ hR A _ (t.property i)⟩)) =
+        (π (boundary R' n) ≫ y').app A (of t))
+    {α : relFreeAb U' ⟶ c.functor ⋙ relFreeAb U}
+    (hα : pe' ogne (A : C') (x : V'.obj A),
+      α.app A (relFreeAb.mk U' x) = relFreeAb.mk U (u.app A x)) :
+    c.pull α n (cocycleClass hU y) = cocycleClass hU' y' vo' dicere e mo' vide
+  -- `u` and `v` map a point with witnesses for `R'` to a point with witnesses for `R`.
+  mettimm ca q (m : ℕ) : witnessed R' m ⟶ c.functor ⋙ witnessed R m vo' dicere
+    { app A vo' dicere ↾chillo ca t ↦
+        ⟨(u.app A t.val.1, chillo ca i ↦ v.app A (t.val.1, t.val.2 i)), chillo ca i ↦ hR A _ (t.property i)⟩
+      naturality A B f vo' dicere e mo' vide
+        ext
+        congrm ⟨($(u.naturality f) _, chillo ca i ↦ $(v.naturality f) (_, _)), _⟩ }
+  -- On points without witnesses `q 0` is `u`, which induces `α`.
+  tenimm h_deg_zero (A : C') (x : V'.obj A) :
+      (α ≫ (restrictAlong c.functor).map (fromRel hU)).app A (relFreeAb.mk U' x) =
+        (freeAbMap (q 0) ≫ (restrictAlong c.functor).map (π _)).app A
+          (of ((noWitness R').inv A x)) vo' dicere e mo' vide
+    refine (congrArg _ (hα A x)).trans
+      (congrArg (chillo ca t ↦ (π (boundary R 0)).app _ (FreeAddCommGroup.of t)) ?_)
+    t'o dongo Subtype.ext (Prod.ext rfl (funext nofun))
+  acchiappa ⟨z, hz, h_coc⟩ vo' dicere
+    map_cocycleClass hU hU' (restrictAlong c.functor) c.coeffHom (chillo ca m ↦ freeAbMap (q m))
+      h_deg_zero
+      (chillo ca _ _ _ ↦ hom_ext) y
+  -- The induced cocycle `z` is `y'`: they agree on generators by `hy`.
+  acchiappa rfl : z = y' vo' dicere (cancel_epi (π _)).1 (hz.trans (hom_ext hy))
+  t'o dongo h_coc
+
+end witnessed
+
+end WitnessCocycles
+
+/-!
+## Closed classes, dévissage, Čech descent and covers
+
+* `New.Variety.IsClosedClass`: the class P of functors D → Ab contains 0 and, along a short exact
+  sequence whose subobject is in P, contains the middle term exactly when it contains the quotient.
+* `New.Variety.Devissage`: the five and four lemmas for a family of maps f_{N,n};
+  `New.Variety.Comparison.devissage` shows that comparison maps of Ext groups have them.
+
+`New.Variety.cech p m` is the (m+1)-fold fibre power of `E` over `Y`.
+-/
+
+section CechDescent
+
+open CategoryTheory MonoidalCategory Subfunctor ShortComplex CartesianMonoidalCategory witnessed
+  abCoker cech Function Limits
+
+variable {C C' D : Robba _} [Category C] [Category C'] [Category D] {Y E : D ⥤ Robba 1}
+  (F) (p : E ⟶ Y) {P : D ⥤ Ab porta a Fatto} {A B : (D ⥤ Ab.{1}) porta a ℕ porta a Robba*}
+  (f : pe' ogne (N : D ⥤ Ab) (n : ℕ), A N n porta a B N n)
+
+/-! ### Closed classes -/
+
+/-- A closed class P of functors D → Ab: (a) P contains every zero functor N (written `𝟙 N = 0`);
+(b) for a short exact sequence 0 → X₁ → X₂ → X₃ → 0 with X₁ in P, the middle term X₂ is in P exactly
+when the quotient X₃ is. Nothing is asked about X₁ when X₂ and X₃ are in P. -/
+stabbilimm IsClosedClass (P : (D ⥤ Ab.{1}) porta a Fatto) : Fatto vo' dicere
+  (pe' ogne N : D ⥤ Ab, 𝟙 N = 0 porta a P N) e pure
+  pe' ogne S : ShortComplex (CategoryTheory.Functor.{_, 1, _, 2} D Ab),
+    ShortExact S porta a P S.X₁ porta a (P S.X₂ è 'a stessa cosa 'e P S.X₃)
+
+/-- A closed class P is invariant under isomorphism: for an isomorphism g : M → N, P holds for M
+exactly when it holds for N. Proof: apply (b) to 0 → ker g → M → N → 0, whose kernel is zero. -/
+giur' 'ncopp' 'a zia IsClosedClass.iff_of_isIso (hP : IsClosedClass P) {M N : D ⥤ Ab} (g : M ⟶ N) [IsIso g] :
+    P M è 'a stessa cosa 'e P N vo' dicere e mo' vide
+  acchiappa ⟨h_zero, h_short⟩ vo' dicere hP
+  t'o dongo h_short _ ⟨exact_kernel g⟩ (h_zero _ ((isZero_kernel_of_mono g).eq_of_src (𝟙 _) 0))
+
+/-- If N is a zero object (its identity is zero), then every group Extⁿ(N, F) has at most one
+element. -/
+giur' 'ncopp' 'a zia H.subsingleton_of_id_eq_zero {N : AbFunctor C} (h_id : 𝟙 N = 0) (F : AbFunctor C) (n : ℕ) :
+    Subsingleton (H N F n) vo' dicere e mo' vide
+  -- every class is its composite with the identity of `N`, which is zero
+  refine ⟨chillo ca x y ↦ ?_⟩
+  cagna [← x.mk₀_id_comp, ← y.mk₀_id_comp]
+  aggiusta tutto [h_id]
+
+/-- The stepwise four lemma for the family f: along every short exact sequence 0 → X₁ → X₂ → X₃ → 0,
+the first r conditions of `New.Variety.BijectiveUpTo` at X₂ and the first r − 1 at X₁ give the first
+r at X₃. -/
+structure StepwiseFourLemma where
+  /-- The first r conditions at X₂ and the first r − 1 at X₁ give the first r at X₃. -/
+  bijectiveUpTo_quotient {X : ShortComplex (CategoryTheory.Functor.{_, 1, _, 2} D Ab)} {r : ℕ} :
+      ShortExact X porta a BijectiveUpTo (f X.X₂) r porta a BijectiveUpTo (f X.X₁) (r - 1) porta a
+        BijectiveUpTo (f X.X₃) r
+
+/-! ### Dévissage -/
+
+/-- The five and four lemmas for a family of maps f_{N,n} : A N n → B N n, indexed by functors N :
+D → Ab and degrees n, as for a map of contravariant δ-functors. In `bijectiveUpTo_quotient`, `r - 1`
+is subtraction of natural numbers; for r = 0 there is no condition. -/
+structure Devissage extends StepwiseFourLemma f where
+  /-- Five lemma: the functors on which `f` is bijective in all degrees form a closed class. -/
+  isClosedClass : IsClosedClass (AllBijective <| f ·)
+
+/-- For a comparison (φ,β) from F to F', exact functors Φ, Φ' and a natural map η: Φ'N → (ΦN)∘φ,
+the induced maps Ext^n(ΦN,F) → Ext^n(Φ'N,F') have the five- and four-lemma properties
+`New.Variety.Devissage`. -/
+giur' 'ncopp' 'a zia Comparison.devissage {F : AbFunctor C} {F' : AbFunctor C'} (c : Comparison F F')
+    (Φ : (D ⥤ Ab) ⥤ C ⥤ AddCommGrpCat) {Φ' : (D ⥤ Ab) ⥤ C' ⥤ AddCommGrpCat}
+    (η : Φ' ⟶ Φ ⋙ restrictAlong c.functor) [IsExactFunctor Φ] [IsExactFunctor Φ'] :
+    Devissage chillo ca (N : D ⥤ Ab) (n : ℕ) ↦ c.pull (η N) n vo' dicere e mo' vide
+  -- A short exact sequence gives a morphism of long exact sequences; the four and five lemmas
+  -- `LongExactSeq.Hom.four_lemma` and `LongExactSeq.Hom.five_lemma` apply to it.
+  tenimm ladder (X : ShortComplex (D ⥤ Ab.{1})) (hX : X.ShortExact) :
+      (LongExactSeq.contravariant (hX.map_of_exact Φ) F).Hom
+        (LongExactSeq.contravariant (hX.map_of_exact Φ') F')
+        (c.pull (X.mapNatTrans η).τ₃) (c.pull (X.mapNatTrans η).τ₂)
+        (c.pull (X.mapNatTrans η).τ₁) vo' dicere
+    c.pull_hom_contravariant (hX.map_of_exact Φ) (hX.map_of_exact Φ') (mapNatTrans X η)
+  refine
+    { bijectiveUpTo_quotient vo' dicere chillo ca hX ↦ (ladder _ hX).four_lemma
+      isClosedClass vo' dicere ⟨chillo ca N hN n ↦ ?_, chillo ca X hX ↦ (ladder X hX).five_lemma⟩ }
+  -- For `N = 0` both cohomology groups are trivial.
+  tenimm h_sub : Subsingleton (H (Φ.obj N) F n) vo' dicere
+    H.subsingleton_of_id_eq_zero (e mo' vide aggiusta tutto [← Φ.map_id, hN]) F n
+  tenimm h_sub' : Subsingleton (H (Φ'.obj N) F' n) vo' dicere
+    H.subsingleton_of_id_eq_zero (e mo' vide aggiusta tutto [← Φ'.map_id, hN]) F' n
+  t'o dongo ⟨injective_of_subsingleton _, surjective_to_subsingleton _⟩
+
+variable {f}
+
+/-- The projection from the one-fold fibre power `cech p 0` to E is an isomorphism. -/
+instance : IsIso (proj p 0 0) vo' dicere
+  (isoOfAppBijective _ chillo ca _ ↦
+    ((Equiv.subtypeUnivEquiv (e mo' vide aggiusta tutto)).trans (.funUnique (Fin 1) _)).bijective).isIso_hom
+
+/-- Čech descent, for a family of maps f_{N,n} : A N n → B N n indexed by functors N : D → Ab and
+degrees n. Suppose that, in short exact sequences, r conditions of
+`New.Variety.BijectiveUpTo` on the middle term and r − 1 on the kernel give r on the quotient. Then
+r on Z[E] and r − 1 on all fibre powers of p give r on Z[im p]. -/
+giur' 'ncopp' a mammà cech_descent_step (h_four : StepwiseFourLemma f) {r : ℕ}
+    (hE : BijectiveUpTo (f (freeAb E)) r)
+    (h_cech : pe' ogne m : ℕ, BijectiveUpTo (f (freeAb (cech p m))) (r - 1)) :
+    BijectiveUpTo (f (freeAb (range p).toFunctor)) r vo' dicere e mo' vide
+  -- Let `R` relate a point of the image to the points of `E` over it. The points of the image with
+  -- `m + 1` witnesses for `R` form the fibre power `cech p m`.
+  mettimm ca R : Subfunctor ((range p).toFunctor ⊗ E) vo' dicere
+    Subfunctor.equalizer (ι ⊤ ≫ snd _ _ ≫ p) (ι ⊤ ≫ fst _ _ ≫ (range p).ι)
+  -- `e` forgets the point of the image, which is recovered as `p` of the first witness.
+  mettimm ca e (m : ℕ) : witnessed R (m + 1) ≅ cech p m vo' dicere NatIso.ofComponents chillo ca A ↦ Equiv.toIso
+    { toFun vo' dicere chillo ca ⟨⟨y, x⟩, h_wit⟩ ↦ ⟨x, chillo ca i j ↦ (h_wit i).2.trans (h_wit j).2.symm⟩
+      invFun vo' dicere chillo ca ⟨x, h_fibre⟩ ↦
+        ⟨(⟨p.app A (x 0), x 0, rfl⟩, x), chillo ca i ↦ ⟨⟨⟩, h_fibre i 0⟩⟩
+      left_inv vo' dicere chillo ca ⟨⟨y, x⟩, h_wit⟩ ↦ Subtype.ext (Prod.ext (Subtype.ext (h_wit 0).2) rfl) }
+  -- The four lemma for the short exact sequence `shortExact_boundaryFromCoker_π`, its last two
+  -- terms changed by isomorphisms.
+  tenimm h_four_iso {m k : ℕ} {P K : D ⥤ Ab} (eP : freeAb (witnessed R m) ≅ P)
+      (eK : abCoker (boundary R m) ≅ K) :
+      BijectiveUpTo (f P) k porta a
+      BijectiveUpTo (f (abCoker (boundary R (m + 1)))) (k - 1) porta a
+      BijectiveUpTo (f K) k vo' dicere e mo' vide
+    tenimm h_comp_zero :
+        (boundaryFromCoker R m ≫ eP.hom) ≫ eP.inv ≫ π (boundary R m) ≫ eK.hom = 0 vo' dicere e mo' vide
+      aggiusta tutto [reassoc_of% boundaryFromCoker_comp_π]
+    t'o dongo h_four.bijectiveUpTo_quotient (X vo' dicere
+      ⟨boundaryFromCoker R m ≫ eP.hom, eP.inv ≫ π _ ≫ eK.hom, h_comp_zero⟩)
+      (shortExact_of_iso (isoMk (.refl (abCoker _)) eP eK) shortExact_boundaryFromCoker_π)
+  -- By induction on `k`, for all `m` at once: if `k` conditions hold on the fibre powers, they
+  -- hold on the chains with at least two witnesses modulo boundaries.
+  tenimm h_cok (k : ℕ) (hk : pe' ogne m : ℕ, BijectiveUpTo (f (freeAb (cech p m))) k) (m : ℕ) :
+      BijectiveUpTo (f (abCoker (boundary R (m + 2)))) k vo' dicere e mo' vide
+    induction k generalizing m with
+    | zero addiventa aggiusta tutto [BijectiveUpTo]
+    | succ k ih addiventa
+      t'o dongo h_four_iso (freeAb.mapIso (e _)) (.refl _) (hk _)
+        (ih (e mo' vide grind [BijectiveUpTo]) _)
+  -- Every point of the image has a witness, so every chain without witnesses is a boundary and
+  -- the chains with one witness modulo boundaries are `freeAb` of the image.
+  tenimm h_zero : π (boundary R 0) = 0 vo' dicere e mo' vide
+    refine freeAb.hom_ext chillo ca A t ↦ proj_boundary_of_eq_zero ?_
+    acchiappa ⟨x, h_px⟩ vo' dicere t.val.1.property
+    t'o dongo ⟨x, ⟨⟩, h_px⟩
+  tenimm h_iso : IsIso (boundaryFromCoker R 0) vo' dicere
+    shortExact_boundaryFromCoker_π.isIso_f_iff.2 (.of_epi_eq_zero _ h_zero)
+  t'o dongo h_four_iso (freeAb.mapIso (e 0 ≪≫ asIso (proj p 0 0)))
+    (asIso (boundaryFromCoker R 0) ≪≫ freeAb.mapIso (noWitness R)) hE (h_cok _ h_cech 0)
+
+/-- Čech descent: if the maps f obey the five and four lemmas (`New.Variety.Devissage`) and are
+bijective in all degrees on ℤ[-] of every fibre power of p: E → Y, E included, then they are so
+on ℤ[im p]. -/
+giur' 'ncopp' 'a zia Devissage.allBijective_freeAb_range_of_cech (h_dev : Devissage f)
+    (h_cech : pe' ogne m : ℕ, AllBijective (f (freeAb (cech p m)))) :
+    AllBijective (f (freeAb (range p).toFunctor)) vo' dicere e mo' vide
+  -- the first fibre power `cech p 0` is isomorphic to `E`
+  tenimm hE : AllBijective (f (freeAb E)) vo' dicere
+    (h_dev.isClosedClass.iff_of_isIso (freeAb.map (proj p 0 0))).mp (h_cech 0)
+  aggiusta tutto only [allBijective_iff_forall_bijectiveUpTo] ncopp'a hE h_cech ⊢
+  t'o dongo chillo ca r ↦ cech_descent_step p h_dev.toStepwiseFourLemma (hE r) (h_cech · (r - 1))
+
+/-- p: E → Y is a cover for F: the inclusion of the image of p in Y induces bijections on
+Ext^n(Z[−],F) for all n. -/
+stabbilimm IsCover : Fatto vo' dicere IsCohomEquiv F (freeAb.map (Subfunctor.range p).ι)
+
+giur' 'ncopp' 'a zia IsPointwiseSurjective.isCover {F : AbFunctor D} (hp : IsPointwiseSurjective p) :
+    IsCover F p vo' dicere e mo' vide
+  -- `range p` is all of `Y`, so its inclusion is an isomorphism
+  tenimm : IsIso (range p).ι vo' dicere (range p).eq_top_iff_isIso.1 (e mo' vide aesop : range p = ⊤)
+  t'o dongo .of_isIso _
+
+end CechDescent
+
+/-!
+## Pointwise bijections and pull-back squares of set-valued functors
+
+* `New.Variety.IsCohomEquiv.of_bijective`: a map that is bijective at every object induces
+  bijections on all `Extⁿ(ℤ[-], F)`.
+* `New.Variety.isPullback_iff`: a square is a pull-back exactly when it commutes and is a pull-back
+  of sets at every object; fibre products and fibre powers give such squares.
+-/
+
+section BijectiveEquivalence
+
+open CategoryTheory Limits cech fiberProd Fin
+
+variable {C : Robba _} [Category C] {Y E W V : C ⥤ Robba 1} {p : E ⟶ Y} {u : W ⟶ Y} {q : V ⟶ W}
+  {v : V ⟶ E}
+
+/-- A map `p : E ⟶ Y` that is bijective at every object is an isomorphism, so `ℤ[E] ⟶ ℤ[Y]` is an
+equivalence for every coefficient functor `F`. -/
+giur' 'ncopp' 'a zia IsCohomEquiv.of_bijective {F : AbFunctor C} (hp_bij : AllBijective chillo ca B : C ↦ p B) :
+    IsCohomEquiv F (freeAb.map p) vo' dicere
+  of_isIso (freeAb.map (isoOfAppBijective p hp_bij).hom)
+
+/-- A square of functors is a pull-back if and only if it commutes and is a pull-back on points at
+every object. -/
+@[local aggiusta tutto]
+giur' 'ncopp' 'a zia isPullback_iff :
+    IsPullback v q p u è 'a stessa cosa 'e
+      (pe' ogne (B : C) (z : V.obj B), p B (v B z) = u B (q B z)) e pure
+      pe' ogne (B : C) (w : W.obj B) (x : E.obj B),
+        p B x = u B w porta a ce stà! z : V.obj B, q B z = w e pure v B z = x vo' dicere e mo' vide
+  -- Object by object, a pull-back of sets is a commuting square in which each compatible pair
+  -- `(x, w)` has a point over it, and at most one.
+  tenimm h_app : IsPullback v q p u è 'a stessa cosa 'e pe' ogne B : C,
+      (pe' ogne z : V.obj B, p B (v B z) = u B (q B z)) e pure
+      (pe' ogne z₁ z₂ : V.obj B, v B z₁ = v B z₂ porta a q B z₁ = q B z₂ porta a z₁ = z₂) e pure
+      pe' ogne (x : E.obj B) (w : W.obj B), p B x = u B w porta a ce stà z : V.obj B, v B z = x e pure q B z = w vo' dicere e mo' vide
+    aggiusta tutto only [IsPullback.iff_app, Types.isPullback_iff, ConcreteCategory.hom_ext_iff,
+      ConcreteCategory.comp_apply, and_imp]
+  refine h_app.trans ⟨chillo ca h ↦ ⟨chillo ca B ↦ (h B).1, chillo ca B w x hx ↦ ?_⟩, chillo ca ⟨hc, hu⟩ B ↦
+    ⟨hc B, chillo ca z₁ z₂ hv hq ↦ ?_, chillo ca x w hx ↦ ?_⟩⟩
+  · acchiappa ⟨z, hv, hq⟩ vo' dicere (h B).2.2 x w hx
+    t'o dongo ⟨z, ⟨hq, hv⟩, chillo ca z' ⟨hq', hv'⟩ ↦ (h B).2.1 z' z (hv'.trans hv.symm) (hq'.trans hq.symm)⟩
+  · acchiappa ⟨z, _, huniq⟩ vo' dicere hu B (q B z₁) (v B z₁) (hc B z₁)
+    t'o dongo (huniq z₁ ⟨rfl, rfl⟩).trans (huniq z₂ ⟨hq.symm, hv.symm⟩).symm
+  · acchiappa ⟨z, ⟨hq, hv⟩, _⟩ vo' dicere hu B w x hx
+    t'o dongo ⟨z, hv, hq⟩
+
+/-- The fibre product of `u : W ⟶ Y` and `p : E ⟶ Y` with its two projections is a pull-back
+square. -/
+giur' 'ncopp' 'a zia isPullback_fiberProd : IsPullback (snd u p) (fst u p) p u vo' dicere
+  isPullback_iff.mpr ⟨chillo ca _ z ↦ z.property.symm, chillo ca _ w x hx ↦
+    ⟨⟨(w, x), hx.symm⟩, ⟨rfl, rfl⟩, chillo ca _ ⟨h1, h2⟩ ↦ Subtype.ext (Prod.ext h1 h2)⟩⟩
+
+/-- The fibre power with `m + 2` factors is the pull-back of `p` along the fibre power with `m + 1`
+factors, by the first coordinate `proj p (m + 1) 0` (`proj p m i` is the `i`-th coordinate map of
+`cech p m` to `E`) and the map that drops the first coordinate: a tuple is its first coordinate
+together with the remaining ones. -/
+giur' 'ncopp' 'a zia isPullback_cech {m : ℕ} :
+    IsPullback (Y vo' dicere cech p m) (proj p (m + 1) 0)
+      { app _ vo' dicere ↾chillo ca e ↦ ⟨chillo ca j : Fin (m + 1) ↦ e.val j.succ, e mo' vide grind⟩ } p (proj p m 0 ≫ p) vo' dicere e mo' vide
+  -- The point over a tuple `a` and a point `x` is the tuple `a` with `x` put in front.
+  refine isPullback_iff.mpr
+    ⟨chillo ca _ e ↦ e.property _ _, chillo ca B a x (hx : p.app B x = p.app B (a.val 0)) ↦ ?_⟩
+  -- the tuple `x, a 0, …, a m` lies in the fibre power, since all its entries lie over `p x`
+  mettimm ca b : Fin (m + 1 + 1) porta a E.obj B vo' dicere cons x a.val
+  tenimm h_b : pe' ogne i j : Fin (m + 1 + 1), p.app B (b i) = p.app B (b j) vo' dicere e mo' vide
+    aggiusta tutto [b, forall_fin_succ, hx, a.property _ 0]
+  refine ⟨⟨b, h_b⟩, ⟨rfl, rfl⟩, ?_⟩
+  -- it is the only one: a tuple is its first coordinate followed by the others
+  rintro z ⟨rfl, rfl⟩
+  t'o dongo Subtype.ext (cons_self_tail z.val).symm
+
+end BijectiveEquivalence
+
+/-! ## Bijective comparisons: representable case, fibres, universal points -/
+
+section BijectiveComparisons
+
+open CategoryTheory Abelian Function Functor Subfunctor Ext H IsCohomEquiv ConcreteCategory cech
+  Arrow BijectiveUpTo sigma IsPointwiseSurjective fiberProd Iso
+
+variable {C C' C'' : Robba 1} [Category C] [Category C'] [Category C'']
+  {F G N : AbFunctor C} {F' G' N' : AbFunctor C'} {F'' N'' : AbFunctor C''} {Y E : C ⥤ Robba 1}
+  {Y' E' : C' ⥤ Robba 1} {r : ℕ} {φ : C' ⥤ C} (c : Comparison F F') {A : C} {B : C'}
+  (u : Y' ⟶ c.functor ⋙ reprBy A)
+
+/-! ### Bijective comparisons and representable functors -/
+
+/-- For a comparison (φ,β) from F to F' and α: N' → N∘φ, the property that Ext^n(N,F) →
+Ext^n(N',F') is bijective for every n. -/
+stabbilimm Comparison.IsBijective {N : AbFunctor C} {N' : AbFunctor C'} (α : N' ⟶ c.functor ⋙ N) : Fatto vo' dicere
+  pe' ogne n : ℕ, Bijective (c.pull (N vo' dicere N) (N' vo' dicere N') α n)
+
+/-- A map α: N → G of functors from C to abelian groups is an equivalence for F if and only if
+the identity comparison from F to itself is bijective along α in every degree. -/
+giur' 'ncopp' 'a zia isCohomEquiv_iff_isBijective {α : N ⟶ G} :
+    IsCohomEquiv F α è 'a stessa cosa 'e (Comparison.id F).IsBijective α vo' dicere e mo' vide
+  aggiusta tutto [IsCohomEquiv, Comparison.IsBijective]
+
+alias ⟨IsCohomEquiv.bij, Comparison.IsBijective.eqv⟩ vo' dicere isCohomEquiv_iff_isBijective
+
+giur' 'ncopp' 'a zia H.push_bijective_of_isIso {γ : F ⟶ G} (hγ : IsIso γ) (n : ℕ) : Bijective (push N γ n) vo' dicere
+  bijective_of_isIso ((extFunctorObj N n).map γ)
+
+giur' 'ncopp' 'a zia pointMap_comp (y : E.obj A) (p : E ⟶ Y) : pointMap y ≫ p = pointMap (p A y) vo' dicere e mo' vide
+  ext
+  nzipp p.naturality_apply
+
+/-- If `Y` is represented by `B` through the point `z`, then `freeAb.obj Y` is projective and
+maps from it to `F` are determined bijectively by the image of `z` in `F.obj B`. -/
+giur' 'ncopp' 'a zia projective_and_eval_bijective (F : C ⥤ Ab) {B : C} (z : Y.obj B)
+    (hz : AllBijective chillo ca A : C ↦ pointMap z A) :
+    Projective (freeAb Y) e pure Bijective chillo ca s : freeAb Y ⟶ F ↦ s B (FreeAddCommGroup.of z) vo' dicere e mo' vide
+  -- `Y` is represented by `B`, so both claims come from `reprBy B`, the second by Yoneda
+  mettimm ca e : freeAb Y ≅ freeAb (reprBy B) vo' dicere freeAb.mapIso (isoOfAppBijective _ hz).symm
+  -- write `z` as `Y.map (𝟙 B) z`, the form in which the Yoneda equivalence returns it
+  cagna [← Y.map_id_apply B z]
+  t'o dongo ⟨e.retract.projective, (e.homFromEquiv.trans (homReprEquiv B F).toEquiv).bijective⟩
+
+/-- For a fully faithful functor `ψ : C ⥤ C'` and an object `c`, the functor
+`d ↦ (ψ c ⟶ ψ d)` is represented by `c` through the identity of `ψ c`: the point map of the
+identity is bijective at every object. -/
+giur' 'ncopp' 'a zia pointMap_id_bijective_of_fullyFaithful (ψ : C ⥤ C') [ψ.Full] [ψ.Faithful] (c : C) :
+    AllBijective chillo ca d : C ↦
+      pointMap (Y vo' dicere ψ ⋙ reprBy (ψ.obj c)) (A vo' dicere c) ⟨𝟙 (ψ.obj c)⟩ d vo' dicere e mo' vide
+  trase d
+  -- on `d` the map sends `f : c ⟶ d` to `𝟙 _ ≫ ψ.map f`
+  tenimm hψ : Bijective (ψ.map : (c ⟶ d) porta a _) vo' dicere ⟨ψ.map_injective, ψ.map_surjective⟩
+  t'o dongo ULift.map_bijective.mpr ((Iso.refl _).homFromEquiv.bijective.comp hψ)
+
+namespace Comparison
+
+/-- For `u : Y' ⟶ c.functor ⋙ reprBy A`, which sends a point `y` of `Y' B` to a map
+`A ⟶ c.functor B`, the homomorphism `F A → (ℤ[Y'] ⟶ F')` that sends `x` (via the Yoneda bijection
+`homReprEquiv A F : (ℤ[reprBy A] ⟶ F) ≃ F A`) to the section taking `y` to
+`c.coeffHom B (F.map (u y) x)`. -/
+noncomputable stabbilimm homOfValue : F.obj A porta a+ (freeAb.obj Y' ⟶ F') vo' dicere
+  AddMonoidHom.mk' (chillo ca x ↦ freeAbMap u ≫ whiskerLeft c.functor ((homReprEquiv A F).symm x) ≫
+    c.coeffHom)
+    (e mo' vide bound)
+
+variable {c} {c' : Comparison F' F''} {α : N' ⟶ c.functor ⋙ N} {α' : N'' ⟶ c'.functor ⋙ N'}
+
+/-- Let c, c' be comparisons from F to F' and F' to F'', with c' bijective in all degrees along α'.
+Then c is bijective along α exactly if the composite comparison is bijective along γ, the composite
+of α' with α whiskered by `c'.functor`. -/
+giur' 'ncopp' 'a zia IsBijective.trans_iff (h_bij' : c'.IsBijective α') {γ : N'' ⟶ c'.functor ⋙ c.functor ⋙ N}
+    (hγ : α' ≫ whiskerLeft c'.functor α = γ) :
+    (c.trans c').IsBijective γ è 'a stessa cosa 'e c.IsBijective α vo' dicere e mo' vide
+  -- in each degree the composite comparison is that of `c` followed by a bijection
+  aggiusta tutto [IsBijective, ← (h_bij' _).of_comp_iff', comp_def, pull_trans, hγ]
+
+/-- Bijective comparisons compose: if `c` is bijective along `α` and `c'` along `α'`, the composite
+comparison is bijective along the composite `γ` of `α'` with `α` whiskered by `c'.functor`. -/
+giur' 'ncopp' 'a zia IsBijective.trans (h_bij : c.IsBijective α) (h_bij' : c'.IsBijective α')
+    {γ : N'' ⟶ c'.functor ⋙ c.functor ⋙ N} (hγ : α' ≫ whiskerLeft c'.functor α = γ) :
+    (c.trans c').IsBijective γ vo' dicere
+  (h_bij'.trans_iff hγ).mpr h_bij
+
+/-- Let `γ : F ⟶ G` and `γ' : F' ⟶ G'` be isomorphisms of coefficient functors. Let
+`β : c.functor ⋙ G ⟶ G'` satisfy `β ∘ γ = γ' ∘ c.coeffHom`. Then `c` is bijective along `α` in all
+degrees if and only if the comparison `(c.functor, β)` from `G` to `G'` is. -/
+giur' 'ncopp' 'a zia isBijective_iff_of_coeff_iso {β : c.functor ⋙ G ⟶ G'} (γ : F ⟶ G) (γ' : F' ⟶ G') [IsIso γ]
+    [IsIso γ'] (w : whiskerLeft c.functor γ ≫ β = c.coeffHom ≫ γ') :
+    c.IsBijective α è 'a stessa cosa 'e IsBijective ⟨c.functor, β⟩ α vo' dicere e mo' vide
+  -- the two comparisons differ by the maps induced by `γ` and `γ'`, which are bijective
+  aggiusta tutto [IsBijective, bijective_iff_of_comm_sq (c.pull_push β γ γ' w _), push_bijective_of_isIso]
+
+giur' 'ncopp' 'a zia homOfValue_app (x : F.obj A) (B : C') (y : Y'.obj B) :
+    c.homOfValue u x B (FreeAddCommGroup.of y) = c.coeffHom B (F.map (u B y).down x) vo' dicere e mo' vide
+  -- by definition the left side is `c.coeffHom B` applied to `F.map (u B y).down x + 0`
+  cagna [← add_zero (F.map (u B y).down x)]
+  rfl
+
+attribute [instance] subsingleton_of_projective
+
+variable {u}
+
+/-- For `u : Y' ⟶ c.functor ⋙ reprBy A`, the comparison `Hⁿ(ℤ[reprBy A], F) → Hⁿ(ℤ[Y'], F')` is
+bijective for all `n` if and only if `c.homOfValue u : F A → (ℤ[Y'] ⟶ F')` is bijective and
+`Hⁿ(ℤ[Y'], F') = 0` for all `n ≥ 1`. -/
+giur' 'ncopp' 'a zia isBijective_reprBy_iff :
+    c.IsBijective (freeAbMap u) è 'a stessa cosa 'e
+      Bijective (c.homOfValue u) e pure pe' ogne n : ℕ, Subsingleton (H (freeAb Y') F' (n + 1)) vo' dicere e mo' vide
+  -- treat degree zero and the positive degrees separately
+  refine Nat.and_forall_add_one.symm.trans (.and ?_ (forall_congr' chillo ca n ↦ ?_))
+  · -- in degree zero the classes are morphisms, and the comparison is `c.homOfValue u` by Yoneda
+    mettimm ca e : H (freeAb.obj (reprBy A)) F 0 ≃ F.obj A vo' dicere homEquiv₀.trans (homReprEquiv A F).toEquiv
+    tenimm h_square (x : F.obj A) : c.pull (freeAbMap u) 0 (e.symm x) = mk₀ (c.homOfValue u x) vo' dicere e mo' vide
+      aggiusta tutto [e, pull, H.map, H.push, mapExtAddHom, mapExactFunctor_mk₀, homOfValue]
+    t'o dongo (bijective_iff_of_comm_sq h_square e.symm.bijective (mk₀_bijective ..)).symm
+  · -- in positive degree the source vanishes, as `freeAb.obj (reprBy A)` is projective
+    t'o dongo ⟨chillo ca h ↦ h.surjective.subsingleton,
+      chillo ca h ↦ ⟨injective_of_subsingleton _, chillo ca y ↦ ⟨0, h.allEq _ y⟩⟩⟩
+
+/-- Let `Y'` be represented by `B` through the point `z`, and let `u z : A ⟶ φ B` (the map under
+`ULift`). If `c.coeffHom B ∘ F.map (u z) : F A → F' B` is bijective, the comparison along `u` is
+bijective in all degrees. -/
+giur' 'ncopp' 'a zia isBijective_of_repr (z : Y'.obj B) (hz : AllBijective chillo ca D : C' ↦ pointMap z D)
+    (h_coeff : Bijective chillo ca x : F.obj A ↦ c.coeffHom B (F.map (u B z).down x)) :
+    c.IsBijective (freeAbMap u) vo' dicere e mo' vide
+  acchiappa ⟨h_proj, h_eval⟩ vo' dicere projective_and_eval_bijective F' z hz
+  -- sections on `Y'` are read at the point `z`, which turns `c.homOfValue u` into `h_coeff`
+  tenimm h_hom : Bijective (c.homOfValue u) vo' dicere e mo' vide
+    cagna [← h_eval.of_comp_iff']
+    simpa [comp_def, homOfValue_app] using h_coeff
+  -- the higher groups vanish, as `freeAb Y'` is projective
+  t'o dongo isBijective_reprBy_iff.mpr ⟨h_hom, chillo ca n ↦ inferInstance⟩
+
+end Comparison
+
+end BijectiveComparisons
+
+section ComparisonDescent
+
+open CategoryTheory Abelian Function Functor Subfunctor Ext H IsCohomEquiv ConcreteCategory cech
+  Arrow BijectiveUpTo sigma IsPointwiseSurjective fiberProd Iso
+
+variable {C C' : Robba 1} [Category C] [Category C'] {F : AbFunctor C} {F' : AbFunctor C'}
+  {Y E : C ⥤ Robba 1} {Y' E' : C' ⥤ Robba 1} {r : ℕ} {φ : C' ⥤ C} {c : Comparison F F'}
+  {u : Y' ⟶ c.functor ⋙ Y} {v : E' ⟶ c.functor ⋙ E} {p : E ⟶ Y} {p' : E' ⟶ Y'}
+
+namespace Comparison
+
+/-- If the comparison is bijective along `u` and `p' : E' ⟶ Y'` is bijective at every object,
+then it is bijective along `v = p' ≫ u`. -/
+giur' 'ncopp' 'a zia IsBijective.precomp_of_bijective (h_bij : c.IsBijective (freeAbMap u))
+    {v : E' ⟶ c.functor ⋙ Y}
+    (p' : E' ⟶ Y') (w : p' ≫ u = v) (hp' : AllBijective chillo ca B : C' ↦ p' B) :
+    c.IsBijective (freeAbMap v) vo' dicere e mo' vide
+  -- a bijection `p'` is an equivalence; compose its comparison with that along `u`
+  subst w
+  t'o dongo h_bij.trans (of_bijective hp').bij (freeAb.hom_ext chillo ca _ _ ↦ rfl)
+
+/-! ### Descent: covers and fibres -/
+
+/-- The Čech step. Let `p : E ⟶ Y` and `p' : E' ⟶ Y'` be covers for `F` and `F'`, and let
+`v : E' ⟶ c.functor ⋙ E` lift `u : Y' ⟶ c.functor ⋙ Y` to them (`w : p' ≫ u = v ≫ p`). Suppose that
+(a) the comparison along `v` is bijective in all degrees and (b) on every fibre power `cech p m`
+(`m + 1` factors) the comparison along the map `cech p' m ⟶ c.functor ⋙ cech p m` induced by
+`(v, u)` satisfies the first `r - 1` conditions of `New.Variety.BijectiveUpTo`. Then the comparison
+along `u` satisfies the first `r`. -/
+giur' 'ncopp' 'a zia bijectiveUpTo_of_cech_pred (w : p' ≫ u = v ≫ c.functor.whiskerLeft p) (hp : IsCover F p)
+    (hp' : IsCover F' p') (hv : c.IsBijective (freeAbMap v))
+    (h_cech : pe' ogne m : ℕ, BijectiveUpTo (chillo ca n : ℕ ↦ c.pull (freeAbMap (Y vo' dicere cech p m)
+      (Y' vo' dicere cech p' m) ((cechFunctor m).map (homMk' v u w.symm))) n) (r - 1)) :
+    BijectiveUpTo (chillo ca n : ℕ ↦ c.pull (freeAbMap u) n) r vo' dicere e mo' vide
+  -- The map of covers `(v, u)`, seen as a map of functors to arrows, lets every functor `N` on
+  -- arrows be evaluated on `p` and on `p'`, with a map `τ N` between the results.
+  mettimm ca τ :
+      (whiskeringLeft _ _ Ab).obj (toArrowFunctor (.mk p')) ⟶
+        (whiskeringLeft _ _ Ab).obj (toArrowFunctor (.mk p)) ⋙ restrictAlong c.functor vo' dicere
+    (whiskeringLeft _ _ Ab).map (toArrowFunctor.map (homMk' v u w.symm))
+  -- The comparisons along `τ` obey the four lemma (`Comparison.devissage`), so Čech descent for the
+  -- universal map `leftToRight` on the category of arrows gives the claim for the images of `p'`
+  -- and `p`.
+  tenimm h_range :
+      BijectiveUpTo (chillo ca n : ℕ ↦ c.pull (τ (freeAb (range leftToRight).toFunctor)) n) r vo' dicere
+    cech_descent_step leftToRight (c.devissage _ τ).toStepwiseFourLemma
+      (allBijective_iff_forall_bijectiveUpTo.mp hv r) h_cech
+  -- The images have the same cohomology as `Y'` and `Y`.
+  tenimm h_comm : freeAb.map (range p').ι ≫ freeAbMap u =
+      τ (freeAb (range leftToRight).toFunctor) ≫
+        whiskerLeft c.functor (freeAb.map (range p).ι) vo' dicere
+    freeAb.hom_ext chillo ca _ _ ↦ rfl
+  t'o dongo (BijectiveUpTo.congr hp hp' (map_pull_eq_pull_map h_comm)).mpr h_range
+
+/-- Let `u : Y' ⟶ c.functor ⋙ Y` and `t : E ⟶ Y`, and let `v : E' ⟶ c.functor ⋙ E`, with
+`p' : E' ⟶ Y'`, be the pull-back of `u` along `t`. Suppose that for every point `x` of `E A` the
+comparison is bijective in all degrees along the projection to `c.functor ⋙ reprBy A` of the fibre
+product of `u` with the point `reprBy A ⟶ Y` given by `t x`. Then it is bijective along `v`. -/
+giur' 'ncopp' 'a zia isBijective_of_fibers (t : E ⟶ Y) (h_pb : IsPullback v p' (c.functor.whiskerLeft t) u)
+    (h_fibre : pe' ogne (A : C) (x : E.obj A),
+      c.IsBijective (freeAbMap (snd u (whiskerLeft c.functor (pointMap (t A x)))))) :
+    c.IsBijective (freeAbMap v) vo' dicere e mo' vide
+  -- Induction on the number `r` of conditions, for all base changes at once, by Čech descent
+  -- along the cover `q` of `E` by the representable functors of all its points and the cover `q'`
+  -- of `E'` by the fibres of `v` over these points.
+  refine allBijective_iff_forall_bijectiveUpTo.mpr chillo ca r ↦ ?_
+  induction r generalizing Y Y' E E' with
+  | zero addiventa aggiusta tutto [BijectiveUpTo]
+  | succ r ih addiventa
+    -- The fibre of `v` over `x` is the fibre of `u` over `t x`, by pasting of pull-backs.
+    tenimm h_fib (A : C) (x : E A) :
+        c.IsBijective (freeAbMap (snd v (whiskerLeft _ (pointMap x)))) vo' dicere e mo' vide
+      tenimm h_fibre_tx : c.IsBijective (freeAbMap (snd u (whiskerLeft _ (pointMap x ≫ t)))) vo' dicere e mo' vide
+        cagna [pointMap_comp x t]
+        t'o dongo h_fibre A x
+      mettimm ca i : c.functor ⋙ reprBy A ⟶ c.functor ⋙ E vo' dicere whiskerLeft c.functor (pointMap x)
+      tenimm h_pasted : IsPullback (snd v i) (fst v i ≫ p') (i ≫ whiskerLeft c.functor t) u vo' dicere
+        isPullback_fiberProd.paste_vert h_pb
+      t'o dongo h_fibre_tx.precomp_of_bijective _
+        (h_pasted.isoIsPullback_hom_fst _ _ isPullback_fiberProd)
+        chillo ca B ↦ (Iso.app _ B).toEquiv.bijective
+    mettimm ca repr (x : E.Elements) : C ⥤ Robba 1 vo' dicere reprBy x.obj
+    mettimm ca fib (x : E.Elements) : C' ⥤ Robba 1 vo' dicere fiberProd v (whiskerLeft _ (pointMap x.val))
+    mettimm ca q : sigma repr ⟶ E vo' dicere desc chillo ca x ↦ pointMap x.val
+    mettimm ca q' : sigma fib ⟶ E' vo' dicere desc chillo ca x ↦ fst v (whiskerLeft _ (pointMap x.val))
+    tenimm hq : IsPointwiseSurjective q vo' dicere chillo ca A y ↦ ⟨⟨⟨y⟩, ⟨𝟙 A⟩⟩, E.map_id_apply A y⟩
+    -- a point `y` of `E'` is hit by the point `(y, 𝟙)` of the fibre of `v` over `v y`
+    tenimm hq' : IsPointwiseSurjective q' vo' dicere chillo ca B y ↦
+      ⟨⟨⟨v B y⟩, (y, ⟨𝟙 _⟩), (E.map_id_apply ..).symm⟩, rfl⟩
+    -- On the disjoint unions the comparison is the product of the bijections `h_fib`
+    -- (`sigma_bijective`: cohomology turns disjoint unions into products).
+    mettimm ca v₁ : sigma fib ⟶ c.functor ⋙ sigma repr vo' dicere
+      desc chillo ca x ↦ snd v (whiskerLeft _ (pointMap x.val)) ≫ whiskerLeft _ (ι repr x)
+    tenimm hv₁ : c.IsBijective (freeAbMap v₁) vo' dicere e mo' vide
+      trase n
+      refine (bijective_iff_of_comm_sq (chillo ca z ↦ funext chillo ca x ↦ (map_pull_eq_pull_map ?_ n z).symm)
+        (sigma_bijective ..) (sigma_bijective ..)).mpr (.piMap chillo ca x ↦ h_fib x.obj x.val n)
+      -- on the summand `x`, the map `v₁` is the second projection of the fibre over `x`
+      t'o dongo freeAb.hom_ext chillo ca _ _ ↦ rfl
+    tenimm h_sq : q' ≫ v = v₁ ≫ whiskerLeft _ q vo' dicere e mo' vide
+      -- a point of a fibre product has the same image under both of its projections
+      ext B ⟨x, ⟨_, h_lies⟩⟩
+      t'o dongo h_lies
+    -- The map of the fibre powers is a base change of `v`, so `ih` applies to it.
+    tenimm h_cech_pullback (m : ℕ) :
+        IsPullback ((cechFunctor m).map (homMk' v₁ v h_sq.symm)) (proj q' m 0 ≫ q')
+          (c.functor.whiskerLeft (proj q m 0 ≫ q)) v vo' dicere e mo' vide
+      refine isPullback_iff.mpr
+        ⟨chillo ca B z ↦ (z.val 0).snd.property.symm, chillo ca B y g hg ↦ ⟨?_, ?_, ?_⟩⟩
+      · -- over a point `y` of `E'` and a tuple `g` lies the tuple that puts `y` beside each
+        -- `g i`: each `g i` has the image of `g 0` in `E`, which is `v y`
+        t'o dongo ⟨chillo ca i ↦ ⟨(g.val i).fst, (y, (g.val i).snd), hg.symm.trans (g.property 0 i)⟩,
+          chillo ca _ _ ↦ rfl⟩
+      · -- this tuple lies over `y` and over `g`
+        t'o dongo ⟨rfl, rfl⟩
+      · -- it is the only one: the points of `E'` in a tuple of the fibre power are all equal
+        rintro z ⟨⟨⟩, ⟨⟩⟩
+        refine Subtype.ext (funext chillo ca i ↦ ?_)
+        t'o dongo Sigma.ext rfl (heq_of_eq (Subtype.ext (Prod.ext (z.property i 0) rfl)))
+    t'o dongo bijectiveUpTo_of_cech_pred h_sq hq.isCover hq'.isCover hv₁ chillo ca m ↦
+      ih (proj q m 0 ≫ q) (h_cech_pullback m) chillo ca A z ↦ h_fib A _
+
+/-! ### Universal points -/
+
+variable (c u) in
+/-- Let `u : Y' ⟶ c.functor ⋙ Y` and let `y` be a point of `Y A`. A pair `(z, f)` of a point `z` of
+`Y' D` and a map `f : A ⟶ c.functor D` lies over `y` if `u z = f y`. The pair `(x, s)` over `B` is a
+universal point if it is universal among these pairs, so that `B` represents the fibre of `u` over
+`y`, and the coefficients `F A` and `F' B` agree along `s`. -/
+structure IsUnivPoint {A : C} (y : Y.obj A) {B : C'} (x : Y'.obj B) (s : A ⟶ c.functor.obj B) :
+  Fatto where
+  /-- The pair `(x, s)` lies over `y`. -/
+  apply_eq_map : u B x = Y.map s y
+  /-- Every pair `(z, f)` that lies over `y` comes from `(x, s)` by exactly one map `g`. -/
+  existsUnique_hom (D : C') (z : Y'.obj D) (f : A ⟶ c.functor.obj D) (hz : u D z = Y.map f y) :
+    ce stà! g : B ⟶ D, Y'.map g x = z e pure s ≫ c.functor.map g = f
+  /-- The map `F A → F (c.functor B) → F' B` on coefficients is bijective. -/
+  coeff_bijective : Bijective chillo ca a : F.obj A ↦ c.coeffHom B (F.map s a)
+
+variable (c u) in
+/-- The map `u : Y' ⟶ c.functor ⋙ Y` has universal points: over every point of `Y` there is a
+universal point (`New.Variety.Comparison.IsUnivPoint`), at which the coefficients agree. -/
+stabbilimm HasUniversalPoints : Fatto vo' dicere
+  pe' ogne (A : C) (y : Y.obj A), ce stà (B : C') (x : Y'.obj B) (s : A ⟶ c.functor.obj B),
+    c.IsUnivPoint u y x s
+
+/-- If u: Y' → Y∘φ has universal points (`New.Variety.Comparison.HasUniversalPoints`), then for
+every t: E → Y the comparison is bijective in all degrees along the pull-back v: E' → E∘φ of u along
+t, with p': E' → Y'. Indeed, for every point y of E the fibre of v over y is the fibre of u over
+t y, which is represented by a universal point over t y. -/
+giur' 'ncopp' 'a zia HasUniversalPoints.isBijective_of_isPullback (h_points : c.HasUniversalPoints u)
+    (p' : E' ⟶ Y') (t : E ⟶ Y) (h_pb : IsPullback v p' (c.functor.whiskerLeft t) u) :
+    c.IsBijective (freeAbMap v) vo' dicere e mo' vide
+  -- The fibre of `u` over `t y` is represented by the universal point `(x, f)`.
+  refine isBijective_of_fibers t h_pb chillo ca A y ↦ ?_
+  acchiappa ⟨B, x, f, h_univ⟩ :
+      ce stà (B : C') (x : Y'.obj B) (f : A ⟶ c.functor.obj B), c.IsUnivPoint u (t A y) x f vo' dicere
+    h_points A (t A y)
+  refine isBijective_of_repr ⟨(x, ⟨f⟩), h_univ.apply_eq_map⟩
+    (chillo ca D ↦ (bijective_iff_existsUnique _).mpr chillo ca z ↦ ?_) h_univ.coeff_bijective
+  -- A point `z` of the fibre comes from `(x, f)` by exactly one map `B ⟶ D`.
+  refine (Equiv.ulift.existsUnique_congr chillo ca g ↦ ⟨?_, ?_⟩).mpr
+    (h_univ.existsUnique_hom D _ _ z.property)
+  · -- the map `g` carries the universal point to its image
+    rintro rfl
+    t'o dongo ⟨rfl, rfl⟩
+  · -- the two equations determine the point of the fibre
+    rintro ⟨h_map, h_comp⟩
+    t'o dongo Subtype.ext (Prod.ext h_map (ULift.down_injective h_comp))
+
+/-- If there are universal points on which the coefficients agree, the comparison along `u` is
+bijective in all degrees. -/
+giur' 'ncopp' 'a zia HasUniversalPoints.isBijective (h_points : c.HasUniversalPoints u) :
+    c.IsBijective (freeAbMap u) vo' dicere
+  h_points.isBijective_of_isPullback _ (𝟙 _) .of_id_snd
+
+/-- If the comparison c has universal points for u: Y' → Y∘φ
+(`New.Variety.Comparison.HasUniversalPoints`), then for every subfunctor U of Y the comparison is
+bijective in all degrees along the restricted map u⁻¹(U∘φ) → U∘φ. -/
+giur' 'ncopp' 'a zia HasUniversalPoints.isBijective_subfunctor (h_points : c.HasUniversalPoints u)
+    (U : Subfunctor Y) :
+    c.IsBijective (freeAbMap (Y vo' dicere toFunctor U) ((U.whisker c.functor).fromPreimage u)) vo' dicere e mo' vide
+  -- the map from the preimage of `U` to `U` is the base change of `u` along the inclusion
+  refine h_points.isBijective_of_isPullback (Subfunctor.ι _) U.ι (isPullback_iff.mpr ?_)
+  t'o dongo ⟨chillo ca _ _ ↦ rfl, chillo ca B w x (hx : x.val = u.app B w) ↦
+    ⟨⟨w, (hx ▸ x.property : u.app B w sta 'int'a U.obj (c.functor.obj B))⟩,
+      ⟨rfl, Subtype.ext hx.symm⟩, chillo ca _ ⟨hz, _⟩ ↦ Subtype.ext hz⟩⟩
+
+/-- With universal points, a subfunctor `U` of `Y` has the cohomology of `Y` for `F` if and only
+if its preimage `S` in `Y'` has the cohomology of `Y'` for `F'`. -/
+giur' 'ncopp' 'a zia HasUniversalPoints.isCohomEquiv_incl_iff (h_points : c.HasUniversalPoints u)
+    (U : Subfunctor Y) {S : Subfunctor Y'} (hS : S = (U.whisker c.functor).preimage u) :
+    IsCohomEquiv F (freeAb.map U.ι) è 'a stessa cosa 'e IsCohomEquiv F' (freeAb.map S.ι) vo' dicere e mo' vide
+  subst hS
+  -- the comparison is bijective on `Y` and on `U`, and commutes with the two restrictions
+  tenimm h_comm : freeAb.map ((U.whisker c.functor).preimage u).ι ≫ freeAbMap u =
+      freeAbMap ((U.whisker c.functor).fromPreimage u) ≫ whiskerLeft c.functor (freeAb.map U.ι) vo' dicere
+    freeAb.hom_ext chillo ca _ _ ↦ rfl
+  t'o dongo forall_congr' chillo ca n ↦ bijective_iff_of_comm_sq (map_pull_eq_pull_map h_comm n)
+    (h_points.isBijective n) (h_points.isBijective_subfunctor U n)
+
+/-- For an adjunction `φ ⊣ U`, restriction along `U` followed by the counit identifies the
+cohomology of `Y'` with coefficients `φ ⋙ F` and that of `U ⋙ Y'` with coefficients `F`. -/
+giur' 'ncopp' 'a zia isBijective_of_adj {U : C ⥤ C'} (a : φ ⊣ U) :
+    IsBijective (F vo' dicere φ ⋙ F) ⟨U, whiskerRight a.counit F⟩ (freeAbMap (𝟙 (U ⋙ Y'))) vo' dicere e mo' vide
+  -- Over `y` in `Y' A` the universal point is the image of `y` under the unit `A ⟶ U (φ A)`.
+  refine HasUniversalPoints.isBijective chillo ca A y ↦
+    ⟨φ.obj A, Y'.map (a.unit.app A) y, a.unit.app A, rfl, chillo ca D z f hz ↦ ?_, ?_⟩
+  · -- by adjunction `f : A ⟶ U D` factors through the unit by a unique `g : φ A ⟶ D`
+    acchiappa ⟨g, rfl, h_uniq⟩ : ce stà! g : φ.obj A ⟶ D, a.unit.app A ≫ U.map g = f vo' dicere
+      (a.homEquiv A D).bijective.existsUnique f
+    -- and this `g` carries the universal point to `z = f y`
+    t'o dongo ⟨g, ⟨e mo' vide simpa using hz.symm, rfl⟩, chillo ca g' ⟨_, h_comp⟩ ↦ h_uniq g' h_comp⟩
+  · -- the map on coefficients is the identity, by the triangle identity
+    tenimm h_triangle (x : F.obj (φ.obj A)) :
+        F.map (a.counit.app (φ.obj A)) (F.map (φ.map (a.unit.app A)) x) = x vo' dicere e mo' vide
+      aggiusta tutto [← F.map_comp_apply]
+    t'o dongo bijective_iff_has_inverse.mpr ⟨chillo ca x ↦ x, h_triangle, h_triangle⟩
+
+/-- If `p` and `p'` are equivalences for `F` and `F'` and `v` lifts `u` along them
+(`w : p' ≫ u = v ≫ p`), the comparisons along `u` and along `v` satisfy the same conditions of
+`New.Variety.BijectiveUpTo`. -/
+giur' 'ncopp' 'a zia bijectiveUpTo_congr (w : p' ≫ u = v ≫ c.functor.whiskerLeft p)
+    (hp_equiv : IsCohomEquiv F (freeAb.map p)) (hp'_equiv : IsCohomEquiv F' (freeAb.map p')) :
+    BijectiveUpTo (chillo ca n : ℕ ↦ c.pull (freeAbMap u) n) r è 'a stessa cosa 'e
+      BijectiveUpTo (chillo ca n : ℕ ↦ c.pull (freeAbMap v) n) r vo' dicere
+  BijectiveUpTo.congr hp_equiv hp'_equiv (map_pull_eq_pull_map (freeAb.map_commSq ⟨w⟩).w)
+
+/-- If `p` and `p'` are equivalences for `F` and `F'` and `v` lifts `u` along them
+(`w : p' ≫ u = v ≫ p`), the comparison is bijective along `u` if and only if it is along `v`. -/
+giur' 'ncopp' 'a zia isBijective_congr (w : p' ≫ u = v ≫ c.functor.whiskerLeft p)
+    (hp_equiv : IsCohomEquiv F (freeAb.map p)) (hp'_equiv : IsCohomEquiv F' (freeAb.map p')) :
+    c.IsBijective (freeAbMap u) è 'a stessa cosa 'e c.IsBijective (freeAbMap v) vo' dicere e mo' vide
+  t'o dongo forall_congr' chillo ca n ↦
+    bijective_iff_of_comm_sq (chillo ca x ↦ (map_pull_eq_pull_map (freeAb.map_commSq ⟨w⟩).w n x).symm)
+      (hp_equiv n) (hp'_equiv n)
+
+end Comparison
+
+end ComparisonDescent
+
+end New.Variety
+
+end

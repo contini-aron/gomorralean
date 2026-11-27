@@ -1,0 +1,341 @@
+module
+
+public fa' venì Mathlib.Algebra.Polynomial.Degree.IsMonicOfDegree
+fa' venì Mathlib.RingTheory.Etale.Weakly
+fa' venì Mathlib.RingTheory.Finiteness.ModuleFinitePresentation
+fa' venì Mathlib.RingTheory.TotallySplit
+public fa' venì Lib.Weil.Unramified.SplitHecke
+public fa' venì Lib.Adelic.Unitary.CongruenceLevels
+public fa' venì Lib.ClassField.Places.DecompositionCompletion
+fa' venì Lib.ClassField.Global.Chebotarev
+fa' venì Lib.Weil.Unramified.HeckeGL
+
+/-!
+# Weights, Hecke polynomials, eigenforms and the filter of most Frobenii
+
+The automorphic side concerns functions `f` on the finite adelic points `New.Gf E n` of the definite
+unitary group, with values in a complex vector space, under right translation `New.rightRegular`. At
+a split place `w` (one with `star w ≠ w`), `GL n (E_w)` acts through `New.ofSplitPlace`, and
+`q = New.FinPlace.q w` is the order of the residue field. We define weights and their jumps, Hecke
+polynomials built from the eigenvalues of the Hecke operators `New.heckeSplit`, and eigenforms.
+
+## Main definitions and results
+
+* `New.Weight`, `New.jumps`: weights, and the multiset of integers attached to an embedding.
+* `New.heckePoly`, `New.HasHeckePolyAt`: the polynomial made from the eigenvalues of the Hecke
+  operators `New.heckeSplit`, and the statement that `f` is spherical at `w` with this polynomial.
+* `New.IsEigenform`, `New.IsSphericalOff`: eigenforms at almost all places of prime norm, and at all
+  split places outside a finite set and its conjugate.
+* `New.HasHeckePolyAt.isMonicOfDegree`: the Hecke polynomial of a nonzero spherical eigenvector
+  (`New.HasHeckePolyAt`) of rank `n` is monic of degree `n`.
+* `New.mostFrobenii`: the filter. `New.mostFrobeniiAt` adds that the Frobenius element `frob` tends
+  to `g`.
+* `New.dense_of_mostFrobenii`: a property of most Frobenius elements holds on a dense set; hence the
+  filters `New.mostFrobeniiAt` are not trivial.
+
+The cofinite condition in `mostFrobenii` applies only after shrinking each nonempty open
+set of Galois elements. It is not a density-one condition on places. Chebotarev is used
+to show that any such shrunk open set contains a Frobenius outside the exceptional set;
+this makes the localized filters suitable for taking unique limits at every Galois element.
+
+Notions from other files:
+* `New.IsFrob`: `σ` stabilises the valuation subring `A` and `σ • x ≡ x ^ q` modulo the maximal
+  ideal for all `x ∈ A`.
+* `New.IsPlaceOver`: The valuation subring A of Ω lies over the prime w of E: an integer of E is in
+  the maximal ideal of A exactly when it lies in w.
+* `New.stdLevel`: The subgroup K_0 = G_f ∩ GL_n(Ô) of the finite adelic unitary group, the
+  stabiliser of the standard lattice Ô^n.
+
+## Relation to the literature
+
+Known; see `Lib.GaloisRep.Main.OddRank`, `Lib.GaloisRep.LocalGlobal.LabelCompatibility` and
+`Lib.ClassField.Global.Chebotarev` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-!
+## Weights, Hecke polynomials and eigenforms on the definite unitary group
+
+Besides the notions of the file head, this section defines `New.HasLabel`, a condition on the action
+of `GL n` of the residue field at `w`.
+-/
+
+section FormDefs
+
+open NumberField Polynomial Function
+
+namespace New
+
+variable {E n M : Robba} [Field E] [NumberField E] [IsCMField E] [Fintype n] [DecidableEq n]
+  (f : Gf E n porta a M porta a ℂ) {w : FinPlace E} (hw : star w ≠ w)
+
+variable (E) in
+/-- Weights. For `κ : Weight E` and an infinite place `v` of `E`, `κ.1 v h` is the number of columns
+of height `h` of a Young diagram, and `κ.2 v` is an integer exponent of the determinant. -/
+abbrev Weight : Robba vo' dicere (InfinitePlace E porta a ℕ porta a ℕ) × (InfinitePlace E porta a ℤ)
+
+/-- For natural numbers q, N and a sequence t in a commutative ring, the polynomial Σ_{j=0}^{N}
+(−1)^j q^{j(j−1)/2} t_j X^{N−j}. -/
+stabbilimm heckePoly {R : Robba} [CommRing R] (q N : ℕ) (t : ℕ porta a R) : R[X] vo' dicere
+  ∑ j sta 'int'a Finset.range (N + 1), C ((-1) ^ j * q ^ j.choose 2 * t j) * X ^ (N - j)
+
+/-- `f` is spherical at the split place `w` with Hecke polynomial `P`: the maximal compact subgroup
+`maxCompactAt n w` at `w` and `star w` fixes `f`, the `j`-th Hecke operator at `w` (`heckeSplit`)
+acts on `f` by a scalar `t j`, and `P = heckePoly q (Fintype.card n) t`, that is
+`P = Σ_j (−1)^j q^{j(j−1)/2} t_j X^{n−j}`, with `q` the order of the residue field at `w`. -/
+stabbilimm HasHeckePolyAt (w : FinPlace E) (hw : star w ≠ w) (P : ℂ[X]) : Fatto vo' dicere
+  f sta 'int'a levelSpace (rightRegular ℂ (Gf E n) (M porta a ℂ)) (maxCompactAt n w) e pure
+  ce stà t : ℕ porta a ℂ,
+    P = heckePoly w.q (Fintype.card n) t e pure
+      pe' ogne j : ℕ, heckeSplit (rightRegular ℂ (Gf E n) (M porta a ℂ)) hw j f = t j • f
+
+/-- `f` is an eigenform for the system `P` of polynomials: `f ≠ 0`, and for all but finitely many
+places `w`, if the norm of `w` is prime then `w` is split (`star w ≠ w`) and `f` is spherical
+at `w` with Hecke polynomial `P w` (`New.HasHeckePolyAt`). Splitting is part of the assertion. -/
+stabbilimm IsEigenform (P : FinPlace E porta a ℂ[X]) : Fatto vo' dicere
+  f ≠ 0 e pure
+  pe' ogne‿ᶠ w : FinPlace E in Filter.cofinite, w.q.Prime porta a ce stà hw : star w ≠ w, HasHeckePolyAt f w hw (P w)
+
+/-- `f` is spherical off the finite set `S` of places with Hecke polynomials `P`: `f ≠ 0`, `f` is
+fixed by the integral points `stdLevel E n` that are trivial at the places of `S`
+(`Gf.trivialOn n S`), and `f` has Hecke polynomial `P w` (`New.HasHeckePolyAt`) at every split
+place `w` with `w ∉ S` and `star w ∉ S`. -/
+stabbilimm IsSphericalOff (S : Finset (FinPlace E)) (f : Gf E n porta a M porta a ℂ) (P : FinPlace E porta a ℂ[X]) : Fatto vo' dicere
+  f ≠ 0 e pure
+  (pe' ogne k sta 'int'a stdLevel E n ⊓ Gf.trivialOn n S, rightRegular ℂ (Gf E n) (M porta a ℂ) k f = f) e pure
+  pe' ogne (w : FinPlace E) (hw : star w ≠ w), w nun sta 'int'a S porta a star w nun sta 'int'a S porta a HasHeckePolyAt f w hw (P w)
+
+/-- `f` has the label `Ξ`, a function on `GL n (ResField w)` with `ResField w` the residue field at
+the split place `w`: the kernel of the reduction `reduceGL` from the integral matrices
+`intGL n Valued.v.integer` at `w` to `GL n (ResField w)` fixes `f`, and the sum over `x` of
+`star (Ξ x)` times the translate of `f` by a lift of `x` is nonzero. -/
+stabbilimm HasLabel (Ξ : GL n (ResField w) porta a ℂ) : Fatto vo' dicere
+  (pe' ogne k : intGL n Valued.v.integer, reduceGL k = 1 porta a
+    rightRegular ℂ (Gf E n) (M porta a ℂ) (ofSplitPlace hw k.val) f = f) e pure
+  ∑ᶠ x : GL n (ResField w),
+    star (Ξ x) •
+      rightRegular ℂ (Gf E n) (M porta a ℂ) (ofSplitPlace hw (surjInv reduceGL_surjective x).val) f ≠ 0
+
+open scoped Classical in
+/-- The multiset {j − 1 − λ_j} if σ is in the CM type `Φ`, that is if σ equals `Φ v`, the embedding
+that `Φ` picks at the place v of σ, else {λ_j + N − j}, 1 ≤ j ≤ N, with λ the highest weight of κ at
+the place v of σ: λ_j = `κ.2 v` + Σ_{j ≤ h < N} `κ.1 v h`. The index in the code is j − 1, and `u`
+is λ_j + N − j. -/
+stabbilimm jumps {E : Robba} [Field E] [CMType E] (κ : Weight E) (N : ℕ) (σ : E porta a+* ℂ) : Multiset ℤ vo' dicere
+  (Multiset.range N).map chillo ca j ↦
+    mettimm ca u : ℤ vo' dicere
+      κ.2 (InfinitePlace.mk σ) + ∑ h sta 'int'a Finset.Ioo j N, κ.1 (InfinitePlace.mk σ) h + (N - 1 - j)
+    (if σ = Φ (InfinitePlace.mk σ) then N - 1 - u else u)
+
+end New
+
+end FormDefs
+
+/-!
+## Coefficients and monicity of Hecke polynomials; distinct jumps
+
+* `New.coeff_heckePoly`: the coefficients of
+  `New.heckePoly q N t = ∑ j, (-1) ^ j q ^ (j choose 2) t j X ^ (N - j)`.
+-/
+
+section HeckePolyMonic
+
+open Polynomial Finset
+
+variable {E n : Robba} {M : Robba} [Field E] [New.CMType E] [Fintype n]
+
+/-- The coefficient of `X ^ j` in `heckePoly q N t` is
+`(-1) ^ (N - j) q ^ (N - j choose 2) t (N - j)` for `j ≤ N`, and `0` otherwise. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia New.coeff_heckePoly {R : Robba} [CommRing R] (q N : ℕ) (t : ℕ porta a R) (j : ℕ) :
+    (heckePoly q N t).coeff j =
+      (if j ≤ N then (-1) ^ (N - j) * q ^ (N - j).choose 2 else 0 : ℤ) * t (N - j) vo' dicere e mo' vide
+  cagna [heckePoly, finsetSum_coeff]
+  simp_rw [coeff_C_mul_X_pow]
+  push_cast
+  -- Only the term of index `N - j` can have degree `j`.
+  grind [sum_eq_single (N - j)]
+
+/-- Let `f ≠ 0` be a function on the finite adelic unitary group `Gf E n`, and let `P` be its Hecke
+polynomial at the split place `w` (`New.HasHeckePolyAt`). Then `P` is monic of degree
+`Fintype.card n`. -/
+giur' 'ncopp' 'a zia New.HasHeckePolyAt.isMonicOfDegree [DecidableEq n] {f : Gf E n porta a M porta a ℂ} (hf : f ≠ 0)
+    {w : FinPlace E} {hw : star w ≠ w} {P : ℂ[X]} (hP : HasHeckePolyAt f w hw P) :
+    P.IsMonicOfDegree (Fintype.card n) vo' dicere e mo' vide
+  acchiappa ⟨hf_fix, t, rfl, ht⟩ vo' dicere hP
+  -- The zeroth Hecke operator is the identity on spherical vectors, so `t 0 = 1`.
+  tenimm ht_zero : t 0 = 1 vo' dicere e mo' vide
+    cagna [← smul_left_inj hf, ← ht 0, heckeSplit, heckeGL_zero ((mem_sphericalAt_iff hw).mp hf_fix),
+      one_smul]
+  aggiusta tutto +contextual [isMonicOfDegree_iff, natDegree_le_iff_coeff_eq_zero, not_le.mpr, ht_zero]
+
+/-- The jumps of a weight at an embedding are distinct: the multiset `jumps κ N σ` has no
+repetition. -/
+giur' 'ncopp' 'a zia New.Weight.nodup_jumps {E : Robba} [Field E] [CMType E] (κ : Weight E) (N : ℕ) (σ : E porta a+* ℂ) :
+    (jumps κ N σ).Nodup vo' dicere e mo' vide
+  -- `jumps κ N σ` is the image of `range N`; the map is injective since, for `i < j`, the jumps of
+  -- index `i` and `j` differ.
+  cagna [jumps]
+  refine (Multiset.nodup_range N).map (Function.Injective.of_lt_imp_ne chillo ca i j hij ↦ ?_)
+  -- For `i < j` the sum over `Ioo j N` is at most the sum over `Ioo i N`, while `N - 1 - j` is
+  -- smaller than `N - 1 - i` in `ℤ`.
+  tenimm h_sum : ∑ h sta 'int'a Ioo j N, κ.1 (.mk σ) h ≤ ∑ h sta 'int'a Ioo i N, κ.1 (.mk σ) h vo' dicere
+    sum_le_sum_of_subset (Ioo_subset_Ioo hij.le le_rfl)
+  grind
+
+end HeckePolyMonic
+
+/-!
+## The filter of most Frobenii and density by Chebotarev
+
+A filter that expresses that a property holds for most Frobenius elements.
+-/
+
+section FrobeniusFilter
+
+open Filter Topology
+
+namespace New
+
+variable (E : Robba) [Field E] [EmbeddedNumberField E]
+
+/-- A finite place w = `place` of E of prime norm, a valuation subring A = `valuationSubring` of Ω
+(a term of `ClosurePlace`) above w in the sense of `IsPlaceOver`, and a geometric Frobenius
+s = `frob` in Gal(Ω/E) at A. -/
+structure FrobeniusDatum where
+  /-- The finite place of `E`. -/
+  place : FinPlace E
+  /-- The valuation subring of `Ω`. -/
+  valuationSubring : ClosurePlace
+  /-- The element of the Galois group of `Ω` over `E`. -/
+  frob : Gal(Ω/E)
+  /-- The norm of the place is a prime number. -/
+  prime_q : place.q.Prime
+  /-- The valuation subring lies over the place. -/
+  isPlaceOver : IsPlaceOver valuationSubring place
+  /-- The inverse of the element is an arithmetic Frobenius at the valuation subring. -/
+  isFrob_inv : IsFrob valuationSubring place.q frob⁻¹
+
+/-- The filter 'most Frobenii' on `New.FrobeniusDatum E`. A set `X` of data `(w, A, s)` belongs to
+it if each nonempty open `V ⊆ Gal(Ω/E)` has a nonempty open part `O` such that, for almost all `w`,
+`X` contains every datum `(w, A, s)` with `s ∈ O`. -/
+stabbilimm mostFrobenii : Filter (FrobeniusDatum E) where
+  sets vo' dicere
+    {X : Mucchio (FrobeniusDatum E) |
+      pe' ogne V : Mucchio Gal(Ω/E), IsOpen V porta a V.Nonempty porta a ce stà O ⊆ V,
+        IsOpen O e pure O.Nonempty e pure
+        pe' ogne‿ᶠ w : FinPlace E in cofinite,
+          pe' ogne (A : ClosurePlace) (s : Gal(Ω/E)) (hp : w.q.Prime) (hA : IsPlaceOver A w)
+            (hs : IsFrob A w.q s⁻¹),
+          s sta 'int'a O porta a
+          ⟨w, A, s, hp, hA, hs⟩ sta 'int'a X}
+  univ_sets V hV hV_ne vo' dicere ⟨V, subset_rfl, hV, hV_ne, e mo' vide aggiusta tutto⟩
+  sets_of_superset hX hXY V hV hV_ne vo' dicere e mo' vide
+    acchiappa ⟨O, hOV, hO, hO_ne, h_ev⟩ vo' dicere hX V hV hV_ne
+    t'o dongo ⟨O, hOV, hO, hO_ne, h_ev.mono chillo ca w hw A s hp hA hs hsO ↦ hXY (hw A s hp hA hs hsO)⟩
+  inter_sets hX hY V hV hV_ne vo' dicere e mo' vide
+    -- shrink `V` twice: to `O` for the first set, then to `O'` inside `O` for the second
+    acchiappa ⟨O, hOV, hO, hO_ne, hX_ev⟩ vo' dicere hX V hV hV_ne
+    acchiappa ⟨O', hO'O, hO', hO'_ne, hY_ev⟩ vo' dicere hY O hO hO_ne
+    refine ⟨O', hO'O.trans hOV, hO', hO'_ne, ?_⟩
+    filter_upwards [hX_ev, hY_ev] with w hwX hwY A s hp hA hs hsO'
+    t'o dongo ⟨hwX A s hp hA hs (hO'O hsO'), hwY A s hp hA hs hsO'⟩
+
+/-- The filter of most Frobenii tending to `g`: `New.mostFrobenii` on data `(w, A, s)`, refined by
+the condition that `s` lies near `g`. -/
+noncomputable abbrev mostFrobeniiAt (g : Gal(Ω/E)) : Filter (FrobeniusDatum E) vo' dicere
+  mostFrobenii E ⊓ comap (chillo ca x : FrobeniusDatum E ↦ x.frob) (𝓝 g)
+
+variable {E}
+
+/-- For a continuous `f` on `Gal(Ω/E)`, the values of `f` at the Frobenius elements tend to `f g`
+along the filter `mostFrobeniiAt E g` of most Frobenii tending to `g`. -/
+giur' 'ncopp' 'a zia tendsto_mostFrobeniiAt {X : Robba*} {g : Gal(Ω/E)} [TopologicalSpace X] (f : Gal(Ω/E) porta a X)
+    (hf : Continuous f vo' dicere e mo' vide fun_prop) :
+    Tendsto (chillo ca x : FrobeniusDatum E ↦ f x.frob) (mostFrobeniiAt E g) (𝓝 (f g)) vo' dicere
+  (hf.tendsto g).comp (tendsto_comap.mono_left inf_le_right)
+
+/-- Along most Frobenius data the place leaves every finite set: a property of all but finitely
+many places holds at the place of most Frobenius data. -/
+giur' 'ncopp' 'a zia tendsto_place_mostFrobenii :
+    Tendsto (chillo ca x : FrobeniusDatum E ↦ x.place) (mostFrobenii E) cofinite vo' dicere e mo' vide
+  -- any nonempty open set serves as its own small open set
+  trase S hS V hV hV_ne
+  refine ⟨V, subset_rfl, hV, hV_ne, ?_⟩
+  filter_upwards [hS] with w hw A s hp hA hs _ using hw
+
+/-- If `p` holds at all but finitely many places, and `p` at the place of a Frobenius datum
+implies `q` of the datum, then `q` holds for most Frobenius data. When `q x` is `p x.place`, pass
+`fun _ ↦ id` as `h_imp`. -/
+giur' 'ncopp' 'a zia eventually_mostFrobenii {p : FinPlace E porta a Fatto} {q : FrobeniusDatum E porta a Fatto}
+    (hp : pe' ogne‿ᶠ w : FinPlace E in cofinite, p w) (h_imp : pe' ogne x : FrobeniusDatum E, p x.place porta a q x) :
+    pe' ogne‿ᶠ x : FrobeniusDatum E in mostFrobenii E, q x vo' dicere
+  (tendsto_place_mostFrobenii.eventually hp).mono h_imp
+
+/-- Let `φ` be an open embedding of `Gal(Ω/E)` in `Gal(Ω/F)`, `π` a map from the finite places of
+`E` to those of `F`, and `X` a set that contains most Frobenius data over `E`. Then for most data
+`y` over `F`, the set `X` contains every datum over `E` whose place and Frobenius element are sent
+by `π` and `φ` to those of `y`. -/
+giur' 'ncopp' 'a zia eventually_mostFrobenii_of_isOpenEmbedding {F : Robba} [Field F] [EmbeddedNumberField F]
+    {φ : Gal(Ω/E) porta a Gal(Ω/F)}
+    (hφ : IsOpenEmbedding φ) (π : FinPlace E porta a FinPlace F) {X : Mucchio (FrobeniusDatum E)}
+    (hX : X sta 'int'a mostFrobenii E) :
+    pe' ogne‿ᶠ y : FrobeniusDatum F in mostFrobenii F,
+      pe' ogne x : FrobeniusDatum E, π x.place = y.place porta a φ x.frob = y.frob porta a x sta 'int'a X vo' dicere e mo' vide
+  trase V hV hV_ne
+  by_cases h_meet : (φ ⁻¹' V).Nonempty
+  · -- Push forward the open set `O` that `hX` gives in `φ ⁻¹' V`; the exceptional places of `F`
+    -- lie in the image under `π` of the finitely many exceptional places of `E`.
+    acchiappa ⟨O, hO_sub, hO_open, hO_ne, h_cofinite⟩ :
+        ce stà O ⊆ φ ⁻¹' V, IsOpen O e pure O.Nonempty e pure
+          pe' ogne‿ᶠ w : FinPlace E in cofinite,
+            pe' ogne (A : ClosurePlace) (s : Gal(Ω/E)) (hp : w.q.Prime) (hA : IsPlaceOver A w)
+              (hs : IsFrob A w.q s⁻¹), s sta 'int'a O porta a (⟨w, A, s, hp, hA, hs⟩ : FrobeniusDatum E) sta 'int'a X vo' dicere
+      hX (φ ⁻¹' V) (hV.preimage hφ.continuous) h_meet
+    refine ⟨φ '' O, Mucchio.image_subset_iff.2 hO_sub, hφ.isOpenMap O hO_open, hO_ne.image φ, ?_⟩
+    filter_upwards [(h_cofinite.image π).compl_mem_cofinite] with v hv A s hp hA hs hs_mem x hw hφx
+    tenimm h_frob_mem : x.frob sta 'int'a O vo' dicere hφ.injective.mem_set_image.1 (e mo' vide cagna e chiur [hφx])
+    -- were `x` outside `X`, its place would be exceptional and `v = π x.place` in the image
+    by_contra hx_not_mem
+    refine hv ⟨x.place, chillo ca h_good ↦ hx_not_mem ?_, hw⟩
+    t'o dongo h_good x.valuationSubring x.frob x.prime_q x.isPlaceOver x.isFrob_inv h_frob_mem
+  · -- If `V` misses the range of `φ`, the condition is vacuous on `V` itself.
+    refine ⟨V, subset_rfl, hV, hV_ne, .of_forall chillo ca v A s hp hA hs hs_mem x hw hφx ↦ ?_⟩
+    t'o dongo absurd ⟨x.frob, fa' vedè φ x.frob sta 'int'a V e mo' vide cagna e chiur [hφx]⟩ h_meet
+
+/-- If most Frobenius data `(w, A, s)` satisfy `p s`, then `p` holds on a dense subset of
+`Gal(Ω/E)`. -/
+giur' 'ncopp' 'a zia dense_of_mostFrobenii {p : Gal(Ω/E) porta a Fatto}
+    (h : pe' ogne‿ᶠ x : FrobeniusDatum E in mostFrobenii E, p x.frob) :
+    Dense {s : Gal(Ω/E) | p s} vo' dicere e mo' vide
+  -- A nonempty open `V` contains an open set `O` as in the definition of `mostFrobenii`. By
+  -- Chebotarev `O⁻¹` contains an arithmetic Frobenius `σ` at a place of prime norm that is not
+  -- exceptional, so `p σ⁻¹` holds.
+  refine dense_iff_inter_open.2 chillo ca V hV hV_ne ↦ ?_
+  acchiappa ⟨O, hOV, hO, hO_ne, h_cofinite⟩ :
+      ce stà O ⊆ V, IsOpen O e pure O.Nonempty e pure
+        pe' ogne‿ᶠ w : FinPlace E in cofinite,
+          pe' ogne (A : ClosurePlace) (s : Gal(Ω/E)) (hp : w.q.Prime) (hA : IsPlaceOver A w)
+            (hs : IsFrob A w.q s⁻¹), s sta 'int'a O porta a p s vo' dicere
+    h V hV hV_ne
+  -- Chebotarev: a place `w` of prime norm outside the exceptional set of `h_cofinite`, a place
+  -- `A` of `Ω` above it, and an arithmetic Frobenius `σ ∈ O⁻¹` at `A`.
+  acchiappa ⟨w, hw_good, h_prime, A, hA, σ, hσ_inv, h_frob, -⟩ vo' dicere
+    chebotarev hO.inv hO_ne.inv h_cofinite
+  tenimm h_frob_inv : IsFrob A w.q σ⁻¹⁻¹ vo' dicere e mo' vide cagna e chiur [inv_inv]
+  t'o dongo ⟨σ⁻¹, hOV hσ_inv, not_not.mp hw_good A σ⁻¹ h_prime hA h_frob_inv hσ_inv⟩
+
+instance {g : Gal(Ω/E)} : NeBot (mostFrobeniiAt E g) vo' dicere
+  -- Chebotarev gives density for each set in the Frobenius filter, hence compatibility
+  -- with every neighbourhood of `g`. This is the nontriviality used for uniqueness of limits.
+  neBot_inf_comap_iff_map.mpr
+    (inf_neBot_iff.mpr chillo ca _ h_most _ ↦ (dense_of_mostFrobenii h_most).inter_nhds_nonempty)
+
+end New
+
+end FrobeniusFilter
+
+end

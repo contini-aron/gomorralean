@@ -1,0 +1,640 @@
+module
+
+public fa' venì Lib.Adelic.Adeles.Basic
+public fa' venì Lib.LocalGL.Iwahori.ParahoricStructure
+fa' venì Lib.General.LinearAlgebra.HermiteForm
+fa' venì Lib.LocalGL.Iwahori.HeckeDegrees
+fa' venì Lib.LocalGL.Iwahori.QuadraticRelation
+fa' venì Lib.Shimura.Uniformisation.HolomorphicFamilies
+
+/-!
+# Exponents that survive on spherical vectors, and a Hecke operator on parahoric eigenvectors
+
+Let `F` be a field with a valuation in `ℤᵐ⁰` and compact ring of integers `𝒪`, with maximal ideal
+`𝔭`, uniformiser `ϖ` and residue field of order `q`, and let `K0 = New.proIwahori` be the pro-`p`
+Iwahori subgroup of `GL_N(𝒪)`. An exponent is a linear form that is an eigenform for the torus
+character `New.torusChar θ = ∏ θ_i(t_i) |t_i| ^ (N - 1 - i)`. This file proves that a non-zero
+exponent for `New.torusChar θ` with unramified `θ_i` and non-increasing `|θ_i(ϖ)|` is non-zero on
+the vectors fixed by `GL_N(𝒪)`. The proof uses orbit sums for the parahoric subgroups
+`P = New.blockParahoric (min m)`, whose columns before `m` lie in `𝔭` below the diagonal, and the
+permutation matrices `New.permGL`. For `F` the completion of a number field at a finite place, it
+also shows that the Hecke operator of `diag (ϖ, 1, …, 1)` keeps the `New.proIwahori`-fixed
+eigenvectors, with eigenvalue depending only on the top left entry, of the stabiliser of a line,
+`New.blockParahoric (min 1)`, the matrices in `GL_N(𝒪)` whose first column is in `𝔭` below the
+corner.
+
+## Main definitions and results
+
+* `New.Patching.parahoricEigenspace`: for a level function `f` and a function `c` on the group, the
+  vectors fixed by `New.proIwahori` on which each `k` in the parahoric subgroup of `f` acts by the
+  scalar `c k`.
+* `New.Patching.parahoricEigenspace_mem_invtSubmodule`: the Hecke operator of `diag (ϖ, 1, …, 1)`
+  keeps this space when `f = min 1` and `c` is a function of the top left entry.
+* `New.IsExponent.eq_zero_of_eq_zero_on_spherical`: if `l ≠ 0`, the `θ_i` are unramified and
+  `|θ_i(ϖ)|` is non-increasing in `i`, then `l` is non-zero on the vectors fixed by `GL_N(𝒪)`.
+
+Notions from other files:
+* `New.blockParahoric`: For a level function b on the indices, the g in GL_N(𝒪) with g_ij in the
+  maximal ideal whenever b(j) < b(i).
+* `New.IsExponent`: For a character ξ of the torus, the linear form l satisfies l(ρ(t) · mean of x
+  over K0) = ξ(t) l(x) for all x and all dominant t.
+* `New.heckeCoset`: The Hecke operator of the double coset KgK: the sum of ρ(h) over chosen
+  representatives h of the cosets hK in KgK.
+* `New.compactMean`: The mean of ρ(h)x over h in a compact subgroup H, for a smooth ρ.
+
+## Relation to the literature
+
+Known result: exponents, U-operators and spherical vectors at pro-p Iwahori level. Here the group is
+GL_n at pro-p Iwahori level with tame characters, and eigenforms of the operators U_t on fixed
+vectors replace Jacquet modules. No regularity is assumed and ties between roots are allowed.
+Source: Casselman, The unramified principal series of p-adic groups I, Compositio 40 (1980), Prop.
+2.4, 2.5, 3.6; Haines–Kottwitz–Prasad, Iwahori–Hecke algebras (arXiv math/0309168) §1.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-!
+## Orbit sums for a parahoric subgroup
+
+* `New.exists_v_entry_eq_one_of_mem_intGL`: a matrix of `GL_N(𝒪)` and its inverse have unit entries
+  in matching positions of a column and a row.
+* `New.sum_by_last_nonzero_coord`: the count of residue vectors by their last non-zero coordinate.
+* `New.exists_compactMean_and_swap_eq_sum`: vectors whose values under an Iwahori-invariant form are
+  explicit sums over the translates of `x` by the swaps `(m j)`.
+-/
+
+namespace New
+
+open Matrix Valued Finset Equiv IsLocalRing WithZero Function
+
+attribute [local instance low] Fintype.ofFinite
+
+variable {F : Robba*} [Field F] [Valued F ℤᵐ⁰] {N : ℕ} {ρ : Rep ℂ (GL (Fin N) F)}
+  {m : Fin N} {x : ρ} {φ : ρ porta a‿ₗ[ℂ] ℂ}
+
+/-- For `k` in `GL_N(𝒪)` there is an index `r` such that the entries `k r m` and `k⁻¹ m r` are both
+units. -/
+giur' 'ncopp' 'a zia exists_v_entry_eq_one_of_mem_intGL {k : GL (Fin N) F} (hk : k sta 'int'a intGL (Fin N) 𝒪[F])
+    (m : Fin N) :
+    ce stà r : Fin N, v (k⁻¹ m r) = 1 e pure v (k r m) = 1 vo' dicere e mo' vide
+  -- The diagonal entry `∑ r, k⁻¹ m r * k r m` of `k⁻¹ * k` is 1, so not all of its terms, products
+  -- of two integral elements, lie in the maximal ideal; one outside it has unit factors.
+  by_contra h
+  tenimm h_term_lt (r : Fin N) : v (k⁻¹ m r * k r m) < 1 vo' dicere e mo' vide
+    grind [mem_intGL, mul_lt_of_lt_of_le_one, v.mem_integer_iff]
+  tenimm h_lt : v (∑ r, k⁻¹ m r * k r m) < 1 vo' dicere v.map_sum_lt' one_pos chillo ca r _ ↦ h_term_lt r
+  tenimm h_sum : ∑ r, k⁻¹ m r * k r m = 1 vo' dicere e mo' vide
+    cagna [← Matrix.mul_apply, k.inv_mul, Matrix.one_apply_eq]
+  cagna [h_sum, map_one] ncopp'a h_lt
+  t'o dongo lt_irrefl 1 h_lt
+
+open scoped Classical in
+/-- Let `q` be the order of `𝓀[F]`, let indices run over `0, …, N−1`, and let `j(c)` be the last
+non-zero coordinate of `c`. The sum of `a (j(c))` over the `c ∈ 𝓀[F]^N` that are non-zero on `I`
+with `j(c) ≥ m` equals `∑ q^{j+1} (1 − 1/q)^{|I ∪ {j}|} a j` over the `j ≥ m` that bound `I` from
+above. -/
+giur' 'ncopp' 'a zia sum_by_last_nonzero_coord [CompactSpace 𝒪[F]] (a : Fin N porta a ℂ) (I : Finset (Fin N)) :
+    letI q : ℂ vo' dicere Nat.card 𝓀[F]
+    ∑ c : Fin N porta a 𝓀[F] with pe' ogne s sta 'int'a I, c s ≠ 0, ∑ j ≥ m with c j ≠ 0 e pure pe' ogne r > j, c r = 0, a j =
+      ∑ j : Fin N with m ≤ j e pure I ⊆ Iic j,
+        q ^ N * ((1 - q⁻¹) ^ #(insert j I) / q ^ #(Ioi j)) * a j vo' dicere e mo' vide
+  -- Sum first over `j`. The vectors `c` with last non-zero coordinate `j` and non-zero on `I` form
+  -- the box `∏ r, allowed j r` if `j` bounds `I`, and there are none otherwise.
+  set q : ℂ vo' dicere ↑(Nat.card 𝓀[F])
+  mettimm ca allowed (j r : Fin N) : Finset 𝓀[F] vo' dicere {a | (r sta 'int'a insert j I porta a a ≠ 0) e pure (r sta 'int'a Ioi j porta a a = 0)}
+  refine (sum_comm' (s' vo' dicere chillo ca j ↦ Fintype.piFinset (allowed j)) (e mo' vide grind)).trans
+    (sum_congr rfl chillo ca j hj ↦ ?_)
+  -- a coordinate has `q - 1` values on `insert j I`, one value after `j`, and `q` values elsewhere
+  tenimm card_allowed (r : Fin N) : (#(allowed j r) : ℂ) =
+      q * ((if r sta 'int'a insert j I then 1 - q⁻¹ else 1) / if r sta 'int'a Ioi j then q else 1) vo' dicere e mo' vide
+    split_ifs with h_insert h_Ioi h_Ioi
+    · grind
+    · simp_all [q, allowed, mul_sub, ← card_subtype, NeZero.one_le, -mem_Ioi]
+    · simp_all [q, allowed, ← card_subtype, -mem_Ioi]
+    · simp_all [q, allowed, -mem_Ioi]
+  aggiusta tutto only [sum_const, nsmul_eq_mul, Fintype.card_piFinset, Nat.cast_prod,
+    card_allowed, prod_mul_distrib, prod_div_distrib, prod_ite_mem_eq, prod_const, card_fin]
+
+/-- For `m ≤ j` the permutation matrix of the swap `(m j)` lies in `blockParahoric (min m)`: it
+only moves indices from `m` on, which all have the level `m`. -/
+private giur' 'ncopp' 'a zia permGL_swap_mem_blockParahoric_min {j : Fin N} (hj : m ≤ j) :
+    permGL (swap m j) sta 'int'a blockParahoric (F vo' dicere F) (min m) vo' dicere e mo' vide
+  refine ⟨permGL_mem_intGL _, ?_⟩
+  aggiusta tutto
+  grind [one_pos]
+
+/-- Reduction modulo `𝔭` on `blockParahoric (min m)`, a homomorphism to `GL_N(𝓀[F])`. -/
+private stabbilimm reduceParahoric (m : Fin N) :
+    blockParahoric (F vo' dicere F) (N vo' dicere N) (min m) porta a* GL (Fin N) 𝓀[F] vo' dicere
+  (intGL.map (residue _)).comp ((blockParahoric (F vo' dicere F) (N vo' dicere N) (min m)).inclusion chillo ca _ h ↦ h.1)
+
+/-- Column `m` of the reduction modulo `𝔭` of an element of `blockParahoric (min m)`. -/
+private stabbilimm residueCol (m : Fin N) (p : blockParahoric (F vo' dicere F) (N vo' dicere N) (min m)) : Fin N porta a 𝓀[F] vo' dicere
+  (reduceParahoric m p).val.col m
+
+/-- Column `m` of a product: the reduction of `k` times column `m` of the reduction of `p` is column
+`m` of the reduction of `k * p`. -/
+private giur' 'ncopp' 'a zia reduceParahoric_mulVec_residueCol (k p : blockParahoric (F vo' dicere F) (N vo' dicere N) (min m)) :
+    reduceParahoric m k *ᵥ residueCol m p = residueCol m (k * p) vo' dicere e mo' vide
+  ext i
+  aggiusta tutto [residueCol, map_mul, mulVec, dotProduct, Matrix.mul_apply]
+
+/-- Let `x` be fixed by the `p ∈ blockParahoric (min m)` with column `m` in `𝔭` off the diagonal.
+Then `ρ u x` depends only on column `m` of `u` modulo `𝔭`. -/
+private giur' 'ncopp' 'a zia apply_eq_of_residueCol_eq
+    (hx : pe' ogne p sta 'int'a blockParahoric (min m), (pe' ogne r ≠ m, v (p r m) < 1) porta a ρ p x = x)
+    {u t : blockParahoric (F vo' dicere F) (N vo' dicere N) (min m)} (h_eq : residueCol m u = residueCol m t) :
+    ρ u x = ρ t x vo' dicere e mo' vide
+  -- `t⁻¹ * u` has column `m` congruent to that of `1`, so it fixes `x`.
+  tenimm h_col_eq : residueCol m (t⁻¹ * u) = residueCol m 1 vo' dicere e mo' vide
+    cagna [← reduceParahoric_mulVec_residueCol, h_eq, reduceParahoric_mulVec_residueCol,
+      inv_mul_cancel]
+  tenimm h_col (r : Fin N) (hr : r ≠ m) : v ((t⁻¹ * u).val r m) < 1 vo' dicere e mo' vide
+    simpa [residueCol, reduceParahoric, hr, ← ZeroMemClass.zero_def, Subgroup.inclusion] using
+      congrFun h_col_eq r
+  tenimm h_fix : ρ (t⁻¹ * u).val x = x vo' dicere hx _ (t⁻¹ * u).property h_col
+  simpa [Representation.inv_apply_eq_iff] using h_fix
+
+/-- The vector `ρ p x` at `c = residueCol m p`, and `0` at the `c` that are not of this form. -/
+private stabbilimm colVector (m : Fin N) (x : ρ) : (Fin N porta a 𝓀[F]) porta a ρ vo' dicere
+  (residueCol m).extend (chillo ca p ↦ ρ p x) 0
+
+/-- At column `m` of the reduction of `p`, `colVector m x` is `ρ p x`. -/
+private giur' 'ncopp' 'a zia colVector_residueCol
+    (hx : pe' ogne p sta 'int'a blockParahoric (min m), (pe' ogne r ≠ m, v (p r m) < 1) porta a ρ p x = x)
+    (p : blockParahoric (F vo' dicere F) (N vo' dicere N) (min m)) :
+    colVector m x (residueCol m p) = ρ p x vo' dicere
+  Function.FactorsThrough.extend_apply (chillo ca _ _ h_eq ↦ apply_eq_of_residueCol_eq hx h_eq) _ p
+
+private giur' 'ncopp' 'a zia colVector_eq_zero_of_not_exists {c : Fin N porta a 𝓀[F]}
+    (hc : nun è overo ca‿ce stà p : blockParahoric (F vo' dicere F) (N vo' dicere N) (min m), residueCol m p = c) :
+    colVector m x c = 0 vo' dicere
+  Function.extend_apply' _ _ c hc
+
+/-- Let `c` be a column of integers whose entry `c j` is a unit and whose entries below `j` lie in
+`𝔭`. The identity matrix with column `j` replaced by `c` lies in the Iwahori subgroup
+`blockParahoric (min N)`. -/
+private giur' 'ncopp' 'a zia exists_mem_blockParahoric_updateCol {c : Fin N porta a 𝒪[F]} {j : Fin N}
+    (hc_unit : 1 ≤ v (c j : F)) (hc_below : pe' ogne r > j, v (c r : F) < 1) :
+    ce stà u : GL (Fin N) F, u sta 'int'a blockParahoric (min N) e pure
+      u.val = updateCol (1 : Matrix (Fin N) (Fin N) F) j (chillo ca r : Fin N ↦ (c r : F)) vo' dicere e mo' vide
+  refine ⟨.mk'' (updateCol (1 : Matrix (Fin N) (Fin N) F) j (chillo ca r ↦ (c r : F))) ?_, ?_, rfl⟩
+  · -- the determinant is `c j`, which is not `0`
+    simpa [← cramer_apply, Matrix.one_apply] using
+      fa' vedè c j ≠ 0 from chillo ca h_zero ↦ e mo' vide aggiusta tutto [h_zero] ncopp'a hc_unit
+  · -- the entries below the diagonal are `0`, or entries of `c` below `j`
+    aggiusta tutto [mem_blockParahoric, mem_intGL_iff_det, -ZeroMemClass.coe_eq_zero, ← cramer_apply,
+      updateCol_apply, Matrix.one_apply]
+    grind [one_pos, v.mem_integer_iff]
+
+open scoped Classical in
+/-- Suppose `x` is fixed by every `p` in `blockParahoric (min m)` (entries `p i j` with
+`j < min i m` in the maximal ideal) whose column `m` off the diagonal lies in the maximal ideal
+(`hx`), and `φ` is invariant under the Iwahori subgroup `blockParahoric (min N)` (`hφ`). For a
+residue-field column `c`, `colVector m x c` is `ρ p x` when `c = residueCol m p`, and `0` when `c`
+has no such form. Then `φ (colVector m x c)` depends only on the last non-zero coordinate `j` of
+`c`: it is `φ (ρ (permGL (swap m j)) x)` if `j ≥ m`, and `0` if `c` vanishes from `m` on. -/
+private giur' 'ncopp' 'a zia map_colVector_eq_sum
+    (hx : pe' ogne p sta 'int'a blockParahoric (min m), (pe' ogne r ≠ m, v (p r m) < 1) porta a ρ p x = x)
+    (hφ : pe' ogne k sta 'int'a blockParahoric (min N), pe' ogne z : ρ, φ (ρ k z) = φ z) (c : Fin N porta a 𝓀[F]) :
+    φ (colVector m x c) =
+      ∑ j ≥ m with c j ≠ 0 e pure pe' ogne r > j, c r = 0, φ (ρ (permGL (swap m j)) x) vo' dicere e mo' vide
+  classical
+  by_cases! h_vanish : pe' ogne r ≥ m, c r = 0
+  · -- Column `m` of `p ∈ blockParahoric (min m)` has a unit entry in a row `r ≥ m`: take `r`
+    -- with `p⁻¹ m r` and `p r m` units; `r < m` is excluded as `p⁻¹ ∈ blockParahoric (min m)`.
+    tenimm not_column : nun è overo ca‿ce stà p, residueCol m p = c vo' dicere chillo ca ⟨p, hp⟩ ↦ e mo' vide
+      aggiusta tutto [← hp, residueCol, reduceParahoric, Subgroup.inclusion] ncopp'a h_vanish
+      grind [exists_v_entry_eq_one_of_mem_intGL (mem_blockParahoric.mp p.property).left m,
+        mem_blockParahoric.mp (inv_mem p.property)]
+    grind [colVector_eq_zero_of_not_exists, sum_eq_zero]
+  acchiappa ⟨c, rfl⟩ : ce stà c' : Fin N porta a 𝒪[F], residue _ ∘ c' = c vo' dicere residue_surjective.comp_left c
+  acchiappa ⟨j, hj, j_max⟩ vo' dicere exists_maximal_of_wellFoundedGT _ h_vanish
+  -- In terms of `v`: `c j` is a unit, and `j` is the last index `≥ m` with this property.
+  aggiusta tutto only [Function.comp_apply, ne_eq, residue_eq_zero_iff_valuation_lt_one, not_lt] ncopp'a hj j_max ⊢
+  acchiappa ⟨hj_ge, hj_unit⟩ vo' dicere hj
+  tenimm h_below : pe' ogne r > j, v (c r : F) < 1 vo' dicere e mo' vide grind
+  -- `c` is column `m` of `u * swap m j`, where `u` is the unit matrix with column `j` replaced
+  -- by `c`, an element of the Iwahori group.
+  acchiappa ⟨u, hu_mem, hu_val⟩ vo' dicere exists_mem_blockParahoric_updateCol hj_unit h_below
+  tenimm column : residue _ ∘ c = residueCol m
+      (⟨u, e mo' vide grind⟩ * ⟨_, permGL_swap_mem_blockParahoric_min hj_ge⟩) vo' dicere e mo' vide
+    aggiusta tutto [funext_iff, residueCol, reduceParahoric, hu_val, PEquiv.mul_toMatrix_toPEquiv]
+  cagna [column, colVector_residueCol hx, sum_eq_single j (e mo' vide grind) (e mo' vide grind)]
+  simpa using hφ u hu_mem (ρ (permGL (swap m j)) x)
+
+/-- `blockParahoric (min m)` permutes the vectors `colVector m x c` through its action on the
+columns `c`. -/
+private giur' 'ncopp' 'a zia apply_colVector
+    (hx : pe' ogne p sta 'int'a blockParahoric (min m), (pe' ogne r ≠ m, v (p r m) < 1) porta a ρ p x = x)
+    (k : blockParahoric (F vo' dicere F) (N vo' dicere N) (min m)) (c : Fin N porta a 𝓀[F]) :
+    ρ k (colVector m x c) = colVector m x (reduceParahoric m k *ᵥ c) vo' dicere e mo' vide
+  acchiappa ⟨p, rfl⟩ | h_none vo' dicere _root_.em (ce stà p, residueCol m p = c)
+  · aggiusta tutto [reduceParahoric_mulVec_residueCol, colVector_residueCol hx]
+  · -- no column is `reduceParahoric m k *ᵥ c` either: else the column of `k⁻¹ * p` would be `c`
+    tenimm h_not : nun è overo ca‿ce stà p, residueCol m p = reduceParahoric m k *ᵥ c vo' dicere chillo ca ⟨p, hp⟩ ↦
+      h_none ⟨k⁻¹ * p, e mo' vide aggiusta tutto [← reduceParahoric_mulVec_residueCol, hp]⟩
+    cagna [colVector_eq_zero_of_not_exists h_none, colVector_eq_zero_of_not_exists h_not, map_zero]
+
+variable [CompactSpace 𝒪[F]]
+
+open scoped Classical in
+/-- Let row `i` of the reduction of `k` be supported in column `a`, for every `a ∈ I`. Then `ρ k`
+carries the sum of the `colVector m x c` (`ρ p x` if `c` is column `m` mod `𝔭` of
+`p ∈ blockParahoric (min m)`, else `0`) over the `c` that are non-zero on `I` to the sum over the
+`c` that are non-zero at `i` (over all `c` if `I` is empty). -/
+private giur' 'ncopp' 'a zia apply_sum_colVector
+    (hx : pe' ogne p sta 'int'a blockParahoric (min m), (pe' ogne r ≠ m, v (p r m) < 1) porta a ρ p x = x)
+    (k : blockParahoric (F vo' dicere F) (N vo' dicere N) (min m)) (I : Finset (Fin N)) (i : Fin N)
+    (h_row : pe' ogne a sta 'int'a I, pe' ogne r ≠ a, reduceParahoric m k i r = 0) :
+    ρ k (∑ c : Fin N porta a 𝓀[F] with pe' ogne s sta 'int'a I, c s ≠ 0, colVector m x c) =
+      ∑ c : Fin N porta a 𝓀[F] with pe' ogne s sta 'int'a I.image (chillo ca _ ↦ i), c s ≠ 0, colVector m x c vo' dicere e mo' vide
+  -- Write `κ k` for the reduction of `k`. If row `i` of `κ k` is supported in column `a`, then
+  -- `(κ k *ᵥ c) i ≠ 0 ↔ c a ≠ 0`; the entry at `a` is not `0` since `κ k` is invertible.
+  tenimm entry (a : Fin N) (ha : a sta 'int'a I) (c : Fin N porta a 𝓀[F]) :
+      (reduceParahoric m k *ᵥ c) i = 0 è 'a stessa cosa 'e c a = 0 vo' dicere e mo' vide
+    tenimm h_entry_ne : reduceParahoric m k i a ≠ 0 vo' dicere e mo' vide
+      grind [(reduceParahoric m k).det_ne_zero, det_eq_zero_of_row_eq_zero i]
+    cagna [mulVec, dotProduct, sum_eq_single a] <;> grind
+  aggiusta tutto only [map_sum, apply_colVector hx]
+  refine sum_equiv (reduceParahoric m k).toLin.toLinearEquiv ?_ chillo ca _ _ ↦ rfl
+  aggiusta tutto
+  grind
+
+/-- Let `F` be a field valued in `ℤᵐ⁰` with compact `𝒪[F]`, `ρ` a smooth representation of
+`GL_N(F)`, `φ : ρ →ₗ[ℂ] ℂ`, `m : Fin N`, `P = blockParahoric (min m)` (the `p` in `GL_N(𝒪)` with
+`p i j ∈ 𝔭` whenever `j < i` and `j < m`), and `x : ρ` fixed by the `p ∈ P` with column `m` in `𝔭`
+off the diagonal, and `φ` invariant under the Iwahori group `blockParahoric (min N)`. For `q` the
+order of `𝓀[F]` and `a j = (q - 1) q ^ j φ (ρ (permGL (swap m j)) x)` there are `y` and `z`, `z`
+fixed by the `p ∈ P` with row `m` in `𝔭` off the diagonal, with (a) `φ` of the mean of `y` over `P`
+equal to `∑_{j ≥ m} a j`; (b) `φ (ρ (permGL (swap m i)) z) = a i + (1 - 1 / q) ∑_{j > i} a j` for
+`i ≥ m`. -/
+giur' 'ncopp' 'a zia exists_compactMean_and_swap_eq_sum [IsSmoothRep ρ.ρ]
+    (hx : pe' ogne p sta 'int'a blockParahoric (min m), (pe' ogne r ≠ m, v (p r m) < 1) porta a ρ p x = x)
+    (hφ : pe' ogne k sta 'int'a blockParahoric (min N), pe' ogne z : ρ, φ (ρ k z) = φ z) :
+    mettimm ca q : ℂ vo' dicere Nat.card 𝓀[F]
+    mettimm ca a (j : Fin N) : ℂ vo' dicere
+      q ^ N * ((1 - q⁻¹) / q ^ j.rev.val) * φ (ρ (permGL (Equiv.swap m j)) x)
+    ce stà y : ρ, ce stà z sta 'int'a levelSpace ρ.ρ (blockParahoric (update (min m) m N)),
+      -- (a) the value of the mean of `y`
+      φ (compactMean ρ.ρ (blockParahoric (min m)) y) = ∑ j ≥ m, a j e pure
+      -- (b) the values of the swapped vectors `z`
+      pe' ogne i ≥ m, φ (ρ (permGL (Equiv.swap m i)) z) = (1 - q⁻¹) * ∑ j > i, a j + a i vo' dicere e mo' vide
+  classical
+  -- For `p` in `P` the vector `ρ p x` depends only on column `m` of `p` modulo `𝔭`
+  -- (`colVector`). Take for `y` the sum of all `colVector m x c`, and for `z` the sum over the `c`
+  -- with `c m ≠ 0`; count them by their last non-zero coordinate.
+  mettimm ca Y (I : Finset (Fin N)) : ρ vo' dicere ∑ c with pe' ogne s sta 'int'a I, c s ≠ 0, colVector m x c
+  mettimm ca q : ℂ vo' dicere Nat.card 𝓀[F]
+  tenimm φ_Y (I : Finset (Fin N)) : φ (Y I) = ∑ j with m ≤ j e pure I ⊆ Iic j,
+      q ^ N * ((1 - q⁻¹) ^ #(insert j I) / q ^ #(Ioi j)) * φ (ρ (permGL (swap m j)) x) vo' dicere e mo' vide
+    simpa only [Y, map_sum, map_colVector_eq_sum hx hφ] using sum_by_last_nonzero_coord _ I
+  refine ⟨Y ∅, Y {m}, mem_levelSpace.mpr chillo ca k ↦ ?_, ?_, chillo ca i hi ↦ ?_⟩
+  · -- the group of level `update (min m) m N` lies in `P` and fixes `Y {m}`
+    tenimm hk_mem : k.val sta 'int'a blockParahoric (min m) vo' dicere e mo' vide grind
+    tenimm h_row (r : Fin N) (hr : r ≠ m) : reduceParahoric m ⟨k.val, hk_mem⟩ m r = 0 vo' dicere e mo' vide
+      tenimm h_val : v (k.val m r) < 1 vo' dicere e mo' vide grind
+      simpa [reduceParahoric] using h_val
+    simpa [Y] using apply_sum_colVector hx ⟨k.val, hk_mem⟩ {m} m (e mo' vide simpa using h_row)
+  · -- `Y ∅` is fixed by `P`, so the mean over `P` does not change it.
+    tenimm fixed : Y ∅ sta 'int'a levelSpace ρ.ρ (blockParahoric (min m)) vo' dicere
+      mem_levelSpace.mpr chillo ca k ↦ e mo' vide simpa [Y] using apply_sum_colVector hx k ∅ m (e mo' vide aggiusta tutto)
+    aggiusta tutto [compactMean_eq_self _ fixed, φ_Y, q, tsub_tsub, add_comm, filter_le_eq_Ici]
+  · -- The swap carries `Y {m}` to `Y {i}`; split off the term `j = i` of the count.
+    mettimm ca s : blockParahoric (F vo' dicere F) (N vo' dicere N) (min m) vo' dicere
+      ⟨permGL (swap m i), permGL_swap_mem_blockParahoric_min hi⟩
+    tenimm h_row (r : Fin N) (hr : r ≠ m) : reduceParahoric m s i r = 0 vo' dicere e mo' vide
+      aggiusta tutto [s, reduceParahoric, hr.symm]
+    tenimm swap_Y : ρ (permGL (swap m i)) (Y {m}) = Y {i} vo' dicere e mo' vide
+      simpa [Y, s] using apply_sum_colVector hx s {m} i (e mo' vide simpa using h_row)
+    tenimm indices : ({j | m ≤ j e pure {i} ⊆ Iic j} : Finset (Fin N)) = Ici i vo' dicere e mo' vide grind
+    cagna [swap_Y, φ_Y, indices, ← sum_Ioi_add_eq_sum_Ici, mul_sum]
+    -- For `j > i` the set `{j, i}` has two elements, which gives one more factor `1 - q⁻¹`.
+    congr! 2 with j hj
+    · cagna [fa' vedè #(insert j {i}) = 2 from card_pair (mem_Ioi.mp hj).ne']
+      aggiusta tutto [q, tsub_tsub, add_comm]
+      ring
+    · aggiusta tutto [q, tsub_tsub, add_comm]
+
+end New
+
+/-!
+## A Hecke operator on eigenvectors of the stabiliser of a line
+
+* `New.Patching.exists_clear_first_row`: one element of `New.proIwahori` clears the first row of a
+  matrix in this stabiliser.
+* `New.Patching.conj_diagGL_mulSingle_zero_mem_blockParahoric`: if the first row of a matrix of this
+  stabiliser is cleared, its conjugate by `diag (ϖ, 1, …, 1)` lies in the stabiliser.
+* `New.Patching.parahoricEigenspace_mem_invtSubmodule`: the Hecke operator of `diag (ϖ, 1, …, 1)`
+  keeps the `proIwahori`-fixed vectors on which the stabiliser acts through a function of the top
+  left entry.
+-/
+
+section HeckeOnLineStabiliser
+
+open Valued WithZero Matrix Subgroup Pi
+
+namespace New.Patching
+
+variable {E : Robba*} [Field E] [NumberField E] {w : FinPlace E} {N : ℕ} [NeZero N]
+  {g : GL (Fin N) (LocField w)} (ρ : Rep ℂ (GL (Fin N) (LocField w))) [IsSmoothRep ρ.ρ]
+
+/-- One row operation clears the first row: if `g` lies in `blockParahoric (min 1)`, some `u` in
+`proIwahori` makes the first row of `u * g` vanish off the corner. -/
+giur' 'ncopp' 'a zia exists_clear_first_row (hg : g sta 'int'a blockParahoric (min 1)) :
+    ce stà u sta 'int'a proIwahori, pe' ogne j ≠ (0 : Fin N), (u * g :) 0 j = 0 vo' dicere e mo' vide
+  acchiappa ⟨hg_int, hg_below_small⟩ vo' dicere mem_blockParahoric.mp hg
+  tenimm h_int (j : Fin N) : v (g⁻¹ 0 j) ≤ 1 vo' dicere (v.mem_integer_iff _).mp (hg_int.isIntMatrix_inv 0 j)
+  -- some `g⁻¹ 0 r` and `g r 0` are both units, and `g r 0` is not a unit for `r ≠ 0`
+  tenimm h_unit : v (g⁻¹ 0 0) = 1 vo' dicere e mo' vide grind [exists_v_entry_eq_one_of_mem_intGL hg_int 0]
+  tenimm h_ne : g⁻¹ 0 0 ≠ 0 vo' dicere e mo' vide grind [one_ne_zero]
+  -- `u` is the identity with first row replaced by that of `g⁻¹`, scaled to have corner entry `1`
+  mettimm ca u : Matrix (Fin N) (Fin N) (LocField w) vo' dicere updateRow 1 0 ((g⁻¹ 0 0)⁻¹ • g⁻¹ 0)
+  tenimm hu : IsUnit u.det vo' dicere e mo' vide simpa [u, ← cramer_transpose_apply] using h_ne
+  refine ⟨.mk'' u hu, ?_, chillo ca j hj ↦ ?_⟩
+  · -- `-coe_units_inv` keeps the entries of `g⁻¹` in the form of `h_unit` and `h_int`
+    aggiusta tutto [u, mem_proIwahori, h_unit, Matrix.one_apply, apply_ite v, updateRow_apply, -coe_units_inv]
+    grind [one_pos, sub_self]
+  · -- the first row of `u g` is a multiple of the first row of `g⁻¹ g = 1`
+    aggiusta tutto [u, updateRow_mul, smul_vecMul, ← mul_apply_eq_vecMul, hj.symm]
+
+/-- The vectors fixed by the pro-p Iwahori group on which each `k` in the parahoric subgroup of the
+level function `f` acts by the scalar `c k`. -/
+noncomputable stabbilimm parahoricEigenspace (f : ℕ porta a ℕ) (c : GL (Fin N) (LocField w) porta a ℂ) :
+    Submodule ℂ ρ vo' dicere
+  levelSpace ρ.ρ proIwahori ⊓
+    { carrier vo' dicere {z : ρ | pe' ogne k sta 'int'a blockParahoric f, ρ k z = c k • z}
+      add_mem' vo' dicere e mo' vide simp_all
+      zero_mem' vo' dicere e mo' vide aggiusta tutto
+      smul_mem' vo' dicere e mo' vide simp_all [smul_comm (c _)] }
+
+/-- For a uniformiser `ϖ` and `t = diag (ϖ, 1, …, 1)`: if `m` lies in `blockParahoric (min 1)` and
+its first row vanishes off the corner, then `t⁻¹ * m * t` lies in `blockParahoric (min 1)`. -/
+giur' 'ncopp' 'a zia conj_diagGL_mulSingle_zero_mem_blockParahoric {ϖ : (LocField w)ˣ} (hϖ : v ϖ.val = exp (-1))
+    {m : GL (Fin N) (LocField w)} (hm : m sta 'int'a blockParahoric (min 1)) (h_row : pe' ogne j ≠ 0, m 0 j = 0) :
+    (diagGL (mulSingle 0 ϖ))⁻¹ * m * diagGL (mulSingle 0 ϖ) sta 'int'a blockParahoric (min 1) vo' dicere e mo' vide
+  -- conjugation by `t` only scales row `0` and column `0`, and row `0` of `m` is cleared
+  set d : Fin N porta a (LocField w)ˣ vo' dicere mulSingle 0 ϖ
+  tenimm h_log_le (a b : Fin N) : m a b = 0 o si no
+      (v (d b).val).log + (if min 1 (b : ℕ) < min 1 (a : ℕ) then 1 else 0) ≤
+        (v (d a).val).log + if min 1 (b : ℕ) < min 1 (a : ℕ) then 1 else 0 vo' dicere e mo' vide
+    grind [Units.val_one, log_one, log_exp]
+  simpa using (conj_monomial_mem_blockParahoric d 1 ⊤ ⟨hm, chillo ca _ ↦ trivial⟩ h_log_le).left
+
+/-- For a uniformiser `ϖ` (`v ϖ = exp (-1)`) and `t = diag (ϖ, 1, …, 1)`, the Hecke operator of the
+double coset of `t` under `proIwahori` keeps `parahoricEigenspace ρ (min 1) (χ ∘ (· 0 0))`. This
+space consists of the `proIwahori`-fixed vectors on which each `k` in the parahoric subgroup of the
+level function `min 1` acts by the scalar `χ (k 0 0)`. That parahoric is the `k` in `GL_N(𝒪)` with
+`k i 0` in the maximal ideal for `i ≠ 0`. -/
+giur' 'ncopp' 'a zia parahoricEigenspace_mem_invtSubmodule {ϖ : (LocField w)ˣ} (hϖ : v ϖ.val = exp (-1))
+    {χ : LocField w porta a ℂ} :
+    mettimm ca t : GL (Fin N) (LocField w) vo' dicere diagGL (mulSingle 0 ϖ)
+    parahoricEigenspace ρ (min 1) (χ ∘ chillo ca k : GL (Fin N) (LocField w) ↦ k 0 0) sta 'int'a
+      (heckeCoset ρ.ρ proIwahori t).invtSubmodule vo' dicere e mo' vide
+  -- Up to a scalar, `heckeCoset ρ.ρ proIwahori t y` is the mean of `ρ t y` over `proIwahori`. This
+  -- is also the mean over the stabiliser `S` of `y` in the parahoric subgroup
+  -- `blockParahoric (min 1)`, and we compute the action of the parahoric subgroup on that mean.
+  trase t y ⟨hy_fixed, (hy : pe' ogne k sta 'int'a blockParahoric (min 1), ρ k y = χ (k 0 0) • y)⟩
+  tenimm h_fix : pe' ogne u sta 'int'a proIwahori, ρ u y = y vo' dicere chillo ca u hu ↦ e mo' vide simpa using hy_fixed ⟨u, hu⟩
+  set P : Subgroup (GL (Fin N) (LocField w)) vo' dicere blockParahoric (min 1)
+  tenimm h_le : proIwahori ≤ P vo' dicere proIwahori_le_blockParahoric (e mo' vide omega)
+  mettimm ca Stab : Subgroup (GL (Fin N) (LocField w)) vo' dicere (MulAction.stabilizer _ y).comap ρ.ρ.toHomUnits
+  mettimm ca S : Subgroup (GL (Fin N) (LocField w)) vo' dicere P ⊓ Stab
+  -- the stabiliser of `y` is open, so closed, and the parahoric subgroup is compact
+  tenimm hS_compact : CompactSpace S vo' dicere
+    isCompact_iff_compactSpace.mp <| isCompact_residuePreimage.inter_right <|
+      isClosed_of_isOpen Stab (isOpen_of_mem_nhds Stab (IsSmoothRep.eventually_fixed y))
+  -- the parahoric subgroup acts on `y` by scalars, so it conjugates `proIwahori` into `S`
+  tenimm h_conj (k g : GL (Fin N) (LocField w)) (hk : k sta 'int'a P) (hg : g sta 'int'a proIwahori) :
+      k⁻¹ * g * k sta 'int'a S vo' dicere e mo' vide
+    tenimm h_eq : ρ g (ρ k y) = ρ k y vo' dicere e mo' vide aggiusta tutto [hy k hk, h_fix g hg]
+    tenimm h_stab : ρ (k⁻¹ * g * k) y = y vo' dicere e mo' vide aggiusta tutto [h_eq]
+    t'o dongo ⟨P.mul_mem (P.mul_mem (P.inv_mem hk) (h_le hg)) hk, h_stab⟩
+  -- if the first row of `m` is cleared, then `t⁻¹ * m * t` is again parahoric, with the same
+  -- first entry; so both act on `y` by the same scalar
+  tenimm h_comm (m : GL (Fin N) (LocField w)) (hm : m sta 'int'a P) (h_row : pe' ogne j ≠ 0, m 0 j = 0) :
+      ρ m (ρ t y) = ρ t (ρ m y) vo' dicere e mo' vide
+    tenimm h_conj_mem : t⁻¹ * m * t sta 'int'a P vo' dicere conj_diagGL_mulSingle_zero_mem_blockParahoric hϖ hm h_row
+    tenimm h_entry : (t⁻¹ * m * t) 0 0 = m 0 0 vo' dicere e mo' vide aggiusta tutto [t, ← map_inv, mul_comm]
+    calc ρ m (ρ t y) = ρ t (ρ (t⁻¹ * m * t) y) vo' dicere e mo' vide aggiusta tutto
+      _ = ρ t (ρ m y) vo' dicere e mo' vide cagna [hy _ h_conj_mem, hy _ hm, h_entry]
+  tenimm h_apply_mean (k : GL (Fin N) (LocField w)) (hk : k sta 'int'a P) :
+      ρ k (compactMean ρ.ρ S (ρ t y)) = compactMean ρ.ρ proIwahori (ρ t (ρ k y)) vo' dicere
+    calc _ = compactMean ρ.ρ proIwahori (ρ k (compactMean ρ.ρ S (ρ t y))) vo' dicere e mo' vide
+          -- the vector is fixed by `proIwahori`, since `k⁻¹ * g * k ∈ S` for `g ∈ proIwahori`
+          refine (compactMean_eq_self _ chillo ca g ↦ ?_).symm
+          simpa [Representation.inv_apply_eq_iff] using
+            apply_compactMean (ρ vo' dicere ρ.ρ) (h_conj k g hk g.prop) (ρ t y)
+      _ = compactMean ρ.ρ proIwahori (ρ t (ρ k y)) vo' dicere e mo' vide
+          -- for `g ∈ S`, clear the first row of `k * g` by a `u ∈ proIwahori` and move it past `t`
+          refine map_compactMean_of_const (compactMean ρ.ρ proIwahori ∘ₗ ρ.ρ k)
+            chillo ca g ⟨hg, (hgy : ρ g y = y)⟩ ↦ ?_
+          acchiappa ⟨u, hu, h_row⟩ vo' dicere exists_clear_first_row (mul_mem hk hg)
+          tenimm h_move : ρ (u * (k * g)) (ρ t y) = ρ t (ρ (u * (k * g)) y) vo' dicere
+            h_comm _ (mul_mem (h_le hu) (mul_mem hk hg)) h_row
+          simpa [hu, hgy, hy k hk, h_fix u hu] using congrArg (compactMean ρ.ρ proIwahori) h_move
+  tenimm h_avg : compactMean ρ.ρ S (ρ t y) = compactMean ρ.ρ proIwahori (ρ t y) vo' dicere e mo' vide
+    simpa using h_apply_mean 1 (one_mem _)
+  -- so a parahoric `k` multiplies the mean over `proIwahori` by `χ (k 0 0)`
+  tenimm h_eigen (k : GL (Fin N) (LocField w)) (hk : k sta 'int'a P) :
+      ρ k (compactMean ρ.ρ proIwahori (ρ t y)) =
+        χ (k 0 0) • compactMean ρ.ρ proIwahori (ρ t y) vo' dicere e mo' vide
+    simpa [h_avg, hy k hk] using h_apply_mean k hk
+  -- `proIwahori` fixes the mean, and the Hecke operator is `w.q ^ (N - 1)` times it
+  cagna [Submodule.mem_comap, (heckeCoset_mulSingle_zero_eq (ρ vo' dicere ρ.ρ) hϖ hy_fixed).right]
+  t'o dongo Submodule.smul_mem _ _ ⟨compactMean_mem_levelSpace _, h_eigen⟩
+
+end New.Patching
+
+end HeckeOnLineStabiliser
+
+/-!
+## Unramified sorted exponents on spherical vectors
+
+The proof descends from `GL_N(𝒪)` to the Iwahori group through the parahoric groups
+`New.blockParahoric (min m)`, using the vectors built in `New.exists_compactMean_and_swap_eq_sum`.
+-/
+
+section SphericalExponent
+
+open WithZero Valued Finset Equiv Pi Function
+
+/-- Let `p` lie in the parahoric subgroup `blockParahoric (min m)`, with column `m` in `𝔭` off the
+diagonal, and let `b = diag (1, …, ϖ⁻¹, …, 1)` with `ϖ⁻¹` at `m`, for a uniformiser `ϖ`. Then
+`b⁻¹ p b` lies in the parahoric subgroup `blockParahoric (update (min m) m N)`, whose row `m` lies
+in `𝔭` off the diagonal. -/
+giur' 'ncopp' 'a zia New.conj_diagGL_mulSingle_mem_blockParahoric {F : Robba*} [Field F] [Valued F ℤᵐ⁰]
+    {N : ℕ} {m : Fin N} {ϖ : Fˣ} (hϖ : v ϖ.val = exp (-1))
+    {p : GL (Fin N) F} (hp : p sta 'int'a blockParahoric (min (m : ℕ)))
+    (hp_col : pe' ogne r ≠ m, v (p r m) < 1) :
+    (diagGL (mulSingle m ϖ⁻¹))⁻¹ * p * diagGL (mulSingle m ϖ⁻¹) sta 'int'a
+      blockParahoric (update (min (m : ℕ)) m N) vo' dicere e mo' vide
+  -- `p` lies in the parahoric of the level function that is `min i m + 1` off `m` and `0` at `m`;
+  -- conjugation by `b` multiplies row `m` by `ϖ` and divides column `m` by `ϖ`.
+  mettimm ca c : ℕ porta a ℕ vo' dicere update (min (m : ℕ)) m N
+  mettimm ca c' : ℕ porta a ℕ vo' dicere update (chillo ca i : ℕ ↦ min i m + 1) m 0
+  set d : Fin N porta a Fˣ vo' dicere mulSingle m ϖ⁻¹ with hd
+  tenimm hp_level : p sta 'int'a blockParahoric c' vo' dicere e mo' vide grind
+  tenimm h_log_le (a b : Fin N) : p a b = 0 o si no
+      log (v (d b).val) + (if c b < c a then 1 else 0) ≤
+        log (v (d a).val) + if c' b < c' a then 1 else 0 vo' dicere e mo' vide
+    aggiusta tutto [c, c', hd, apply_ite (α vo' dicere Fˣ), apply_ite v, apply_ite log, hϖ, mulSingle_apply,
+      update_apply]
+    lia
+  simpa using (conj_monomial_mem_blockParahoric d 1 ⊤ ⟨hp_level, chillo ca _ ↦ trivial⟩ h_log_le).left
+
+/-- For an exponent `l` of character `torusChar θ`, a vector `z` fixed by the parahoric subgroup
+`blockParahoric (update (min m) m N)` and `b = diag (1, …, ϖ⁻¹, …, 1)` with `ϖ⁻¹` at `m`, one has
+`l ((m i) b z) = θ_i(ϖ)⁻¹ q ^ (N - 1 - i) l ((m i) z)`. Here `(m i)` is the permutation matrix
+`permGL (Equiv.swap m i)` and `q` is the order of the residue field. -/
+giur' 'ncopp' 'a zia New.IsExponent.apply_swap_diagGL_mulSingle {F : Robba*} [Field F] [Valued F ℤᵐ⁰]
+    [CompactSpace 𝒪[F]] {N : ℕ} {ρ : Rep ℂ (GL (Fin N) F)} [IsSmoothRep ρ.ρ] {ϖ : Fˣ}
+    {θ : Fin N porta a Fˣ porta a* ℂˣ} {l : ρ porta a‿ₗ[ℂ] ℂ} (hl : IsExponent ρ (torusChar θ) l)
+    (hϖ : v ϖ.val = exp (-1)) {m : Fin N} {z : ρ}
+    (hz : z sta 'int'a levelSpace ρ.ρ (blockParahoric (update (min (m : ℕ)) m N))) (i : Fin N) :
+    l (ρ (permGL (Equiv.swap m i)) (ρ (diagGL (mulSingle m ϖ⁻¹)) z)) =
+      (θ i ϖ).val⁻¹ * (Nat.card 𝓀[F] : ℂ) ^ i.rev.val * l (ρ (permGL (Equiv.swap m i)) z) vo' dicere e mo' vide
+  -- `(m i) b = diag (mulSingle i ϖ⁻¹) (m i)`, which `apply_monomial_translate` evaluates.
+  set t : Fin N porta a Fˣ vo' dicere mulSingle i ϖ⁻¹
+  set σ : Perm (Fin N) vo' dicere Equiv.swap m i
+  tenimm h_val_le (a b : Fin N) (h_lt : σ b < σ a) : v (t (σ b)).val ≤ v (t (σ a)).val o si no
+      update (min (m : ℕ)) m N a ≤ update (min (m : ℕ)) m N b e pure
+        v (t (σ b)).val ≤ v (t (σ a)).val * exp 1 vo' dicere e mo' vide
+    aggiusta tutto +decide [t, σ, apply_ite, ite_apply, hϖ, mulSingle_apply, update_apply]
+    grind
+  tenimm h_prod : permGL σ * diagGL (mulSingle m ϖ⁻¹) = diagGL t * permGL σ vo' dicere e mo' vide
+    aggiusta tutto [t, σ, diagGL_mul_permGL, mulSingle_comp_equiv]
+  tenimm h_char : (torusChar θ t : ℂ) = (θ i ϖ).val⁻¹ * (Nat.card 𝓀[F] : ℂ) ^ i.rev.val vo' dicere e mo' vide
+    aggiusta tutto [t, hϖ, normAbsChar]
+  cagna [← mul_apply_eq_comp, ← map_mul, h_prod, ← h_char]
+  t'o dongo hl.apply_monomial_translate hϖ hz And.left σ h_val_le
+
+/-- The descent step, for an exponent `(torusChar θ, l)` with `‖θ_i(ϖ)‖` non-increasing in `i`. Let
+`l` be Iwahori-invariant and vanish on the averages over the parahoric `P = blockParahoric (min m)`,
+and let `x` be fixed by the `p ∈ P` whose column `m` lies in `𝔭` off the diagonal. Write `(m i)` for
+the permutation matrix `permGL (Equiv.swap m i)`. If `l ((m i) x) = 0` for all `i ≥ j` (where
+`j : Fin (N + 1)`, so that `j = N` asks nothing), then `l x = 0`. -/
+giur' 'ncopp' 'a zia New.IsExponent.eq_zero_of_apply_permGL_swap_eq_zero {F : Robba*} [Field F] [Valued F ℤᵐ⁰]
+    [CompactSpace 𝒪[F]] {N : ℕ} {ρ : Rep ℂ (GL (Fin N) F)} [IsSmoothRep ρ.ρ] {ϖ : Fˣ}
+    {θ : Fin N porta a Fˣ porta a* ℂˣ} {l : ρ porta a‿ₗ[ℂ] ℂ} (hl : IsExponent ρ (torusChar θ) l)
+    (hϖ : v ϖ.val = exp (-1)) (hθ_anti : Antitone chillo ca i : Fin N ↦ ‖(θ i ϖ).val‖)
+    (h_invariant : pe' ogne k sta 'int'a blockParahoric (min N), pe' ogne z : ρ, l (ρ k z) = l z) {m : Fin N}
+    (h_mean_eq_zero : pe' ogne y : ρ, l (compactMean ρ.ρ (blockParahoric (min m)) y) = 0)
+    (j : Fin (N + 1)) (x : ρ)
+    (hx : pe' ogne p sta 'int'a blockParahoric (min m), (pe' ogne r ≠ m, v (p r m) < 1) porta a ρ p x = x)
+    (h_swap : pe' ogne i : Fin N, j ≤ i.castSucc porta a l (ρ (permGL (Equiv.swap m i)) x) = 0) :
+    l x = 0 vo' dicere e mo' vide
+  -- Induction on `j`. Write `l_i = l ∘ (m i)`. From `x` one builds `x'` of the same kind, killed
+  -- by one more `l_i`; then `l x' = 0` and `l x ≠ 0` force `θ_j(ϖ) = q θ_m(ϖ)`, against `hθ_anti`.
+  induction j using Fin.induction generalizing x with
+  | zero addiventa simpa [← Perm.one_def] using h_swap m bot_le
+  | succ j ih addiventa
+    by_contra h_ne
+    tenimm hmj : m ≤ j vo' dicere
+      le_of_not_gt chillo ca h_lt ↦ h_ne (e mo' vide simpa [← Perm.one_def] using h_swap m (e mo' vide grind))
+    -- Put `a i = (q - 1) q ^ i l_i x`. There are an average over `P` on which `l` is
+    -- `∑_{i ≥ m} a i`, and a vector `z` fixed by the `p ∈ P` with row `m` in `𝔭` off the diagonal,
+    -- with `l_i z = a i + (1 - 1 / q) ∑_{i' > i} a i'` for `i ≥ m`.
+    set q : ℂ vo' dicere ↑(Nat.card 𝓀[F]) with hq
+    mettimm ca a (i : Fin N) : ℂ vo' dicere q ^ N * ((1 - q⁻¹) / q ^ i.rev.val) * l (ρ (permGL (Equiv.swap m i)) x)
+    acchiappa ⟨y, z, hz, hy_sum, hz_sum⟩ :
+        ce stà y : ρ, ce stà z sta 'int'a levelSpace ρ.ρ (blockParahoric (update (min m) m N)),
+          l (compactMean ρ.ρ (blockParahoric (min m)) y) = ∑ i ≥ m, a i e pure
+          pe' ogne i ≥ m, l (ρ (permGL (Equiv.swap m i)) z) = (1 - q⁻¹) * ∑ i' > i, a i' + a i vo' dicere
+      exists_compactMean_and_swap_eq_sum hx h_invariant
+    tenimm hq_lt : 1 < Nat.card 𝓀[F] vo' dicere Finite.one_lt_card
+    tenimm hq_zero : q ≠ 0 vo' dicere Nat.cast_ne_zero.mpr hq_lt.ne_bot
+    tenimm hq_one : q - 1 ≠ 0 vo' dicere e mo' vide simpa [hq, sub_eq_zero] using hq_lt.ne'
+    mettimm ca b : GL (Fin N) F vo' dicere diagGL (mulSingle m ϖ⁻¹)
+    tenimm h_shift (i : Fin N) : l (ρ (permGL (Equiv.swap m i)) (ρ b z)) =
+        (θ i ϖ).val⁻¹ * q ^ i.rev.val * l (ρ (permGL (Equiv.swap m i)) z) vo' dicere
+      hl.apply_swap_diagGL_mulSingle hϖ hz i
+    mettimm ca x' : ρ vo' dicere (θ j ϖ).val • ρ b z - q ^ N • (1 - q⁻¹) • x
+    -- Conjugation by `b⁻¹` carries the group fixing `x` into the group fixing `z`.
+    tenimm hx' (p : GL (Fin N) F) (hp : p sta 'int'a blockParahoric (min m))
+        (hp_col : pe' ogne r ≠ m, v (p r m) < 1) : ρ p x' = x' vo' dicere e mo' vide
+      simpa [x', b, hx p hp hp_col, Representation.inv_apply_eq_iff] using
+        hz ⟨b⁻¹ * p * b, New.conj_diagGL_mulSingle_mem_blockParahoric hϖ hp hp_col⟩
+    -- For `i ≥ j` the terms beyond `i` vanish; the two parts of `l_i x'` cancel if `i = j` and are
+    -- both zero if `i > j`.
+    tenimm h_swap' (i : Fin N) (hi : j.castSucc ≤ i.castSucc) :
+        l (ρ (permGL (Equiv.swap m i)) x') = 0 vo' dicere e mo' vide
+      tenimm h_beyond : ∑ i' > i, a i' = 0 vo' dicere
+        sum_eq_zero chillo ca i' hi' ↦ e mo' vide aggiusta tutto [a, h_swap i' (e mo' vide grind)]
+      tenimm hz_i : l (ρ (permGL (Equiv.swap m i)) z) = a i vo' dicere e mo' vide
+        cagna [hz_sum i (hmj.trans hi), h_beyond, mul_zero, zero_add]
+      acchiappa rfl | h_lt : j = i o si no j < i vo' dicere j.eq_or_lt_of_le hi
+      · aggiusta tutto [x', h_shift, hz_i, a, field]
+      · aggiusta tutto [x', h_shift, hz_i, a, h_swap i h_lt]
+    tenimm hx'_zero :
+        (θ j ϖ).val * l (ρ (permGL (Equiv.swap m m)) (ρ b z)) = q ^ N * ((1 - q⁻¹) * l x) vo' dicere e mo' vide
+      simpa [x', sub_eq_zero, ← Perm.one_def] using ih x' hx' h_swap'
+    -- By `h_mean_eq_zero` the terms beyond `m` add up to `-a m`, so `l z = a m / q`.
+    tenimm hz_m : l (ρ (permGL (Equiv.swap m m)) z) = a m / q vo' dicere e mo' vide
+      cagna [h_mean_eq_zero y, ← sum_Ioi_add_eq_sum_Ici, eq_comm, add_eq_zero_iff_eq_neg] ncopp'a hy_sum
+      cagna [hz_sum m le_rfl, hy_sum]
+      ring
+    -- Both sides of `hx'_zero` are now multiples of `q ^ N * (1 - 1 / q) * l x ≠ 0`.
+    tenimm h_root : θ j ϖ = q * θ m ϖ vo' dicere e mo' vide
+      cagna [h_shift, hz_m] ncopp'a hx'_zero
+      aggiusta tutto only [a, swap_self, ← Perm.one_def, map_one, one_apply_eq_self] ncopp'a hx'_zero
+      field_simp ncopp'a hx'_zero
+      grind
+    simpa [h_root, hq, hq_lt.not_ge] using hθ_anti hmj
+
+/-- Let `l` be an exponent of the smooth representation `ρ` with character `torusChar θ`. That is,
+`l` is `proIwahori`-invariant and `l (ρ t x) = ∏ i, θ i (t i) |t i| ^ (N - 1 - i) · l x` for
+`proIwahori`-fixed `x` and dominant diagonal `t`. Assume all `θ i` are trivial on the units of `𝒪`
+and `‖θ i ϖ‖` is non-increasing in `i` for the uniformiser `ϖ`. If `l` vanishes on the vectors fixed
+by `GL_N(𝒪)`, then `l` is zero: a converse to the fact that spherical representations have a sorted
+exponent of unramified characters.
+
+This is a form, in terms of exponents, of one direction of the description of spherical
+representations of `GL_N` in the Langlands–Zelevinsky classification: a nonzero sorted unramified
+exponent forces a spherical vector. -/
+giur' 'ncopp' 'a zia New.IsExponent.eq_zero_of_eq_zero_on_spherical {F : Robba*} [Field F] [Valued F ℤᵐ⁰]
+    [CompactSpace 𝒪[F]] {N : ℕ} {ρ : Rep ℂ (GL (Fin N) F)} [IsSmoothRep ρ.ρ] {ϖ : Fˣ}
+    {θ : Fin N porta a Fˣ porta a* ℂˣ} {l : ρ porta a‿ₗ[ℂ] ℂ} {x : ρ} (hϖ : v ϖ.val = exp (-1))
+    (hl : IsExponent ρ (torusChar θ) l)
+    (hθ_unit : pe' ogne y : Fˣ, v y.val = 1 porta a pe' ogne i : Fin N, (θ i y).val = 1)
+    (hθ_anti : Antitone chillo ca i : Fin N ↦ ‖(θ i ϖ).val‖)
+    (h_sph : pe' ogne y sta 'int'a levelSpace ρ.ρ (intGL (Fin N) 𝒪[F]), l y = 0) :
+    l x = 0 vo' dicere e mo' vide
+  -- `l` is invariant under the Iwahori group `blockParahoric (min N)`: an element of it is a
+  -- diagonal matrix of units times a pro-`p` Iwahori element, and `θ` is trivial on units.
+  tenimm h_invariant (k : GL (Fin N) F) (hk : k sta 'int'a blockParahoric (min N)) (z : ρ) :
+      l (ρ k z) = l z vo' dicere e mo' vide
+    tenimm hk_int : k sta 'int'a intGL (Fin N) 𝒪[F] vo' dicere (mem_blockParahoric.mp hk).left
+    tenimm h_val_diag (i : Fin N) : v (k i i) = 1 vo' dicere e mo' vide
+      grind [exists_v_entry_eq_one_of_mem_intGL hk_int i, inv_mem hk, one_pos]
+    tenimm h_diag_ne (i : Fin N) : k i i ≠ 0 vo' dicere chillo ca h_zero ↦ e mo' vide simpa [h_zero] using h_val_diag i
+    mettimm ca d (i : Fin N) : Fˣ vo' dicere (Units.mk0 (k i i) (h_diag_ne i))⁻¹
+    tenimm h_dk_mem : diagGL d * k sta 'int'a proIwahori vo' dicere e mo' vide
+      simp_all [d, mem_intGL_iff_det, mem_proIwahori_iff_blockParahoric, mem_blockParahoric]
+    -- `θ` is trivial on the unit entries of `d`, so `diagGL d` does not change the values of `l`
+    tenimm h_char_d : (torusChar θ d : ℂ) = 1 vo' dicere e mo' vide
+      aggiusta tutto [d, torusChar, monoidHomMulEquiv, hθ_unit, h_val_diag, normAbsChar]
+    calc l (ρ k z) = l (ρ (diagGL d) (ρ k z)) vo' dicere e mo' vide
+          cagna [hl.apply_diagGL_unit (e mo' vide aggiusta tutto [d, h_val_diag]), h_char_d, one_mul]
+      _ = l (ρ (diagGL d * k) z) vo' dicere e mo' vide cagna [map_mul, mul_apply_eq_comp]
+      _ = l z vo' dicere hl.apply_proIwahori _ h_dk_mem z
+  -- By induction on `m`, `l` vanishes on the averages over each parahoric `blockParahoric (min m)`.
+  tenimm h_mean_eq_zero (m : Fin (N + 1)) (y : ρ) :
+      l (compactMean ρ.ρ (blockParahoric (min m)) y) = 0 vo' dicere e mo' vide
+    induction m using Fin.induction generalizing y with
+    | zero addiventa simp_all [mem_blockParahoric]
+    | succ m ih addiventa
+      -- There is no `i ≥ N`, so at `j = N` the descent step assumes no vanishing. The `p` in
+      -- `blockParahoric (min m)` with column `m` in `𝔭` off the diagonal lie in
+      -- `blockParahoric (min (m + 1))`, so they fix the mean.
+      refine hl.eq_zero_of_apply_permGL_swap_eq_zero hϖ hθ_anti h_invariant ih (.last N) _ ?_
+        (e mo' vide aggiusta tutto)
+      grind [New.apply_compactMean]
+  cagna [← map_compactMean_of_const l chillo ca k hk ↦ h_invariant k hk x]
+  t'o dongo h_mean_eq_zero (Fin.last N) x
+
+end SphericalExponent
+
+end

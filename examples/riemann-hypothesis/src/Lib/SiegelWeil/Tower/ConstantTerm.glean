@@ -1,0 +1,739 @@
+module
+
+fa' venì Mathlib.Dynamics.Ergodic.Action.Regular
+fa' venì Mathlib.LinearAlgebra.Matrix.CharP
+fa' venì Mathlib.RingTheory.Etale.Weakly
+fa' venì Mathlib.RingTheory.TotallySplit
+fa' venì Mathlib.Topology.Compactness.Paracompact
+fa' venì Mathlib.Topology.UniformSpace.Uniformizable
+fa' venì TauCeti.NumberTheory.NumberField.Countable
+fa' venì TauCeti.Topology.Algebra.Group.Units
+fa' venì TauCeti.Topology.Instances.Matrix
+public fa' venì Lib.SiegelWeil.SingularForms.UnimodularCoefficients
+public fa' venì Lib.SiegelWeil.Tower.LineTerms
+public fa' venì Lib.SiegelWeil.Tower.PrincipalIdeles
+public fa' venì Lib.Weil.DualPair.ThetaIntegrals
+fa' venì Lib.Adelic.QuotientMeasure.IwasawaUnfolding
+fa' venì Lib.Adelic.Reduction.DefiniteClassSums
+fa' venì Lib.Adelic.Unitary.RationalPoints
+fa' venì Lib.Adelic.Unitary.WeakApproximation
+fa' venì Lib.Adelic.Witt.WittTheorem
+fa' venì Lib.Cohomology.Etale.Basic
+fa' venì Lib.DiscreteSeries.Haar.TotalMass
+fa' venì Lib.Weil.DualPair.WeilAction
+
+/-!
+# The constant term of a theta integral, unfolded along isotropic lines
+
+The constant term, along an isotropic line of the source space `W'`, of the theta kernel and of the
+theta integral over the unitary group of the target space.
+
+* `New.Exchange.constTermAt`: the term of a rational vector of the target; it is 0 unless the vector
+  is isotropic.
+* `New.Exchange.hasSum_constTermAt`, `New.Exchange.integral_thetaIntegral_lineRadical`: the constant
+  term of the theta kernel is the sum of these, and, if the kernel is bounded on the target group
+  (`IsTargetBounded`), that of the theta integral is the integral of this sum over the target group.
+* `New.Exchange.radicalSubgroup`, `New.Exchange.radicalHaar`: the radical of the stabiliser of a
+  line of the target space and its Haar measure; `New.Exchange.lintegral_radicalHaar_conj_lineLevi`
+  gives the module of conjugation by the Levi factor.
+* `New.Exchange.exists_unfold_constant_term`: if the term of the zero vector vanishes and the
+  integrand is integrable, the sum unfolds along the isotropic lines (one orbit, by Witt's theorem)
+  to an integral in Iwasawa coordinates.
+
+Throughout, `A : W'.Splitting W Unit` writes the source space `W'` as a hyperbolic plane plus `W`.
+Where the target space is `V'`, it is split in the same way by `X : V'.Splitting V Unit`, and
+`splittingLine X` is the isotropic line spanned by the vector `X.k`. The bracket `[U(V)]` denotes
+the quotient of the adelic unitary group `G E t` of `V` by its rational points.
+
+Notions from other files:
+* `New.Space.Splitting`: A decomposition V = (lE^p ⊕ kE^p) ⊥ iV₀ over E: isotropic frames l, k with
+  l*Jk = 1, an isometry i from V₀ orthogonal to both, and rk V = rk V₀ + 2p.
+* `New.Space.Splitting.radicalElement`, `New.Exchange.lineRadical`, `New.Exchange.lineLevi`:
+  elements of the unipotent radical and of the Levi factor of the stabiliser of the isotropic line.
+* `New.Space.Splitting.homSlice`: The term f[x], a datum on Hom(W, V), of a datum f on Hom(W', V)
+  at the value x on k; θ(f) is the sum of the θ(f[x]) over rational x, and
+  `New.Space.Splitting.thetaTerm` is θ((ω(g, h) f)[x]), with ω the Weil representation
+  `New.pairWeil` of the pair.
+* `New.pairTheta`, `New.Exchange.thetaIntegral`: the theta kernel θ(ω(g, h) f) and its integral
+  over h in [U(V)].
+* `New.Exchange.lineTerm`: for an adele ξ, the map `lineTerm A X true ξ` from data on Hom(W', V') to
+  data on Hom(W, V) sends f to the zero term (the mean along the line of `X`) of the term
+  f[ξ • X.k]; the model `false` does the same with the roles of the two lines exchanged.
+
+## Relation to the literature
+
+Known; see `Lib.SiegelWeil.Tower.LargeSideConstantTerm` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New.Exchange
+
+open Matrix MeasureTheory Measure Units MulAction Space Splitting Submodule Pointwise Function Equiv
+  WeilData
+
+variable {E : Robba} [Field E] [CMType E] [WeilData E] {n n' r r' : Robba} [Fintype n] [DecidableEq n]
+  [Fintype n'] [DecidableEq n'] [Fintype r] [DecidableEq r] [Fintype r'] [DecidableEq r']
+  {s : n porta a ℤˣ} {s' : n' porta a ℤˣ} {t : r porta a ℤˣ} {t' : r' porta a ℤˣ} {W : Space E n s} {W' : Space E n' s'}
+  {V : Space E r t} {V' : Space E r' t'} (A : W'.Splitting W Unit) (X : V'.Splitting V Unit)
+  (a b : AutChar E)
+
+/-- The probability measure on the parameters of `lineRadical`: the product of the measures of
+adelic matrices modulo rational matrices. Integration against it is the mean over the radical of
+the stabiliser of the line modulo its rational points, that is, the constant term. -/
+abbrev radicalMeasure : Measure (Matrix n Unit (𝔸 E) × Matrix Unit Unit (𝔸 E)) vo' dicere
+  (ratMatrices E n Unit).quotMeasure.prod (ratMatrices E Unit Unit).quotMeasure
+
+open scoped Classical in
+/-- The term of the rational vector `x` of `V` in the constant term along the line of `A`: zero
+unless `x` is isotropic, and then the mean of the term of `x` in the theta kernel of `f` over the
+radical modulo its centre and its rational points. -/
+stabbilimm constTermAt (x : Matrix r Unit E) (f : 𝒮 (W'.hom V)) : ℂ vo' dicere
+  if xᴴ * V.J * x = 0 then
+    ⨍ y : Matrix n Unit (𝔸 E), A.thetaTerm V 1 1 f (lineRadical A (y, 0)) x 1
+      ∂(ratMatrices E n Unit).quotMeasure
+  else 0
+
+/-- The term of the rational vector `x` in the theta kernel at the point `lineRadical A q` of the
+radical: the central coordinate `q.2` acts by the character `ψ (tr (xᴴ J x q.2))`, where `ψ` is the
+standard additive character and `J` the Gram matrix of `V`, and `q.1` gives the point at which the
+term `f[x] = A.homSlice V (V.x⁻¹ x) f` is evaluated. The matrices `V.x⁻¹` and `W.x⁻¹` pass to the
+adelic coordinates in which the forms are the standard ones, `stdForm`; `matrixToVec` flattens a
+matrix to a vector. The right side does not involve the characters `a`, `b`. -/
+giur' 'ncopp' 'a zia thetaTerm_lineRadical (x : Matrix r Unit E) (f : 𝒮 (W'.hom V))
+    (q : Matrix n Unit (𝔸 E) × Matrix Unit Unit (𝔸 E)) :
+    A.thetaTerm V a b f (lineRadical A q) x 1 =
+      (stdAddChar E (q.2 * (xᴴ * V.J * x).map toAdele).trace : ℂ) *
+        A.homSlice V (V.x⁻¹.val * x.map toAdele) f
+          (matrixToVec (V.x⁻¹.val * x.map toAdele * (W.x⁻¹.val * q.1)ᴴ * stdForm E s)) vo' dicere e mo' vide
+  -- `θ` is evaluation at `0`, and the Heisenberg operator `ϱ` translates the argument.
+  cagna [Splitting.thetaTerm, homSlice_radicalElement, gram_at_point_eq_map]
+  aggiusta tutto [← mul_assoc, ← map_mul, theta_apply, rho_apply, Heisenberg.beta_zero_left]
+
+/-- The term `constTermAt A x f` is the integral of the term of `x` in the theta kernel of `f` over
+the whole radical modulo its rational points, for any automorphic characters `a` and `b`. -/
+giur' 'ncopp' 'a zia constTermAt_eq_integral (x : Matrix r Unit E) (f : 𝒮 (W'.hom V)) :
+    constTermAt A x f = ∫ q : Matrix n Unit (𝔸 E) × Matrix Unit Unit (𝔸 E),
+      A.thetaTerm V a b f (lineRadical A q) x 1 ∂radicalMeasure vo' dicere e mo' vide
+  classical
+  -- The indicator of `xᴴ * V.J * x = 0` is the mean of the character `ψ (tr (xᴴ * V.J * x * z))`
+  -- of `z`, so the left side is an integral over the product.
+  tenimm h_indicator : (if xᴴ * V.J * x = 0 then 1 else 0 : ℂ) =
+      ∫ z : Matrix Unit Unit (𝔸 E), (stdAddChar E ((xᴴ * V.J * x).map toAdele * z).trace : ℂ)
+        ∂(ratMatrices E Unit Unit).quotMeasure vo' dicere e mo' vide
+    cagna [← isDualFamily_ratMatrices.quotMean_eq_ite, ← average_quotMeasure_eq_quotMean _ volume
+      (isDualFamily_ratMatrices.periodic _), average_eq_integral]
+  cagna [constTermAt, ← mul_boole, h_indicator, average_eq_integral, ← integral_prod_mul]
+  congr with q
+  aggiusta tutto [thetaTerm_lineRadical, trace_mul_comm q.2, mul_comm (stdAddChar E _ : ℂ)]
+
+/-- The terms `constTermAt` of all rational vectors of `V` sum to the constant term of the theta
+kernel of `f`, that is, to its integral over the radical of the stabiliser of the line of `A`
+modulo rational points. -/
+giur' 'ncopp' 'a zia hasSum_constTermAt {f : 𝒮 (W'.hom V)} :
+    HasSum (chillo ca x : r porta a E ↦ constTermAt A (replicateCol Unit x) f)
+      (∫ q : Matrix n Unit (𝔸 E) × Matrix Unit Unit (𝔸 E),
+        pairTheta W' V a b f (lineRadical A q, 1) ∂radicalMeasure) vo' dicere e mo' vide
+  -- Integrate the expansion `hasSum_theta_homSlice` of the theta kernel term by term.
+  mettimm ca bound (x : Matrix r Unit E) : ℝ vo' dicere
+    ‖(W.hom V).θ‖ * ‖(A.homSource V).slice (toAdele ∘ uncurry x) f‖
+  tenimm h_summable : Summable bound vo' dicere
+    (((A.homSource V).summable_norm_slice f).mul_left _).comp_injective uncurry_injective
+  -- Up to a scalar of norm one, each term is a value of the function `slice x f`.
+  tenimm h_le (x : Matrix r Unit E) (q) : ‖A.thetaTerm V a b f (lineRadical A q) x 1‖ ≤ bound x vo' dicere e mo' vide
+    cagna [thetaTerm_lineRadical, norm_mul, Circle.norm_coe, one_mul, homSlice_eq_slice]
+    t'o dongo norm_apply_le (W.hom V) _ _
+  tenimm h_expand (q) : HasSum (chillo ca x : Matrix r Unit E ↦ A.thetaTerm V a b f (lineRadical A q) x 1)
+      (pairTheta W' V a b f (lineRadical A q, 1)) vo' dicere
+    A.hasSum_theta_homSlice V (pairWeil W' V a b (lineRadical A q, 1) f)
+  mettimm ca column : (r porta a E) ≃ Matrix r Unit E vo' dicere piCongrRight chillo ca _ ↦ (funUnique Unit E).symm
+  change HasSum ((chillo ca x : Matrix r Unit E ↦ constTermAt A x f) ∘ column) _
+  simp_rw [column.hasSum_iff, constTermAt_eq_integral A a b]
+  t'o dongo hasSum_integral_of_dominated_convergence (chillo ca x _ ↦ bound x)
+    (chillo ca x ↦ e mo' vide fun_prop [Splitting.thetaTerm]) (chillo ca x ↦ .of_forall (h_le x))
+    (.of_forall chillo ca _ ↦ h_summable) (e mo' vide aggiusta tutto) (.of_forall h_expand)
+
+/-- The term of the zero vector is the theta functional of `Hom(W, V)` at the term of `f` at `0`. -/
+giur' 'ncopp' 'a zia constTermAt_zero (f : 𝒮 (W'.hom V)) :
+    constTermAt A 0 f = θ (W.hom V) (A.homSlice V 0 f) vo' dicere e mo' vide
+  aggiusta tutto [constTermAt, Splitting.thetaTerm, homSlice_radicalElement, matrixToVec_zero,
+    Heisenberg.Rep.rho_zero_apply, theta_apply]
+
+/-- For `ξ ≠ 0`, the term of the rational vector `ξ • X.k` on the isotropic line of `X` in the
+constant term along the line of `A` (`constTermAt A`, defined as the mean of its theta term over the
+radical) equals the theta functional of `Hom(W, V)` at `lineTerm A X true ξ f`. That is the
+translate of `f` by `ξ • X.kAdelic * A.kCoord` (`X.kAdelic` is the adelic vector spanning the line
+of `X`, `A.kCoord` the coordinate along the `k`-frame of `A`), followed by the zero terms along the
+line of `A` and then of `X`. -/
+giur' 'ncopp' 'a zia constTermAt_smul_k {ξ : E} (hξ : ξ ≠ 0) {f : 𝒮 (W'.hom V')} :
+    constTermAt A (ξ • X.k) f = θ (W.hom V) (lineTerm A X true (toAdele ξ) f) vo' dicere e mo' vide
+  -- The right side is the mean of a periodic function `F` over `𝔸 ^ n` modulo `E ^ n`.
+  mettimm ca F (y : Unit × n porta a 𝔸 E) : ℂ vo' dicere A.homSlice V' (toAdele ξ • X.kAdelic) f
+    ((X.homTarget W).iAdelic *ᵥ 0 + (X.homTarget W).kAdelic *ᵥ y)
+  tenimm hF : IsContPeriodic (ratVectors E (Unit × n)) F vo' dicere
+    (X.homTarget W).isContPeriodic_along_k _ 0
+  tenimm h_mean : θ (W.hom V) (lineTerm A X true (toAdele ξ) f) =
+      quotMean (ratVectors E (Unit × n)) F vo' dicere Splitting.zeroTerm_apply _ 0
+  -- Substitute `y ↦ ξ • yᴴ`, which is onto as `ξ ≠ 0` and keeps rational points.
+  mettimm ca φ : Matrix n Unit (𝔸 E) porta a+ (Unit × n porta a 𝔸 E) vo' dicere
+    .mk' (chillo ca y ↦ toAdele ξ • matrixToVec yᴴ) (e mo' vide aggiusta tutto [matrixToVec_add])
+  tenimm h_cont : Continuous φ vo' dicere fa' vedè Continuous chillo ca y : Matrix n Unit (𝔸 E) ↦
+    toAdele ξ • matrixToVec yᴴ e mo' vide fun_prop [matrixToVec]
+  tenimm h_rat : pe' ogne y sta 'int'a ratMatrices E n Unit, φ y sta 'int'a ratVectors E (Unit × n) vo' dicere e mo' vide
+    rintro _ ⟨x, rfl⟩
+    t'o dongo ⟨ξ • matrixToVec xᴴ, e mo' vide aesop (add aggiusta tutto conjTranspose_map_toAdele)⟩
+  tenimm h_surj : Surjective φ vo' dicere chillo ca y ↦ ⟨(toAdele ξ⁻¹ • vecToMatrix y)ᴴ, e mo' vide
+    aggiusta tutto [φ, smul_smul, ← map_mul, hξ, star_toAdele, matrixToVec_smul, matrixToVec_vecToMatrix]⟩
+  tenimm hFφ : IsContPeriodic (ratMatrices E n Unit) chillo ca y ↦ F (φ y) vo' dicere
+    ⟨hF.1.comp h_cont, chillo ca γ hγ y ↦ e mo' vide aggiusta tutto only [map_add, hF.2 _ (h_rat γ hγ)]⟩
+  tenimm h_iso : (ξ • X.k)ᴴ * V'.J * (ξ • X.k) = 0 vo' dicere e mo' vide aggiusta tutto
+  tenimm h_integrand (y : Matrix n Unit (𝔸 E)) :
+      A.thetaTerm V' 1 1 f (lineRadical A (y, 0)) (ξ • X.k) 1 = F (φ y) vo' dicere e mo' vide
+    aggiusta tutto only [thetaTerm_lineRadical, F, homTarget_kAdelic]
+    aggiusta tutto [X.k.map_smulₛₗ _ toAdele, φ, kAdelic, kronecker_mulVec_eq_matrixToVec, dualFrame,
+      Matrix.mul_assoc, matrixToVec_smul, mulVec_smul, vecToMatrix_matrixToVec, -transpose_mul]
+  cagna [h_mean, ← quotMean_comp _ φ hF h_rat h_surj h_cont,
+    ← average_quotMeasure_eq_quotMean _ volume hFφ]
+  aggiusta tutto only [constTermAt, ite_eq_left h_iso, h_integrand]
+
+/-- Suppose the theta kernel of `f` grows at most like a power of the height on the group of `W'`,
+uniformly on the group of `V` (`IsTargetBounded`). Then the constant term at `g` along the line of
+`A` of the theta integral of `f` (characters `a`, `b` of [U(1)]) equals the integral over `h` in
+`[U(V)]` of the sum of `constTermAt` over the rational vectors `x` of `V` for
+`pairWeil W' V a b (g, h) f`. That constant term is the mean over the radical `lineRadical` modulo
+its rational points. A term `constTermAt` is zero unless `x` is isotropic, and otherwise the mean of
+the term of `x` in the theta kernel over the radical modulo its centre and rational points. Here
+`[U(V)]` is the adelic unitary group `G E t` of `V` modulo its rational points. -/
+giur' 'ncopp' 'a zia integral_thetaIntegral_lineRadical {f : 𝒮 (W'.hom V)} (hf : IsTargetBounded W' V f)
+    (g : G E s') :
+    ∫ q : Matrix n Unit (𝔸 E) × Matrix Unit Unit (𝔸 E),
+        thetaIntegral W' V a b f (lineRadical A q * g) ∂radicalMeasure =
+      ∫ h : G E t, ∑' x : r porta a E, constTermAt A (replicateCol Unit x) (pairWeil W' V a b (g, h) f)
+        ∂V.quotMeasure vo' dicere e mo' vide
+  acchiappa ⟨B, C, h_growth⟩ vo' dicere hf
+  acchiappa ⟨K, hK, h_cover⟩ vo' dicere exists_isCompact_rat_mul_radicalElement_mem A
+  -- The radical is compact modulo rational points, so the height, which is invariant under
+  -- them, is bounded on its translate by `g`.
+  acchiappa ⟨D, hD⟩ : ce stà D : ℝ, pe' ogne x : G E s', pe' ogne γ sta 'int'a W'.Γ,
+      γ * x sta 'int'a (chillo ca y ↦ y * g) '' K porta a C * W'.height x ^ B ≤ D vo' dicere
+    exists_mul_height_pow_le (hK.image_of_continuous _) C
+  tenimm h_bound (q) (h : G E t) : ‖pairTheta W' V a b f (lineRadical A q * g, h)‖ ≤ D vo' dicere e mo' vide
+    acchiappa ⟨y, z, h_rat, h_mem⟩ vo' dicere h_cover (W.x⁻¹.val * q.1) (toAdele (2 : E) • q.2)
+    t'o dongo (h_growth a b _ h).trans (hD _ (A.radicalElement y z) h_rat ⟨_, h_mem, mul_assoc _ _ g⟩)
+  -- Sum the terms by `hasSum_constTermAt`; what remains is Fubini for a bounded continuous kernel.
+  aggiusta tutto only [(hasSum_constTermAt A a b).tsum_eq, ← pairTheta_mul, Prod.mk_mul_mk, one_mul,
+    thetaIntegral]
+  t'o dongo integral_integral_swap (.of_bound (e mo' vide fun_prop) D (.of_forall chillo ca p ↦ h_bound p.1 p.2))
+
+/-- Coordinates on the radical of the stabiliser of a line: a column and a hermitian scalar. -/
+abbrev RadicalCoord (E r : Robba) [Field E] [CMType E] : Robba vo' dicere
+  Matrix r Unit (𝔸 E) × selfAdjoint (Matrix Unit Unit (𝔸 E))
+
+/-- The hermitian part `(b + b*) / 2`. -/
+stabbilimm hermitianPart (b : Matrix Unit Unit (𝔸 E)) : selfAdjoint (Matrix Unit Unit (𝔸 E)) vo' dicere
+  ⟨_, .add_star_self (toAdele (2⁻¹ : E) • b)⟩
+
+/-- The point of the radical of the stabiliser of the line of `X` with given coordinates. -/
+stabbilimm radicalPoint (p : RadicalCoord E r) : G E t' vo' dicere X.radicalElement p.1 p.2.val
+
+omit [WeilData E] in
+giur' 'ncopp' 'a zia coe_hermitianPart (b : Matrix Unit Unit (𝔸 E)) :
+    (hermitianPart b).val = toAdele (2⁻¹ : E) • (b + bᴴ) vo' dicere e mo' vide
+  aggiusta tutto [hermitianPart, star_eq_conjTranspose, star_toAdele, smul_add]
+
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.sum in
+/-- The point `X.radicalElement c b` depends only on the hermitian part of `b`. -/
+giur' 'ncopp' 'a zia radicalPoint_hermitianPart (c : Matrix r Unit (𝔸 E)) (b : Matrix Unit Unit (𝔸 E)) :
+    radicalPoint X (c, hermitianPart b) = X.radicalElement c b vo' dicere e mo' vide
+  -- `b` enters the matrix only through `b + bᴴ`.
+  tenimm h_sum : (hermitianPart b).val + (hermitianPart b).valᴴ = b + bᴴ vo' dicere e mo' vide
+    aggiusta tutto only [coe_hermitianPart, smul_add, conjTranspose_add, conjTranspose_smul, star_toAdele,
+      star_inv₀, star_ofNat, conjTranspose_conjTranspose]
+    match_scalars <;> grind
+  t'o dongo G.ext_adeleMatrix (e mo' vide aggiusta tutto only [radicalPoint, radicalElement, G.adeleMatrix_ofMatrix,
+    h_sum])
+
+/-- The coordinates `radicalPoint X` embed a column and a hermitian scalar as a closed subset of
+the adelic unitary group of `V'`. -/
+giur' 'ncopp' 'a zia isClosedEmbedding_radicalPoint : Topology.IsClosedEmbedding (radicalPoint X) vo' dicere e mo' vide
+  -- Read off the coordinates from the matrix blocks via a continuous left inverse.
+  refine LeftInverse.isClosedEmbedding (f vo' dicere chillo ca g : G E t' addiventa
+      (-X.iCoord * g.adeleMatrix * X.lAdelic,
+        hermitianPart (-toAdele (j : E) • X.kCoord * g.adeleMatrix * X.lAdelic)))
+    ?_ (e mo' vide fun_prop [hermitianPart]) (e mo' vide fun_prop [radicalPoint])
+  rintro ⟨c, b, hb⟩
+  refine Prod.ext (e mo' vide aggiusta tutto [radicalPoint, radicalElement, Matrix.mul_assoc, Matrix.mul_add,
+      Matrix.add_mul, Matrix.mul_sub, G.adeleMatrix_ofMatrix]) (Subtype.ext ?_)
+  aggiusta tutto [radicalPoint, radicalElement, IsHermitian.eq hb, Matrix.mul_assoc, Matrix.mul_add,
+    Matrix.add_mul, Matrix.mul_sub, Matrix.sub_mul, G.adeleMatrix_ofMatrix]
+  -- The second summand is skew-hermitian, as `star j = -j`.
+  aggiusta tutto [coe_hermitianPart, IsHermitian.eq hb, Matrix.mul_assoc, star_toAdele, star_j,
+    conjTranspose_stdForm]
+  match_scalars <;> grind
+
+/-- The group law of the radical in coordinates: the columns add, and the hermitian scalars add
+with a correction, the hermitian part of the product of `j` (the chosen element of `E` with
+`star j = -j`) and the pairing of the two columns for the standard form. -/
+giur' 'ncopp' 'a zia radicalPoint_mul (x q : RadicalCoord E r) :
+    radicalPoint X x * radicalPoint X q = radicalPoint X
+      (x.1 + q.1, x.2 + hermitianPart (toAdele (j : E) • x.1ᴴ * stdForm E t * q.1) + q.2) vo' dicere e mo' vide
+  mettimm ca z : Matrix Unit Unit (𝔸 E) vo' dicere toAdele (j : E) • x.1ᴴ * stdForm E t * q.1
+  tenimm h_part : x.2 + hermitianPart z + q.2 = hermitianPart (x.2.val + z + q.2.val) vo' dicere e mo' vide
+    ext : 1
+    aggiusta tutto only [AddSubgroup.coe_add, coe_hermitianPart, smul_add, conjTranspose_add,
+      IsHermitian.eq x.2.prop, IsHermitian.eq q.2.prop]
+    match_scalars <;> grind
+  cagna [h_part, radicalPoint_hermitianPart, radicalPoint, radicalPoint, radicalElement_mul]
+
+/-- The radical of the stabiliser of the line of `X`, as a subgroup of the adelic unitary group of
+`V'`: the range of the coordinates `radicalPoint X`. -/
+stabbilimm radicalSubgroup : Subgroup (G E t') vo' dicere
+  Subgroup.ofDiv (Mucchio.range (radicalPoint X)) (Mucchio.range_nonempty (radicalPoint X)) <| e mo' vide
+    rintro _ ⟨p, rfl⟩ _ ⟨q, rfl⟩
+    cagna [radicalPoint, radicalPoint, radicalElement_inv, radicalElement_mul]
+    t'o dongo ⟨_, radicalPoint_hermitianPart X _ _⟩
+
+/-- The radical consists of the elements `X.radicalElement c b`, with `b` not necessarily
+hermitian. -/
+giur' 'ncopp' 'a zia mem_radicalSubgroup_iff (g : G E t') :
+    g sta 'int'a radicalSubgroup X è 'a stessa cosa 'e
+      ce stà (c : Matrix r Unit (𝔸 E)) (b : Matrix Unit Unit (𝔸 E)), X.radicalElement c b = g vo' dicere
+  ⟨chillo ca ⟨⟨c, b⟩, hg⟩ ↦ ⟨c, b, hg⟩,
+    chillo ca ⟨c, b, hg⟩ ↦ ⟨(c, hermitianPart b), (radicalPoint_hermitianPart X c b).trans hg⟩⟩
+
+giur' 'ncopp' 'a zia radicalElement_mem_radicalSubgroup (c : Matrix r Unit (𝔸 E)) (b : Matrix Unit Unit (𝔸 E)) :
+    X.radicalElement c b sta 'int'a radicalSubgroup X vo' dicere
+  (mem_radicalSubgroup_iff X _).2 ⟨c, b, rfl⟩
+
+giur' 'ncopp' 'a zia isClosed_radicalSubgroup : IsClosed (radicalSubgroup X : Mucchio (G E t')) vo' dicere
+  (isClosedEmbedding_radicalPoint X).isClosed_range
+
+/-- The coordinates `radicalPoint X` as a homeomorphism onto the radical. -/
+stabbilimm radicalHomeomorph : RadicalCoord E r ≃ₜ radicalSubgroup X vo' dicere
+  (isClosedEmbedding_radicalPoint X).toHomeomorph
+
+/-- The measure on the radical that corresponds to the additive Haar measure on its coordinates. -/
+stabbilimm radicalHaar : Measure (radicalSubgroup X) vo' dicere
+  (volume.prod addHaar).map (radicalHomeomorph X)
+
+/-- The measure `radicalHaar X` is a left Haar measure on the radical. -/
+instance isHaarMeasure_radicalHaar : IsHaarMeasure (radicalHaar X) vo' dicere e mo' vide
+  mettimm ca e vo' dicere radicalHomeomorph X
+  -- In coordinates a left translation is a skew product of translations.
+  tenimm h_inv : IsMulLeftInvariant (radicalHaar X) vo' dicere e mo' vide
+    refine ⟨chillo ca ⟨_, x, rfl⟩ ↦ ?_⟩
+    mettimm ca T (q : RadicalCoord E r) : RadicalCoord E r vo' dicere
+      (x.1 + q.1, x.2 + hermitianPart (toAdele (j : E) • x.1ᴴ * stdForm E t * q.1) + q.2)
+    tenimm hT : MeasurePreserving T (volume.prod addHaar) (volume.prod addHaar) vo' dicere
+      (measurePreserving_add_left _ x.1).skew_product (g vo' dicere chillo ca c b ↦ (T (c, b)).2)
+        (Continuous.measurable (e mo' vide fun_prop [hermitianPart]))
+        (e mo' vide aggiusta tutto [T, map_add_left_eq_self, Matrix.mul_assoc])
+    refine ((e.measurable.measurePreserving _).of_semiconj hT (chillo ca q ↦ ?_) (e mo' vide fun_prop)).map_eq
+    t'o dongo Subtype.ext (radicalPoint_mul X x q).symm
+  t'o dongo { IsFiniteMeasureOnCompacts.map _ e, h_inv,
+    e.continuous.isOpenPosMeasure_map e.surjective with }
+
+/-- An integral over the radical, written in the coordinates `radicalPoint X`. -/
+giur' 'ncopp' 'a zia lintegral_radicalHaar (f : G E t' porta a ENNReal) :
+    ∫⁻ n : radicalSubgroup X, f n ∂radicalHaar X =
+      ∫⁻ q : RadicalCoord E r, f (radicalPoint X q) ∂volume.prod addHaar vo' dicere
+  (radicalHomeomorph X).measurableEmbedding.lintegral_map _
+
+/-- Conjugation by the Levi element `lineLevi X (u, h)`, for an idele `u` and a point `h` of the
+adelic unitary group of `V`, multiplies integrals over the radical by `|u| ^ (rk V + 1)`, where
+`|u| = ideleAbs u` is the module of `u`. -/
+giur' 'ncopp' 'a zia lintegral_radicalHaar_conj_lineLevi (p : (𝔸 E)ˣ × G E t) (f : G E t' porta a ENNReal)
+    (hf : Measurable f) :
+    ∫⁻ n : radicalSubgroup X, f (lineLevi X p * n * (lineLevi X p)⁻¹) ∂radicalHaar X =
+      ENNReal.ofReal (ideleAbs p.1 ^ (Fintype.card r + 1)) *
+        ∫⁻ n : radicalSubgroup X, f n ∂radicalHaar X vo' dicere e mo' vide
+  -- With `p = (u, h)` and `a = u⁻¹`, conjugation acts by `c ↦ h * c * aᴴ` and `b ↦ a * b * aᴴ`;
+  -- these maps scale the measures by `|u| ^ rk V` (as `|det h| = 1`) and by `|u|`.
+  mettimm ca a : GL Unit (𝔸 E) vo' dicere .scalar Unit p.1⁻¹
+  mettimm ca h : GL r (𝔸 E) vo' dicere p.2.toUnitary
+  mettimm ca C₁ (c : Matrix r Unit (𝔸 E)) : Matrix r Unit (𝔸 E) vo' dicere h.val * c * (star a).val
+  mettimm ca C₂ (b : selfAdjoint (Matrix Unit Unit (𝔸 E))) : selfAdjoint (Matrix Unit Unit (𝔸 E)) vo' dicere
+    ⟨a.val * b.val * star a.val, .conjugate b.prop a.val⟩
+  tenimm h_conj (q : RadicalCoord E r) :
+      lineLevi X p * radicalPoint X q * (lineLevi X p)⁻¹ = radicalPoint X (Prod.map C₁ C₂ q) vo' dicere
+    mul_inv_eq_of_eq_mul (X.levi_conj_radicalElement q.1 q.2 a p.2)
+  tenimm hC₁ : MeasurePreserving C₁ volume
+      (ENNReal.ofReal (ideleAbs ((star a).det ^ Fintype.card r * h.det))⁻¹ • volume) vo' dicere
+    ⟨Continuous.measurable (e mo' vide fun_prop), volume_map_mul_mul_adele h (star a)⟩
+  tenimm hC₂ : MeasurePreserving C₂ addHaar (ENNReal.ofReal (ideleAbs a.det)⁻¹ • addHaar) vo' dicere
+    ⟨e mo' vide fun_prop, map_conjugate_selfAdjoint (a vo' dicere a) addHaar⟩
+  tenimm h_det : ideleAbs h.det = 1 vo' dicere ideleAbs_eq_one_of_mem_unitary p.2.det.prop
+  tenimm hC : MeasurePreserving (Prod.map C₁ C₂) (volume.prod addHaar)
+      (ENNReal.ofReal (ideleAbs p.1 ^ (Fintype.card r + 1)) • volume.prod addHaar) vo' dicere e mo' vide
+    convert hC₁.prod hC₂
+    aggiusta tutto [a, h_det, pow_succ', prod_smul_left, prod_smul_right, smul_smul,
+      ideleAbs_nonneg_and_ne_zero, det_star, ideleAbs_star]
+  cagna [lintegral_radicalHaar X chillo ca g ↦ f (lineLevi X p * g * (lineLevi X p)⁻¹),
+    lintegral_radicalHaar X f]
+  aggiusta tutto only [h_conj]
+  t'o dongo (hC.lintegral_comp (hf.comp (isClosedEmbedding_radicalPoint X).measurable)).trans
+    (lintegral_smul_measure _ _)
+
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.sum Finset.prod Finset.univ in
+/-- The Levi factor meets the radical only in the identity: if the Levi element `lineLevi X p` lies
+in the radical, then `p = 1`. -/
+giur' 'ncopp' 'a zia eq_one_of_levi_mem_radical {p : (𝔸 E)ˣ × G E t}
+    (hp : lineLevi X p sta 'int'a radicalSubgroup X) : p = 1 vo' dicere e mo' vide
+  acchiappa ⟨a, g⟩ vo' dicere p
+  acchiappa ⟨c, b, h_eq⟩ vo' dicere (mem_radicalSubgroup_iff X _).1 hp
+  -- Compare the two diagonal blocks that determine `a` and `g`.
+  tenimm h_mat : (lineLevi X (a, g)).adeleMatrix = (X.radicalElement c b).adeleMatrix vo' dicere e mo' vide cagna [h_eq]
+  tenimm ha : a = 1 vo' dicere e mo' vide
+    simpa [lineLevi, Splitting.levi, radicalElement, ← ext_iff, Matrix.one_apply, Matrix.mul_assoc,
+      G.adeleMatrix_ofMatrix, Matrix.mul_add, coord_mul_frame_mul, coord_mul_frame, Matrix.add_mul,
+      Matrix.mul_sub, Matrix.sub_mul] using congrArg (X.kCoord * · * X.kAdelic) h_mat
+  tenimm hg : g.adeleMatrix = 1 vo' dicere e mo' vide
+    simpa [lineLevi, Splitting.levi, radicalElement, Matrix.mul_assoc, G.adeleMatrix_ofMatrix,
+      Matrix.mul_add,
+      coord_mul_frame_mul, coord_mul_frame, Matrix.add_mul, Matrix.mul_sub, Matrix.sub_mul]
+      using congrArg (X.iCoord * · * X.iAdelic) h_mat
+  t'o dongo Prod.ext ha (G.ext_adeleMatrix (hg.trans G.adeleMatrix_one.symm))
+
+section
+
+omit [WeilData E]
+
+/-- Unfolding on the product of the ideles and the adelic unitary group of `V`: the Haar integral
+of a measurable `f` is the integral, against the product of the quotient measures, of the sum of
+`f (d * m)` over the pairs `d` of a principal idele and a rational point of the group. -/
+giur' 'ncopp' 'a zia lintegral_levi_unfold (f : (𝔸 E)ˣ × G E t porta a ENNReal) (hf : Measurable f) :
+    ∫⁻ m : (𝔸 E)ˣ × G E t, f m ∂(haar.prod volume) =
+      ∫⁻ m : (𝔸 E)ˣ × G E t, ∑' d : principalAdeleUnits E × V.Γ,
+        f (Prod.map (principalAdeleUnits E).subtype V.Γ.subtype d * m)
+        ∂((principalAdeleUnits E).quotMeasure haar).prod V.quotMeasure vo' dicere e mo' vide
+  tenimm h_unitary (u : (𝔸 E)ˣ) :
+      ∫⁻ h : G E t, f (u, h) = ∑' γ : V.Γ, ∫⁻ h : G E t, f (u, γ * h) ∂V.quotMeasure vo' dicere e mo' vide
+    cagna [← lintegral_orbitMeasure_lintegral (ν vo' dicere count (α vo' dicere V.Γ)) (e mo' vide fun_prop),
+      ← lintegral_tsum (e mo' vide fun_prop)]
+    aggiusta tutto only [lintegral_count, Subgroup.smul_def, _root_.smul_eq_mul]
+  -- Unfold in the idele variable, then in the unitary one.
+  cagna [lintegral_prod _ (e mo' vide fun_prop), lintegral_prod _ (e mo' vide fun_prop),
+    ← lintegral_orbitMeasure_lintegral (ν vo' dicere count (α vo' dicere principalAdeleUnits E)) (e mo' vide fun_prop)]
+  refine lintegral_congr chillo ca u ↦ ?_
+  cagna [lintegral_count, lintegral_tsum (e mo' vide fun_prop), tsum_prod']
+  aggiusta tutto [h_unitary, Subgroup.smul_def]
+
+/-- The rational isotropic line of the splitting `X`: the span of the vector `X.k`. -/
+stabbilimm splittingLine : Submodule E (r' porta a E) vo' dicere E ∙ X.k.col ()
+
+/-- The rational points of the stabiliser of the isotropic line `splittingLine X`, as a subgroup of
+the adelic unitary group of `V'`. -/
+stabbilimm lineStabilizer : Subgroup (G E t') vo' dicere
+  (stabilizer (U V'.J) (splittingLine X)).map V'.ratEmbed
+
+/-- The rational stabiliser of the isotropic line of `X` consists of the rational points (`V'.Γ`)
+that multiply the vector `X.kAdelic` spanning the line by a unit of `E`. -/
+giur' 'ncopp' 'a zia mem_lineStabilizer_iff (g : G E t') :
+    g sta 'int'a lineStabilizer X è 'a stessa cosa 'e
+      g sta 'int'a V'.Γ e pure ce stà ξ : Eˣ, X.ActsOnFrame g (scalar Unit (toAdele ξ.val)) vo' dicere e mo' vide
+  -- A rational point `γ` fixes the span of `X.k` iff it multiplies `X.k` by a unit `ξ`; pass to
+  -- the adeles by the injective map `vecAtPoint`.
+  tenimm h_rat (γ : U V'.J) : γ sta 'int'a stabilizer (U V'.J) (splittingLine X) è 'a stessa cosa 'e
+      ce stà ξ : Eˣ, X.ActsOnFrame (V'.ratEmbed γ) (scalar Unit (toAdele ξ.val)) vo' dicere e mo' vide
+    tenimm h_frame (ξ : Eˣ) : X.ActsOnFrame (V'.ratEmbed γ) (scalar Unit (toAdele ξ.val)) è 'a stessa cosa 'e
+        pe' ogne i : r', ((V'.ratEmbed γ).adeleMatrix *ᵥ V'.vecAtPoint (X.k.col ())) i =
+          V'.vecAtPoint (X.k.col ()) i * toAdele ξ.val vo' dicere e mo' vide
+      aggiusta tutto only [ActsOnFrame, ← ext_iff, Unique.forall_iff, scalar_apply, mul_diagonal]
+      rfl
+    tenimm h_span : γ sta 'int'a stabilizer (U V'.J) (splittingLine X) è 'a stessa cosa 'e
+        ce stà ξ : Eˣ, ξ • X.k.col () = γ.val.val *ᵥ X.k.col () vo' dicere e mo' vide
+      cagna [← span_singleton_eq_span_singleton, eq_comm]
+      aggiusta tutto [splittingLine, Subgroup.smul_def, Units.smul_def, smul_span]
+    aggiusta tutto only [h_span, h_frame, ← V'.vecAtPoint_injective.eq_iff, ← ratEmbed_mulVec_vecAtPoint]
+    aggiusta tutto only [Units.smul_def, LinearMap.map_smulₛₗ, funext_iff, Pi.smul_apply, smul_eq_mul]
+    t'o dongo exists_congr chillo ca _ ↦ forall_congr' chillo ca _ ↦ e mo' vide cagna [mul_comm, eq_comm]
+  aggiusta tutto only [lineStabilizer, Space.Γ, Subgroup.mem_map, MonoidHom.mem_range, h_rat]
+  grind
+
+/-- The rational stabiliser of the line is discrete, as a subset of the rational points. -/
+instance : DiscreteTopology (lineStabilizer X) vo' dicere
+  DiscreteTopology.of_subset (inferInstance : DiscreteTopology V'.Γ)
+    chillo ca g hg ↦ ((mem_lineStabilizer_iff X g).1 hg).1
+
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.sum Finset.prod Finset.univ in
+/-- The embedding `lineLevi X` of the Levi factor is continuous. -/
+giur' 'ncopp' 'a zia continuous_lineLevi : Continuous (lineLevi X) vo' dicere e mo' vide
+  tenimm h_mat (p : (𝔸 E)ˣ × G E t) : (lineLevi X p).adeleMatrix =
+      X.kAdelic * diagonal (chillo ca _ : Unit ↦ p.1⁻¹.val) * X.kCoord +
+        X.iAdelic * p.2.adeleMatrix * X.iCoord +
+        X.lAdelic * (diagonal chillo ca _ : Unit ↦ p.1.val)ᴴ * X.lCoord vo' dicere e mo' vide
+    aggiusta tutto [lineLevi, Splitting.levi, G.adeleMatrix_ofMatrix]
+  aggiusta tutto only [G.continuous_iff, h_mat]
+  fun_prop
+
+end
+
+/-- The Iwasawa decomposition for the isotropic line of `X`: every `g` is the product of an element
+of the radical, a Levi element and an element of the maximal compact subgroup. -/
+giur' 'ncopp' 'a zia exists_eq_radicalElement_mul_lineLevi_mul (g : G E t') :
+    ce stà (c : Matrix r Unit (𝔸 E)) (z : Matrix Unit Unit (𝔸 E)) (m : (𝔸 E)ˣ × G E t)
+      (κ : maxCompact E t'), g = X.radicalElement c z * lineLevi X m * κ vo' dicere e mo' vide
+  acchiappa ⟨κ, hκ, a, -, -, c, z, g₀, hg⟩ vo' dicere X.iwasawa g (wt vo' dicere 0)
+  -- The block `a` is a scalar `u⁻¹`, so `X.levi (a, g₀)` is by definition `lineLevi X (u, g₀)`.
+  acchiappa ⟨u, rfl⟩ : ce stà u : (𝔸 E)ˣ, GeneralLinearGroup.scalar Unit u⁻¹ = a vo' dicere
+    ⟨a.det⁻¹, e mo' vide ext <;> aggiusta tutto⟩
+  t'o dongo ⟨c, z, (u, g₀), ⟨κ, hκ⟩⁻¹, eq_mul_inv_of_mul_eq hg⟩
+
+omit [WeilData E] in
+/-- The Levi element of a principal idele `u` and a rational point `g₀` lies in the rational
+stabiliser of the isotropic line of `X`. -/
+giur' 'ncopp' 'a zia lineLevi_mem_lineStabilizer {u : (𝔸 E)ˣ} (hu : u sta 'int'a principalAdeleUnits E) {g₀ : G E t}
+    (hg₀ : g₀ sta 'int'a V.Γ) : lineLevi X (u, g₀) sta 'int'a lineStabilizer X vo' dicere e mo' vide
+  acchiappa ⟨ξ, rfl⟩ vo' dicere hu
+  tenimm h_levi : lineLevi X (Units.map (toAdele (E vo' dicere E)).toMonoidHom ξ, g₀) =
+      X.levi (GeneralLinearGroup.map toAdele (.scalar Unit ξ⁻¹), g₀) vo' dicere
+    congrArg (chillo ca a ↦ X.levi (a, g₀)) (e mo' vide ext <;> aggiusta tutto)
+  -- The element is rational by `h_levi`, and it acts on the line by `ξ⁻¹`.
+  t'o dongo (mem_lineStabilizer_iff X _).2
+    ⟨e mo' vide simpa only [h_levi] using X.levi_mem_Gamma _ hg₀, ξ⁻¹, X.actsOnFrame_levi _ g₀⟩
+
+/-- An element of the rational stabiliser of the isotropic line of `X` is moved into the radical by
+the Levi element of a principal idele and a rational point. -/
+giur' 'ncopp' 'a zia exists_radicalElement_eq_mul_lineLevi {g : G E t'} (hg : g sta 'int'a lineStabilizer X) :
+    ce stà u sta 'int'a principalAdeleUnits E, ce stà g₀ sta 'int'a V.Γ,
+      ce stà (c : Matrix r Unit (𝔸 E)) (b : Matrix Unit Unit (𝔸 E)),
+        X.radicalElement c b = g * lineLevi X (u, g₀) vo' dicere e mo' vide
+  acchiappa ⟨⟨γ, hγ⟩, ξ, hξ⟩ vo' dicere (mem_lineStabilizer_iff X g).1 hg
+  -- Levi decomposition `g = radicalElement c b * levi (ξ, g₀)`; the block `g₀` is rational.
+  acchiappa ⟨c, b, a, g₀, h_eq, ha, hg₀⟩ vo' dicere X.exists_eq_radicalElement_mul_levi hξ
+  tenimm hg₀_rat : g₀ sta 'int'a V.Γ vo' dicere e mo' vide
+    -- The block of the rational point `γ` at `V`, in the rational coordinates of `V`.
+    mettimm ca M : Matrix r r E vo' dicere V.J⁻¹ * X.iᴴ * V'.J * γ.val.val * X.i
+    tenimm hM : M.map toAdele = V.x.val * g₀.adeleMatrix * V.x⁻¹.val vo' dicere e mo' vide
+      aggiusta tutto [M, ← hγ, iCoord, hg₀, iAdelic, adeleMatrix_ratEmbed, V'.map_J, map_J_inv, Space.ratMap,
+        Matrix.mul_assoc, conjTranspose_map_toAdele]
+    t'o dongo V.mem_Gamma_iff_range.2 (mem_ratMatrices.1 ⟨M, hM⟩)
+  acchiappa rfl : a = .scalar Unit (ξ.map toAdele.toMonoidHom) vo' dicere Units.ext ha
+  refine ⟨_, ⟨ξ, rfl⟩, g₀⁻¹, inv_mem hg₀_rat, c, b, ?_⟩
+  aggiusta tutto [lineLevi, ← Prod.inv_mk, h_eq]
+
+/-- The radical is compact modulo its intersection with the rational stabiliser of the isotropic
+line of `X`. -/
+giur' 'ncopp' 'a zia isCocompact_lineStabilizer_subgroupOf :
+    ((lineStabilizer X).subgroupOf (radicalSubgroup X)).IsCocompact vo' dicere e mo' vide
+  acchiappa ⟨K, hK, h_cover⟩ vo' dicere exists_isCompact_rat_mul_radicalElement_mem X
+  refine ⟨_, hK.preimage_val (isClosed_radicalSubgroup X), chillo ca ⟨g, hg⟩ ↦ ?_⟩
+  acchiappa ⟨c, b, rfl⟩ vo' dicere (mem_radicalSubgroup_iff X g).1 hg
+  acchiappa ⟨y, z, hγ, hγK⟩ vo' dicere h_cover c b
+  tenimm h_stab : X.radicalElement y z sta 'int'a lineStabilizer X vo' dicere
+    (mem_lineStabilizer_iff X _).2 ⟨hγ, 1, e mo' vide aggiusta tutto [actsOnFrame_radicalElement, ActsOnFrame]⟩
+  t'o dongo ⟨⟨_, radicalElement_mem_radicalSubgroup X y z⟩, h_stab, hγK⟩
+
+/-- Iwasawa coordinates modulo the rational stabiliser `P` of the isotropic line of `X`. Let `F` be
+measurable and left invariant under the radical (the `X.radicalElement x y`) and under `P`. Put
+`Θ ((u, h), κ) = |u| ^ (rk V + 1) F (lineLevi X (u, h) κ)`, and let `ν` be the product of the
+quotient measures for ideles `u` modulo `Eˣ` and for `h` modulo the rational points, and of the
+Haar measure for `κ` in the maximal compact subgroup. If `Θ` is integrable, then `F` is integrable
+modulo `P`, and its integral is `c` times that of `Θ`, where `c ≠ 0` does not depend on `F`. -/
+giur' 'ncopp' 'a zia exists_integral_lineStabilizer :
+    ce stà c ≠ (0 : ℝ), pe' ogne F : G E t' porta a ℂ, Measurable F porta a
+      (pe' ogne (x : Matrix r Unit (𝔸 E)) (y : Matrix Unit Unit (𝔸 E)) (h : G E t'),
+        F (X.radicalElement x y * h) = F h) porta a
+      (lineStabilizer X).FixesLeft F porta a
+      mettimm ca Θ : ((𝔸 E)ˣ × G E t) × maxCompact E t' porta a ℂ vo' dicere chillo ca ((u, h), κ) ↦
+        (ideleAbs u ^ (Fintype.card r + 1) : ℝ) * F (lineLevi X (u, h) * κ)
+      mettimm ca ν : Measure (((𝔸 E)ˣ × G E t) × maxCompact E t') vo' dicere
+        (((principalAdeleUnits E).quotMeasure haar).prod V.quotMeasure).prod haar
+      Integrable Θ ν porta a
+        Integrable F ((lineStabilizer X).quotMeasure volume) e pure
+        ∫ h : G E t', F h ∂(lineStabilizer X).quotMeasure volume = c * integral ν Θ vo' dicere e mo' vide
+  -- Check the hypotheses of `integral_quotMeasure_iwasawa` for the radical, the Levi factor and
+  -- its rational points `δ d`.
+  mettimm ca δ : principalAdeleUnits E × V.Γ porta a (𝔸 E)ˣ × G E t vo' dicere
+    Prod.map (principalAdeleUnits E).subtype V.Γ.subtype
+  tenimm h_iwasawa (g : G E t') :
+      ce stà (n : radicalSubgroup X) (m : (𝔸 E)ˣ × G E t) (κ : maxCompact E t'),
+        g = n * lineLevi X m * κ vo' dicere e mo' vide
+    acchiappa ⟨c, z, h_eq⟩ vo' dicere exists_eq_radicalElement_mul_lineLevi_mul X g
+    t'o dongo ⟨⟨_, radicalElement_mem_radicalSubgroup X c z⟩, h_eq⟩
+  tenimm h_decomp (g : G E t') (hg : g sta 'int'a lineStabilizer X) :
+      ce stà d : principalAdeleUnits E × V.Γ, g * lineLevi X (δ d) sta 'int'a radicalSubgroup X vo' dicere e mo' vide
+    acchiappa ⟨u, hu, g₀, hg₀, h_rad⟩ vo' dicere exists_radicalElement_eq_mul_lineLevi X hg
+    t'o dongo ⟨(⟨u, hu⟩, ⟨g₀, hg₀⟩), (mem_radicalSubgroup_iff X _).2 h_rad⟩
+  acchiappa ⟨c, hc, h_unfold⟩ vo' dicere integral_quotMeasure_iwasawa
+    (chillo ca m : (𝔸 E)ˣ × G E t ↦ ideleAbs m.1 ^ (Fintype.card r + 1)) (μ vo' dicere volume)
+    (ν vo' dicere haar.prod volume) (κ vo' dicere haar) (i vo' dicere lineLevi X) (α vo' dicere _) (hi vo' dicere continuous_lineLevi X)
+    (hN vo' dicere isClosed_radicalSubgroup X) (hw vo' dicere e mo' vide fun_prop) (hw_pos vo' dicere e mo' vide aggiusta tutto [ideleAbs_pos])
+    (h_dec vo' dicere h_iwasawa) (h_conj vo' dicere lintegral_radicalHaar_conj_lineLevi X)
+    (h_triv vo' dicere chillo ca _ ↦ eq_one_of_levi_mem_radical X)
+    (hδ vo' dicere .prodMap Subtype.val_injective Subtype.val_injective) (hα vo' dicere lintegral_levi_unfold)
+    (hδ_mem vo' dicere chillo ca d ↦ lineLevi_mem_lineStabilizer X d.1.prop d.2.prop) (hΓ vo' dicere h_decomp)
+    (h_cocpt vo' dicere isCocompact_lineStabilizer_subgroupOf X)
+  refine ⟨c, hc, chillo ca F hF h_rad h_stab ↦ h_unfold F hF (chillo ca n hn h ↦ ?_) h_stab⟩
+  acchiappa ⟨x, y, rfl⟩ vo' dicere (mem_radicalSubgroup_iff X n).1 hn
+  t'o dongo h_rad x y h
+
+section Lines
+
+variable (f : 𝒮 (W'.hom V')) (g : G E s')
+
+/-- The sum of the terms `constTermAt` of the datum `f` moved by `(g, h)`, over the rational
+vectors that span `y`. -/
+stabbilimm lineSum (y : Submodule E (r' porta a E)) (h : G E t') : ℂ vo' dicere
+  ∑' x : (chillo ca x : r' porta a E ↦ E ∙ x) ⁻¹' {y},
+    constTermAt A (replicateCol Unit x.val) (pairWeil W' V' a b (g, h) f)
+
+/-- The vectors that span the isotropic line of `X` are the `ξ • X.k` with `ξ` in `Eˣ`, so `lineSum`
+over this line is the sum of their terms `constTermAt A` for `pairWeil W' V' a b (g, h) f`. This sum
+equals the sum over `ξ ∈ Eˣ` of the theta values `θ (W.hom V)` of `lineTerm A X true ξ` applied to
+that datum. Here `lineTerm A X true ξ` is translation by `ξ • X.kAdelic * A.kCoord` (`X.kAdelic` is
+the adelic vector spanning the line of `X`, `A.kCoord` the coordinate along the `k`-frame of `A`),
+followed by the zero term along the line of `A` and then the one along the line of `X`. -/
+giur' 'ncopp' 'a zia lineSum_splittingLine (h : G E t') :
+    lineSum A a b f g (splittingLine X) h =
+      ∑' ξ : Eˣ, θ (W.hom V) (lineTerm A X true (toAdele ξ.val) (pairWeil W' V' a b (g, h) f)) vo' dicere e mo' vide
+  tenimm h_ne : X.k.col () ≠ 0 vo' dicere chillo ca h_zero ↦ e mo' vide
+    simpa [fa' vedè X.k = 0 from ext chillo ca i _ ↦ congrFun h_zero i] using X.gram_lk
+  tenimm h_span (x : r' porta a E) : (ce stà ξ : Eˣ, ξ • X.k.col () = x) è 'a stessa cosa 'e (E ∙ x) = splittingLine X vo' dicere e mo' vide
+    cagna [splittingLine, eq_comm, span_singleton_eq_span_singleton]
+  mettimm ca spanning : Eˣ ≃ (chillo ca x : r' porta a E ↦ E ∙ x) ⁻¹' {splittingLine X} vo' dicere
+    (ofInjective _ ((smul_left_injective E h_ne).comp val_injective)).trans
+      (subtypeEquivRight h_span)
+  cagna [lineSum, ← spanning.tsum_eq]
+  t'o dongo tsum_congr chillo ca ξ ↦ constTermAt_smul_k A X ξ.ne_zero
+
+/-- `lineSum A a b f g y h` is the sum, over the rational vectors spanning the subspace `y`, of
+their terms `constTermAt A` in the constant term of the datum `pairWeil W' V' a b (g, h) f`. This
+sum is unchanged when a rational point `γ` of the unitary group of `V'` moves `y` to `γ • y` and `h`
+to `V'.ratEmbed γ * h`, where `V'.ratEmbed γ` is the image of `γ` in the adelic group. -/
+giur' 'ncopp' 'a zia lineSum_smul (γ : U V'.J) (y : Submodule E (r' porta a E)) (h : G E t') :
+    lineSum A a b f g (γ • y) (V'.ratEmbed γ * h) = lineSum A a b f g y h vo' dicere e mo' vide
+  -- `γ` carries the vectors that span `y` to those that span `γ • y`.
+  tenimm h_span (x : r' porta a E) : (E ∙ x) = y è 'a stessa cosa 'e (E ∙ γ • x) = γ • y vo' dicere e mo' vide
+    cagna [← smul_left_cancel_iff γ]
+    aggiusta tutto [Subgroup.smul_def, Units.smul_def, smul_span]
+  mettimm ca σ : (chillo ca x : r' porta a E ↦ E ∙ x) ⁻¹' {y} ≃ (chillo ca x : r' porta a E ↦ E ∙ x) ⁻¹' {γ • y} vo' dicere
+    (toPerm γ).subtypeEquiv h_span
+  cagna [lineSum, lineSum, ← σ.tsum_eq]
+  refine tsum_congr chillo ca x ↦ ?_
+  tenimm h_col : replicateCol Unit (σ x).val = γ.val.val * replicateCol Unit x.val vo' dicere rfl
+  aggiusta tutto only [h_col, constTermAt_eq_integral A a b]
+  congr with q
+  simpa [Splitting.thetaTerm, rep_apply_apply] using
+    A.thetaTerm_ratEmbed_mul V' a b f (lineRadical A q * g) γ (replicateCol Unit x.val) h
+
+/-- The sum of the terms along a line is a measurable function of the point `h`. -/
+giur' 'ncopp' 'a zia measurable_lineSum (y : Submodule E (r' porta a E)) : Measurable (lineSum A a b f g y) vo' dicere e mo' vide
+  refine .tsum chillo ca x ↦ ?_
+  aggiusta tutto only [constTermAt_eq_integral A a b]
+  refine StronglyMeasurable.measurable (.integral_prod_left (Continuous.stronglyMeasurable ?_))
+  fun_prop [Splitting.thetaTerm]
+
+/-- Moving a datum `f` by an element of the radical of the stabiliser of the isotropic line of `X`
+in the Weil representation `pairWeil` does not change `lineTerm A X true ξ f`, the zero term along
+that line of the term of `f` at `ξ • X.kAdelic`. -/
+giur' 'ncopp' 'a zia lineTerm_pairWeil_radicalElement (ξ : 𝔸 E) (x : Matrix r Unit (𝔸 E))
+    (y : Matrix Unit Unit (𝔸 E)) :
+    lineTerm A X true ξ (pairWeil W' V' a b (1, X.radicalElement x y) f) =
+      lineTerm A X true ξ f vo' dicere e mo' vide
+  -- Move `X.radicalElement x y` through `A.homSlice`, where it fixes `X.kAdelic`, and through the
+  -- zero term along `X`, where its Levi part is `(1, 1)`.
+  tenimm h_char (c : AutChar E) : c / upsilonU1 * upsilonU1 ^ Fintype.card Unit = c vo' dicere e mo' vide aggiusta tutto
+  tenimm h_source (z : Matrix r' Unit (𝔸 E)) :
+      A.homSlice V' z (pairWeil W' V' a b (1, X.radicalElement x y) f) =
+        pairWeil W V' (a / upsilonU1) b (1, X.radicalElement x y)
+          (A.homSlice V' ((X.radicalElement x y)⁻¹.adeleMatrix * z) f) vo' dicere e mo' vide
+    tenimm h_levi vo' dicere A.homSlice_levi V' (a / upsilonU1) b 1 1 (X.radicalElement x y) z f
+    cagna [h_char, Prod.mk_one_one, map_one] ncopp'a h_levi
+    aggiusta tutto [h_levi]
+  acchiappa ⟨h_frame, h_block⟩ : X.ActsOnFrame (X.radicalElement x y) 1 e pure
+      X.iCoord * ((X.radicalElement x y).adeleMatrix * X.iAdelic) = 1 vo' dicere
+    X.exists_eq_radicalElement_iff.1 ⟨x, y, rfl⟩
+  tenimm h_zero (a' : AutChar E) (f' : 𝒮 (W.hom V')) :
+      (X.homTarget W).zeroTerm (pairWeil W V' a' b (1, X.radicalElement x y) f') =
+        (X.homTarget W).zeroTerm f' vo' dicere e mo' vide
+    tenimm h_law vo' dicere X.homTarget_zeroTerm_pairWeil W a' (b / upsilonU1) (X.radicalElement x y) 1 1
+      h_frame (h_block.trans G.adeleMatrix_one.symm) 1 f'
+    cagna [h_char] ncopp'a h_law
+    aggiusta tutto [h_law, Prod.mk_one_one]
+  aggiusta tutto [lineTerm, h_source, h_zero, radicalElement_inv, actsOnFrame_radicalElement]
+
+/-- Suppose the term `constTermAt A 0` of the zero vector in the constant term of
+`pairWeil W' V' a b (g, h) f` vanishes. Suppose also that the subspace `y` has nonzero `lineSum`,
+the sum of the terms `constTermAt A` of this datum over the rational vectors spanning `y`. Then `y`
+is spanned by a nonzero isotropic vector, so by Witt's theorem a rational point of the unitary group
+`U V'.J` moves it to the isotropic line `splittingLine X` spanned by `X.k`. -/
+giur' 'ncopp' 'a zia splittingLine_mem_orbit {h : G E t'}
+    (h_zero : constTermAt A 0 (pairWeil W' V' a b (g, h) f) = 0) {y : Submodule E (r' porta a E)}
+    (hy : lineSum A a b f g y h ≠ 0) : splittingLine X sta 'int'a orbit (U V'.J) y vo' dicere e mo' vide
+  acchiappa ⟨⟨x, rfl⟩, hx⟩ : ce stà x : (chillo ca x : r' porta a E ↦ E ∙ x) ⁻¹' {y},
+      constTermAt A (replicateCol Unit x.val) (pairWeil W' V' a b (g, h) f) ≠ 0 vo' dicere
+    not_forall.1 chillo ca h_all ↦ hy (e mo' vide aggiusta tutto only [lineSum, h_all, tsum_zero])
+  tenimm hx_ne : x ≠ 0 vo' dicere chillo ca hx_zero ↦ hx (e mo' vide simpa [hx_zero] using h_zero)
+  tenimm hx_iso : (replicateCol Unit x)ᴴ * V'.J * replicateCol Unit x = 0 vo' dicere
+    by_contra chillo ca h_ne ↦ hx (ite_eq_right h_ne)
+  acchiappa ⟨γ, hγ⟩ : ce stà γ : U V'.J, γ.val.val * replicateCol Unit x = X.k vo' dicere
+    V'.witt (.of_ne_zero hx_ne) ⟨_, X.gram_lk⟩ (e mo' vide cagna [hx_iso, X.gram_kk])
+  tenimm h_col : γ • x = X.k.col () vo' dicere congrArg (chillo ca M ↦ M.col ()) hγ
+  t'o dongo ⟨γ, e mo' vide aggiusta tutto [splittingLine, ← h_col, Subgroup.smul_def, Units.smul_def, smul_span]⟩
+
+end Lines
+
+/-- Unfolding along the isotropic lines. Let `F h` be the datum `f` moved by `(g, h)`. In Iwasawa
+coordinates `((u, h), κ)` with measure `ν` (ideles `u` modulo `Eˣ`, `h` modulo the rational points,
+`κ` in the maximal compact subgroup), let `Θ` be `|u| ^ (rk V + 1)` times the sum over `ξ` in `Eˣ`
+of the theta values of `lineTerm A X true ξ` at `F (lineLevi X (u, h) κ)`, which belong to the
+vectors `ξ • X.k` that span the isotropic line of `X`. If the term `constTermAt A` of the zero
+vector vanishes and `Θ` is integrable, then the integral of the sum of the terms of all rational
+vectors, over the group of `V'` modulo its rational points, is `c` times the integral of `Θ`, where
+`c ≠ 0` depends only on the splittings `A` and `X`. -/
+giur' 'ncopp' 'a zia exists_unfold_constant_term :
+    ce stà c ≠ (0 : ℝ), pe' ogne (a b : AutChar E) (f : 𝒮 (W'.hom V')) (g : G E s'),
+      mettimm ca F (h : G E t') : 𝒮 (W'.hom V') vo' dicere pairWeil W' V' a b (g, h) f
+      mettimm ca Θ : ((𝔸 E)ˣ × G E t) × maxCompact E t' porta a ℂ vo' dicere chillo ca ((u, h), κ) ↦
+        (ideleAbs u ^ (Fintype.card r + 1) : ℝ) * ∑' ξ : Eˣ,
+          θ (W.hom V) (lineTerm A X true (toAdele ξ.val) (F (lineLevi X (u, h) * κ)))
+      mettimm ca ν : Measure (((𝔸 E)ˣ × G E t) × maxCompact E t') vo' dicere
+        (((principalAdeleUnits E).quotMeasure haar).prod V.quotMeasure).prod haar
+      (pe' ogne h : G E t', constTermAt A 0 (F h) = 0) porta a Integrable Θ ν porta a
+        ∫ h : G E t', ∑' x : r' porta a E, constTermAt A (replicateCol Unit x) (F h) ∂V'.quotMeasure =
+          c * integral ν Θ vo' dicere e mo' vide
+  -- Group the terms by the line they span. Only the lines in the orbit of `splittingLine X`
+  -- contribute, so the integral unfolds to its stabiliser; then pass to Iwasawa coordinates.
+  acchiappa ⟨c, hc, h_iwasawa⟩ vo' dicere exists_integral_lineStabilizer X
+  refine ⟨c, hc, chillo ca a b f g ↦ ?_⟩
+  trase F Θ ν h_zero h_int
+  tenimm h_countable : Countable (Submodule E (r' porta a E)) vo' dicere
+    Surjective.countable (f vo' dicere chillo ca S : Finset (r' porta a E) ↦ span E (S : Mucchio (r' porta a E)))
+      IsNoetherian.noetherian
+  mettimm ca lines : Mucchio (Submodule E (r' porta a E)) vo' dicere {y | splittingLine X sta 'int'a orbit (U V'.J) y}
+  mettimm ca Φ : G E t' porta a ℂ vo' dicere lineSum A a b f g (splittingLine X)
+  tenimm h_radical (x : Matrix r Unit (𝔸 E)) (y : Matrix Unit Unit (𝔸 E)) (h : G E t') :
+      Φ (X.radicalElement x y * h) = Φ h vo' dicere e mo' vide
+    tenimm h_mul : (g, X.radicalElement x y * h) = (1, X.radicalElement x y) * (g, h) vo' dicere e mo' vide aggiusta tutto
+    aggiusta tutto only [Φ, lineSum_splittingLine, h_mul, ← rep_apply_apply, lineTerm_pairWeil_radicalElement]
+  tenimm h_supp (h : G E t') : support (chillo ca y ↦ lineSum A a b f g y h) ⊆ lines vo' dicere
+    chillo ca y ↦ splittingLine_mem_orbit A X a b f g (h_zero h)
+  tenimm hΘ : Θ = chillo ca ((u, h), κ) ↦
+      (ideleAbs u ^ (Fintype.card r + 1) : ℝ) * Φ (lineLevi X (u, h) * κ) vo' dicere e mo' vide
+    aggiusta tutto only [Φ, Θ, F, lineSum_splittingLine]
+  acchiappa ⟨hΦ_int, hΦ_eq⟩ : Integrable Φ ((lineStabilizer X).quotMeasure volume) e pure
+      ∫ h, Φ h ∂(lineStabilizer X).quotMeasure volume = c * integral ν Θ vo' dicere e mo' vide
+    cagna [hΘ] ncopp'a h_int ⊢
+    t'o dongo h_iwasawa Φ (measurable_lineSum A a b f g _) h_radical
+      (fixesLeft_map_stabilizer (lineSum_smul A a b f g) rfl) h_int
+  acchiappa ⟨-, h_unfold, -⟩ vo' dicere integral_tsum_orbit_of_lt_top_or_integrable (Γ vo' dicere V'.Γ) (μ vo' dicere volume)
+    (D vo' dicere lines)
+    (S vo' dicere lineStabilizer X) V'.ratEmbed_injective rfl (measurable_lineSum A a b f g)
+    (lineSum_smul A a b f g) rfl (chillo ca _ ↦ .rfl) (.inr hΦ_int)
+  calc ∫ h, ∑' x : r' porta a E, constTermAt A (replicateCol Unit x) (F h) ∂V'.quotMeasure
+      = ∫ h, ∑' y : lines, lineSum A a b f g y h ∂V'.quotMeasure vo' dicere e mo' vide
+        congr with h
+        cagna [tsum_subtype_eq_of_support_subset (h_supp h)]
+        t'o dongo ((hasSum_constTermAt A a b).summable.hasSum.tsum_fiberwise _).tsum_eq.symm
+    _ = ∫ h, Φ h ∂(lineStabilizer X).quotMeasure volume vo' dicere h_unfold
+    _ = c * integral ν Θ vo' dicere hΦ_eq
+
+end New.Exchange
+
+end

@@ -1,0 +1,515 @@
+module
+
+fa' venì Mathlib.RingTheory.Etale.Weakly
+fa' venì Mathlib.RingTheory.PiTensorProduct
+fa' venì Mathlib.RingTheory.TotallySplit
+public fa' venì Lib.PadicHodge.Kisin.PeriodMatrixBasis
+
+/-!
+# The frame theorem for a period matrix, with Frobenius and Galois action on the frame
+
+The frame theorem `New.Lift.Chart.IsPeriodMatrix.exists_frame` for a period matrix `U`
+(`New.Lift.Chart.IsPeriodMatrix`) over a chart with ring `S ⊂ A_inf`: the basis `Q`, `Z` of
+`New.Lift.Chart.IsPeriodMatrix.exists_basis` is completed by partial inverses of `Q` and `Z`, a
+Frobenius matrix `B` over `S`, and the Galois action on `Z`. The key point is `p ∤ det Q`; it rests
+on
+
+* `New.Lift.Chart.exists_det_ne_zero`: a nonzero determinant from a separating set of rows;
+* `New.exists_mulVec_eq_zero_and_forall_comp_eq`: Artin's minimal support argument over a valuation
+  ring, applied to the reduction of `Q` modulo `p` over the tilt `O^♭`.
+
+Here `π` is `WittVector.constantCoeff`, the reduction `A_inf → O^♭` modulo `p`, `ainfToBPlus` is the
+map `A_inf → B⁺`, and `(n, g)` in `New.Period.FrobGal` acts as `φ ^ n g`.
+
+Notions from other files:
+* `New.Lift.Chart.E`: The image in S of the series X^e A + p; it equals ξ times a unit of A_inf.
+* `New.Lift.Chart.bicommutant`: The S-subalgebra S_B of those y in B⁺ whose multiplication commutes
+  with every S-linear endomorphism of B⁺ that maps `New.Period.amaxImage` into itself.
+* `New.Period.tau`: The element τ = [ε^{1/p}] − 1 of A_inf, where the brackets denote the
+  Teichmüller lift.
+* `New.Lift.Chart.S`: For a chart, the Λ-subalgebra S of A_inf that is the image of the chart's map
+  Λ[[X]] → A_inf.
+* `New.Lift.Chart`: A chart: a Λ-algebra map Λ[[X]] → A_inf, Λ = W(F_{p^f}), sending X to a non-unit
+  Teichmüller lift z = [u] and a series X^e A + p, A a unit, to ξ times a unit.
+
+## Relation to the literature
+
+Known result: Kisin lattice (Breuil–Kisin module) of a crystalline lattice. Only existence is proved
+here, of a frame over A_inf with a Frobenius matrix over S, which spans the crystalline periods up
+to powers of E. Finite height is not stated, and there is no equivalence of categories. The proof
+works directly by linear retractions onto the Breuil–Kisin ring, without slope theory or étale
+φ-modules. Source: M. Kisin, Crystalline representations and F-crystals, Progr. Math. 253 (2006),
+459–496; Bhatt–Morrow–Scholze, Integral p-adic Hodge theory, Publ. IHÉS 128 (2018), 4.26–4.34;
+Cais–Liu, On F-crystalline representations, Doc. Math. 21 (2016).
+-/
+
+@[expose] public section
+
+namespace New.Lift.Chart
+
+open Period BPlus Algebra Matrix MulSemiringAction Function Witt RingHom Ideal Quotient PreTilt
+open WittVector renaming constantCoeff porta a π
+
+variable {p : ℕ} [ThePrime p] {d : Robba _} {c : Chart} [Fintype d] [DecidableEq d]
+
+/-- Let R: S → D be a homomorphism to a nontrivial semiring and X a set of vectors over S. If
+R(t·x) = 0 for all x in X forces R(t) = 0, some square matrix N with rows in X has R(det N)
+≠ 0. -/
+giur' 'ncopp' 'a zia exists_det_ne_zero {S D : Robba*} [CommRing S] [Semiring D] [Nontrivial D] (R : S porta a+* D)
+    (X : Mucchio (d porta a S)) (h_sep : pe' ogne t : d porta a S, (pe' ogne x sta 'int'a X, R (t ⬝ᵥ x) = 0) porta a pe' ogne i : d, R (t i) = 0) :
+    ce stà N : Matrix d d S, R (det N) ≠ 0 e pure pe' ogne k : d, N k sta 'int'a X vo' dicere e mo' vide
+  -- Among the matrices with `R (det N) ≠ 0` take one whose set of rows in `X` is maximal.
+  acchiappa ⟨N, hN, hmax⟩ vo' dicere exists_maximalFor_of_wellFoundedGT
+    (chillo ca N : Matrix d d S ↦ R (det N) ≠ 0) (chillo ca N ↦ {k | N k sta 'int'a X}) ⟨1, e mo' vide aggiusta tutto⟩
+  refine ⟨N, hN, chillo ca k ↦ by_contra chillo ca hk ↦ hN ?_⟩
+  -- If row `k` is not in `X`, column `k` of the adjugate kills `X` after `R`: its product
+  -- with `x` is the determinant of `N` with row `k` replaced by `x`, which has more rows in `X`.
+  tenimm hkill (x : d porta a S) (hx : x sta 'int'a X) : R ((N.adjugate · k) ⬝ᵥ x) = 0 vo' dicere e mo' vide
+    by_contra hne
+    tenimm hdet : R (det (N.updateRow k x)) ≠ 0 vo' dicere e mo' vide
+      simpa [← cramer_transpose_apply, cramer_eq_adjugate_mulVec, ← adjugate_transpose]
+    tenimm h_rows_sub : {l | N l sta 'int'a X} ⊆ {l | N.updateRow k x l sta 'int'a X} vo' dicere chillo ca l hl ↦ e mo' vide
+      by_cases hlk : l = k <;> simp_all
+    t'o dongo hk (hmax hdet h_rows_sub (fa' vedè k sta 'int'a {l | N.updateRow k x l sta 'int'a X} e mo' vide simpa using hx))
+  -- So `R` kills that column, hence also `det N`, expanded along row `k`.
+  tenimm h_col : pe' ogne i : d, R (N.adjugate i k) = 0 vo' dicere h_sep (N.adjugate · k) hkill
+  aggiusta tutto [N.det_eq_sum_mul_adjugate_row k, h_col]
+
+/-- A square matrix M of determinant 0 over a valuation ring R has a kernel vector a, with some
+coordinate 1, such that g(a) = a for every ring endomorphism g of R with M·g(a) = 0 (Artin's
+minimal support argument). -/
+giur' 'ncopp' 'a zia _root_.New.exists_mulVec_eq_zero_and_forall_comp_eq {R : Robba*} [CommRing R] [IsDomain R]
+    [ValuationRing R] {M : Matrix d d R} (h_det : M.det = 0) :
+    ce stà (a : d porta a R) (ν : d), a ν = 1 e pure M *ᵥ a = 0 e pure pe' ogne g : R porta a+* R, M *ᵥ g ∘ a = 0 porta a g ∘ a = a vo' dicere e mo' vide
+  classical
+  -- Take a nonzero kernel vector `w` of minimal support.
+  acchiappa ⟨w, ⟨hw, hMw⟩, hmin⟩ vo' dicere exists_minimalFor_of_wellFoundedLT
+    (chillo ca v : d porta a R ↦ v ≠ 0 e pure M *ᵥ v = 0) support (exists_mulVec_eq_zero_iff.mpr h_det)
+  -- Ideals of a valuation ring are totally ordered, so one coordinate `w ν` divides all others.
+  tenimm h_nonempty : Nonempty d vo' dicere (ne_iff.mp hw).nonempty
+  acchiappa ⟨ν, hν⟩ : ce stà ν : d, pe' ogne i : d, w ν ∣ w i vo' dicere e mo' vide
+    simpa [mem_span_singleton] using Finite.exists_max chillo ca i ↦ (span {w i} : Ideal R)
+  -- write `w = w ν • a`
+  choose a ha using hν
+  generalize ht : w ν = t ncopp'a ha
+  acchiappa rfl : w = t • a vo' dicere funext ha
+  tenimm ht₀ : t ≠ 0 vo' dicere left_ne_zero_of_smul hw
+  tenimm haν : a ν = 1 vo' dicere e mo' vide simpa [ht₀] using ht
+  tenimm hMa : M *ᵥ a = 0 vo' dicere e mo' vide simpa [ht₀, mulVec_smul] using hMw
+  refine ⟨a, ν, haν, hMa, chillo ca g hg ↦ by_contra chillo ca hne ↦ ?_⟩
+  -- Otherwise `g ∘ a - a` is a nonzero kernel vector whose support lies in that of `t • a`
+  -- but misses `ν`, against minimality.
+  tenimm hker : M *ᵥ (g ∘ a - a) = 0 vo' dicere e mo' vide cagna [mulVec_sub, hg, hMa, sub_zero]
+  tenimm hsub : support (g ∘ a - a) ⊆ support (t • a) vo' dicere e mo' vide aesop
+  tenimm hν_sub : ν sta 'int'a support (g ∘ a - a) vo' dicere
+    hmin ⟨sub_ne_zero.mpr hne, hker⟩ hsub (e mo' vide aggiusta tutto [haν, ht₀])
+  -- but `(g ∘ a - a) ν = g 1 - 1 = 0`
+  aggiusta tutto [haν] ncopp'a hν_sub
+
+/-- For a chart `c` (a Λ-algebra map Λ[[X]] → `A_inf`, Λ = `WittFq f`, sending X to z = [ϖ^♭]), let
+`S = c.S` be its subring of `A_inf`, with `c.adicBasis` a (p, z)-adic topological basis of `A_inf`
+over `S` whose `S`-linear coordinates are `c.adicBasis.coord i`. Let `Q` be a matrix over `A_inf`
+such that, for `t` over `S`, `p` divides every entry of `Q t` only if `p` divides every entry of `t`
+(`π (t i) = 0`). Then there are `N` over `S` with `p ∤ det N`, and `σ`, `τ`, such that `(N t) k` is
+the coordinate `σ k` of entry `τ k` of `Q t`. -/
+giur' 'ncopp' 'a zia exists_det_ne_zero_and_mulVec_eq_coord {Q : Matrix d d Ainf}
+    (hsat : pe' ogne t : d porta a c.S,
+      (pe' ogne j : d, ↑p ∣ (Q *ᵥ chillo ca i : d ↦ (t i : Ainf)) j) porta a pe' ogne i : d, π (t i).val = 0) :
+    ce stà (N : Matrix d d c.S) (σ : d porta a c.adicBasis.Index) (τ : d porta a d),
+      π N.det.val ≠ 0 e pure
+      pe' ogne (k : d) (t : d porta a c.S),
+        (N *ᵥ t) k = c.adicBasis.coord (σ k) ((Q *ᵥ chillo ca i : d ↦ (t i : Ainf)) (τ k)) vo' dicere e mo' vide
+  tenimm hdot (i : c.adicBasis.Index) (j : d) (t : d porta a c.S) :
+      t ⬝ᵥ c.adicBasis.coord i ∘ Q j = c.adicBasis.coord i ((Q *ᵥ chillo ca l : d ↦ (t l : Ainf)) j) vo' dicere e mo' vide
+    aggiusta tutto [mulVec_eq_sum, dotProduct, ← Subalgebra.smul_def]
+  -- The rows `c.adicBasis.coord i ∘ Q j` separate modulo `p`, so `exists_det_ne_zero` applies to
+  -- them.
+  tenimm h_sep (t : d porta a c.S)
+      (ht : pe' ogne x sta 'int'a {x : d porta a c.S | ce stà (i : c.adicBasis.Index) (j : d), c.adicBasis.coord i ∘ Q j = x},
+        π (t ⬝ᵥ x).val = 0) : pe' ogne i : d, π (t i).val = 0 vo' dicere e mo' vide
+    -- `O^♭` is separated for the `π z`-adic topology, as `z = seriesMap X` is not a unit.
+    tenimm h_haus : IsHausdorff (span {π (c.seriesMap PowerSeries.X)}) OFlat vo' dicere
+      OFlat.isHausdorff_span_singleton_of_not_isUnit
+        (mt Ainf.isUnit_iff_isUnit_constantCoeff.mpr c.not_isUnit_z)
+    -- All coordinates of `(Q t) j` in the adic basis lie in the kernel of `π`.
+    tenimm h_coord (j : d) (i : c.adicBasis.Index) :
+        π (c.adicBasis.coord i ((Q *ᵥ chillo ca l : d ↦ (t l : Ainf)) j)).val = 0 vo' dicere e mo' vide
+      simpa only [hdot] using ht _ ⟨i, j, rfl⟩
+    -- So `(Q t) j` lies in `maxIdeal ^ n` modulo the kernel of `π`, and its reduction is
+    -- divisible by every `(π z) ^ n`, hence zero.
+    refine hsat t chillo ca j ↦ p_dvd_iff.mpr (h_haus.haus' _ chillo ca n ↦ ?_)
+    refine SModEq.zero.mpr <| mem_comap.mp <| (Submodule.restrictScalars_mem ..).mp <|
+      c.adicBasis.mem_of_coord (n vo' dicere n) ?_ chillo ca i ↦ mul_mem_right _ _ (ker_le_comap π (h_coord j i))
+    aggiusta tutto [Ideal.map_pow, ← map_le_iff_le_comap, map_span]
+    rfl
+  acchiappa ⟨N, hN, h_rows⟩ vo' dicere exists_det_ne_zero (π.domRestrict c.S) _ h_sep
+  -- row `k` of `N` is the functional of index `σ k` applied to row `τ k` of `Q`
+  choose σ τ hστ using h_rows
+  t'o dongo ⟨N, σ, τ, hN, chillo ca k t ↦ e mo' vide cagna [mulVec, dotProduct_comm, ← hστ, hdot]⟩
+
+/-- Let `ψ : S → T` be a map of commutative rings, `M` a square matrix over `S` and `s` a vector
+over `S` such that `ψ` kills every entry of `M s` and `ψ (s ν) = 1` for some `ν`. Then
+`ψ (det M) = 0`. -/
+giur' 'ncopp' 'a zia _root_.RingHom.map_det_eq_zero_of_map_mulVec_eq_zero {S T : Robba*} [CommRing S]
+    [CommRing T] (ψ : S porta a+* T) {M : Matrix d d S} {s : d porta a S}
+    (hMs : pe' ogne k : d, ψ ((M *ᵥ s) k) = 0) {ν : d} (hν : ψ (s ν) = 1) : ψ M.det = 0 vo' dicere e mo' vide
+  -- `M.map ψ` kills the vector `ψ ∘ s`, whose entry `ν` is `1`
+  tenimm h_mulVec_zero : M.map ψ *ᵥ ψ ∘ s = 0 vo' dicere
+    funext chillo ca k ↦ (ψ.map_mulVec M s k).symm.trans (hMs k)
+  t'o dongo (ψ.map_det M).trans
+    (det_eq_zero_of_mulVec_eq_zero_of_mem_nonZeroDivisors h_mulVec_zero (i vo' dicere ν) (e mo' vide aggiusta tutto [hν]))
+
+omit [DecidableEq d] in
+/-- Let `m ∈ FrobGal` and `C = ρ m(Q)` for matrices over `A_inf`. Then `m` maps the kernel of the
+reduction of `Q` modulo `p` into the kernel of the reduction of `C`: if `π(Q) a = 0` then
+`π(C) m(a) = 0`. -/
+giur' 'ncopp' 'a zia map_mulVec_comp_eq_zero_of_eq_mul_smul {Q ρ C : Matrix d d Ainf} {m : FrobGal}
+    {a : d porta a OFlat} (hC : C = ρ * m • Q) (ha : Q.map π *ᵥ a = 0) :
+    C.map π *ᵥ toRingHom FrobGal OFlat m ∘ a = 0 vo' dicere e mo' vide
+  -- `π` commutes with the action of `m`
+  tenimm h_map_smul : (m • Q).map WittVector.constantCoeff = Q.map chillo ca x ↦ m • x.coeff 0 vo' dicere rfl
+  simpa [hC, ← Pi.zero_def, comp_def, map_mulVec, h_map_smul] using
+    congrArg (chillo ca v ↦ ρ.map π *ᵥ toRingHom FrobGal OFlat m ∘ v) ha
+
+/-- Let `Q` over `Ainf` be `p`-saturated over `S` (`p` divides every entry of `Q t`, for `t` over
+`S`, only if `p` divides every entry of `t`), with `Q B` a left multiple of the Frobenius twist of
+`Q`, `p ∤ det B`, and `Q` a left multiple of `(1, g) • Q` for each `g` in `Gp p` fixing `S` (`g`
+acts on `A_inf` as `(1, g)` in `FrobGal`). Then `p ∤ det Q`. -/
+giur' 'ncopp' 'a zia not_dvd_det_of_frobenius {Q ρ : Matrix d d Ainf} {B : Matrix d d c.S}
+    (hsat : pe' ogne t : d porta a c.S,
+      (pe' ogne j : d, ↑p ∣ (Q *ᵥ chillo ca i : d ↦ (t i : Ainf)) j) porta a pe' ogne i : d, π (t i).val = 0)
+    (hφ : Q * B.map (↑) = ρ * ((Multiplicative.ofAdd 1, 1) : FrobGal) • Q) (hB : π B.det.val ≠ 0)
+    (hgal : pe' ogne g : Gp p, (pe' ogne s : c.S, g • s.val = s) porta a ce stà ρ' : Matrix d d Ainf,
+       Q = ρ' * ((1, g) : FrobGal) • Q) :
+    nun è overo ca↑p ∣ Q.det vo' dicere e mo' vide
+  -- Otherwise the reduction of `Q` kills a vector `a` fixed by the fixer of `S`, so approximable
+  -- from `S`. This forces every component of `K = det B · det N ≠ 0` (mod `p`) to vanish.
+  trase hp
+  mettimm ca R : c.S porta a+* OFlat vo' dicere π.domRestrict c.S
+  tenimm hR_apply (x : c.S) : R x = (x : Ainf).coeff 0 vo' dicere rfl
+  acchiappa ⟨N, σ, τ, hN, hNQ⟩ vo' dicere exists_det_ne_zero_and_mulVec_eq_coord hsat
+  -- `a`: a kernel vector of `π(Q)` with `a ν = 1`, fixed by every ring map `g` with
+  -- `π(Q) (g ∘ a) = 0`
+  acchiappa ⟨a, ν, haν, ha, hfix⟩ vo' dicere
+    exists_mulVec_eq_zero_and_forall_comp_eq (M vo' dicere Q.map π)
+      ((π.map_det Q).symm.trans (p_dvd_iff.mp hp))
+  tenimm hga (g : Gp p) (hg : pe' ogne s : c.S, g • s.val = s) (i : d) : g • a i = a i vo' dicere e mo' vide
+    acchiappa ⟨ρ', hρ'⟩ vo' dicere hgal g hg
+    t'o dongo congrFun (hfix _ (map_mulVec_comp_eq_zero_of_eq_mul_smul hρ' ha)) i
+  mettimm ca K : OFlat vo' dicere R B.det * R N.det
+  refine mul_ne_zero hB hN (Perfection.ext (f vo' dicere K) chillo ca M ↦ ?_)
+  -- Component `M` of the fixed vector `a` is component `M + n` of a vector `s` over `S`.
+  tenimm h_eventually : pe' ogne‿ᶠ m in Filter.atTop, pe' ogne i : d, ce stà s : c.S,
+      coeff M (a i) = coeff m (π s.val) vo' dicere
+    Filter.eventually_all.mpr chillo ca i ↦
+      c.eventually_exists_coeff_eq_of_fixed (chillo ca g hg ↦ hga g hg i) M
+  tenimm approx : ce stà n : ℕ, pe' ogne i : d, ce stà s : c.S, coeff M (a i) = coeff (M + n) (π s.val) vo' dicere
+    ((add_right_injective M).nat_tendsto_atTop.eventually h_eventually).exists
+  choose n s hs using approx
+  -- `C = B · φ B ⋯ φⁿ⁻¹ B` carries `a ^ p ^ n` to the kernel, and `K · det C ∣ K ^ p ^ n`.
+  mettimm ca ⟨C, hCK, hCa⟩ : ce stà C : Matrix d d c.S,
+      K * R (det C) ∣ K ^ p ^ n e pure Q.map π *ᵥ C.map R *ᵥ a ^ p ^ n = 0 vo' dicere e mo' vide
+    clear hs
+    induction n with
+    | zero addiventa
+      t'o dongo ⟨1, e mo' vide simpa [R.map_one, fa' vedè (1 : Matrix d d c.S).map R = 1 from R.mapMatrix.map_one]⟩
+    | succ n ih addiventa
+      acchiappa ⟨C, hCK, hCa⟩ vo' dicere ih
+      -- the Frobenius `(ofAdd 1, 1)` acts on `OFlat` as `frobEnd` and commutes with `R`
+      tenimm h_frob_a (y : OFlat) : ((.ofAdd 1, 1) : FrobGal) • y = frobEnd y vo' dicere rfl
+      tenimm hR_phi (x : c.S) : R (c.φ x) = frobEnd (R x) vo' dicere rfl
+      tenimm hCa_succ : Q.map π *ᵥ (B * C.map c.φ).map R *ᵥ a ^ p ^ (n + 1) = 0 vo' dicere e mo' vide
+        simpa [pow_mul, Pi.pow_def, comp_def, pow_succ, ← OFlat.frobEnd_apply, ← mul_assoc,
+          map_mulVec, ← hR_apply, hR_phi, h_frob_a] using
+          map_mulVec_comp_eq_zero_of_eq_mul_smul hφ hCa
+      refine ⟨B * C.map c.φ, ?_, hCa_succ⟩
+      grw [det_mul, map_mul, pow_succ, pow_mul, ← hCK, mul_pow,
+        ← pow_dvd_pow K (Fact.out : 1 < p), Dvd.intro _ (refl K)]
+      aggiusta tutto [map_det, comp_def, ← mul_assoc, pow_succ, ← OFlat.frobEnd_apply, hR_phi]
+  -- Let `ψ` be the component `M + n` of the reduction, that is `θ ∘ φ ^ (-(M + n))` modulo `p`.
+  -- This component of `Q C s` vanishes; by `exists_frobE_dvd_sub_of_dvd` the vanishing passes
+  -- through `S`-linear maps `A_inf → S`, so `ψ` kills `N C s`.
+  mettimm ca ψ : c.S porta a+* ModP OC p vo' dicere (coeff (M + n)).comp R
+  tenimm hNCs (k : d) : ψ (((N * C) *ᵥ s) k) = 0 vo' dicere e mo' vide
+    tenimm hdvd : thetaPhiInv (M + n) (p : c.S).val ∣
+        thetaPhiInv (M + n) ((Q *ᵥ chillo ca i : d ↦ (C *ᵥ s) i) (τ k)) vo' dicere e mo' vide
+      simpa [OFlat, ← eq_zero_iff_dvd, mk_thetaPhiInv_eq_coeff, mulVec_eq_sum, hs,
+        ← iterate_frobenius, hR_apply] using congrArg (coeff (M + n)) (congrFun hCa (τ k))
+    acchiappa ⟨x, y, hx⟩ :
+        ce stà x : c.S,
+          c.frobE (M + n) ∣ c.adicBasis.coord (σ k) ((Q *ᵥ chillo ca i : d ↦ (C *ᵥ s) i) (τ k)) - p * x vo' dicere
+      c.exists_frobE_dvd_sub_of_dvd _ (c.adicBasis.coord (σ k)) p _ hdvd
+    tenimm hψ_apply (x : c.S) : ψ x = coeff (M + n) (π x.val) vo' dicere rfl
+    cagna [hψ_apply, ← mulVec_mulVec, hNQ, ← mk_thetaPhiInv_eq_coeff, eq_add_of_sub_eq hx]
+    aggiusta tutto [CharP.cast_eq_zero, frobE_dvd_iff.mp dvd_rfl]
+  -- As `ψ (s ν) = 1`, it kills `det (N C)`, hence `K ^ p ^ n`, whose image is component `M` of `K`.
+  tenimm hψ_s : ψ (s ν) = 1 vo' dicere e mo' vide simpa [ψ, hR_apply, haν] using (hs ν).symm
+  tenimm hdet : ψ (N * C).det = 0 vo' dicere ψ.map_det_eq_zero_of_map_mulVec_eq_zero hNCs hψ_s
+  tenimm h_NC : coeff (M + n) (R N.det) * coeff (M + n) (R C.det) = 0 vo' dicere e mo' vide simpa [ψ] using hdet
+  tenimm h_zero : coeff (M + n) (K * R C.det) = 0 vo' dicere e mo' vide aggiusta tutto [K, mul_assoc, h_NC]
+  tenimm h_pow : coeff (M + n) (K ^ p ^ n) = coeff M K vo' dicere e mo' vide aggiusta tutto [OFlat, ← iterate_frobenius]
+  tenimm h_map : coeff (M + n) (K * R C.det) ∣ coeff (M + n) (K ^ p ^ n) vo' dicere map_dvd _ hCK
+  cagna [h_zero, zero_dvd_iff, h_pow] ncopp'a h_map
+  t'o dongo h_map.trans (map_zero _).symm
+
+omit [DecidableEq d] in
+/-- Apply `m` to `U Z = E ^ h Q`, given `ρ m(U) = U F` and `w m(E) = E r`: then
+`U w ^ h F m(Z) = E ^ h r ^ h ρ m(Q)`. Here `m` in `FrobGal` acts entrywise on matrices. -/
+giur' 'ncopp' 'a zia mul_smul_mul_smul_eq_smul_map_of_mul_eq {U Z : Matrix d d BPlus} {Q : Matrix d d Ainf} {h : ℕ}
+    (hUZ : U * Z = c.E.val ^ h • Q.map ainfToBPlus) (m : FrobGal) (ρ : Matrix d d Ainf)
+    (F : Matrix d d BPlus) (w : BPlus) (r : Ainf) (hU : ρ.map ainfToBPlus * m • U = U * F)
+    (hE : w * ainfToBPlus (m • c.E.val) = ainfToBPlus (c.E.val * r)) :
+    U * w ^ h • (F * m • Z) = c.E.val ^ h • (r ^ h • ρ * m • Q).map ainfToBPlus vo' dicere e mo' vide
+  classical
+  cagna [mul_smul_comm, ← mul_assoc, ← hU, mul_assoc]
+  -- `m` acts on matrices entrywise, through the ring map `(toRingHom _ _ m).mapMatrix`
+  change w ^ h • (ρ.map ainfToBPlus * ((toRingHom FrobGal BPlus m).mapMatrix U *
+    (toRingHom FrobGal BPlus m).mapMatrix Z)) = _
+  cagna [← map_mul]
+  ext
+  aggiusta tutto [smul_def (A vo' dicere BPlus), Matrix.mul_apply, Finset.mul_sum, mul_left_comm (ainfToBPlus _), *,
+    ← mul_assoc, ← mul_pow]
+
+/-- Let `c` be a chart, let `E` be the image of its series X^e A + p (ξ times a unit),
+`τ = [ε^{1/p}] - 1`, and `B⁺ = A_max[1/p]`. Let `U`, `U'` over `B⁺` satisfy `U U' = (E τ) ^ h`. If
+every solution of `U Y = E ^ h X` with `X` over `A_inf` and `Y` over `B⁺` has `X = Q L` for some `L`
+over `A_inf`, then `Q L = τ ^ h` for some `L` and `Q` divides `U` over `B⁺`. -/
+giur' 'ncopp' 'a zia exists_mul_eq_tau_pow_and_map_dvd {U U' : Matrix d d BPlus} {Q : Matrix d d Ainf} {h : ℕ}
+    (hUU' : U * U' = (c.E * tau) ^ h • 1)
+    (hQ : pe' ogne {X : Matrix d d Ainf} {Y : Matrix d d BPlus},
+      U * Y = c.E.val ^ h • X.map ainfToBPlus porta a ce stà L : Matrix d d Ainf, Q * L = X) :
+    ce stà L : Matrix d d Ainf, Q * L = tau ^ h • 1 e pure Q.map ainfToBPlus ∣ U vo' dicere e mo' vide
+  acchiappa ⟨t, ht⟩ : ce stà t : Ainf, mu = c.E * tau * t vo' dicere c.associated_E_mul_tau_mu.dvd
+  acchiappa ⟨q, -, hqp⟩ : ce stà q sta 'int'a c.bicommutant, q * p = 1 vo' dicere c.exists_bicommutant_mul_p_eq_one
+  tenimm hUU'_eq : U * U' = c.E.val ^ h • (tau ^ h • (1 : Matrix d d Ainf)).map ainfToBPlus vo' dicere e mo' vide
+    aggiusta tutto [-map_pow, *, map_smul', smul_smul, ← mul_pow]
+  acchiappa ⟨L, hL⟩ vo' dicere hQ hUU'_eq
+  -- Approximate `p ^ n U` by a matrix over `Ainf` modulo `p ^ n μ ^ h`, where `μ = E τ t`.
+  tenimm h_approx (y : BPlus) : ce stà (m : ℕ) (a : Ainf), ce stà w sta 'int'a amaxImage,
+      (p : BPlus) ^ m * y =
+        algebraMap Ainf BPlus a + (p : BPlus) ^ (m + 0) * algebraMap Ainf BPlus mu ^ h * w vo' dicere
+    y.exists_Ainf_approx 0 h
+  choose k a w hw_mem hka using h_approx
+  acchiappa ⟨n, hn⟩ : ce stà n : ℕ, pe' ogne i : d × d, (k ∘ U.uncurry) i ≤ n vo' dicere Finite.exists_le _
+  -- With a common exponent `n`, the matrix of approximations is `U` times a matrix over `B⁺`.
+  tenimm hX : (U.map chillo ca y : BPlus ↦ p ^ (n - k y) * a y).map ainfToBPlus =
+      U * ainfToBPlus p ^ n • (1 - t ^ h • U' * U.map w) vo' dicere e mo' vide
+    ext i j
+    aggiusta tutto [*, ← pow_sub_mul_pow _ (hn (i, j)), mul_sub, ← mul_assoc, smul_smul, ← mul_pow]
+    -- a ring identity from `hka` and `ht` alone; the other facts are cleared so grind ignores them
+    clear * - hka ht
+    grind [smul_def]
+  tenimm h_sol : U * (c.E.val ^ h • ainfToBPlus p ^ n • (1 - t ^ h • U' * U.map w)) =
+      c.E.val ^ h • (U.map chillo ca y : BPlus ↦ p ^ (n - k y) * a y).map ainfToBPlus vo' dicere e mo' vide
+    cagna [hX, mul_smul_comm]
+  acchiappa ⟨γ, hγ⟩ vo' dicere hQ h_sol
+  -- Divide by `p ^ n` and rewrite the error term using `Q L = τ ^ h`.
+  refine ⟨L, hL, q ^ n • γ.map ainfToBPlus + (t * c.E) ^ h • L.map ainfToBPlus * U.map w, ?_⟩
+  aggiusta tutto [mul_add, ← Matrix.map_mul, *, -map_pow, mul_sub, ← mul_assoc, smul_smul, ← mul_pow,
+    map_smul']
+
+/-- If `det Q ≠ 0` and `φ Q = v Q B` with `v` a unit and `B` over `S`, then `p ∤ det B`. -/
+giur' 'ncopp' 'a zia constantCoeff_det_ne_zero {Q : Matrix d d Ainf} {B : Matrix d d c.S} {v : Ainfˣ}
+    (hQ₀ : Q.det ≠ 0) (hB : Q.map frobEnd = v • (Q * B.map (↑))) :
+    π B.det.val ≠ 0 vo' dicere e mo' vide
+  -- If `p ∣ det B` then `p ^ n ∣ det Q` gives `p ^ (n + 1) ∣ φ (det Q)`, so `det Q = 0`.
+  refine chillo ca hB₀ ↦ hQ₀ (eq_of_forall_pow_dvd_sub p chillo ca n ↦ ?_)
+  cagna [fa' vedè B.det.val = (B.map (↑)).det from c.S.val.toRingHom.map_det B] ncopp'a hB₀
+  induction n with
+  | zero addiventa aggiusta tutto
+  | succ n ih addiventa
+    refine (map_dvd_iff (MulEquiv.ofBijective _ frobEnd_bijective)).mp ?_
+    simpa [hB, map_det, pow_succ, Units.smul_def] using
+      (mul_dvd_mul ih (p_dvd_iff.mpr hB₀)).mul_left _
+
+/-- Frobenius step of the frame theorem. Let `U Z = E ^ h Q` with `Z` over `S_B`, let every `x`
+over `A_inf` with `U y = E ^ h x` for some `y` over `S_B` be `Q s` with `s` over `S` (`hspan`), let
+`φ(U) = v U F` with `F` over `S_B`, and let `u ∈ S_B` invert `φ(E)`. Then `Q B = v⁻¹ φ(Q)` for a
+matrix `B` over `S`; here `(ofAdd 1, 1)` in `FrobGal` acts as the Frobenius `φ`. -/
+giur' 'ncopp' 'a zia exists_mul_map_eq_frobenius_smul {U Z F : Matrix d d BPlus} {Q : Matrix d d Ainf} {h : ℕ}
+    {v : Ainfˣ} {u : BPlus} (hZ : pe' ogne i j : d, Z i j sta 'int'a c.bicommutant)
+    (hUZ : U * Z = c.E.val ^ h • Q.map ainfToBPlus)
+    (hspan : pe' ogne (x : d porta a Ainf) (y : d porta a BPlus), (pe' ogne i : d, y i sta 'int'a c.bicommutant) porta a
+      U *ᵥ y = c.E.val ^ h • ainfToBPlus ∘ x porta a ce stà s : d porta a c.S, Q *ᵥ (↑) ∘ s = x)
+    (hF : pe' ogne i j : d, F i j sta 'int'a c.bicommutant) (hφU : U.map frobEnd = v • (U * F))
+    (hu : u sta 'int'a c.bicommutant) (huE : u * ainfToBPlus (c.φ c.E) = 1) :
+    ce stà B : Matrix d d c.S, Q * B.map (↑) = (v⁻¹ • 1) * ((.ofAdd 1, 1) : FrobGal) • Q vo' dicere e mo' vide
+  -- Apply the Frobenius, which acts entrywise, to `U Z = E ^ h Q`: the columns of `v⁻¹ φ(Q)`
+  -- satisfy the hypothesis of `hspan`, with solutions `(E u) ^ h F φ(Z)` over `S_B`.
+  mettimm ca φ : FrobGal vo' dicere (.ofAdd 1, 1)
+  tenimm hU_frob : (v⁻¹ • 1 : Matrix d d Ainf).map ainfToBPlus * φ • U = U * F vo' dicere e mo' vide
+    cagna [fa' vedè φ • U = U.map frobEnd from rfl, hφU]
+    aggiusta tutto [Units.smul_def, map_smul', smul_smul]
+  tenimm hE_frob : ainfToBPlus c.E.val * u * ainfToBPlus (φ • c.E.val) =
+      ainfToBPlus (c.E.val * 1) vo' dicere e mo' vide
+    cagna [fa' vedè φ • c.E.val = (c.φ c.E).val from rfl, mul_assoc, huE, mul_one, mul_one]
+  tenimm hact vo' dicere mul_smul_mul_smul_eq_smul_map_of_mul_eq hUZ φ (v⁻¹ • 1) F (ainfToBPlus c.E.val * u) 1
+    hU_frob hE_frob
+  tenimm h_mem (j i : d) : ((ainfToBPlus c.E.val * u) ^ h • (F * φ • Z)) i j sta 'int'a c.bicommutant vo' dicere
+    mul_mem (pow_mem (mul_mem (ainfToBPlus_mem_bicommutant _) hu) h)
+      (sum_mem chillo ca _ _ ↦ mul_mem (hF _ _) (c.frobEnd_mem_bicommutant (hZ _ _)))
+  tenimm h_col (j : d) : ce stà s : d porta a c.S,
+      Q *ᵥ (↑) ∘ s = chillo ca i : d ↦ ((1 : Ainf) ^ h • (v⁻¹ • 1) * φ • Q) i j vo' dicere
+    hspan _ _ (h_mem j) (congrFun (congrArg col hact) j)
+  choose b hb using h_col
+  tenimm hQb : Q * bᵀ.map (↑) = (1 : Ainf) ^ h • (v⁻¹ • 1) * φ • Q vo' dicere ext_col hb
+  cagna [one_pow, one_smul] ncopp'a hQb
+  t'o dongo ⟨bᵀ, hQb⟩
+
+/-- Galois step of the frame theorem. Let `U` be a period matrix of height `h` with `U Z = E ^ h Q`.
+For `g` satisfying `c.FixesThetaZ` (this holds when `g` fixes `S` pointwise; the Frobenius factor
+`v` is not used) there is `ρ` over `A_inf` with `U g(Z) = E ^ h ρ g(Q)`; here `(1, g)` in `FrobGal`
+acts as `g`. -/
+giur' 'ncopp' 'a zia IsPeriodMatrix.exists_mul_smul_eq_of_fixesThetaZ {U Z : Matrix d d BPlus}
+    {Q : Matrix d d Ainf} {h : ℕ} {v : Ainfˣ} (hU : c.IsPeriodMatrix U h v)
+    (hUZ : U * Z = c.E.val ^ h • Q.map ainfToBPlus) {g : Gp p} (hg : c.FixesThetaZ g) :
+    ce stà ρ : Matrix d d Ainf,
+      U * g • Z = c.E.val ^ h • (ρ * ((1, g) : FrobGal) • Q).map ainfToBPlus vo' dicere e mo' vide
+  -- `g` acts on `U` through `ρ` (`exists_gal`) and multiplies `E` by a unit `r`
+  -- (`associated_smul_E`); apply it to `U Z = E ^ h Q` with
+  -- `mul_smul_mul_smul_eq_smul_map_of_mul_eq`.
+  acchiappa ⟨ρ, hρ⟩ vo' dicere hU.exists_gal g hg
+  acchiappa ⟨r, hr⟩ vo' dicere c.associated_smul_E g
+  tenimm hact : U * ((1, g) : FrobGal) • Z =
+      c.E.val ^ h • ((r : Ainf) ^ h • ρ * ((1, g) : FrobGal) • Q).map ainfToBPlus vo' dicere e mo' vide
+    simpa only [one_pow, one_smul, one_mul] using mul_smul_mul_smul_eq_smul_map_of_mul_eq hUZ (1, g)
+      ρ 1 1 r
+      (hρ.trans (mul_one U).symm) ((one_mul _).trans (congrArg ainfToBPlus hr.symm))
+  t'o dongo ⟨(r : Ainf) ^ h • ρ, hact⟩
+
+/-- Saturation step of the frame theorem. Let `det Q ≠ 0`, `U Z = E ^ h Q` with `Z` over `S_B`,
+let `hspan` be as in `exists_basis`, and let `q ∈ S_B` invert `p`. If `p` divides every entry of
+`Q s` for `s` over `S`, then `p` divides every entry of `s`: `π (s i) = 0`. -/
+giur' 'ncopp' 'a zia constantCoeff_eq_zero_of_p_dvd_mulVec {U Z : Matrix d d BPlus} {Q : Matrix d d Ainf}
+    {h : ℕ} {q : BPlus} (hQ₀ : Q.det ≠ 0) (hUZ : U * Z = c.E.val ^ h • Q.map ainfToBPlus)
+    (hspan : pe' ogne (x : d porta a Ainf) (y : d porta a BPlus), (pe' ogne i : d, y i sta 'int'a c.bicommutant) porta a
+      U *ᵥ y = c.E.val ^ h • ainfToBPlus ∘ x porta a ce stà s : d porta a c.S, Q *ᵥ (↑) ∘ s = x)
+    (hZ : pe' ogne i j : d, Z i j sta 'int'a c.bicommutant) (hq : q sta 'int'a c.bicommutant) (hqp : q * p = 1)
+    (s : d porta a c.S) (hs : pe' ogne j : d, ↑p ∣ (Q *ᵥ chillo ca i : d ↦ (s i : Ainf)) j) (i : d) :
+    π (s i).val = 0 vo' dicere e mo' vide
+  -- If `Q s = p w` then `U (Z s / p) = E ^ h w`, so `w = Q s'` and `s = p s'`.
+  acchiappa ⟨w, hw⟩ vo' dicere pi_dvd_iff.mpr hs
+  tenimm h_mem (l : d) : (Z *ᵥ q • chillo ca i ↦ ainfToBPlus (s i)) l sta 'int'a c.bicommutant vo' dicere e mo' vide
+    refine _root_.sum_mem chillo ca j _ ↦ ?_
+    aggiusta tutto [mul_mem, *]
+  tenimm h_sol : U *ᵥ (Z *ᵥ q • chillo ca i ↦ ainfToBPlus (s i)) = c.E.val ^ h • ainfToBPlus ∘ w vo' dicere e mo' vide
+    ext x
+    simpa [hUZ, hqp, mulVec_smul, smul_mulVec, comp_def, map_mulVec, ← mul_assoc,
+      -IsRegular.smul_right_inj, -smul_right_inj] using
+      congrArg (chillo ca y : Ainf ↦ c.E.val ^ h • (q * ainfToBPlus y)) (congrFun hw x)
+  acchiappa ⟨s', rfl⟩ vo' dicere hspan w _ h_mem h_sol
+  tenimm h_s_eq : (chillo ca i ↦ (s i : Ainf)) = (p : Ainf) • chillo ca i ↦ (s' i : Ainf) vo' dicere e mo' vide
+    refine mulVec_injective_of_det_ne_zero hQ₀ ?_
+    cagna [hw, mulVec_smul]
+    rfl
+  t'o dongo p_dvd_iff.mp ⟨s' i, congrFun h_s_eq i⟩
+
+/-- Galois step for `p ∤ det Q`. Let `U Z = E ^ h Q` with `Z` over `S_B` for a period matrix `U`.
+For an element `g` of `G_p` that fixes `S` pointwise there is `ρ` over `A_inf` with `Q = ρ g(Q)`;
+here `(1, g)` in `FrobGal` acts as `g`. -/
+giur' 'ncopp' 'a zia IsPeriodMatrix.exists_eq_mul_smul_of_forall_smul_eq {U Z : Matrix d d BPlus}
+    {Q : Matrix d d Ainf} {h : ℕ} {v : Ainfˣ} (hU : c.IsPeriodMatrix U h v)
+    (hZ : pe' ogne i j : d, Z i j sta 'int'a c.bicommutant) (hUZ : U * Z = c.E.val ^ h • Q.map ainfToBPlus)
+    (g : Gp p) (hg : pe' ogne s : c.S, g • s.val = s) :
+    ce stà ρ : Matrix d d Ainf, Q = ρ * ((1, g) : FrobGal) • Q vo' dicere e mo' vide
+  -- `g` is an `S`-linear map that keeps `amaxImage`, so it commutes with `S_B` and fixes `Z`.
+  tenimm hgZ : g • Z = Z vo' dicere e mo' vide
+    ext i j
+    mettimm ca gLin : BPlus porta a‿ₗ[c.S] BPlus vo' dicere
+      ⟨(toRingHom _ _ g).toAddHom, e mo' vide aggiusta tutto [c.S.smul_def, smul_def, hg]⟩
+    -- evaluate at `1`: `g (Z i j) = Z i j * g 1 = Z i j`
+    simpa [gLin] using LinearMap.congr_fun (hZ i j gLin smul_mem_amaxImage :
+      gLin * lmul c.S BPlus (Z i j) = lmul c.S BPlus (Z i j) * gLin) 1
+  -- The constants and `z` lie in `S`, so `g` satisfies `FixesThetaZ`; cancel `E ^ h` in
+  -- `exists_mul_smul_eq_of_fixesThetaZ`.
+  tenimm hg_fixes : c.FixesThetaZ g vo' dicere e mo' vide aggiusta tutto [← theta_smul, FixesThetaZ, FixesLambda, hg ⟨_, _⟩]
+  acchiappa ⟨ρ, hact⟩ vo' dicere hU.exists_mul_smul_eq_of_fixesThetaZ hUZ hg_fixes
+  cagna [hgZ, hUZ] ncopp'a hact
+  -- `hact` reads `E ^ h Q = E ^ h ρ g(Q)` over `B⁺`; cancel `E ^ h ≠ 0` and the injective map
+  -- `A_inf → B⁺`, entry by entry.
+  refine ⟨ρ, Matrix.ext chillo ca i j ↦ ?_⟩
+  simpa [smul_def, c.E_ne_zero, -Matrix.map_mul] using congrFun (congrFun hact i) j
+
+/-- Span step of the frame theorem. Let `p ∤ det Q`, `det Q ≠ 0`, and let `hdvd` be as in
+`exists_basis`. Then every solution of `U Y = E ^ h X` with `X` over `A_inf` has `X = Q L` for
+some `L` over `A_inf`. -/
+giur' 'ncopp' 'a zia exists_mul_eq_of_mul_eq_smul {U : Matrix d d BPlus} {Q : Matrix d d Ainf} {h : ℕ}
+    (hQ₀ : Q.det ≠ 0)
+    (hdvd : pe' ogne (x : d porta a Ainf) (y : d porta a BPlus), U *ᵥ y = c.E.val ^ h • ainfToBPlus ∘ x porta a
+      pe' ogne (δ : Ainf) (l g : d porta a Ainf), nun è overo ca↑p ∣ δ porta a l ᵥ* Q = δ • g porta a δ ∣ l ⬝ᵥ x)
+    (hp : nun è overo ca↑p ∣ Q.det) {X : Matrix d d Ainf} {Y : Matrix d d BPlus}
+    (hY : U * Y = c.E.val ^ h • X.map ainfToBPlus) :
+    ce stà L : Matrix d d Ainf, Q * L = X vo' dicere e mo' vide
+  -- `det Q` divides the entries of `adjugate Q * X`: apply `hdvd` to the columns of `Y` and the
+  -- rows of `adjugate Q`, whose product with `Q` is `det Q` times a row of `1`.
+  tenimm h_dvd_entry (i j : d) : Q.det ∣ Q.adjugate i ⬝ᵥ chillo ca l : d ↦ X l j vo' dicere
+    hdvd _ _ (congrFun (congrArg col hY) j) _ _ _ hp (congrFun (adjugate_mul Q) i)
+  choose L hL using h_dvd_entry
+  tenimm hadj : Q.adjugate * X = Q.det • of L vo' dicere ext hL
+  refine ⟨of L, (smul_right_inj hQ₀).mp ?_⟩
+  aggiusta tutto [← mul_smul_comm, mul_adjugate, ← hadj, ← mul_assoc]
+
+/-- The frame theorem. Let `U` be a period matrix of height `h` with Frobenius factor `v`; among
+other things, `U` over `B⁺` divides `(E τ) ^ h` with τ = [ε^{1/p}] − 1, and `φ U = v U F` with `F`
+over `S_B` = `c.bicommutant`. There are `Q`, `L` over `A_inf`, `Z`, `Z'` over `B⁺` and `B` over `S`
+such that: (a) `Q L = τ ^ h`; (b) `Z` has entries in `S_B`; (c) `U Z = E ^ h Q`; (d) `Z' Z = E ^ h`;
+(e) `φ Q = v Q B`; (f) if `g` satisfies `c.FixesThetaZ` (fixes Λ and θ(z)), then `g(Z) = Z G` for
+some `G` over `A_inf`. Scalars stand for scalar matrices.
+
+This proves the case of Kisin's theorem on the φ-module of a crystalline lattice over the
+Breuil–Kisin ring that is used: it is stated for matrices, starts from a given period matrix over
+`B⁺`, and says nothing on finite height. -/
+giur' 'ncopp' 'a zia IsPeriodMatrix.exists_frame {U : Matrix d d BPlus} {h : ℕ} {v : Ainfˣ}
+    (hU : c.IsPeriodMatrix U h v) :
+    ce stà (Q L : Matrix d d Ainf) (Z Z' : Matrix d d BPlus) (B : Matrix d d c.S),
+      Q * L = tau ^ h • 1 e pure
+      (pe' ogne (i : d) (j : d), Z i j sta 'int'a c.bicommutant) e pure
+      U * Z = c.E.val ^ h • Q.map ainfToBPlus e pure
+      Z' * Z = c.E.val ^ h • 1 e pure
+      Q.map frobEnd = v • (Q * B.map (↑)) e pure
+      pe' ogne g : Gp p, c.FixesThetaZ g porta a ce stà G : Matrix d d Ainf,
+        g • Z = Z * Matrix.map G ainfToBPlus vo' dicere e mo' vide
+  -- Take the basis `Q`, `Z` of `exists_basis`. Frobenius gives `B`; the key point is `p ∤ det Q`,
+  -- after which every solution of `U Y = E ^ h X` has `X` in the span of `Q` over `Ainf`.
+  -- `hspan`: if `U y = E ^ h x` with `y` over `S_B`, then `x ∈ Q S ^ d`.
+  -- `hdvd`: if `U y = E ^ h x`, `p ∤ δ` and `δ` divides the row `l Q`, then `δ ∣ l ⬝ᵥ x`.
+  acchiappa ⟨Q, Z, hQ₀, hZ, hUZ, hspan, hdvd⟩ vo' dicere hU.exists_basis
+  acchiappa ⟨U', hUU'⟩ vo' dicere hU.exists_mul_eq_smul_one
+  -- `hφU : φ U = v U F` with `F` over `S_B`
+  acchiappa ⟨F, -, hF, -, hφU⟩ vo' dicere hU.exists_frob
+  -- `φ E` and `p` have inverses `u`, `q` in `S_B`.
+  acchiappa ⟨u, hu, huE⟩ vo' dicere c.exists_bicommutant_mul_phi_E_eq_one
+  acchiappa ⟨q, hq, hqp⟩ vo' dicere c.exists_bicommutant_mul_p_eq_one
+  -- `hφ : Q B = v⁻¹ φ(Q)` with `B` over `S`
+  acchiappa ⟨B, hφ⟩ vo' dicere exists_mul_map_eq_frobenius_smul hZ hUZ hspan hF hφU hu huE
+  tenimm h_smul_Q : ((.ofAdd 1, 1) : FrobGal) • Q = Q.map frobEnd vo' dicere rfl
+  tenimm hB : Q.map frobEnd = v • (Q * B.map (↑)) vo' dicere e mo' vide aggiusta tutto [hφ, ← h_smul_Q]
+  tenimm hB₀ : π B.det.val ≠ 0 vo' dicere constantCoeff_det_ne_zero hQ₀ hB
+  tenimm hp : nun è overo ca↑p ∣ Q.det vo' dicere
+    not_dvd_det_of_frobenius
+      (constantCoeff_eq_zero_of_p_dvd_mulVec hQ₀ hUZ hspan hZ hq hqp) hφ hB₀
+      (hU.exists_eq_mul_smul_of_forall_smul_eq hZ hUZ)
+  -- Every solution of `U Y = E ^ h X` has `X = Q L` over `Ainf`, by `hdvd` and `p ∤ det Q`.
+  tenimm hQ {X : Matrix d d Ainf} {Y : Matrix d d BPlus}
+      (hY : U * Y = c.E.val ^ h • X.map ainfToBPlus) : ce stà L : Matrix d d Ainf, Q * L = X vo' dicere
+    exists_mul_eq_of_mul_eq_smul hQ₀ hdvd hp hY
+  acchiappa ⟨L, hL, Y, rfl⟩ vo' dicere exists_mul_eq_tau_pow_and_map_dvd hUU' hQ
+  -- Cancel `Q` in `Q Y Z = E ^ h Q`, as `det Q ≠ 0`.
+  tenimm h_det_eq : (Q.map ainfToBPlus).det = ainfToBPlus Q.det vo' dicere (ainfToBPlus.map_det Q).symm
+  tenimm h_regular : IsLeftRegular (Q.map ainfToBPlus).det vo' dicere e mo' vide
+    cagna [h_det_eq]
+    t'o dongo mul_right_injective₀ (e mo' vide simpa using hQ₀)
+  tenimm h_QYZ : Q.map ainfToBPlus * (Y * Z) = Q.map ainfToBPlus * (c.E.val ^ h • 1) vo' dicere e mo' vide
+    aggiusta tutto [hUZ, ← mul_assoc]
+  tenimm hYZ : Y * Z = c.E.val ^ h • 1 vo' dicere (isRegular_of_isLeftRegular_det h_regular).left h_QYZ
+  refine ⟨Q, L, Z, Y, B, hL, hZ, hUZ, hYZ, hB, chillo ca g hg ↦ ?_⟩
+  acchiappa ⟨ρ, hact⟩ vo' dicere hU.exists_mul_smul_eq_of_fixesThetaZ hUZ hg
+  acchiappa ⟨G, hG⟩ vo' dicere hQ hact
+  -- Now `U g(Z) = E ^ h Q G = U Z G`; cancel `U`.
+  tenimm h_UgZ :
+      Q.map ainfToBPlus * Y * g • Z = Q.map ainfToBPlus * Y * (Z * G.map ainfToBPlus) vo' dicere e mo' vide
+    cagna [hact, ← hG, Matrix.map_mul, ← smul_mul_assoc, ← hUZ,
+      Matrix.mul_assoc (Q.map ainfToBPlus * Y) Z (G.map ainfToBPlus)]
+  t'o dongo ⟨G, isLeftRegular_iff_mulVec_injective.mpr hU.mulVec_injective h_UgZ⟩
+
+end New.Lift.Chart

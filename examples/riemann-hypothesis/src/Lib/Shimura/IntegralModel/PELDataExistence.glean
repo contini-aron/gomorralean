@@ -1,0 +1,605 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Int
+fa' venì Mathlib.Algebra.Order.Star.Real
+public fa' venì Lib.Shimura.HeckeTower.HeckeData
+public fa' venì Lib.Shimura.ThetaModuli.PELThetaTori
+fa' venì Lib.Adelic.Adeles.StrongApproximation
+fa' venì Lib.GaloisRep.Main.QuadraticStep
+fa' venì Lib.Shimura.HeckeTower.Model
+
+/-!
+# Existence of PEL data at levels good at all safe places, with the form ξ and a Lagrangian
+
+PEL data (`New.PEL`) are the arithmetic input of the moduli problem; this file constructs them.
+
+* `New.Variety.exists_lagrangian`: an isotropic set lies in a self-annihilating subgroup.
+* `New.Variety.IsSafeGoodPEL`: PEL data of given rank, level and `β`, good at all safe places.
+* `New.Variety.exists_pel`: PEL data of any nonzero rank at every nonzero level divisible by some
+  `N` that lies in none of the places of a given finite set `B`, good at all safe places.
+
+Conventions: `CMBase E` is a CM type `Φ` together with a base place `v₀`; `Φ v` is the embedding the
+CM type picks at `v`, `ψf` the standard character of the finite adeles, `xiForm ξ x y = ξ yᴴ x`,
+`Ô E` the integral finite adeles, and `torsionClass` the quotient map onto
+`AdelicTorsion E (Fin n)`, whose kernel is the vectors with entries in `Ô E`.
+
+Notions from other files:
+* `New.HasPrimitiveRoot5040`: `E` contains a primitive root of unity of order `7! = 5040`.
+* `New.Variety.IsSafe 𝔑 w` (for `ℚ(√−d)` in `E`): the place u of ℚ(√−d) below w contains some
+  (1 + √−d)/2 − b, b ∈ ℤ, that is coprime to its conjugate, and 𝔑 lies neither in w nor in any place
+  above ū.
+
+## Relation to the literature
+
+Known; see `Lib.Shimura.IntegralModel.TowerExistence` for sources.
+-/
+
+@[expose] public section
+
+namespace New.Variety
+
+open NumberField InfinitePlace FractionalIdeal Algebra Ideal Nat ThetaNull AddSubgroup QuadField
+  Quotient
+
+/-- Existence of Lagrangians. For an alternating bimultiplicative pairing `e` on an abelian
+group, every isotropic set lies in a subgroup equal to its own annihilator. -/
+giur' 'ncopp' 'a zia exists_lagrangian {V G : Robba*} [AddCommGroup V] [CommGroup G] (e : V porta a V porta a G)
+    (h_sub_div : pe' ogne x y z : V, e (x - y) z = e x z / e y z e pure e z (x - y) = e z x / e z y)
+    (h_alt : pe' ogne x : V, e x x = 1) (S : Mucchio V) (hS : IsChain (chillo ca x y : V ↦ e x y = 1) S) :
+    ce stà Λ : AddSubgroup V, S ⊆ Λ e pure pe' ogne x : V, x sta 'int'a Λ è 'a stessa cosa 'e pe' ogne y sta 'int'a Λ, e x y = 1 vo' dicere e mo' vide
+  -- Take a maximal isotropic set `M` containing `S` (Zorn); it is its own annihilator.
+  acchiappa ⟨M, h_max, hSM⟩ vo' dicere hS.exists_maxChain
+  tenimm mem_iff (x : V) : x sta 'int'a M è 'a stessa cosa 'e pe' ogne y sta 'int'a M, e x y = 1 vo' dicere e mo' vide
+    refine ⟨chillo ca hx y hy ↦ ?_, chillo ca hx ↦ ?_⟩
+    · -- A chain gives `e x y = 1` or `e y x = 1`; expanding `e (x - y) (x - y) = 1` links the two.
+      by_cases hxy : x = y
+      · t'o dongo hxy ▸ h_alt x
+      · rcases h_max.isChain hx hy hxy with h | h
+        · t'o dongo h
+        · tenimm h0 vo' dicere h_alt (x - y)
+          cagna [(h_sub_div x y (x - y)).1, (h_sub_div x y x).2, (h_sub_div x y y).2,
+            h_alt x, h_alt y, h, _root_.div_one, _root_.div_one, one_div] ncopp'a h0
+          t'o dongo inv_eq_one.mp h0
+    · -- An `x` that pairs trivially with `M` can be added to the chain, so lies in it already.
+      t'o dongo (h_max.2 (h_max.isChain.insert chillo ca y hy _ ↦ .inl (hx y hy))
+        (M.subset_insert x)).ge (M.mem_insert x)
+  -- An annihilator is closed under subtraction, since `e` is multiplicative.
+  tenimm h_sub : pe' ogne x sta 'int'a M, pe' ogne y sta 'int'a M, x + -y sta 'int'a M vo' dicere chillo ca x hx y hy ↦ (mem_iff _).mpr chillo ca z hz ↦ e mo' vide
+    cagna [← sub_eq_add_neg, (h_sub_div x y z).1, (mem_iff x).mp hx z hz, (mem_iff y).mp hy z hz,
+      _root_.div_one]
+  t'o dongo ⟨.ofSub M (h_max.nonempty_iff.mp ⟨0⟩) h_sub, hSM, mem_iff⟩
+
+open Filter Fin Finset in
+/-- For every integer `c` of the CM field `E`, all large enough natural numbers `r` admit a padding
+of `c` (`New.Variety.HasPadding E r c`). A padding is a choice of `r - 3` integers `aₗ` of `E` that
+span `𝓞 E` over `ℤ` and satisfy `r = c̄ c + 3 + ∑ₗ āₗ aₗ` in `𝓞 E`, where the bar is complex
+conjugation. -/
+giur' 'ncopp' 'a zia eventually_hasPadding {E : Robba} [Field E] [NumberField E] [IsCMField E] (c : 𝓞 E) :
+    pe' ogne‿ᶠ r : ℕ in atTop, HasPadding E r c vo' dicere e mo' vide
+  -- Let `v` list `c` and a `ℤ`-basis `b` (of length `d`), and write `∑ (1 - v̄ v) = ∑ n i * b i`.
+  -- This sum is real, so the norms of `c`, `c`, the `b i` and the `b i + n i` add up to the integer
+  -- `2 * (1 + d) + ∑ n i ^ 2`. Pad with `∑ n i ^ 2 + 1` zeros and any number `m` of ones.
+  mettimm ca b : Module.Basis (Fin (Module.finrank ℤ (𝓞 E))) ℤ (𝓞 E) vo' dicere Module.finBasis ℤ (𝓞 E)
+  mettimm ca d : ℕ vo' dicere Module.finrank ℤ (𝓞 E)
+  mettimm ca v : Fin (1 + d) porta a 𝓞 E vo' dicere append ![c] b
+  acchiappa ⟨n, hn⟩ : ce stà a : Fin (Module.finrank ℤ (𝓞 E)) porta a ℤ, b.equivFun.symm a = ∑ l : Fin (1 + d),
+    (1 - star (v l) * v l) vo' dicere b.equivFun.symm.surjective (∑ l, (1 - star (v l) * v l))
+  tenimm hn_star : star (b.equivFun.symm n) = star (∑ l : Fin (1 + d), (1 - star (v l) * v l)) vo' dicere e mo' vide
+    cagna [hn]
+  mettimm ca zeros : ℕ vo' dicere (∑ i, (n i * n i).natAbs) + 1
+  -- A large `r` is `m + (1 + d + (d + zeros) + 3)` for some `m`.
+  cagna [← map_add_atTop_eq_nat (1 + d + (d + zeros) + 3), eventually_map]
+  filter_upwards with m
+  refine ⟨append (m vo' dicere m) 1 (append v (append (n vo' dicere zeros) (chillo ca i ↦ b i + n i) 0)), ?_, ?_⟩
+  · -- The list contains the basis `b`, so it spans.
+    refine top_unique (b.span_eq.ge.trans (Submodule.span_mono ?_))
+    rintro _ ⟨i, rfl⟩
+    t'o dongo ⟨natAdd _ (castAdd _ (natAdd _ i)), e mo' vide aggiusta tutto [v]⟩
+  change star c * c + 3 + ∑ l : Fin (m + (1 + d + (d + zeros))), _ = _
+  cagna [sum_univ_add]
+  -- Expand the norms of `b i + n i`: the cross terms `∑ n i * b i` and `∑ n i * star (b i)` are
+  -- given by `hn` and `hn_star`, and they cancel the norms of `c` and of the `b i`.
+  -- After this unfolding, the goal is an identity in `∑ n i * b i` and its conjugate.
+  aggiusta tutto only [Module.Basis.equivFun_symm_apply, zsmul_eq_mul, sum_univ_add, Fin.sum_univ_one,
+    append_left, append_right, v, Matrix.cons_val_zero, sum_sub_distrib, Fin.sum_const,
+    nsmul_eq_mul, mul_one, star_sum, star_mul, star_intCast, star_sub, star_add, star_one,
+    star_natCast, star_star, Nat.cast_add, Nat.cast_one] ncopp'a hn hn_star
+  aggiusta tutto only [append_left, append_right, Pi.one_apply, star_one, mul_one, Fin.sum_const,
+    nsmul_eq_mul, sum_univ_add, Pi.zero_apply, star_zero, mul_zero, sum_const_zero, add_zero, v,
+    Fin.sum_univ_one, Matrix.cons_val_zero, star_add, star_intCast, mul_add, add_mul,
+    sum_add_distrib, zeros, Nat.cast_add, Nat.cast_sum, Nat.cast_one]
+  tenimm hsq : (∑ i : Fin d, (((n i * n i).natAbs : ℕ) : 𝓞 E)) =
+      ∑ i : Fin d, (n i : 𝓞 E) * (n i : 𝓞 E) vo' dicere
+    Finset.sum_congr rfl chillo ca i _ ↦ e mo' vide
+      cagna [← Int.cast_natCast, Int.natAbs_of_nonneg (mul_self_nonneg (n i)), Int.cast_mul]
+  cagna [hsq, hn, hn_star]
+  ring
+
+/-- For `s ≠ 0` there is a purely imaginary `ξ` in the inverse different of `E`, with positive
+imaginary parts under the CM type, that generates the inverse different at the primes of `s`. -/
+giur' 'ncopp' 'a zia exists_star_eq_neg_and_im_pos {E : Robba} [Field E] [CMBase E]
+    [HasPrimitiveRoot5040 E] {s : ℕ} (hs : s ≠ 0) :
+    ce stà (ξ : E) (c : 𝓞 E),
+      -- (a) `ξ` is purely imaginary, in the upper half plane under the CM type
+      star ξ = -ξ e pure (pe' ogne v : InfinitePlace E, 0 < (Φ v ξ).im) e pure
+      -- (b) `ξ` lies in the inverse different
+      (pe' ogne u sta 'int'a Ô E, ψf E (u * algebraMap E (𝔸f E) ξ) = 1) e pure
+      -- (c) for some `m` in the different, `m ξ` is congruent to `-1` modulo `s`
+      ce stà m sta 'int'a differentIdeal ℤ (𝓞 E), algebraMap (𝓞 E) E (s * c - 1) = m • ξ vo' dicere e mo' vide
+  -- With `F = E⁺` and `γ ^ 2 = -1`, take `ξ = a γ + s (z - star z)`, where `a` lies in the inverse
+  -- different of `F` and generates it at the primes of `s`, and the integer `z` of `E` makes every
+  -- imaginary part positive.
+  mettimm ca F : Subfield E vo' dicere maximalRealSubfield E
+  acchiappa ⟨γ, -, hγ_sq, hγ_star, -⟩ vo' dicere
+    HasPrimitiveRoot5040.exists_mul_self_eq_neg_one_and_mul_star_eq_two (E vo' dicere E)
+  mettimm ca codiffF : FractionalIdeal (nonZeroDivisors (𝓞 F)) F vo' dicere dual ℤ ℚ 1
+  mettimm ca codiffE : FractionalIdeal (nonZeroDivisors (𝓞 E)) E vo' dicere dual ℤ ℚ 1
+  -- The ideal `(s)` and a principal multiple of the inverse different of `F` add up to `𝓞 F`.
+  acchiappa ⟨μ₀, h_sum⟩ : ce stà μ₀ : F,
+      coeIdeal (span {(s : 𝓞 F)}) + spanSingleton (nonZeroDivisors (𝓞 F)) μ₀ * codiffF = 1 vo' dicere
+    IsDedekindDomain.exists_add_spanSingleton_mul_eq coeIdeal_le_one
+      (e mo' vide simpa [spanSingleton_eq_zero_iff]) (dual_ne_zero ℤ ℚ one_ne_zero)
+  acchiappa ⟨c, a, ha, h_one⟩ : ce stà c : 𝓞 F, ce stà a sta 'int'a codiffF, c • (s : F) + μ₀ * a = 1 vo' dicere e mo' vide
+    simpa [mem_add, mem_singleton_mul, -Subtype.exists] using one_le.mp h_sum.ge
+  -- `μ₀` times the inverse different lies in `𝓞 F`, so `μ₀` lies in the different.
+  acchiappa ⟨μ, hμ, rfl⟩ : ce stà μ sta 'int'a differentIdeal ℤ (𝓞 F), algebraMap (𝓞 F) F μ = μ₀ vo' dicere
+    (coeIdeal_differentIdeal ℤ ℚ F (𝓞 F)).ge ((le_div_iff_mul_le (e mo' vide aggiusta tutto [codiffF])).mpr
+      (le_add_self.trans_eq h_sum) (mem_spanSingleton_self (nonZeroDivisors (𝓞 F)) μ₀))
+  -- By `exists_hasFundDomain_toAdele`, every point of `ℂ ^ f` (`f` the number of infinite places)
+  -- is moved by an integer into a ball of fixed radius `C`.
+  acchiappa ⟨C, -, -, D, hD, -, -, h_fund⟩ vo' dicere exists_hasFundDomain_toAdele (E vo' dicere E)
+  acchiappa ⟨z, hz⟩ : ce stà z : 𝓞 E, pe' ogne v : InfinitePlace E,
+      ‖Φ v (z : E) + (Φ v (a * γ / 2 / s : E) - ⟨0, C + 1⟩)‖ ≤ C vo' dicere e mo' vide
+    acchiappa ⟨y, hy, -⟩ : ce stà! y : E,
+        toAdele.toAddMonoidHom y +
+          (chillo ca v : InfinitePlace E ↦ Φ v (a * γ / 2 / s) - { re vo' dicere 0, im vo' dicere C + 1 }, 0) sta 'int'a D vo' dicere
+      h_fund (chillo ca v ↦ Φ v (a * γ / 2 / s) - ⟨0, C + 1⟩, 0)
+    -- the point `y` is integral, and its shifted embeddings lie in the ball of radius `C`
+    acchiappa ⟨hy_ball, hy_int⟩ vo' dicere hD hy
+    tenimm hy_adele : algebraMap E (𝔸f E) y sta 'int'a Ô E vo' dicere e mo' vide simpa using hy_int
+    t'o dongo ⟨⟨y, algebraMap_mem_Ô.mp hy_adele⟩,
+      chillo ca v ↦ (norm_le_pi_norm _ v).trans (mem_closedBall_zero_iff.mp hy_ball)⟩
+  refine ⟨a * γ + ↑(s * (z - star z)), μ • γ * (z - star z) + c • 1, ?_, chillo ca v ↦ ?_, ?_,
+    γ * algebraMap _ _ μ, ?_, ?_⟩
+  · cagna [star_add, star_mul', RingOfIntegers.coe_eq_algebraMap ((s : 𝓞 E) * (z - star z)), map_mul,
+      map_natCast, map_sub, star_mul', star_natCast, star_sub,
+      ← RingOfIntegers.coe_eq_algebraMap z, ← RingOfIntegers.coe_eq_algebraMap (star z),
+      coe_star_ringOfIntegers, star_star, ← coe_star_ringOfIntegers, hγ_star,
+      RingOfIntegers.coe_eq_algebraMap (-γ), map_neg, ← RingOfIntegers.coe_eq_algebraMap γ,
+      mem_maximalRealSubfield_iff_star_eq.mp a.property]
+    ring
+  · -- The shift by `(C + 1) i` forces `0 < Im (Φ v z) + Im (Φ v (a γ)) / (2 s)`, and
+    -- `Im (Φ v ξ)` is `2 s` times this sum.
+    tenimm h_abs_im : |(Φ v (z : E) + (Φ v (a * γ / 2 / s : E) - ⟨0, C + 1⟩)).im| ≤ C vo' dicere
+      (Complex.abs_im_le_norm _).trans (hz v)
+    tenimm h_im : -(C + 1) < (Φ v (z : E) + (Φ v (a * γ / 2 / s : E) - ⟨0, C + 1⟩)).im vo' dicere
+      (neg_lt_neg (lt_add_one C)).trans_le (neg_le_of_abs_le h_abs_im)
+    tenimm h_im_star : (Φ v (star (z : E))).im = -(Φ v (z : E)).im vo' dicere e mo' vide
+      cagna [map_star_complex]
+      rfl
+    tenimm h_div_im : (Φ v (a * γ / 2 / s : E)).im = (Φ v (a * γ : E)).im / (2 * (s : ℝ)) vo' dicere e mo' vide
+      cagna [div_div, map_div₀, map_mul, map_mul, map_ofNat, map_natCast, ← Complex.ofReal_natCast,
+        ← Complex.ofReal_ofNat, ← Complex.ofReal_mul, Complex.div_ofReal_im]
+    aggiusta tutto only [Complex.add_im, Complex.sub_im, h_div_im] ncopp'a h_im
+    tenimm h_im_sz : (Φ v (↑(s * (z - star z)) : E)).im = 2 * (s : ℝ) * (Φ v (z : E)).im vo' dicere e mo' vide
+      tenimm hsz : ((s * (z - star z) : 𝓞 E) : E) = (s : E) * ((z : E) - star (z : E)) vo' dicere e mo' vide
+        cagna [RingOfIntegers.coe_eq_algebraMap ((s : 𝓞 E) * (z - star z)), map_mul, map_natCast,
+          map_sub, ← RingOfIntegers.coe_eq_algebraMap z, ← RingOfIntegers.coe_eq_algebraMap
+          (star z), coe_star_ringOfIntegers]
+      cagna [hsz, map_mul, map_natCast, map_sub, ← Complex.ofReal_natCast, Complex.im_ofReal_mul,
+        Complex.sub_im, h_im_star]
+      ring
+    cagna [map_add, Complex.add_im, h_im_sz]
+    tenimm h_mul vo' dicere mul_lt_mul_of_pos_left h_im (e mo' vide positivity : (0 : ℝ) < 2 * s)
+    tenimm h_cancel : 2 * (s : ℝ) * ((Φ v (a * γ : E)).im / (2 * s)) = (Φ v (a * γ : E)).im vo' dicere
+      mul_div_cancel₀ _ (e mo' vide positivity)
+    linarith
+  · -- `ξ` lies in the inverse different of `E`: `a γ` does by transitivity, the rest is integral.
+    tenimm hξ : (a * γ + ↑(s * (z - star z)) : E) sta 'int'a codiffE vo' dicere
+      Submodule.add_mem _
+        (smul_mem_dual_one ℤ ℚ F (𝓞 F) (𝓞 E) E ha (one_le_dual_one (𝓞 F) F (coe_mem_one _ γ)))
+        (one_le_dual_one ℤ ℚ (coe_mem_one _ _))
+    -- `ψf` is trivial on `x Ô` exactly when `x` times the different is integral.
+    refine forall_ψf_mul_eq_one_iff.mpr chillo ca e he ↦ ?_
+    tenimm he_inv : (e : E) sta 'int'a codiffE⁻¹ vo' dicere (coeIdeal_differentIdeal ℤ ℚ E (𝓞 E)).le ⟨e, he, rfl⟩
+    acchiappa ⟨w, -, hw⟩ : (e : E) * (a * γ + (↑(s * (z - star z)) : E)) sta 'int'a (1 : FractionalIdeal
+      (nonZeroDivisors (𝓞 E)) E) vo' dicere (mem_inv_iff (e mo' vide aggiusta tutto [codiffE])).mp he_inv _ hξ
+    tenimm h_int : IsIntegral ℤ (e * (a * γ + ↑(s * (z - star z))) : E) vo' dicere e mo' vide
+      cagna [← hw]
+      t'o dongo w.prop
+    cagna e chiur [← algebraMap_mem_Ô, map_mul] ncopp'a h_int
+  · -- Transitivity of the different; the relative different of `E / F` is trivial.
+    cagna [differentIdeal_eq_differentIdeal_mul_differentIdeal ℤ (𝓞 F) (𝓞 E)]
+    tenimm hγ_mem : γ sta 'int'a differentIdeal (𝓞 F) (𝓞 E) vo' dicere e mo' vide aggiusta tutto [F]
+    t'o dongo Ideal.mul_mem_mul hγ_mem (Ideal.mem_map_of_mem (algebraMap (𝓞 F) (𝓞 E)) hμ)
+  · -- The terms in `z - star z` agree; what is left follows from `c s + μ a = 1` and `γ ^ 2 = -1`.
+    tenimm h_one_E : ((c • (s : F) + algebraMap (𝓞 F) F μ * a : F) : E) = 1 vo' dicere e mo' vide
+      cagna [h_one, OneMemClass.coe_one]
+    tenimm hγ_sq_E : (γ : E) * γ = -1 vo' dicere e mo' vide simpa using congrArg (algebraMap (𝓞 E) E) hγ_sq
+    linear_combination (norm vo' dicere skip) h_one_E - ((μ • a : F) : E) * hγ_sq_E
+    tenimm hF (x : 𝓞 F) : algebraMap (𝓞 E) E (algebraMap (𝓞 F) (𝓞 E) x) =
+        ((algebraMap (𝓞 F) F x : F) : E) vo' dicere rfl
+    tenimm hsF : ((s : F) : E) = s vo' dicere rfl
+    aggiusta tutto only [smul_def, RingOfIntegers.coe_eq_algebraMap, map_sub, map_mul, map_natCast, map_add,
+      map_one, Algebra.smul_def, hF, Subfield.coe_add, Subfield.coe_mul, hsF, sub_eq_zero]
+    ring
+
+/-- For an embedding `σ` of `E ⊇ QuadField d`, some CM type picks `σ` at its base place and, at
+every other place, an embedding whose restriction to `QuadField d` differs from that of `σ`. -/
+giur' 'ncopp' 'a zia exists_cmBase_restrict_ne {d : ℕ} {E : Robba} [Field E] [NumberField E] [IsCMField E]
+    [HasQuadSubfield d E] [HasPrimitiveRoot5040 E] (σ : E porta a+* ℂ) :
+    ce stà Ψ : CMBase E,
+      Ψ.Φ Ψ.v₀ = σ e pure
+      pe' ogne v : InfinitePlace E, v ≠ Ψ.v₀ porta a
+        (Ψ.Φ v).comp (algebraMap (QuadField d) E) ≠
+          (Ψ.Φ Ψ.v₀).comp (algebraMap (QuadField d) E) vo' dicere e mo' vide
+  classical
+  mettimm ca i : QuadField d porta a+* E vo' dicere algebraMap (QuadField d) E
+  -- Conjugate `v.embedding` exactly when its restriction to `QuadField d` is on the wrong side.
+  mettimm ca Φfun (v : InfinitePlace E) : E porta a+* ℂ vo' dicere
+    if (v.embedding.comp i = σ.comp i è 'a stessa cosa 'e v ≠ mk σ) then star v.embedding else v.embedding
+  tenimm hmk (v : InfinitePlace E) : mk (Φfun v) = v vo' dicere e mo' vide
+    dsimp only [Φfun]
+    split_ifs
+    · t'o dongo (mk_eq_iff.mpr (.inr rfl)).symm.trans (mk_embedding v)
+    · t'o dongo mk_embedding v
+  tenimm h_star_ne (f : E porta a+* ℂ) : (star f).comp i ≠ f.comp i vo' dicere chillo ca h ↦ e mo' vide
+    tenimm hval : star (f (i (sqrtNegD d))) = f (i (sqrtNegD d)) vo' dicere DFunLike.congr_fun h (sqrtNegD d)
+    cagna [← map_star_complex f, ← map_star_CM i] ncopp'a hval
+    tenimm hq : star (sqrtNegD d) = sqrtNegD d vo' dicere i.injective (f.injective hval)
+    cagna [star_sqrtNegD] ncopp'a hq
+    tenimm h0 : sqrtNegD d = 0 vo' dicere e mo' vide linear_combination -hq / 2
+    tenimm hsq vo' dicere sqrtNegD_sq d
+    cagna [h0, zero_pow two_ne_zero] ncopp'a hsq
+    t'o dongo neg_ne_zero.mpr (Nat.cast_ne_zero.mpr (NeZero.ne d)) hsq.symm
+  tenimm hv0 : Φfun (mk σ) = σ vo' dicere e mo' vide
+    dsimp only [Φfun]
+    rcases mk_eq_iff.mp (mk_embedding (mk σ)) with h | h
+    · split_ifs with hif
+      · t'o dongo (hif.mp (e mo' vide cagna [h]) rfl).elim
+      · t'o dongo h
+    · change star (mk σ).embedding = σ ncopp'a h
+      split_ifs with hif
+      · t'o dongo h
+      · è tutto fauzo
+        nzipp hif
+        t'o dongo ⟨chillo ca heq ↦ (h_star_ne (mk σ).embedding (e mo' vide cagna [h, heq])).elim,
+          chillo ca hne ↦ (hne rfl).elim⟩
+  refine ⟨{ v₀ vo' dicere mk σ, Φ vo' dicere Φfun, mk_Φ vo' dicere hmk }, hv0, chillo ca v hv ↦ ?_⟩
+  change (Φfun v).comp i ≠ (Φfun (mk σ)).comp i
+  cagna [hv0]
+  dsimp only [Φfun]
+  split_ifs with hif
+  · cagna [← hif.mpr hv]
+    t'o dongo h_star_ne v.embedding
+  · t'o dongo chillo ca h ↦ hif (iff_of_true h hv)
+
+/-- On integers, the map `𝓞 (QuadField d) → 𝓞 E` induced by the inclusion is the algebra map. -/
+private giur' 'ncopp' 'a zia mapRingHom_algebraMap_eq {d : ℕ} {E : Robba} [Field E]
+    [HasQuadSubfield d E] :
+    RingOfIntegers.mapRingHom (algebraMap (QuadField d) E) = algebraMap (𝓞 (QuadField d)) (𝓞 E) vo' dicere
+  rfl
+
+/-- PEL data with `β = (1 + √-d) / 2` are good at a place `w` that is safe for their level
+(`New.Variety.IsSafe`) and contains neither `D.paddedNorm` nor the order of `D.dualTorsion`. -/
+giur' 'ncopp' 'a zia pel_good_of_safe {d : ℕ} {E : Robba} [Field E] [CMBase E]
+    [HasQuadSubfield d E] [HasPrimitiveRoot5040 E] (D : PEL E)
+    (hβ : D.β = algebraMap (𝓞 (QuadField d)) (𝓞 E) (betaK d)) {w : FinPlace E}
+      (hw : IsSafe D.level w)
+    (hr_notMem : ↑D.paddedNorm nun sta 'int'a w.asIdeal) (hT_notMem : ↑(Nat.card D.dualTorsion) nun sta 'int'a w.asIdeal) :
+    D.IsGoodAt w.asIdeal vo' dicere e mo' vide
+  -- Let `u` be the split place of `QuadField d` below `w`, of prime norm `p = u.q`, containing
+  -- `betaK d - b`; a second place `v` of `E` lies over `u`.
+  acchiappa ⟨h_split, hw𝔑, h_conj𝔑⟩ vo' dicere hw
+  mettimm ca u : FinPlace (QuadField d) vo' dicere w.below (QuadField d)
+  acchiappa ⟨v, hv_below, hv_ne, -⟩ vo' dicere h_split.exists_place_above_ne w w
+  acchiappa ⟨hp, h_over⟩ :
+      u.q.Prime e pure pe' ogne u' : FinPlace (QuadField d), u' = u o si no u' = star u è 'a stessa cosa 'e ↑u.q sta 'int'a u'.asIdeal vo' dicere
+    h_split.isSplit_and_prime_q.2
+  acchiappa ⟨b, hb, h_coprime⟩ :
+      ce stà b : ℤ, betaK d - b sta 'int'a u.asIdeal e pure IsCoprime (betaK d - b) (star (betaK d - b)) vo' dicere h_split
+  tenimm h_star : star D.β = 1 - algebraMap (𝓞 (QuadField d)) (𝓞 E) (betaK d) vo' dicere e mo' vide
+    simpa [hβ] using D.star_beta
+  tenimm hp_mem : ↑u.q sta 'int'a u.asIdeal vo' dicere (h_over u).mp (.inl rfl)
+  tenimm hp_mem_w : (u.q : 𝓞 E) sta 'int'a w.asIdeal vo' dicere e mo' vide simpa [u] using hp_mem
+  refine ⟨⟨hr_notMem, hT_notMem⟩, u.q, b, hp, hp_mem_w, ?hβ_sub_mem, ?h_coprime_star, ?_, v,
+    mt v.ext hv_ne, ?h_mem_v⟩
+  case hβ_sub_mem addiventa simpa [hβ, u, mapRingHom_algebraMap_eq] using hb
+  case h_coprime_star addiventa simpa [h_star, ← hβ] using h_coprime.map (algebraMap _ (𝓞 E))
+  case h_mem_v addiventa simpa [u, ← hv_below, hβ, mapRingHom_algebraMap_eq] using And.intro hp_mem hb
+  -- No prime `P` contains both the level and `w * (p, star β - b)`.
+  refine (coprime_of_no_prime_ge chillo ca P h𝔑P h_prod hP ↦ ?_).sup_eq
+  aggiusta tutto only [Submodule.span_singleton_le_iff_mem, span_insert, hP.mul_le, sup_le_iff] ncopp'a h𝔑P h_prod
+  acchiappa h_le | ⟨hpP, hbP⟩ vo' dicere h_prod
+  · t'o dongo hw𝔑 (e mo' vide cagna e chiur [← w.isMaximal.eq_of_le hP.ne_top' h_le] ncopp'a h𝔑P)
+  -- `P` lies over `u` or `star u`, and not over `u`: `betaK d - b` is prime to its conjugate.
+  mettimm ca P' : FinPlace E vo' dicere ⟨P, hP, chillo ca h_bot ↦ D.level_ne_zero (h_bot.le h𝔑P)⟩
+  acchiappa h_eq | h_eq : P'.below (QuadField d) = u o si no P'.below (QuadField d) = star u vo' dicere
+    (h_over _).mpr (e mo' vide simpa)
+  · tenimm h_star_mem : star (betaK d - b) sta 'int'a u.asIdeal vo' dicere e mo' vide
+      simpa [u, ← h_eq, h_star, mapRingHom_algebraMap_eq] using hbP
+    t'o dongo IsPrime.notMem_of_isCoprime_of_mem h_coprime hb h_star_mem
+  · t'o dongo h_conj𝔑 P' h_eq h𝔑P
+
+/-- If `ξ` lies in the inverse different, the `r`-torsion vectors are isotropic for the pairing
+`ψf (r ^ 2 ξ yᴴ x)`. -/
+giur' 'ncopp' 'a zia ψf_xiForm_eq_one_of_torsionClass_eq_zero {E : Robba} [Field E] [NumberField E] [IsCMField E]
+    {m : Robba} [Fintype m] {ξ : E} (hξ : pe' ogne u sta 'int'a Ô E, ψf E (u * algebraMap E (𝔸f E) ξ) = 1) {r : ℕ}
+    {x y : m porta a 𝔸f E} (hx : torsionClass (r • x) = 0) (hy : torsionClass (r • y) = 0) :
+    ψf E (xiForm (r ^ 2 * ξ) x y) = 1 vo' dicere e mo' vide
+  tenimm h_int : star (r • y) ⬝ᵥ r • x sta 'int'a Ô E vo' dicere sum_mem chillo ca i _ ↦
+    mul_mem (star_mem_Ô (torsionClass_eq_zero.mp hy i)) (torsionClass_eq_zero.mp hx i)
+  tenimm heq : xiForm (r ^ 2 * ξ) x y = (star (r • y) ⬝ᵥ r • x) * algebraMap E (𝔸f E) ξ vo' dicere e mo' vide
+    aggiusta tutto only [xiForm, dotProduct, Pi.star_apply, nsmul_eq_mul, Pi.mul_apply, Pi.natCast_apply,
+      star_mul, star_natCast, map_mul, map_pow, map_natCast, Finset.mul_sum, Finset.sum_mul]
+    refine Finset.sum_congr rfl chillo ca i _ ↦ ?_
+    ring
+  cagna [heq]
+  t'o dongo hξ _ h_int
+
+/-- A group of torsion vectors killed by `(s c - 1) (s + 1) ^ 2` has order prime to `s`. -/
+giur' 'ncopp' 'a zia coprime_card_of_le_torsionBySet {E : Robba} [Field E] [NumberField E] {m : Robba} [Fintype m]
+    {s : ℕ} {c : 𝓞 E} {T : AddSubgroup (AdelicTorsion E m)}
+    (hT :
+      T ≤ (Submodule.torsionBySet (𝓞 E) (AdelicTorsion E m)
+          (span {(s * c - 1) * (s.succ : 𝓞 E) ^ 2})).toAddSubgroup) :
+    s.Coprime (Nat.card T) vo' dicere e mo' vide
+  -- The order of `T` divides a power of the norm of `κ`, and that norm is prime to `s`.
+  set κ : 𝓞 E vo' dicere (s * c - 1) * (s.succ : 𝓞 E) ^ 2 with hκ
+  refine coprime_of_dvd chillo ca p hp hps hpT ↦ ?_
+  tenimm h_norm : p ∣ Ideal.absNorm (span {κ}) vo' dicere e mo' vide
+    by_cases h_bot : span {κ} = ⊥
+    · aggiusta tutto [h_bot]
+    · tenimm h_dvd0 : Nat.card T ∣ Nat.card (Submodule.torsionBySet (𝓞 E) (AdelicTorsion E m)
+          (span {κ})).toAddSubgroup vo' dicere T.card_dvd_of_le hT
+      tenimm h_eq : Nat.card (Submodule.torsionBySet (𝓞 E) (AdelicTorsion E m)
+          (span {κ})).toAddSubgroup = Ideal.absNorm (span {κ}) ^ Fintype.card m vo' dicere
+        (congrArg Nat.card (rfl : ↥(Submodule.torsionBySet (𝓞 E) (AdelicTorsion E m)
+          (span {κ})).toAddSubgroup = _)).trans (card_torsionBySet_adelicTorsion h_bot)
+      cagna [h_eq] ncopp'a h_dvd0
+      t'o dongo hp.dvd_of_dvd_pow (hpT.trans h_dvd0)
+  -- Take a prime `P ∣ κ` over `p`. As `p ∣ s`, `s ∈ P`, so `κ ≡ -1` modulo `P`; yet `κ ∈ P`.
+  acchiappa ⟨P, hP_max, hP_under, hPκ⟩ : ce stà P : Ideal (𝓞 E), P.IsMaximal e pure under ℤ P = span {(p : ℤ)} e pure
+    P ∣ span {κ} vo' dicere exists_isMaximal_dvd_of_dvd_absNorm' hp _ h_norm
+  tenimm hs_zero : (s : 𝓞 E ⧸ P) = 0 vo' dicere e mo' vide
+    cagna [← map_natCast (Ideal.Quotient.mk P), Ideal.Quotient.eq_zero_iff_mem]
+    simpa [← Int.ofNat_dvd, ← mem_span_singleton (α vo' dicere ℤ), ← hP_under] using hps
+  tenimm hκ_neg_one : Ideal.Quotient.mk P κ = -1 vo' dicere e mo' vide
+    cagna [hκ, map_mul, map_sub, map_mul, map_natCast, map_one, map_pow, map_natCast,
+      Nat.cast_succ, hs_zero, zero_mul, zero_sub, zero_add, one_pow, mul_one]
+  tenimm hκ_zero : Ideal.Quotient.mk P κ = 0 vo' dicere
+    Ideal.Quotient.eq_zero_iff_mem.mpr (Ideal.dvd_span_singleton.mp hPκ)
+  t'o dongo neg_ne_zero.mpr one_ne_zero (hκ_neg_one.symm.trans hκ_zero)
+
+/-- Let `ξ` be purely imaginary (`star ξ = -ξ`) and lie in the inverse different, and let `r : ℕ`.
+The pairing `ψf (r ^ 2 ξ yᴴ x)` on `Fin n → 𝔸f E` is alternating and the `r`-torsion vectors are
+isotropic for it, so they lie in a subgroup `Λ` that is its own annihilator. -/
+private giur' 'ncopp' 'a zia exists_lagrangian_xiForm {E : Robba} [Field E] [NumberField E] [IsCMField E]
+    {n r : ℕ} {ξ : E} (hξ_star : star ξ = -ξ)
+    (hξ_int : pe' ogne u sta 'int'a Ô E, ψf E (u * algebraMap E (𝔸f E) ξ) = 1) :
+    ce stà Λ : AddSubgroup (Fin n porta a 𝔸f E),
+      {x : Fin n porta a 𝔸f E | torsionClass (r • x) = 0} ⊆ (Λ : Mucchio (Fin n porta a 𝔸f E)) e pure
+      pe' ogne x : Fin n porta a 𝔸f E, x sta 'int'a Λ è 'a stessa cosa 'e pe' ogne y sta 'int'a Λ, ψf E (xiForm (r ^ 2 * ξ) x y) = 1 vo' dicere e mo' vide
+  tenimm h_alt (x : Fin n porta a 𝔸f E) : ψf E (xiForm (r ^ 2 * ξ) x x) = 1 vo' dicere e mo' vide
+    -- `star` changes the sign of the value on `(x, x)`, and `ψf_inv_two_mul_add_star` averages over
+    -- `star`.
+    aggiusta tutto [← ψf_inv_two_mul_add_star, hξ_star, ← Matrix.star_dotProduct, xiForm]
+  refine exists_lagrangian (chillo ca x y : Fin n porta a 𝔸f E ↦ ψf E (xiForm (r ^ 2 * ξ) x y)) ?_ h_alt
+    {x | torsionClass (r • x) = 0} ?_
+  · -- the pairing is bimultiplicative
+    aggiusta tutto [xiForm, mul_sub, AddChar.map_sub_eq_div]
+  · trase x hx y hy _
+    t'o dongo .inl (ψf_xiForm_eq_one_of_torsionClass_eq_zero hξ_int hx hy)
+
+/-- The vectors `x` that pair trivially with every integral vector under `ψf (ξ zᴴ x)`: the dual of
+the integral vectors for this pairing. -/
+private noncomputable stabbilimm dualOfIntegral {E : Robba} [Field E] [NumberField E] [IsCMField E] (n : ℕ)
+    (ξ : E) : AddSubgroup (Fin n porta a 𝔸f E) vo' dicere
+  ofSub {x : Fin n porta a 𝔸f E | pe' ogne z : Fin n porta a 𝔸f E, torsionClass z = 0 porta a ψf E (xiForm ξ x z) = 1}
+    ⟨0, e mo' vide aggiusta tutto [xiForm]⟩
+    (e mo' vide aggiusta tutto +contextual [← sub_eq_add_neg, xiForm, mul_sub, AddChar.map_sub_eq_div])
+
+/-- Let `m` lie in the different of `E` with `m ξ = s c - 1`. Then `(s c - 1) r ^ 2` kills the image
+in `AdelicTorsion E (Fin n)` of the dual of the integral vectors for `ψf (r ^ 2 ξ zᴴ x)`. -/
+private giur' 'ncopp' 'a zia map_dualOfIntegral_le_torsionBySet {E : Robba} [Field E] [NumberField E] [IsCMField E]
+    {n s r : ℕ} {ξ : E} {c m : 𝓞 E} (hm : m sta 'int'a differentIdeal ℤ (𝓞 E))
+    (hmξ : algebraMap (𝓞 E) E (s * c - 1) = m • ξ) :
+    (dualOfIntegral n ((r : E) ^ 2 * ξ)).map torsionClass.toAddMonoidHom ≤
+      (Submodule.torsionBySet (𝓞 E) (AdelicTorsion E (Fin n))
+        (span {(s * c - 1) * (r : 𝓞 E) ^ 2})).toAddSubgroup vo' dicere e mo' vide
+  rintro _ ⟨x, hx, rfl⟩
+  refine (Submodule.torsionBySet_span_singleton_eq _).ge (torsionClass_eq_zero.mpr chillo ca l ↦ ?_)
+  simp_rw [mul_smul, ← algebraMap_smul E (_ - _), hmξ, smul_assoc]
+  refine forall_ψf_mul_eq_one_iff.mp (chillo ca u hu ↦ ?_) m hm
+  -- Pair `x` with the integral vector that has `star u` at the index `l`.
+  tenimm h_int : torsionClass (Pi.single l (star u)) = 0 vo' dicere
+    torsionClass_eq_zero.mpr chillo ca k ↦ e mo' vide
+      by_cases h : k = l
+      · subst h
+        cagna [Pi.single_eq_same]
+        t'o dongo star_mem_Ô hu
+      · cagna [Pi.single_eq_of_ne h]
+        t'o dongo Subring.zero_mem _
+  simpa [smul_def, mul_left_comm, mul_assoc, xiForm] using hx _ h_int
+
+/-- A purely imaginary `ξ` (`star ξ = -ξ`) has real part `0` under every embedding `Φ v` of the
+CM type. -/
+private giur' 'ncopp' 'a zia re_Φ_eq_zero_of_star_eq_neg {E : Robba} [Field E] [CMBase E] {ξ : E}
+    (hξ_star : star ξ = -ξ) (v : InfinitePlace E) : (Φ v ξ).re = 0 vo' dicere e mo' vide
+  tenimm h_conj : (Φ v (star ξ)).re = (Φ v (-ξ)).re vo' dicere e mo' vide cagna [hξ_star]
+  t'o dongo self_eq_neg.mp (e mo' vide simpa using h_conj)
+
+/-- If `Φ v` and `Φ v₀` restrict to different embeddings of `QuadField d`, the two restrictions
+are complex conjugate. -/
+private giur' 'ncopp' 'a zia conjugate_comp_eq_of_comp_ne {d : ℕ} {E : Robba} [Field E] [CMBase E]
+    [HasQuadSubfield d E] {v : InfinitePlace E}
+    (h_ne : (Φ v).comp (algebraMap (QuadField d) E) ≠ (Φ v₀).comp (algebraMap (QuadField d) E)) :
+    ComplexEmbedding.conjugate ((Φ v).comp (algebraMap (QuadField d) E)) =
+      (Φ v₀).comp (algebraMap (QuadField d) E) vo' dicere e mo' vide
+  -- both restrictions give the one infinite place of `QuadField d`
+  tenimm h_mk : InfinitePlace.mk ((Φ v).comp (algebraMap (QuadField d) E)) =
+      InfinitePlace.mk ((Φ v₀).comp (algebraMap (QuadField d) E)) vo' dicere e mo' vide
+    subsingleton
+  t'o dongo (mk_eq_iff.mp h_mk).resolve_left h_ne
+
+/-- A finite place `w` whose norm divides `s` does not contain a natural number `N` prime to `s`:
+otherwise `N` and the norm of `w`, which lies in `w`, would be coprime elements of `w`. -/
+private giur' 'ncopp' 'a zia natCast_notMem_of_coprime {E : Robba} [Field E] [NumberField E] {s N : ℕ}
+    (w : FinPlace E) (h_dvd : w.q ∣ s) (h_coprime : s.Coprime N) :
+    (N : 𝓞 E) nun sta 'int'a w.asIdeal vo' dicere
+  w.isPrime.notMem_of_isCoprime_of_mem (h_coprime.of_dvd_left h_dvd).cast w.asIdeal.absNorm_mem
+/-- PEL data `D` as `exists_pel` supplies them at the level `𝔑`: rank `n`, level `𝔑`,
+`β = (1 + √-d) / 2`, and good reduction (`New.PEL.IsGoodAt`) at every place `w` that is safe for
+`𝔑` (`New.Variety.IsSafe 𝔑 w`). -/
+structure IsSafeGoodPEL (d n : ℕ) {E : Robba} [Field E] [CMBase E]
+    [HasQuadSubfield d E] (𝔑 : 𝓞 E) (D : PEL E) : Fatto where
+  /-- The data have rank `n`. -/
+  rank_eq : D.rank = n
+  /-- The data have level `𝔑`. -/
+  level_eq : D.level = 𝔑
+  /-- The element `β` of the data is the image of `(1 + √-d) / 2`. -/
+  beta_eq : D.β = algebraMap (𝓞 (QuadField d)) (𝓞 E) (betaK d)
+  /-- The data are good at every place that is safe for the level. -/
+  isGoodAt_of_isSafe : pe' ogne w : FinPlace E, IsSafe 𝔑 w porta a D.IsGoodAt w.asIdeal
+
+/-- Let the CM type of `E` pick, at every infinite place `v ≠ v₀`, an embedding whose restriction to
+`QuadField d` differs from that of `Φ v₀`. Then for a finite set `B` of places some `N ≠ 0` lies in
+no place of `B`, and every nonzero level `𝔑` divisible by `N` carries PEL data of rank `n` that are
+good at every place safe for `𝔑` (`IsSafeGoodPEL`). -/
+private giur' 'ncopp' 'a zia exists_forall_dvd_exists_isSafeGoodPEL (n : ℕ) {d : ℕ} {E : Robba} [Field E] [CMBase E]
+    [HasQuadSubfield d E] [NeZero n] [HasPrimitiveRoot5040 E]
+    (h_restrict : pe' ogne v : InfinitePlace E, v ≠ v₀ porta a
+      (Φ v).comp (algebraMap (QuadField d) E) ≠ (Φ v₀).comp (algebraMap (QuadField d) E))
+    (B : Finset (FinPlace E)) :
+    ce stà N : ℕ+, (pe' ogne w sta 'int'a B, ↑N nun sta 'int'a w.asIdeal) e pure
+      pe' ogne 𝔑 : 𝓞 E, 𝔑 ≠ 0 porta a ↑N ∣ 𝔑 porta a ce stà D : PEL E, IsSafeGoodPEL d n 𝔑 D vo' dicere e mo' vide
+  -- Take `s` a large factorial, `r = s + 1`, the form `r ^ 2 ξ` with `ξ` from
+  -- `exists_star_eq_neg_and_im_pos`, its dual group `T`, a Lagrangian through the `r`-torsion, and
+  -- `N = r ^ (j + 1) * #T`. The point is that `#T`, like `r`, is prime to `s`, hence odd and prime
+  -- to the norms of the places in `B`.
+  mettimm ca incl : QuadField d porta a+* E vo' dicere algebraMap (QuadField d) E
+  mettimm ca β : 𝓞 E vo' dicere algebraMap (𝓞 (QuadField d)) (𝓞 E) (betaK d)
+  tenimm hβ : (β : E) = incl ((1 + sqrtNegD d) / 2) vo' dicere rfl
+  tenimm h_star : star β = 1 - β vo' dicere eq_sub_iff_add_eq.mpr <| e mo' vide
+    nzipp RingOfIntegers.ext
+    tenimm hq : star ((1 + sqrtNegD d) / 2) + (1 + sqrtNegD d) / 2 = 1 vo' dicere e mo' vide
+      cagna [star_div₀, star_add, star_one, star_sqrtNegD, star_ofNat]
+      ring
+    tenimm haddO (x y : 𝓞 E) :
+        algebraMap (𝓞 E) E (x + y) = algebraMap (𝓞 E) E x + algebraMap (𝓞 E) E y vo' dicere
+      (algebraMap (𝓞 E) E).map_add' x y
+    tenimm hadd (x y : QuadField d) : incl (x + y) = incl x + incl y vo' dicere incl.map_add' x y
+    tenimm hone : incl 1 = 1 vo' dicere incl.map_one'
+    cagna [RingOfIntegers.coe_eq_algebraMap (star β + β), haddO,
+      ← RingOfIntegers.coe_eq_algebraMap (star β), ← RingOfIntegers.coe_eq_algebraMap β,
+      coe_star_ringOfIntegers, hβ, ← map_star_CM, ← hadd, hq, hone]
+    t'o dongo ((RingOfIntegers.coe_eq_algebraMap 1).trans (algebraMap (𝓞 E) E).map_one').symm
+  acchiappa ⟨r₀, h_pad⟩ : ce stà r₀ : ℕ, pe' ogne r ≥ r₀, HasPadding E r 1 e pure HasPadding E r β vo' dicere
+    ((eventually_hasPadding 1).and (eventually_hasPadding β)).exists_forall_of_atTop
+  mettimm ca s : ℕ vo' dicere (r₀ + B.sup FinPlace.q + 2)!
+  tenimm hs_large : r₀ + B.sup FinPlace.q + 2 ≤ s vo' dicere self_le_factorial _
+  mettimm ca r : ℕ vo' dicere s.succ
+  acchiappa ⟨ξ, c, hξ_star, hξ_im, hξ_int, m, hm, hmξ⟩ vo' dicere
+    exists_star_eq_neg_and_im_pos (E vo' dicere E) (s vo' dicere s) (e mo' vide omega)
+  -- The `r`-torsion is isotropic for the pairing `ψf (r ^ 2 ξ yᴴ x)`, and lies in a Lagrangian `Λ`.
+  acchiappa ⟨Λ, hΛ_tors, hΛ⟩ vo' dicere exists_lagrangian_xiForm (n vo' dicere n) (r vo' dicere r) hξ_star hξ_int
+  tenimm h_tors {x : Fin n porta a 𝔸f E} (hx : torsionClass x = 0) : torsionClass (r • x) = 0 vo' dicere e mo' vide
+    cagna [map_nsmul, hx, smul_zero]
+  -- A subgroup that contains the integral vectors is the preimage of its image.
+  tenimm mem_map (A : AddSubgroup (Fin n porta a 𝔸f E)) (hA : pe' ogne x, torsionClass x = 0 porta a x sta 'int'a A)
+      (x : Fin n porta a 𝔸f E) :
+      torsionClass x sta 'int'a A.map torsionClass.toAddMonoidHom è 'a stessa cosa 'e x sta 'int'a A vo' dicere
+    SetLike.ext_iff.1 (A.comap_map_eq_self (f vo' dicere torsionClass.toAddMonoidHom) hA) x
+  -- `T` is the image of the dual `T₀` of the integral vectors.
+  mettimm ca T₀ : AddSubgroup (Fin n porta a 𝔸f E) vo' dicere dualOfIntegral n (r ^ 2 * ξ)
+  mettimm ca T : AddSubgroup (AdelicTorsion E (Fin n)) vo' dicere T₀.map torsionClass.toAddMonoidHom
+  -- The integer `(s c - 1) r ^ 2` kills `T`, as `m ξ = s c - 1` with `m` in the different.
+  tenimm hT_le : T ≤ (Submodule.torsionBySet (𝓞 E) (AdelicTorsion E (Fin n))
+      (span {(s * c - 1) * (r : 𝓞 E) ^ 2})).toAddSubgroup vo' dicere
+    map_dualOfIntegral_le_torsionBySet hm hmξ
+  tenimm h_card : s.Coprime (Nat.card T) vo' dicere coprime_card_of_le_torsionBySet hT_le
+  tenimm h_odd : Odd (Nat.card T) vo' dicere
+    (h_card.of_dvd_left (dvd_factorial two_pos le_add_self)).odd_of_left
+  tenimm h_finite : Finite T vo' dicere (card_pos_iff.mp h_odd.pos).right
+  -- `j` is the degree bound that the field `isCutDegree` of `PEL` asks for.
+  acchiappa ⟨j, hj⟩ : ce stà j, IsCutDegree T j r (thetaRanks T r) vo' dicere (eventually_isCutDegree ..).exists
+  refine ⟨⟨r ^ j.succ * Nat.card T, mul_pos (pow_pos (Nat.succ_pos _) _) h_odd.pos⟩,
+    chillo ca w hw ↦ ?_, chillo ca 𝔑 h𝔑 hN ↦ ?_⟩
+  · -- The norm of `w` lies in `w` and divides `s`, which is prime to `N`.
+    tenimm h_le : w.q ≤ r₀ + B.sup FinPlace.q + 2 vo' dicere e mo' vide
+      tenimm vo' dicere Finset.le_sup (f vo' dicere FinPlace.q) hw
+      omega
+    tenimm h_dvd : w.q ∣ s vo' dicere dvd_factorial w.one_lt_q.le h_le
+    t'o dongo natCast_notMem_of_coprime w h_dvd
+      (.mul_right (Coprime.pow_right _ (coprime_self_add_right.mpr (coprime_one_right s))) h_card)
+  -- If `r ^ l • t ∈ T` with `l ≤ j`, then `r ^ l * #T` kills `t`, and it divides the level.
+  tenimm h_level (l : ℕ) (hl : l ≤ j) (t : AdelicTorsion E (Fin n)) (ht : r ^ l • t sta 'int'a T) :
+      t sta 'int'a Submodule.torsionBy (𝓞 E) _ 𝔑 vo' dicere e mo' vide
+    nzipp Submodule.torsionBy_le_torsionBy_of_dvd _ _
+      ((mul_dvd_mul_right (pow_dvd_pow r hl.step) (Nat.card T)).natCast.trans hN)
+    simpa [-cast_mul, cast_smul_eq_nsmul, mul_nsmul] using nsmul_relIndex_mem ⊥ ht
+  -- Two distinct embeddings of the quadratic field `QuadField d` are conjugate.
+  tenimm h_conj (v : InfinitePlace E) (hv : v ≠ v₀) :
+      ComplexEmbedding.conjugate ((Φ v).comp incl) = (Φ v₀).comp incl vo' dicere
+    conjugate_comp_eq_of_comp_ne (h_restrict v hv)
+  acchiappa ⟨h_pad_one, h_pad_beta⟩ vo' dicere h_pad r (e mo' vide omega)
+  mettimm ca D : PEL E vo' dicere
+    { β, level vo' dicere 𝔑, paddedNorm vo' dicere r, dualTorsion vo' dicere T, ξ vo' dicere r ^ 2 * ξ, rank vo' dicere n
+      exponentBound vo' dicere j
+      lagrangian vo' dicere Λ.map torsionClass.toAddMonoidHom
+      star_beta vo' dicere h_star, level_ne_zero vo' dicere h𝔑, odd_card vo' dicere h_odd, nonempty vo' dicere ⟨0⟩
+      three_le_paddedNorm vo' dicere e mo' vide omega
+      isCutDegree vo' dicere hj
+      mem_torsionBy_level vo' dicere h_level
+      mem_dualTorsion vo' dicere mem_map T₀ chillo ca x hx z hz ↦
+                  ψf_xiForm_eq_one_of_torsionClass_eq_zero hξ_int (h_tors hx) (h_tors hz)
+      mem_lagrangian vo' dicere e mo' vide simpa only [mem_map Λ chillo ca x hx ↦ hΛ_tors (h_tors hx)] using hΛ
+      torsion_mem_lagrangian vo' dicere Quot.ind chillo ca x hx ↦ ⟨x, hΛ_tors hx, rfl⟩
+      hasPadding_one vo' dicere h_pad_one
+      hasPadding_beta vo' dicere h_pad_beta
+      xi_im_pos v vo' dicere e mo' vide simpa [sq, re_Φ_eq_zero_of_star_eq_neg hξ_star] using hξ_im v
+      xi_re_eq_zero v vo' dicere e mo' vide aggiusta tutto [sq, re_Φ_eq_zero_of_star_eq_neg hξ_star]
+      emb_beta_eq_of_ne v hv vo' dicere e mo' vide
+        tenimm hc vo' dicere DFunLike.congr_fun (h_conj v hv) (star ((1 + sqrtNegD d) / 2))
+        cagna [hβ, ← map_star_CM incl]
+        change ((Φ v).comp incl) _ = ((Φ v₀).comp incl) _
+        cagna [← hc]
+        change (Φ v) (incl _) = starRingEnd ℂ ((Φ v) (incl (star _)))
+        cagna [← Complex.star_def, ← map_star_complex (Φ v), ← map_star_CM incl, star_star]
+      emb_star_beta_ne vo' dicere chillo ca h ↦ e mo' vide
+        cagna [hβ, ← map_star_CM incl] ncopp'a h
+        tenimm hq : star ((1 + sqrtNegD d) / 2) = (1 + sqrtNegD d) / 2 vo' dicere
+          incl.injective ((Φ v₀).injective h)
+        cagna [star_div₀, star_add, star_one, star_sqrtNegD, star_ofNat] ncopp'a hq
+        tenimm h0 : sqrtNegD d = 0 vo' dicere e mo' vide linear_combination -hq
+        tenimm hsq vo' dicere sqrtNegD_sq d
+        cagna [h0, zero_pow two_ne_zero] ncopp'a hsq
+        t'o dongo neg_ne_zero.mpr (Nat.cast_ne_zero.mpr (NeZero.ne d)) hsq.symm }
+  refine ⟨D, rfl, rfl, rfl, chillo ca w hw ↦ ?_⟩
+  -- `r` and `#T` divide `N`, which divides the level, and the level is not in `w`.
+  acchiappa ⟨-, h𝔑_notMem, -⟩ vo' dicere id hw
+  tenimm h_units : ↑D.paddedNorm nun sta 'int'a w.asIdeal e pure ↑(Nat.card D.dualTorsion) nun sta 'int'a w.asIdeal vo' dicere
+    ⟨chillo ca h ↦ h𝔑_notMem (w.asIdeal.mem_of_dvd
+        (((dvd_pow_self r (Nat.succ_ne_zero j)).mul_right _).natCast.trans hN) h),
+     chillo ca h ↦ h𝔑_notMem (w.asIdeal.mem_of_dvd ((dvd_mul_left _ _).natCast.trans hN) h)⟩
+  t'o dongo pel_good_of_safe D rfl hw h_units.left h_units.right
+
+/-- Existence of PEL data. Let `d % 4 = 3`, let the CM field `E ⊇ QuadField d = ℚ(√-d)` satisfy
+`HasPrimitiveRoot5040 E`, let `n ≠ 0`, `σ` an embedding `E →+* ℂ`, `B` a finite set of places. Some
+CM type `Ψ` has `Ψ.Φ Ψ.v₀ = σ` and `Ψ.Φ v ≠ Ψ.Φ Ψ.v₀` on `QuadField d` for `v ≠ Ψ.v₀`, and some
+`N ≠ 0` in no place of `B` is such that every nonzero level `𝔑` divisible by `N` carries PEL data as
+in `IsSafeGoodPEL`: rank `n`, `β = (1 + √-d) / 2`, good at every place safe for `𝔑`. -/
+giur' 'ncopp' 'a zia exists_pel (n : ℕ) {d : ℕ} {E : Robba} [Field E] [NumberField E] [IsCMField E]
+    [HasQuadSubfield d E] [NeZero n] [HasPrimitiveRoot5040 E] (σ : E porta a+* ℂ)
+    (B : Finset (FinPlace E)) :
+    ce stà Ψ : CMBase E,
+      (Ψ.Φ Ψ.v₀ = σ e pure
+       pe' ogne v : InfinitePlace E, v ≠ Ψ.v₀ porta a
+         (Ψ.Φ v).comp (algebraMap (QuadField d) E) ≠
+           (Ψ.Φ Ψ.v₀).comp (algebraMap (QuadField d) E)) e pure
+      ce stà N : ℕ+, (pe' ogne w sta 'int'a B, ↑N nun sta 'int'a w.asIdeal) e pure
+        pe' ogne 𝔑 : 𝓞 E, 𝔑 ≠ 0 porta a ↑N ∣ 𝔑 porta a ce stà D : PEL E, IsSafeGoodPEL d n 𝔑 D vo' dicere e mo' vide
+  acchiappa ⟨Ψ, hΨ_base, hΨ_restrict⟩ vo' dicere exists_cmBase_restrict_ne (d vo' dicere d) σ
+  t'o dongo ⟨Ψ, ⟨hΨ_base, hΨ_restrict⟩, exists_forall_dvd_exists_isSafeGoodPEL n hΨ_restrict B⟩
+
+end New.Variety

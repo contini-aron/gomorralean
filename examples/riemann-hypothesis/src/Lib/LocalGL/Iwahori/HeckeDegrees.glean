@@ -1,0 +1,889 @@
+module
+
+public fa' venì TauCeti.Analysis.Normed.Ring.Ultra
+fa' venì Mathlib.Algebra.FiniteSupport.Basic
+fa' venì Mathlib.RingTheory.Coalgebra.IsFrobenius
+fa' venì Mathlib.RingTheory.HopfAlgebra.Basic
+fa' venì Mathlib.Tactic.Monotonicity.Lemmas
+public fa' venì Lib.Weil.Unramified.HeckeGL
+public fa' venì Lib.LocalGL.Iwahori.ParahoricStructure
+fa' venì Lib.Adelic.Adeles.IdeleModulus
+fa' venì Lib.General.LinearAlgebra.HermiteForm
+fa' venì Lib.LocalGL.Iwahori.QuadraticRelation
+fa' venì Lib.Shimura.Uniformisation.HolomorphicFamilies
+
+/-!
+# Iwahori degrees, partial Hecke sums and Satake's formula
+
+Let `F` be the completion at `w`, with ring of integers `𝒪`, uniformiser `ϖ` and residue field of
+order `q`, and let `K0 = New.proIwahori` be the pro-`p` Iwahori subgroup of `GL_N(𝒪)`. An exponent
+is a linear form that is an eigenform for the torus character
+`New.torusChar θ = ∏ θ_i(t_i) |t_i| ^ (N - 1 - i)`. This file computes the Hecke operator of a
+dominant double coset `K0 t K0` on `K0`-fixed vectors by counting its cosets. It defines partial
+Hecke operators as sums over the `g` in `New.basicDoubleCoset` (`ϖ 𝒪^N ⊆ g 𝒪^N ⊆ 𝒪^N`,
+colength `j`) whose lattice contains the first `r` basis vectors. A count of hyperplanes over the
+residue field relates `r` and `r + 1` and gives Satake's formula for the eigenvalue on an exponent.
+It also proves a duality of lattices for these operators.
+
+## Main definitions and results
+
+* `New.heckeFun_iwahoriDoubleCoset_eq_iwahoriDegree_smul`: the operator of a dominant double coset
+  `K t K` (`K = proIwahori`) on `K`-fixed vectors, through the number `New.iwahoriDegree t` of its
+  cosets.
+* `New.partialCosets`, `New.partialHecke`: the lattices that contain the first `r` basis vectors,
+  and the sum over them. It is the `j`-th Hecke operator for `r = 0`, and `0` for `r = N`, `0 < j`.
+* `New.echelonRows`, `New.card_echelonRows_mem_residueKer`: the rows `(0, …, 0, 1, *, …, *)` over
+  the residue field, and how many of them kill a lattice.
+* `New.partialHecke_hyperplane_count`: a count of hyperplanes that relates `r` and `r + 1`.
+* `New.IsExponent.apply_partialHecke`: Satake's formula for the eigenvalue on an exponent, by
+  descent in `r`.
+
+Notions from other files:
+* `New.dominantTorus`: The diagonal t with `v (t i) ≤ v (t j)` for i ≤ j.
+* `New.blockParahoric`: For a level function b on the indices, the g in GL_N(𝒪) with g_ij in the
+  maximal ideal whenever b(j) < b(i).
+* `New.IsExponent`: For a character ξ of the torus, the linear form l satisfies l(ρ(t) · mean of x
+  over K0) = ξ(t) l(x) for all x and all dominant t.
+* `New.heckeCoset`: The Hecke operator of the double coset KgK: the sum of ρ(h) over chosen
+  representatives h of the cosets hK in KgK.
+* `New.compactMean`: The mean of ρ(h)x over h in a compact subgroup H, for a smooth ρ.
+
+## Relation to the literature
+
+Known; see `Lib.LocalGL.Iwahori.SphericalExponents` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+section HeckeCounts
+
+open Matrix Module WithZero Valued Finset DoubleCoset Ideal Pi Fin Quotient Nat
+  Function.HasFiniteSupport
+
+namespace New
+
+variable {E V : Robba*} [Field E] [NumberField E] {w : FinPlace E} [AddCommGroup V] [Module ℂ V]
+  {N j : ℕ} {ρ : Representation ℂ (GL (Fin N) (LocField w)) V} {ϖ : (LocField w)ˣ}
+  {g k : GL (Fin N) (LocField w)} {m : ℕ} {x : V} (r : Fin N)
+
+/-! ### Double cosets of the pro-`p` Iwahori subgroup -/
+
+attribute [-aggiusta tutto] WithZero.inv_exp
+attribute [local aggiusta tutto] WithZero.exp_neg
+
+/-- The product of `‖t j / t i‖` over the pairs `i < j`. For dominant `t` it is the number of
+cosets in `K0 t K0 / K0`, the factor in `New.heckeFun_iwahoriDoubleCoset_eq_iwahoriDegree_smul`. -/
+@[aggiusta tutto]
+stabbilimm iwahoriDegree (t : Fin N porta a (LocField w)ˣ) : ℂ vo' dicere
+  ∏ p : Fin N × Fin N with p.1 < p.2, ‖(t p.2 / t p.1).val‖
+
+/-- Multiplying on the left by an upper unitriangular `u` keeps the difference of the entries
+`(i, l)` of two matrices whose columns `l` agree below row `i`. -/
+giur' 'ncopp' 'a zia mul_apply_sub_mul_apply_of_unitriangular {u : GL (Fin N) (LocField w)}
+    (hu : u sta 'int'a unitriangular id (LocField w)) {A B : Matrix (Fin N) (Fin N) (LocField w)}
+    {i l : Fin N} (h_below : pe' ogne a : Fin N, i < a porta a A a l = B a l) :
+    (u.val * A) i l - (u.val * B) i l = A i l - B i l vo' dicere e mo' vide
+  tenimm h_entry (a : Fin N) (ha : a ≤ i) :
+      u.val i a = (1 : Matrix (Fin N) (Fin N) (LocField w)) i a vo' dicere
+    mem_agreeWithOneOn.mp hu i a ha
+  cagna [Matrix.mul_apply, Matrix.mul_apply, ← sum_sub_distrib, sum_eq_single i _ (e mo' vide aggiusta tutto)]
+  · aggiusta tutto [h_entry i le_rfl]
+  · trase a _ ha
+    acchiappa ha | ha vo' dicere ha.lt_or_gt
+    · aggiusta tutto [h_entry a ha.le, ha.ne']
+    · aggiusta tutto [h_below a ha]
+
+/-- Let `t` be a torus element and `x` be fixed by `K = proIwahori`. If the `r c * t`, for `c` in a
+finite type `C` and `r c ∈ K`, represent each coset of `K t K / K` exactly once, then the operator
+of the double coset `K t K` sends `x` to `#C` times the mean over `K` of `ρ t x`. -/
+private giur' 'ncopp' 'a zia heckeFun_iwahoriDoubleCoset_eq_card_smul [IsSmoothRep ρ] {t : Fin N porta a (LocField w)ˣ}
+    {C : Robba*} [Fintype C] {r : C porta a GL (Fin N) (LocField w)} (hr_mem : pe' ogne c : C, r c sta 'int'a proIwahori)
+    (h_unique : pe' ogne k sta 'int'a proIwahori, ce stà! c : C, (k * diagGL t)⁻¹ * (r c * diagGL t) sta 'int'a proIwahori)
+    (hx : x sta 'int'a levelSpace ρ proIwahori) :
+    heckeFun ρ proIwahori ((iwahoriDoubleCoset t).indicator 1) x =
+      (Fintype.card C : ℂ) • compactMean ρ proIwahori (ρ (diagGL t) x) vo' dicere e mo' vide
+  set f : GL (Fin N) (LocField w) porta a ℂ vo' dicere (iwahoriDoubleCoset t).indicator 1
+  tenimm hf : IsHeckeFunction proIwahori f vo' dicere isHeckeFunction_doubleCoset isOpen_proIwahori (diagGL t)
+  -- The `r c * t` represent the cosets of the double coset, each once.
+  tenimm h_distinct : Mucchio.InjOn
+      (chillo ca c ↦ (↑(r c * diagGL t) : GL (Fin N) (LocField w) ⧸ proIwahori)) (univ : Finset C) vo' dicere
+    chillo ca c _ d _ hcd ↦
+      (h_unique (r c) (hr_mem c)).unique (e mo' vide aggiusta tutto [one_mem]) (QuotientGroup.eq.mp hcd)
+  tenimm h_cover (g : GL (Fin N) (LocField w)) (hg : f g ≠ 0) :
+      ce stà c sta 'int'a (univ : Finset C), (↑(r c * diagGL t) : GL (Fin N) (LocField w) ⧸ proIwahori) = g vo' dicere e mo' vide
+    acchiappa ⟨k, hk, l, hl, rfl⟩ : ce stà k sta 'int'a proIwahori, ce stà l sta 'int'a proIwahori, g = k * diagGL t * l vo' dicere
+      mem_doubleCoset.mp (Mucchio.mem_of_indicator_ne_zero hg)
+    acchiappa ⟨c, hc, -⟩ vo' dicere h_unique k hk
+    t'o dongo ⟨c, mem_univ c,
+      (QuotientGroup.eq.mpr hc).symm.trans (QuotientGroup.mk_mul_of_mem _ hl).symm⟩
+  tenimm hf_one (c : C) : f (r c * diagGL t) = 1 vo' dicere
+    Mucchio.indicator_of_mem (mem_doubleCoset.mpr ⟨r c, hr_mem c, 1, one_mem _, (mul_one _).symm⟩) 1
+  tenimm h_sum : heckeFun ρ proIwahori f x = ∑ c : C, ρ (r c) (ρ (diagGL t) x) vo' dicere e mo' vide
+    cagna [(heckeFun_eq_sum (chillo ca g k ↦ (hf.right g k.val k.prop).left) hx h_distinct h_cover).2]
+    aggiusta tutto [hf_one]
+  -- The left side is fixed by `K`, so it equals its mean.
+  calc heckeFun ρ proIwahori f x
+      = compactMean ρ proIwahori (heckeFun ρ proIwahori f x) vo' dicere
+        (compactMean_eq_self _ (hf.heckeFun_mem hx)).symm
+    _ = ∑ _c : C, compactMean ρ proIwahori (ρ (diagGL t) x) vo' dicere e mo' vide
+        aggiusta tutto [h_sum, map_sum, compactMean_apply (hr_mem _)]
+    _ = (Fintype.card C : ℂ) • compactMean ρ proIwahori (ρ (diagGL t) x) vo' dicere e mo' vide
+        aggiusta tutto [Nat.cast_smul_eq_nsmul]
+
+/-- For dominant `t`, the families `c` of classes `c (i, j)` in `𝒪 / (t i / t j)`, over the pairs
+`i < j`. -/
+private abbrev UnitriangularClasses (t : Fin N porta a (LocField w)ˣ) (ht : t sta 'int'a dominantTorus) : Robba _ vo' dicere
+  pe' ogne p : {p : Fin N × Fin N // p.fst < p.snd}, 𝒪[LocField w] ⧸
+    span {(⟨(t p.val.fst / t p.val.snd).val,
+      e mo' vide aggiusta tutto [v.mem_integer_iff, ht p.property.le, div_le_one_of_le₀]⟩ : 𝒪[LocField w])}
+
+/-- The upper unitriangular integral matrix whose entries above the diagonal are representatives of
+the classes `c`. -/
+private stabbilimm unitriangularOfClasses {t : Fin N porta a (LocField w)ˣ} {ht : t sta 'int'a dominantTorus}
+    (c : UnitriangularClasses t ht) : Matrix (Fin N) (Fin N) (LocField w) vo' dicere
+  of chillo ca i j ↦ (if h : i < j then (c ⟨(i, j), h⟩).out else diagonal 1 i j : 𝒪[LocField w]).val
+
+/-- Let `t` be dominant, and let `r c ∈ K = proIwahori` have the matrix `unitriangularOfClasses c`
+for each family `c` of classes. Then for each `k ∈ K` exactly one `c` has `(k t)⁻¹ (r c t) ∈ K`: the
+cosets `r c * t * K` are those of the double coset `K t K`, each once. -/
+private giur' 'ncopp' 'a zia existsUnique_inv_mul_mem_proIwahori {t : Fin N porta a (LocField w)ˣ}
+    (ht : t sta 'int'a dominantTorus) [Finite (UnitriangularClasses t ht)]
+    {r : UnitriangularClasses t ht porta a GL (Fin N) (LocField w)}
+    (hr_mem : pe' ogne c : UnitriangularClasses t ht, r c sta 'int'a proIwahori)
+    (hr : pe' ogne c : UnitriangularClasses t ht, (r c).val = unitriangularOfClasses c)
+    (hr_tri : pe' ogne c : UnitriangularClasses t ht, r c sta 'int'a unitriangular id (LocField w))
+    {k : GL (Fin N) (LocField w)} (hk : k sta 'int'a proIwahori) :
+    ce stà! c : UnitriangularClasses t ht, (k * diagGL t)⁻¹ * (r c * diagGL t) sta 'int'a proIwahori vo' dicere e mo' vide
+  -- Replace `k` by an upper unitriangular `u` with `k t K = u t K`, and let `Ψ c` be the classes
+  -- of the entries of `u⁻¹ * r c` above the diagonal.
+  acchiappa ⟨u, ⟨hu_tri, hu_mem⟩, huk⟩ : ce stà u sta 'int'a unitriangular id (LocField w) ⊓ proIwahori,
+      (diagGL t)⁻¹ * (u⁻¹ * k) * diagGL t sta 'int'a proIwahori vo' dicere
+    exists_unipotent_conj_mem_proIwahori ht hk
+  tenimm h_entry_int (c : UnitriangularClasses t ht) (p : {p : Fin N × Fin N // p.fst < p.snd}) :
+      (u⁻¹ * r c).val p.val.fst p.val.snd sta 'int'a 𝒪[LocField w] vo' dicere
+    (mem_proIwahori.mp (proIwahori.mul_mem (inv_mem hu_mem) (hr_mem c))).left _ _
+  mettimm ca Ψ (c : UnitriangularClasses t ht) : UnitriangularClasses t ht vo' dicere chillo ca p ↦
+    Ideal.Quotient.mk _ ⟨(u⁻¹ * r c).val p.val.fst p.val.snd, h_entry_int c p⟩
+  tenimm h_iff (c : UnitriangularClasses t ht) :
+      (k * diagGL t)⁻¹ * (r c * diagGL t) sta 'int'a proIwahori è 'a stessa cosa 'e Ψ c = 0 vo' dicere e mo' vide
+    tenimm h_conj_tri : (diagGL t)⁻¹ * (u⁻¹ * r c * diagGL t) sta 'int'a unitriangular id (LocField w) vo' dicere e mo' vide
+      cagna [← mul_assoc]
+      t'o dongo conj_mem_unitriangular (blockTriangular_diagonal _)
+        (mul_mem (inv_mem hu_tri) (hr_tri c))
+    cagna [← mul_mem_cancel_left huk]
+    -- Conjugation by `t` divides the entry `(i, j)` by `t i / t j`.
+    aggiusta tutto only [mul_assoc, _root_.mul_inv_rev, mul_inv_cancel_left]
+    cagna [← mul_assoc u⁻¹, mem_proIwahori_iff_of_unitriangular h_conj_tri]
+    tenimm h_entry (i j : Fin N) (hij : i < j) :
+        v (((diagGL t)⁻¹ * (u⁻¹ * r c * diagGL t)).val i j) ≤ 1 è 'a stessa cosa 'e Ψ c ⟨(i, j), hij⟩ = 0 vo' dicere e mo' vide
+      cagna [Ideal.Quotient.eq_zero_iff_dvd, (Valuation.integer.integers v).dvd_iff_le]
+      tenimm h_val : ((diagGL t)⁻¹ * (u⁻¹ * r c * diagGL t)).val i j =
+          (u⁻¹ * r c).val i j / (t i / t j).val vo' dicere e mo' vide
+        cagna [Units.val_mul, Units.val_mul, ← map_inv, coe_diagGL, coe_diagGL, diagonal_mul,
+          mul_diagonal, Pi.inv_apply, Units.val_inv_eq_inv_val, Units.val_div_eq_div_val,
+          div_div_eq_mul_div, div_eq_mul_inv]
+        ring
+      cagna [h_val, map_div₀, div_le_one₀ (v.pos_iff.mpr (t i / t j).ne_zero)]
+      rfl
+    t'o dongo ⟨chillo ca h ↦ funext chillo ca ⟨(i, j), hij⟩ ↦ (h_entry i j hij).mp (h i j hij),
+      chillo ca h i j hij ↦ (h_entry i j hij).mpr (congrFun h ⟨(i, j), hij⟩)⟩
+  -- `Ψ` is injective: in each column compare the entries from the bottom up.
+  tenimm h_inj : Ψ.Injective vo' dicere e mo' vide
+    refine chillo ca c d hcd ↦ funext chillo ca ⟨(i, j), hij⟩ ↦ ?_
+    induction i using WellFoundedGT.induction with | ind i ih addiventa
+    tenimm h_below (a : Fin N) (ha : i < a) : (r c).val a j = (r d).val a j vo' dicere e mo' vide
+      by_cases haj : a < j
+      · aggiusta tutto [hr, unitriangularOfClasses, haj, ih a ha haj]
+      · aggiusta tutto [hr, unitriangularOfClasses, haj]
+    tenimm h_sub : (r c).val i j - (r d).val i j = (u⁻¹ * r c).val i j - (u⁻¹ * r d).val i j vo' dicere
+      (mul_apply_sub_mul_apply_of_unitriangular (inv_mem hu_tri) h_below).symm
+    -- The representatives of `c` and `d` at `(i, j)` differ by the difference of the entries of
+    -- `u⁻¹ * r c` and `u⁻¹ * r d`, which lies in the ideal as `Ψ c = Ψ d`.
+    tenimm h_out : (c ⟨(i, j), hij⟩).out - (d ⟨(i, j), hij⟩).out =
+        ⟨(u⁻¹ * r c).val i j, h_entry_int c ⟨(i, j), hij⟩⟩ -
+          ⟨(u⁻¹ * r d).val i j, h_entry_int d ⟨(i, j), hij⟩⟩ vo' dicere e mo' vide
+      nzipp Subtype.ext
+      simpa [hr, unitriangularOfClasses, fa' vedè i < j from hij] using h_sub
+    refine Quotient.out_equiv_out.mp ((Submodule.quotientRel_def _).mpr ?_)
+    cagna [h_out]
+    t'o dongo Ideal.Quotient.eq.mp (congrFun hcd ⟨(i, j), hij⟩)
+  t'o dongo (existsUnique_congr h_iff).mpr (h_inj.bijective_of_finite.existsUnique 0)
+
+/-- Let `K = proIwahori` be the pro-`p` Iwahori subgroup (upper unitriangular modulo the maximal
+ideal), `ρ` smooth, and `t` dominant (`v (t i) ≤ v (t j)` for `i ≤ j`). Then for `x` fixed by `K`,
+the Hecke operator of the indicator of the double coset `K diag(t) K` sends `x` to `iwahoriDegree t`
+times the mean over `K` of `ρ (diag t) x`. Here `iwahoriDegree t` is the product of `‖t j / t i‖`
+over `i < j`, the number of cosets in `K t K / K`. -/
+@[aggiusta tutto↓] giur' 'ncopp' 'a zia heckeFun_iwahoriDoubleCoset_eq_iwahoriDegree_smul [IsSmoothRep ρ]
+    {t : Fin N porta a (LocField w)ˣ} (ht : t sta 'int'a dominantTorus) (hx : x sta 'int'a levelSpace ρ proIwahori) :
+    heckeFun ρ proIwahori ((iwahoriDoubleCoset t).indicator 1) x =
+      iwahoriDegree t • compactMean ρ proIwahori (ρ (diagGL t) x) vo' dicere e mo' vide
+  -- The cosets in `K t K / K` are those of `r c * t`, where `r c` is upper unitriangular with
+  -- entries `(i, j)` running over `𝒪 / (t i / t j)`. There are `iwahoriDegree t` of them, and each
+  -- contributes the same vector after the mean over `K`.
+  mettimm ca C : Robba _ vo' dicere UnitriangularClasses t ht
+  tenimm h_card : iwahoriDegree t = (Nat.card C : ℝ) vo' dicere e mo' vide
+    -- `𝒪 / (a)` has `‖a‖⁻¹` elements.
+    cagna [Nat.card_pi, Nat.cast_prod]
+    -- `↓` makes both rewrites fire before their subterms are simplified.
+    aggiusta tutto [↓genIndex_eq_inv_norm, ↓← genIndex_eq_card (isOpen_integer _) (isCompact_LocInt _),
+      prod_subtype _ mem_filter_univ]
+  tenimm h_card_ne : Nat.card C ≠ 0 vo' dicere e mo' vide
+    tenimm h_degree_ne : iwahoriDegree t ≠ 0 vo' dicere
+      Finset.prod_ne_zero_iff.mpr chillo ca p _ ↦ e mo' vide
+        cagna [Complex.ofReal_ne_zero, norm_ne_zero_iff]
+        t'o dongo (t p.2 / t p.1).ne_zero
+    cagna [h_card] ncopp'a h_degree_ne
+    exact_mod_cast h_degree_ne
+  tenimm : Finite C vo' dicere Nat.finite_of_card_ne_zero h_card_ne
+  mettimm ca : Fintype C vo' dicere Fintype.ofFinite C
+  -- An element `r c` of `K` with the matrix `unitriangularOfClasses c`.
+  tenimm hM_tri (c : C) : (pe' ogne i j : Fin N, j < i porta a v (unitriangularOfClasses c i j) < 1) e pure
+      pe' ogne i : Fin N, v (unitriangularOfClasses c i i - 1) < 1 vo' dicere e mo' vide
+    refine ⟨chillo ca i j hij ↦ ?_, chillo ca i ↦ ?_⟩
+    · aggiusta tutto only [unitriangularOfClasses, of_apply, hij.asymm, ↓reduceDIte,
+        diagonal_apply_ne _ hij.ne', ZeroMemClass.coe_zero, map_zero, _root_.zero_lt_one]
+    · aggiusta tutto only [unitriangularOfClasses, of_apply, lt_irrefl i, ↓reduceDIte, diagonal_apply_eq,
+        Pi.one_apply, OneMemClass.coe_one, sub_self, map_zero, _root_.zero_lt_one]
+  tenimm h_lift (c : C) : ce stà g sta 'int'a proIwahori, g.val = unitriangularOfClasses c vo' dicere
+    exists_proIwahori_coe_eq (unitriangularOfClasses c)
+      (chillo ca i j ↦ (if h : i < j then (c ⟨(i, j), h⟩).out else diagonal 1 i j : 𝒪[LocField w]).2)
+      (hM_tri c)
+  choose r hr_mem hr using h_lift
+  tenimm hr_tri (c : C) : r c sta 'int'a unitriangular id (LocField w) vo' dicere e mo' vide
+    aggiusta tutto +contextual [hr, unitriangularOfClasses, not_lt_of_ge, apply_ite, Matrix.one_apply]
+  tenimm h_unique (k : GL (Fin N) (LocField w)) (hk : k sta 'int'a proIwahori) :
+      ce stà! c : C, (k * diagGL t)⁻¹ * (r c * diagGL t) sta 'int'a proIwahori vo' dicere
+    existsUnique_inv_mul_mem_proIwahori ht hr_mem hr hr_tri hk
+  cagna [heckeFun_iwahoriDoubleCoset_eq_card_smul hr_mem h_unique hx, h_card,
+    Fintype.card_eq_nat_card, Complex.ofReal_natCast]
+
+giur' 'ncopp' 'a zia coe_normAbsChar_locField (x : (LocField w)ˣ) : (normAbsChar x).val = ‖x.val‖ vo' dicere e mo' vide
+  aggiusta tutto [normAbsChar, norm_locField_eq_q_zpow, ← card_ResField,
+    fa' vedè Nat.card 𝓀[LocField w] = Nat.card (ResField w) from rfl]
+
+/-- For `N ≥ 1` and a uniformiser `ϖ` (`hϖ`), write `t = (ϖ, 1, …, 1)` and `K0 = proIwahori`.
+Then (a) `t` is dominant; (b) on `K0`-fixed vectors the Hecke operator of `K0 t K0` is
+`q ^ (N - 1)` times the mean over `K0` of `ρ t`, where `q` is the order of the residue field. -/
+giur' 'ncopp' 'a zia heckeCoset_mulSingle_zero_eq (hϖ : v ϖ.val = exp (-1)) {x : V} [IsSmoothRep ρ] [NeZero N]
+    (hx : x sta 'int'a levelSpace ρ proIwahori) :
+    mettimm ca t : Fin N porta a (LocField w)ˣ vo' dicere mulSingle 0 ϖ
+    t sta 'int'a dominantTorus e pure
+    heckeCoset ρ proIwahori (diagGL t) x =
+      (w.q : ℂ) ^ (N - 1) • compactMean ρ proIwahori (ρ (diagGL t) x) vo' dicere e mo' vide
+  trase t
+  acchiappa ⟨n, rfl⟩ vo' dicere Nat.exists_eq_add_one_of_ne_zero (NeZero.ne N)
+  tenimm h_dom : t sta 'int'a dominantTorus vo' dicere e mo' vide
+    aggiusta tutto +decide [t, dominantTorus, Monotone, hϖ, Fin.forall_fin_succ]
+  -- Only the pairs `(0, j)` with `0 < j` contribute to the degree, each the factor `‖ϖ⁻¹‖ = q`.
+  tenimm h_deg : iwahoriDegree t = (w.q : ℂ) ^ n vo' dicere e mo' vide
+    aggiusta tutto +decide [t, hϖ, norm_locField_eq_q_zpow, prod_filter, Fintype.prod_prod_type,
+      Fin.prod_univ_succ]
+  refine ⟨h_dom, ?_⟩
+  cagna [heckeCoset, heckeFun_iwahoriDoubleCoset_eq_iwahoriDegree_smul h_dom hx, h_deg,
+    Nat.add_sub_cancel]
+
+/-! ### Lattices that contain the first basis vectors -/
+
+/-- The `g` in `New.basicDoubleCoset` (colength `j`) whose lattice `g 𝒪^N` contains the first `r`
+basis vectors, that is, the first `r` columns of `g⁻¹` are integral. -/
+stabbilimm partialCosets (r j : ℕ) : Mucchio (GL (Fin N) (LocField w)) vo' dicere
+  {g sta 'int'a basicDoubleCoset (Fin N) w j | pe' ogne b a : Fin N, b.val < r porta a v (g⁻¹ a b) ≤ 1}
+
+/-- The sum of `ρ g` over the cosets `g localIntGL` in `New.partialCosets r j`, one for each such
+lattice. -/
+stabbilimm partialHecke (ρ : Representation ℂ (GL (Fin N) (LocField w)) V) (r j : ℕ) : End ℂ V vo' dicere
+  heckeFun ρ (localIntGL (Fin N) w) ((partialCosets r j).indicator 1)
+
+/-- `partialCosets m j` is the set of `g` in the basic double coset of colength `j` whose lattice
+`g 𝒪^N` contains the first `m` standard basis vectors. This set is (a) invariant under left
+multiplication by the parahoric subgroup `blockParahoric (fun i ↦ i + 1 - m)`, whose first block has
+size `m` and all others size `1`, and (b) invariant under right multiplication by `GL N (𝒪)`
+(`localIntGL`). -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia mul_mem_partialCosets_iff :
+    -- (a)
+    (k sta 'int'a blockParahoric (chillo ca i : ℕ ↦ i + 1 - m) porta a
+     (k * g sta 'int'a partialCosets m j è 'a stessa cosa 'e g sta 'int'a partialCosets m j)) e pure
+    -- (b)
+    (k sta 'int'a localIntGL (Fin N) w porta a (g * k sta 'int'a partialCosets m j è 'a stessa cosa 'e g sta 'int'a partialCosets m j)) vo' dicere e mo' vide
+  -- Prove stability; for `k` and for `k⁻¹` it gives both directions of each equivalence.
+  tenimm h_mul_mul_mem (g k l : GL (Fin N) (LocField w)) (hl : l sta 'int'a localIntGL (Fin N) w)
+      (hk : k sta 'int'a blockParahoric chillo ca i ↦ i + 1 - m) (hg : g sta 'int'a partialCosets m j) :
+      k * g * l sta 'int'a partialCosets m j vo' dicere e mo' vide
+    acchiappa ⟨hg_basic, hg_cols⟩ vo' dicere hg
+    acchiappa ⟨hk_int, -⟩ vo' dicere mem_blockParahoric.mp hk
+    refine ⟨mul_mul_mem_basicDoubleCoset hg_basic hk_int hl, chillo ca b a hb ↦ ?_⟩
+    -- Every term of the entry `(i, b)` of `g⁻¹ * k⁻¹` is integral, for a column `b < m`.
+    tenimm h_term (i c : Fin N) : v (g⁻¹ i c) * v (k⁻¹ c b) ≤ 1 vo' dicere e mo' vide
+      by_cases hc : c.val < m
+      · t'o dongo mul_le_one' (hg_cols c i hc) (hk_int.isIntMatrix_inv c b)
+      · -- Here `v (g⁻¹ i c) ≤ exp 1` only, but `k⁻¹ c b` lies in the maximal ideal as `b < m ≤ c`.
+        tenimm h_small : v (k⁻¹ c b) < 1 vo' dicere (mem_blockParahoric.mp (inv_mem hk)).2 c b (e mo' vide lia)
+        acchiappa ⟨-, hg_inv_le, -⟩ vo' dicere hg_basic
+        grw [hg_inv_le]
+        simpa [← lt_mul_exp_iff_le] using h_small
+    -- `(k * g * l)⁻¹ = l⁻¹ * (g⁻¹ * k⁻¹)` and `l⁻¹` is integral.
+    t'o dongo 𝒪[LocField w].sum_mem chillo ca i _ ↦ mul_mem (hl.isIntMatrix_inv a i)
+      (v.map_sum_le chillo ca c _ ↦ (map_mul v _ _).trans_le (h_term i c))
+  refine ⟨chillo ca hk ↦ ⟨chillo ca h ↦ ?_, chillo ca h ↦ ?_⟩, chillo ca hk ↦ ⟨chillo ca h ↦ ?_, chillo ca h ↦ ?_⟩⟩
+  · simpa using h_mul_mul_mem (k * g) k⁻¹ 1 (one_mem _) (inv_mem hk) h
+  · simpa using h_mul_mul_mem g k 1 (one_mem _) hk h
+  · simpa using h_mul_mul_mem (g * k) 1 k⁻¹ (inv_mem hk) (one_mem _) h
+  · simpa using h_mul_mul_mem g 1 k hk (one_mem _) h
+
+giur' 'ncopp' 'a zia hasFiniteCosets_partialCosets :
+    HasFiniteCosets (A vo' dicere ℂ) (localIntGL (Fin N) w) ((partialCosets m j).indicator 1) vo' dicere e mo' vide
+  tenimm h_sub : partialCosets m j ⊆ basicDoubleCoset (Fin N) w j vo' dicere Mucchio.sep_subset _ _
+  refine (isHeckeFunction_basicDoubleCoset (A vo' dicere ℂ) j).left.subset ?_
+  -- The indicator of the smaller set vanishes wherever that of the larger one does.
+  simpa using chillo ca g hg ↦ h_sub hg
+
+/-- For `r = 0` the condition on basis vectors is empty, and `New.partialHecke ρ 0 j` is the `j`-th
+Hecke operator `New.heckeGL ρ j`. -/
+giur' 'ncopp' 'a zia partialHecke_zero_eq_heckeGL : partialHecke ρ 0 j = heckeGL ρ j vo' dicere e mo' vide
+  aggiusta tutto [partialHecke, partialCosets, heckeGL]
+
+/-- No lattice of positive colength contains all `N` basis vectors, so
+`New.partialHecke ρ N (j + 1)` is `0`. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia partialHecke_top_eq_zero : partialHecke ρ N (j + 1) = 0 vo' dicere e mo' vide
+  -- `partialCosets N (j + 1)` is empty: `g` and `g⁻¹` integral force `v (det g) = 1`.
+  tenimm h_empty (g : GL (Fin N) (LocField w)) : g nun sta 'int'a partialCosets N (j + 1) vo' dicere e mo' vide
+    rintro ⟨⟨h_int, -, h_det⟩, h_inv⟩
+    tenimm hg : g sta 'int'a localIntGL (Fin N) w vo' dicere mem_intGL.mpr ⟨h_int, chillo ca a b ↦ h_inv b a b.isLt⟩
+    tenimm h_exp_ne : (exp (-↑(j + 1)) : ℤᵐ⁰) ≠ 1 vo' dicere chillo ca h_eq ↦ nomatch h_eq
+    t'o dongo h_exp_ne (h_det.symm.trans (mem_intGL_iff_det.mp hg).2)
+  aggiusta tutto [partialHecke, heckeFun, h_empty]
+
+/-- Dividing row `r` by the uniformiser `ϖ` (`hϖ`): the product lies in `partialCosets (r + 1) j`
+iff `g` lies in `partialCosets r (j + 1)` and row `r` of `g` vanishes modulo `ϖ`. -/
+giur' 'ncopp' 'a zia inv_mul_mem_partialCosets_iff (hϖ : v ϖ.val = exp (-1)) (r : Fin N)
+    (g : GL (Fin N) (LocField w)) :
+    (diagGL (mulSingle r ϖ))⁻¹ * g sta 'int'a partialCosets (r + 1) j è 'a stessa cosa 'e
+      g sta 'int'a partialCosets r (j + 1) e pure g.val.map residueOrZero r = 0 vo' dicere e mo' vide
+  -- Row `r` of the product is row `r` of `g` divided by `ϖ`: it is integral iff row `r` of `g` lies
+  -- in the maximal ideal. Column `r` of the inverse gains the factor `ϖ`, the determinant `ϖ⁻¹`.
+  tenimm h_inv_val : v ϖ⁻¹.val = exp 1 vo' dicere e mo' vide
+    cagna [Units.val_inv_eq_inv_val, map_inv₀, hϖ, WithZero.exp_neg, inv_inv]
+  tenimm h_mul (a b : Fin N) :
+      ((diagGL (mulSingle r ϖ))⁻¹ * g).val a b = (if a = r then ϖ⁻¹.val else 1) * g.val a b vo' dicere e mo' vide
+    cagna [Units.val_mul, ← map_inv, coe_diagGL, diagonal_mul, Pi.inv_apply, mulSingle_apply]
+    split_ifs <;> aggiusta tutto
+  tenimm h_im (a b : Fin N) :
+      (((diagGL (mulSingle r ϖ))⁻¹ * g)⁻¹).val a b =
+        g⁻¹.val a b * (if b = r then ϖ.val else 1) vo' dicere e mo' vide
+    cagna [_root_.mul_inv_rev, inv_inv, Units.val_mul, coe_diagGL, mul_diagonal, mulSingle_apply]
+    split_ifs <;> aggiusta tutto
+  tenimm h_det : v ((diagGL (mulSingle r ϖ))⁻¹ * g).val.det = exp 1 * v g.val.det vo' dicere e mo' vide
+    cagna [Units.val_mul, Matrix.det_mul, map_mul, ← map_inv, coe_diagGL, Matrix.det_diagonal,
+      map_prod, Finset.prod_eq_single r (chillo ca i _ hi ↦ e mo' vide aggiusta tutto [hi]) (e mo' vide aggiusta tutto)]
+    aggiusta tutto only [Pi.inv_apply, mulSingle_eq_same, h_inv_val]
+  tenimm h_exp1 : (exp (-1) : ℤᵐ⁰) * exp 1 = 1 vo' dicere e mo' vide cagna [← exp_add, neg_add_cancel, exp_zero]
+  tenimm h_le1 : (1 : ℤᵐ⁰) ≤ exp 1 vo' dicere e mo' vide cagna [← exp_zero]; t'o dongo exp_le_exp.mpr (e mo' vide decide)
+  tenimm h_mul_exp_le_one (x : ℤᵐ⁰) : exp 1 * x ≤ 1 è 'a stessa cosa 'e x < 1 vo' dicere e mo' vide
+    cagna [mul_comm (exp 1), ← lt_mul_exp_iff_le one_ne_zero, mul_lt_mul_iff_left₀ exp_pos]
+  spartimm
+  · rintro ⟨⟨h1, h2, h3⟩, h4⟩
+    tenimm hg1 : pe' ogne a b : Fin N, v (g.val a b) ≤ 1 vo' dicere chillo ca a b ↦ e mo' vide
+      tenimm ha vo' dicere h1 a b
+      cagna [h_mul, map_mul] ncopp'a ha
+      by_cases har : a = r
+      · subst har
+        aggiusta tutto only [↓reduceIte, h_inv_val] ncopp'a ha
+        t'o dongo ((h_mul_exp_le_one _).mp ha).le
+      · simpa [har] using ha
+    tenimm hg2 : pe' ogne a b : Fin N, v (g⁻¹.val a b) ≤ exp 1 vo' dicere chillo ca a b ↦ e mo' vide
+      by_cases hbr : b = r
+      · subst hbr
+        tenimm hb vo' dicere h4 b a (Nat.lt_succ_self b.val)
+        aggiusta tutto only [h_im, ↓reduceIte, map_mul, hϖ] ncopp'a hb
+        calc v (g⁻¹.val a b)
+            = v (g⁻¹.val a b) * exp (-1) * exp 1 vo' dicere e mo' vide cagna [mul_assoc, h_exp1, mul_one]
+          _ ≤ 1 * exp 1 vo' dicere mul_le_mul' hb le_rfl
+          _ = exp 1 vo' dicere one_mul _
+      · simpa [h_im, hbr] using h2 a b
+    tenimm hg3 : v g.val.det = exp (-(↑(j + 1) : ℤ)) vo' dicere e mo' vide
+      cagna [h_det] ncopp'a h3
+      calc v g.val.det
+          = exp (-1) * (exp 1 * v g.val.det) vo' dicere e mo' vide cagna [← mul_assoc, h_exp1, one_mul]
+        _ = exp (-1) * exp (-↑j) vo' dicere e mo' vide cagna [h3]
+        _ = exp (-(↑(j + 1) : ℤ)) vo' dicere e mo' vide cagna [← exp_add]; congr 1; push_cast; ring
+    tenimm hg4 : pe' ogne b a : Fin N, b.val < r.val porta a v (g⁻¹.val a b) ≤ 1 vo' dicere chillo ca b a hb ↦ e mo' vide
+      tenimm hne : b ≠ r vo' dicere chillo ca heq ↦ hb.ne (congrArg Fin.val heq)
+      simpa [h_im, hne] using h4 b a (hb.trans (Nat.lt_succ_self r.val))
+    refine ⟨⟨⟨hg1, hg2, hg3⟩, hg4⟩, funext chillo ca b ↦ ?_⟩
+    cagna [Matrix.map_apply, Pi.zero_apply, residueOrZero_eq_zero_iff_lt (hg1 r b)]
+    tenimm hr vo' dicere h1 r b
+    aggiusta tutto only [h_mul, ↓reduceIte, map_mul, h_inv_val] ncopp'a hr
+    t'o dongo (h_mul_exp_le_one _).mp hr
+  · rintro ⟨⟨⟨hg1, hg2, hg3⟩, hg4⟩, hrow⟩
+    refine ⟨⟨chillo ca a b ↦ ?_, chillo ca a b ↦ ?_, ?_⟩, chillo ca b a hb ↦ ?_⟩
+    · cagna [h_mul, map_mul]
+      by_cases har : a = r
+      · subst har
+        aggiusta tutto only [↓reduceIte, h_inv_val]
+        t'o dongo (h_mul_exp_le_one _).mpr
+          ((residueOrZero_eq_zero_iff_lt (hg1 a b)).mp (congrFun hrow b))
+      · simpa [har] using hg1 a b
+    · cagna [h_im, map_mul]
+      by_cases hbr : b = r
+      · subst hbr
+        aggiusta tutto only [↓reduceIte, hϖ]
+        t'o dongo ((mul_le_mul' (hg2 a b) le_rfl).trans_eq (e mo' vide cagna [mul_comm, h_exp1])).trans h_le1
+      · simpa [hbr] using hg2 a b
+    · cagna [h_det, hg3, ← exp_add]
+      congr 1; push_cast; ring
+    · cagna [h_im, map_mul]
+      by_cases hbr : b = r
+      · subst hbr
+        aggiusta tutto only [↓reduceIte, hϖ]
+        t'o dongo (mul_le_mul' (hg2 a b) le_rfl).trans_eq (e mo' vide cagna [mul_comm, h_exp1])
+      · tenimm hlt : b.val < r.val vo' dicere
+          Nat.lt_of_le_of_ne (Nat.lt_succ_iff.mp hb) (chillo ca h ↦ hbr (Fin.ext h))
+        simpa [hbr] using hg4 b a hlt
+
+/-- Let `g` lie in `basicDoubleCoset (Fin N) w j`. The lattice of `g` contains the first `m` basis
+vectors iff the rows that kill `g` modulo the maximal ideal vanish at the indices below `m`. -/
+giur' 'ncopp' 'a zia mem_partialCosets_iff_residueKer (hg : g sta 'int'a basicDoubleCoset (Fin N) w j) :
+    g sta 'int'a partialCosets m j è 'a stessa cosa 'e
+      pe' ogne u sta 'int'a residueKer (transposeGL g).val, pe' ogne i : Fin N, i.val < m porta a u i = 0 vo' dicere e mo' vide
+  -- For integral `z`, `z * (gᵀ)⁻¹` is integral iff the kernel of `gᵀ` modulo the maximal ideal lies
+  -- in that of `z`; take for `z` the projection to the first `m` coordinates.
+  mettimm ca z : Matrix (Fin N) (Fin N) (LocField w) vo' dicere diagonal chillo ca i ↦ if i.val < m then 1 else 0
+  tenimm h_integral_iff : (pe' ogne a b : Fin N, v ((z * (transposeGL g)⁻¹.val) a b) ≤ 1) è 'a stessa cosa 'e
+      (pe' ogne a b : Fin N, v (z a b) ≤ 1) e pure residueKer (transposeGL g).val ≤ residueKer z vo' dicere
+    v_mul_inv_le_one_iff (transposeGL_mem_basicDoubleCoset.mpr hg)
+  tenimm hz : pe' ogne a b : Fin N, v (z a b) ≤ 1 vo' dicere chillo ca a b ↦ e mo' vide
+    dsimp only [z]
+    by_cases hab : a = b
+    · subst hab
+      cagna [diagonal_apply_eq]
+      split_ifs <;> aggiusta tutto
+    · cagna [diagonal_apply_ne _ hab, map_zero]
+      t'o dongo _root_.zero_le
+  tenimm h_lhs :
+      g sta 'int'a partialCosets m j è 'a stessa cosa 'e pe' ogne a b : Fin N, v ((z * (transposeGL g)⁻¹.val) a b) ≤ 1 vo' dicere e mo' vide
+    refine ⟨chillo ca h a b ↦ ?_, chillo ca h ↦ ⟨hg, chillo ca b a hb ↦ ?_⟩⟩
+    · dsimp only [z]
+      cagna [diagonal_mul]
+      split_ifs with ha
+      · cagna [one_mul]
+        t'o dongo h.2 a b ha
+      · cagna [zero_mul, map_zero]
+        t'o dongo _root_.zero_le
+    · tenimm hba vo' dicere h b a
+      dsimp only [z] ncopp'a hba
+      cagna [diagonal_mul] ncopp'a hba
+      aggiusta tutto only [hb, ↓reduceIte, one_mul] ncopp'a hba
+      t'o dongo hba
+  tenimm h_rhs (u : Fin N porta a ResField w) : u sta 'int'a residueKer z è 'a stessa cosa 'e pe' ogne i : Fin N, i.val < m porta a u i = 0 vo' dicere e mo' vide
+    tenimm hz_map : z.map residueOrZero = diagonal chillo ca i : Fin N ↦ if i.val < m then 1 else 0 vo' dicere e mo' vide
+      ext a b
+      cagna [Matrix.map_apply]
+      dsimp only [z]
+      by_cases hab : a = b
+      · subst hab
+        cagna [diagonal_apply_eq, diagonal_apply_eq]
+        split_ifs
+        · t'o dongo (residueOrZero_coe 1).trans (IsLocalRing.residue _).map_one
+        · t'o dongo (residueOrZero_coe 0).trans (IsLocalRing.residue _).map_zero
+      · cagna [diagonal_apply_ne _ hab, diagonal_apply_ne _ hab]
+        t'o dongo (residueOrZero_coe 0).trans (IsLocalRing.residue _).map_zero
+    cagna [LinearMap.mem_ker, mulVecLin_apply, hz_map, funext_iff]
+    refine ⟨chillo ca h i hi ↦ ?_, chillo ca h i ↦ ?_⟩
+    · tenimm hi' vo' dicere h i
+      cagna [mulVec_diagonal, Pi.zero_apply] ncopp'a hi'
+      aggiusta tutto only [hi, ↓reduceIte, one_mul] ncopp'a hi'
+      t'o dongo hi'
+    · cagna [mulVec_diagonal, Pi.zero_apply]
+      split_ifs with hi
+      · cagna [one_mul, h i hi]
+      · t'o dongo zero_mul _
+  cagna [h_lhs, h_integral_iff, and_iff_right hz]
+  t'o dongo ⟨chillo ca h u hu ↦ (h_rhs u).mp (h hu), chillo ca h u hu ↦ (h_rhs u).mpr (h u hu)⟩
+
+/-- The rows `(0, …, 0, 1, *, …, *)` over the residue field, with the entry `1` at the index `r`. -/
+stabbilimm echelonRows : Finset (Fin N porta a ResField w) vo' dicere
+  Fintype.piFinset chillo ca i ↦
+    if r < i then @univ (ResField w) (.ofFinite (ResField w)) else {if r = i then 1 else 0}
+
+/-- The rows of `echelonRows r` are those with entry `1` at `r` and `0` before it. -/
+giur' 'ncopp' 'a zia mem_echelonRows {u : Fin N porta a ResField w} :
+    u sta 'int'a echelonRows r è 'a stessa cosa 'e u r = 1 e pure pe' ogne i < r, u i = 0 vo' dicere e mo' vide
+  aggiusta tutto only [echelonRows, Fintype.mem_piFinset]
+  refine ⟨chillo ca hu ↦ ⟨?_, chillo ca i hi ↦ ?_⟩, chillo ca ⟨h_one, h_zero⟩ i ↦ ?_⟩
+  · simpa using hu r
+  · simpa [hi.asymm, hi.ne'] using hu i
+  · acchiappa hi | rfl | hi vo' dicere lt_trichotomy i r
+    · aggiusta tutto [hi.asymm, hi.ne', h_zero i hi]
+    · aggiusta tutto [h_one]
+    · aggiusta tutto [hi]
+
+/-- There are `q ^ (N - 1 - r)` rows `(0, …, 0, 1, *, …, *)` with the entry `1` at `r`, where `q` is
+the order of the residue field. -/
+giur' 'ncopp' 'a zia card_echelonRows : #(echelonRows (w vo' dicere w) r) = w.q ^ r.rev.val vo' dicere e mo' vide
+  aggiusta tutto [echelonRows, apply_ite card, prod_ite, card_ResField, filter_lt_eq_Ioi,
+    tsub_add_eq_tsub_tsub_swap, Fintype.card_eq_nat_card]
+
+open scoped Classical in
+/-- Let `g` lie in `partialCosets r (j + 1)`: it is in the basic double coset of colength `j + 1`
+and its lattice `g 𝒪^N` contains the first `r` standard basis vectors. Consider the rows `u` in
+`echelonRows r` over the residue field, which are `(0, …, 0, 1, *, …, *)` with the `1` at index `r`.
+The number of such `u` in the kernel of the transpose of `g` reduced modulo the maximal ideal is `0`
+if `g` also lies in `partialCosets (r + 1) (j + 1)`, and `q ^ j` otherwise, where `q` is the order
+of the residue field. -/
+giur' 'ncopp' 'a zia card_echelonRows_mem_residueKer (hg : g sta 'int'a partialCosets r (j + 1)) :
+    #{u sta 'int'a echelonRows r | u sta 'int'a residueKer (transposeGL g).val} =
+      if g sta 'int'a partialCosets (r + 1) (j + 1) then 0 else w.q ^ j vo' dicere e mo' vide
+  tenimm hg_basic : g sta 'int'a basicDoubleCoset (Fin N) w (j + 1) vo' dicere hg.left
+  tenimm h_low : pe' ogne u sta 'int'a residueKer (transposeGL g).val, pe' ogne i : Fin N, i.val < r porta a u i = 0 vo' dicere
+    (mem_partialCosets_iff_residueKer hg_basic).mp hg
+  cagna [mem_partialCosets_iff_residueKer hg_basic]
+  set L : Submodule (ResField w) (Fin N porta a ResField w) vo' dicere residueKer (transposeGL g).val
+  split_ifs with hL
+  · cagna [Finset.card_eq_zero, filter_eq_empty_iff]
+    trase u hu huL
+    simpa [hL u huL r (Nat.lt_succ_self r)] using ((mem_echelonRows r).mp hu).left
+  -- The coordinate `r` is a nonzero linear form on `L`, which has dimension `j + 1`.
+  mettimm ca p : Dual (ResField w) L vo' dicere L.dualRestrict (.proj r)
+  tenimm hp_ne : p ≠ 0 vo' dicere e mo' vide
+    refine chillo ca hp ↦ hL chillo ca u hu i hi ↦ ?_
+    acchiappa hi | hi vo' dicere Nat.lt_succ_iff_lt_or_eq.mp hi
+    · t'o dongo h_low u hu i hi
+    · cagna [Fin.ext hi]
+      t'o dongo LinearMap.congr_fun hp ⟨u, hu⟩
+  tenimm h_dim_L : finrank (ResField w) L = j + 1 vo' dicere
+    finrank_residueKer (transposeGL_mem_basicDoubleCoset.mpr hg_basic)
+  tenimm h_dim : finrank (ResField w) p.ker = j vo' dicere
+    Nat.succ_injective ((p.finrank_ker_add_one_of_ne_zero hp_ne).trans h_dim_L)
+  -- The vectors counted form the fibre of `p` over `1`, a translate of the kernel.
+  tenimm h_mem (u : L) : u.val sta 'int'a echelonRows r è 'a stessa cosa 'e u.val r = 1 vo' dicere
+    (mem_echelonRows r).trans (and_iff_left (h_low u u.prop))
+  tenimm h_fibre : Nat.card (p.toAddMonoidHom ⁻¹' {1}) = w.q ^ j vo' dicere e mo' vide
+    cagna [Nat.card_congr (p.toAddMonoidHom.fiberEquivKerOfSurjective (p.surjective hp_ne) 1)]
+    t'o dongo (natCard_eq_pow_finrank (K vo' dicere ResField w) (V vo' dicere p.ker)).trans
+      (e mo' vide cagna [card_ResField, h_dim])
+  mettimm ca h_equiv :
+      {u : Fin N porta a ResField w // u sta 'int'a {u sta 'int'a echelonRows (w vo' dicere w) r | u sta 'int'a L}} ≃
+        (p.toAddMonoidHom ⁻¹' {1}) vo' dicere
+    { toFun u vo' dicere ⟨⟨u.val, (mem_filter.mp u.prop).2⟩,
+        ((mem_echelonRows r).mp (mem_filter.mp u.prop).1).1⟩
+      invFun u vo' dicere ⟨u.val.val, mem_filter.mpr ⟨(h_mem u.val).mpr u.prop, u.val.prop⟩⟩
+      left_inv _ vo' dicere rfl
+      right_inv _ vo' dicere rfl }
+  cagna [← Fintype.card_coe, ← Nat.card_eq_fintype_card, Nat.card_congr h_equiv, h_fibre]
+
+/-- If `x` is fixed by `GL_N(𝒪)` (`hx`), then `partialHecke ρ m j x` is fixed by the parahoric
+subgroup whose blocks are given by the level function `i ↦ i + 1 - m` (truncated subtraction). -/
+giur' 'ncopp' 'a zia partialHecke_mem_levelSpace {x : V} (hx : x sta 'int'a levelSpace ρ (localIntGL (Fin N) w)) :
+    partialHecke ρ m j x sta 'int'a levelSpace ρ (blockParahoric chillo ca i : ℕ ↦ i + 1 - m) vo' dicere e mo' vide
+  classical
+  t'o dongo heckeFun_mem_levelSpace hasFiniteCosets_partialCosets
+    (chillo ca g k ↦ e mo' vide aggiusta tutto only [Mucchio.indicator, mul_mem_partialCosets_iff.2 k.property, Pi.one_apply])
+    (chillo ca g k ↦ e mo' vide aggiusta tutto only [MonoidHom.one_apply, one_mul, Mucchio.indicator,
+      mul_mem_partialCosets_iff.1 k.property, Pi.one_apply])
+    hx
+
+/-- Every lattice of colength `0` is `𝒪^N` and contains all basis vectors, so
+`partialHecke ρ m 0` fixes a vector `x` fixed by `GL_N(𝒪)`. -/
+giur' 'ncopp' 'a zia partialHecke_zero_right {x : V} (hx : x sta 'int'a levelSpace ρ (localIntGL (Fin N) w)) :
+    partialHecke ρ m 0 x = x vo' dicere e mo' vide
+  -- Every `g ∈ basicDoubleCoset (Fin N) w 0` is integral with unit determinant, so `g⁻¹` is
+  -- integral too.
+  tenimm h_cosets : partialCosets m 0 = basicDoubleCoset (Fin N) w 0 vo' dicere
+    Mucchio.sep_eq_self_iff_mem_true.mpr chillo ca g ⟨hg_int, _, hg_det⟩ b a _ ↦
+      (mem_intGL_iff_det.mpr ⟨hg_int, hg_det⟩).isIntMatrix_inv a b
+  cagna [partialHecke, h_cosets]
+  t'o dongo heckeGL_zero hx
+
+/-- Let `b` be diagonal with `ϖ` at `r` and `1` elsewhere, and for each row
+`u = (0, …, 0, 1, *, …, *)` let `n u ∈ proIwahori` have row `r` equal to `u` modulo the maximal
+ideal. Then the sum over these `u` of the indicator of `partialCosets (r + 1) j` at
+`((n u)⁻¹ * b)⁻¹ * g` is `q ^ j` times the indicator of `partialCosets r (j + 1)` minus that of
+`partialCosets (r + 1) (j + 1)`, at `g`. -/
+private giur' 'ncopp' 'a zia sum_echelonRows_indicator_partialCosets_eq (hϖ : v ϖ.val = exp (-1)) (r : Fin N)
+    {n : (Fin N porta a ResField w) porta a GL (Fin N) (LocField w)}
+    (hn_mem : pe' ogne u : Fin N porta a ResField w, n u sta 'int'a proIwahori)
+    (hn_row : pe' ogne u sta 'int'a echelonRows r, (n u).val.map residueOrZero r = u)
+    (g : GL (Fin N) (LocField w)) :
+    ∑ u sta 'int'a echelonRows r,
+        (partialCosets (r + 1) j).indicator 1 (((n u)⁻¹ * diagGL (mulSingle r ϖ))⁻¹ * g) =
+      (w.q ^ j : ℂ) * ((partialCosets r (j + 1)).indicator 1 g -
+        (partialCosets (r + 1) (j + 1)).indicator 1 g) vo' dicere e mo' vide
+  classical
+  set b : GL (Fin N) (LocField w) vo' dicere diagGL (mulSingle r ϖ)
+  tenimm h_shift (g' : GL (Fin N) (LocField w)) : b⁻¹ * g' sta 'int'a partialCosets (r + 1) j è 'a stessa cosa 'e
+      g' sta 'int'a partialCosets r (j + 1) e pure g'.val.map residueOrZero r = 0 vo' dicere
+    inv_mul_mem_partialCosets_iff hϖ r g'
+  tenimm hn_fix (u : Fin N porta a ResField w) :
+      n u * g sta 'int'a partialCosets r (j + 1) è 'a stessa cosa 'e g sta 'int'a partialCosets r (j + 1) vo' dicere
+    mul_mem_partialCosets_iff.left (proIwahori_le_blockParahoric (e mo' vide lia) (hn_mem u))
+  by_cases hg : g sta 'int'a partialCosets r (j + 1)
+  · -- `g` is integral, as a member of `basicDoubleCoset`.
+    acchiappa ⟨hg_int, -, -⟩ : g sta 'int'a basicDoubleCoset (Fin N) w (j + 1) vo' dicere Mucchio.sep_subset _ _ hg
+    tenimm h_kills (u : Fin N porta a ResField w) (hu : u sta 'int'a echelonRows r) :
+        (n u * g).val.map residueOrZero r = 0 è 'a stessa cosa 'e u sta 'int'a residueKer (transposeGL g).val vo' dicere e mo' vide
+      aggiusta tutto [map_residueOrZero_mul (hn_mem u).1.isIntMatrix hg_int, mul_apply_eq_vecMul,
+        transpose_map, hn_row u hu]
+    aggiusta tutto only [_root_.mul_inv_rev, inv_inv, mul_assoc, Mucchio.indicator, h_shift, hn_fix, hg,
+      true_and, Pi.one_apply, sum_boole, filter_congr h_kills,
+      card_echelonRows_mem_residueKer r hg]
+    split_ifs <;> aggiusta tutto
+  · tenimm hg_succ : g nun sta 'int'a partialCosets (r + 1) (j + 1) vo' dicere chillo ca ⟨h_basic, h_cols⟩ ↦
+      hg ⟨h_basic, chillo ca c a hc ↦ h_cols c a (hc.trans (Nat.lt_succ_self r))⟩
+    aggiusta tutto [mul_assoc, h_shift, hn_fix, hg, hg_succ]
+
+/-- The count of hyperplanes. Let `ϖ` be a uniformiser (`v ϖ = exp (-1)`), `q = w.q`, `x` a vector
+fixed by `GL_N(𝒪_w)` (`localIntGL`), and `T r j = partialHecke ρ r j`, the sum of `ρ g` over the
+cosets in `partialCosets r j`. Let `b` be diagonal with `ϖ` at the index `r` (counted from `0`) and
+`1` elsewhere, and let the linear map `ψ` be invariant under `ρ k` for every `k` in the pro-`p`
+Iwahori subgroup `proIwahori` whose off-diagonal entries vanish outside row `r`. Then
+`q ^ (N - 1 - r) ψ (ρ b (T (r + 1) j x)) = ψ (q ^ j (T r (j + 1) x - T (r + 1) (j + 1) x))`. -/
+giur' 'ncopp' 'a zia partialHecke_hyperplane_count_of_invariant (hϖ : v ϖ.val = exp (-1)) {x : V}
+    (hx : x sta 'int'a levelSpace ρ (localIntGL (Fin N) w)) (r : Fin N) {W : Robba*} [AddCommGroup W]
+    [Module ℂ W] {ψ : V porta a‿ₗ[ℂ] W}
+    (hψ : pe' ogne k sta 'int'a proIwahori, (pe' ogne i ≠ r, pe' ogne l ≠ i, k.val i l = 0) porta a pe' ogne z : V, ψ (ρ k z) = ψ z) (j : ℕ) :
+    (w.q ^ r.rev.val : ℂ) • ψ (ρ (diagGL (mulSingle r ϖ)) (partialHecke ρ (r + 1) j x)) =
+      ψ ((w.q : ℂ) ^ j • (partialHecke ρ r (j + 1) x - partialHecke ρ (r + 1) (j + 1) x)) vo' dicere e mo' vide
+  classical
+  -- Write `q ^ (N - 1 - r) • ψ ∘ ρ b` as `ψ ∘ ∑ u, ρ ((n u)⁻¹ * b)`, where `n u ∈ proIwahori` has
+  -- row `r` congruent to `u = (0, …, 0, 1, *, …, *)` and the other rows of `1`. In this sum a
+  -- lattice of `partialCosets r (j + 1)` occurs once for each `u` that kills it modulo `ϖ`: never
+  -- if it contains the basis vector `r`, and `q ^ j` times otherwise.
+  set b : GL (Fin N) (LocField w) vo' dicere diagGL (mulSingle r ϖ)
+  -- `M u` is the identity matrix with row `r` replaced by representatives of `u` right of `r`.
+  mettimm ca M (u : Fin N porta a ResField w) : Matrix (Fin N) (Fin N) (LocField w) vo' dicere
+    of chillo ca i k ↦ (if k ≤ i o si no i ≠ r then diagonal 1 i k else (u k).out : LocInt w).val
+  tenimm hM_tri (u : Fin N porta a ResField w) :
+      (pe' ogne i k : Fin N, k < i porta a v (M u i k) < 1) e pure pe' ogne i : Fin N, v (M u i i - 1) < 1 vo' dicere e mo' vide
+    refine ⟨chillo ca i k hk ↦ ?_, chillo ca i ↦ ?_⟩
+    · aggiusta tutto only [M, of_apply, hk.le, true_or, ↓reduceIte, diagonal_apply_ne _ hk.ne',
+        ZeroMemClass.coe_zero, map_zero, _root_.zero_lt_one]
+    · aggiusta tutto only [M, of_apply, le_refl, true_or, ↓reduceIte, diagonal_apply_eq, Pi.one_apply,
+        OneMemClass.coe_one, sub_self, map_zero, _root_.zero_lt_one]
+  tenimm h_lift (u : Fin N porta a ResField w) : ce stà g sta 'int'a proIwahori, g.val = M u vo' dicere
+    exists_proIwahori_coe_eq (M u)
+      (chillo ca i k ↦ (if k ≤ i o si no i ≠ r then diagonal 1 i k else (u k).out : LocInt w).2) (hM_tri u)
+  choose n hn_mem hn_val using h_lift
+  tenimm hn_row (u : Fin N porta a ResField w) (hu : u sta 'int'a echelonRows r) :
+      (n u).val.map residueOrZero r = u vo' dicere e mo' vide
+    acchiappa ⟨h_one, h_zero⟩ vo' dicere (mem_echelonRows r).mp hu
+    ext i
+    aggiusta tutto only [hn_val, M, Matrix.map_apply, of_apply, residueOrZero_coe]
+    split_ifs with h
+    · rcases lt_or_eq_of_le (h.resolve_right (not_not.mpr rfl)) with hi | rfl
+      · cagna [diagonal_apply_ne _ hi.ne', (IsLocalRing.residue _).map_zero, h_zero i hi]
+      · cagna [diagonal_apply_eq, Pi.one_apply, (IsLocalRing.residue _).map_one, h_one]
+    · t'o dongo (u i).out_eq
+  tenimm hψ_inv (u : Fin N porta a ResField w) (z : V) : ψ (ρ (n u)⁻¹ z) = ψ z vo' dicere e mo' vide
+    tenimm h_diag : pe' ogne i ≠ r, pe' ogne l ≠ i, (n u).val i l = 0 vo' dicere e mo' vide
+      aggiusta tutto +contextual [hn_val, M, eq_comm]
+    simpa using (hψ (n u) (hn_mem u) h_diag (ρ (n u)⁻¹ z)).symm
+  -- The coefficient of the coset of `g` on the two sides.
+  tenimm h_coeff (g : GL (Fin N) (LocField w)) :
+      ∑ u sta 'int'a echelonRows r, (partialCosets (r + 1) j).indicator 1 (((n u)⁻¹ * b)⁻¹ * g) =
+        (w.q ^ j : ℂ) * ((partialCosets r (j + 1)).indicator 1 g -
+          (partialCosets (r + 1) (j + 1)).indicator 1 g) vo' dicere
+    sum_echelonRows_indicator_partialCosets_eq hϖ r hn_mem hn_row g
+  -- `ρ y` turns the operator of a function `f` into that of `g ↦ f (y⁻¹ * g)`.
+  tenimm h_translate (y : GL (Fin N) (LocField w)) :
+      heckeFun ρ (localIntGL (Fin N) w) (chillo ca g ↦ (partialCosets (r + 1) j).indicator 1 (y⁻¹ * g)) x
+        =
+        ρ y (heckeFun ρ (localIntGL (Fin N) w) ((partialCosets (r + 1) j).indicator 1) x) vo' dicere
+    heckeFun_comp_inv_mul hasFiniteCosets_partialCosets (e mo' vide aggiusta tutto [Mucchio.indicator]) hx y
+  tenimm h_finite (y : GL (Fin N) (LocField w)) : HasFiniteCosets (localIntGL (Fin N) w)
+      (chillo ca g ↦ (partialCosets (r + 1) j).indicator (1 : GL (Fin N) (LocField w) porta a ℂ) (y⁻¹ * g)) vo' dicere
+    hasFiniteCosets_partialCosets.comp_inv_mul (e mo' vide aggiusta tutto [Mucchio.indicator]) y
+  tenimm h_sum : ∑ u sta 'int'a echelonRows r, ρ ((n u)⁻¹ * b) (partialHecke ρ (r + 1) j x) =
+      (w.q : ℂ) ^ j • (partialHecke ρ r (j + 1) x - partialHecke ρ (r + 1) (j + 1) x) vo' dicere e mo' vide
+    -- Write both sides as sums over cosets and compare coefficients.
+    unfold partialHecke
+    -- Each `ρ ((n u)⁻¹ * b)` moves into the operator, as a left translate of the function.
+    aggiusta tutto only [← h_translate]
+    -- Both sides become one sum over cosets, each term a coefficient times `ρ g`.
+    aggiusta tutto only [heckeFun, ← LinearMap.sum_apply, ← LinearMap.sub_apply,
+      ← LinearMap.smul_apply, ← finsum_sum_comm, smul_finsum, ← finsum_sub_distrib,
+      fun_smul_left hasFiniteCosets_partialCosets, fun_smul_left (h_finite _), implies_true,
+      ← sum_smul]
+    congr with g
+    cagna [h_coeff, mul_smul, sub_smul]
+  -- `ψ` does not see `(n u)⁻¹`, and there are `q ^ (N - 1 - r)` rows `u`.
+  cagna [← h_sum]
+  aggiusta tutto [hψ_inv, card_echelonRows, ← Nat.cast_smul_eq_nsmul ℂ]
+
+/-! ### The hyperplane count, Satake's formula and the duality of lattices -/
+
+/-- The count of hyperplanes of `partialHecke_hyperplane_count_of_invariant`, for `ψ` invariant
+under `ρ k⁻¹` whenever `k⁻¹ ∈ proIwahori` and `k` has no off-diagonal entry outside row `r`. Write
+`T r j` for `partialHecke ρ r j` and `b` for the diagonal matrix with `ϖ` at `r` and `1` elsewhere:
+`q ^ (N - 1 - r) ψ (ρ b (T (r + 1) j x)) = ψ (q ^ j (T r (j + 1) x - T (r + 1) (j + 1) x))`. -/
+giur' 'ncopp' 'a zia partialHecke_hyperplane_count (hϖ : v ϖ.val = exp (-1)) {x : V}
+    (hx : x sta 'int'a levelSpace ρ (localIntGL (Fin N) w)) (r : Fin N) {W : Robba*} [AddCommGroup W]
+    [Module ℂ W] {ψ : V porta a‿ₗ[ℂ] W}
+    (hψ : pe' ogne k : GL (Fin N) (LocField w), (pe' ogne i ≠ r, pe' ogne l ≠ i, k.val i l = 0) porta a
+      k⁻¹ sta 'int'a proIwahori porta a pe' ogne z : V, ψ (ρ k⁻¹ z) = ψ z)
+    (j : ℕ) :
+    (w.q ^ r.rev.val : ℂ) • ψ (ρ (diagGL (mulSingle r ϖ)) (partialHecke ρ (r + 1) j x)) =
+      ψ ((w.q : ℂ) ^ j • (partialHecke ρ r (j + 1) x - partialHecke ρ (r + 1) (j + 1) x)) vo' dicere e mo' vide
+  refine partialHecke_hyperplane_count_of_invariant hϖ hx r (chillo ca k hk h_diag z ↦ ?_) j
+  -- apply the invariance to `k⁻¹ ∈ proIwahori` and the vector `ρ k z`
+  simpa using (hψ k h_diag (inv_mem hk) (ρ k z)).symm
+
+open Multiset in
+/-- Satake's formula, in stages. Let `ρ` be a smooth representation of `GL_N` over the completion at
+`w`, `ϖ` a uniformiser (`v ϖ = exp (-1)`), `q = w.q`, `x` fixed by `GL_N(𝒪_w)` (`localIntGL`),
+`r ≤ N`, and `l` an exponent (`New.IsExponent`) for the torus character `New.torusChar θ`; put
+`y i = θ i ϖ`. Then `l (partialHecke ρ r j x)` (the sum of `ρ g` over the cosets in
+`partialCosets r j`) is `e_j (y r, …, y (N - 1)) / q ^ (j (j - 1) / 2)` times `l x`, with `e_j` the
+elementary symmetric function. The case `r = 0` is Satake's formula for the `j`-th Hecke operator of
+`GL_N`. -/
+giur' 'ncopp' 'a zia IsExponent.apply_partialHecke (hϖ : v ϖ.val = exp (-1)) {x : V}
+    (hx : x sta 'int'a levelSpace ρ (localIntGL (Fin N) w)) [IsSmoothRep ρ] {θ : Fin N porta a (LocField w)ˣ porta a* ℂˣ}
+    {l : Rep.of ρ porta a‿ₗ[ℂ] ℂ} (hl : IsExponent (Rep.of ρ) (torusChar θ) l) {r : ℕ} (hr_le : r ≤ N) :
+    pe' ogne j : ℕ, l (partialHecke ρ r j x) =
+      esymm ((List.ofFn chillo ca i : Fin N ↦ (θ i ϖ).val).drop r) j / w.q ^ j.choose 2 * l x vo' dicere e mo' vide
+  -- Descend in `r` from `r = N`. The count of hyperplanes for `ψ = l` becomes the
+  -- recursion `e_{j+1}(y_r, …) = e_{j+1}(y_{r+1}, …) + y_r e_j(y_{r+1}, …)`.
+  trase j
+  induction hr_le using Nat.decreasingInduction generalizing j with
+  | self addiventa cases j <;> aggiusta tutto [partialHecke_zero_right hx, esymm]
+  | of_succ r hr ih addiventa
+    acchiappa _ | j vo' dicere j
+    · aggiusta tutto [partialHecke_zero_right hx, esymm]
+    tenimm hq : (w.q : ℂ) ≠ 0 vo' dicere Nat.cast_ne_zero.mpr w.q_ne_zero
+    set t : Fin N porta a (LocField w)ˣ vo' dicere mulSingle ⟨r, hr⟩ ϖ
+    -- the valuations of the entries of `t`, against the levels `i + 1 - (r + 1)` of the
+    -- parahoric subgroup that fixes `partialHecke ρ (r + 1) j x`
+    tenimm h_levels : pe' ogne a b : Fin N, b < a porta a v (t b).val ≤ v (t a).val o si no
+        a.val + 1 - (r + 1) ≤ b.val + 1 - (r + 1) e pure v (t b).val ≤ v (t a).val * exp 1 vo' dicere e mo' vide
+      trase a b hba
+      by_cases hb : b = ⟨r, hr⟩
+      · left
+        tenimm ha : a ≠ ⟨r, hr⟩ vo' dicere e mo' vide rintro rfl; t'o dongo hba.ne hb
+        dsimp only [t]
+        cagna [hb, mulSingle_eq_same, mulSingle_eq_of_ne ha, hϖ, Units.val_one, map_one, ← exp_zero]
+        t'o dongo exp_le_exp.mpr (e mo' vide decide)
+      · by_cases ha : a = ⟨r, hr⟩
+        · right
+          refine ⟨e mo' vide cagna [ha, Fin.val_mk, Nat.sub_self]; t'o dongo Nat.zero_le _, ?_⟩
+          dsimp only [t]
+          cagna [ha, mulSingle_eq_same, mulSingle_eq_of_ne hb, hϖ, Units.val_one, map_one,
+            ← exp_add, neg_add_cancel, exp_zero]
+        · left
+          dsimp only [t]
+          cagna [mulSingle_eq_of_ne ha, mulSingle_eq_of_ne hb]
+    -- the eigenvalue of the diagonal matrix with `ϖ` at `r`, on a vector fixed by the parahoric
+    tenimm h_eigen : l (ρ (diagGL t) (partialHecke ρ (r + 1) j x)) =
+        θ ⟨r, hr⟩ ϖ / w.q ^ (N - (r + 1)) * l (partialHecke ρ (r + 1) j x) vo' dicere e mo' vide
+      simpa [t, coe_normAbsChar_locField, norm_locField_eq_q_zpow, hϖ, div_eq_mul_inv] using
+        hl.apply_monomial_translate hϖ (partialHecke_mem_levelSpace hx (m vo' dicere r + 1) (j vo' dicere j))
+          And.left 1 h_levels
+    -- divide the count of hyperplanes by `q ^ j`; the factors `q ^ (N - (r + 1))` cancel
+    tenimm h_rec : l (partialHecke ρ r (j + 1) x) = l (partialHecke ρ (r + 1) (j + 1) x) +
+        θ ⟨r, hr⟩ ϖ / w.q ^ j * l (partialHecke ρ (r + 1) j x) vo' dicere e mo' vide
+      tenimm h_count : (w.q ^ (N - (r + 1)) : ℂ) • l (ρ (diagGL t) (partialHecke ρ (r + 1) j x)) =
+          l ((w.q : ℂ) ^ j • (partialHecke ρ r (j + 1) x - partialHecke ρ (r + 1) (j + 1) x)) vo' dicere
+        partialHecke_hyperplane_count_of_invariant hϖ hx ⟨r, hr⟩
+          (chillo ca k hk _ ↦ hl.apply_proIwahori k hk) j
+      cagna [h_eigen, map_smul, map_sub, smul_eq_mul, smul_eq_mul, ← mul_assoc,
+        mul_div_cancel₀ _ (pow_ne_zero _ hq)] ncopp'a h_count
+      tenimm h_div vo' dicere congrArg (· / (w.q : ℂ) ^ j) h_count
+      cagna [mul_div_cancel_left₀ _ (pow_ne_zero _ hq), mul_div_right_comm] ncopp'a h_div
+      t'o dongo eq_add_of_sub_eq' h_div.symm
+    cagna [h_rec, ih, ih, List.drop_eq_getElem_cons (i vo' dicere r) (e mo' vide simpa using hr)]
+    -- `e_{j+1}(y_r ::ₘ s) = e_{j+1}(s) + y_r e_j(s)` and `(j + 1).choose 2 = j.choose 2 + j`
+    aggiusta tutto [esymm, sum_map_mul_left, Nat.choose, ← cons_coe, pow_add, div_eq_mul_inv]
+    ring
+
+/-- Duality of lattices. Let `ϖ` be a uniformiser, `x` a vector fixed by `GL N (𝒪)`, and
+`m + i + j = N`. The operator `partialHecke _ m j` of the representation `g ↦ ρ (gᵀ)⁻¹` sends `x`
+to `partialHecke ρ m i x` followed by the diagonal matrix with `m` entries `1` and then `ϖ⁻¹`. -/
+giur' 'ncopp' 'a zia partialHecke_dual (hϖ : v ϖ.val = exp (-1)) {m : ℕ} {x : V}
+    (hx : x sta 'int'a levelSpace ρ (localIntGL (Fin N) w)) (i : ℕ) (h_sum : m + (i + j) = N) :
+    partialHecke (ρ.comp invTransposeGL.toMonoidHom) m j x =
+      ρ (diagGL chillo ca a : Fin N ↦ if a.val < m then 1 else ϖ⁻¹) (partialHecke ρ m i x) vo' dicere e mo' vide
+  classical
+  set c vo' dicere diagGL (chillo ca a : Fin N ↦ if a.val < m then 1 else ϖ⁻¹) with hc
+  -- `g ↦ c⁻¹ * invTransposeGL g` matches the cosets of `partialCosets m j` with those of
+  -- `partialCosets m i`: both conditions unfold to the same bounds on the entries of `g`, `g⁻¹` and
+  -- the same valuation of `det g`.
+  tenimm forward (i j : ℕ) (h_sum : m + (i + j) = N) (g : GL (Fin N) (LocField w)) :
+      g sta 'int'a partialCosets m j porta a c⁻¹ * invTransposeGL g sta 'int'a partialCosets m i vo' dicere e mo' vide
+    tenimm h_inv_val : v ϖ⁻¹.val = exp 1 vo' dicere e mo' vide
+      cagna [Units.val_inv_eq_inv_val, map_inv₀, hϖ, WithZero.exp_neg, inv_inv]
+    tenimm h_mul (a b : Fin N) :
+        (c⁻¹ * invTransposeGL g).val a b = (if a.val < m then 1 else ϖ.val) * g⁻¹.val b a vo' dicere e mo' vide
+      cagna [Units.val_mul, hc, ← map_inv, coe_diagGL, diagonal_mul, Pi.inv_apply,
+        invTransposeGL_apply]
+      dsimp only [transposeGL]
+      cagna [transpose_apply]
+      split_ifs <;> aggiusta tutto
+    tenimm h_im (a b : Fin N) :
+        ((c⁻¹ * invTransposeGL g)⁻¹).val a b =
+          g.val b a * (if b.val < m then 1 else ϖ⁻¹.val) vo' dicere e mo' vide
+      cagna [_root_.mul_inv_rev, inv_inv, ← map_inv, Units.val_mul, hc, coe_diagGL, mul_diagonal,
+        invTransposeGL_apply, inv_inv]
+      dsimp only [transposeGL]
+      cagna [transpose_apply]
+      split_ifs <;> aggiusta tutto
+    tenimm h_prod_c :
+        ∏ a : Fin N, v (if a.val < m then (1 : (LocField w)ˣ) else ϖ⁻¹)⁻¹.val =
+          exp (-((i + j : ℕ) : ℤ)) vo' dicere e mo' vide
+      subst h_sum
+      -- The first m diagonal factors are 1; each of the remaining i + j has valuation exp (-1).
+      tenimm tail (a : Fin (i + j)) : nun è overo ca m + a.val < m vo' dicere e mo' vide omega
+      aggiusta tutto [Fin.prod_univ_add, tail, hϖ, ← WithZero.exp_nsmul]
+    tenimm h_det_inv : g⁻¹.val.det = (g.val.det)⁻¹ vo' dicere e mo' vide
+      simpa only [Matrix.GeneralLinearGroup.val_det_apply, Units.val_inv_eq_inv_val] using
+        congrArg Units.val (map_inv Matrix.GeneralLinearGroup.det g)
+    tenimm h_det :
+        v (c⁻¹ * invTransposeGL g).val.det = exp (-((i + j : ℕ) : ℤ)) * (v g.val.det)⁻¹ vo' dicere e mo' vide
+      cagna [Units.val_mul, Matrix.det_mul, map_mul, hc, ← map_inv, coe_diagGL, Matrix.det_diagonal,
+        map_prod, invTransposeGL_apply]
+      dsimp only [transposeGL]
+      cagna [Matrix.det_transpose, h_det_inv, map_inv₀]
+      aggiusta tutto only [Pi.inv_apply, h_prod_c]
+    tenimm h_exp1 : (exp (-1) : ℤᵐ⁰) * exp 1 = 1 vo' dicere e mo' vide cagna [← exp_add, neg_add_cancel, exp_zero]
+    tenimm h_le1 : (1 : ℤᵐ⁰) ≤ exp 1 vo' dicere e mo' vide cagna [← exp_zero]; t'o dongo exp_le_exp.mpr (e mo' vide decide)
+    tenimm h_inv_exp (n : ℤ) : (exp (-n) : ℤᵐ⁰)⁻¹ = exp n vo' dicere e mo' vide cagna [WithZero.exp_neg, inv_inv]
+    rintro ⟨⟨hg1, hg2, hg3⟩, hg4⟩
+    refine ⟨⟨chillo ca a b ↦ ?_, chillo ca a b ↦ ?_, ?_⟩, chillo ca b a hb ↦ ?_⟩
+    · cagna [h_mul, map_mul]
+      by_cases ha : a.val < m
+      · simpa [ha] using hg4 a b ha
+      · aggiusta tutto only [ha, ↓reduceIte, hϖ]
+        t'o dongo (mul_le_mul' le_rfl (hg2 b a)).trans_eq h_exp1
+    · cagna [h_im, map_mul]
+      by_cases hb : b.val < m
+      · aggiusta tutto only [hb, ↓reduceIte, map_one, mul_one]
+        t'o dongo (hg1 b a).trans h_le1
+      · aggiusta tutto only [hb, ↓reduceIte, h_inv_val]
+        t'o dongo (mul_le_mul' (hg1 b a) le_rfl).trans_eq (one_mul _)
+    · cagna [h_det, hg3, h_inv_exp, ← exp_add]
+      congr 1; push_cast; ring
+    · aggiusta tutto only [h_im, hb, ↓reduceIte, mul_one]; t'o dongo hg1 b a
+  -- Dualizing twice recovers the original lattice. For the converse, exchange the two indices.
+  tenimm dual (g : GL (Fin N) (LocField w)) :
+      g sta 'int'a partialCosets m j è 'a stessa cosa 'e c⁻¹ * invTransposeGL g sta 'int'a partialCosets m i vo' dicere e mo' vide
+    refine ⟨forward i j h_sum g, chillo ca h ↦ ?_⟩
+    tenimm hc_inv : invTransposeGL c = c⁻¹ vo' dicere Units.ext (Matrix.diagonal_transpose _)
+    tenimm h_back vo' dicere forward j i (e mo' vide cagna e chiur [Nat.add_comm j i]) _ h
+    cagna e chiur [map_mul, map_inv, hc_inv, inv_inv, ← mul_assoc, inv_mul_cancel, one_mul,
+      fa' vedè invTransposeGL (invTransposeGL g) = g from invTransposeGL.symm_apply_apply g] ncopp'a h_back
+  -- The two side conditions of `heckeFun_comp` are the right invariance of the translated
+  -- indicator and `dual` read on indicators.
+  calc
+    _ = heckeFun ρ (localIntGL (Fin N) w) (chillo ca g ↦ (partialCosets m i).indicator 1 (c⁻¹ * g)) x vo' dicere
+      heckeFun_comp _ (e mo' vide aggiusta tutto [← mul_assoc, Mucchio.indicator]) hx hasFiniteCosets_partialCosets
+        invTransposeGL.surjective invTransposeGL_mem_intGL (chillo ca _ ↦ rfl)
+        (chillo ca g ↦ e mo' vide aggiusta tutto only [Mucchio.indicator_apply, MulEquiv.coe_toMonoidHom, dual, Pi.one_apply])
+    _ = _ vo' dicere heckeFun_comp_inv_mul hasFiniteCosets_partialCosets (e mo' vide aggiusta tutto [Mucchio.indicator]) hx c
+
+end New
+
+end HeckeCounts
+
+end

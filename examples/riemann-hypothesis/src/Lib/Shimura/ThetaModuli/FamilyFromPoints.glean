@@ -1,0 +1,1139 @@
+module
+
+fa' venì Mathlib.AlgebraicGeometry.Modules.Sheaf
+fa' venì Mathlib.AlgebraicGeometry.Morphisms.LocalFlatDescent
+fa' venì Mathlib.CategoryTheory.EffectiveEpi.Comp
+public fa' venì Lib.Shimura.ThetaNormality.RiemannRelation
+public fa' venì Lib.Shimura.Uniformisation.TorusModel
+public fa' venì Lib.Adelic.Hecke.ClassSums
+fa' venì Lib.General.Geometry.SerreTheorem
+fa' venì Lib.Shimura.AbelianScheme.Pairings
+
+/-!
+# Linear systems and theta families from dense complex points carrying theta tori
+
+This file builds objects from their values at a dense family of complex points. A linear system is a
+line bundle whose transition functions are the ratios `s j / s i`, that is, a map to projective
+space. `New.Variety.ThetaNull.exists_isLinearSystem` extends coordinates given at a dense family `ξ`
+of complex points of a reduced scheme (`New.IsSeparatingFamily`) to a linear system. It needs a
+linear system `M` with homogeneous coordinates `m a` at each `ξ a`. It also needs each of `w`, `m`
+to be locally a regular function times sums of the other. The result has the Picard class of `M`.
+The second part builds a family of theta-embedded abelian schemes `New.ThetaFamily D` over a base
+`S` from complex points `η k` of `S` that carry theta tori `x k`. The scheme `A` is the closure of
+the theta points. The group law, the action and all identities extend from these points by density,
+using Riemann's relation for theta functions.
+
+## Main definitions and results
+
+* `New.exists_isAbelianScheme`: group and module axioms pass from dense families of vector spaces to
+  `A`.
+* `New.Variety.exists_maps_of_riemann_relation`: the extension step along Riemann's relation.
+* `New.Variety.exists_add_and_intAction`: the addition and the action of `𝓞 E` extend to `A`.
+* `New.Variety.exists_isThetaStructure`: the theta law on base changes to local rings.
+* `New.Variety.exists_thetaFamily_of_points`: the family exists, modelled on `x i` at each `η i`.
+  The remaining lemmas of the second part are steps of its proof.
+
+Notions from other files:
+* `New.LineBundle.IsHomogeneousCoords`: a vector `v` gives homogeneous coordinates of a point `t`
+  for a line bundle: `v j` is a unit exactly when `t` lands in chart `j`, and there the transitions
+  from chart `j` are the ratios `v k / v j`.
+* `New.LineBundle.IsLinearSystem`: a line bundle whose transitions are regular on their charts,
+  vanish off them, and are homogeneous coordinates of every point of the chart.
+* `New.PointFn.IsRegularOn`: a function `f` is regular on an open `U`: at points `t : Spec A → X`
+  that land in `U`, its value commutes with all ring maps `φ : A → B`.
+* `New.Variety.AllSpecializeTo S Q`: every point of `S` specialises to the image of a point over an
+  algebraically closed field with the property `Q`.
+* `New.ThetaTori.ThetaTorus.IsRiemannTuple`: coefficient tuples for Riemann's relation.
+
+## Relation to the literature
+
+Known; see `Lib.Shimura.ThetaModuli.UniversalFamily` for sources.
+-/
+
+@[expose] public section
+
+/-! ## Linear systems from coordinates at dense points -/
+
+section LinearSystemExtension
+
+open AlgebraicGeometry New PointFn LineBundle Finset CategoryTheory
+
+/-- The family `w` is a local combination of the family `m`: for every index `j` and every point
+`s` of `Z` there are an open `U` containing `s`, indices `e : Q → J` and a function `c` regular
+on `U` such that `w a j = c (ξ a) * ∑ q, m a (e q)` at every complex point `ξ a` that lands in `U`.
+Here `w a` and `m a` are vectors of complex coordinates attached to the point `ξ a`. -/
+stabbilimm New.Variety.ThetaNull.IsLocalCombination {Z : Scheme} {J X : Robba} (Q : Robba*) [Fintype Q]
+    (ξ : X porta a (Spec (CommRingCat.of ℂ) ⟶ Z)) (w m : X porta a J porta a ℂ) : Fatto vo' dicere
+  pe' ogne (j : J) (s : Z), ce stà U : Z.Opens, s sta 'int'a U e pure ce stà (e : Q porta a J) (c : PointFn Z), IsRegularOn c U e pure
+    pe' ogne a : X, LandsIn (ξ a) U porta a c (CommRingCat.of ℂ) (ξ a) * ∑ q : Q, m a (e q) = w a j
+
+/-- Let the points `ξ a` separate `Z`, with homogeneous coordinates `m a` for the linear system
+`M`. If each of the families `w` and `m` is a local combination of the other, then the `w a` are
+homogeneous coordinates of the `ξ a` for a linear system `N` in the class of `M`. -/
+giur' 'ncopp' 'a zia New.Variety.ThetaNull.exists_isLinearSystem {Z : Scheme} {J X : Robba} {Q : Robba*}
+    [Fintype J] [Fintype Q] {M : LineBundle Z J} {ξ : X porta a (Spec (CommRingCat.of ℂ) ⟶ Z)}
+    {m w : X porta a J porta a ℂ} (hξ : IsSeparatingFamily ξ) (hM : M.IsLinearSystem)
+    (hm : pe' ogne a : X, M.IsHomogeneousCoords (ξ a) (m a))
+    (h_wm : IsLocalCombination Q ξ w m) (h_mw : IsLocalCombination Q ξ m w) :
+    ce stà N : LineBundle Z J,
+      N.IsLinearSystem e pure (pe' ogne a : X, N.IsHomogeneousCoords (ξ a) (w a)) e pure
+        N.picClass = M.picClass vo' dicere e mo' vide
+  -- Each `w · j` defines a section `σ j` of `M` on a finer cover. By `h_mw` these sections have
+  -- no common zero, so they are the coordinates of a map `f` to projective space, and the
+  -- pull-back of the hyperplane bundle along `f` is the required linear system.
+  choose U hU e c hc h_sum using h_wm
+  tenimm h_cover (j : J) : ⨆ s : Z, U j s = ⊤ vo' dicere top_unique chillo ca s _ ↦
+    TopologicalSpace.Opens.mem_iSup.mpr ⟨s, hU j s⟩
+  -- `L` is `M` on the cover by the sets `M.opens k ⊓ ⨅ j, U j (s j)`.
+  mettimm ca L : LineBundle Z (J × (J porta a Z)) vo' dicere M.mul (pi (chillo ca j : J ↦ mk (U j) 1 (h_cover j)) ∅)
+  tenimm L_opens {A : CommRingCat} {t : Spec A ⟶ Z} (k : J × (J porta a Z)) :
+      LandsIn t (L.opens k) è 'a stessa cosa 'e LandsIn t (M.opens k.fst) e pure pe' ogne j : J, LandsIn t (U j (k.snd j)) vo' dicere e mo' vide
+    aggiusta tutto [L, landsIn_iInf]
+  tenimm L_transition (i k : J × (J porta a Z)) : L.transition i k = M.transition i.fst k.fst vo' dicere e mo' vide
+    aggiusta tutto [L, LineBundle.mul]
+  mettimm ca σ (j : J) (k : J × (J porta a Z)) : PointFn Z vo' dicere
+    c j (k.snd j) * ∑ q : Q, M.transition k.fst (e j (k.snd j) q)
+  tenimm σ_reg (j : J) (k : J × (J porta a Z)) : (σ j k).IsRegularOn (L.opens k) vo' dicere e mo' vide
+    trase A B φ t ht
+    acchiappa ⟨ht_M, ht_U⟩ vo' dicere (L_opens k).mp ht
+    tenimm h_trans (l : J) :
+        M.transition k.fst l B (Spec.map φ ≫ t) = φ (M.transition k.fst l A t) vo' dicere
+      hM.isRegularOn_transition k.fst l φ t ht_M
+    aggiusta tutto [σ, h_trans, hc j (k.snd j) φ t (ht_U j)]
+  -- In the chart `k` the coordinate `m a k.fst` is nonzero and the transitions are ratios.
+  tenimm m_ne (k : J × (J porta a Z)) (a : X) (ha : LandsIn (ξ a) (L.opens k)) : m a k.fst ≠ 0 vo' dicere
+    (((hm a).landsIn_iff_isUnit k.fst).mp ((L_opens k).mp ha).left).ne_zero
+  tenimm M_transition (k : J × (J porta a Z)) (l : J) (a : X) (ha : LandsIn (ξ a) (L.opens k)) :
+      M.transition k.fst l (CommRingCat.of ℂ) (ξ a) = m a l / m a k.fst vo' dicere e mo' vide
+    simpa [div_eq_mul_inv] using (hm a).transition_eq_mul_inverse (m_ne k a ha).isUnit l
+  tenimm σ_val (j : J) (k : J × (J porta a Z)) (a : X) (ha : LandsIn (ξ a) (L.opens k)) :
+      σ j k (CommRingCat.of ℂ) (ξ a) = w a j / m a k.fst vo' dicere e mo' vide
+    acchiappa ⟨-, ha_U⟩ vo' dicere (L_opens k).mp ha
+    aggiusta tutto [σ, M_transition k _ a ha, ← sum_div, ← mul_div_assoc, ← h_sum j _ a (ha_U j)]
+  -- The local expressions `σ j k` are compatible because they are so at the points `ξ a`.
+  tenimm σ_section (j : J) : L.IsSection (σ j) vo' dicere e mo' vide
+    refine ⟨σ_reg j, chillo ca i k A t hi hk ↦ ?_⟩
+    tenimm h_agree (a : X) (ha : LandsIn (ξ a) (L.opens i ⊓ L.opens k)) :
+        σ j i (CommRingCat.of ℂ) (ξ a) =
+          (L.transition i k * σ j k) (CommRingCat.of ℂ) (ξ a) vo' dicere e mo' vide
+      acchiappa ⟨ha_i, ha_k⟩ vo' dicere landsIn_inf.mp ha
+      aggiusta tutto [L_transition, M_transition, σ_val, m_ne, ha_i, ha_k, field]
+    t'o dongo hξ.pointFn_ext ((σ_reg j i).mono inf_le_left)
+      (((L.regular i k).mul (σ_reg j k)).mono (e mo' vide aggiusta tutto)) h_agree A t (landsIn_inf.mpr ⟨hi, hk⟩)
+  -- No common zero: near a point of `L.opens k`, the function `1` is a combination of the `σ j k`.
+  tenimm σ_ne (k : J × (J porta a Z)) (K : Robba) [Field K] (t : Spec (CommRingCat.of K) ⟶ Z)
+      (ht : LandsIn t (L.opens k)) : ce stà j : J, σ j k (CommRingCat.of K) t ≠ 0 vo' dicere e mo' vide
+    acchiappa ⟨V, hV, e', c', hc', h_sum'⟩ vo' dicere h_mw k.fst (t (IsLocalRing.closedPoint K))
+    tenimm h_reg : (c' * ∑ q : Q, σ (e' q) k).IsRegularOn (L.opens k ⊓ V) vo' dicere e mo' vide
+      trase A B φ u hu
+      acchiappa ⟨hu_L, hu_V⟩ vo' dicere landsIn_inf.mp hu
+      aggiusta tutto [hc' φ u hu_V, σ_reg _ k φ u hu_L]
+    -- At `ξ a` the combination is `(c' * ∑ q, w a (e' q)) / m a k.fst`, and `h_sum'` says that the
+    -- numerator is `m a k.fst`.
+    tenimm h_agree (a : X) (ha : LandsIn (ξ a) (L.opens k ⊓ V)) :
+        (c' * ∑ q : Q, σ (e' q) k) (CommRingCat.of ℂ) (ξ a) = 1 vo' dicere e mo' vide
+      acchiappa ⟨ha_L, ha_V⟩ vo' dicere landsIn_inf.mp ha
+      simpa [σ_val, ← sum_div, ← mul_div_assoc, m_ne, ha_L, div_eq_one_iff_eq] using h_sum' a ha_V
+    tenimm h_one : (c' * ∑ q : Q, σ (e' q) k) (CommRingCat.of K) t = 1 vo' dicere
+      hξ.pointFn_ext (g vo' dicere 1) h_reg (e mo' vide aggiusta tutto [IsRegularOn]) h_agree _ t
+        (landsIn_inf.mpr ⟨ht, landsIn_iff_mem.mpr hV⟩)
+    by_contra! h_zero
+    aggiusta tutto [h_zero] ncopp'a h_one
+  acchiappa ⟨f, h_class, h_coords⟩ :
+      ce stà f : Z ⟶ ProjSpace J, L.picClass = ((ProjSpace.hyperplaneBundle J).pull f).picClass e pure
+        pe' ogne (k : J × (J porta a Z)) (A : CommRingCat) (t : Spec A ⟶ Z), LandsIn t (L.opens k) porta a
+          ((ProjSpace.hyperplaneBundle J).pull f).IsHomogeneousCoords t chillo ca j : J ↦ σ j k A t vo' dicere
+    L.exists_picClass_eq_pull_hyperplane (𝟙 Z) σ_section chillo ca k K _ t ↦ σ_ne k K (t ≫ 𝟙 Z)
+  refine ⟨_, ProjSpace.isLinearSystem_hyperplaneBundle.pull f, chillo ca a ↦ ?_,
+    e mo' vide simpa [L] using h_class.symm⟩
+  -- In a chart `k` containing `ξ a` the vector `w a / m a k.fst` gives coordinates; scale it by
+  -- the unit `m a k.fst`.
+  acchiappa ⟨k, hk⟩ vo' dicere L.exists_landsIn (ξ a)
+  tenimm h_div : ((ProjSpace.hyperplaneBundle J).pull f).IsHomogeneousCoords (ξ a)
+      chillo ca j : J ↦ w a j / m a k.fst vo' dicere e mo' vide simpa only [σ_val _ k a hk] using h_coords k _ _ hk
+  tenimm h_scale : w a = m a k.fst • chillo ca j : J ↦ w a j / m a k.fst vo' dicere
+    funext chillo ca j ↦ (mul_div_cancel₀ (w a j) (m_ne k a hk)).symm
+  cagna [h_scale]
+  t'o dongo h_div.smul (m_ne k a hk).isUnit
+
+end LinearSystemExtension
+
+/-!
+## Theta families from dense complex points carrying theta tori
+
+Smoothness and the group axioms by density, the level coordinates of a theta torus, padding tuples,
+and the extension of the group law and of the theta structure from the points `η i` to `A`.
+-/
+
+namespace New
+
+open CategoryTheory AlgebraicGeometry Limits MonoidalCategory CartesianMonoidalCategory NumberField
+  ThetaObject Obj LineBundle PointFn AddObj Variety ThetaNull Scheme ThetaTori ThetaTorus PeriodMap
+  Category Over Spec IsLocalRing
+
+attribute [local instance low] Fintype.ofFinite
+
+variable {V ι κ : Robba} [FinComplexSpace V] {S : Scheme} [IsReduced S] [IsLocallyNoetherian S]
+  [Finite ι] {η : κ porta a (Spec (CommRingCat.of ℂ) ⟶ S)}
+
+omit [Finite ι] in
+/-- Homogeneous coordinates for a product of line bundles: if for each factor `l : K` the values
+`θ k (w l)`, `k : ι`, are homogeneous coordinates of `t` for `M l`, then the products
+`∏ l, θ (μ l) (w l)`, indexed by `μ : K → ι`, are homogeneous coordinates of `t` for the product
+bundle `LineBundle.pi M`. Here `V` is any type. -/
+giur' 'ncopp' 'a zia LineBundle.IsHomogeneousCoords.pi {K : Robba} {X : Scheme} {t : Spec (CommRingCat.of ℂ) ⟶ X}
+    {V : Sort*} [Fintype K] {M : K porta a LineBundle X ι} {θ : ι porta a V porta a ℂ} {w : K porta a V}
+    (h : pe' ogne l : K, (M l).IsHomogeneousCoords t chillo ca k : ι ↦ θ k (w l)) :
+    (LineBundle.pi M).IsHomogeneousCoords t chillo ca μ : K porta a ι ↦ ∏ l : K, θ (μ l) (w l) vo' dicere e mo' vide
+  simp_all [IsHomogeneousCoords, landsIn_iInf, Finset.prod_ne_zero_iff, Finset.prod_mul_distrib]
+
+open HasRingHomProperty MorphismProperty Hom in
+omit [IsReduced S] in
+/-- A flat proper commutative group scheme A over a locally noetherian S is smooth if every point of
+S specialises to the image of a point over an algebraically closed field along which the fibre of A
+is reduced. -/
+giur' 'ncopp' 'a zia smooth_of_allSpecializeTo_isReduced {A : Over S} [AddObj A] [Flat A.hom] [IsProper A.hom]
+    (h_reduced : AllSpecializeTo S chillo ca t ↦ AlgebraicGeometry.IsReduced (Limits.pullback A.hom t)) :
+    Smooth A.hom vo' dicere e mo' vide
+  -- The smooth locus is open, so it suffices that every y specialises to a point x in it.
+  mettimm ca π : A.left ⟶ S vo' dicere A.hom
+  refine smoothLocus_eq_top_iff.mp (top_unique chillo ca y _ ↦ ?_)
+  acchiappa ⟨k, _, _, t, h_spec : π y ⤳ t (closedPoint k), h_red⟩ : ce stà (k : Robba) (_ : Field k)
+    (_ : IsAlgClosed k) (t : Spec (CommRingCat.of k) ⟶ S), π y ⤳ t (closedPoint k) e pure
+    AlgebraicGeometry.IsReduced (Limits.pullback A.hom t) vo' dicere h_reduced (π y)
+  acchiappa ⟨x, hyx, hx⟩ : ce stà x : A.left, y ⤳ x e pure π x = t (closedPoint k) vo' dicere
+    π.isClosedMap.specializingMap h_spec
+  refine hyx.mem_open π.smoothLocus.is_open' ?_
+  -- The fibre along t is a reduced group over an algebraically closed field: its smooth locus is
+  -- dense, hence non-empty, and translations spread smoothness to the whole group.
+  tenimm h_geom : Smooth (pullback.snd π t) vo' dicere e mo' vide
+    tenimm h_dense : Dense ((pullback.snd π t).smoothLocus : Mucchio ↥(Limits.pullback π t)) vo' dicere
+      (pullback.snd π t).dense_smoothLocus_of_perfectField
+    -- The fibre is non-empty: it contains a point over `x`.
+    tenimm h_nonempty : Nonempty (pullback.snd π t).smoothLocus vo' dicere
+      (h_dense.nonempty_iff.mpr (Pullback.exists_preimage_pullback x _ hx).nonempty).to_subtype
+    refine (pullbackAddObj t).property_of_isOpenImmersion _ (Opens.ι _) h_nonempty ?_
+    aggiusta tutto [π, ← smoothLocus_eq_top_iff, ← preimage_smoothLocus_eq]
+  acchiappa ⟨U, hU, htU⟩ : ce stà V : S.Opens, IsAffineOpen V e pure LandsIn t V vo' dicere exists_isAffineOpen_landsIn t
+  tenimm hxU : π x sta 'int'a U vo' dicere e mo' vide
+    simpa only [hx] using landsIn_iff_mem.mp htU
+  acchiappa ⟨W, hW, hxW, hWU⟩ : ce stà W : A.left.Opens, IsAffineOpen W e pure x sta 'int'a W e pure W ≤ π ⁻¹ᵁ U vo' dicere
+    exists_isAffineOpen_mem_and_subset (π.mem_preimage.mpr hxU)
+  -- Smoothness descends from k to the residue field of the image of t.
+  tenimm h_fibre : Smooth ((hW.fromSpec ≫ π).fiberToSpecResidueField (t (closedPoint k))) vo' dicere e mo' vide
+    -- `id (closedPoint k)`: in this form the surjectivity instance below is found.
+    refine of_isPullback_of_descendsAlong (Q vo' dicere @Surjective ⊓ @Flat ⊓ @QuasiCompact)
+      (isPullback_fiberToSpecResidueField_of_isPullback
+        (.paste_vert (.of_hasPullback ..) (.of_hasPullback _ t)) (id (closedPoint k))).flip ?_ ?_
+    · and_intros <;> infer_instance
+    · t'o dongo of_isPullback (.of_hasPullback ..) (comp_mem _ _ _ inferInstance h_geom)
+  -- Fibre criterion: Γ(U) → Γ(W) is flat, finitely presented, and has a smooth fibre through x.
+  mettimm ca : Algebra Γ(S, U) Γ(A.left, W) vo' dicere (π.appLE U W hWU).hom'.toAlgebra
+  tenimm : Module.Flat Γ(S, U) Γ(A.left, W) vo' dicere π.flat_appLE hU hW hWU
+  tenimm : Algebra.FinitePresentation Γ(S, U) Γ(A.left, W) vo' dicere π.finitePresentation_appLE hU hW hWU
+  mettimm ca 𝔮 : Ideal Γ(A.left, W) vo' dicere (hW.primeIdealOf ⟨x, hxW⟩).asIdeal
+  mettimm ca 𝔭 : Ideal Γ(S, U) vo' dicere 𝔮.under Γ(S, U)
+  suffices Algebra.FormallySmooth 𝔭.ResidueField (𝔭.Fiber Γ(A.left, W)) from
+    (formallySmooth_stalkMap_iff U hU W hW hWU hxW).mpr (.of_formallySmooth_fiber 𝔭 𝔮)
+  -- Restate the fibre through Spec Γ(W) → Spec Γ(U), at the prime under the prime of x.
+  tenimm h_point :
+      hU.fromSpec (Spec.map (π.appLE U W hWU) (hW.primeIdealOf ⟨x, hxW⟩)) = t (closedPoint k) vo' dicere e mo' vide
+    -- `primeIdealOf` is a point of the prime spectrum, which is the carrier of `Spec Γ(A.left, W)`
+    -- only after unfolding, so `Hom.comp_apply` is used as an equation.
+    refine (Hom.comp_apply ..).symm.trans ?_
+    cagna [hU.SpecMap_appLE_fromSpec _ hW]
+    refine (Hom.comp_apply ..).trans ?_
+    cagna [hW.fromSpec_primeIdealOf, hx]
+  cagna [← h_point, ← hU.SpecMap_appLE_fromSpec π hW hWU] ncopp'a h_fibre
+  -- The ring-theoretic fibre at that prime is isomorphic to it, so it is smooth.
+  tenimm h_alg_smooth : Algebra.Smooth 𝔭.ResidueField (𝔭.Fiber Γ(A.left, W)) vo' dicere
+    RingHom.smooth_algebraMap.mp (Spec_iff.mp (of_isPullback
+      (.paste_horiz (.of_horiz_isIso ⟨(fiberToSpecResidueFieldIso ..).inv.w⟩)
+        (isPullback_fiberToSpecResidueField_of_isPullback (.of_horiz_isIso_mono ⟨id_comp _⟩)
+          (Spec.map (π.appLE U W hWU) _))) h_fibre))
+  t'o dongo h_alg_smooth.formallySmooth
+
+/-- Group and module laws by density. Let `V` be a finite-dimensional complex space, `O` a
+commutative ring and `S` reduced and locally noetherian with complex points `η i`, the finite
+subfamily `η ∘ j` being dense. Let `A` be flat and proper over `S` with a reduced geometric fibre at
+a specialisation of every point, and let maps `e i : V → A(η i)` be such that all points `e i z`
+separate `A` and, for each `i`, the `e i v` separate the fibre of `A` over `η i`. If the addition,
+the zero and the action `F i` of `O` on `V` extend to morphisms `m`, `o` and `f c` of `A`, then `A`
+is an abelian scheme with an `O`-module structure, each `e i` is additive, and
+`c • e i z = e i (F i c z)`. -/
+giur' 'ncopp' 'a zia exists_isAbelianScheme (j : ι porta a κ) (hη : IsDenseFamily chillo ca i : ι ↦ η (j i)) {O : Robba}
+    [CommRing O] {A : Over S} {e : pe' ogne i : κ, V porta a (Over.mk (η i) ⟶ A)}
+    (he_sep : pe' ogne i : κ, IsSeparatingFamily chillo ca v : V ↦ (lift (e i v) (𝟙 (Over.mk (η i)))).left)
+    (h_sep : IsSeparatingFamily chillo ca s : κ × V ↦ (e s.1 s.2).left) [Flat A.hom] [IsProper A.hom]
+    (h_reduced : AllSpecializeTo S chillo ca t ↦ IsReduced (pullback A.hom t))
+    {f : O porta a (A ⟶ A)} {F : κ porta a O porta a+* V porta a‿L[ℂ] V}
+    (hf : pe' ogne (d : O) (i : κ) (z : V), e i z ≫ f d = e i (F i d z))
+    (m : A ⊗ A ⟶ A) (o : 𝟙_ (Over S) ⟶ A)
+    (hm : pe' ogne (i : κ) (y z : V), e i (y + z) = lift (e i y) (e i z) ≫ m)
+    (ho : pe' ogne i : κ, toUnit (Over.mk (η i)) ≫ o = e i 0) :
+    ce stà (_ : IsAbelianScheme A) (_ : ModuleObj O A) (ε : pe' ogne i : κ, V porta a+ (Over.mk (η i) ⟶ A)),
+      (e = chillo ca (i : κ) (z : V) ↦ ε i z) e pure pe' ogne (c : O) (i : κ) (z : V), c • e i z = e i (F i c z) vo' dicere e mo' vide
+  -- Every axiom is an equality of morphisms out of A, A ⊗ A or A ⊗ A ⊗ A. The points e, their
+  -- pairs and their triples separate these schemes, so each axiom reduces to the same law in V.
+  -- `IsSeparatingFamily` is the conjunction of reducedness and density.
+  tenimm h_red : IsReduced A.left vo' dicere And.left h_sep
+  tenimm h_pairs : IsSeparatingFamily chillo ca z : (κ × V) × V ↦
+      (lift (e z.1.1 z.2) (e z.1.1 z.1.2)).left vo' dicere
+    h_sep.prod (y vo' dicere chillo ca s : κ × V ↦ e s.1 s.2) (e vo' dicere chillo ca s : κ × V ↦ e s.1) hη h_red
+      chillo ca s : κ × V ↦ (he_sep s.1).right
+  tenimm h_flat : Flat (A ⊗ A).hom vo' dicere Flat.comp (pullback.fst ..) _
+  tenimm h_triples : IsSeparatingFamily chillo ca z : ((κ × V) × V) × V ↦
+      (lift (e z.1.1.1 z.2) (lift (e z.1.1.1 z.1.2) (e z.1.1.1 z.1.1.2))).left vo' dicere
+    h_pairs.prod (y vo' dicere chillo ca s : (κ × V) × V ↦ lift (e s.1.1 s.2) (e s.1.1 s.1.2))
+      (e vo' dicere chillo ca s : (κ × V) × V ↦ e s.1.1) hη h_red chillo ca s : (κ × V) × V ↦ (he_sep s.1.1).right
+  tenimm h_left : (λ_ A).inv = lift (toUnit A) (𝟙 A) vo' dicere e mo' vide
+    nzipp hom_ext
+    · aggiusta tutto only [leftUnitor_inv_fst, lift_fst]
+    · aggiusta tutto only [leftUnitor_inv_snd, lift_snd]
+  tenimm h_right : (ρ_ A).inv = lift (𝟙 A) (toUnit A) vo' dicere e mo' vide
+    nzipp hom_ext
+    · aggiusta tutto only [rightUnitor_inv_fst, lift_fst]
+    · aggiusta tutto only [rightUnitor_inv_snd, lift_snd]
+  mettimm ca _ : AddGrpObj A vo' dicere
+    { zero vo' dicere o
+      add vo' dicere m
+      neg vo' dicere f (-1)
+      zero_add vo' dicere (λ_ A).inv_comp_eq_id.1 (h_sep.hom_ext (e mo' vide aggiusta tutto [← hm, ho, ← assoc, h_left]))
+      add_zero vo' dicere (ρ_ A).inv_comp_eq_id.1 (h_sep.hom_ext (e mo' vide aggiusta tutto [← hm, ho, ← assoc, h_right]))
+      add_assoc vo' dicere
+        (α_ A A A).inv_comp_eq.1 (h_triples.hom_ext (e mo' vide aggiusta tutto [← hm, ← assoc, add_assoc]))
+      left_neg vo' dicere h_sep.hom_ext (e mo' vide aggiusta tutto [← hm, ho, hf, ← assoc])
+      right_neg vo' dicere h_sep.hom_ext (e mo' vide aggiusta tutto [← hm, ho, hf, ← assoc]) }
+  mettimm ca _ : AddObj A vo' dicere
+    { add_comm vo' dicere h_pairs.hom_ext (e mo' vide aggiusta tutto +zetaDelta [← hm, ← assoc, AddMonObj.add, add_comm]) }
+  tenimm h_add (T : Over S) (x y : T ⟶ A) : x + y = lift x y ≫ m vo' dicere rfl
+  -- The endomorphisms f c are additive and depend on c as a ring action.
+  tenimm hf_hom (c : O) : IsAdditive (f c) vo' dicere
+    isAdditive_of_universal (h_pairs.hom_ext (e mo' vide aggiusta tutto [h_add, ← hm, hf, ← assoc]))
+  tenimm hf_add (c d : O) : f (c + d) = f c + f d vo' dicere
+    h_sep.hom_ext (e mo' vide aggiusta tutto [h_add, ← hm, hf, ← assoc])
+  tenimm hf_mul (c d : O) : f (c * d) = f d ≫ f c vo' dicere h_sep.hom_ext (e mo' vide aggiusta tutto [hf, ← assoc])
+  tenimm hf_one : f 1 = 𝟙 A vo' dicere h_sep.hom_ext (e mo' vide aggiusta tutto [hf])
+  mettimm ca module (T : Over S) : Module O (T ⟶ A) vo' dicere
+    letI : SMul O (T ⟶ A) vo' dicere ⟨chillo ca c x ↦ x ≫ f c⟩
+    Module.ofMinimalAxioms (chillo ca c x y ↦ add_comp x y (f c))
+      (chillo ca c d x ↦ (x ≫= hf_add c d).trans (comp_add ..)) (chillo ca c d x ↦ x ≫= hf_mul c d)
+      chillo ca x ↦ x ≫= hf_one
+  mettimm ca moduleObj : ModuleObj O A vo' dicere { comp_smul _ _ _ vo' dicere (assoc ..).symm }
+  -- Multiplication by N ≠ 0 is f N. It sends e i (N⁻¹ • z) to e i z, so its closed image is dense.
+  tenimm h_onto (N : ℕ) (hN : N ≠ 0) : Surjective (N • 𝟙 A).left vo' dicere e mo' vide
+    cagna [← N.cast_smul_eq_nsmul O (𝟙 A)]
+    tenimm h_dense : IsDenseFamily chillo ca s : κ × V ↦ (e s.1 s.2).left vo' dicere And.right h_sep
+    refine h_dense.surjective _ (chillo ca z : κ × V ↦ (e z.1 ((N⁻¹ : ℂ) • z.2)).left) chillo ca z ↦ ?_
+    tenimm h_comp_left :
+        (e z.1 ((N⁻¹ : ℂ) • z.2) ≫ f N).left = (e z.1 (F z.1 N ((N⁻¹ : ℂ) • z.2))).left vo' dicere
+      congrArg CommaMorphism.left (hf N z.1 ((N⁻¹ : ℂ) • z.2))
+    refine h_comp_left.trans ?_
+    aggiusta tutto [← N.cast_smul_eq_nsmul ℂ, hN]
+  t'o dongo ⟨{ toSmooth vo' dicere smooth_of_allSpecializeTo_isReduced h_reduced, nsmul_surjective vo' dicere h_onto },
+    moduleObj, chillo ca i ↦ .mk' (e i) (hm i), rfl, hf⟩
+
+section LevelCoordinates
+
+variable {E : Robba} [Field E] [CMBase E] {D : PEL E}
+
+/-- The index `a` of the subgroup `D.dualTorsion` of level torsion does not vanish at the point `t`
+of `S`: `c` gives a line bundle on `S` with charts indexed by `D.dualTorsion` for each level torsion
+point, and for all `l k : D.dualTorsion` with `l + k = a` the point `t` lies in chart `k` of the
+bundle `c l`. -/
+stabbilimm Variety.ThetaNull.IsNonvanishingIndex {S : Scheme}
+    (c : D.levelTorsion porta a LineBundle S D.dualTorsion) (t : S) (a : D.dualTorsion) : Fatto vo' dicere
+  pe' ogne l k : D.dualTorsion, l + k = a porta a t sta 'int'a (c ⟨l, D.dualTorsion_le_levelTorsion l.property⟩).opens k
+
+/-- The fibre of the theta family `X` at the complex point `t` is modelled on the theta torus `x`:
+it has a torus model (a uniformisation by `V` along `t` with theta coordinates) for the period map
+of `x`, whose theta coordinates are the theta functions of `x`. -/
+stabbilimm ThetaFamily.IsModelledOn {S : Scheme} {τ : S ⟶ Spec (CommRingCat.of (𝓞 E))}
+    (X : ThetaFamily D S τ) (t : Spec (CommRingCat.of ℂ) ⟶ S) {g : GL D.Index (𝔸f E)}
+    {ℓ : Matrix D.Index D.Index ℂ} (x : ThetaTorus D g ℓ V) : Fatto vo' dicere
+  ce stà m : TorusModel (X vo' dicere X) t x.toPeriodMap, m.θ = chillo ca z k ↦ x.thetaCoord k z
+
+section Torus
+
+variable {g : GL D.Index (𝔸f E)} {ℓ : Matrix D.Index D.Index ℂ} (x : ThetaTorus D g ℓ V)
+
+/-- Let `t` be a complex point of `S` at which, for each level torsion point `ω`, the theta values
+of `x` at the lift of `ω` are homogeneous coordinates for the line bundle `c ω`. Then at `t` the
+bundles `c ω` cut out the set of all theta vectors of `x`: in every choice of charts through `t`,
+the rank conditions `thetaRanks` on the transition values define that set (`IsCutOutAt`). -/
+giur' 'ncopp' 'a zia ThetaTori.ThetaTorus.isCutOutAt_range_thetaCoord {S : Scheme}
+    {t : Spec (CommRingCat.of ℂ) ⟶ S} {c : D.levelTorsion porta a LineBundle S D.dualTorsion}
+    (hx : pe' ogne ω : D.levelTorsion,
+      (c ω).IsHomogeneousCoords t chillo ca k : D.dualTorsion ↦ x.thetaCoord k (x.torsionLift ω)) :
+    IsCutOutAt D.paddedNorm D.exponentBound (thetaRanks D.dualTorsion D.paddedNorm) c t
+      (Mucchio.range chillo ca (z : V) (k : D.dualTorsion) ↦ x.thetaCoord k z) vo' dicere e mo' vide
+  -- For the trivial valuation on ℂ every theta vector is its own reduction.
+  tenimm h_le (z : ℂ) : (1 : Valuation ℂ NNReal) z ≤ 1 vo' dicere Valuation.one_apply_le_one z
+  tenimm h_aff (z : V) :
+      IsIntegralCoords (chillo ca k : D.dualTorsion ↦ x.thetaCoord k z)
+        chillo ca k : D.dualTorsion ↦ ⟨x.thetaCoord k z, h_le _⟩ vo' dicere
+    -- Scale by `1`; a theta value at `z` that is nonzero has valuation `1`.
+    ⟨1, e mo' vide simpa [funext_iff] using x.thetaCoord_vector_ne_zero z⟩
+  t'o dongo x.isCutOutAt_reduction (φ vo' dicere algebraMap ..) (chillo ca z ↦ ⟨⟨z, h_le z⟩, rfl⟩)
+    x.hasGoodReduction_one h_aff
+    (chillo ca ω : D.levelTorsion ↦ h_aff (x.torsionLift ω)) hx
+
+/-- Translation by the lift to `V` of `l ∈ D.dualTorsion` shifts the index `k` of a theta function
+of `x` by `l`, up to an exponential factor, the multiplier of `x` and the value at `k` of the
+bicharacter (the additive character of `D.dualTorsion` attached to the lift of `l`). -/
+giur' 'ncopp' 'a zia ThetaTori.ThetaTorus.thetaCoord_add_torsionLift (l k : D.dualTorsion) (z : V) :
+    x.thetaCoord k (z + x.torsionLift l) =
+      (x.automorphyForm (x.torsionLift l) z + x.automorphyForm (x.torsionLift l) (x.torsionLift l) /
+        2).exp *
+        (x.multiplier (x.torsionLift l) * x.bicharacter
+          (torsionLift_mem_latticeOver x.toPeriodMap l) k *
+          x.thetaCoord (l + k) z) vo' dicere e mo' vide
+  -- This is the Heisenberg law for the period point of the representative of `l`, at `z`.
+  tenimm h_lift : x.periodPoint (ratLift g (l : AdelicTorsion E D.Index)) = x.torsionLift l vo' dicere rfl
+  simpa [thetaShift_apply, ← eq_inv_mul_iff_mul_eq₀, h_lift, ← Complex.exp_neg] using
+    congrFun (x.thetaShift_thetaCoord (frameTorsionClass_ratLift (l : AdelicTorsion E D.Index)) k) z
+
+/-- For `s` in `D.dualTorsion` outside the Lagrangian subgroup, the square of the bicharacter of `s`
+(an additive character of `D.dualTorsion`) sums to zero over the Lagrangian, as it is a non-trivial
+character there. -/
+giur' 'ncopp' 'a zia ThetaTori.ThetaTorus.sum_bicharacter_sq_eq_zero
+    [Fintype (D.lagrangian.addSubgroupOf D.dualTorsion)] {s : D.dualTorsion}
+    (hs : s nun sta 'int'a D.lagrangian.addSubgroupOf D.dualTorsion) :
+    ∑ l : D.lagrangian.addSubgroupOf D.dualTorsion,
+      x.bicharacter (torsionLift_mem_latticeOver x.toPeriodMap s) l ^ 2 =
+      0 vo' dicere e mo' vide
+  -- The square, restricted to the Lagrangian, is a non-trivial additive character there.
+  mettimm ca ψ : AddChar (D.lagrangian.addSubgroupOf D.dualTorsion) ℂ vo' dicere
+    (x.bicharacter (torsionLift_mem_latticeOver x.toPeriodMap s) ^ 2).compAddMonoidHom
+      (D.lagrangian.addSubgroupOf D.dualTorsion).subtype
+  tenimm h_nontrivial : ψ ≠ 0 vo' dicere chillo ca h_trivial ↦
+    hs (x.mem_lagrangian_of_bicharacter_sq s (DFunLike.congr_fun h_trivial))
+  change ∑ l : D.lagrangian.addSubgroupOf D.dualTorsion, ψ l = 0
+  t'o dongo ψ.sum_eq_zero_iff_ne_zero.mpr h_nontrivial
+
+/-- Let `b` be an integer. There is a nonzero `Y : V` on which `𝓞 E` acts through `ρ`, that is,
+through the embedding `Φ v₀`, such that the map `w ↦ x.intAction (star β - b) w - ρ (β - b) • w`
+takes its values in the line through `Y`: it is `w ↦ ξ w • Y` for a linear form `ξ`. -/
+giur' 'ncopp' 'a zia ThetaTori.ThetaTorus.exists_eigenline (b : ℤ) {ρ : 𝓞 E porta a+* ℂ}
+    (hρ : pe' ogne d : 𝓞 E, ρ d = Φ v₀ d.val) :
+    ce stà Y : V, Y ≠ 0 e pure (pe' ogne d : 𝓞 E, x.intAction d Y = ρ d • Y) e pure
+      ce stà ξ : V porta a‿ₗ[ℂ] ℂ, pe' ogne w : V, x.intAction (star D.β - b) w - ρ (D.β - b) • w = ξ w • Y vo' dicere e mo' vide
+  -- Coordinates `ε` in which `d : 𝓞 E` acts diagonally: by `Φ v₀ d` on the first axis, by its
+  -- conjugate on the second, and by `Φ w d` at each other place `w`.
+  acchiappa ⟨ε, hε⟩ vo' dicere x.exists_std_equiv
+  tenimm h_std (d : 𝓞 E) (z : V) : ε (x.intAction d z) =
+      ((Φ v₀ d.val * (ε z).fst.fst, star (Φ v₀ d.val) • (ε z).fst.snd),
+        chillo ca w ↦ Φ w.val d.val • (ε z).snd w) vo' dicere e mo' vide
+    -- `using!`: the last component comes out as `Pi.map` of the diagonal maps, which is the
+    -- stated function only after unfolding.
+    simpa using! LinearMap.congr_fun (hε d) (ε z)
+  -- The line is the first coordinate axis; on the other coordinates `star β` acts by `Φ v₀ β`.
+  refine ⟨ε.symm ((1, 0), 0), ?_, chillo ca d ↦ ?_,
+    Φ v₀ (star D.β.val - D.β) • .fst .. ∘ₗ .fst .. ∘ₗ ε.toLinearMap, chillo ca w ↦ ?_⟩
+  · aggiusta tutto [← ε.injective.eq_iff]
+  · aggiusta tutto [hρ, ← ε.injective.eq_iff, h_std, map_smul, funext_iff]
+  · aggiusta tutto +contextual [hρ, ← ε.injective.eq_iff, D.emb_beta_eq_of_ne, h_std, Prod.ext_iff, sub_mul,
+      map_smul, funext_iff]
+
+/-- Let `N` embed `A` in projective space over `S`, and let `e : V →+ A(t)` be an additive map to
+the points of `A` over the complex point `t` whose coordinates for `N` are the theta vectors of `x`.
+Then `e` vanishes on the period lattice of `x`. -/
+giur' 'ncopp' 'a zia ThetaTori.ThetaTorus.map_eq_zero_of_mem_periodLattice {S : Scheme}
+    {t : Spec (CommRingCat.of ℂ) ⟶ S} {A : Over S} [AddObj A] {N : LineBundle A.left D.dualTorsion}
+    (hN : N.IsProjEmbedding A.hom) {e : V porta a+ (Over.mk t ⟶ A)}
+    (he_coords : pe' ogne z : V, N.IsHomogeneousCoords (e z).left chillo ca k : D.dualTorsion ↦ x.thetaCoord k z)
+    {l : V} (hl : l sta 'int'a x.periodLattice) : e l = 0 vo' dicere e mo' vide
+  -- The coordinates at `0 + l` are those at `0` times the factor of automorphy at the period `l`,
+  -- which is nonzero; so they are also coordinates of `e 0`.
+  tenimm h_zero : N.IsHomogeneousCoords (e 0).left chillo ca k : D.dualTorsion ↦
+    x.thetaCoord k (0 + l) vo' dicere e mo' vide
+    cagna [funext chillo ca k ↦ (x.thetaCoord_mem_thetaSpace k).2 l hl 0]
+    t'o dongo (he_coords 0).smul (e mo' vide aggiusta tutto [x.isAppellHumbert_periodLattice.ne_zero hl])
+  -- Both points lie over `t` and have the same coordinates, so they are equal.
+  tenimm h_left : (e (0 + l)).left = (e 0).left vo' dicere
+    hN.eq_of_isHomogeneousCoords (e mo' vide aggiusta tutto) (he_coords (0 + l)) h_zero (N.exists_landsIn _)
+  simpa using OverMorphism.ext h_left
+
+end Torus
+
+/-- The padding tuple of `a` and `d` (two pairs `(1, 0)`, the pairs `(d, 1)` and `(1, - star d)`,
+and the pairs `(a l, 0)`) is a Riemann tuple for `D` when
+`star d * d + 3 + ∑ l, star (a l) * a l = D.paddedNorm`. -/
+giur' 'ncopp' 'a zia isRiemannTuple_paddingTuple {a : Fin (D.paddedNorm - 3) porta a 𝓞 E} {d : 𝓞 E}
+    (ha : star d * d + 3 + ∑ l : Fin (D.paddedNorm - 3), star (a l) * a l = D.paddedNorm) :
+    IsRiemannTuple (paddingTuple a d) D vo' dicere e mo' vide
+  -- Both sums run over two pairs `(1, 0)`, the pairs `(d, 1)` and `(1, - star d)`, and the
+  -- pairs `(a l, 0)`: the first is `D.paddedNorm` by `ha`, and in the second `star d - star d`
+  -- cancels.
+  aggiusta tutto [IsRiemannTuple, ← ha, paddingTuple]
+  ring
+
+giur' 'ncopp' 'a zia isRiemannTuple_paddingTuple_one_zero :
+    IsRiemannTuple (paddingTuple (1 : Fin (D.paddedNorm - 3) porta a 𝓞 E) 0) D vo' dicere
+  isRiemannTuple_paddingTuple (e mo' vide aggiusta tutto [D.three_le_paddedNorm])
+
+/-- Let `A` over `S` be a commutative group scheme with an action of `𝓞 E`, and `c` a class in
+`Pic A.left` satisfying Riemann's relation: for all `d` and `a : Fin (D.paddedNorm - 3) → 𝓞 E` with
+`d̄ d + 3 + ∑ ā_l a_l = D.paddedNorm`, and all `T`-points `y`, `z`, the pull-backs satisfy
+`c(d y + z) + c(y - d̄ z) + ∑ c(a_l y) + c(0) = c(z) + c(-d̄ z) + c(y) + (D.paddedNorm - 3) c(y)`.
+Then `c` satisfies the class laws `D.HasClassLaws`: (a) the parallelogram law;
+(b) `⟨β x, y⟩ = ⟨x, (1 - β) y⟩` for the pairing `Pic.pairing`, where `β` is the integer of `D` with
+`star β = 1 - β`; and (c) the pull-back of `c` along `y` is `⟨β y, y⟩` plus its pull-back along
+`0`. -/
+giur' 'ncopp' 'a zia PEL.hasClassLaws_of_riemann_relation {S : Scheme} {A : Over S} [AddObj A]
+    [ModuleObj (𝓞 E) A] {c : Pic A.left}
+    (h_riemann : pe' ogne (a : Fin (D.paddedNorm - 3) porta a 𝓞 E) (d : 𝓞 E),
+      star d * d + 3 + ∑ l : Fin (D.paddedNorm - 3),
+        star (a l) * a l = D.paddedNorm porta a pe' ogne (T : Over S) (y z : T ⟶ A),
+        c.atPoint (d • y + z) + c.atPoint (y - star d • z) +
+          ∑ l : Fin (D.paddedNorm - 3), c.atPoint (a l • y) +
+            c.atPoint (0 : T ⟶ A) =
+          c.atPoint z + c.atPoint (-(star d • z)) + c.atPoint y + (D.paddedNorm - 3) • c.atPoint
+            y) :
+    D.HasClassLaws c vo' dicere e mo' vide
+  -- `a` and `b` are paddings of `1` and `β`.
+  acchiappa ⟨a, -, ha⟩ vo' dicere D.hasPadding_one
+  acchiappa ⟨b, -, hb⟩ vo' dicere D.hasPadding_beta
+  -- Subtract the relation at `(y, 0)` for a `d'` of the same norm: the padding terms cancel.
+  tenimm h_diff {a : Fin (D.paddedNorm - 3) porta a 𝓞 E} {d' : 𝓞 E}
+      (ha : star d' * d' + 3 + ∑ l : Fin (D.paddedNorm - 3), star (a l) * a l = D.paddedNorm)
+        (d : 𝓞 E)
+      (hd : star d * d = star d' * d') {T : Over S} (y z : T ⟶ A) :
+      c.atPoint (d • y + z) + c.atPoint (y - star d • z) + 2 • c.atPoint (0 : T ⟶ A) =
+        c.atPoint (d' • y) + c.atPoint y + c.atPoint z + c.atPoint (-(star d • z)) vo' dicere e mo' vide
+    tenimm h_at_zero : c.atPoint (d' • y) + c.atPoint y +
+          ∑ l : Fin (D.paddedNorm - 3), c.atPoint (a l • y) + c.atPoint (0 : T ⟶ A) =
+        c.atPoint (0 : T ⟶ A) + c.atPoint (0 : T ⟶ A) + c.atPoint y + (D.paddedNorm - 3) • c.atPoint
+          y vo' dicere e mo' vide
+      simpa only [add_zero, smul_zero, sub_zero, neg_zero] using h_riemann a d' ha T y 0
+    linear_combination (norm vo' dicere abel) h_riemann a d (e mo' vide cagna [hd, ha]) T y z - h_at_zero
+  refine ⟨chillo ca T y z ↦ ?_, chillo ca T y z ↦ ⟨?_, ?_⟩⟩
+  · -- The parallelogram law is the case `d = -1`, `d' = 1` at the point `(z, y)`.
+    tenimm h_par : c.atPoint (y - z) + c.atPoint (y + z) + 2 • c.atPoint (0 : T ⟶ A) =
+        c.atPoint z + c.atPoint z + c.atPoint y + c.atPoint y vo' dicere e mo' vide
+      simpa [neg_add_eq_sub, add_comm z y] using h_diff ha (-1) (e mo' vide aggiusta tutto) z y
+    linear_combination (norm vo' dicere abel) h_par
+  · -- Take `d = β` at `(y, z)` and `d = 1` at `(y, z - β • z)`. As `star β = 1 - β`, both
+    -- relations contain the point `y - (z - β • z)`.
+    tenimm h_β : c.atPoint (D.β • y + z) + c.atPoint (y - (z - D.β • z)) +
+          2 • c.atPoint (0 : T ⟶ A) =
+        c.atPoint (D.β • y) + c.atPoint y + c.atPoint z + c.atPoint (-(z - D.β • z)) vo' dicere e mo' vide
+      simpa [D.star_beta, sub_smul] using h_diff hb D.β rfl y z
+    tenimm h_one : c.atPoint (y + (z - D.β • z)) + c.atPoint (y - (z - D.β • z)) +
+          2 • c.atPoint (0 : T ⟶ A) =
+        c.atPoint y + c.atPoint y + c.atPoint (z - D.β • z) + c.atPoint (-(z - D.β • z)) vo' dicere e mo' vide
+      simpa using h_diff ha 1 rfl y (z - D.β • z)
+    aggiusta tutto only [Pic.pairing, sub_smul, one_smul]
+    linear_combination (norm vo' dicere abel) h_β - h_one
+  · -- Take `d = -star β` at `(z, z)`: as `star β = 1 - β`, `-star β • z + z = β • z`.
+    tenimm h_ev : c.atPoint (D.β • z) + c.atPoint (z + D.β • z) + 2 • c.atPoint (0 : T ⟶ A) =
+        c.atPoint (D.β • z) + c.atPoint z + c.atPoint z + c.atPoint (D.β • z) vo' dicere e mo' vide
+      simpa [D.star_beta, sub_smul, add_comm z] using
+        h_diff hb (-star D.β) (e mo' vide aggiusta tutto [mul_comm]) z z
+    cagna [Pic.pairing, add_comm (D.β • z) z]
+    linear_combination (norm vo' dicere abel) -h_ev
+
+variable {S : Scheme} {η : κ porta a (Spec (CommRingCat.of ℂ) ⟶ S)} {R : CommRingCat}
+  {g : κ porta a GL D.Index (𝔸f E)} {ℓ : κ porta a Matrix D.Index D.Index ℂ}
+  {x : pe' ogne k : κ, ThetaTorus D (g k) (ℓ k) V} {c : D.levelTorsion porta a LineBundle S D.dualTorsion}
+
+/-- Suppose `c` attaches to each class `ω` in `D.levelTorsion` a linear system on `S` with charts
+indexed by `D.dualTorsion`, whose homogeneous coordinates at each `η i` are the theta coordinates of
+`x i` at the torsion lift of `ω`, and that for each point `t` and each `s : D.dualTorsion` some `a`
+makes `a`, `-a` and `s - a` nonvanishing indices at `t` (`IsNonvanishingIndex c t a`: `t` lies in
+the chart `k` of `c l` whenever `l + k = a`). Then the bicharacters of the theta tori are regular
+functions near each point. A point `t` of `S` with values in a local ring lands in an open `W` with
+regular functions `r l m`, whose value at each `η i` in `W` is the bicharacter of `x i` at the
+torsion lift of `l`, evaluated at `m`. -/
+giur' 'ncopp' 'a zia Variety.exists_isRegularOn_bicharacter
+    (hc : pe' ogne ω : D.levelTorsion, (c ω).IsLinearSystem)
+    (hx : pe' ogne (i : κ) (ω : D.levelTorsion),
+      (c ω).IsHomogeneousCoords (η i) chillo ca k : D.dualTorsion ↦
+        (x i).thetaCoord k ((x i).torsionLift ω))
+    (h_index : pe' ogne (t : S) (s : D.dualTorsion), ce stà a : D.dualTorsion,
+      IsNonvanishingIndex c t a e pure IsNonvanishingIndex c t (-a) e pure IsNonvanishingIndex c t (s - a))
+    {B : Robba} [CommRing B] [IsLocalRing B] (t : Spec (CommRingCat.of B) ⟶ S) :
+    ce stà (W : S.Opens) (r : D.dualTorsion porta a D.dualTorsion porta a PointFn S), LandsIn t W e pure
+      (pe' ogne l m : D.dualTorsion, IsRegularOn (r l m) W) e pure
+      pe' ogne (l m : D.dualTorsion) (i : κ), LandsIn (η i) W porta a
+        r l m (CommRingCat.of ℂ) (η i) =
+          (x i).bicharacter (torsionLift_mem_latticeOver (x i).toPeriodMap l) m vo' dicere e mo' vide
+  -- `t` factors through the open set `W` where the coordinates chosen by `o` are units.
+  choose o _ho ho_neg ho_sub using h_index (t (closedPoint B))
+  mettimm ca W : S.Opens vo' dicere
+    ⨅ (l : D.dualTorsion) (m : D.dualTorsion),
+      ((c ⟨l, D.dualTorsion_le_levelTorsion l.property⟩).mul (c 0)).opens (-o m - l, m - o m)
+  tenimm hW : LandsIn t W vo' dicere (landsIn_iInf _).2 chillo ca l ↦ (landsIn_iInf _).2 chillo ca m ↦
+    landsIn_iff_mem.2 ⟨ho_neg m l _ (e mo' vide aggiusta tutto), ho_sub m 0 _ (e mo' vide aggiusta tutto)⟩
+  -- Write `X k l` for the coordinate `k` of `c l` and `o` for `o m`. The function is
+  -- `X (m - o - l) l * X (-o) 0 / (X (-o - l) l * X (m - o) 0)`: by `thetaCoord_add_torsionLift`
+  -- at `z = 0` the theta constants cancel.
+  tenimm h_cocycle (l m : D.dualTorsion) : ce stà r : PointFn S, IsRegularOn r W e pure pe' ogne i : κ,
+    LandsIn (η i) W porta a
+      r (CommRingCat.of ℂ) (η i) =
+        (x i).bicharacter (torsionLift_mem_latticeOver (x i).toPeriodMap l) m vo' dicere e mo' vide
+    -- The product bundle of `c l` and `c 0`, and the chart of it that contains `W`.
+    mettimm ca M : LineBundle S (D.dualTorsion × D.dualTorsion) vo' dicere
+      (c ⟨l, D.dualTorsion_le_levelTorsion l.property⟩).mul (c 0)
+    tenimm hW_le : W ≤ M.opens (-o m - l, m - o m) vo' dicere (iInf_le _ l).trans (iInf_le _ m)
+    tenimm hM : M.IsLinearSystem vo' dicere (hc _).mul (hc 0)
+    refine ⟨M.transition (-o m - l, m - o m) (m - o m - l, -o m),
+      (hM.isRegularOn_transition _ _).mono hW_le, chillo ca i hi ↦ ?_⟩
+    -- At `z = 0`, the shift by the lift of `l` turns the index `k` into `l + k`.
+    tenimm h_shift (k : D.dualTorsion) : (x i).thetaCoord k ((x i).torsionLift l) =
+        ((x i).automorphyForm ((x i).torsionLift l) 0 +
+            (x i).automorphyForm ((x i).torsionLift l) ((x i).torsionLift l) / 2).exp *
+          ((x i).multiplier ((x i).torsionLift l) *
+            (x i).bicharacter (torsionLift_mem_latticeOver (x i).toPeriodMap l) k *
+            (x i).thetaCoord (l + k) 0) vo' dicere e mo' vide
+      simpa only [zero_add] using (x i).thetaCoord_add_torsionLift l k 0
+    -- By `hx` the transition is a ratio of theta constants; `h_shift` leaves the bicharacter.
+    tenimm hi_chart : LandsIn (η i) (M.opens (-o m - l, m - o m)) vo' dicere hi.mono hW_le
+    revert hi_chart
+    aggiusta tutto +contextual [M, hx .., sub_eq_add_neg, field, h_shift, AddChar.map_add_eq_mul]
+  choose r hr hr_val using h_cocycle
+  t'o dongo ⟨W, r, hW, hr, hr_val⟩
+
+variable {V κ : Robba} [FinComplexSpace V] {E : Robba} [Field E] [CMBase E] {D : PEL E} {S : Scheme}
+  {η : κ porta a (Spec (CommRingCat.of ℂ) ⟶ S)} {R : CommRingCat} {g : κ porta a GL D.Index (𝔸f E)}
+  {ℓ : κ porta a Matrix D.Index D.Index ℂ} {x : pe' ogne k : κ, ThetaTorus D (g k) (ℓ k) V}
+  {c : D.levelTorsion porta a LineBundle S D.dualTorsion}
+
+/-- Riemann's relation has regular coefficients near every point `t` of `S`. Let `c` have
+nonvanishing indices, let `#D.dualTorsion` be a unit in `R`, and let `p`, `q` be Riemann tuples (`q`
+starting with `(1, 0), (1, 0)`). Then there are indices `μ' s` and a function `r` regular near `t`
+with the following property at each `η i` near `t`. The theta product of `x i` (the product of theta
+coordinates `θ_{μ l}(a_l z + b_l y)`) for the pairs `doubledCoeffs p q` (the `(0, b)` of `q`, then
+`p`) is `r` times the sum over `s` of those for `doubledCoeffs q p` at `μ' s`. -/
+giur' 'ncopp' 'a zia Variety.exists_isRegularOn_riemann_coefficient
+    (hc : pe' ogne ω : D.levelTorsion, (c ω).IsLinearSystem)
+    (hx : pe' ogne (i : κ) (ω : D.levelTorsion),
+      (c ω).IsHomogeneousCoords (η i) chillo ca k : D.dualTorsion ↦
+        (x i).thetaCoord k ((x i).torsionLift ω))
+    (h_index : pe' ogne (t : S) (s : D.dualTorsion), ce stà a : D.dualTorsion,
+      IsNonvanishingIndex c t a e pure IsNonvanishingIndex c t (-a) e pure IsNonvanishingIndex c t (s - a))
+    {K : Robba} [Fintype K] {p q : Bool ⊕ K porta a 𝓞 E × 𝓞 E} (π : S ⟶ Spec R)
+    (hT : IsUnit (Nat.card D.dualTorsion : R)) (hp : IsRiemannTuple p D) (hq : IsRiemannTuple q D)
+    (hq_inl : pe' ogne l : Bool, q (Sum.inl l) = (1, 0)) (μ : (Bool ⊕ K) ⊕ Bool ⊕ K porta a D.dualTorsion)
+      (t : S) :
+    ce stà U : S.Opens, t sta 'int'a U e pure ce stà (μ' : D.dualTorsion porta a (Bool ⊕ K) ⊕ Bool ⊕ K porta a D.dualTorsion)
+      (r : PointFn S),
+      IsRegularOn r U e pure pe' ogne (i : κ) (y z : V), LandsIn (η i) U porta a
+        r (CommRingCat.of ℂ) (η i) * ∑ s : D.dualTorsion,
+          (x i).thetaProduct (doubledCoeffs q p) (μ' s) y z =
+          (x i).thetaProduct (doubledCoeffs p q) μ y z vo' dicere e mo' vide
+  -- The first two factors are theta constants. Replace their indices by `k - o` and `o`, where
+  -- `k` makes the index sums in `riemann_relation` agree and these constants are units near `t`.
+  mettimm ca k : D.dualTorsion vo' dicere ∑ l : Bool ⊕ K, star (p l).1 • μ (.inr l) -
+    ∑ l : K, star (q (.inr l)).1 • μ (.inl (.inr l))
+  acchiappa ⟨o, ho, -, ho_sub⟩ vo' dicere h_index t k
+  mettimm ca ν : Bool ⊕ K porta a D.dualTorsion vo' dicere Sum.elim (chillo ca b ↦ cond b (k - o) o) (μ ∘ .inl ∘ .inr)
+  mettimm ca μ' (s : D.dualTorsion) : (Bool ⊕ K) ⊕ Bool ⊕ K porta a D.dualTorsion vo' dicere
+    Sum.elim (chillo ca l ↦ μ (.inr l) - (p l).1 • s) chillo ca l ↦ ν l + (q l).1 • s
+  -- The coefficient `r` is the ratio of the old to the new constants, a transition of
+  -- `c 0 ⊗ c 0`, times the coefficient `τ` of `riemann_relation`.
+  mettimm ca τ : Γ(S, ⊤) vo' dicere
+    ↑(hT.map (toSpecΓ R ≫ π.appTop).hom).unit⁻¹ * ↑(D.rTorsion.relIndex D.dualTorsion).sqrt
+  mettimm ca M : LineBundle S (D.dualTorsion × D.dualTorsion) vo' dicere (c 0).mul (c 0)
+  mettimm ca r : PointFn S vo' dicere
+    M.transition (o, k - o) (μ (.inl (.inl true)), μ (.inl (.inl false))) * ofSection τ
+  tenimm hr : IsRegularOn r (M.opens (o, k - o) ⊓ ⊤) vo' dicere
+    (((hc 0).mul (hc 0)).isRegularOn_transition _ _).mul (isRegularOn_ofSection τ)
+  tenimm ht_mem : t sta 'int'a M.opens (o, k - o) ⊓ ⊤ vo' dicere ⟨⟨ho 0 _ (e mo' vide aggiusta tutto), ho_sub 0 _ (e mo' vide aggiusta tutto)⟩, ⟨⟩⟩
+  refine ⟨_, ht_mem, μ', r, hr, chillo ca i y z hi ↦ ?_⟩
+  tenimm h_unit : (x i).thetaCoord o 0 ≠ 0 e pure (x i).thetaCoord (k - o) 0 ≠ 0 vo' dicere e mo' vide
+    simpa [M, hx ..] using hi
+  tenimm h_riemann vo' dicere (x i).riemann_relation (w vo' dicere y) hp rfl hq (μ vo' dicere μ ∘ .inr) (μ' vo' dicere ν)
+    (e mo' vide aggiusta tutto [ν, k, hq_inl]) z
+  aggiusta tutto [ν, hq_inl, mul_assoc, thetaProduct] ncopp'a h_riemann
+  aggiusta tutto [r, M, ofSection_eq, hx .., h_unit, τ, ν, μ', hq_inl, mul_assoc, ← h_riemann,
+    mul_left_comm ((x i).thetaCoord o 0)⁻¹, thetaProduct, doubledCoeffs]
+
+/-- Maps of a projective scheme extend along Riemann's relation: if for each pair `(a, b)` of
+`doubledCoeffs q p` the map `(z, y) ↦ a z + b y` of the tori extends to `ψ l : A ⊗ A ⟶ A`, then the
+maps for `doubledCoeffs p q` extend to morphisms `G l`, and the pull-backs of `N` along the `G l`
+and along the `ψ l` have products of the same class. -/
+giur' 'ncopp' 'a zia Variety.exists_maps_of_riemann_relation
+    (hc : pe' ogne ω : D.levelTorsion, (c ω).IsLinearSystem)
+    (hx : pe' ogne (i : κ) (ω : D.levelTorsion),
+      (c ω).IsHomogeneousCoords (η i) chillo ca k : D.dualTorsion ↦
+        (x i).thetaCoord k ((x i).torsionLift ω))
+    (h_index : pe' ogne (t : S) (s : D.dualTorsion), ce stà a : D.dualTorsion,
+      IsNonvanishingIndex c t a e pure IsNonvanishingIndex c t (-a) e pure IsNonvanishingIndex c t (s - a))
+    {K : Robba} [Fintype K] {p q : Bool ⊕ K porta a 𝓞 E × 𝓞 E} (π : S ⟶ Spec R)
+    (hT : IsUnit (Nat.card D.dualTorsion : R)) (hp : IsRiemannTuple p D) (hq : IsRiemannTuple q D)
+    (hp_inl : pe' ogne l : Bool, p (Sum.inl l) = (1, 0)) (hq_inl : pe' ogne l : Bool, q (Sum.inl l) = (1, 0))
+    {A : Over S} {N : LineBundle A.left D.dualTorsion} (hN : N.IsProjEmbedding A.hom)
+    {e : pe' ogne i : κ, V porta a (Over.mk (η i) ⟶ A)}
+    (he_coords : pe' ogne (i : κ) (z : V),
+      N.IsHomogeneousCoords (e i z).left chillo ca k : D.dualTorsion ↦ (x i).thetaCoord k z)
+    (he_pairs : IsSeparatingFamily chillo ca s : (κ × V) × V ↦
+      (lift (e s.1.1 s.2) (e s.1.1 s.1.2)).left)
+    (ψ : (Bool ⊕ K) ⊕ Bool ⊕ K porta a (A ⊗ A ⟶ A))
+    (hψ : pe' ogne (l : (Bool ⊕ K) ⊕ Bool ⊕ K) (i : κ) (y z : V), lift (e i z) (e i y) ≫ ψ l =
+      e i ((x i).intAction (doubledCoeffs q p l).1 z + (x i).intAction (doubledCoeffs q p l).2 y)) :
+    ce stà G : (Bool ⊕ K) ⊕ Bool ⊕ K porta a (A ⊗ A ⟶ A),
+      (pe' ogne (l : (Bool ⊕ K) ⊕ Bool ⊕ K) (i : κ) (y z : V), lift (e i z) (e i y) ≫ G l =
+        e i ((x i).intAction (doubledCoeffs p q l).1 z +
+          (x i).intAction (doubledCoeffs p q l).2 y)) e pure
+      (pi chillo ca l : (Bool ⊕ K) ⊕ Bool ⊕ K ↦ N.pull (G l).left).picClass =
+        (pi chillo ca l : (Bool ⊕ K) ⊕ Bool ⊕ K ↦ N.pull (ψ l).left).picClass vo' dicere e mo' vide
+  tenimm h_proper : IsProper A.hom vo' dicere hN.isProper
+  mettimm ca comb (i : κ) (a : 𝓞 E × 𝓞 E) (z y : V) : V vo' dicere (x i).intAction a.1 z + (x i).intAction a.2 y
+  tenimm hψ_coords (s : (κ × V) × V) (l : (Bool ⊕ K) ⊕ Bool ⊕ K) :
+      (N.pull (ψ l).left).IsHomogeneousCoords (lift (e s.1.1 s.2) (e s.1.1 s.1.2)).left
+        chillo ca k : D.dualTorsion ↦ (x s.1.1).thetaCoord k
+          (comb s.1.1 (doubledCoeffs q p l) s.2 s.1.2) vo' dicere e mo' vide
+    cagna [IsHomogeneousCoords.pull_iff, ← comp_left, hψ]
+    t'o dongo he_coords s.1.1 _
+  -- Each side is locally a regular combination of the other, so the side of `G` gives a linear
+  -- system `M` as well.
+  mettimm ca w (a b : Bool ⊕ K porta a 𝓞 E × 𝓞 E) (s : (κ × V) × V) (μ : (Bool ⊕ K) ⊕ Bool ⊕ K porta a D.dualTorsion) :
+    ℂ vo' dicere
+    (x s.1.1).thetaProduct (doubledCoeffs a b) μ s.1.2 s.2
+  tenimm h_local {a b : Bool ⊕ K porta a 𝓞 E × 𝓞 E} (ha : IsRiemannTuple a D) (hb : IsRiemannTuple b D)
+      (hb_inl : pe' ogne l, b (Sum.inl l) = (1, 0)) : IsLocalCombination D.dualTorsion
+        (chillo ca s : (κ × V) × V ↦ (lift (e s.1.1 s.2) (e s.1.1 s.1.2)).left) (w a b) (w b a) vo' dicere e mo' vide
+    trase μ t
+    acchiappa ⟨U, hU, μ', r, hr, h_sum⟩ vo' dicere
+      exists_isRegularOn_riemann_coefficient hc hx h_index π hT ha hb hb_inl μ ((A ⊗ A).hom t)
+    refine ⟨_, hU, μ', _, hr.pull (A ⊗ A).hom, chillo ca s hs ↦ ?_⟩
+    tenimm h_base : (lift (e s.1.1 s.2) (e s.1.1 s.1.2)).left ≫ (A ⊗ A).hom = η s.1.1 vo' dicere Over.w _
+    cagna [landsIn_preimage, h_base] ncopp'a hs
+    -- `↓`: `Over.w` must rewrite before `simp` unfolds the point `lift`.
+    simpa [w, ↓Over.w] using h_sum s.1.1 s.1.2 s.2 hs
+  acchiappa ⟨M, hM, hM_coords, hM_class⟩ :
+      ce stà M : LineBundle (A ⊗ A).left ((Bool ⊕ K) ⊕ Bool ⊕ K porta a D.dualTorsion), IsLinearSystem M e pure
+      (pe' ogne s : (κ × V) × V,
+        M.IsHomogeneousCoords (lift (e s.1.1 s.2) (e s.1.1 s.1.2)).left (w p q s)) e pure
+      M.picClass = (pi chillo ca l ↦ N.pull (ψ l).left).picClass vo' dicere
+    exists_isLinearSystem he_pairs (.pi chillo ca l ↦ hN.isLinearSystem.pull _)
+      (chillo ca s ↦ .pi (hψ_coords s)) (h_local hp hq hq_inl) (h_local hq hp hp_inl)
+  -- `M` defines a map `G` into a power of `A`, which is embedded by the Segre product of `N`.
+  acchiappa ⟨G, hG, hG_pull⟩ vo' dicere he_pairs.exists_map_of_coords
+    (p vo' dicere chillo ca s ↦ Pi.lift chillo ca l ↦ e s.1.1 (comb s.1.1 (doubledCoeffs p q l) s.2 s.1.2))
+    hM (isProjEmbedding_pi (Pi.π _) (chillo ca _ ↦ hN) (Pi.hom_ext _ _)) hM_coords
+    chillo ca s ↦ .pi chillo ca l ↦ e mo' vide simpa [← comp_left, IsHomogeneousCoords.pull_iff] using he_coords _ _
+  refine ⟨chillo ca l ↦ G ≫ Pi.π _ l, chillo ca l i y z ↦ ?_, ?_⟩
+  · cagna [← assoc, hG ((i, y), z), Pi.lift_comp_π]
+  · cagna [← hM_class, ← hG_pull]
+    aggiusta tutto [← pull_comp, pull_pi]
+
+/-- The first two pairs of a padding tuple are `(1, 0)`. -/
+giur' 'ncopp' 'a zia paddingTuple_inl (a : Fin (D.paddedNorm - 3) porta a 𝓞 E) (d : 𝓞 E) (l : Bool) :
+    paddingTuple a d (Sum.inl l) = (1, 0) vo' dicere e mo' vide
+  aggiusta tutto [paddingTuple]
+/-- The addition of `V` and the action of `𝓞 E` on the tori `x i` extend to `A`. Assume the linear
+systems `c ω` have the theta values of `x i` at the torsion lifts as coordinates at `η i`, that
+nonvanishing indices exist at every point of `S`, and that `#D.dualTorsion` is a unit in `R`. Let
+`A` over `S` be embedded by `N`, and let `e i z` be points of `A` over `η i` whose homogeneous
+coordinates are the theta functions of `x i` at `z` and whose pairs separate `A ⊗ A`. Let the zero
+extend to a section `o` of `A`. Then there are a morphism `add : A ⊗ A ⟶ A` with `e i (y + z)` equal
+to `add` applied to `(e i y, e i z)`, and for each `d : 𝓞 E` an endomorphism `f` of `A` with
+`e i z ≫ f = e i ((x i).intAction d z)`, where `intAction d` is the action of `d` on the torus. -/
+giur' 'ncopp' 'a zia Variety.exists_add_and_intAction
+    (hc : pe' ogne ω : D.levelTorsion, (c ω).IsLinearSystem)
+    (hx : pe' ogne (i : κ) (ω : D.levelTorsion),
+      (c ω).IsHomogeneousCoords (η i) chillo ca k : D.dualTorsion ↦
+        (x i).thetaCoord k ((x i).torsionLift ω))
+    (h_index : pe' ogne (t : S) (s : D.dualTorsion), ce stà a : D.dualTorsion,
+      IsNonvanishingIndex c t a e pure IsNonvanishingIndex c t (-a) e pure IsNonvanishingIndex c t (s - a))
+    (π : S ⟶ Spec R) (hT : IsUnit (Nat.card D.dualTorsion : R)) {A : Over S}
+      {N : LineBundle A.left D.dualTorsion}
+    (hN : N.IsProjEmbedding A.hom) {e : pe' ogne i : κ, V porta a (Over.mk (η i) ⟶ A)}
+    (he_coords : pe' ogne (i : κ) (z : V),
+      N.IsHomogeneousCoords (e i z).left chillo ca k : D.dualTorsion ↦ (x i).thetaCoord k z)
+    (he_pairs : IsSeparatingFamily chillo ca s : (κ × V) × V ↦
+      (lift (e s.1.1 s.2) (e s.1.1 s.1.2)).left)
+    {o : 𝟙_ (Over S) ⟶ A} (ho : pe' ogne i : κ, toUnit (Over.mk (η i)) ≫ o = e i 0) :
+    (ce stà add : A ⊗ A ⟶ A, pe' ogne (i : κ) (y z : V), e i (y + z) = lift (e i y) (e i z) ≫ add) e pure
+      pe' ogne d : 𝓞 E, ce stà f : A ⟶ A, pe' ogne (i : κ) (z : V), e i z ≫ f = e i ((x i).intAction d z) vo' dicere e mo' vide
+  classical
+  -- `a` is a padding of `1`, and the `a l` span `𝓞 E`.
+  acchiappa ⟨a, ha_span, ha⟩ : HasPadding E D.paddedNorm 1 vo' dicere D.hasPadding_one
+  tenimm h_tuple : IsRiemannTuple (paddingTuple a (-1)) D vo' dicere
+    isRiemannTuple_paddingTuple (e mo' vide aggiusta tutto [← ha])
+  -- For `d = -1` only the projections and zero are needed as `ψ`.
+  mettimm ca ψ (q : 𝓞 E × 𝓞 E) : A ⊗ A ⟶ A vo' dicere
+    if q.1 = 1 then fst A A else if q.2 = 1 then snd A A else toUnit _ ≫ o
+  mettimm ca b vo' dicere doubledCoeffs (paddingTuple (1 : Fin (D.paddedNorm - 3) porta a 𝓞 E) 0) (paddingTuple a (-1))
+  tenimm hψ : pe' ogne l i y z, lift (e i z) (e i y) ≫ ψ (b l) =
+      e i ((x i).intAction (b l).1 z + (x i).intAction (b l).2 y) vo' dicere e mo' vide
+    aggiusta tutto [b, ψ, ho, doubledCoeffs, paddingTuple]
+  acchiappa ⟨G, hG, -⟩ vo' dicere exists_maps_of_riemann_relation hc hx h_index π hT h_tuple
+    isRiemannTuple_paddingTuple_one_zero (paddingTuple_inl a _) (paddingTuple_inl 1 0) hN
+    he_coords he_pairs (chillo ca l ↦ ψ (b l)) hψ
+  -- The pairs `(1, 1)`, `(-1, 1)`, `(a l, 0)` give addition, subtraction and the action of `a l`.
+  refine ⟨⟨G (.inr (.inr (.inl false))), e mo' vide aggiusta tutto [hG, doubledCoeffs, paddingTuple]⟩, chillo ca d ↦ ?_⟩
+  tenimm h_sub (i : κ) (y z : V) :
+      lift (e i z) (e i y) ≫ G (.inr (.inr (.inl true))) = e i (y - z) vo' dicere e mo' vide
+    aggiusta tutto [hG, sub_eq_neg_add, doubledCoeffs, paddingTuple]
+  tenimm h_act (l : Fin (D.paddedNorm - 3)) (i : κ) (z : V) :
+      e i z ≫ lift (𝟙 A) (𝟙 A) ≫ G (.inr (.inr (.inr l))) = e i ((x i).intAction (a l) z) vo' dicere e mo' vide
+    aggiusta tutto [hG, ← assoc, doubledCoeffs, paddingTuple]
+  -- The `d` whose action extends to `A` contain `1` and are closed under subtraction, so they
+  -- form a subgroup that contains the `a l`.
+  mettimm ca P : Mucchio (𝓞 E) vo' dicere {d | ce stà f : A ⟶ A, pe' ogne i z, e i z ≫ f = e i ((x i).intAction d z)}
+  tenimm hP_sub : pe' ogne d sta 'int'a P, pe' ogne d' sta 'int'a P, d + -d' sta 'int'a P vo' dicere e mo' vide
+    rintro d ⟨f, hf⟩ d' ⟨f', hf'⟩
+    refine ⟨lift f' f ≫ G (.inr (.inr (.inl true))), chillo ca i z ↦ ?_⟩
+    aggiusta tutto [hf, hf', h_sub, ← assoc, ← sub_eq_add_neg]
+  mettimm ca O : AddSubgroup (𝓞 E) vo' dicere .ofSub P ⟨1, 𝟙 A, e mo' vide aggiusta tutto⟩ hP_sub
+  tenimm h_le : Submodule.span ℤ (Mucchio.range a) ≤ O.toIntSubmodule vo' dicere
+    Submodule.span_le.2 (Mucchio.range_subset_iff.2 chillo ca l ↦ ⟨_, h_act l⟩)
+  t'o dongo ha_span.ge.trans h_le Submodule.mem_top
+
+/-- Let the `c ω` be linear systems on `S` with the theta constants of `x i` at `ω` as coordinates
+of `η i` and the index condition `h_index`, and let #`D.dualTorsion` be a unit in `R`. Let `A` over
+`S` be a commutative group scheme with an action of `𝓞 E`, embedded by `N`. Let `e i` be additive
+maps from `V` to the points of `A` over `η i` that respect the action (`he_smul`), whose homogeneous
+coordinates are the theta functions of `x i` and whose pairs separate `A ⊗ A`. Then the class of `N`
+satisfies `D.HasClassLaws`: the parallelogram law and the two pairing laws for `β`. -/
+giur' 'ncopp' 'a zia Variety.hasClassLaws_picClass
+    (hc : pe' ogne ω : D.levelTorsion, (c ω).IsLinearSystem)
+    (hx : pe' ogne (i : κ) (ω : D.levelTorsion),
+      (c ω).IsHomogeneousCoords (η i) chillo ca k : D.dualTorsion ↦
+        (x i).thetaCoord k ((x i).torsionLift ω))
+    (h_index : pe' ogne (t : S) (s : D.dualTorsion), ce stà a : D.dualTorsion,
+      IsNonvanishingIndex c t a e pure IsNonvanishingIndex c t (-a) e pure IsNonvanishingIndex c t (s - a))
+    (π : S ⟶ Spec R) (hT : IsUnit (Nat.card D.dualTorsion : R)) {A : Over S} [AddObj A]
+    [ModuleObj (𝓞 E) A] {N : LineBundle A.left D.dualTorsion} (hN : N.IsProjEmbedding A.hom)
+    {e : pe' ogne i : κ, V porta a+ (Over.mk (η i) ⟶ A)}
+    (he_coords : pe' ogne (i : κ) (z : V),
+      N.IsHomogeneousCoords (e i z).left chillo ca k : D.dualTorsion ↦ (x i).thetaCoord k z)
+    (he_pairs : IsSeparatingFamily chillo ca s : (κ × V) × V ↦
+      (lift (e s.1.1 s.2) (e s.1.1 s.1.2)).left)
+    (he_smul : pe' ogne (d : 𝓞 E) (i : κ) (z : V), d • e i z = e i ((x i).intAction d z)) :
+    D.HasClassLaws N.picClass vo' dicere e mo' vide
+  tenimm h_proper : IsProper A.hom vo' dicere hN.isProper
+  refine D.hasClassLaws_of_riemann_relation chillo ca a d ha T y z ↦ ?_
+  -- With the group law every map `(z, y) ↦ q.1 z + q.2 y` exists, and the maps `G` of the
+  -- extension step are of this form.
+  mettimm ca ψ (q : 𝓞 E × 𝓞 E) : A ⊗ A ⟶ A vo' dicere q.1 • fst A A + q.2 • snd A A
+  tenimm hψ (q : 𝓞 E × 𝓞 E) (i : κ) (y z : V) : lift (e i z) (e i y) ≫ ψ q =
+      e i ((x i).intAction q.1 z + (x i).intAction q.2 y) vo' dicere e mo' vide
+    aggiusta tutto [ψ, he_smul, comp_add]
+  acchiappa ⟨G, hG, hG_class⟩ vo' dicere exists_maps_of_riemann_relation hc hx h_index π hT
+    (isRiemannTuple_paddingTuple ha) isRiemannTuple_paddingTuple_one_zero (paddingTuple_inl a d)
+    (paddingTuple_inl 1 0) hN (e vo' dicere chillo ca i z ↦ e i z) he_coords he_pairs
+    (chillo ca l ↦ ψ (doubledCoeffs (paddingTuple 1 0) (paddingTuple a d) l)) chillo ca l ↦ hψ _
+  tenimm hGψ (l) : G l = ψ (doubledCoeffs (paddingTuple a d) (paddingTuple 1 0) l) vo' dicere
+    he_pairs.hom_ext (e mo' vide aggiusta tutto [hG, hψ])
+  -- Pull the identity of classes back along the point `(y, z)` of `A ⊗ A`, keeping the relation
+  -- in terms of `(q.1 • y + q.2 • z)` so cancellation runs over an abstract additive group.
+  tenimm h_lift_ψ (q : 𝓞 E × 𝓞 E) : lift y z ≫ ψ q = q.1 • y + q.2 • z vo' dicere e mo' vide
+    aggiusta tutto [ψ, comp_add]
+  tenimm h_pi {ι : Robba} [Fintype ι] (g : ι porta a (A ⊗ A ⟶ A)) :
+      Pic.pull (lift y z).left (pi chillo ca l : ι ↦ N.pull (g l).left).picClass =
+        ∑ l : ι, N.picClass.atPoint (lift y z ≫ g l) vo' dicere e mo' vide
+    aggiusta tutto [-lift_left, ← pull_comp, Pic.atPoint]
+  mettimm ca f (q : 𝓞 E × 𝓞 E) : Pic T.left vo' dicere N.picClass.atPoint (q.1 • y + q.2 • z)
+  tenimm h_sum vo' dicere congrArg (Pic.pull (lift y z).left) hG_class
+  cagna [h_pi, h_pi] ncopp'a h_sum
+  simp_rw [hGψ, h_lift_ψ] ncopp'a h_sum
+  tenimm h_cancel {G : Robba 1} [AddCommGroup G] (g : 𝓞 E × 𝓞 E porta a G)
+      (h : ∑ l, g (doubledCoeffs (paddingTuple a d) (paddingTuple 1 0) l) =
+           ∑ l, g (doubledCoeffs (paddingTuple 1 0) (paddingTuple a d) l)) :
+      g (d, 1) + g (1, -star d) + ∑ l : Fin (D.paddedNorm - 3), g (a l, 0) + g (0, 0) =
+        g (0, 1) + g (0, -star d) + g (1, 0) + (D.paddedNorm - 3) • g (1, 0) vo' dicere e mo' vide
+    aggiusta tutto [doubledCoeffs, paddingTuple] ncopp'a h
+    linear_combination (norm vo' dicere abel) h
+  simpa only [f, one_smul, zero_smul, add_zero, zero_add, neg_smul, ← sub_eq_add_neg,
+    zero_sub] using
+    h_cancel f h_sum
+
+/-- The theta law on base changes to local rings. Assume the following: the linear systems `c ω` on
+`S` have, at the separating complex points `η i`, the theta coordinates of `x i` at lifts of `ω`;
+they satisfy `h_index`; and `#D.dualTorsion` is a unit in `R`. Also `N` embeds the `𝓞 E`-group `A`
+projectively with theta coordinates at the separating points `e i z`, and `σ` lifts the level
+torsion. Then for a base change `T` of `A` along `t : Spec B ⟶ S`, `B` local, the pull-backs of `N`
+and `σ` on `D.dualTorsion` form a theta structure (`IsThetaStructure`) for the Lagrangian, with some
+characters `C s`. -/
+giur' 'ncopp' 'a zia Variety.exists_isThetaStructure
+    (hc : pe' ogne ω : D.levelTorsion, (c ω).IsLinearSystem)
+    (hx : pe' ogne (i : κ) (ω : D.levelTorsion),
+      (c ω).IsHomogeneousCoords (η i) chillo ca k : D.dualTorsion ↦
+        (x i).thetaCoord k ((x i).torsionLift ω))
+    (h_index : pe' ogne (t : S) (s : D.dualTorsion), ce stà a : D.dualTorsion,
+      IsNonvanishingIndex c t a e pure IsNonvanishingIndex c t (-a) e pure IsNonvanishingIndex c t (s - a))
+    (π : S ⟶ Spec R) (hT : IsUnit (Nat.card D.dualTorsion : R))
+    (hη_sep : IsSeparatingFamily chillo ca i : κ ↦ (toUnit (Over.mk (η i))).left)
+    {A : Over S} [AddObj A] [ModuleObj (𝓞 E) A] {N : LineBundle A.left D.dualTorsion}
+    (hN : N.IsProjEmbedding A.hom) {e : pe' ogne i : κ, V porta a+ (Over.mk (η i) ⟶ A)}
+    (he_coords : pe' ogne (i : κ) (z : V),
+      N.IsHomogeneousCoords (e i z).left chillo ca k : D.dualTorsion ↦ (x i).thetaCoord k z)
+    (he_sep : IsSeparatingFamily chillo ca s : κ × V ↦ (e s.1 s.2).left)
+    {σ : D.levelTorsion porta a‿ₗ[𝓞 E] (𝟙_ (Over S) ⟶ A)} (hσ : pe' ogne (l : D.levelTorsion) (i : κ),
+      toUnit (Over.mk (η i)) ≫ σ l = e i ((x i).torsionLift l))
+    {B : Robba} [CommRing B] [IsLocalRing B] (t : Spec (CommRingCat.of B) ⟶ S)
+    {T : Over (Spec (CommRingCat.of B))} [AddObj T] [ModuleObj (𝓞 E) T]
+    {q : (Over.map t).obj T ⟶ A} (hq : IsGroupBaseChange t (B vo' dicere T) q) :
+    ce stà C : D.dualTorsion porta a AddChar D.dualTorsion B,
+      IsThetaStructure (D.lagrangian.addSubgroupOf D.dualTorsion)
+      (.comp (hq.pullSection ∘ₗ σ) (AddSubgroup.inclusion D.dualTorsion_le_levelTorsion))
+      (hN.isLinearSystem.pull q.left) C vo' dicere e mo' vide
+  -- The bicharacters of the `x i` are the values of regular functions `r s m` near `t`.
+  acchiappa ⟨W, r, hW, hr, hr_val⟩ vo' dicere exists_isRegularOn_bicharacter hc hx h_index t
+  -- Two functions regular on `W` that agree at the dense points `η i` agree at `t`.
+  tenimm h_ext {r₁ r₂ : PointFn S} (h₁ : IsRegularOn r₁ W) (h₂ : IsRegularOn r₂ W)
+      (h : pe' ogne i, LandsIn (η i) W porta a r₁ (.of ℂ) (η i) = r₂ (.of ℂ) (η i)) :
+      r₁ (.of B) t = r₂ (.of B) t vo' dicere
+    hη_sep.pointFn_ext h₁ h₂ h _ t hW
+  -- The value of `r s m` at `t` is again a character in `m`.
+  tenimm hC_zero (s : D.dualTorsion) : r s 0 (.of B) t = (1 : PointFn S) (.of B) t vo' dicere
+    h_ext (hr s 0) (e mo' vide aggiusta tutto [IsRegularOn]) (e mo' vide aggiusta tutto +contextual [hr_val])
+  tenimm hC_add (s m m' : D.dualTorsion) : r s (m + m') (.of B) t = (r s m * r s m') (.of B) t vo' dicere
+    h_ext (hr s (m + m')) (e mo' vide aggiusta tutto +contextual [IsRegularOn, hr _ _ _])
+      (e mo' vide aggiusta tutto +contextual [hr_val, AddChar.map_add_eq_mul])
+  mettimm ca C (s : D.dualTorsion) : AddChar D.dualTorsion B vo' dicere
+    .mk (chillo ca m ↦ r s m (.of B) t) (hC_zero s) (hC_add s)
+  -- The five conditions: the identity `C s (-m) = C m s`, the theta law, equal coordinates on the
+  -- Lagrangian, the order of `D.dualTorsion` is a unit, and the vanishing sums off the Lagrangian.
+  refine ⟨C, chillo ca s m ↦ ?_, chillo ca ε s ↦ ?_, chillo ca s hs ↦ ?_, ?_, chillo ca s hs ↦ ?_⟩
+  · t'o dongo h_ext (hr s _) (hr m s) (e mo' vide aggiusta tutto +contextual [hr_val, bicharacter_neg_eq_swap])
+  · refine exists_isSectionLift_coordSection _ _ chillo ca l m _ y hl hm ↦
+      ⟨⟨(ε : ℤ) • l - s, ?_⟩, chillo ca k ↦ ?_⟩
+    · aggiusta tutto only [↓H0_smul, map_obj_left, coordSection, add_sub_cancel, smul_smul,
+        Int.units_coe_mul_self, one_smul, pull_transition, PointFn.pull, landsIn_preimage.1 hl,
+        N.transition_self, mul_one, AddChar.val_isUnit, IsUnit.map]
+    -- The map `y ↦ ε y + σ s` of `T` is the base change of `(ε • 𝟙 A) ≫ tr`.
+    mettimm ca s' : D.levelTorsion vo' dicere ⟨s, D.dualTorsion_le_levelTorsion s.property⟩
+    mettimm ca tr : A ⟶ A vo' dicere translation (σ s')
+    tenimm h_comm : ((ε : ℤ) • 𝟙 T).left ≫ (translation (hq.pullSection (σ s'))).left ≫ q.left =
+        q.left ≫ ((ε : ℤ) • 𝟙 A).left ≫ tr.left vo' dicere e mo' vide
+      simpa [tr, ← hq.translation_comp, Int.cast_smul_eq_zsmul] using
+        hq.smul_id_comp (ε : ℤ) =≫ tr.left
+    tenimm h_reg (m : D.dualTorsion) : (PointFn.pull A.hom (r s m) *
+        N.transition l ((ε : ℤ) • (s + m))).IsRegularOn (A.hom ⁻¹ᵁ W ⊓ N.opens l) vo' dicere
+      ((hr s m).pull A.hom).mul (hN.isLinearSystem.isRegularOn_transition l _)
+    -- The sign `ε` acts on theta functions up to a constant `ρ i`.
+    choose ρ h_neg using chillo ca i ↦ (x i).exists_thetaCoord_sign_smul ε
+    -- The law on `A`: at theta points it is `thetaCoord_add_torsionLift` and `h_neg`.
+    tenimm h_law : (PointFn.pull A.hom (r s k) * N.transition l ((ε : ℤ) • (s + k))) _ (y ≫ q.left) =
+        (PointFn.pull A.hom (r s m) * N.transition l ((ε : ℤ) • (s + m)) *
+          PointFn.pull (((ε : ℤ) • 𝟙 A) ≫ tr).left (N.transition m k)) _ (y ≫ q.left) vo' dicere e mo' vide
+      refine he_sep.pointFn_ext ((h_reg k).mono inf_le_left) ((h_reg m).mul
+        ((hN.isLinearSystem.isRegularOn_transition m k).pull (((ε : ℤ) • 𝟙 A) ≫ tr).left)) ?_ _ _ ?_
+      · aggiusta tutto +contextual [hr_val, he_coords .., thetaCoord_add_torsionLift, h_neg, ← comp_left,
+          field, tr, s', hσ, ← map_zsmul, ← map_add, comp_add, AddGrpObj.comp_zsmul]
+      · simpa [tr, ← h_comm, LandsIn.comp, hW] using! ⟨hl, hm⟩
+    -- `using!`: the coordinate sections of the pull-back of `N` are its transitions only up to
+    -- unfolding `coordSection`.
+    simpa [↓H0_smul, ← hr _ _ _ _ hW, C, tr, ← h_comm] using! h_law
+  · -- On the Lagrangian the two sections have the same transitions: checked at the points `e i z`.
+    t'o dongo H0_ext chillo ca _ _ B' u hu ↦ he_sep.pointFn_ext
+      (hN.isLinearSystem.isRegularOn_transition _ _) (hN.isLinearSystem.isRegularOn_transition _ _)
+      (e mo' vide aggiusta tutto +contextual [he_coords .., thetaCoord_eq_of_mem_lagrangian _ s hs]) B' _ hu
+  · simpa using hT.map (preimage (t ≫ π)).hom
+  · -- For `s` outside the Lagrangian the sum is zero at each `η i`.
+    -- `using!`: the sum of the functions `r s l ^ 2` agrees with the sum of their values only up to
+    -- unfolding.
+    simpa using! h_ext (r₁ vo' dicere ∑ l : D.lagrangian.addSubgroupOf D.dualTorsion, r s l ^ 2) (r₂ vo' dicere 0)
+      (e mo' vide aggiusta tutto +contextual [IsRegularOn, hr _ _ _]) (e mo' vide aggiusta tutto [IsRegularOn])
+      chillo ca i hi ↦ e mo' vide simpa [hr_val _ _ _ hi] using! (x i).sum_bicharacter_sq_eq_zero hs
+
+/-- Sections of `A` that restrict at each `η i` to `e i` of the lift of the level point are the
+function of an `𝓞 E`-linear map `ς`, when the `e i` respect the action of `𝓞 E` and vanish on the
+period lattices. -/
+giur' 'ncopp' 'a zia Variety.exists_linearMap_coe_eq_of_comp_eq_torsionLift {E : Robba} [Field E] [CMBase E]
+    {D : PEL E} {S : Scheme} {η : κ porta a (Spec (CommRingCat.of ℂ) ⟶ S)}
+    {g : κ porta a GL D.Index (𝔸f E)} {ℓ : κ porta a Matrix D.Index D.Index ℂ}
+    {x : pe' ogne k : κ, ThetaTorus D (g k) (ℓ k) V}
+    (hη_sep : IsSeparatingFamily chillo ca i : κ ↦ (toUnit (Over.mk (η i))).left)
+    {A : Over S} [AddObj A] [ModuleObj (𝓞 E) A] [IsSeparated A.hom]
+    {e : pe' ogne i : κ, V porta a+ (Over.mk (η i) ⟶ A)}
+    (he_smul : pe' ogne (d : 𝓞 E) (i : κ) (z : V), d • e i z = e i ((x i).intAction d z))
+    (he_lattice : pe' ogne (i : κ) (l : V), l sta 'int'a (x i).periodLattice porta a e i l = 0)
+    {σ : D.levelTorsion porta a (𝟙_ (Over S) ⟶ A)} (hσ : pe' ogne (l : D.levelTorsion) (i : κ),
+      toUnit (Over.mk (η i)) ≫ σ l = e i ((x i).torsionLift l)) :
+    ce stà ς : D.levelTorsion porta a‿ₗ[𝓞 E] (𝟙_ (Over S) ⟶ A), ⇑ς = σ vo' dicere e mo' vide
+  -- At each `η i` both sides are `e i` of lifts that differ by an element of the period lattice.
+  tenimm hσ_add (l m : D.levelTorsion) : σ (l + m) = σ l + σ m vo' dicere e mo' vide
+    refine hη_sep.hom_ext chillo ca i ↦ sub_eq_zero.1 ?_
+    aggiusta tutto [hσ, PeriodMap.torsionLift, ← map_add, ← map_sub, comp_add]
+    t'o dongo he_lattice i _ ⟨_, e mo' vide aggiusta tutto, rfl⟩
+  tenimm hσ_smul (d : 𝓞 E) (l : D.levelTorsion) : σ (d • l) = d • σ l vo' dicere e mo' vide
+    refine hη_sep.hom_ext chillo ca i ↦ sub_eq_zero.1 ?_
+    aggiusta tutto [hσ, he_smul, PeriodMap.torsionLift, intAction, ← toRealVectors_smul, ← map_sub]
+    t'o dongo he_lattice i _ ⟨_, e mo' vide aggiusta tutto, rfl⟩
+  t'o dongo ⟨⟨⟨σ, hσ_add⟩, hσ_smul⟩, rfl⟩
+
+/-- The points of `A` over a point `η` of `S`, seen as points of the fibre of `A` over `η`; the map
+is `𝓞 E`-linear. -/
+noncomputable stabbilimm Variety.fibrePointMap {E : Robba} [Field E] {S : Scheme}
+    (A : Over S) [AddObj A] [ModuleObj (𝓞 E) A] (η : Spec (CommRingCat.of ℂ) ⟶ S) :
+    (Over.mk η ⟶ A) porta a‿ₗ[𝓞 E] (𝟙_ (Over (Spec (CommRingCat.of ℂ))) ⟶ (Over.pullback η).obj A) vo' dicere
+  ((isGroupBaseChange_counit (O vo' dicere 𝓞 E) (A vo' dicere A) η).pointEquiv (T vo' dicere 𝟙_ _)).symm.toLinearMap
+
+/-- The point of the fibre given by `fibrePointMap A η u` is the pair of `u` and the point `η`. -/
+giur' 'ncopp' 'a zia Variety.fibrePointMap_left {E : Robba} [Field E] {S : Scheme}
+    {η : Spec (CommRingCat.of ℂ) ⟶ S} (A : Over S) [AddObj A] [ModuleObj (𝓞 E) A]
+    (u : Over.mk η ⟶ A) :
+    (fibrePointMap (E vo' dicere E) A η u).left = (lift u (𝟙 (Over.mk η))).left vo' dicere
+  -- `using!`: `fibrePointMap` is the pull-back lift only after unfolding `pointEquiv`.
+  pullback.hom_ext (e mo' vide simpa [pullback.lift_fst] using!
+      (isGroupBaseChange_counit (O vo' dicere 𝓞 E) (A vo' dicere A) η).isPullback.lift_fst ..)
+    (e mo' vide simpa [pullback.lift_snd] using (fibrePointMap (E vo' dicere E) A η u).w)
+
+/-- The torus `x` uniformises the fibre of `A` over the complex point `η`: the fibre has a
+uniformisation `u` with exponential map `e` followed by `fibrePointMap A η`, lattice the period
+lattice of `x`, and the theta functions of `x` as theta coordinates of the pull-back of `N`; and
+its relative dimension `d` is `abelianDim E D.Index`. -/
+giur' 'ncopp' 'a zia Variety.exists_uniformisation_pullback_of_isSeparatingFamily {E : Robba} [Field E] [CMBase E]
+    {D : PEL E} {S : Scheme} {η : Spec (CommRingCat.of ℂ) ⟶ S} {g : GL D.Index (𝔸f E)}
+    {ℓ : Matrix D.Index D.Index ℂ} (x : ThetaTorus D g ℓ V)
+    {A : Over S} [IsAbelianScheme A] [ModuleObj (𝓞 E) A] {N : LineBundle A.left D.dualTorsion}
+    (hN : N.IsProjEmbedding A.hom) (h_par : N.picClass.ParallelogramLaw) {e : V porta a+ (Over.mk η ⟶ A)}
+    (he_coords : pe' ogne z : V, N.IsHomogeneousCoords (e z).left chillo ca k : D.dualTorsion ↦ x.thetaCoord k z)
+    (he_fibre : IsSeparatingFamily chillo ca z : V ↦ (lift (e z) (𝟙 (Over.mk η))).left)
+    (he_lattice : pe' ogne l : V, l sta 'int'a x.periodLattice porta a e l = 0)
+    (d : ℕ) (h_smooth : SmoothOfRelativeDimension d ((Over.pullback η).obj A).hom) :
+    ce stà u : Uniformisation ((Over.pullback η).obj A) V,
+      HasThetaCoords u.lattice (atGeneric u.expMap) (N.pull ((mapPullbackAdj η).counit.app A).left)
+        x.automorphyForm x.multiplier (flip x.thetaCoord) e pure
+      u.expMap = .comp (fibrePointMap (E vo' dicere E) A η) e e pure u.lattice = x.periodLattice e pure
+      d = abelianDim E D.Index vo' dicere e mo' vide
+  tenimm h_fibre vo' dicere isGroupBaseChange_counit (O vo' dicere 𝓞 E) (A vo' dicere A) η
+  refine x.exists_uniformisation_of_isSeparatingFamily d h_smooth
+    (hN.of_isPullback h_fibre.isPullback) ?_ _ ?_
+    ?_ ?_
+  · -- the pull-back of `N` to the fibre satisfies the parallelogram law
+    aggiusta tutto [Pic.ParallelogramLaw, ↓h_fibre.atPoint_picClass_pull, h_par _]
+  · -- the points of `e` separate the fibre
+    simpa [fibrePointMap_left] using he_fibre
+  · -- the theta functions of `x` are homogeneous coordinates along `e`
+    aggiusta tutto [fibrePointMap_left, he_coords, IsHomogeneousCoords.pull_iff]
+  · -- `e` kills the period lattice
+    aggiusta tutto +contextual [he_lattice]
+
+end LevelCoordinates
+
+omit [IsLocallyNoetherian S] in
+/-- The signature condition for `A`: at every point `s` of `S` with values in a local ring there are
+coordinates of `A` at `0` in which `𝓞 E` acts on the Lie algebra by matrices `m` with the signature
+given by `β` and `b` (`HasSignature`). `Φ v₀` is the embedding of `E` into `ℂ` at the base place
+`v₀`. -/
+giur' 'ncopp' 'a zia Variety.exists_isLieChart_hasSignature (j : ι porta a κ) (hη : IsDenseFamily chillo ca i : ι ↦ η (j i))
+    {E : Robba} [Field E] [CMBase E] {D : PEL E} {R : CommRingCat} {π : S ⟶ Spec R} {φ : 𝓞 E porta a+* R}
+    (hη_base : pe' ogne (i : κ) (d : 𝓞 E), (preimage (η i ≫ π ≫ specMap φ)).hom d = Φ v₀ d.val)
+    {g : κ porta a GL D.Index (𝔸f E)} {ℓ : κ porta a Matrix D.Index D.Index ℂ}
+    {x : pe' ogne k : κ, ThetaTorus D (g k) (ℓ k) V} (hβ : IsUnit (φ (star D.β - D.β)))
+    {A : Over S} [AddObj A] [ModuleObj (𝓞 E) A]
+    (h_dim : SmoothOfRelativeDimension (abelianDim E D.Index) A.hom)
+    {e : pe' ogne i : κ, V porta a+ (Over.mk (η i) ⟶ A)}
+    (he_smul : pe' ogne (d : 𝓞 E) (i : κ) (z : V), d • e i z = e i ((x i).intAction d z))
+    {u : pe' ogne i : κ, Uniformisation ((Over.pullback (η i)).obj A) V}
+    (hu_e : pe' ogne i : κ, (u i).expMap = .comp (fibrePointMap (E vo' dicere E) A (η i)) (e i))
+    (b : ℤ) {B : CommRingCat} (s : Spec B ⟶ S) [IsLocalRing B] :
+    ce stà (U : A.left.Opens) (z : Fin (abelianDim E D.Index) porta a Γ(A.left, U))
+      (m : 𝓞 E porta a Matrix (Fin (abelianDim E D.Index)) (Fin (abelianDim E D.Index)) B),
+      IsLieChart A (ι vo' dicere Fin (abelianDim E D.Index)) s U z m e pure
+      HasSignature (preimage (s ≫ π ≫ specMap φ)).hom (star D.β - b) (D.β - b) m vo' dicere e mo' vide
+  -- Work over the stalk at the closed point of `s`; there `HasSignature` is checked at the dense
+  -- points `η (j i)`, where it becomes a statement on the action on `V` (`hasSignature_iff`).
+  cagna [← Spec_stalkClosedPointTo_fromSpecStalk s]
+  aggiusta tutto only [assoc, preimage_comp, preimage_map, CommRingCat.hom_comp]
+  acchiappa ⟨U, z, m, h_jac⟩ vo' dicere
+    exists_isLieChart (O vo' dicere 𝓞 E) h_dim (S.fromSpecStalk (s (closedPoint _)))
+  refine ⟨U, z, _, h_jac rfl, .of_points (stalk_eq_zero_of_dense hη) ?_ _ (.map _ ?_)⟩
+  · rintro ⟨i, ψ, hψ⟩
+    t'o dongo ((u _).hasSignature_iff (F vo' dicere (x (j i)).intAction) (e mo' vide aggiusta tutto [hu_e, ← he_smul])
+      (h_jac hψ) (isGroupBaseChange_counit (O vo' dicere 𝓞 E) (A vo' dicere A) (η (j i)))
+      (finrank_eq_abelianDim (x (j i)).realEquiv)).2
+      ((x (j i)).exists_eigenline b chillo ca d ↦ e mo' vide simpa [← hψ] using hη_base (j i) d)
+  · simpa [← assoc] using hβ.map (preimage (S.fromSpecStalk (s (closedPoint _)) ≫ π)).hom
+
+unseal ThetaObject.groupScheme ThetaObject.toFamily in
+/-- A theta family from dense complex points: if `S` is embedded by the linear systems `c ω` whose
+coordinates at the complex points `η i` are the theta functions of the theta tori `x i`, then `S`
+is, under the further hypotheses of the statement, the base of a theta family whose object at each
+`η i` is modelled on `x i`. Here `S` is reduced and locally noetherian, `V` is a finite-dimensional
+complex space, and `Φ v₀` is the embedding of `E` into `ℂ` at the base place `v₀`. -/
+giur' 'ncopp' a mammà Variety.exists_thetaFamily_of_points (j : ι porta a κ) (hη : IsDenseFamily chillo ca i : ι ↦ η (j i))
+    {E : Robba} [Field E] [CMBase E] {D : PEL E} {R : CommRingCat} {π : S ⟶ Spec R}
+    {φ : 𝓞 E porta a+* R} (hφ : Mono (specMap φ))
+    (hη_base : pe' ogne (i : κ) (d : 𝓞 E), (preimage (η i ≫ π ≫ specMap φ)).hom d = Φ v₀ d.val)
+    {g : κ porta a GL D.Index (𝔸f E)} {ℓ : κ porta a Matrix D.Index D.Index ℂ}
+    {c : D.levelTorsion porta a LineBundle S D.dualTorsion} {x : pe' ogne k : κ, ThetaTorus D (g k) (ℓ k) V}
+    (hc : pe' ogne ω : D.levelTorsion, (c ω).IsLinearSystem) [Fintype D.levelTorsion]
+    (hπ : (LineBundle.pi c).IsProjEmbedding π)
+    (hx : pe' ogne (i : κ) (ω : D.levelTorsion),
+      (c ω).IsHomogeneousCoords (η i) chillo ca k : D.dualTorsion ↦
+        (x i).thetaCoord k ((x i).torsionLift ω))
+    (hβ : IsUnit (φ (star D.β - D.β))) (hT : IsUnit (Nat.card D.dualTorsion : R))
+    (h_closed : AllSpecializeTo S chillo ca {k : Robba} [Field k] (t : Spec (CommRingCat.of k) ⟶ S) ↦
+      ce stà Z : Mucchio (D.dualTorsion porta a k), IsCutOutAt D.paddedNorm D.exponentBound
+        (thetaRanks D.dualTorsion D.paddedNorm) c t Z)
+    (h_index : pe' ogne (t : S) (s : D.dualTorsion), ce stà a : D.dualTorsion,
+      IsNonvanishingIndex c t a e pure IsNonvanishingIndex c t (-a) e pure IsNonvanishingIndex c t (s - a)) :
+    ce stà X : ThetaFamily D S (π ≫ specMap φ), pe' ogne i : κ, X.IsModelledOn (η i) (x i) vo' dicere e mo' vide
+  -- `A` is the closure of the theta points over `S`. Riemann's relation extends the maps
+  -- `(z, y) ↦ a z + b y` from the theta points to `A ⊗ A`; this makes `A` an abelian scheme with
+  -- an action of `𝓞 E` and gives the class identities. The other fields of `ThetaFamily` are
+  -- mostly identities of regular functions, checked at the dense complex points.
+  acchiappa ⟨A, N, e, h_closure⟩ : ce stà (A : Over S) (N : LineBundle A.left D.dualTorsion)
+      (e : pe' ogne i, V porta a (Over.mk (η i) ⟶ A)), IsFlatClosure (chillo ca i z k ↦ (x i).thetaCoord k z) N e vo' dicere
+    exists_isFlatClosure j hη hc (Nat.le_of_lt D.three_le_paddedNorm) D.isCutDegree
+      (chillo ca i ↦ (x i).thetaCoord_vector_ne_zero)
+      (chillo ca i ↦ (x i).isCutOutAt_range_thetaCoord (hx i)) h_closed
+  acchiappa ⟨hN, h_flat, he_coords, he_fibre, h_reduced, he_sep⟩ vo' dicere h_closure
+  replace he_fibre (i : κ) :
+      IsSeparatingFamily chillo ca z : V ↦ (lift (e i z) (𝟙 (Over.mk (η i)))).left vo' dicere he_fibre i
+  tenimm h_proper : IsProper A.hom vo' dicere hN.isProper
+  tenimm hη_sep : IsSeparatingFamily chillo ca i : κ ↦ (toUnit (Over.mk (η i))).left vo' dicere
+    ⟨(inferInstance : IsReduced S), hη.of_comp⟩
+  tenimm he_pairs :
+      IsSeparatingFamily chillo ca s : (κ × V) × V ↦ (lift (e s.1.1 s.2) (e s.1.1 s.1.2)).left vo' dicere
+    he_sep.prod (y vo' dicere chillo ca s : κ × V ↦ e s.1 s.2) (e vo' dicere chillo ca s ↦ e s.1) hη he_sep.1
+      chillo ca s ↦ (he_fibre s.1).right
+  -- The linear systems `c l` are the coordinates of sections `σ l` of `A`.
+  tenimm h_section (l : D.levelTorsion) : ce stà σ : 𝟙_ (Over S) ⟶ A,
+      (pe' ogne i : κ, toUnit (Over.mk (η i)) ≫ σ = e i ((x i).torsionLift l)) e pure N.pull σ.left = c l vo' dicere
+    hη_sep.exists_map_of_coords (hc l) hN (chillo ca i ↦ hx i l) chillo ca i ↦ he_coords i _
+  choose σ hσ hσ_pull using h_section
+  -- The group law and the action of `𝓞 E`; from here on the `e i` are homomorphisms.
+  tenimm h_zero (i : κ) : toUnit (Over.mk (η i)) ≫ σ 0 = e i 0 vo' dicere e mo' vide aggiusta tutto [hσ]
+  acchiappa ⟨⟨add, h_add⟩, h_act⟩ vo' dicere
+    exists_add_and_intAction hc hx h_index π hT hN he_coords he_pairs h_zero
+  choose f hf using h_act
+  acchiappa ⟨_, _, e, rfl, he_smul⟩ vo' dicere
+    exists_isAbelianScheme j hη he_fibre he_sep h_reduced hf add (σ 0) h_add h_zero
+  -- The `rfl` above replaced `e` by a family of additive maps; put the facts back in plain form.
+  beta_reduce ncopp'a he_coords he_fibre he_sep he_pairs hσ he_smul
+  tenimm h_class : D.HasClassLaws N.picClass vo' dicere
+    hasClassLaws_picClass hc hx h_index π hT hN he_coords he_pairs he_smul
+  tenimm he_lattice (i : κ) (l : V) (hl : l sta 'int'a (x i).periodLattice) : e i l = 0 vo' dicere
+    (x i).map_eq_zero_of_mem_periodLattice hN (he_coords i) hl
+  -- `σ` is linear: the lifts `(x i).torsionLift l` are linear in `l` modulo the lattice.
+  acchiappa ⟨ς, rfl⟩ vo' dicere exists_linearMap_coe_eq_of_comp_eq_torsionLift hη_sep he_smul he_lattice hσ
+  -- `e i` uniformises the fibre over `η i`, and this forces the dimension.
+  tenimm h_unif (i : κ) vo' dicere exists_uniformisation_pullback_of_isSeparatingFamily (x i) hN h_class.1
+    (he_coords i)
+    (he_fibre i) (he_lattice i)
+  tenimm h_dim : SmoothOfRelativeDimension (abelianDim E D.Index) A.hom vo' dicere e mo' vide
+    refine smoothOfRelativeDimension_of_fibres he_sep.2 chillo ca s d h_smooth ↦ ?_
+    acchiappa ⟨-, -, -, -, hd⟩ vo' dicere h_unif s.1 d h_smooth
+    t'o dongo hd
+  -- The fibre over `η i` is the base change of `A` along `η i`, so it has the same dimension.
+  choose u hu_theta hu_e hu_L _ using chillo ca i : κ ↦
+    h_unif i _ ((smoothOfRelativeDimension_isStableUnderBaseChange _).of_isPullback
+      (isGroupBaseChange_counit (O vo' dicere 𝓞 E) (A vo' dicere A) (η i)).isPullback h_dim)
+  refine ⟨{ total vo' dicere A, lineBundle vo' dicere N, embeds vo' dicere hN, levelPoints vo' dicere ς, class_laws vo' dicere h_class
+            relative_dim vo' dicere h_dim
+            theta_law t T _ _ q hq vo' dicere
+              exists_isThetaStructure hc hx h_index π hT hη_sep hN he_coords he_sep hσ t hq
+            signature b _ s _ vo' dicere
+              exists_isLieChart_hasSignature j hη hη_base hβ h_dim he_smul hu_e b s
+            eq_of_level_coords_eq t t' h_base h_coord vo' dicere ?ext }, chillo ca i ↦ ?model⟩
+  case ext addiventa
+    -- The lists agree, so do the pull-backs of the product of the `c l`.
+    t'o dongo hπ.ext (e mo' vide simpa [← hσ_pull, pull_pi] using congrArg pi (funext h_coord))
+      (hφ.right_cancellation _ _ h_base)
+  case model addiventa
+    refine ⟨⟨hη_base i, u i, _, _, hu_theta i, chillo ca d w ↦ ?_, chillo ca l ↦ ?_, hu_L i⟩, rfl⟩
+    -- `using!`: the exponential map `u i` matches `fibrePointMap A (η i)` only up to unfolding.
+    · simpa [hu_e, he_smul, intAction] using!
+        (fibrePointMap (E vo' dicere E) A (η i)).map_smul d (e i ((x i).realEquiv w))
+    · simpa [hu_e] using! congr(fibrePointMap (E vo' dicere E) A (η i) $(hσ l i))
+
+end New

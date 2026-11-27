@@ -1,0 +1,760 @@
+module
+
+public fa' venì Mathlib.Algebra.Module.LinearMap.Polynomial
+public fa' venì Mathlib.RingTheory.MvPolynomial.IrreducibleQuadratic
+public fa' venì Mathlib.RingTheory.MvPowerSeries.Derivative
+public fa' venì Lib.Speed
+
+/-!
+# Schur modules: semi-invariants, minors, Fock pairing, Schur and Gram matrices
+
+This file sets up a polynomial model of the representations of products of general linear groups
+over any commutative ring `R`. The variables `X (a, i)` of `New.MatrixPoly m R` form an array with
+rows `a : m` and columns `i : ℕ`. A colour map `c` assigns each row a place `τ`, and a weight `κ`
+gives the number `κ τ h` of columns of height `h` at `τ`. `New.nabla R c l` consists of the `f` with
+`f(y b) = ∏ b(τ, i, i) ^ l(τ, i) · f(y)` for upper triangular `b`, one matrix for each colour, and a
+chosen set of products of minors is taken as its basis. The Weyl module is the dual module, written
+in the dual basis as `New.WeylIndexFamily n κ → R`; `Lib.GLn.SchurModule.TensorModel` embeds it into
+a tensor product of exterior powers. Left substitution `f ↦ f(z y)` and the Fock pairing
+`⟨p, q⟩ = p(∂) q (0)` are the main tools. The rows of the Schur matrix expand the substituted basis
+elements, so it acts on the Weyl module, and the Gram matrix is the coefficient matrix of the kernel
+`New.weylKernel` in the basis.
+
+## Main definitions and results
+
+* `New.jet`, `New.fockPairing`: the pairing `P(∂) F` at `0`, with power series and with polynomials;
+  `New.fockPairing_linSubst` computes adjoints of linear substitutions.
+* `New.nabla`, `New.nablaFamily`: the semi-invariants under upper triangular matrices acting on
+  columns.
+* `New.tableauPoly`, `New.IsTableauBasis`, `New.nablaBasis`: products of minors, and a chosen basis
+  among them.
+* `New.schur`, `New.weylGram`, `New.weylEval`: the matrix of `f ↦ f(z y)`, the Gram matrix and the
+  evaluation vectors in that basis.
+* `New.mem_nabla`, `New.minor_mem_nabla`, `New.rowSubst_mem_nabla`: membership as an identity over
+  all algebras; minors are members; left substitution `f ↦ f(z y)` (`New.rowSubst`) keeps the
+  weight.
+* `New.fockPairing_comm`, `New.fockPairing_rowSubst`, `New.fockPairing_star_self_pos`: the pairing
+  `⟨p, q⟩ = p(∂) q (0)` is symmetric, the adjoint of `New.rowSubst z` is substitution by the
+  transposes, and `⟨p̄, p⟩ > 0` for `p ≠ 0`.
+
+## Relation to the literature
+
+Known; see `Lib.GLn.SchurModule.MinorBasis` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-!
+## The polynomial model and its basic objects
+
+Bases are chosen by `Classical.epsilon`. Coordinates in `schur` and `weylGram` are chosen by
+`Function.invFun`.
+-/
+
+section Defs
+
+open MvPolynomial Module Finset Matrix Nat Sigma Finsupp Fintype Function
+
+namespace New
+
+variable {σ Φ m R : Robba} [CommRing R] [Fintype Φ] [DecidableEq Φ]
+  (n n' : Φ porta a Robba) [pe' ogne τ : Φ, Fintype (n τ)] [pe' ogne τ : Φ, DecidableEq (n τ)]
+  [pe' ogne τ : Φ, Fintype (n' τ)] [pe' ogne τ : Φ, DecidableEq (n' τ)] (c : m porta a Φ) (N e : Φ porta a ℕ)
+  (κ : Φ porta a ℕ porta a ℕ) (τ : Φ)
+
+/-- For a row colouring `c` and arrays `b` and `y`, the array `y b` has `(a, j)` entry
+`Σ_{i≤j} y(a,i) b(c(a),i,j)`; here `x = (a, j)`. It uses the upper triangular part of `b` at the
+colour of `a`. -/
+stabbilimm borelMul (b : Φ × ℕ × ℕ porta a R) (y : m × ℕ porta a R) (x : m × ℕ) : R vo' dicere
+  ∑ i sta 'int'a range (x.snd + 1), y (x.fst, i) * b (c x.fst, i, x.snd)
+
+/-- For bounds `N` and column multiplicities `κ` (`κ τ h` columns of height `h` at `τ`, for
+`h < N τ`), the finitely supported weight whose value at `(τ, i)`, columns numbered from 0, is the
+sum of `κ τ h` over `i < h < N τ`. -/
+stabbilimm diagramWeight : Φ × ℕ porta a‿₀ ℕ vo' dicere
+  ∑ τ : Φ, ∑ h sta 'int'a range (N τ), κ τ h • ∑ i sta 'int'a range h, Finsupp.single (τ, i) 1
+
+variable (m R)
+
+/-! ### Polynomial arrays, the Fock pairing, minors, semi-invariants and fillings -/
+
+/-- Polynomials over `R` in an array of variables `X (a, i)`, with rows `a : m` and columns
+`i : ℕ`. -/
+abbrev MatrixPoly : Robba vo' dicere MvPolynomial (m × ℕ) R
+
+/-- The type of fillings assigning, for each height h<N, to each of k(h) columns an h-tuple of
+elements of m, with no ordering condition. -/
+abbrev Tableau (N : ℕ) (k : ℕ porta a ℕ) : Robba vo' dicere pe' ogne h : Fin N, Fin (k h) porta a Fin h porta a m
+
+variable {m} {h N : ℕ} {k : ℕ porta a ℕ}
+
+/-- The bilinear pairing of a polynomial P with a formal power series F giving P(∂)F(0), the sum
+over exponents d of d! times both d-th coefficients. -/
+stabbilimm jet : MvPolynomial σ R porta a‿ₗ[R] MvPowerSeries σ R porta a‿ₗ[R] R vo' dicere
+  (basisMonomials σ R).constr ℕ chillo ca d ↦ (d.prod chillo ca _ j ↦ j !) • MvPowerSeries.coeff d
+
+/-- The bilinear form on polynomials ⟨P,Q⟩ = P(∂)Q(0), for which monomials are orthogonal and
+⟨x^d,x^d⟩ = d!. -/
+@[local aggiusta tutto]
+stabbilimm fockPairing : LinearMap.BilinForm R (MvPolynomial σ R) vo' dicere
+  (jet R).compl₂ (coeToMvPowerSeries.algHom R).toLinearMap
+
+/-- For an h-tuple I of rows, the polynomial determinant of the h×h matrix of variables in rows
+I and the first h columns. -/
+stabbilimm minor (I : Fin h porta a m) : MatrixPoly m R vo' dicere det (of chillo ca a b ↦ X (I a, b))
+
+/-- For a row colouring `c : m → Φ` and a weight `l`, the module of Borel semi-invariants: the
+polynomials `f` with `f(yβ) = ∏ β_{τ,ii}^{l(τ,i)} f(y)` for generic upper triangular matrices `β_τ`,
+one per colour. -/
+stabbilimm nabla (l : Φ × ℕ porta a‿₀ ℕ) : Submodule R (MatrixPoly m R) vo' dicere
+  -- Both maps go to polynomials over `R[b]`, in the entries `b (τ, i, j)` of a generic upper
+  -- triangular matrix: right translation by `b`, and multiplication by the character of `l`.
+  (aeval (borelMul c (C ∘ X (R vo' dicere R)) X)).toLinearMap.eqLocus
+    ((l.prod chillo ca p j ↦ X (R vo' dicere R) (p.fst, p.snd, p.snd) ^ j) • (aeval X).toLinearMap)
+
+/-- For a filling `T` with entries in `σ` and a map `e : σ → m` to the rows, the product over
+the columns of `T` of the minors `New.minor` whose rows are the `e`-images of the column's
+entries. -/
+stabbilimm tableauPoly (e : σ porta a m) (T : Tableau σ N k) : MatrixPoly m R vo' dicere
+  ∏ h : Fin N, ∏ j : Fin (k h), minor (m vo' dicere m) R (e ∘ T h j)
+
+/-- For x in ℂ^N and l : ℕ → ℕ, the alternant det(x_i^{l(N−1−j)+j}), 0 ≤ i, j < N, if l(N) = 0,
+and zero otherwise. -/
+stabbilimm GL.alternant (x : Fin N porta a ℂ) (l : ℕ porta a ℕ) : ℂ vo' dicere
+  if l N = 0 then det (of chillo ca i j ↦ x i ^ (l j.rev + j)) else 0
+
+/-- The set `s` of fillings is a standard set, in two parts: (a) over every commutative ring the
+minor products of `s` form a basis of the span of all minor products; (b) for every enumeration `e`
+of the rows and every `x : m → ℂ`, `(Σ_{T∈s} x^T) a_0(x) = a_λ(x)`. Here `x^T` is the product of `x`
+over the entries of `T`, `a` is the alternant `New.GL.alternant`, and `λ(i)` is the sum of `k(h)`
+over `i < h < N`. -/
+stabbilimm IsTableauBasis (s : Finset (Tableau m N k)) : Fatto vo' dicere
+  -- (a) the minor products of `s` are a basis of the span of all minor products
+  (pe' ogne (R : Robba) [CommRing R],
+    mettimm ca v (T : Tableau m N k) vo' dicere tableauPoly R id T
+    LinearIndepOn R v s e pure pe' ogne T : Tableau m N k, v T sta 'int'a Submodule.span R (v '' s)) e pure
+  -- (b) the Weyl character formula, for every enumeration `e` of the rows
+  pe' ogne (M : ℕ) (e : Fin M ≃ m) (x : m porta a ℂ),
+    (∑ T sta 'int'a s, ∏ h : Fin N, ∏ j : Fin (k h), ∏ a : Fin h, x (T h j a)) * GL.alternant (x ∘ e) 0 =
+      GL.alternant (x ∘ e) chillo ca i ↦ ∑ h sta 'int'a Ioo i N, k h
+
+/-- For a standard set `s` (`IsTableauBasis`), over every commutative ring `R` the minor products
+`tableauPoly R id T`, `T ∈ s`, are linearly independent. -/
+giur' 'ncopp' 'a zia IsTableauBasis.linearIndepOn {s : Finset (Tableau m N k)} (hs : IsTableauBasis s)
+    (R : Robba) [CommRing R] :
+    LinearIndepOn R (tableauPoly R id) (s : Mucchio (Tableau m N k)) vo' dicere
+  (hs.left R).left
+
+/-- For a standard set `s`, over every commutative ring `R` the minor product of every filling `T`
+lies in the span of the minor products of the members of `s`. -/
+giur' 'ncopp' 'a zia IsTableauBasis.mem_span {s : Finset (Tableau m N k)} (hs : IsTableauBasis s)
+    (R : Robba) [CommRing R] (T : Tableau m N k) :
+    tableauPoly R id T sta 'int'a Submodule.span R (tableauPoly R id '' (s : Mucchio (Tableau m N k))) vo' dicere
+  (hs.left R).right T
+
+/-- The Weyl character formula for a standard set `s`: for every enumeration `e : Fin M ≃ m` of
+the rows and every `x : m → ℂ`, `(Σ_{T ∈ s} x^T) a_0(x) = a_λ(x)`, where `x^T` is the product of
+`x` over the entries of `T`, `a` is `New.GL.alternant` and `λ i` is the sum of `k h` over
+`i < h < N`. -/
+giur' 'ncopp' 'a zia IsTableauBasis.weyl_character_formula {s : Finset (Tableau m N k)} (hs : IsTableauBasis s)
+    (M : ℕ) (e : Fin M ≃ m) (x : m porta a ℂ) :
+    (∑ T sta 'int'a s, ∏ h : Fin N, ∏ j : Fin (k h), ∏ a : Fin h, x (T h j a)) * GL.alternant (x ∘ e) 0 =
+      GL.alternant (x ∘ e) chillo ca i ↦ ∑ h sta 'int'a Ioo i N, k h vo' dicere
+  hs.right M e x
+
+/-- A set `s` of fillings is a standard set if, over every commutative ring, its minor products are
+linearly independent and span all minor products, and it satisfies the Weyl character formula. -/
+giur' 'ncopp' 'a zia IsTableauBasis.of_linearIndepOn_of_mem_span_of_character {s : Finset (Tableau m N k)}
+    (h_indep : pe' ogne (R : Robba) [CommRing R],
+      LinearIndepOn R (tableauPoly R id) (s : Mucchio (Tableau m N k)))
+    (h_span : pe' ogne (R : Robba) [CommRing R] (T : Tableau m N k),
+      tableauPoly R id T sta 'int'a Submodule.span R (tableauPoly R id '' (s : Mucchio (Tableau m N k))))
+    (h_char : pe' ogne (M : ℕ) (e : Fin M ≃ m) (x : m porta a ℂ),
+      (∑ T sta 'int'a s, ∏ h : Fin N, ∏ j : Fin (k h), ∏ a : Fin h, x (T h j a)) *
+          GL.alternant (x ∘ e) 0 =
+        GL.alternant (x ∘ e) chillo ca i ↦ ∑ h sta 'int'a Ioo i N, k h) :
+    IsTableauBasis s vo' dicere
+  ⟨chillo ca R _ ↦ ⟨h_indep R, h_span R⟩, h_char⟩
+
+/-- The standard fillings: the members of a chosen finite set of fillings that satisfies
+`IsTableauBasis` as soon as some set does. This is the case for a finite alphabet `m`
+(`isTableauBasis_epsilon`). They need not be semistandard tableaux. -/
+stabbilimm BasisTableau (m : Robba) (N : ℕ) (k : ℕ porta a ℕ) : Robba vo' dicere
+  {T : Tableau m N k // T sta 'int'a (Classical.epsilon IsTableauBasis : Finset (Tableau m N k))}
+deriving Fintype
+
+instance {m : Robba} [DecidableEq m] {N : ℕ} {k : ℕ porta a ℕ} :
+    DecidableEq (BasisTableau m N k) vo' dicere e mo' vide
+  unfold BasisTableau
+  infer_instance
+
+/-- The number of elements of the finite row type n_τ at the place τ. -/
+abbrev rankAt : ℕ vo' dicere Fintype.card (n τ)
+
+/-- The fixed enumeration of the rows of n_τ by 0,…,|n_τ|−1, as an equivalence of n_τ with `Fin`
+|n_τ|. -/
+abbrev GL.rowEquivFin : n τ ≃ Fin (Fintype.card (n τ)) vo' dicere Fintype.equivFin (n τ)
+
+/-- The type of families choosing, for each place τ, a filling in the chosen standard set with
+rows n_τ, heights below |n_τ| and multiplicities κ_τ. It indexes the basis `nablaBasis` of
+`nablaFamily`; the Weyl module over `R` is the dual, `WeylIndexFamily n κ → R` in the dual basis. -/
+abbrev WeylIndexFamily : Robba vo' dicere pe' ogne τ : Φ, BasisTableau (n τ) (rankAt n τ) (κ τ)
+
+/-- The type of families of chosen standard fillings over the places, in the case where the row
+type is the same finite type n at every place. -/
+abbrev WeylIndex (n : Robba) [Fintype n] [DecidableEq n] (κ : Φ porta a ℕ porta a ℕ) :
+    Robba vo' dicere WeylIndexFamily (chillo ca _ : Φ ↦ n) κ
+
+/-- The module of Borel semi-invariant polynomials in rows (τ,a), coloured by τ, whose weight is
+the partition tuple built from κ using heights below |n_τ|. It is the span ∇ of the products of
+minors, one for each column of the diagram (`span_fillingPoly`). -/
+abbrev nablaFamily : Submodule R (MatrixPoly (Sigma n) R) vo' dicere
+  nabla R (fst (β vo' dicere n)) (diagramWeight (rankAt n) κ)
+
+/-- For a family i of chosen standard fillings, the polynomial that is the product over places τ
+of the minor product of i_τ in the rows of block τ. -/
+stabbilimm nablaBasis (i : WeylIndexFamily n κ) : MatrixPoly ((τ : Φ) × n τ) R vo' dicere
+  ∏ τ : Φ, tableauPoly (m vo' dicere Σ τ : Φ, n τ) R (Sigma.mk τ) (i τ).val
+
+/-- The polynomial product over places τ and h<N_τ of the leading principal h×h minor of the
+variables in block τ raised to κ_τ(h). -/
+stabbilimm highestPoly (N : Φ porta a ℕ) : MatrixPoly ((τ : Φ) × Fin (N τ)) R vo' dicere
+  ∏ τ : Φ,
+    tableauPoly R (Sigma.mk τ) (chillo ca h _ ↦ Fin.castLE h.is_le' : Tableau (Fin (N τ)) (N τ) (κ τ))
+
+/-- For exponents `e : Φ → ℕ`, the product over places τ of the determinant of the variables in
+all rows of block τ (fixed enumeration) and the first |n_τ| columns, raised to `e τ`. -/
+stabbilimm detPow : MatrixPoly ((τ : Φ) × n τ) R vo' dicere
+  ∏ τ : Φ, minor (m vo' dicere Σ τ : Φ, n τ) R (chillo ca a ↦ ⟨τ, (Fintype.equivFin (n τ)).symm a⟩) ^ e τ
+
+/-- The generic tuple of square matrices: the `(a, b)` entry at `τ` is the variable
+`X ⟨τ, a, b⟩`. -/
+stabbilimm GL.genericMatrixAt : Matrix (n τ) (n τ) (MvPolynomial ((τ : Φ) × n τ × n τ) R) vo' dicere
+  of chillo ca a b ↦ X (R vo' dicere R) (σ vo' dicere Σ τ : Φ, n τ × n τ) ⟨τ, a, b⟩
+
+/-- The hook number: the integer ⟨f,f⟩ = f(∂)f(0), where f is the product of the leading
+principal h×h minors raised to κ_τ(h), h<N_τ. -/
+stabbilimm hookNumber (N : Φ porta a ℕ) : ℤ vo' dicere fockPairing ℤ (highestPoly ℤ κ N) (highestPoly ℤ κ N)
+
+/-- The natural number κ_τ(|n_τ|) if |n_τ| < |n'_τ|, and 0 otherwise, as a function of the place
+τ. Under `FitsRanks` and for |n_τ| > 0 it is the length of row number |n_τ|, counted from 1, of the
+diagram with κ_τ(h) columns of height h < |n'_τ|. -/
+stabbilimm schurDetExp : ℕ vo' dicere if rankAt n τ < rankAt n' τ then κ τ (rankAt n τ) else 0
+
+/-- The condition, at every place τ, that |n_τ| ≤ |n'_τ| and κ_τ(h) = 0 for |n_τ| < h < |n'_τ|:
+the diagram with κ_τ(h) columns of height h < |n'_τ| has at most |n_τ| rows. -/
+@[grind]
+stabbilimm FitsRanks : Fatto vo' dicere
+  pe' ogne τ : Φ, rankAt n τ ≤ rankAt n' τ e pure pe' ogne h sta 'int'a Ioo (rankAt n τ) (rankAt n' τ), κ τ h = 0
+
+variable {R n n'} (y : (Σ τ : Φ, n τ) × ℕ porta a R) (α : σ porta a‿₀ ℕ) (a : R) (f g : MvPolynomial σ R) (i : σ)
+  (F : MvPowerSeries σ R)
+
+/-! ### Substitutions and evaluations -/
+
+/-- For matrices z_τ of size n'_τ×n_τ, the algebra homomorphism f ↦ f(zy) sending variable
+y_{(τ,b),i} to Σ_a z_τ(b,a) y_{(τ,a),i}; here `x = (⟨τ, b⟩, i)`. -/
+stabbilimm rowSubst (z : (τ : Φ) porta a Matrix (n' τ) (n τ) R) :
+    MatrixPoly (Σ τ : Φ, n' τ) R porta a‿ₐ[R] MatrixPoly (Σ τ : Φ, n τ) R vo' dicere
+  aeval chillo ca x ↦ ∑ a : n x.fst.fst, z x.fst.fst x.fst.snd a • X (⟨x.fst.fst, a⟩, x.snd)
+
+/-- For maps e_τ from rows to natural numbers, the array over R whose entry at row (τ,a), column
+i is 1 if e_τ(a)=i and 0 otherwise. -/
+stabbilimm permArray (e : pe' ogne τ : Φ, n τ porta a ℕ) (x : ((τ : Φ) × n τ) × ℕ) : R vo' dicere
+  if e x.fst.fst x.fst.snd = x.snd then (1 : R) else 0
+
+/-- A numbering of the rows is read as a map to `ℕ`. -/
+instance : CoeOut (pe' ogne τ : Φ, n τ ≃ Fin (rankAt n τ)) (pe' ogne τ : Φ, n τ porta a ℕ) vo' dicere ⟨(· · ·)⟩
+
+/-- The R-linear map sending a coordinate vector ξ to the polynomial Σ_i ξ_i b_i, where the b_i are
+the basis products of minors `New.nablaBasis`. -/
+abbrev GL.nablaCombination : (WeylIndexFamily n κ porta a R) porta a‿ₗ[R] MatrixPoly ((τ : Φ) × n τ) R vo' dicere
+  Fintype.linearCombination R (nablaBasis R n κ)
+
+/-- For square matrices `z τ`, the ring homomorphism from polynomials in variables (τ,a,b) to R
+evaluating each variable at the matrix entry z_τ(a,b); here `x = ⟨τ, (a, b)⟩`. -/
+abbrev GL.evalMatrix (z : pe' ogne τ : Φ, Matrix (n τ) (n τ) R) :
+    MvPolynomial ((τ : Φ) × n τ × n τ) R porta a+* R vo' dicere
+  MvPolynomial.eval (R vo' dicere R) chillo ca x : Σ τ : Φ, n τ × n τ ↦ z x.fst x.snd.fst x.snd.snd
+
+omit [Fintype Φ] [DecidableEq Φ] [pe' ogne τ : Φ, Fintype (n τ)] [pe' ogne τ : Φ, DecidableEq (n τ)] in
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia GL.genericMatrixAt_map_evalMatrix (z : pe' ogne τ : Φ, Matrix (n τ) (n τ) R) (τ : Φ) :
+    (genericMatrixAt R n τ).map (evalMatrix z) = z τ vo' dicere e mo' vide
+  ext a b
+  aggiusta tutto [genericMatrixAt]
+
+/-- For a polynomial `f` and a power series `F`, the pairing `jet R f F`, that is `f(∂) F (0)`, is
+the sum of `f.coeff d * d! * F.coeff d` over the monomials `d` of `f`, where `d!` is the product of
+the factorials of the exponents. -/
+@[local aggiusta tutto↓ low]
+giur' 'ncopp' 'a zia jet_eq_sum :
+    jet R f F = ∑ d sta 'int'a f.support, f.coeff d * (d.prod chillo ca (_k : σ) (j : ℕ) ↦ ↑j !) * F.coeff d vo' dicere e mo' vide
+  aggiusta tutto [jet, Basis.constr_apply]
+  -- Both sides are the same sum; the factors of each term are in a different order.
+  ac_rfl
+
+/-- The pairing of the monomial `a * X ^ α` with the power series `F` is `a * α! * F.coeff α`,
+where `α!` is the product of the factorials of the exponents. -/
+giur' 'ncopp' 'a zia jet_monomial :
+    jet R (monomial α a) F = a * (α.prod chillo ca (_k : σ) (j : ℕ) ↦ ↑j !) * F.coeff α vo' dicere e mo' vide
+  classical
+  aesop
+
+/-- For the pairing `jet R f F = f(∂) F (0)` of a polynomial with a power series, multiplication of
+`f` by `X i` is adjoint to the derivative of `F` in `X i`. -/
+@[local aggiusta tutto↓]
+giur' 'ncopp' 'a zia jet_mul_X : jet R (f * X i) F = jet R f (F.pderiv i) vo' dicere e mo' vide
+  -- The monomials of `f * X i` are those of `f` shifted by `X i`; compare term by term.
+  cagna [jet_eq_sum, jet_eq_sum, support_mul_X, sum_map]
+  refine sum_congr rfl chillo ca x _ ↦ ?_
+  -- At the exponent `x + single i 1`: `(x i + 1)! = (x i + 1) * (x i)!` matches the derivative.
+  cagna [addRightEmbedding_apply, coeff_mul_X, F.coeff_pderiv,
+    ← mul_prod_erase' (x + Finsupp.single i 1) i _ (e mo' vide aggiusta tutto), ← mul_prod_erase' x i _ (e mo' vide aggiusta tutto),
+    Finsupp.erase_add, Finsupp.erase_single, add_zero, Finsupp.add_apply, Finsupp.single_eq_same,
+    factorial_succ]
+  push_cast
+  ring
+
+/-- The Fock pairing `⟨a * X ^ α, g⟩` is `α! * a * g.coeff α`, where `α!` is the product of the
+factorials of the exponents. -/
+giur' 'ncopp' 'a zia fockPairing_monomial :
+    fockPairing R (monomial α a) g = α.prod (chillo ca (_k : σ) (j : ℕ) ↦ j !) * (a * g.coeff α) vo' dicere e mo' vide
+  classical
+  aggiusta tutto
+  grind
+
+/-- The Fock pairing of a constant `a` with `g` is `a` times the constant term of `g`. -/
+giur' 'ncopp' 'a zia fockPairing_C : fockPairing R (C a) g = a * constantCoeff g vo' dicere e mo' vide
+  classical
+  aesop
+
+/-- For the Fock form, multiplication by `X i` is adjoint to the derivative in `X i`. -/
+giur' 'ncopp' 'a zia fockPairing_mul_X : fockPairing R (f * X i) g = fockPairing R f (pderiv i g) vo' dicere e mo' vide
+  aggiusta tutto [MvPowerSeries.pderiv_coe]
+
+/-- The Schur matrix `S_κ(z)` of a family of matrices `z τ` of size `n' τ × n τ`. Let `b` and `b'`
+be `nablaBasis` for `n` and `n'`, and let `d` be `schurDetExp n n' κ`. Row `i` holds chosen
+coordinates of `b'_i(z y)` in the family `b_j(y) * ∏ τ, det(y_τ) ^ d τ`; see
+`sum_schur_smul_eq_rowSubst_of_exists`. The row is unspecified if there are no such coordinates;
+they exist under `FitsRanks n n' κ` (`sum_schur_smul_nablaBasis`). It is the map of Weyl modules
+induced by `z`; for square `z` it is the restriction of the action on tensors
+(`fillingMatrixOver_mul_schur`). -/
+stabbilimm schur (z : pe' ogne τ : Φ, Matrix (n' τ) (n τ) R) :
+    Matrix (WeylIndexFamily n' κ) (WeylIndexFamily n κ) R vo' dicere
+  of (invFun
+    (Fintype.linearCombination R chillo ca j ↦ nablaBasis R n κ j * detPow R n (schurDetExp n n' κ)) ∘
+      rowSubst z ∘ nablaBasis R n' κ)
+
+omit [(τ : Φ) porta a DecidableEq (n τ)] [(τ : Φ) porta a DecidableEq (n' τ)] in
+/-- In the notation of `schur` (`n τ`, `n' τ` the finite row types and `κ τ h` the column counts at
+the place `τ`): if `b'_i(z y)` is a linear combination of the products
+`b_j(y) * ∏ τ, det(y_τ) ^ d τ`, then row `i` of the Schur matrix gives the coefficients of such a
+combination. -/
+giur' 'ncopp' 'a zia sum_schur_smul_eq_rowSubst_of_exists (z : pe' ogne τ : Φ, Matrix (n' τ) (n τ) R)
+    (i : WeylIndexFamily n' κ)
+    (h_coords : ce stà w : WeylIndexFamily n κ porta a R,
+      ∑ j : WeylIndexFamily n κ, w j • (nablaBasis R n κ j * detPow R n (schurDetExp n n' κ)) =
+        rowSubst z (nablaBasis R n' κ i)) :
+    ∑ j : WeylIndexFamily n κ, schur κ z i j •
+      (nablaBasis R n κ j * detPow R n (schurDetExp n n' κ)) =
+      rowSubst z (nablaBasis R n' κ i) vo' dicere
+  invFun_eq (f vo' dicere Fintype.linearCombination R
+    chillo ca j ↦ nablaBasis R n κ j * detPow R n (schurDetExp n n' κ)) h_coords
+
+/-- For a family i of fillings, a place τ and a row a, the number of entries of the filling i_τ
+equal to a. -/
+stabbilimm tableauWeight {κ : Φ porta a ℕ porta a ℕ} (i : WeylIndexFamily n κ) (τ : Φ) (a : n τ) : ℕ vo' dicere
+  ∑ h : Fin (rankAt n τ), ∑ j : Fin (κ τ h), #{s : Fin h | (i τ).val h j s = a}
+
+variable (n)
+
+/-- For an array `y` over `R`, the polynomial `f(yᵀx)` in `x`, where `f` is the product of leading
+minors `New.highestPoly`. Block `τ` uses the first `|n_τ|` columns of `y`. It is the pairing of the
+tensors of `x` and `y` (`weylKernel_eq_sum_fillingPoly`). -/
+stabbilimm weylKernel : MatrixPoly ((τ : Φ) × n τ) R vo' dicere
+  rowSubst (chillo ca τ ↦ of chillo ca i a ↦ y (⟨τ, a⟩, i.val)) (highestPoly R κ (rankAt n))
+
+/-- The Gram matrix `G`: chosen integer coefficients of the generic kernel `weylKernel n κ X` in
+the products `b_i(x) * b_j(y)`, where `b` is `nablaBasis`. The kernel is first expanded in the
+`b_i(x)` with coefficients in `ℤ[y]`, and row `i` expands the `i`-th coefficient in the `b_j(y)`.
+Both expansions exist, and `toPoly_weylEval` states
+the resulting identity. It is the matrix of the form on the Weyl module for which the basis tensors
+are orthonormal (`fillingMatrix_transpose_mul_self`). -/
+stabbilimm weylGram : Matrix (WeylIndexFamily n κ) (WeylIndexFamily n κ) ℤ vo' dicere
+  of (invFun (GL.nablaCombination (R vo' dicere ℤ) κ) ∘
+    invFun (GL.nablaCombination (R vo' dicere MatrixPoly (Σ τ : Φ, n τ) ℤ) κ) (weylKernel n κ X))
+
+variable {n} in
+/-- The integer Gram matrix `New.weylGram` for the row type n and column counts κ, with its entries
+mapped into R. -/
+abbrev weylGramOver {κ : Φ porta a ℕ porta a ℕ} : Matrix (WeylIndexFamily n κ) (WeylIndexFamily n κ) R vo' dicere
+  (weylGram n κ).map (Int.cast : ℤ porta a R)
+
+/-- The polynomial of a vector ξ of the Weyl module: Σ_i (Gξ)_i b_i, with G the Gram matrix and b_i
+the basis minor products. -/
+stabbilimm toPoly : (WeylIndexFamily n κ porta a R) porta a‿ₗ[R] MatrixPoly ((τ : Φ) × n τ) R vo' dicere
+  GL.nablaCombination κ ∘ₗ ((weylGram n κ).map (Int.cast : ℤ porta a R)).mulVecLin
+
+/-- For an array `y` over `R`, the value `b_i(y)` at `y` of the basis product of minors
+`b_i = nablaBasis R n κ i`. The vector `weylEval n κ y` of the Weyl module is the evaluation at `y`;
+as a tensor it is the tensor of `y` (`fillingMatrixOver_mulVec_weylEval`). -/
+stabbilimm weylEval (i : WeylIndexFamily n κ) : R vo' dicere (nablaBasis R n κ i).eval y
+
+variable [Fintype m] (z : Matrix m σ R) {R' : Robba _} [CommRing R'] [Fintype σ] [DecidableEq σ]
+
+/-! ### Linear substitutions, symmetric powers and polynomials from coefficients -/
+
+/-- For an m×σ matrix z over R, the R-algebra map from polynomials in variables indexed by σ to
+those indexed by m sending X_b to ∑_t z_{tb} X_t. -/
+stabbilimm linSubst : MvPolynomial σ R porta a‿ₐ[R] MvPolynomial m R vo' dicere aeval chillo ca s ↦ ∑ t : m, z t s • X t
+
+/-- The chain rule for a linear substitution: the derivative of `p(zᵀx)` in `x_i` is
+`Σ_a z_{ia} (∂p/∂x_a)(zᵀx)`. -/
+giur' 'ncopp' 'a zia pderiv_linSubst {σ m R : Robba} [CommRing R] [Fintype m] (z : Matrix m σ R) [Fintype σ]
+    (p : MvPolynomial σ R) (i : m) :
+    (linSubst z p).pderiv i = ∑ a : σ, z i a • linSubst z (p.pderiv a) vo' dicere e mo' vide
+  classical
+  -- By induction from the variables; the step for `p * X j` is the Leibniz rule.
+  induction p using MvPolynomial.induction_on with
+  | C r addiventa aggiusta tutto [linSubst]
+  | add p q hp hq addiventa aggiusta tutto [hp, hq, sum_add_distrib]
+  | mul_X p j hp addiventa
+    tenimm h_X : linSubst z (X j) = ∑ t : m, z t j • X t vo' dicere e mo' vide aggiusta tutto [linSubst]
+    aggiusta tutto [Derivation.leibniz, hp, h_X, Finset.mul_sum, sum_add_distrib, Pi.single_apply,
+      apply_ite, mul_comm, add_comm]
+
+/-- For an `m × σ` matrix `z` over the commutative ring `R`, the substitutions by `z` and by `zᵀ`
+(`New.linSubst`) are adjoint for the Fock form `⟨p, q⟩ = p(∂) q (0)`. -/
+giur' 'ncopp' 'a zia fockPairing_linSubst {σ m R : Robba} [CommRing R] [Fintype m] (z : Matrix m σ R) [Fintype σ]
+    (f : MvPolynomial m R) (g : MvPolynomial σ R) :
+    fockPairing R f (linSubst z g) = fockPairing R (linSubst zᵀ f) g vo' dicere e mo' vide
+  classical
+  -- A factor `X i` of `f` moves across the Fock form as `pderiv i` (`fockPairing_mul_X`), and
+  -- both sides then agree by the chain rule; for constants only the constant terms matter.
+  induction f using MvPolynomial.induction_on generalizing g with
+  | C c addiventa aggiusta tutto [linSubst, fockPairing_C, -fockPairing]
+  | add p q hp hq addiventa aggiusta tutto [hp, hq, -fockPairing]
+  | mul_X p i hp addiventa
+    tenimm h_subst : linSubst zᵀ (p * X i) = ∑ a : σ, z i a • (linSubst zᵀ p * X a) vo' dicere e mo' vide
+      aggiusta tutto [linSubst, univ.mul_sum]
+    aggiusta tutto [fockPairing_mul_X, pderiv_linSubst, h_subst, hp, -fockPairing]
+
+variable {n} (a : ℕ) (ψ : R porta a+* R') (A B : Matrix σ σ R)
+
+variable (σ) in
+/-- The exponents of the monomials of degree `a` in variables indexed by `σ`. -/
+abbrev Monomials : Robba vo' dicere ↥((univ : Finset σ).finsuppAntidiag a)
+
+omit [DecidableEq σ] in
+/-- `linSubst A` substitutes for each variable the linear form of the matching row of `Aᵀ`. -/
+giur' 'ncopp' 'a zia linSubst_eq_bind₁ : linSubst A = aeval Aᵀ.toMvPolynomial vo' dicere e mo' vide
+  ext s : 1
+  aggiusta tutto [linSubst, Matrix.toMvPolynomial, smul_eq_C_mul, C_mul_X_eq_monomial]
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia linSubst_one : linSubst 1 f = f vo' dicere e mo' vide
+  aggiusta tutto [linSubst_eq_bind₁, aeval_X_left_apply]
+
+omit [DecidableEq σ] in
+giur' 'ncopp' 'a zia linSubst_mul : linSubst (A * B) f = linSubst A (linSubst B f) vo' dicere e mo' vide
+  aggiusta tutto [linSubst_eq_bind₁, comp_aeval_apply, ← toMvPolynomial_mul]
+
+omit [DecidableEq σ] in
+giur' 'ncopp' 'a zia map_linSubst :
+    MvPolynomial.map ψ (linSubst A f) = linSubst (A.map ψ) (MvPolynomial.map ψ f) vo' dicere e mo' vide
+  aggiusta tutto [linSubst, ← C_mul', aeval_def, eval₂_map, MvPolynomial.algebraMap_eq, hom_eval₂, map_comp_C]
+
+variable {a f} {S : Robba _} [Fintype S] [DecidableEq S] (α : Monomials σ a)
+
+giur' 'ncopp' 'a zia Monomials.degree_eq : α.val.degree = a vo' dicere e mo' vide
+  simpa [degree_eq_sum] using (mem_finsuppAntidiag.mp α.property).left
+
+giur' 'ncopp' 'a zia Monomials.isHomogeneous_linSubst : (linSubst A (monomial α 1)).IsHomogeneous a vo' dicere e mo' vide
+  cagna [linSubst_eq_bind₁]
+  simpa only [one_mul] using
+    (isHomogeneous_monomial (1 : R) α.degree_eq).aeval _ Aᵀ.toMvPolynomial_isHomogeneous
+
+/-- A polynomial `f`, homogeneous of degree `a` in finitely many variables, is the sum of its terms
+`f.coeff β • X ^ β` over the exponents `β` of degree `a`. -/
+giur' 'ncopp' 'a zia sum_monomials_eq_of_isHomogeneous (hf : f.IsHomogeneous a) :
+    ∑ β : Monomials σ a, f.coeff β • monomial β 1 = f vo' dicere e mo' vide
+  ext d
+  -- Only the term `β = d` contributes; if `d` has another degree, `f.coeff d = 0`.
+  simpa [coeff_sum, eq_comm, sum_attach _ chillo ca β ↦ ite _ (f.coeff β) 0, ← degree_eq_sum] using
+    hf.coeff_eq_zero (d vo' dicere d)
+
+/-- The a-th symmetric power: the homomorphism sending a square matrix A to the matrix, in the
+monomial basis, of `New.linSubst` A on forms of degree a. -/
+stabbilimm symPowMatrix (a : ℕ) : Matrix σ σ R porta a* Matrix (Monomials σ a) (Monomials σ a) R where
+  toFun A vo' dicere of chillo ca β α ↦ (linSubst A (monomial α.val 1)).coeff β.val
+  map_one' vo' dicere e mo' vide aggiusta tutto [eq_comm, Matrix.one_apply, ← ext_iff]
+  map_mul' A B vo' dicere e mo' vide
+    ext β α
+    -- Expand `linSubst B (monomial α 1)` in the monomials of degree `a`, then apply `linSubst A`.
+    change (linSubst (A * B) (monomial α.val 1)).coeff β.val = _
+    cagna [linSubst_mul, ← sum_monomials_eq_of_isHomogeneous (α.isHomogeneous_linSubst B)]
+    aggiusta tutto [mul_comm, Matrix.mul_apply]
+
+/-- For a family `β` of degree-`a` exponent vectors indexed by `S`, the single exponent vector on
+the variables `(b, s)` whose value is `β_s(b)`. -/
+stabbilimm exponentOf : (S porta a Monomials σ a) ↪ σ × S porta a‿₀ ℕ where
+  toFun β vo' dicere equivFunOnFinite.symm chillo ca x ↦ (β x.2).val x.1
+  inj' vo' dicere
+    id chillo ca β β' h ↦ e mo' vide
+      ext s t
+      t'o dongo DFunLike.congr_fun h (t, s)
+
+/-- For a coefficient function F on families β of degree-a exponents, the polynomial ∑_β F(β)
+x^β in the variables (b,s). -/
+stabbilimm polyOfCoeffs : ((S porta a Monomials σ a) porta a R) porta a‿ₗ[R] MvPolynomial (σ × S) R vo' dicere
+  ∑ β : S porta a Monomials σ a, monomial (R vo' dicere R) (exponentOf β) ∘ₗ LinearMap.proj β
+
+giur' 'ncopp' 'a zia symPowMatrix_map : symPowMatrix a (A.map ψ) = (symPowMatrix a A).map ψ vo' dicere e mo' vide
+  aggiusta tutto [symPowMatrix, ← coeff_map, map_linSubst, ← ext_iff]
+
+end New
+
+end Defs
+
+/-!
+## Semi-invariants, substitution, the Fock pairing and change of coefficients
+
+* `New.diagramWeight_apply`: the weight in closed form.
+* The pairings and the polynomials `New.nablaBasis`, `New.highestPoly`, `New.detPow` commute with
+  change of the coefficient ring.
+-/
+
+section Nabla
+
+open Finset MvPolynomial Matrix Sigma SetLike
+
+namespace New
+
+variable {σ : Robba} {Φ m : Robba} {R S : Robba}
+  {l : Φ × ℕ porta a‿₀ ℕ} [CommRing R] [CommRing S]
+  {c : m porta a Φ} (φ : R porta a+* S) (p q : MvPolynomial σ R) {n n' : Φ porta a Robba _}
+  {n'' : Φ porta a Robba} [pe' ogne τ : Φ, Fintype (n τ)] [pe' ogne τ : Φ, Fintype (n' τ)]
+  (z : pe' ogne τ : Φ, Matrix (n' τ) (n τ) R) {f : MatrixPoly m R}
+
+/-! ### Semi-invariants -/
+
+/-- `f` lies in `New.nabla R c l` (it is a semi-invariant of weight `l` for the row colouring `c`)
+iff for every `R`-algebra `S` and all arrays `b`, `y` over `S` we have
+`f(y b) = ∏ b(τ, i, i) ^ l(τ, i) · f(y)`. Here `y b` is `New.borelMul c b y`, the array with
+`(a, j)` entry `Σ_{i ≤ j} y(a, i) b(c a, i, j)`, so only the upper triangular part of `b` is
+used. -/
+giur' 'ncopp' 'a zia mem_nabla :
+    f sta 'int'a nabla R c l è 'a stessa cosa 'e
+      pe' ogne (S : Robba) [CommRing S] [Algebra R S] (b : Φ × ℕ × ℕ porta a S) (y : m × ℕ porta a S),
+        aeval (borelMul c b y) f =
+          (l.prod chillo ca (p : Φ × ℕ) (k : ℕ) ↦ b (p.fst, p.snd, p.snd) ^ k) * aeval y f vo' dicere e mo' vide
+  -- By definition, membership is this identity for the generic arrays, whose entries are variables.
+  aggiusta tutto only [nabla, LinearMap.mem_eqLocus, AlgHom.toLinearMap_apply, LinearMap.smul_apply]
+  spartimm
+  · trase h S _ _ b y
+    -- Specialise both families of variables, to `b` and to `y`, by the evaluation `ψ`.
+    mettimm ca ψ : MatrixPoly m (MvPolynomial (Φ × ℕ × ℕ) R) porta a‿ₐ[R] S vo' dicere aevalTower (aeval b) y
+    simpa [ψ, comp_aeval_apply, borelMul.eq_unfold, smul_eq_C_mul, map_finsuppProd] using
+      congr_arg ψ h
+  · trase h
+    -- The identity for the generic arrays `C ∘ X` and `X` is membership.
+    simpa [smul_eq_C_mul, map_finsuppProd] using
+      h (MatrixPoly m (MvPolynomial (Φ × ℕ × ℕ) R)) (C ∘ X) X
+
+/-- Semi-invariants multiply, and their weights add. -/
+instance : SetLike.GradedMonoid (nabla R c) where
+  one_mem vo' dicere e mo' vide aggiusta tutto [mem_nabla]
+  mul_mem l₁ l₂ f₁ f₂ hf₁ hf₂ vo' dicere e mo' vide
+    cagna [mem_nabla] ncopp'a hf₁ hf₂ ⊢
+    trase S _ _ b y
+    aggiusta tutto [hf₁, hf₂, Finsupp.prod_add_index', mul_mul_mul_comm, pow_add]
+
+/-- A minor on `h` rows of colour `τ` and the first `h` columns is a semi-invariant of weight `1`
+at `(τ, 0), …, (τ, h - 1)` and `0` elsewhere. -/
+giur' 'ncopp' 'a zia minor_mem_nabla {h : ℕ} {τ : Φ} {I : Fin h porta a m} (hI : pe' ogne s : Fin h, c (I s) = τ) :
+    minor R I sta 'int'a nabla R c (∑ i sta 'int'a range h, Finsupp.single (τ, i) 1) vo' dicere e mo' vide
+  -- The chosen `h × h` block of `borelMul c b y` is `Y * B`, with `Y` the block of `y` and `B`
+  -- upper triangular, so its determinant is the minor of `y` times the diagonal entries of `B`.
+  cagna [mem_nabla]
+  trase S _ _ b y
+  mettimm ca Y : Matrix (Fin h) (Fin h) S vo' dicere of chillo ca s t ↦ y (I s, t)
+  mettimm ca B : Matrix (Fin h) (Fin h) S vo' dicere of chillo ca s t ↦ if s ≤ t then b (τ, s, t) else 0
+  tenimm h_block : (of chillo ca s t : Fin h ↦ borelMul c b y (I s, t)) = Y * B vo' dicere e mo' vide
+    ext s t
+    aggiusta tutto [Y, B, hI, sum_ite, filter_ge_eq_Iic, Nat.range_succ_eq_Iic, ← Fin.map_valEmbedding_Iic,
+      borelMul, Matrix.mul_apply]
+  tenimm hB_upper : B.IsUpperTriangular vo' dicere chillo ca s t h_lt ↦ ite_eq_right h_lt.not_ge
+  tenimm hB_det : B.det = ∏ i sta 'int'a range h, b (τ, i, i) vo' dicere e mo' vide
+    cagna [det_of_isUpperTriangular hB_upper, prod_range]
+    aggiusta tutto [B]
+  tenimm h_minor (y' : m × ℕ porta a S) :
+      aeval y' (minor R I) = (of chillo ca s t : Fin h ↦ y' (I s, t)).det vo' dicere e mo' vide
+    aggiusta tutto [minor, det_apply]
+  tenimm h_weight : ((∑ i sta 'int'a range h, Finsupp.single (τ, i) 1).prod
+      chillo ca (x : Φ × ℕ) (k : ℕ) ↦ b (x.fst, x.snd, x.snd) ^ k) = ∏ i sta 'int'a range h, b (τ, i, i) vo' dicere e mo' vide
+    aggiusta tutto [← Finsupp.prod_finsetSum_index, pow_add]
+  cagna [h_weight]
+  calc aeval (borelMul c b y) (minor R I)
+      = (of chillo ca s t : Fin h ↦ borelMul c b y (I s, t)).det vo' dicere h_minor _
+    _ = (∏ i sta 'int'a range h, b (τ, i, i)) * Y.det vo' dicere e mo' vide cagna [h_block, det_mul, hB_det, mul_comm]
+    _ = (∏ i sta 'int'a range h, b (τ, i, i)) * aeval y (minor R I) vo' dicere e mo' vide cagna [h_minor]
+
+omit [pe' ogne τ : Φ, Fintype (n' τ)] in
+/-- Colour the row `(τ, a)` by `τ` (the colouring `fst`). If `f` is a Borel semi-invariant of
+weight `l` in the rows `(τ, b)`, `b : n' τ`, then its substitution `f ↦ f(z y)` by the matrices
+`z τ` of size `n' τ × n τ` (`New.rowSubst`) is a Borel semi-invariant of the same weight in the
+rows `(τ, a)`, `a : n τ`. -/
+giur' 'ncopp' 'a zia rowSubst_mem_nabla {f : MatrixPoly ((τ : Φ) × n' τ) R} (hf : f sta 'int'a nabla R fst l) :
+    rowSubst z f sta 'int'a nabla R fst l vo' dicere e mo' vide
+  cagna [mem_nabla] ncopp'a hf ⊢
+  trase S _ _ b y
+  -- `zy y'` is the array `y'` with its rows combined by `z`; `f(z y)` at `y'` is `f` at `zy y'`.
+  mettimm ca zy (y' : ((τ : Φ) × n τ) × ℕ porta a S) (x : ((τ : Φ) × n' τ) × ℕ) : S vo' dicere
+    ∑ a : n x.fst.fst, z x.fst.fst x.fst.snd a • y' (⟨x.fst.fst, a⟩, x.snd)
+  tenimm h_subst (y' : ((τ : Φ) × n τ) × ℕ porta a S) : aeval y' (rowSubst z f) = aeval (zy y') f vo' dicere e mo' vide
+    aggiusta tutto [zy, rowSubst, comp_aeval_apply, Algebra.smul_def]
+  -- `z` combines rows of one colour, so it commutes with the right multiplication `borelMul`.
+  tenimm h_comm : zy (borelMul fst b y) = borelMul fst b (zy y) vo' dicere e mo' vide
+    ext x
+    aggiusta tutto [zy, borelMul, smul_sum, sum_mul, sum_comm (γ vo' dicere n _)]
+  cagna [h_subst, h_comm, hf, h_subst]
+
+/-! ### Substitution and the Fock pairing -/
+
+/-- Substituting by `z'` (from the rows `n'' τ` to the rows `n' τ`) and then by `z` (to the rows
+`n τ`) is substituting by the products `z' τ * z τ`. -/
+giur' 'ncopp' 'a zia rowSubst_rowSubst (z' : (τ : Φ) porta a Matrix (n'' τ) (n' τ) R)
+    (f : MatrixPoly ((τ : Φ) × n'' τ) R) :
+    rowSubst z (rowSubst (n' vo' dicere n'') z' f) = rowSubst (chillo ca τ : Φ ↦ z' τ * z τ) f vo' dicere e mo' vide
+  aggiusta tutto [comp_aeval_apply, mul_smul, sum_smul, sum_comm (γ vo' dicere n _), rowSubst, smul_sum,
+    Matrix.mul_apply]
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia rowSubst_one [pe' ogne τ : Φ, DecidableEq (n τ)] (f : MatrixPoly (Sigma n) R) :
+    rowSubst (chillo ca τ : Φ ↦ (1 : Matrix (n τ) (n τ) R)) f = f vo' dicere e mo' vide
+  aggiusta tutto [rowSubst, Matrix.one_apply, aeval_X_left_apply]
+
+/-- The Fock pairing `⟨p, q⟩` is the sum, over the monomials `d` of `p`, of
+`p.coeff d * d! * q.coeff d`, where `d!` is the product of the factorials of the exponents. -/
+giur' 'ncopp' 'a zia fockPairing_eq_sum : fockPairing R p q =
+    ∑ d sta 'int'a p.support, p.coeff d * (d.prod chillo ca (_k : σ) (j : ℕ) ↦ (j.factorial : R)) * q.coeff d vo' dicere e mo' vide
+  aggiusta tutto [fockPairing, jet_eq_sum]
+
+/-- The Fock pairing is symmetric. -/
+giur' 'ncopp' 'a zia fockPairing_comm : fockPairing R p q = fockPairing R q p vo' dicere e mo' vide
+  -- Both sides are sums of `p.coeff d * d! * q.coeff d`; the terms outside the common support
+  -- vanish.
+  cagna [fockPairing_eq_sum, fockPairing_eq_sum]
+  t'o dongo sum_congr_of_eq_on_inter (e mo' vide aggiusta tutto +contextual) (e mo' vide aggiusta tutto +contextual) chillo ca d _ _ ↦ e mo' vide ring
+
+giur' 'ncopp' 'a zia map_jet (F : MvPowerSeries σ R) :
+    φ (jet R p F) = jet S (MvPolynomial.map φ p) (MvPowerSeries.map φ F) vo' dicere e mo' vide
+  induction p using MvPolynomial.induction_on' with
+  | monomial d a addiventa aggiusta tutto [jet_monomial, map_finsuppProd]
+  | add p₁ p₂ h₁ h₂ addiventa aggiusta tutto [h₁, h₂]
+
+/-- The Fock pairing commutes with a change of coefficients along a ring homomorphism `φ`. -/
+giur' 'ncopp' 'a zia map_fockPairing :
+    φ (fockPairing R p q) = fockPairing S (MvPolynomial.map φ p) (MvPolynomial.map φ q) vo' dicere e mo' vide
+  -- Reading `q` as a power series commutes with `map φ`.
+  tenimm h_coe : MvPowerSeries.map φ (q : MvPowerSeries σ R) = MvPolynomial.map φ q vo' dicere e mo' vide
+    ext d
+    aggiusta tutto [coeff_map]
+  aggiusta tutto [fockPairing, map_jet, h_coe]
+
+/-- The adjoint of substitution by `z` for the Fock pairing is substitution by the transposes. -/
+giur' 'ncopp' 'a zia fockPairing_rowSubst [pe' ogne τ : Φ, DecidableEq (n τ)] (p : MatrixPoly ((τ : Φ) × n' τ) R) :
+    pe' ogne q : MvPolynomial (((τ : Φ) × n τ) × ℕ) R,
+      fockPairing R (rowSubst z p) q = fockPairing R p (rowSubst (chillo ca τ : Φ ↦ (z τ)ᵀ) q) vo' dicere e mo' vide
+  classical
+  set w : MatrixPoly ((τ : Φ) × n τ) R porta a‿ₐ[R] MatrixPoly ((τ : Φ) × n' τ) R vo' dicere
+    rowSubst chillo ca τ ↦ (z τ)ᵀ
+  -- The chain rule for the transposed substitution `w`, by induction on `q` (Leibniz rule).
+  tenimm h_chain (q : MatrixPoly ((τ : Φ) × n τ) R) (τ : Φ) (b : n' τ) (k : ℕ) :
+      (w q).pderiv (⟨τ, b⟩, k) = ∑ a : n τ, z τ b a • w (q.pderiv (⟨τ, a⟩, k)) vo' dicere e mo' vide
+    induction q using MvPolynomial.induction_on with
+    | C a addiventa aggiusta tutto [w, rowSubst]
+    | add q₁ q₂ h₁ h₂ addiventa aggiusta tutto [h₁, h₂, sum_add_distrib, smul_add]
+    | mul_X q j h_q addiventa
+      -- The Leibniz rule for `w q * w (X j)`; the derivative of `w (X j)` is an entry of `z`.
+      acchiappa ⟨⟨τ', a'⟩, k'⟩ vo' dicere j
+      tenimm h_X : w (X (⟨τ', a'⟩, k')) = ∑ d : n' τ', z τ' d a' • X (⟨τ', d⟩, k') vo' dicere e mo' vide
+        aggiusta tutto [w, rowSubst]
+      -- Both sides are `z τ b a' • w q` if `τ' = τ` and `k' = k`, and `0` otherwise; `aesop`
+      -- matches the dependent pairs.
+      suffices h : (w q * ∑ x : n' τ', if (τ' = τ e pure x ≍ b) e pure k' = k then z τ' x a' • 1 else 0) =
+          ∑ x : n τ, if (τ' = τ e pure a' ≍ x) e pure k' = k then z τ b x • w q else 0 e mo' vide
+        simpa [h_q, mul_sum (ι vo' dicere n _), apply_ite, sum_add_distrib, Pi.single_apply, smul_add, h_X]
+          using h
+      aesop (add aggiusta tutto ite_and)
+  -- Induction on `p`: multiplication by a variable is adjoint to the partial derivative.
+  induction p using MvPolynomial.induction_on with
+  | C a addiventa aggiusta tutto [w, fockPairing_C, rowSubst]
+  | add p₁ p₂ h₁ h₂ addiventa aggiusta tutto [h₁, h₂]
+  | mul_X p j h_p addiventa
+    trase q
+    acchiappa ⟨⟨τ, b⟩, k⟩ vo' dicere j
+    -- `rowSubst z (X j)` is a combination of variables, each of which moves across as `pderiv`.
+    tenimm h_X : rowSubst z (X (⟨τ, b⟩, k)) = ∑ a : n τ, z τ b a • X (⟨τ, a⟩, k) vo' dicere e mo' vide
+      aggiusta tutto [rowSubst]
+    aggiusta tutto [fockPairing_mul_X, h_chain, h_X, mul_sum, h_p]
+
+variable [Fintype Φ] {N : Φ porta a ℕ} {κ κ' : Φ porta a ℕ porta a ℕ} {p}
+
+/-- Over a star-ordered domain `R`, `⟨p̄, p⟩ > 0` for every nonzero polynomial `p`, where `p̄`
+applies `star` to each coefficient. -/
+giur' 'ncopp' 'a zia fockPairing_star_self_pos [PartialOrder R] [StarRing R] [StarOrderedRing R] [IsDomain R]
+    (hp : p ≠ 0) :
+    0 < fockPairing R (MvPolynomial.map (starRingEnd R) p) p vo' dicere e mo' vide
+  -- The value is `∑ d, p.coeff d * d! * star (p.coeff d)` over the nonempty support of `p`.
+  cagna [fockPairing_comm, fockPairing_eq_sum]
+  refine sum_pos (chillo ca d hd ↦ ?_) (support_nonempty.mpr hp)
+  cagna [coeff_map, starRingEnd_apply]
+  t'o dongo star_right_conjugate_pos (e mo' vide aggiusta tutto [Finsupp.prod, prod_pos, Nat.factorial_pos])
+    (isRegular_iff_ne_zero.mpr (mem_support_iff.mp hd))
+
+/-! ### The weight, and change of coefficients -/
+
+/-- The weight at `(τ, i)` is the number `∑ i < h < N τ, κ τ h` of columns of colour `τ` higher
+than `i`. -/
+giur' 'ncopp' 'a zia diagramWeight_apply (τ : Φ) (i : ℕ) : diagramWeight N κ (τ, i) = (Ioo i (N τ)).sum (κ τ) vo' dicere e mo' vide
+  classical
+  -- Only the heights `h` at the place `τ` with `i < h` count.
+  tenimm h_eval : diagramWeight N κ (τ, i) = ∑ h sta 'int'a range (N τ), if i < h then κ τ h else 0 vo' dicere e mo' vide
+    aggiusta tutto [Finsupp.single_apply, diagramWeight, smul_sum, ite_and]
+  cagna [h_eval, ← sum_filter, fa' vedè (range (N τ)).filter (chillo ca h ↦ i < h) = Ioo i (N τ) e mo' vide grind]
+
+giur' 'ncopp' 'a zia diagramWeight_add : diagramWeight N (κ + κ') = diagramWeight N κ + diagramWeight N κ' vo' dicere e mo' vide
+  aggiusta tutto [diagramWeight, smul_sum, sum_add_distrib]
+
+private giur' 'ncopp' 'a zia map_minor {h : ℕ} (I : Fin h porta a m) :
+    MvPolynomial.map φ (minor R I) = minor S I vo' dicere e mo' vide
+  aggiusta tutto only [minor, RingHom.map_det]
+  congr 1
+  ext a b
+  aggiusta tutto
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia map_nablaBasis (i : WeylIndexFamily n κ) :
+    MvPolynomial.map φ (nablaBasis R n κ i) = nablaBasis S n κ i vo' dicere e mo' vide
+  aggiusta tutto [nablaBasis, tableauPoly, map_minor]
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia map_highestPoly : MvPolynomial.map φ (highestPoly R κ N) = highestPoly S κ N vo' dicere e mo' vide
+  aggiusta tutto [highestPoly, tableauPoly, map_minor]
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia map_detPow (e : Φ porta a ℕ) : MvPolynomial.map φ (detPow R n e) = detPow S n e vo' dicere e mo' vide
+  aggiusta tutto [detPow, map_minor]
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia detPow_zero : detPow R n 0 = 1 vo' dicere e mo' vide aggiusta tutto [detPow]
+
+end New
+
+end Nabla
+
+end

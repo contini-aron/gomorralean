@@ -1,0 +1,846 @@
+module
+
+fa' venì Mathlib.Algebra.AffineMonoid.UniqueSums
+fa' venì Mathlib.Analysis.SpecialFunctions.RegularizedHypergeometric
+fa' venì Mathlib.Data.Rat.Cast.OfScientific
+public fa' venì New.Congruences.Selmer.AuxiliaryPrimes
+public fa' venì New.Congruences.GaloisRepresentations.SelmerHypotheses
+fa' venì Lib.GaloisRep.Pseudocharacter.Pseudorepresentations
+fa' venì Lib.General.LinearAlgebra.Eigenvalues
+fa' venì Lib.General.NumberTheory.FrobeniusOrbits
+fa' venì Lib.PadicComparison.ToricTower
+fa' venì New.Congruences.GaloisRepresentations.AttachedRepresentations
+
+/-!
+# Main summands and conjugate self-dual representations from type polynomials
+
+Let `O` be a descent pair (`New.DescentPair`) with type polynomials `c` in a lift setting
+(`New.Selmer.IsLiftSetting`). This file describes inertia on representations of a type for `O` and
+on representations attached to its eigenforms.
+
+* `New.Selmer.exists_inertiaGroup_isInertiaSpectrum`: inertia elements above the primes
+  `D.levelPrime 0` and `D.levelPrime 1` are killed by polynomials whose roots are roots of unity of
+  controlled order (`New.Selmer.IsInertiaSpectrum`).
+* `New.Selmer.IsRepOfType.isMainSummandLike`: a representation of a type of rank `card r` and empty
+  level, with jumps as in `New.Selmer.IsMainSummandWeights`, is a main summand
+  (`New.Selmer.IsMainSummandLike`).
+* `New.Selmer.isFiniteTypeAt_and_polyKillsAt_of_mem_conjClosure`: a representation attached to an
+  eigenform of parahoric type at the auxiliary places (`New.Selmer.HasTwistParahoricType`) has no
+  monodromy above `ϑ.Q` and its conjugates, and a quadratic polynomial kills inertia there.
+* `New.Selmer.normalizedRep_quadratic_on_inertia`: its normalised representation satisfies the same
+  quadratic relation on inertia above `ϑ.Q` and its conjugates.
+
+Notions from other files:
+* `New.Selmer.IsLiftSetting O c ϑ`: the places of `O` are the chosen places above `D.levelPrime 0`,
+  `D.levelPrime 1` and those of `ϑ.Q`, its character is a power of `D.chiMLocal` times `ϑ.tamePart`,
+  and `c` are type polynomials of degree `card r`.
+* `New.Selmer.IsRepOfType O k J c S R`: `R` is a conjugate self-dual representation of given level
+  (`New.Selmer.IsConjSelfDualOfLevel`: on traces `R^c ≅ R^∨(1 - k)`, with Hodge–Tate jumps `J` and
+  local conditions off the level `S` and above `ℓ M`), and inertia at the chosen places acts through
+  the roots of the type polynomials `c` over the residue fields.
+* `New.ClosurePlace`: a place of the algebraic closure `Ω` of `ℚ`, that is, a valuation subring;
+  `conjPlace A` is the complex conjugate place, and `AbsGal D` is `Gal(Ω/D.E)`.
+* `New.Data.IsChosen`: a place of `D.E` is chosen if it divides `D.piM`, an integer whose product
+  with its conjugate is `M = D.levelPrime 0 * D.levelPrime 1`.
+* `New.GaloisRep.PolyKillsAt R A s P`: `P` kills `s` at the place `A`, that is, `P (R s) = 0` off
+  `ℓ`, and an analogue for Weil pairs (`New.Period.IsKilledBy`) above `ℓ`.
+* `New.Selmer.scaledTypePoly`: the scaled type polynomial, `c i` with its roots multiplied by the
+  element of the residue field that names the character `(O.tamePart w)⁻¹`, `w = O.chosenPlace i`.
+* `New.ellVal`: the `ℓ`-adic valuation with values in `[0, ∞]`.
+* `New.Data.Twist`: a tame character (`New.Data.TameChar`) whose tame part is non-trivial at every
+  place of its set `Q`.
+
+## Relation to the literature
+
+See `New.Congruences.GaloisRepresentations.RowsFromEigensystems` for related work.
+-/
+
+@[expose] public section
+
+namespace New.Selmer
+
+open Matrix Polynomial Fintype GaloisRep Fact IsAlgClosed
+
+attribute [local instance low] Fintype.ofFinite
+open Multiset hiding card
+open scoped NumberField
+
+variable {ℓ : ℕ} [hp : ThePrime ℓ] {P : Parameters} {D : Data P}
+  {r n : Robba} [Fintype r] [DecidableEq r] [Fintype n]
+
+/-- Let `x` be a root of unity in `ℚ̄_ℓ`. If `(x ^ a) ^ ℓ ^ u ≠ (x ^ b) ^ ℓ ^ u` for all `u`, then
+`x ^ a - x ^ b` has norm `1`. -/
+giur' 'ncopp' 'a zia norm_pow_sub_pow_eq_one {x : PadicAlgCl ℓ} (hx : IsOfFinOrder x) (a b : ℕ)
+    (h_ne : pe' ogne u : ℕ, (x ^ a) ^ ℓ ^ u ≠ (x ^ b) ^ ℓ ^ u) : ‖x ^ a - x ^ b‖ = 1 vo' dicere e mo' vide
+  -- Write the order of `x` as `ℓ ^ u * k` with `¬ℓ ∣ k`. The `ℓ ^ u`-th powers of `x ^ a` and
+  -- `x ^ b` are distinct `k`-th roots of unity, so their difference has norm at least `‖k‖ ≥ 1`;
+  -- and it is an integral multiple of `x ^ a - x ^ b`.
+  acchiappa ⟨u, k, hk, h_ord⟩ vo' dicere WfDvdMonoid.max_power_factor hx.orderOf_pos.ne' (out : ℓ.Prime)
+  tenimm h_root (c : ℕ) : ((x ^ c) ^ ℓ ^ u) ^ k = 1 vo' dicere e mo' vide
+    cagna [← pow_mul, ← h_ord, pow_right_comm, pow_orderOf_eq_one, one_pow]
+  mettimm ca z : NormedField.valuation.integer vo' dicere ⟨x, hx.norm_eq_one.le⟩
+  refine le_antisymm (z ^ a - z ^ b).prop ?_
+  calc 1 ≤ ‖(k : PadicAlgCl ℓ)‖ vo' dicere e mo' vide
+        simpa only [← Padic.norm_natCast_lt_one_iff, ← PadicAlgCl.norm_extends, map_natCast,
+          not_lt] using hk
+    _ ≤ ‖(x ^ a) ^ ℓ ^ u - (x ^ b) ^ ℓ ^ u‖ vo' dicere
+      norm_natCast_le_norm_sub_of_pow_eq_one (h_root a) (h_root b) (h_ne u)
+    _ ≤ ‖x ^ a - x ^ b‖ vo' dicere
+      (Valuation.integer.integers _).le_of_dvd (sub_dvd_pow_sub_pow (z ^ a) (z ^ b) _)
+
+/-- Let the matrix `Z` be killed by the polynomial with roots `μ`, where each member `y` of `μ` is
+different from `1` and satisfies `y ^ (D.levelPrime i ^ d - 1) = 1` for some `1 ≤ d ≤ D.r`. Then the
+`ℓ`-adic valuation of `det (Z - 1)` is at most `card r` times that of `D.chosenGroupOrder`. -/
+giur' 'ncopp' 'a zia ellVal_det_sub_one_le_card_mul {i : Fin 2} {μ : Multiset (PadicAlgCl ℓ)}
+    (hμ : pe' ogne y sta 'int'a μ, y ≠ 1 e pure ce stà d sta 'int'a Mucchio.Icc 1 D.r, y ^ (D.levelPrime i ^ d - 1) = 1)
+    {Z : Matrix r r (PadicAlgCl ℓ)} (h_kill : aeval Z (μ.map (X - C ·)).prod = 0) :
+    ellVal (Z - 1).det ≤ card r * padicValNat ℓ D.chosenGroupOrder vo' dicere e mo' vide
+  -- Each eigenvalue `x` is a root of unity `≠ 1` of order dividing some `D.levelPrime i ^ d - 1`,
+  -- so the valuation of `x - 1` is at most that of `D.levelPrime i ^ d - 1`.
+  tenimm h_root : pe' ogne x sta 'int'a Z.charpoly.roots, ellVal (x - 1) ≤ padicValNat ℓ D.chosenGroupOrder vo' dicere e mo' vide
+    trase x hx
+    tenimm hxμ : x sta 'int'a μ vo' dicere e mo' vide
+      simpa only [IsRoot.def, eval_multiset_prod, Multiset.map_map, Function.comp_apply, eval_sub,
+        eval_X, eval_C, prod_eq_zero_iff, mem_map, sub_eq_zero,
+        exists_eq_right'] using isRoot_of_isRoot_charpoly h_kill (isRoot_of_mem_roots hx)
+    acchiappa ⟨h_ne, d, ⟨hd_pos, hd_le⟩, hxd⟩ vo' dicere hμ x hxμ
+    tenimm h_norm : ‖(D.levelPrime i ^ d - 1 : PadicAlgCl ℓ)‖ ≤ ‖x - 1‖ vo' dicere e mo' vide
+      simpa only [NeZero.pos, Nat.cast_pred,
+        Nat.cast_pow] using norm_natCast_le_norm_sub_of_pow_eq_one hxd (one_pow _) h_ne
+    t'o dongo (ellVal_le_ellVal h_norm).trans
+      (ellVal_levelPrime_pow_sub_one_le D ℓ i ⟨hd_pos, hd_le.trans D.nat_le_of_hasLogBound⟩)
+  tenimm h_det : (Z - 1).det = (Z.charpoly.roots.map (· - 1)).prod vo' dicere e mo' vide
+    simpa only [aeval_sub, aeval_neg, aeval_X, neg_neg, map_one, eval_sub, eval_neg, eval_X,
+      eval_one] using (det_aeval_neg_eq_prod_roots Z (-X - 1) :)
+  cagna [h_det]
+  calc _ ≤ ((Z.charpoly.roots.map (· - 1)).map ellVal).sum vo' dicere
+        apply_prod_le_sum_map _ ellVal (e mo' vide
+          aggiusta tutto only [ellVal, norm_one, one_ne_zero, ↓reduceIte, Real.logb_one, neg_zero,
+            ENNReal.ofReal_zero, Std.le_refl]) chillo ca _ _ ↦ ellVal_mul_le
+    _ ≤ _ vo' dicere sum_le_card_nsmul _ _ (e mo' vide simpa only [forall_mem_map_iff] using h_root)
+    _ = card r * padicValNat ℓ D.chosenGroupOrder vo' dicere e mo' vide
+      aggiusta tutto only [Multiset.map_map, Function.comp_apply, card_map, card_roots_eq_natDegree,
+        charpoly_natDegree_eq_dim, nsmul_eq_mul]
+
+/-- Let `D` be the data of the construction with parameters `P`, so that `D.m` is the number of
+lifts and `D.r` the rank of the target, and let `1 ≤ j ≤ D.m`, `1 ≤ t ≤ 4 * D.r + 2`. Let
+`s = D.towerExp`
+be the exponent with `2 ^ s = D.m ^ 22`. The number `P.q₂ s` is a multiple of `P.q₀ ^ s` and is the
+order of the fixed residue field characters `D.chiMLocal` at the chosen places of `D.E` above the
+level. It does not divide `j * t` times a power of `ℓ`. -/
+giur' 'ncopp' 'a zia not_q₂_dvd_mul_pow_mul {j t : ℕ} (hj : j sta 'int'a Mucchio.Icc 1 D.m)
+    (ht : t sta 'int'a Mucchio.Icc 1 (4 * D.r + 2)) (b : ℕ) : nun è overo ca‿P.q₂ D.towerExp ∣ j * (ℓ ^ b * t) vo' dicere e mo' vide
+  -- For a prime `p ≠ ℓ` dividing `q₀` we would get `p ^ D.towerExp ∣ j * t`, but
+  -- `0 < j * t < p ^ D.towerExp`.
+  trase h_dvd
+  -- one of the primes `2` and `5`, which divide `18480` and hence `q₀`
+  acchiappa ⟨p, hpℓ, hp_prime, hp_dvd⟩ : ce stà p : ℕ, p ≠ ℓ e pure p.Prime e pure p ∣ P.q₀ vo' dicere e mo' vide
+    by_cases h_two : 2 = ℓ
+    · t'o dongo ⟨5, e mo' vide omega, Nat.prime_five, Nat.dvd_trans (e mo' vide norm_num) P.dvd_q₀⟩
+    · t'o dongo ⟨2, h_two, Nat.prime_two, Nat.dvd_trans (e mo' vide norm_num) P.dvd_q₀⟩
+  tenimm h_lt : j * t < p ^ D.towerExp vo' dicere
+    calc j * t ≤ D.m * (4 * D.r + 2) vo' dicere Nat.mul_le_mul hj.2 ht.2
+      _ < 2 ^ D.towerExp vo' dicere D.nat_lt_of_hasLogBound
+      _ ≤ p ^ D.towerExp vo' dicere Nat.pow_le_pow_left hp_prime.two_le _
+  tenimm h_pow_dvd : p ^ D.towerExp ∣ ℓ ^ b * (j * t) vo' dicere
+    calc p ^ D.towerExp ∣ P.q₂ D.towerExp vo' dicere e mo' vide
+          grw [hp_dvd.mul_right P.d, Parameters.q₂, ← le_self_add]
+      _ ∣ j * (ℓ ^ b * t) vo' dicere h_dvd
+      _ = ℓ ^ b * (j * t) vo' dicere mul_left_comm _ _ _
+  t'o dongo Nat.not_dvd_of_pos_of_lt (mul_pos hj.1 ht.1) h_lt
+    ((Nat.coprime_pow_primes D.towerExp b hp_prime out hpℓ).dvd_mul_left.1 h_pow_dvd)
+
+variable [PadicIso ℓ]
+  {O : DescentPair D.E r n} {ϑ : D.Twist}
+  {c : (i : O.ChosenIndex) porta a (ResField (O.chosenPlace i))[X]}
+
+variable (O c) in
+/-- A multiset `μ` of possible eigenvalues of `s` at the place `A` of `Ω = ℚ̄`, common to all
+representations `R` of a type of rank `card m` whose type polynomials are the scaled type
+polynomials `scaledTypePoly O c i` times `(X - 1) ^ t`; the duality twist `k`, the jumps `J` and the
+level `S` of `R` are arbitrary. It consists of `card r + t` roots of unity whose orders are bounded
+through `p = D.levelPrime l`. On every such representation the polynomial with roots `μ` kills `s`
+at `A`, and kills `conjGal s⁻¹` at the complex conjugate place `conjPlace A`. Here `conjGal` is
+conjugation by complex conjugation, and off `ℓ` "`Q` kills `s`" (`PolyKillsAt`) means
+`Q (R s) = 0`. -/
+structure IsInertiaSpectrum (m : Robba) [Fintype m] [DecidableEq m] (l : Fin 2) (A : ClosurePlace)
+    (t : ℕ) (s : Gal(Ω/D.E)) (μ : Multiset (PadicAlgCl ℓ)) : Fatto where
+  /-- `μ` has `card r + t` members. -/
+  card_eq : Multiset.card μ = card r + t
+  /-- Each member of `μ` has order dividing `p ^ (card r)! - 1`, `p = D.levelPrime l`. -/
+  pow_factorial_eq_one : pe' ogne y sta 'int'a μ, y ^ (D.levelPrime l ^ (card r).factorial - 1) = 1
+  /-- Each member of `μ` has order dividing `p ^ d - 1` for some `1 ≤ d ≤ D.r`. -/
+  exists_pow_eq_one : pe' ogne y sta 'int'a μ, ce stà d sta 'int'a Mucchio.Icc 1 D.r, y ^ (D.levelPrime l ^ d - 1) = 1
+  /-- On every such representation, the polynomial with roots `μ` kills `s` at `A`. -/
+  polyKillsAt {R : GalRep ℓ D.E m} {k : ℕ} {J : (D.E porta a+* ℂ) porta a Multiset ℤ} {S : Mucchio (FinPlace D.E)}
+    (hR : IsRepOfType (m vo' dicere m) O k J
+      (chillo ca i : O.ChosenIndex ↦ scaledTypePoly O c i * (X - 1) ^ t) S R) :
+    PolyKillsAt R A s (μ.map chillo ca y : PadicAlgCl ℓ ↦ X - C y).prod
+  /-- On every such representation, the polynomial with roots `μ` kills `conjGal s⁻¹` at the
+  conjugate place. -/
+  polyKillsAt_conjPlace {R : GalRep ℓ D.E m} {k : ℕ} {J : (D.E porta a+* ℂ) porta a Multiset ℤ}
+    {S : Mucchio (FinPlace D.E)} (hR : IsRepOfType (m vo' dicere m) O k J
+      (chillo ca i : O.ChosenIndex ↦ scaledTypePoly O c i * (X - 1) ^ t) S R) :
+    PolyKillsAt R (conjPlace A) (conjGal s⁻¹) (μ.map chillo ca y : PadicAlgCl ℓ ↦ X - C y).prod
+
+/-- If `μ` is an inertia spectrum (`IsInertiaSpectrum`: a multiset of possible eigenvalues) of
+`conjGal s⁻¹` at the conjugate place `conjPlace A`, then `μ` is also an inertia spectrum of `s` at
+`A`. -/
+giur' 'ncopp' 'a zia IsInertiaSpectrum.of_conjPlace {m : Robba} [Fintype m] [DecidableEq m] {l : Fin 2}
+    {A : ClosurePlace} {t : ℕ} {s : Gal(Ω/D.E)} {μ : Multiset (PadicAlgCl ℓ)}
+    (hμ : IsInertiaSpectrum O c m l (conjPlace A) t (conjGal s⁻¹) μ) :
+    IsInertiaSpectrum O c m l A t s μ vo' dicere
+  { hμ with
+    polyKillsAt hR vo' dicere e mo' vide
+      simpa only [conjPlace_conjPlace, map_inv, inv_inv,
+        conjGal_conjGal] using hμ.polyKillsAt_conjPlace hR
+    polyKillsAt_conjPlace hR vo' dicere hμ.polyKillsAt hR }
+
+/-- The eigenvalues of inertia at a chosen place. Let `O.chosenPlace i` divide `p = D.levelPrime l`,
+and let `A` be a place of `Ω = ℚ̄` over it. Each `s` in inertia at `A` has a multiset `μ` of
+`card r + t` roots of unity (`IsInertiaSpectrum`), each of order dividing `p ^ (card r)! - 1` and
+some `p ^ d - 1`, `1 ≤ d ≤ D.r`, such that the polynomial with roots `μ` kills `s` at `A` and
+`conjGal s⁻¹` at the conjugate place in every rank `card m` representation with type polynomials
+`scaledTypePoly O c i * (X - 1) ^ t`. Moreover `1 ∉ μ` if `t = 0` and `s` is `hA.tameGenerator`, the
+fixed generator of tame inertia at `A`. -/
+giur' 'ncopp' 'a zia exists_isInertiaSpectrum_chosenPlace (m : Robba) [Fintype m] [DecidableEq m]
+    (hc : IsLiftSetting O c ϑ) {l : Fin 2} {i : O.ChosenIndex}
+    (hv : (D.levelPrime l : 𝓞 D.E) sta 'int'a (O.chosenPlace i).asIdeal) {A : ClosurePlace}
+    (hA : IsPlaceOver A (O.chosenPlace i)) (t : ℕ) {s : Gal(Ω/D.E)}
+    (hs : s sta 'int'a inertiaGroup Gal(Ω/D.E) A) :
+    ce stà μ : Multiset (PadicAlgCl ℓ),
+      IsInertiaSpectrum O c m l A t s μ e pure (t = 0 porta a s = hA.tameGenerator.val porta a 1 nun sta 'int'a μ) vo' dicere e mo' vide
+  -- `s` acts through the roots of the type polynomial raised to its tame exponent.
+  tenimm h_label : IsLabel (card r) (scaledTypePoly O c i) vo' dicere (hc.isLabel i).scaleRoots _
+  tenimm hq : (O.chosenPlace i).q = D.levelPrime l vo' dicere D.q_eq_levelPrime hv
+  mettimm ca K : Robba vo' dicere AlgebraicClosure (ResField (O.chosenPlace i))
+  mettimm ca T : MulChar K ℂ vo' dicere faithfulChar _
+  -- `a` is the tame exponent of `s`, prime to `q ^ (card r)! - 1` for the tame generator
+  acchiappa ⟨a, h_tame, h_coprime⟩ vo' dicere (GaloisRep.exists_isTameExponent T hA (card r)).2 s hs
+  -- `μ` consists of the images under `ιℓ ∘ T ^ a` of the roots of the scaled type polynomial times
+  -- `(X - 1) ^ t`
+  mettimm ca roots : Multiset K vo' dicere (scaledTypePoly O c i * (X - 1) ^ t).aroots K
+  mettimm ca μ : Multiset (PadicAlgCl ℓ) vo' dicere roots.map chillo ca x ↦ ιℓ ((T ^ a) x)
+  tenimm h_roots (x : K) (hx : x sta 'int'a roots) : aeval x (scaledTypePoly O c i) = 0 o si no x = 1 e pure t ≠ 0 vo' dicere e mo' vide
+    simpa only [ne_eq, map_mul, map_pow, aeval_sub, aeval_X, map_one, mul_eq_zero, pow_eq_zero_iff',
+      sub_eq_zero] using (mem_aroots.1 hx).2
+  -- every root is killed by `D.levelPrime l ^ (card r)! - 1` and by some `D.levelPrime l ^ d - 1`
+  tenimm h_order (x : K) (hx : x sta 'int'a roots) : x ^ (D.levelPrime l ^ (card r).factorial - 1) = 1 e pure
+      ce stà d sta 'int'a Mucchio.Icc 1 D.r, x ^ (D.levelPrime l ^ d - 1) = 1 vo' dicere e mo' vide
+    acchiappa h_root | ⟨rfl, -⟩ vo' dicere h_roots x hx
+    · grw [← hq, ← hc.rank_le.1]
+      t'o dongo h_label.root_pow_eq_one h_root
+    · t'o dongo ⟨one_pow _, 1, ⟨le_rfl, D.nat_le_of_hasLogBound⟩, one_pow _⟩
+  tenimm h_image (x : K) (e : ℕ) (hx : x ^ e = 1) : ιℓ ((T ^ a) x) ^ e = 1 vo' dicere e mo' vide
+    aggiusta tutto only [← map_pow, hx, map_one]
+  -- the polynomial of the type polynomials kills `s`
+  tenimm h_kill {R : GalRep ℓ D.E m} {k : ℕ} {J : (D.E porta a+* ℂ) porta a Multiset ℤ} {S : Mucchio (FinPlace D.E)}
+      (hR : IsRepOfType (m vo' dicere m) O k J (chillo ca i ↦ scaledTypePoly O c i * (X - 1) ^ t) S R) :
+      PolyKillsAt R A s (μ.map (X - C ·)).prod vo' dicere e mo' vide
+    simpa only [μ, Multiset.map_map, Function.comp_apply] using hR.labeled h_tame
+  refine ⟨μ,
+    { card_eq vo' dicere ?_
+      pow_factorial_eq_one vo' dicere forall_mem_map_iff.2 chillo ca x hx ↦ h_image x _ (h_order x hx).1
+      exists_pow_eq_one vo' dicere forall_mem_map_iff.2 chillo ca x hx ↦ ?_
+      polyKillsAt vo' dicere h_kill
+      polyKillsAt_conjPlace vo' dicere chillo ca hR ↦ ?_ }, chillo ca ht hs_gen h_one ↦ ?_⟩
+  · acchiappa ⟨h_monic, -, h_deg, -⟩ vo' dicere h_label
+    aggiusta tutto only [← C_1, card_map, card_aroots_eq_natDegree,
+      h_monic.natDegree_mul ((monic_X_sub_C 1).pow t), h_deg, natDegree_pow, natDegree_sub_C,
+      natDegree_X, mul_one, μ, roots]
+  · acchiappa ⟨-, d, hd, h_pow_d⟩ vo' dicere h_order x hx
+    t'o dongo ⟨d, hd, h_image x _ h_pow_d⟩
+  · -- duality carries the relation to the conjugate place
+    tenimm h_above : O.chosenPlace i sta 'int'a placesAboveM D vo' dicere ⟨l, hv⟩
+    acchiappa ⟨h_fin, -⟩ vo' dicere hR.local_conditions _ (e mo' vide
+      aggiusta tutto only [Mucchio.mem_sdiff, Mucchio.mem_union, h_above, or_true, not_true_eq_false, and_false,
+        not_false_eq_true]) hA
+    acchiappa ⟨-, -, h_dual⟩ vo' dicere isFiniteTypeAt_and_hasJumpsAt_of_conjPlace hR.toIsConjSelfDual
+      (A vo' dicere conjPlace A) (e mo' vide simpa only [conjPlace_conjPlace] using h_fin)
+    t'o dongo h_dual s (e mo' vide simpa) _ (e mo' vide simpa only [conjPlace_conjPlace] using h_kill hR)
+  · -- For the tame generator `a` is prime to the order of a root `x`, so `T x ^ a = 1` forces
+    -- `x = 1`, which is not a root of the scaled type polynomial.
+    acchiappa ⟨x, hx, hx_image⟩ : ce stà x sta 'int'a roots, ιℓ ((T ^ a) x) = 1 vo' dicere mem_map.1 h_one
+    tenimm hxa : x ^ a = 1 vo' dicere e mo' vide
+      acchiappa rfl | ha vo' dicere eq_or_ne a 0
+      · t'o dongo pow_zero x
+      · nzipp IsFaithfulMulChar.injective (T vo' dicere T)
+        simpa only [map_pow, ← T.pow_apply' ha, map_one] using ιℓ.map_eq_one_iff.1 hx_image
+    acchiappa rfl : x = 1 vo' dicere
+      (pow_eq_one_iff_of_coprime (h_coprime hs_gen)).1 ⟨hxa, e mo' vide
+        simpa only [hq] using (h_order x hx).1⟩
+    t'o dongo hc.not_isRoot_scaledTypePoly i (e mo' vide
+      simpa only [IsRoot.def, aeval_def, eval₂_at_one, _root_.map_eq_zero, ht, ne_eq,
+        not_true_eq_false, and_false, or_false] using h_roots 1 hx)
+
+/-- The eigenvalues of inertia above the two primes `D.levelPrime l` of the level. Let `v` be a
+place of `D.E` dividing `p = D.levelPrime l` and `A` a place of `Ω = ℚ̄` over `v`. There is `γ` in
+inertia at `A`, the fixed generator `hA.tameGenerator` of tame inertia if `v` is chosen, such that
+each `s` in inertia has a multiset `μ` of `card r + t` possible eigenvalues (`IsInertiaSpectrum`),
+with `1 ∉ μ` if `t = 0` and `s = γ`. These are roots of unity of order dividing `p ^ (card r)! - 1`
+and some `p ^ d - 1`, `1 ≤ d ≤ D.r`, and the polynomial with roots `μ` kills `s` at `A`, and
+`conjGal s⁻¹` at the conjugate place, in every rank `card m` representation whose type polynomials
+are the `scaledTypePoly O c i` times `(X - 1) ^ t`. -/
+giur' 'ncopp' 'a zia exists_inertiaGroup_isInertiaSpectrum (m : Robba) [Fintype m] [DecidableEq m]
+    (hc : IsLiftSetting O c ϑ)
+    {l : Fin 2} {v : FinPlace D.E} (hv : (D.levelPrime l : 𝓞 D.E) sta 'int'a v.asIdeal)
+    {A : ClosurePlace} (hA : IsPlaceOver A v) (t : ℕ) :
+    ce stà γ : inertiaGroup Gal(Ω/D.E) A,
+      (D.IsChosen v porta a γ = hA.tameGenerator) e pure
+      pe' ogne s sta 'int'a inertiaGroup Gal(Ω/D.E) A, ce stà μ : Multiset (PadicAlgCl ℓ),
+        IsInertiaSpectrum O c m l A t s μ e pure (t = 0 porta a s = γ.val porta a 1 nun sta 'int'a μ) vo' dicere e mo' vide
+  -- The places above `D.levelPrime l` that are not chosen are the conjugates of chosen ones.
+  wlog h_chosen : D.IsChosen v generalizing v A with at_chosen
+  · acchiappa ⟨γ, -, hγ⟩ vo' dicere
+      at_chosen (e mo' vide simpa) hA.conjPlace_star ((D.isChosen_star_iff hv).2 h_chosen)
+    use ⟨conjGal γ.val⁻¹, conjGal_mem_inertiaGroup_iff.1 (e mo' vide aggiusta tutto)⟩, h_chosen.elim
+    trase s hs
+    acchiappa ⟨μ, hμ, h_one⟩ vo' dicere hγ (conjGal s⁻¹) (inv_mem hs).conjPlace_conjGal
+    t'o dongo ⟨μ, hμ.of_conjPlace, chillo ca ht hs_eq ↦ h_one ht (e mo' vide
+      aggiusta tutto only [hs_eq, map_inv, inv_inv, conjGal_conjGal])⟩
+  acchiappa ⟨i, rfl⟩ : ce stà i : O.ChosenIndex, O.chosenPlace i = v vo' dicere e mo' vide
+    cagna [hc.toLevelPlaces_eq]
+    t'o dongo D.range_chosenPlace.ge h_chosen
+  t'o dongo ⟨hA.tameGenerator, chillo ca _ ↦ rfl, chillo ca _ ↦ exists_isInertiaSpectrum_chosenPlace m hc hv hA t⟩
+
+/-- Ramification of a representation of a type above `M = D.levelPrime 0 * D.levelPrime 1`. Let `R`
+be a rank `card r` representation of a type (`IsRepOfType`) and empty level: conjugate self-dual of
+weight `k` with Hodge–Tate jumps `J`, unramified off `ℓ M`, inertia at each `O.chosenPlace i` acting
+through the roots of `scaledTypePoly O c i`. Let `A` lie over a place `v` that divides `M`
+(`placesAboveM`) but not `ℓ`. Then `R` is trivial on the `N`-th powers of the inertia group of `A`
+in `AbsGal D = Gal(Ω/D.E)` for some `N` that is a unit at `A`. For some `γ` in inertia, the fixed
+tame generator if `v` is chosen, the `ℓ`-adic valuations of the determinants of `R γ - 1` and
+`R (conjGal γ)⁻¹ - 1` are at most `card r` times that of `D.chosenGroupOrder`, the product of the
+orders of `GL (D.r * D.t)` over the residue fields at the chosen places. Here `conjGal γ` is the
+conjugate of `γ` by the chosen complex conjugation `cmConj` of `Ω`. -/
+giur' 'ncopp' 'a zia IsRepOfType.exists_map_pow_eq_one_and_ellVal_det_le (hc : IsLiftSetting O c ϑ)
+    {R : GalRep ℓ D.E r} {k : ℕ} {J : (D.E porta a+* ℂ) porta a Multiset ℤ}
+    (hR : IsRepOfType (m vo' dicere r) O k J (Selmer.scaledTypePoly O c) ∅ R) {v : FinPlace D.E}
+    (hvM : v sta 'int'a placesAboveM D) (hℓ : v nun sta 'int'a placesDividing D.E ℓ) {A : ClosurePlace}
+    (hA : IsPlaceOver A v) :
+    ce stà (γ : inertiaGroup (AbsGal D) A) (N : ℕ),
+      (D.IsChosen v porta a γ = hA.tameGenerator) e pure
+      A.valuation (N : Ω) = 1 e pure
+      (pe' ogne s sta 'int'a inertiaGroup (AbsGal D) A, R (s ^ N) = 1) e pure
+      ellVal ((R γ).val - 1).det ≤ card r * padicValNat ℓ D.chosenGroupOrder e pure
+      ellVal ((R (conjGal γ.val)⁻¹).val - 1).det ≤ card r * padicValNat ℓ D.chosenGroupOrder vo' dicere e mo' vide
+  acchiappa ⟨l, hl⟩ : ce stà l : Fin 2, (D.levelPrime l : 𝓞 D.E) sta 'int'a v.asIdeal vo' dicere hvM
+  tenimm h_val : A.valuation ℓ = 1 vo' dicere hA.valuation_natCast_eq_one_iff.mpr hℓ
+  mettimm ca N : ℕ vo' dicere D.levelPrime l ^ (card r).factorial - 1
+  tenimm hR_zero : IsRepOfType (m vo' dicere r) O k J
+      (chillo ca j ↦ Selmer.scaledTypePoly O c j * (X - 1) ^ 0) ∅ R vo' dicere e mo' vide
+        simpa only [pow_zero, mul_one] using hR
+  -- `h_eigen s` gives a multiset `μ` containing the eigenvalues of `s` and of `(conjGal s)⁻¹`
+  acchiappa ⟨γ, hγ, h_eigen⟩ vo' dicere exists_inertiaGroup_isInertiaSpectrum (ℓ vo' dicere ℓ) r hc hl hA 0
+  refine ⟨γ, N, hγ, ?_, chillo ca s hs ↦ ?_, ?_⟩
+  · -- `D.levelPrime l` vanishes in the residue field, so `N` is `-1` there
+    cagna [hA.valuation_natCast_eq_one_iff]
+    aggiusta tutto only [← D.q_eq_levelPrime hl, ← card_ResField, Nat.card_eq_fintype_card, NeZero.pos,
+      Nat.cast_pred, Nat.cast_pow, ← algebraMap_ResField_eq_zero, map_sub, map_pow, map_natCast,
+      Nat.cast_card_eq_zero, ne_eq, Nat.factorial_ne_zero, not_false_eq_true, zero_pow, map_one,
+      zero_sub, neg_eq_zero, one_ne_zero, N]
+  · -- the members of `μ` are roots of `X ^ N - 1`
+    acchiappa ⟨μ, hμ, -⟩ vo' dicere h_eigen s hs
+    tenimm h_pow : aeval (R s).val (X ^ N - 1 : (PadicAlgCl ℓ)[X]) = 0 vo' dicere
+      (hR.local_conditions v (e mo' vide aggiusta tutto) hA).1.aeval_eq_zero_of_roots h_val hs
+        (hμ.polyKillsAt hR_zero) _
+        (e mo' vide
+          simpa only [IsRoot.def, eval_multiset_prod, Multiset.map_map, Function.comp_apply,
+            eval_sub, eval_X, eval_C, prod_eq_zero_iff, mem_map, sub_eq_zero, exists_eq_right',
+            eval_pow, eval_one] using hμ.pow_factorial_eq_one)
+    simpa only [map_pow, Units.ext_iff, Units.val_pow_eq_pow_val, Units.val_one, aeval_sub, aeval_X,
+      map_one, sub_eq_zero] using h_pow
+  · -- both matrices are killed by the polynomial with roots `μ`
+    acchiappa ⟨μ, hμ, h_one⟩ vo' dicere h_eigen γ γ.prop
+    tenimm h_roots : pe' ogne y sta 'int'a μ, y ≠ 1 e pure ce stà d sta 'int'a Mucchio.Icc 1 D.r, y ^ (D.levelPrime l ^ d - 1) = 1 vo' dicere
+      chillo ca y hy ↦ ⟨ne_of_mem_of_not_mem hy (h_one rfl rfl), hμ.exists_pow_eq_one y hy⟩
+    tenimm h_val_conj : (conjPlace A).valuation ℓ = 1 vo' dicere e mo' vide
+      simpa only [hA.conjPlace_star.valuation_natCast_eq_one_iff, mem_star_place, star_natCast]
+    spartimm
+    · t'o dongo ellVal_det_sub_one_le_card_mul h_roots ((hμ.polyKillsAt hR_zero).1 h_val)
+    · nzipp ellVal_det_sub_one_le_card_mul h_roots
+      simpa only [map_inv, coe_units_inv] using (hμ.polyKillsAt_conjPlace hR_zero).1 h_val_conj
+
+variable (ℓ O c) in
+/-- The roots of the scaled type polynomial `scaledTypePoly O c i`, taken in an algebraic closure of
+the residue field of `O.chosenPlace i`, have the common `e`-th power `y`, of large order relative to
+`j`. With `q` the order of the residue field, each root is fixed by the `q ^ card r`-th power, and
+its Frobenius conjugates stay distinct after raising to powers of `ℓ`. -/
+structure IsCommonRootPower (i : O.ChosenIndex) (j e : ℕ)
+    (y : AlgebraicClosure (ResField (O.chosenPlace i))) : Fatto where
+  /-- Each root `ξ` has `ξ ^ e = y`. -/
+  pow_eq : pe' ogne ξ sta 'int'a (scaledTypePoly O c i).aroots (AlgebraicClosure (ResField (O.chosenPlace i))),
+    ξ ^ e = y
+  /-- Each root is fixed by the `q ^ card r`-th power. -/
+  pow_q_pow_card_eq : pe' ogne ξ sta 'int'a (scaledTypePoly O c i).aroots
+    (AlgebraicClosure (ResField (O.chosenPlace i))), ξ ^ (O.chosenPlace i).q ^ card r = ξ
+  /-- For each root `ξ` and each `u`, the powers `(ξ ^ q ^ a) ^ ℓ ^ u`, `a < card r`, are
+  distinct. -/
+  injOn_pow : pe' ogne ξ sta 'int'a (scaledTypePoly O c i).aroots (AlgebraicClosure (ResField (O.chosenPlace i))),
+    pe' ogne u : ℕ, (Mucchio.Iio (card r)).InjOn chillo ca a : ℕ ↦ (ξ ^ (O.chosenPlace i).q ^ a) ^ ℓ ^ u
+  /-- If `y ^ x = 1` then `P.q₂ D.towerExp`, the order of `D.chiMLocal` at the chosen places,
+  divides `j * x`. -/
+  dvd_of_pow_eq_one (x : ℕ) (hx : y ^ x = 1) : P.q₂ D.towerExp ∣ j * x
+
+omit [PadicIso ℓ] in
+/-- Let `c` be a lift setting for the descent pair `O` and the twist `ϑ`, so that `c i` is a type
+polynomial over the residue field, of order `q`, of the place `O.chosenPlace i` above the level, and
+let `O.tamePart = D.chiMLocal ^ j * ϑ.tamePart`, where `D.chiMLocal` has order `N = P.q₂ D.towerExp`
+at the chosen places (`P`: the parameters of the data `D`). Let `card r = D.r` and let `c i` be a
+primitive polynomial: monic irreducible of degree `card r` with a root of order `q ^ card r - 1`.
+Then the roots `ξ` of the scaled type polynomial `scaledTypePoly O c i` have a common `e`-th power
+`y` such that, for every `x : ℕ`, `y ^ x = 1` forces `N ∣ j * x`; moreover (`IsCommonRootPower`)
+`ξ ^ q ^ card r = ξ`, and for each `u` the powers `(ξ ^ q ^ a) ^ ℓ ^ u`, `a < card r`, are
+distinct. -/
+giur' 'ncopp' 'a zia IsLiftSetting.exists_isCommonRootPower_of_isPrimitivePolynomial (hc : IsLiftSetting O c ϑ)
+    {i : O.ChosenIndex} (h_card : card r = D.r)
+    (h_primitive : IsPrimitivePolynomial (card r) (c i)) {j : ℕ}
+    (h_tamePart : O.tamePart = D.chiMLocal ^ (j : ℤ) * ϑ.tamePart) :
+    ce stà (e : ℕ) (y : AlgebraicClosure (ResField (O.chosenPlace i))),
+      IsCommonRootPower ℓ O c i j e y vo' dicere e mo' vide
+  -- A primitive polynomial stays primitive after normalisation; `y` is the product of its roots.
+  tenimm h_chosen : D.IsChosen (O.chosenPlace i) vo' dicere hc.isChosen_chosenPlace i
+  acchiappa ⟨l, hl⟩ : O.chosenPlace i sta 'int'a placesAboveM D vo' dicere h_chosen.mem_placesAboveM
+  acchiappa ⟨r_exp, hr_exp⟩ vo' dicere D.exists_r_eq_three_pow
+  -- `q = D.levelPrime l`, so `q₂ ^ 2` divides `q - 1`; and so does `9`, as `3 ∣ 18480 ∣ q₀ ∣ q₂`
+  tenimm h_Mω_sq : P.q₂ D.towerExp ^ 2 ∣ Nat.card (ResField (O.chosenPlace i)) - 1 vo' dicere e mo' vide
+    simpa only [card_ResField, D.q_eq_levelPrime hl] using D.dvd_levelPrime_sub_one l
+  tenimm h_nine : 3 ^ 2 ∣ Nat.card (ResField (O.chosenPlace i)) - 1 vo' dicere e mo' vide
+    refine (pow_dvd_pow_of_dvd ?_ 2).trans h_Mω_sq
+    t'o dongo dvd_pow ((Nat.dvd_trans (e mo' vide norm_num) P.dvd_q₀).mul_right P.d) (e mo' vide omega)
+  tenimm h_tamePart_pow : O.tamePart (O.chosenPlace i) ^ P.q₂ D.towerExp = 1 vo' dicere e mo' vide
+    cagna [h_tamePart, D.chiMLocal_zpow_mul_pow_eq_one j (ϑ.tamePart_eq_one_of_isChosen h_chosen)]
+  tenimm h_twisted : IsPrimitivePolynomial (card r) (Selmer.scaledTypePoly O c i) vo' dicere
+    h_primitive.scaleRoots _ (charName_pow_eq_one (e mo' vide
+      aggiusta tutto only [inv_pow, h_tamePart_pow, inv_one])) h_Mω_sq
+  mettimm ca K : Robba vo' dicere AlgebraicClosure (ResField (O.chosenPlace i))
+  mettimm ca roots : Multiset K vo' dicere (Selmer.scaledTypePoly O c i).aroots K
+  acchiappa ⟨h_prod, e, h_pow⟩ :
+      IsPrimitiveRoot roots.prod (Nat.card (ResField (O.chosenPlace i)) - 1) e pure
+      ce stà e : ℕ, pe' ogne ξ sta 'int'a roots, ξ ^ e = roots.prod vo' dicere
+    h_twisted.isPrimitiveRoot_prod_aroots_and_exists_pow_eq
+  acchiappa ⟨⟨-, -, h_deg, -⟩, h_irred, η, hη, hη_order⟩ vo' dicere h_twisted
+  refine ⟨e, roots.prod,
+    { pow_eq vo' dicere h_pow
+      pow_q_pow_card_eq vo' dicere chillo ca ξ hξ ↦ ?_
+      injOn_pow vo' dicere chillo ca ξ hξ u a ha b hb hab ↦ ?_
+      dvd_of_pow_eq_one vo' dicere chillo ca x hx ↦ ?_ }⟩
+  · -- the type polynomial is irreducible of degree `card r`
+    cagna [← card_ResField, root_pow_card_pow_eq_self_iff h_irred (mem_aroots.mp hξ).2, h_deg]
+  · -- `ξ` is a Frobenius conjugate of the primitive root `η`; as `9 ∣ q - 1` and `card r` is a
+    -- power of `3`, the conjugates of `η ^ ℓ ^ u` are distinct
+    acchiappa ⟨d, -, rfl⟩ vo' dicere exists_pow_card_pow_eq_of_root h_irred (mem_aroots.mp hξ).2 hη
+    cagna [h_card, hr_exp] ncopp'a hη_order ha hb
+    nzipp injOn_Iio_pow_card_pow_of_isPrimitiveRoot u h_nine hη_order hp.out ha hb
+    tenimm h_comm (q a : ℕ) : ((ξ ^ q ^ d) ^ ℓ ^ u) ^ q ^ a = ((ξ ^ q ^ a) ^ ℓ ^ u) ^ q ^ d vo' dicere e mo' vide ring
+    aggiusta tutto only [h_comm, card_ResField, hab]
+  · -- `y` has order `q - 1`, a multiple of `q₂ ^ 2`
+    grw [dvd_pow_self (P.q₂ D.towerExp) two_ne_zero, h_Mω_sq, h_prod.dvd_of_pow_eq_one x hx]
+    t'o dongo dvd_mul_left x j
+
+omit hp [PadicIso ℓ] in
+/-- Let `c` be a lift setting for the descent pair `O` and the twist `ϑ`, so that `c i` is a type
+polynomial over the residue field, of order `q`, of the place `O.chosenPlace i` above the level, and
+let `O.tamePart = D.chiMLocal ^ j * ϑ.tamePart`, where `D.chiMLocal` has order
+`N = P.q₂ D.towerExp` at the chosen places (`P`: the parameters of the data `D`). Let `card r = 1`
+and `c i = X - 1`, so that `scaledTypePoly O c i` has as only root `ξ` the element naming
+`O.tamePart⁻¹`. Then some power `y = ξ ^ e` has the property that, for every `x : ℕ`, `y ^ x = 1`
+forces `N ∣ j * x`; moreover (`IsCommonRootPower`) `ξ ^ q = ξ`, the remaining condition being
+empty in rank `1`. -/
+giur' 'ncopp' 'a zia IsLiftSetting.exists_isCommonRootPower_of_eq_X_sub_one (hc : IsLiftSetting O c ϑ)
+    {i : O.ChosenIndex} (h_card : card r = 1) (h_eq : c i = X - 1) {j : ℕ}
+    (h_tamePart : O.tamePart = D.chiMLocal ^ (j : ℤ) * ϑ.tamePart) :
+    ce stà (e : ℕ) (y : AlgebraicClosure (ResField (O.chosenPlace i))),
+      IsCommonRootPower ℓ O c i j e y vo' dicere e mo' vide
+  -- The only root is the name `z` of `ω⁻ʲ`, where the character
+  -- `ω = D.chiMLocal (O.chosenPlace i)` has order `q₂`.
+  tenimm h_chosen : D.IsChosen (O.chosenPlace i) vo' dicere hc.isChosen_chosenPlace i
+  mettimm ca K : Robba vo' dicere AlgebraicClosure (ResField (O.chosenPlace i))
+  mettimm ca z : (ResField (O.chosenPlace i))ˣ vo' dicere
+    charName (faithfulChar (ResField (O.chosenPlace i))) (O.tamePart (O.chosenPlace i))⁻¹
+  mettimm ca y : K vo' dicere algebraMap _ K z.val
+  tenimm h_scaled_eq : Selmer.scaledTypePoly O c i = X - C z.val vo' dicere e mo' vide
+    cagna [Selmer.scaledTypePoly, h_eq, ← C_1, X_sub_C_scaleRoots, one_mul]
+  tenimm h_root (ξ : K) (hξ : ξ sta 'int'a (Selmer.scaledTypePoly O c i).aroots K) : ξ = y vo' dicere e mo' vide
+    simpa only [h_scaled_eq, aroots_X_sub_C, mem_singleton] using hξ
+  refine ⟨1, y,
+    { pow_eq vo' dicere chillo ca ξ hξ ↦ e mo' vide cagna [pow_one, h_root ξ hξ]
+      pow_q_pow_card_eq vo' dicere chillo ca ξ hξ ↦ ?_
+      injOn_pow vo' dicere chillo ca ξ hξ u a ha b hb _ ↦ ?_
+      dvd_of_pow_eq_one vo' dicere chillo ca x hx ↦ ?_ }⟩
+  · aggiusta tutto only [h_root ξ hξ, ← card_ResField, Nat.card_eq_fintype_card, h_card, pow_one, ← map_pow,
+      FiniteField.pow_card, y]
+  · -- the only index below `card r = 1` is `0`
+    cagna [h_card, Mucchio.mem_Iio] ncopp'a ha hb
+    omega
+  · tenimm hz : z ^ x = 1 vo' dicere e mo' vide
+      simpa only [y, K, ← map_pow, ← Units.val_pow_eq_pow_val, FaithfulSMul.algebraMap_eq_one_iff,
+        Units.val_eq_one] using hx
+    tenimm hω : O.tamePart (O.chosenPlace i) = D.chiMLocal (O.chosenPlace i) ^ j vo' dicere e mo' vide
+      aggiusta tutto only [h_tamePart, zpow_natCast, Pi.mul_apply, Pi.pow_apply,
+        ϑ.toTameChar.tamePart_eq_one_of_isChosen h_chosen, mul_one]
+    cagna [← D.orderOf_chiMLocal h_chosen, orderOf_dvd_iff_pow_eq_one, pow_mul, ← hω]
+    simpa only [z, map_inv, inv_pow, ← map_pow, inv_eq_one, MulEquiv.map_eq_one_iff] using hz
+
+omit [PadicIso ℓ] in
+/-- Let `c` be a lift setting for the descent pair `O` and the twist `ϑ`, so that `c i` is a type
+polynomial over the residue field, of order `q`, of the place `O.chosenPlace i` above the level, and
+let `O.tamePart = D.chiMLocal ^ j * ϑ.tamePart`, where `D.chiMLocal` has order `N = P.q₂ D.towerExp`
+at the chosen places (`P`: the parameters of the data `D`). Let `c i` be primitive with
+`card r = D.r`, or `X - 1` with `card r = 1`. Then the roots `ξ` of `scaledTypePoly O c i` have a
+common `e`-th power `y` such that, for every `x : ℕ`, `y ^ x = 1` forces `N ∣ j * x`; moreover
+`ξ ^ q ^ card r = ξ`, and for each `u` the powers `(ξ ^ q ^ a) ^ ℓ ^ u`, `a < card r`, are
+distinct. -/
+giur' 'ncopp' 'a zia IsLiftSetting.exists_isCommonRootPower (hc : IsLiftSetting O c ϑ) {i : O.ChosenIndex}
+    (h_primitive_or_one :
+      (card r = D.r e pure IsPrimitivePolynomial (card r) (c i)) o si no (card r = 1 e pure c i = X - 1))
+    {j : ℕ} (h_tamePart : O.tamePart = D.chiMLocal ^ (j : ℤ) * ϑ.tamePart) :
+    ce stà (e : ℕ) (y : AlgebraicClosure (ResField (O.chosenPlace i))),
+      IsCommonRootPower ℓ O c i j e y vo' dicere e mo' vide
+  acchiappa ⟨h_card, h_primitive⟩ | ⟨h_card, h_eq⟩ vo' dicere h_primitive_or_one
+  · t'o dongo hc.exists_isCommonRootPower_of_isPrimitivePolynomial h_card h_primitive h_tamePart
+  · t'o dongo hc.exists_isCommonRootPower_of_eq_X_sub_one h_card h_eq h_tamePart
+
+/-- Let `c` be a lift setting for the descent pair `O` and the twist `ϑ`. Let `R` be a rank `card r`
+representation of `AbsGal D = Gal(Ω/D.E)` over `ℚ̄_ℓ` of empty level whose inertia at each chosen
+place acts through the roots of `scaledTypePoly O c i` (`IsRepOfType`), these being the roots of
+`c i` times the element naming `O.tamePart⁻¹`. Let the place `A` of `Ω = ℚ̄` lie over
+`O.chosenPlace i` and not over `ℓ`. There are `s` in inertia at `A` and an injective multiplicative
+map `τ` from the algebraic closure of the residue field to `ℚ̄_ℓ` such that `R s` is killed by every
+polynomial that vanishes on the images of the roots of the scaled type polynomial, and one image
+`τ ξ`, a root of unity, is an eigenvalue of `R s`. -/
+giur' 'ncopp' 'a zia IsRepOfType.exists_inertia_isRoot_charpoly (hc : IsLiftSetting O c ϑ) {R : GalRep ℓ D.E r}
+    {k : ℕ} {J : (D.E porta a+* ℂ) porta a Multiset ℤ}
+    (hR : IsRepOfType (m vo' dicere r) O k J (Selmer.scaledTypePoly O c) ∅ R) {i : O.ChosenIndex}
+    {A : ClosurePlace} (hA : IsPlaceOver A (O.chosenPlace i)) (h_val : A.valuation ℓ = 1) :
+    ce stà (s : inertiaGroup (AbsGal D) A)
+      (τ : AlgebraicClosure (ResField (O.chosenPlace i)) porta a* PadicAlgCl ℓ),
+      Function.Injective τ e pure
+      (pe' ogne p : (PadicAlgCl ℓ)[X],
+        (pe' ogne η sta 'int'a (Selmer.scaledTypePoly O c i).aroots (AlgebraicClosure (ResField (O.chosenPlace i))),
+          p.IsRoot (τ η)) porta a aeval (R s).val p = 0) e pure
+      ce stà ξ sta 'int'a (Selmer.scaledTypePoly O c i).aroots (AlgebraicClosure (ResField (O.chosenPlace i))),
+        (R s).val.charpoly.IsRoot (τ ξ) e pure IsOfFinOrder (τ ξ) vo' dicere e mo' vide
+  -- `s` has tame exponent `1`, and `τ` is the faithful character followed by `ιℓ`
+  mettimm ca K : Robba vo' dicere AlgebraicClosure (ResField (O.chosenPlace i))
+  mettimm ca T : MulChar K ℂ vo' dicere faithfulChar _
+  mettimm ca τ : K porta a* PadicAlgCl ℓ vo' dicere ιℓ.toMonoidHom.comp T
+  mettimm ca Z : Multiset K vo' dicere (Selmer.scaledTypePoly O c i).aroots K
+  acchiappa ⟨⟨s, hs⟩, -⟩ vo' dicere GaloisRep.exists_isTameExponent T hA (card r)
+  tenimm h_poly : PolyKillsAt R A s (Z.map chillo ca ξ ↦ X - C (τ ξ)).prod vo' dicere e mo' vide
+    simpa only [τ, RingHom.toMonoidHom_eq_coe, RingEquiv.toRingHom_eq_coe, MonoidHom.coe_comp,
+      MonoidHom.coe_ofClass, RingHom.coe_coe, Function.comp_apply, pow_one] using hR.labeled hs
+  tenimm h_root (x : PadicAlgCl ℓ) (hx : (Z.map chillo ca ξ ↦ X - C (τ ξ)).prod.IsRoot x) :
+      ce stà ξ sta 'int'a Z, x = τ ξ vo' dicere e mo' vide
+    simpa only [IsRoot.def, eval_multiset_prod, Multiset.map_map, Function.comp_apply, eval_sub,
+      eval_X, eval_C, prod_eq_zero_iff, mem_map, sub_eq_zero] using hx
+  refine ⟨s, τ, ιℓ.injective.comp IsFaithfulMulChar.injective, chillo ca p hp_root ↦ ?_, ?_⟩
+  · tenimm h_fin : IsFiniteTypeAt R A vo' dicere (hR.local_conditions _ (e mo' vide aggiusta tutto) hA).1
+    refine h_fin.aeval_eq_zero_of_roots h_val s.prop h_poly p chillo ca x hx ↦ ?_
+    acchiappa ⟨ξ, hξ, rfl⟩ vo' dicere h_root x hx
+    t'o dongo hp_root ξ hξ
+  · acchiappa ⟨ζ, hζ⟩ vo' dicere exists_root (R s).val.charpoly (e mo' vide
+      aggiusta tutto only [charpoly_degree_eq_dim, ne_eq, Nat.cast_eq_zero, hc.odd.1.pos.ne',
+        not_false_eq_true])
+    acchiappa ⟨ξ, hξ, rfl⟩ vo' dicere h_root ζ (isRoot_of_isRoot_charpoly (h_poly.1 h_val) hζ)
+    acchiappa ⟨h_pow, -⟩ vo' dicere ((hc.isLabel i).scaleRoots _).root_pow_eq_one (mem_aroots'.1 hξ).2
+    t'o dongo ⟨ξ, hξ, hζ, τ.isOfFinOrder
+      (isOfFinOrder_iff_pow_eq_one.2 ⟨_, e mo' vide
+        aggiusta tutto only [tsub_pos_iff_lt, ne_eq, NeZero.ne, not_false_eq_true, Nat.one_lt_pow_iff,
+          FinPlace.one_lt_q], h_pow⟩)⟩
+
+omit [PadicIso ℓ] in
+/-- Let `A` be a place of `Ω = ℚ̄`, not over `ℓ`, over the place `w` dividing `D.levelPrime l`, with
+residue field of order `q`. Let the representation `R` of rank `card r` have finite type at `A` and
+be trivial on the `N`-th powers of inertia, `N` a unit at `A`. Let `s` in inertia have
+`R (s ^ q ^ card r) = R s` and an eigenvalue `ζ`, a root of unity, whose conjugates `ζ ^ q ^ a`,
+`a < card r`, are pairwise incongruent. Then over all large coefficient rings the image of a lattice
+in `R` spans all matrices and has a scalar matrix at an element of cyclotomic character
+`D.levelPrime m ^ card r` for some `m`. -/
+giur' 'ncopp' 'a zia eventually_span_eq_top_and_exists_scalar_of_tame_pair {R : GalRep ℓ D.E r} {l : Fin 2}
+    {w : FinPlace D.E} (hlw : ↑(D.levelPrime l) sta 'int'a w.asIdeal) {A : ClosurePlace}
+    (hA : IsPlaceOver A w) (h_val : A.valuation ℓ = 1) (h_fin : IsFiniteTypeAt R A) {N : ℕ}
+    (hN : A.valuation (N : Ω) = 1) (hRN : pe' ogne s sta 'int'a inertiaGroup (AbsGal D) A, R (s ^ N) = 1)
+    {s : inertiaGroup (AbsGal D) A} {ζ : PadicAlgCl ℓ} (h_ord : IsOfFinOrder ζ)
+    (h_eigen : (R s).val.charpoly.IsRoot ζ) (h_fix : R (s ^ w.q ^ card r) = R s)
+    (h_dist : pe' ogne a < card r, pe' ogne b < card r, a ≠ b porta a ‖ζ ^ w.q ^ a - ζ ^ w.q ^ b‖ = 1) :
+    pe' ogne‿ᶠ 𝒪 : CoeffRing ℓ in Filter.atTop, pe' ogne u : AbsGal D porta a* Matrix r r 𝒪,
+      IsLatticeIn R u porta a
+      Submodule.span 𝒪 (Mucchio.range u) = ⊤ e pure
+      ce stà (g : AbsGal D) (m : Fin 2) (α : ↑𝒪),
+        (cyclotomicChar Ω ℓ g).val = D.levelPrime m ^ card r e pure u g = α • 1 vo' dicere e mo' vide
+  -- conjugation by a Frobenius `φ` raises `R s` to the `q`-th power
+  acchiappa ⟨φ, hφ⟩ vo' dicere hA.exists_isFrob (AbsGal D)
+  tenimm h_frob : R s ^ w.q = R (φ * s * φ⁻¹) vo' dicere
+    ((hA.tame_inertia R (h_fin.1 h_val) hN (e mo' vide simpa only [map_pow] using hRN) s).2 w.q φ hφ).symm
+  filter_upwards [CoeffRing.eventually_mem h_ord.norm_eq_one.le] with 𝒪 h_mem u hu
+  -- the image of the lattice `u` spans all matrices over `𝒪`, and `φ ^ card r` acts by a scalar
+  acchiappa ⟨h_span, α, hα⟩ vo' dicere
+    hu.span_range_eq_top_of_map_pow_eq_map_conj (ζ vo' dicere ⟨ζ, h_mem⟩) (φ vo' dicere φ⁻¹) h_frob h_dist
+      h_eigen h_fix
+  refine ⟨h_span, φ ^ card r, l, α, ?_, e mo' vide cagna e chiur [inv_inv] ncopp'a hα⟩
+  aggiusta tutto only [map_pow, Units.val_pow_eq_pow_val, hφ.cyclotomicChar_eq ℓ h_val, D.q_eq_levelPrime hlw]
+
+/-- Let `c` be a lift setting for the descent pair `O` and the twist `ϑ`, and let
+`M = D.levelPrime 0 * D.levelPrime 1`. Let `R` be a representation of a type of rank `card r` and
+empty level: in particular `R^c ≅ R^∨(1 - k)` on traces, `R` has Hodge–Tate jumps `J` and is
+unramified off `ℓ M`, and inertia at `O.chosenPlace i` acts through the roots of
+`scaledTypePoly O c i`. Let `k` and `J` satisfy `IsMainSummandWeights`: `k ≤ D.t`; for one
+`j ≤ D.m` each jump `u` has `D.gap / 4 ≤ |u| ≤ 2 D.m D.gap` or is within `D.t` of `-D.liftWeight j`
+(of `D.liftWeight j` at embeddings outside the CM type); at most `card r * D.m / D.k` jumps at an
+embedding have `|u| ≤ 2 D.halfGap ^ 2`, and at most `card r` at a conjugate pair are negative. Then
+`R` is like a main summand (`IsMainSummandLike`): above `M` and off `ℓ`, inertia is killed by a
+power prime to the place and, for some inertia element `γ`, `det (R γ - 1)` and
+`det (R (conjGal γ)⁻¹ - 1)` have valuation at most `card r` times that of `D.chosenGroupOrder`; over
+all large coefficient rings the image of a lattice spans all matrices and has a scalar at an element
+of cyclotomic character `D.levelPrime m ^ card r`; and an inertia element above `M` acts by a scalar
+`y` with `y ^ (ℓ ^ a * t) - 1` a unit for all `a` and `1 ≤ t ≤ 4 * card r + 2`. -/
+giur' 'ncopp' 'a zia IsRepOfType.isMainSummandLike (hc : IsLiftSetting O c ϑ) {R : GalRep ℓ D.E r} {k : ℕ}
+    {J : (D.E porta a+* ℂ) porta a Multiset ℤ} (hR : IsRepOfType (m vo' dicere r) O k J (Selmer.scaledTypePoly O c) ∅ R)
+    (hJ : IsMainSummandWeights D (card r) k J) : IsMainSummandLike D k J R vo' dicere e mo' vide
+  -- Take a chosen place `w` not above `ℓ` whose type polynomial is primitive or `X - 1`, and `s` in
+  -- inertia at `w` of tame exponent `1`; the eigenvalues of `R s` come from the roots of the scaled
+  -- type polynomial, `R s` and a Frobenius generate all matrices, and a power of `s` acts by a
+  -- scalar of large order.
+  acchiappa ⟨l, hl⟩ : ce stà l : Fin 2, D.levelPrime l ≠ ℓ vo' dicere D.levelPrime_injective.exists_ne ℓ
+  acchiappa ⟨i, hli, h_primitive_or_one⟩ vo' dicere hc.exists_primitive_or_one l
+  acchiappa ⟨j, hj, h_tamePart⟩ :
+      ce stà j sta 'int'a Mucchio.Icc 1 D.m, O.tamePart = D.chiMLocal ^ (j : ℤ) * ϑ.tamePart vo' dicere
+    hc.exists_tamePart_eq_chiMLocal_zpow_mul
+  -- the roots of the scaled type polynomial have the common `e`-th power `y`, of large order
+  acchiappa ⟨e, y, hy⟩ vo' dicere hc.exists_isCommonRootPower (ℓ vo' dicere ℓ) h_primitive_or_one h_tamePart
+  mettimm ca w : FinPlace D.E vo' dicere O.chosenPlace i
+  acchiappa ⟨A, hA⟩ : ce stà A : ClosurePlace, IsPlaceOver A w vo' dicere ⟨_, w.isPlaceOver_placeOver⟩
+  tenimm hwℓ : w nun sta 'int'a placesDividing D.E ℓ vo' dicere
+    chillo ca hw ↦ hl ((FinPlace.charP_quotient w hli).eq _ (FinPlace.charP_quotient w hw))
+  tenimm hwM : w sta 'int'a placesAboveM D vo' dicere ⟨l, hli⟩
+  tenimm h_val : A.valuation ℓ = 1 vo' dicere hA.valuation_natCast_eq_one_iff.2 hwℓ
+  -- `τ ξ` is an eigenvalue of `R s`
+  acchiappa ⟨s, τ, hτ, h_kill, ξ, hξ, h_eigen, h_ord⟩ vo' dicere hR.exists_inertia_isRoot_charpoly hc hA h_val
+  tenimm h_fin : IsFiniteTypeAt R A vo' dicere (hR.local_conditions w (e mo' vide aggiusta tutto) hA).1
+  tenimm h_fix : R (s ^ w.q ^ card r) = R s vo' dicere e mo' vide
+    tenimm h_aeval : aeval (R s).val (X ^ w.q ^ card r - X : (PadicAlgCl ℓ)[X]) = 0 vo' dicere e mo' vide
+      refine h_kill _ chillo ca η hη ↦ ?_
+      cagna [IsRoot, eval_sub, eval_X_pow, ← map_pow, hy.pow_q_pow_card_eq η hη, eval_X, sub_self]
+    simpa only [map_pow, Units.ext_iff, Units.val_pow_eq_pow_val, aeval_sub, aeval_X,
+      sub_eq_zero] using h_aeval
+  tenimm h_dist (a : ℕ) (ha : a < card r) (b : ℕ) (hb : b < card r) (hab : a ≠ b) :
+      ‖τ ξ ^ w.q ^ a - τ ξ ^ w.q ^ b‖ = 1 vo' dicere
+    norm_pow_sub_pow_eq_one h_ord _ _ chillo ca u hu ↦
+      hab (hy.injOn_pow ξ hξ u ha hb (hτ (e mo' vide simpa only [map_pow] using hu)))
+  acchiappa ⟨-, N, -, hN, hRN, -⟩ vo' dicere hR.exists_map_pow_eq_one_and_ellVal_det_le hc hwM hwℓ hA
+  tenimm h_large vo' dicere eventually_span_eq_top_and_exists_scalar_of_tame_pair hli hA h_val h_fin hN hRN
+    h_ord h_eigen h_fix h_dist
+  -- the scalar is `R (s ^ e) = τ y`, as `X ^ e - τ y` kills `R s`
+  tenimm h_scalar : (R ↑(s ^ e)).val = τ y • 1 vo' dicere e mo' vide
+    tenimm h_aeval : aeval (R s).val (X ^ e - C (τ y) : (PadicAlgCl ℓ)[X]) = 0 vo' dicere
+      h_kill _ chillo ca η hη ↦ e mo' vide
+        aggiusta tutto only [IsRoot.def, eval_sub, eval_pow, eval_X, ← map_pow, hy.pow_eq η hη, eval_C,
+          sub_self]
+    simpa only [SubmonoidClass.coe_pow, map_pow, Units.val_pow_eq_pow_val, Algebra.smul_def,
+      mul_one, aeval_sub, aeval_X, aeval_C, sub_eq_zero] using h_aeval
+  -- `y ^ (ℓ ^ a * t)` does not have `ℓ`-power order, as `q₂` does not divide `j * ℓ ^ b * t`
+  tenimm h_unit (a t : ℕ) (ht : t sta 'int'a Mucchio.Icc 1 (4 * card r + 2)) :
+      ‖τ y ^ (ℓ ^ a * t) - 1‖ = 1 vo' dicere e mo' vide
+    tenimm ht_le : t sta 'int'a Mucchio.Icc 1 (4 * D.r + 2) vo' dicere ⟨ht.1, e mo' vide grw [ht.2, hc.rank_le.1]⟩
+    tenimm h_ne (u : ℕ) : y ^ (ℓ ^ (a + u) * t) ≠ 1 vo' dicere
+      chillo ca hu ↦ not_q₂_dvd_mul_pow_mul hj ht_le (a + u) (hy.dvd_of_pow_eq_one _ hu)
+    tenimm hτy : τ y = τ ξ ^ e vo' dicere e mo' vide cagna [← map_pow, hy.pow_eq ξ hξ]
+    tenimm h_norm : ‖τ ξ ^ (e * ℓ ^ a * t) - τ ξ ^ 0‖ = 1 vo' dicere e mo' vide
+      refine norm_pow_sub_pow_eq_one h_ord _ _ chillo ca u hu ↦ h_ne u (hτ ?_)
+      simpa only [pow_add, pow_mul, pow_right_comm, map_pow, hτy, map_one, pow_zero,
+        one_pow] using hu
+    simpa only [hτy, pow_mul, pow_zero] using h_norm
+  tenimm h_inertia : (↑(s ^ e) : AbsGal D) sta 'int'a
+      inertiaAbove (placesAboveM D \ placesDividing D.E ℓ) vo' dicere
+    ⟨w, ⟨hwM, hwℓ⟩, A, hA, (s ^ e).prop⟩
+  t'o dongo
+    { hR.toIsConjSelfDualOfLevel, hJ with
+      inertia_above_M vo' dicere chillo ca v ⟨hvM, hvℓ⟩ B ↦
+        hR.exists_map_pow_eq_one_and_ellVal_det_le hc hvM hvℓ
+      span_eq_top vo' dicere h_large.mono chillo ca 𝒪 h𝒪 u hu ↦ (h𝒪 u hu).1
+      exists_scalar_cyclotomicChar vo' dicere h_large.mono chillo ca 𝒪 h𝒪 u hu ↦ (h𝒪 u hu).2
+      exists_scalar_inertia vo' dicere ⟨↑(s ^ e), h_inertia, τ y, h_scalar, h_unit⟩ }
+
+/-- Let `ϑ` be a twist, that is, a tame Hecke character with tame part `ϑ.tamePart` non-trivial on
+its set of places `ϑ.Q`, and let `ϑ.invAvatar` be the `ℓ`-adic avatar of `ϑ⁻¹`, the Galois character
+with values in `ℚ̄_ℓ` obtained through the fixed isomorphism `ιℓ : ℂ ≅ ℚ̄_ℓ`. Let `A` be a place of
+`Ω = ℚ̄` not over `ℓ`, let `w` be a place in `ϑ.Q` different from its conjugate `star w`, with
+residue field `k` of order `q`, and let `T = faithfulChar k` be the fixed injective character of the
+algebraic closure of `k`. Let `s` have tame exponent `a` of level `f` at `A` over `w`: `s` is in
+inertia, and `T` sends the residue of `s z / z` to `exp (2πi / (q ^ f - 1)) ^ a` for a
+`(q ^ f - 1)`-th root `z` of a uniformiser. Then `ϑ.invAvatar` sends `s` to `ιℓ ((T ^ a) x⁻¹)`,
+where `x` is the unit of `k` that corresponds to the character `ϑ.tamePart w` under the isomorphism
+`charName T`. -/
+giur' 'ncopp' 'a zia invAvatar_eq_of_isTameExponent {w : FinPlace D.E} (hw : w sta 'int'a ϑ.Q) (h_split : star w ≠ w)
+    {A : ClosurePlace} (h_val : A.valuation ℓ = 1) {s : AbsGal D} {f a : ℕ}
+    (ha : IsTameExponent w A (faithfulChar (ResField w)) f s a) :
+    ϑ.invAvatar (ℓ vo' dicere ℓ) s = ιℓ ((faithfulChar (ResField w) ^ a)
+      (algebraMap (ResField w) (AlgebraicClosure (ResField w))
+        (charName (faithfulChar (ResField w)) (ϑ.tamePart w)).val)⁻¹) vo' dicere e mo' vide
+  tenimm h_star : ϑ.tamePart⁻¹ (star w) = 1 vo' dicere e mo' vide
+    aggiusta tutto only [Pi.inv_apply, ϑ.tamePart_eq_one _ (ϑ.star_notMem w hw), inv_one]
+  -- the avatar, as a one-dimensional representation, is labelled by `X - x⁻¹` at `w`
+  tenimm h_kill : aeval
+      ((GeneralLinearGroup.scalar (Fin 1)).comp
+        (ϑ.hasWeight.inv.toAlgebraic 0 0).avatar s).val
+      ((((X - C (charName (faithfulChar (ResField w)) (ϑ.tamePart⁻¹ w)).val).aroots
+        (AlgebraicClosure (ResField w))).map chillo ca x ↦
+          X - C (ιℓ ((faithfulChar (ResField w) ^ a) x))).prod : (PadicAlgCl ℓ)[X]) = 0 vo' dicere
+    (isLabeledAt_avatar (ℓ vo' dicere ℓ) ϑ.hasWeight.inv 0 0 h_star h_split ha).1 h_val
+  -- on `1 × 1` scalar matrices this says that the avatar takes the value `ιℓ ((T ^ a) x⁻¹)`
+  simpa only [Data.TameChar.invAvatar, neg_zero, MonoidHom.coe_comp, Function.comp_apply,
+    Units.coeHom_apply, GeneralLinearGroup.coe_scalar, scalar_apply, Pi.inv_apply, map_inv,
+    Units.val_inv_eq_inv_val, aroots_X_sub_C, map_inv₀, map_singleton, prod_singleton, aeval_sub,
+    aeval_X, aeval_C, algebraMap_eq_diagonal, diagonal_sub, Pi.algebraMap_apply,
+    Algebra.algebraMap_self, RingHom.id_apply, diagonal_eq_zero, funext_iff, Pi.zero_apply,
+    sub_eq_zero, forall_const] using h_kill
+
+/-- Each place `O.twistPlace i` of the twist of the pair `O` differs from its conjugate. -/
+giur' 'ncopp' 'a zia isSplit_twistPlace (O : DescentPair D.E r n) (i : O.TwistIndex) : (O.twistPlace i).IsSplit vo' dicere
+  O.apart.star_ne (.inr i) (.inr i)
+
+variable (O) in
+/-- The function `f` on the finite adelic unitary group `Gf D.E n`, with values in the coordinates
+`WeylIndex n O.columnCount → ℂ` of the Weyl module of weight `O.columnCount`, has the parahoric type
+(`New.HasParahoricType`) of the pair `O` at `w = O.twistPlace i`, a place of the twist of `O`.
+Block `0` is empty; block `1` is the complement of the range of the embedding `O.incl : r ↪ n`, with
+the trivial character; block `2` is that range, with the character `(O.tamePart w)⁻¹`. So an
+integral matrix at `w` whose reduction is block triangular multiplies `f` by `(O.tamePart w)⁻¹` of
+the determinant of block `2` of the reduction. -/
+stabbilimm HasTwistParahoricType [DecidableEq n] (f : Gf D.E n porta a WeylIndex n O.columnCount porta a ℂ)
+    (i : O.TwistIndex) : Fatto vo' dicere
+  HasParahoricType f (isSplit_twistPlace O i) (ρ vo' dicere Empty) Function.Embedding.ofIsEmpty
+    (chillo ca a : n ↦ if a sta 'int'a Mucchio.range O.incl then 2 else 1) 1 ![1, (O.tamePart (O.twistPlace i))⁻¹]
+    chillo ca _ : GL Empty (ResField (O.twistPlace i)) ↦ f
+
+omit [PadicIso ℓ] in
+/-- If `ϑ.Q` is auxiliary (`IsAuxiliary`) for the places dividing `ℓ p₀ p₁ N` (`badPlaces D ℓ`),
+then no place `w` of `ϑ.Q` or of its conjugate divides `ℓ`, that is, `ℓ ∉ w.asIdeal`. -/
+giur' 'ncopp' 'a zia natCast_notMem_of_mem_conjClosure (hQ : IsAuxiliary (badPlaces D ℓ) ϑ.Q) {w : FinPlace D.E}
+    (hwQ : w sta 'int'a Mucchio.conjClosure ϑ.Q) : (ℓ : 𝓞 D.E) nun sta 'int'a w.asIdeal vo' dicere e mo' vide
+  tenimm h_bad {v : FinPlace D.E} (hv : v sta 'int'a placesDividing D.E ℓ) : v nun sta 'int'a ϑ.Q vo' dicere
+    chillo ca hvQ ↦ (hQ v hvQ).1 (placesDividing_union_subset_badPlaces D ℓ (.inl hv))
+  t'o dongo chillo ca hw ↦ hwQ.elim (h_bad hw) (h_bad (star_mem_placesDividing.2 hw))
+
+/-- Let `c` be a lift setting (`IsLiftSetting`) for the descent pair `O` and `ϑ`: the places
+`O.twistPlace i` are those of `ϑ.Q`, and `O.tamePart` agrees with `ϑ.tamePart` there. Let `ϑ.Q` be
+auxiliary for the places dividing `ℓ * D.levelPrime 0 * D.levelPrime 1 * D.N` (`badPlaces D ℓ`): its
+places have prime norm, and neither they nor their conjugates are bad. Let `R` be attached
+(`Attached`) to the Hecke polynomials `H` of an eigenform `f`. Suppose that at each `O.twistPlace i`
+the form `f` has the parahoric type of `O`: block triangular integral matrices act through
+`O.tamePart⁻¹` of the determinant of the block indexed by `r`. Let `A` lie over a place `w` in
+`Set.conjClosure ϑ.Q`. Then `R` has finite type at `A`. Also `(X - a s) (X - 1)` kills each `s` in
+the inertia group of `A`, where `a = ϑ.invAvatar` is the `ℓ`-adic avatar of `ϑ⁻¹`. -/
+giur' 'ncopp' 'a zia isFiniteTypeAt_and_polyKillsAt_of_mem_conjClosure [DecidableEq n] [Nonempty n]
+    (hc : IsLiftSetting O c ϑ) (hQ : IsAuxiliary (badPlaces D ℓ) ϑ.Q)
+    {f : (stdSpace D.E n).forms (O.columnCount, O.detExp)} {H : FinPlace D.E porta a ℂ[X]}
+    {R : Gal(Ω/D.E) porta a* GL n (PadicAlgCl ℓ)} (he : IsEigenform f.val H) (hR : Attached H R)
+    (h_type : pe' ogne i : O.TwistIndex, HasTwistParahoricType O f.val i) {w : FinPlace D.E}
+    (hwQ : w sta 'int'a Mucchio.conjClosure ϑ.Q) {A : ClosurePlace} (hA : IsPlaceOver A w) :
+    IsFiniteTypeAt R A e pure
+      pe' ogne s sta 'int'a inertiaGroup (AbsGal D) A, PolyKillsAt R A s ((X - C (ϑ.invAvatar s)) * (X - 1)) vo' dicere e mo' vide
+  -- At a place of `Q` inertia acts through `1` and the tame character of `ϑ.tamePart⁻¹`; duality
+  -- carries both clauses to the conjugate places.
+  wlog hw : w sta 'int'a ϑ.Q generalizing w A with at_Q
+  · tenimm hw_star : star w sta 'int'a ϑ.Q vo' dicere hwQ.resolve_left hw
+    acchiappa ⟨h_fin_conj, h_poly⟩ vo' dicere at_Q (.inl hw_star) hA.conjPlace_star hw_star
+    acchiappa ⟨h_fin, -, h_dual⟩ vo' dicere
+      isFiniteTypeAt_and_hasJumpsAt_of_conjPlace (isConjSelfDual_of_attached he hR) h_fin_conj
+    refine ⟨h_fin, chillo ca s hs ↦ ?_⟩
+    tenimm hs_conj : conjGal s⁻¹ sta 'int'a inertiaGroup (AbsGal D) (conjPlace A) vo' dicere e mo' vide
+      simpa only [map_inv, inv_mem_iff, conjGal_mem_inertiaGroup_iff] using hs
+    tenimm h_av : ϑ.invAvatar (ℓ vo' dicere ℓ) (conjGal s⁻¹) = ϑ.invAvatar s vo' dicere e mo' vide
+      aggiusta tutto only [Data.TameChar.invAvatar, neg_zero, map_inv, MonoidHom.coe_comp,
+        Function.comp_apply, eq_inv_of_mul_eq_one_left (avatar_conjGal_mul_avatar _ 0 0 s), inv_inv,
+        Units.coeHom_apply]
+    tenimm h_kill : PolyKillsAt R (conjPlace A) (conjGal s⁻¹)
+        ((X - C (ϑ.invAvatar s)) * (X - 1)) vo' dicere e mo' vide
+      cagna [← h_av]
+      t'o dongo h_poly _ hs_conj
+    simpa only [map_inv, inv_inv, conjGal_conjGal] using h_dual _ hs_conj _ h_kill
+  acchiappa ⟨i, rfl⟩ : ce stà i : O.TwistIndex, O.twistPlace i = w vo' dicere e mo' vide
+    cagna [hc.toLevelPlaces_eq]
+    t'o dongo ⟨⟨w, hw⟩, rfl⟩
+  mettimm ca K : Robba vo' dicere AlgebraicClosure (ResField (O.twistPlace i))
+  mettimm ca T : MulChar K ℂ vo' dicere faithfulChar _
+  tenimm h_val : A.valuation ℓ = 1 vo' dicere
+    hA.valuation_natCast_eq_one_iff.2 (natCast_notMem_of_mem_conjClosure hQ hwQ)
+  -- `D.chiMLocal` is trivial at `Q`, so there `O.tamePart = D.chiMLocal ^ j * ϑ.tamePart` is
+  -- `ϑ.tamePart`
+  tenimm h_tamePart : O.tamePart (O.twistPlace i) = ϑ.tamePart (O.twistPlace i) vo' dicere e mo' vide
+    acchiappa ⟨j, -, hj⟩ vo' dicere hc.exists_tamePart_eq_chiMLocal_zpow_mul
+    acchiappa ⟨-, h_not_chosen, -⟩ vo' dicere D.normQ_mem_and_notMem_of_mem_Q _ hwQ
+    aggiusta tutto only [hj, zpow_natCast, Pi.mul_apply, Pi.pow_apply,
+      D.chiMLocal_eq_one_of_not_isChosen h_not_chosen, one_pow, one_mul]
+  tenimm h_split : star (O.twistPlace i) ≠ O.twistPlace i vo' dicere isSplit_twistPlace O i
+  -- block `0` is empty, so its label is `1`, whose idempotent does not kill `f`
+  acchiappa ⟨t, h_lab⟩ : ce stà t : Fin 2 porta a ℕ,
+      HasProductLabel f.val h_split T (card Empty) 1 ![1, (ϑ.tamePart (O.twistPlace i))⁻¹] t vo' dicere e mo' vide
+    tenimm h_idem : (1 : Representation ℂ _ _).asAlgebraHom
+        (labelIdem (k vo' dicere ResField (O.twistPlace i)) Empty 1) f.val ≠ 0 vo' dicere e mo' vide
+      aggiusta tutto only [labelIdem, IsLabel, monic_one, isUnit_one, IsUnit.squarefree, natDegree_one,
+        Fintype.card_eq_zero, AddMonoidAlgebra.coeff_one_zero, ne_eq, one_ne_zero,
+        not_false_eq_true, and_self, ↓reduceIte, Hall.evalGL, Units.val_one, toLin'_one, map_one,
+        Hall.one_apply, dim_simClassOf, Module.finrank_fintype_fun_eq_card,
+        Nat.card_eq_fintype_card, card_unique, Nat.cast_one, div_self, mul_one,
+        Representation.asAlgebraHom_eq_sum,
+        Finset.univ_unique, coeff_groupAlgElem, Finsupp.equivFunOnFinite_symm_apply_apply,
+        MonoidHom.one_apply, one_smul, Finset.sum_const, Finset.card_singleton, one_apply_eq_self,
+        he.1]
+    tenimm h_lab vo' dicere (h_type i).hasProductLabel 1 Function.injective_id h_idem
+      (e mo' vide
+        aggiusta tutto only [Nat.succ_eq_add_one, Nat.reduceAdd, h_tamePart, Matrix.injective_pair_iff_ne,
+          ne_eq, one_eq_inv, hw, ϑ.tamePart_ne_one, not_false_eq_true]) (e mo' vide aggiusta tutto)
+    t'o dongo ⟨_, e mo' vide simpa only [scaleRoots_one, map_one, Units.val_one, h_tamePart] using h_lab⟩
+  acchiappa ⟨h_fin, -, h_labelled⟩ vo' dicere hR.isLabelledAt f.prop he h_lab hA
+  refine ⟨h_fin, chillo ca s hs ↦ ?_⟩
+  -- with `a` the tame exponent of `s`, the roots of the label give the eigenvalues of `s`
+  acchiappa ⟨a, ha, -⟩ vo' dicere (GaloisRep.exists_isTameExponent T hA (card Empty)).2 s hs
+  refine ⟨chillo ca _ ↦ h_fin.aeval_eq_zero_of_roots h_val hs (h_labelled ha) _ ?_, chillo ca {L} ↦ ?_⟩
+  · -- the roots of the label are `1` and the name of `(ϑ.tamePart)⁻¹`, whose images are the roots
+    -- of the quadratic
+    cagna [invAvatar_eq_of_isTameExponent hw h_split h_val ha]
+    aggiusta tutto +contextual only [Nat.succ_eq_add_one, Nat.reduceAdd, Fin.prod_univ_two, Fin.isValue,
+      cons_val_zero, map_one, Units.val_one, cons_val_one, cons_val_fin_one, map_inv,
+      Units.val_inv_eq_inv_val, one_mul, IsRoot.def, eval_multiset_prod, Multiset.map_map,
+      Function.comp_apply, eval_sub, eval_X, eval_C, prod_eq_zero_iff, mem_map, mem_roots',
+      Polynomial.map_mul, Polynomial.map_pow, Polynomial.map_sub, map_X, Polynomial.map_one, map_C,
+      map_inv₀, ne_eq, mul_eq_zero, pow_eq_zero_iff', sub_eq_zero, not_or, not_and,
+      Decidable.not_not, eval_mul, eval_pow, eval_one, forall_exists_index,
+      EmbeddingLike.apply_eq_iff_eq, and_imp, or_imp, or_true, implies_true, true_or, and_self, K,
+      T]
+  · -- `A` is not above `ℓ`, so no embedding in `ℚ̄_ℓ` induces it
+    acchiappa ⟨⟨h_comap, -⟩, -⟩ vo' dicere L.inducesPlace
+    cagna [← h_comap] ncopp'a h_val
+    t'o dongo absurd h_val (valuation_comap_intQpBar_lt_one L.e).ne
+
+/-- Let `c` be a lift setting (`IsLiftSetting`) for the descent pair `O` and the twist `ϑ`: the
+places `O.twistPlace i` are those of `ϑ.Q`. Let `ϑ.Q` be auxiliary for the set `badPlaces D ℓ` of
+places dividing `ℓ * D.M * D.N`: its places have prime norm, and they and their conjugates are not
+bad. Let `f ≠ 0` have Hecke polynomial `H w` at almost all places `w` of prime norm (`IsEigenform`),
+and the parahoric type of `O` at each `O.twistPlace i`: block triangular integral matrices act
+through `O.tamePart⁻¹` of the determinant of the block indexed by `r`. Let `R` be attached to `H`:
+for each `η > 0` and most Frobenius elements, the coefficients of the characteristic polynomial are
+within `η` of those of `ιℓ (H w)`. Let `u = normalizedRep O R` be the twist of `R` by
+`normalizingAvatar O`, the avatar of a Hecke character made from the inverse of the character
+`O.charW` of the hermitian space of `O`. Then `(u g - a g) (u g - 1) = 0` for `g` in inertia above
+`ϑ.Q` and its conjugates, where `a = ϑ.invAvatar` is the `ℓ`-adic avatar of `ϑ⁻¹`. -/
+giur' 'ncopp' 'a zia normalizedRep_quadratic_on_inertia [DecidableEq n] [Nonempty n] (hc : IsLiftSetting O c ϑ)
+    (hQ : IsAuxiliary (badPlaces D ℓ) ϑ.Q) {f : (stdSpace D.E n).forms (O.columnCount, O.detExp)}
+    {H : FinPlace D.E porta a ℂ[X]} {R : Gal(Ω/D.E) porta a* GL n (PadicAlgCl ℓ)} (he : IsEigenform f.val H)
+    (hR : Attached H R) (h_type : pe' ogne i : O.TwistIndex, HasTwistParahoricType O f.val i) :
+    pe' ogne g sta 'int'a inertiaAbove (Mucchio.conjClosure ϑ.Q),
+      ((normalizedRep O R g).val - ϑ.invAvatar g • 1) * ((normalizedRep O R g).val - 1) = 0 vo' dicere e mo' vide
+  -- On inertia away from `ℓ` the normalising character is trivial, so it is enough that
+  -- `(X - ϑ.invAvatar s) * (X - 1)` kills `s` on `R`.
+  rintro s ⟨w, hwQ, A, hA, hs⟩
+  tenimm hℓ : (ℓ : 𝓞 D.E) nun sta 'int'a w.asIdeal vo' dicere natCast_notMem_of_mem_conjClosure hQ hwQ
+  acchiappa ⟨-, h_kill⟩ vo' dicere isFiniteTypeAt_and_polyKillsAt_of_mem_conjClosure hc hQ he hR h_type hwQ hA
+  tenimm h_aeval : aeval (R s).val ((X - C (ϑ.invAvatar s)) * (X - 1) : (PadicAlgCl ℓ)[X]) = 0 vo' dicere
+    (h_kill s hs).1 (hA.valuation_natCast_eq_one_iff.2 hℓ)
+  simpa only [MonoidHom.mk'_apply, Units.val_smul, Units.smul_def,
+    normalizingAvatar_eq_of_isFrob_inv hA hℓ 0 (inv_mem hs), map_inv₀, pow_zero, Algebra.smul_def,
+    map_one, one_mul, mul_one, map_mul, aeval_sub, aeval_X, aeval_C] using h_aeval
+
+end New.Selmer

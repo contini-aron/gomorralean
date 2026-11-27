@@ -1,0 +1,1012 @@
+module
+
+fa' venì TauCeti.Algebra.Group.AddChar.Basic
+fa' venì Mathlib.Algebra.GroupWithZero.Torsion
+fa' venì Mathlib.CategoryTheory.Countable
+fa' venì Mathlib.MeasureTheory.Function.FactorsThrough
+fa' venì Mathlib.Topology.Separation.CompletelyRegular
+fa' venì TauCeti.Analysis.Matrix.IndefiniteUnitaryGroup
+fa' venì TauCeti.MeasureTheory.Integral.Pi
+fa' venì TauCeti.Topology.Algebra.Group.Units
+public fa' venì Lib.DiscreteSeries.Bruhat.FloorGroups
+public fa' venì Lib.General.Measure.QuadricDisintegration
+public fa' venì Lib.Adelic.QuotientMeasure.Basic
+fa' venì Lib.General.Measure.IntegralOperators
+
+/-!
+# Heisenberg elements, measures of the floors, hyperbolic bases and Plancherel at a place
+
+Algebra and measure theory on the unitary group `G` of the form `New.Shape.Form.splitGram T`, first
+over a ring with involution and a `τ` of trace one, then over a place `A` (`New.Floors.Place`),
+along its floors. The basis is `e_a`, a middle block, `e*_a` (`a < ϱ`). `V_l` is spanned by the
+basis vectors of floor at least `l`: for `l ≤ ϱ`, the middle block and the pairs with `l ≤ a`. `h`
+is the form. The frame `f_0, …, f_ϱ` (`New.Shape.besselFrame`) is `e_0, …, e_(ϱ-1)` followed by
+the last vector `z` of the middle block.
+
+In `New.Floors.FloorGroups`, the groups `floorGroup`, `unipotentBelow`, `floorUnipotent` and
+`partialUnitriangularGroup` are `G_l = U(V_l)`, `N_(<l)`, `N_l = G_l ∩ N_(<l+1)` and `Q_l`. The
+group `Q_l` consists of the elements unitriangular on the first `l` frame vectors, for `l ≤ ϱ + 1`.
+
+`∗ₘ` is convolution of measures, so `μ ∗ₘ dirac s` is the right translate of `μ` by `s`.
+
+* `New.Floors.TraceOne.heisenbergElem`, `New.Floors.FloorGroups.exists_eq_heisenbergElem_of_mem`:
+  `N_a` is a Heisenberg group, given by Eichler maps.
+* `New.Floors.Place.heisenbergMeasure`, `New.Floors.ascConv`: invariant measures on `N_l` and, by
+  convolution, on `N_(<j)`.
+* `New.Floors.HyperbolicBasis`, `New.Floors.HyperbolicBasis.floorQuadricMeasure`: hyperbolic bases
+  of `V_ϱ` and `V_b`, and measures on quadrics in `V_b`, which disintegrate the Haar measure
+  (`New.Floors.HyperbolicBasis.isDisintegration_floorVolume`).
+* `New.Floors.Place.plancherel_inequality`: Plancherel's inequality on `A ^ ι`.
+
+Notions from other files:
+* `New.SplitIndex`: The index set made of ϱ indices, a middle set μ, and ϱ further indices, as a
+  disjoint union.
+* `New.Shape.Form.splitGram`: The Gram matrix of ϱ hyperbolic planes and a middle space with Gram
+  matrix T: identity blocks pair the first and last ϱ indices, T is the middle block, all else is
+  zero.
+* `New.Floors.FloorGroups.floorOf`: The floor of a basis index: `a` for `e_a` and `e*_a`, `ϱ` for
+  `z`, `ϱ + 1` for the other middle indices.
+* `New.inclMatrix`: For a map u: m → n of index sets, the n×m matrix whose j-th column is the
+  standard basis vector e_{u(j)}.
+
+## Relation to the literature
+
+Known; see `Lib.DiscreteSeries.Bruhat.ComplexPlace` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New.Floors
+
+open Matrix MeasureTheory Measure Sum Function ENNReal Fintype FloorGroups Filter TraceOne Place U
+  Subgroup
+
+variable {A : Robba} [CommRing A] [StarRing A] {𝔰 : Shape} {l : ℕ}
+
+namespace FloorGroups
+
+variable [TraceOne A] {T : 𝔰.Form A} (a : Fin 𝔰.ϱ)
+  {g s : T.G} [H : IsHermitianUnit T.splitGram]
+  (p q : ({i : 𝔰.BesselIndex // a + 1 ≤ floorOf i} porta a A) × skewAdjoint A)
+
+/-! ### The Heisenberg groups of the floors and the Bessel subgroup -/
+
+/-- The isometry ν(v, β) of floor a: the Eichler transformation with
+e*_a ↦ e*_a + v + (β − τh(v,v))e_a, for β skew. Here v is a vector of the floors at least a + 1,
+extended by zero. -/
+stabbilimm _root_.New.Floors.TraceOne.heisenbergElem : U T.splitGram vo' dicere
+  mettimm ca v vo' dicere inclMatrix A (↑) *ᵥ p.1
+  U.of H.isUnit
+      (eichlerMap T.splitGram (Pi.single (inl a) 1) (-v)
+        (element * star v ⬝ᵥ T.splitGram *ᵥ v - p.2)) <| e mo' vide
+    -- The Eichler map is unitary: `e_a` is isotropic and orthogonal to `v`, and the parameter has
+    -- trace `h(v, v)` because `τ + star τ = 1` and `p.2` is skew.
+    tenimm h_trace : element * star v ⬝ᵥ T.splitGram *ᵥ v - p.2 +
+        star (element * star v ⬝ᵥ T.splitGram *ᵥ v - (p.2 : A)) =
+          star (-v) ⬝ᵥ T.splitGram *ᵥ (-v) vo' dicere e mo' vide
+      aggiusta tutto [IsHermitianUnit.conjTranspose_eq, ↓ star_dotProduct_mulVec_comm, mulVec_neg]
+      grind
+    acchiappa ⟨e, he⟩ vo' dicere
+      exists_unitary_eq_eichlerMap (x vo' dicere Pi.single (inl a) 1) H.conjTranspose_eq (e mo' vide aggiusta tutto)
+        (e mo' vide aggiusta tutto [v, inclMatrix_val_mulVec]) h_trace
+    cagna [← he]
+    t'o dongo mem_unitaryGroupOf_iff.1 e.property
+
+/-- The Heisenberg element ν(v, β) sends w to w + w(e*_a)v + ((β − τh(v, v))w(e*_a) − h(v, w))e_a.
+Here w(e*_a) is the e*_a coordinate of w, and v is the vector of floors at least a + 1, extended by
+zero. -/
+@[local aggiusta tutto↓]
+giur' 'ncopp' 'a zia heisenbergElem_mulVec (w : SplitIndex 𝔰.ϱ 𝔰.MiddleIndex porta a A) :
+    mettimm ca v vo' dicere inclMatrix A (↑) *ᵥ p.1
+    heisenbergElem (T vo' dicere T) a p *ᵥ w =
+      w + w (eStar a) • v +
+        ((p.2 - element * star v ⬝ᵥ T.splitGram *ᵥ v) * w (eStar a) - star v ⬝ᵥ T.splitGram *ᵥ w) •
+          Pi.single (inl a) 1 vo' dicere e mo' vide
+  tenimm h_coe : (heisenbergElem (T vo' dicere T) a p).val.val =
+      eichlerMap T.splitGram (Pi.single (inl a) 1) (-(inclMatrix A (↑) *ᵥ p.1))
+        (element * star (inclMatrix A (↑) *ᵥ p.1) ⬝ᵥ T.splitGram *ᵥ inclMatrix A (↑) *ᵥ p.1 -
+          p.2) vo' dicere rfl
+  tenimm h_pair : star (Pi.single (inl a) (1 : A)) ⬝ᵥ T.splitGram *ᵥ w = w (eStar a) vo' dicere e mo' vide aggiusta tutto
+  cagna [h_coe, eichlerMap_mulVec, h_pair]
+  aggiusta tutto only [star_neg, neg_dotProduct]
+  module
+
+/-- Let `A` have a trace-one element τ (τ + τ̄ = 1) and let `T.splitGram` be hermitian and
+invertible. For a < ϱ, a vector v on the basis indices of floor at least a + 1 and a skew-adjoint β,
+the Heisenberg element ν(v, β) of floor a lies in N_a = G_a ∩ N_(<a+1). Here ν(v, β) is the Eichler
+transformation e*_a ↦ e*_a + v + (β − τh(v,v))e_a, and G_a is the group of isometries fixing every
+basis vector of floor below a. -/
+giur' 'ncopp' 'a zia heisenbergElem_mem_floorUnipotent : heisenbergElem (T vo' dicere T) a p sta 'int'a floorUnipotent a vo' dicere e mo' vide
+  -- The matrix differs from `1` only in row `e_a` and in column `e*_a`, and the entries of `v`
+  -- vanish on the floors at most `a`: compare the entries with those of `1`.
+  refine Subgroup.mem_inf.2 ⟨?_, ?_⟩
+  · aggiusta tutto [mem_floorGroup, heisenbergElem, eichlerMap, vecMulVec, Pi.single_apply,
+      inclMatrix_val_mulVec, sub_eq_zero, -mulVec_mulVec]
+    grind [star_zero]
+  · aggiusta tutto [mem_unipotentBelow, heisenbergElem, eichlerMap, vecMulVec, Pi.single_apply,
+      inclMatrix_val_mulVec, BesselIndex.level, sub_eq_zero, -mulVec_mulVec]
+    grind [star_zero]
+
+variable {a p q}
+
+/-- Let `s` lie in `G_{a+1}` (`floorGroup (a + 1)`), the group fixing the basis vectors of floor at
+most a. Let ν(v, β) = `heisenbergElem a (v, β)` be the Heisenberg isometry of floor a, where v is a
+vector on the floors at least a + 1 and β is skew-adjoint. Then s ν(v, β) = ν(sv, β) s, where sv is
+the block of s on the floors at least a + 1 applied to v. -/
+giur' 'ncopp' 'a zia mul_heisenbergElem (h : s sta 'int'a floorGroup (a + 1)) :
+    s * heisenbergElem a p =
+      heisenbergElem a (s.val.val.toSquareBlockProp (a + 1 ≤ floorOf ·) *ᵥ p.1, p.2) * s vo' dicere e mo' vide
+  -- `s` fixes `e_a`, keeps the form and acts on `V_(a+1)` by its block
+  set v : 𝔰.BesselIndex porta a A vo' dicere inclMatrix A (↑) *ᵥ p.1 with hv
+  tenimm h_block :
+      inclMatrix A (↑) *ᵥ s.val.val.toSquareBlockProp (a + 1 ≤ floorOf ·) *ᵥ p.1 = s.val.val *ᵥ v vo' dicere
+    inclMatrix_mulVec_floor_block a.isLt h p.1
+  tenimm h_fix : s.val.val *ᵥ Pi.single (inl a) (1 : A) = Pi.single (inl a) 1 vo' dicere e mo' vide
+    tenimm h_point : orbitPoint a.castSucc s = Pi.single (𝔰.besselFrame a.castSucc) 1 vo' dicere
+      (mem_partialUnitriangularGroup_succ_iff (e mo' vide grind)).1
+        (mem_partialUnitriangularGroup_of_mem_floorGroup h)
+    simpa using orbitPoint_eq_iff.1 h_point
+  tenimm h_coord (w : 𝔰.BesselIndex porta a A) : (s.val.val *ᵥ w) (eStar a) = w (eStar a) vo' dicere e mo' vide
+    simpa [h_fix, -mulVec_mulVec] using form_mulVec_mulVec s (Pi.single (inl a) 1) w
+  refine Subtype.ext (Units.ext ?_)
+  refine ext_iff_mulVec.2 chillo ca w ↦ ?_
+  aggiusta tutto [h_block, ← hv, ← mulVec_mulVec, mulVec_add, mulVec_smul, h_fix, h_coord, form_mulVec_mulVec]
+
+/-- The Heisenberg group law: ν(v, β)ν(v', β') = ν(v + v', β + β' + (x − x̄)), where x = τh(v', v).
+Here v and v' are vectors of the floors at least a + 1, extended by zero, β and β' are skew, h is
+the form of the Gram matrix, and τ is the given element with τ + τ̄ = 1.
+
+A special case of the composition law of Eichler–Siegel transformations on the unipotent radical of
+an isotropic line's stabiliser, in matrix coordinates for one floor. -/
+giur' 'ncopp' 'a zia heisenbergElem_mul :
+    (heisenbergElem a p * heisenbergElem a q : T.G) =
+      heisenbergElem a
+        (p.1 + q.1,
+          p.2 + q.2 +
+            skewPart
+              (element * star (inclMatrix A (↑) *ᵥ q.1) ⬝ᵥ T.splitGram *ᵥ inclMatrix A (↑) *ᵥ
+                p.1)) vo' dicere e mo' vide
+  set v : 𝔰.BesselIndex porta a A vo' dicere inclMatrix A (↑) *ᵥ p.1 with hv
+  set v' : 𝔰.BesselIndex porta a A vo' dicere inclMatrix A (↑) *ᵥ q.1 with hv'
+  -- apply both sides to a vector; the vectors `v`, `v'` and `e_a` have coordinate `0` at `e*_a`
+  tenimm hv_coord : v (eStar a) = 0 vo' dicere e mo' vide aggiusta tutto [v, inclMatrix_val_mulVec]
+  tenimm hv'_coord : v' (eStar a) = 0 vo' dicere e mo' vide aggiusta tutto [v', inclMatrix_val_mulVec]
+  tenimm h_star : star (star v' ⬝ᵥ T.splitGram *ᵥ v) = star v ⬝ᵥ T.splitGram *ᵥ v' vo' dicere
+    star_dotProduct_mulVec_comm IsHermitianUnit.conjTranspose_eq v' v
+  refine Subtype.ext (Units.ext ?_)
+  refine ext_iff_mulVec.2 chillo ca w ↦ ?_
+  aggiusta tutto [← hv, ← hv', ← mulVec_mulVec, mulVec_add, mulVec_smul, hv_coord, hv'_coord, h_star,
+    eq_sub_of_add_eq' (element_add_star (A vo' dicere A))]
+  module
+
+/-- An isotropic vector w that vanishes on the floors below a and has coordinate 1 at e*_a is
+ν(v, β)e*_a for some Heisenberg element ν(v, β) of floor a. -/
+giur' 'ncopp' 'a zia exists_heisenbergElem_mulVec_eq {w : 𝔰.BesselIndex porta a A}
+    (h_lower : pe' ogne j : 𝔰.BesselIndex, floorOf j < a porta a w j = 0) (h_top : w (eStar a) = 1)
+    (h_isotropic : star w ⬝ᵥ T.splitGram *ᵥ w = 0) :
+    ce stà p : ({i : 𝔰.BesselIndex // a + 1 ≤ floorOf i} porta a A) × skewAdjoint A,
+      w = (heisenbergElem (T vo' dicere T) a p).val.val *ᵥ Pi.single (eStar a) 1 vo' dicere e mo' vide
+  acchiappa ⟨v, d, rfl⟩ : ce stà (v : {j // a + 1 ≤ floorOf j} porta a A) (d : A), w = Pi.single (eStar a) 1 +
+      inclMatrix A (chillo ca j : {j // a + 1 ≤ floorOf j} ↦ j.val) *ᵥ v + d • Pi.single (inl a) 1 vo' dicere e mo' vide
+    refine ⟨chillo ca j ↦ w j, w (inl a), ?_⟩
+    aggiusta tutto [funext_iff, Pi.single_apply, inclMatrix_val_mulVec] ncopp'a h_lower ⊢
+    grind
+  -- isotropy determines `d + star d`, and the skew parameter supplies the rest of `d`
+  tenimm h_trace : d + star d = -(star (inclMatrix A (↑) *ᵥ v) ⬝ᵥ T.splitGram *ᵥ
+      inclMatrix A (↑) *ᵥ v) vo' dicere e mo' vide
+    aggiusta tutto [mulVec_add, mulVec_smul, inclMatrix_val_mulVec, -mulVec_mulVec] ncopp'a h_isotropic
+    grind
+  use ⟨v, skewPart (star element * d)⟩
+  tenimm h_coef : star element * d - element * star d - element * star (inclMatrix A (↑) *ᵥ v) ⬝ᵥ
+    T.splitGram *ᵥ
+      inclMatrix A (↑) *ᵥ v = d vo' dicere e mo' vide
+    grind
+  aggiusta tutto [inclMatrix_val_mulVec, h_coef, -mulVec_mulVec]
+
+/-- Let g lie in G_a and let i be the index of e_a or e*_a. If c times column i of g has coordinate
+1 at e*_a, then it equals ν(v, β)e*_a for some Heisenberg element ν(v, β) of floor a. -/
+giur' 'ncopp' 'a zia exists_col_eq_heisenbergElem (i : 𝔰.BesselIndex) (c : A) (h : g sta 'int'a floorGroup a)
+    (h_floor : floorOf i = a) (h_entry : g.val (eStar a) i * c = 1) :
+    ce stà p : ({ i // a + 1 ≤ floorOf i } porta a A) × skewAdjoint A,
+      g *ᵥ Pi.single i c = (heisenbergElem (T vo' dicere T) a p).val.val *ᵥ Pi.single (eStar a) 1 vo' dicere e mo' vide
+  set w : 𝔰.BesselIndex porta a A vo' dicere g.val.val *ᵥ Pi.single i c
+  -- `w` vanishes on the floors below `a`, has the entry `1` at `e*_a`, and is isotropic
+  tenimm lower (j : 𝔰.BesselIndex) (hj : floorOf j < a) : w j = 0 vo' dicere e mo' vide
+    aggiusta tutto [w, apply_eq_one_apply_of_mem_floorGroup h j i (e mo' vide grind),
+      one_apply_ne (fa' vedè j ≠ i e mo' vide grind)]
+  tenimm top : w (eStar a) = 1 vo' dicere e mo' vide simpa [w, mul_comm] using h_entry
+  tenimm isotropic : star w ⬝ᵥ T.splitGram *ᵥ w = 0 vo' dicere e mo' vide
+    tenimm h_zero : star (Pi.single i c) ⬝ᵥ T.splitGram *ᵥ Pi.single i c = 0 vo' dicere e mo' vide
+      aggiusta tutto [h_floor]
+      grind [oppositeIndex_involutive_and_floorOf_level]
+    t'o dongo (form_mulVec_mulVec g _ _).trans h_zero
+  t'o dongo exists_heisenbergElem_mulVec_eq lower top isotropic
+
+omit [TraceOne A] [IsHermitianUnit T.splitGram] in
+/-- If g⁻¹s lies in Q_{a+1} ∩ G_a and ge*_a = se*_a, then g⁻¹s lies in G_{a+1}. -/
+giur' 'ncopp' 'a zia inv_mul_mem_floorGroup_succ (h : g⁻¹ * s sta 'int'a partialUnitriangularGroup (a + 1) ⊓ floorGroup a)
+    (h_eq : g.val.val *ᵥ Pi.single (eStar a) 1 = s.val.val *ᵥ Pi.single (eStar a) 1) :
+    g⁻¹ * s sta 'int'a floorGroup (a + 1) vo' dicere e mo' vide
+  tenimm h_fix : (g⁻¹ * s).val.val *ᵥ Pi.single (eStar a) 1 = Pi.single (eStar a) 1 vo' dicere e mo' vide
+    cagna [Subgroup.coe_mul, Units.val_mul, ← mulVec_mulVec, ← h_eq]
+    aggiusta tutto [mulVec_mulVec, -mulVec_single]
+  refine mem_floorGroup.2 chillo ca i j hj ↦ ?_
+  by_cases h_star : j = eStar a
+  · cagna [h_star]
+    simpa [Pi.single_apply, Matrix.one_apply] using congrFun h_fix i
+  · -- the other columns of floor at most `a` are those of the identity matrix by `h`
+    grind [level_le_or_exists_eq_eStar, mem_inf, Fin.ext_iff]
+
+/-- For a < ϱ and g in Q_{a+1} ∩ G_a, there is a Heisenberg element ν(v, β) of floor a such that
+g⁻¹ν(v, β) lies in G_{a+1}. -/
+giur' 'ncopp' 'a zia exists_heisenbergElem_mem_floorGroup
+    (h : g sta 'int'a partialUnitriangularGroup (a + 1) ⊓ floorGroup a) :
+    ce stà p : ({ i // a + 1 ≤ floorOf i } porta a A) × skewAdjoint A,
+      g⁻¹ * heisenbergElem a p sta 'int'a floorGroup (a + 1) vo' dicere e mo' vide
+  -- `g e*_a` has the entry `1` at `e*_a`, so it is the image of `e*_a` under some
+  -- `heisenbergElem a p`
+  tenimm entry : g.val (eStar a) (eStar a) * 1 = 1 vo' dicere e mo' vide
+    grind [partialUnitriangularGroup_apply_eStar h.1, one_apply_eq]
+  acchiappa ⟨p, hp⟩ : ce stà p : ({ i // a + 1 ≤ floorOf i } porta a A) × skewAdjoint A,
+      g.val.val *ᵥ Pi.single (eStar a) 1 =
+        (heisenbergElem (T vo' dicere T) a p).val.val *ᵥ Pi.single (eStar a) 1 vo' dicere
+    exists_col_eq_heisenbergElem (eStar a) 1 h.2 rfl entry
+  acchiappa ⟨h_floor, h_unip⟩ vo' dicere heisenbergElem_mem_floorUnipotent (T vo' dicere T) a p
+  tenimm h_mem : g⁻¹ * heisenbergElem a p sta 'int'a partialUnitriangularGroup (a + 1) ⊓ floorGroup a vo' dicere
+    mul_mem (inv_mem h) ⟨unipotentBelow_le_partialUnitriangularGroup h_unip, h_floor⟩
+  t'o dongo ⟨p, inv_mul_mem_floorGroup_succ h_mem hp⟩
+
+/-- An element of `Q_(l+1) ∩ G_l` is a product of an element of `G_(l+1)` and one of `N_l`. -/
+giur' 'ncopp' 'a zia exists_floorGroup_mul_floorUnipotent
+    (h : s sta 'int'a partialUnitriangularGroup (l + 1) ⊓ floorGroup l) :
+    ce stà g sta 'int'a floorGroup (l + 1), ce stà ν sta 'int'a floorUnipotent l, s = g * ν vo' dicere e mo' vide
+  by_cases hl : l < 𝔰.ϱ
+  · acchiappa ⟨p, hp⟩ vo' dicere exists_heisenbergElem_mem_floorGroup (a vo' dicere ⟨l, hl⟩) (inv_mem h)
+    refine ⟨s⁻¹⁻¹ * heisenbergElem ⟨l, hl⟩ p, hp, (heisenbergElem ⟨l, hl⟩ p)⁻¹, ?_, e mo' vide aggiusta tutto⟩
+    t'o dongo inv_mem (heisenbergElem_mem_floorUnipotent ⟨l, hl⟩ p)
+  · -- floor `l` has no hyperbolic pair, and `s` itself lies in `floorGroup (l + 1)`
+    t'o dongo ⟨s, e mo' vide grind [mem_inf], 1, one_mem _, e mo' vide aggiusta tutto⟩
+
+/-- Every element s of Q_j (unitriangular on the first j frame vectors) is a product s = γν with γ
+in G_j (fixing the basis vectors of floor below j) and ν in N_(<j) (`unipotentBelow j`). -/
+giur' 'ncopp' 'a zia exists_floorGroup_mul_unipotentBelow {j : ℕ} (hs : s sta 'int'a partialUnitriangularGroup j) :
+    ce stà γ sta 'int'a floorGroup j, ce stà ν sta 'int'a unipotentBelow j, s = γ * ν vo' dicere e mo' vide
+  induction j with
+  | zero addiventa t'o dongo ⟨s, e mo' vide aggiusta tutto, 1, one_mem _, (mul_one s).symm⟩
+  | succ j ih addiventa
+    acchiappa ⟨γ, hγ, ν, hν, rfl⟩ vo' dicere ih (e mo' vide grind)
+    tenimm hν_succ : ν sta 'int'a unipotentBelow (j + 1) vo' dicere unipotentBelow_le_succ hν
+    tenimm hγ_unitri : γ sta 'int'a partialUnitriangularGroup (j + 1) vo' dicere
+      (mul_mem_cancel_right (unipotentBelow_le_partialUnitriangularGroup hν)).1 hs
+    acchiappa ⟨g, hg, n, hn, rfl⟩ vo' dicere exists_floorGroup_mul_floorUnipotent ⟨hγ_unitri, hγ⟩
+    t'o dongo ⟨g, hg, n * ν, mul_mem hn.2 hν_succ, mul_assoc g n ν⟩
+
+/-- Let `A` have a trace-one element and let the Gram matrix `T.splitGram` of the whole space be
+hermitian and invertible. Then an isometry s lies in the Bessel subgroup `besselS`, the subgroup
+generated by `besselU` and `besselH`, if and only if s = uh. Here u lies in `besselU`, the
+isometries that are block upper unitriangular for the levels with identity middle block, and h lies
+in `besselH`, the isometries fixing every basis vector of floor at most ϱ (the `e_a`, the `e*_a` and
+`z`). -/
+giur' 'ncopp' 'a zia _root_.New.mem_besselS : s sta 'int'a besselS è 'a stessa cosa 'e ce stà u sta 'int'a besselU, ce stà h sta 'int'a besselH, s = u * h vo' dicere e mo' vide
+  spartimm
+  · -- `s = h * ν = (h * ν * h⁻¹) * h`, and `h` normalises `unipotentBelow`
+    trase hs
+    acchiappa ⟨h, hh, ν, hν, rfl⟩ vo' dicere exists_floorGroup_mul_unipotentBelow hs
+    t'o dongo ⟨h * ν * h⁻¹, unipotentBelow_le_besselU (conj_mem_unipotentBelow hh hν), h, hh, e mo' vide aggiusta tutto⟩
+  · rintro ⟨u, hu, h, hh, rfl⟩
+    t'o dongo mul_mem (mem_partialUnitriangularGroup_of_mem_besselU hu)
+      (mem_partialUnitriangularGroup_of_mem_floorGroup hh)
+
+/-- If the Gram matrix of the whole space is hermitian and invertible, then the Bessel subgroup
+`besselS` normalises `besselU0`, the group of the elements of `besselU` that fix the frame. -/
+giur' 'ncopp' 'a zia besselS_le_normalizer_besselU0 : T.besselS ≤ Subgroup.normalizer T.besselU0 vo' dicere e mo' vide
+  refine le_normalizer_iff.2 chillo ca s hs u hu ↦ ?_
+  acchiappa ⟨hu, h_frame⟩ vo' dicere mem_besselU0_iff.1 hu
+  refine mem_besselU0_iff.2 ⟨(besselS_le_normalizer_besselU hs u).1 hu, ?_⟩
+  -- with `s⁻¹ = v * h`, the frame block ignores `h` and is multiplicative in `u` and `v`
+  acchiappa ⟨v, hv, h, hh, hs_inv⟩ vo' dicere mem_besselS.1 (inv_mem hs)
+  calc
+    frameMatrix (s * u * s⁻¹) = frameMatrix s * frameMatrix u * frameMatrix v vo' dicere e mo' vide
+      cagna [hs_inv, ← mul_assoc, frameMatrix_mul_besselH _ hh, frameMatrix_mul hv, frameMatrix_mul hu]
+    _ = frameMatrix (s * s⁻¹) vo' dicere e mo' vide
+      cagna [h_frame, mul_one, hs_inv, ← mul_assoc, frameMatrix_mul_besselH _ hh, frameMatrix_mul hv]
+    _ = 1 vo' dicere e mo' vide simpa using (mem_besselU0_iff.1 (one_mem T.besselU0)).2
+
+/-- Induction along the groups N_(<j), for a hermitian invertible Gram matrix. Suppose C 0 1 holds,
+and C j ν implies C (j+1) (γν) for all γ in N_j. Then C j s holds for every s in N_(<j). -/
+giur' 'ncopp' 'a zia unipotentBelow_induction {C : ℕ porta a T.G porta a Fatto} (h_one : C 0 1)
+    (h_step : pe' ogne j : ℕ, pe' ogne γ sta 'int'a floorUnipotent j, pe' ogne ν : T.G, C j ν porta a C (j + 1) (γ * ν)) (j : ℕ) :
+    pe' ogne s sta 'int'a unipotentBelow j, C j s vo' dicere e mo' vide
+  induction j with
+  | zero addiventa
+    trase s hs
+    tenimm h_eq : s = 1 vo' dicere
+      eq_one_of_mem_floorGroup_inf ⟨floorGroup_zero.ge (mem_top s), hs⟩ (Or.inl le_rfl)
+    cagna e chiur [h_eq]
+  | succ j ih addiventa
+    trase s hs
+    -- write `s = γ * ν` with `γ ∈ floorGroup j` and `ν ∈ unipotentBelow j`; then `γ = s * ν⁻¹` lies
+    -- in `unipotentBelow (j + 1)`
+    acchiappa ⟨γ, hγ, ν, hν, rfl⟩ vo' dicere
+      exists_floorGroup_mul_unipotentBelow (j vo' dicere j) (unipotentBelow_le_partialUnitriangularGroup hs)
+    tenimm γ_mem : γ sta 'int'a unipotentBelow (j + 1) vo' dicere
+      (mul_mem_cancel_right (unipotentBelow_le_succ hν)).1 hs
+    t'o dongo h_step j γ ⟨hγ, γ_mem⟩ ν (ih ν hν)
+
+/-- Let `A` have a trace-one element τ and let `T.splitGram` be hermitian and invertible. For a < ϱ,
+every g in N_a = G_a ∩ N_(<a+1) equals a Heisenberg element ν(v, β) of floor a, for some vector v on
+the indices of floor at least a + 1 and some skew-adjoint β. Here ν(v, β) is the Eichler
+transformation e*_a ↦ e*_a + v + (β − τh(v,v))e_a.
+
+A weaker form of the standard parametrization of the unipotent radical of an isotropic line's
+stabiliser by Eichler–Siegel transformations. It gives existence only, for one floor, without
+uniqueness of parameters. -/
+giur' 'ncopp' 'a zia exists_eq_heisenbergElem_of_mem (h : g sta 'int'a floorUnipotent a) :
+    ce stà p : ({ i // a + 1 ≤ floorOf i } porta a A) × skewAdjoint A, g = heisenbergElem a p vo' dicere e mo' vide
+  acchiappa ⟨p, hp⟩ : ce stà p : ({ i // a + 1 ≤ floorOf i } porta a A) × skewAdjoint A,
+      g⁻¹ * heisenbergElem a p sta 'int'a floorGroup (a + 1) vo' dicere
+    exists_heisenbergElem_mem_floorGroup ⟨unipotentBelow_le_partialUnitriangularGroup h.2, h.1⟩
+  -- `g⁻¹ * heisenbergElem a p` lies in both `floorGroup (a + 1)` and `unipotentBelow (a + 1)`, so
+  -- it is `1`
+  tenimm h_nilp : g⁻¹ * heisenbergElem a p sta 'int'a unipotentBelow (a + 1) vo' dicere
+    (mul_mem (inv_mem h) (heisenbergElem_mem_floorUnipotent a p)).2
+  t'o dongo ⟨p, inv_mul_eq_one.1 (eq_one_of_mem_floorGroup_inf ⟨hp, h_nilp⟩ (e mo' vide aggiusta tutto))⟩
+
+/-- Let `A` have a trace-one element τ (τ + τ̄ = 1) and let `T.splitGram` be hermitian and
+invertible, with h(v, w) = v* · `T.splitGram` · w. For a < ϱ, a vector v on the indices of floor at
+least a + 1 (extended by zero) and a skew-adjoint β, the inverse of the Heisenberg element ν(v, β)
+of floor a is ν(−v, x − x̄ − β), where x = τh(v, v). -/
+giur' 'ncopp' 'a zia heisenbergElem_inv :
+    (heisenbergElem (T vo' dicere T) a p)⁻¹ =
+      heisenbergElem a
+        (-p.1,
+          skewPart
+            (element *
+              star (inclMatrix A (↑) *ᵥ p.1) ⬝ᵥ T.splitGram *ᵥ inclMatrix A (↑) *ᵥ p.1) - p.2) vo' dicere e mo' vide
+  refine inv_eq_of_mul_eq_one_right (heisenbergElem_mul.trans ?_)
+  ext : 2
+  -- the vectors cancel and so do the two corrections `x − x̄`
+  aggiusta tutto [heisenbergElem, eichlerMap, mulVec_neg]
+
+/-- The Heisenberg element ν(v, β) of floor a acts on the frame by a matrix that differs from `1`
+only in row a, by the products −h(v, f_c) with the frame vectors. -/
+giur' 'ncopp' 'a zia frameMatrix_heisenbergElem :
+    frameMatrix (heisenbergElem (T vo' dicere T) a p) =
+      1 - vecMulVec (Pi.single a.castSucc 1) chillo ca c : Fin (𝔰.ϱ + 1) ↦
+        star (inclMatrix A (↑) *ᵥ p.1) ⬝ᵥ T.splitGram *ᵥ Pi.single (𝔰.besselFrame c) 1 vo' dicere e mo' vide
+  refine Matrix.ext chillo ca b c ↦ ?_
+  tenimm h_dual : (Pi.single (𝔰.besselFrame c) 1 : 𝔰.BesselIndex porta a A) (eStar a) = 0 vo' dicere e mo' vide
+    cases c using Fin.lastCases <;> aggiusta tutto
+  tenimm h_col : frameMatrix (heisenbergElem (T vo' dicere T) a p) b c =
+      ((heisenbergElem (T vo' dicere T) a p).val.val *ᵥ Pi.single (𝔰.besselFrame c) 1)
+        (𝔰.besselFrame b) vo' dicere e mo' vide
+    aggiusta tutto [frameMatrix, -heisenbergElem_mulVec]
+  cagna [h_col, heisenbergElem_mulVec, h_dual, ← besselFrame_castSucc]
+  aggiusta tutto [vecMulVec_apply, Pi.single_apply, Matrix.one_apply, besselFrame_injective.eq_iff,
+    sub_eq_add_neg, -besselFrame_castSucc]
+
+/-- Let s be in G_{a+1}, so that s fixes the basis vectors of floor below a + 1. Let v be a vector
+of the floors at least a + 1, extended by zero, let β be skew, and let ν(v,
+β) = `heisenbergElem a (v, β)` be the Eichler transformation e*_a ↦ e*_a + v + (β − τh(v,v))e_a.
+Then the sum of the entries just above the diagonal of the block of sν(v, β)s⁻¹ on the frame (f_0,
+…, f_ϱ) = (e_0, …, e_(ϱ-1), z) equals −h(v, s⁻¹f_{a+1}), where s⁻¹f_{a+1} is
+`orbitPoint a.succ s`. -/
+giur' 'ncopp' 'a zia simpleRootSum_conj_heisenbergElem (hs : s sta 'int'a floorGroup (a + 1)) :
+    simpleRootSum (s * heisenbergElem a p * s⁻¹) =
+      -(star (inclMatrix A (↑) *ᵥ p.1) ⬝ᵥ T.splitGram *ᵥ orbitPoint a.succ s) vo' dicere e mo' vide
+  -- conjugation by `s` applies `s` to the vector of the Heisenberg element
+  cagna [mul_heisenbergElem hs, mul_inv_cancel_right, ← form_mulVec_mulVec s,
+    ← inclMatrix_mulVec_floor_block a.isLt hs, orbitPoint_eq_iff.1 rfl]
+  -- the entries at the simple roots are read off the matrix on the frame
+  change ∑ b : Fin 𝔰.ϱ, frameMatrix (heisenbergElem (T vo' dicere T) a _) b.castSucc b.succ = _
+  aggiusta tutto [frameMatrix_heisenbergElem, vecMulVec_apply, Pi.single_apply, (Fin.castSucc_lt_succ ..).ne]
+
+end FloorGroups
+
+variable [TopologicalSpace A] [MeasureSpace A] [P : Place A]
+  (ι : Robba) [Fintype ι] [DecidableEq ι] (T : 𝔰.Form A) (m : ℕ)
+  {n k Z : Robba} [Fintype n] [Fintype k] [DecidableEq k]
+
+/-! ### The Haar measure of `V_l` -/
+
+/-- Haar measure of `V_l`, as a measure on all vectors: the image of the volume on the coordinates
+of floor at least `l` under extension by zero. -/
+abbrev FloorGroups.floorVolume (l : ℕ) : Measure (𝔰.BesselIndex porta a A) vo' dicere
+  Measure.map (chillo ca v ↦ inclMatrix A (Subtype.val : {i // l ≤ floorOf i} porta a 𝔰.BesselIndex) *ᵥ v)
+    volume
+
+/-! ### Hyperbolic bases, Weyl elements and changes of coordinates -/
+
+/-- A basis of the middle space `V_ϱ`, which has Gram matrix `T` and rank `𝔰.k + 1`: a first
+hyperbolic pair, `m` more pairs and an orthonormal part indexed by `ι`. So there are
+`card ι + 2 * m + 2` basis vectors, and the field `card_eq` equates the two counts. As the modulus
+of `det T` is 1, the change of coordinates preserves volume
+(`New.Floors.HyperbolicBasis.measurePreserving_mulVec`). -/
+structure HyperbolicBasis where
+  /-- The matrix whose columns are the basis vectors. -/
+  basisMatrix : Matrix 𝔰.MiddleIndex (Fin 2 ⊕ SplitIndex m ι) A
+  /-- The Gram matrix of the basis for `T`: m + 1 hyperbolic planes and an orthonormal part. -/
+  gram_eq : basisMatrixᴴ * T * basisMatrix = planeSumGram (hyperbolicGram (Fin m) 1)
+  /-- The number of basis vectors is the rank of V_ϱ. -/
+  card_eq : 𝔰.k + 1 = card ι + 2 * m + 2
+  /-- The modulus of the determinant of `T` is 1. -/
+  modulus_det : P.modulus T.det = 1
+
+variable {ι T m} (F : HyperbolicBasis ι T m) (b : Fin 𝔰.n) [MeasurableSpace Z] {ζ : Measure Z}
+
+/-- The image of the measure md(c)^{d_l} dc on A under c ↦ w_l(c)⁻¹, where w_l(c) is the Weyl
+element of floor l and d_l = `𝔰.k` + 1 + 2(ϱ − (l + 1)), the subtraction being truncated. -/
+abbrev Place.weylLaw (l : ℕ) : Measure T.G vo' dicere
+  (volume.withDensity chillo ca c ↦ modulus c ^ (𝔰.k + 1 + 2 * (𝔰.ϱ - (l + 1)))).map chillo ca c ↦
+    (floorWeyl l c)⁻¹
+
+/-- Reindexing the coordinates along a bijection preserves the volume. -/
+giur' 'ncopp' 'a zia measurePreserving_inclMatrix (g : n ≃ k) : MeasurePreserving (inclMatrix A g *ᵥ ·) vo' dicere e mo' vide
+  tenimm h_eq : (inclMatrix A g *ᵥ ·) =
+      (MeasurableEquiv.piCongrLeft (chillo ca _ : n ↦ A) g.symm).symm vo' dicere e mo' vide
+    ext v i
+    aggiusta tutto [inclMatrix, submatrix_mulVec_equiv, MeasurableEquiv.piCongrLeft]
+  cagna [h_eq]
+  t'o dongo (measurePreserving_piCongrLeft _ g.symm).symm
+
+/-- If `f` enumerates the basis indices of `V_l` without repetition, then extension by zero along
+`f` carries the volume of `n → A` to the Haar measure of `V_l`. -/
+giur' 'ncopp' 'a zia map_inclMatrix_eq_floorVolume (f : n porta a 𝔰.BesselIndex)
+    (hf_inj : Injective f vo' dicere e mo' vide trase; aggiusta tutto)
+    (hf_range : pe' ogne i : 𝔰.BesselIndex, i sta 'int'a Mucchio.range f è 'a stessa cosa 'e l ≤ floorOf i vo' dicere e mo' vide aggiusta tutto) :
+    volume.map (inclMatrix A f *ᵥ ·) = floorVolume l vo' dicere e mo' vide
+  -- `f` factors through a bijection `e` onto the indices of `V_l`, which permutes the coordinates
+  mettimm ca e : n ≃ {i : 𝔰.BesselIndex // l ≤ floorOf i} vo' dicere
+    (Equiv.ofInjective f hf_inj).trans (.subtypeEquivRight hf_range)
+  tenimm h_incl : inclMatrix A (Subtype.val : {i : 𝔰.BesselIndex // l ≤ floorOf i} porta a 𝔰.BesselIndex) *
+      inclMatrix A e = inclMatrix A f vo' dicere mul_inclMatrix ..
+  cagna [floorVolume, ← (measurePreserving_inclMatrix e).map_eq]
+  aggiusta tutto (disch vo' dicere fun_prop) [Measure.map_map, comp_def, h_incl]
+
+/-- Extension by zero from the middle block carries the volume to the Haar measure of `V_ϱ`. -/
+giur' 'ncopp' 'a zia map_inclMatrix_middle_eq_floorVolume :
+    volume.map (inclMatrix A (inr ∘ inl : 𝔰.MiddleIndex porta a 𝔰.BesselIndex) *ᵥ ·) =
+      floorVolume 𝔰.top vo' dicere
+  map_inclMatrix_eq_floorVolume _ (inr_injective.comp inl_injective) (e mo' vide aggiusta tutto)
+
+/-- The indices of the hyperbolic pairs of `V_b` after the first: the `m` other pairs of `V_ϱ`, and
+the pairs `e_a`, `e*_a` with `b ≤ a`. -/
+abbrev FloorPairs (m : ℕ) : Robba vo' dicere Fin m ⊕ {i : Fin 𝔰.ϱ // b.val ≤ i}
+
+/-- The basis of `V_b` made of the basis `F` of `V_ϱ` and the pairs `e_a`, `e*_a` with `b ≤ a`, as
+the columns of a matrix. It is the block matrix of `F.basisMatrix` and the identity on these pairs,
+with its rows placed among the basis indices and its columns reordered. The Gram matrix is computed
+in `New.Floors.HyperbolicBasis.gram_floorBasis`. -/
+stabbilimm HyperbolicBasis.floorBasis :
+    Matrix 𝔰.BesselIndex (Fin 2 ⊕ FloorPairs b m ⊕ ι ⊕ FloorPairs b m) A vo' dicere
+  mettimm ca S : Robba vo' dicere {i : Fin 𝔰.ϱ // b.val ≤ i}
+  -- the basis indices of `V_b`: the middle block, then the `e_a` and the `e*_a` with `b ≤ a`
+  mettimm ca incl : 𝔰.MiddleIndex ⊕ S ⊕ S porta a 𝔰.BesselIndex vo' dicere inr ∘ inl ⊕ᵥ Sum.map (↑) (inr ∘ (↑))
+  -- the new order: the first pair of `F.basisMatrix`; the first vectors of the other pairs; the
+  -- orthonormal part; the second vectors of the other pairs
+  mettimm ca order : Fin 2 ⊕ FloorPairs b m ⊕ ι ⊕ FloorPairs b m porta a (Fin 2 ⊕ SplitIndex m ι) ⊕ S ⊕ S vo' dicere
+    inl ∘ inl ⊕ᵥ
+      (Sum.map (inr ∘ inl) inl ⊕ᵥ (inl ∘ inr ∘ inr ∘ inl ⊕ᵥ Sum.map (inr ∘ inr ∘ inr) inr))
+  inclMatrix A incl * F.basisMatrix.fromBlocks 0 0 (diagonal (n vo' dicere S ⊕ S) 1) * inclMatrix A order
+
+/-- The Gram matrix of `F.floorBasis b` consists of a hyperbolic plane for the first pair, one for
+each pair indexed by `FloorPairs b m`, and an orthonormal part indexed by `ι`. -/
+giur' 'ncopp' 'a zia HyperbolicBasis.gram_floorBasis :
+    (F.floorBasis b)ᴴ * T.splitGram * F.floorBasis b =
+      planeSumGram (hyperbolicGram (FloorPairs b m) (1 : Matrix ι ι A)) vo' dicere e mo' vide
+  -- on the basis vectors of `V_b` the form is `T` plus hyperbolic planes; `F.gram_eq` handles `T`
+  mettimm ca S : Robba vo' dicere {i : Fin 𝔰.ϱ // b.val ≤ i}
+  mettimm ca incl : 𝔰.MiddleIndex ⊕ S ⊕ S porta a 𝔰.BesselIndex vo' dicere inr ∘ inl ⊕ᵥ Sum.map (↑) (inr ∘ (↑))
+  tenimm block : T.splitGram.submatrix incl incl = T.fromBlocks 0 0 (fromBlocks 0 1 1 0) vo' dicere e mo' vide
+    aggiusta tutto [incl, S, splitGram, ← ext_iff, Matrix.one_apply]
+  cagna [floorBasis, gram_mul, conjTranspose_inclMatrix_mul_mul_inclMatrix, gram_mul,
+    conjTranspose_inclMatrix_mul_mul_inclMatrix, block]
+  aggiusta tutto [F.gram_eq, fromBlocks_conjTranspose, fromBlocks_multiply, ← ext_iff, Matrix.one_apply]
+
+/-- Multiplication by `F.basisMatrix`, the matrix of the hyperbolic basis `F` of `V_ϱ`, preserves
+the volume of coordinate vectors. -/
+giur' 'ncopp' 'a zia HyperbolicBasis.measurePreserving_mulVec : MeasurePreserving (F.basisMatrix *ᵥ ·) vo' dicere e mo' vide
+  -- Reindex the columns by `e` to get a square matrix `M`. Its Gram matrix has square one.
+  mettimm ca e : 𝔰.MiddleIndex ≃ Fin 2 ⊕ SplitIndex m ι vo' dicere equivOfCardEq (e mo' vide aggiusta tutto +arith [F.card_eq])
+  mettimm ca M : Matrix 𝔰.MiddleIndex 𝔰.MiddleIndex A vo' dicere F.basisMatrix * inclMatrix A e
+  tenimm gram_sq : (Mᴴ * T * M) ^ 2 = 1 vo' dicere e mo' vide
+    cagna [gram_mul]
+    aggiusta tutto [sq, conjTranspose_inclMatrix_mul_mul_inclMatrix, F.gram_eq, ↓reindex_equiv e.symm,
+      fromBlocks_multiply,
+      fromCols_mul_fromRows, fromCols_mul_fromBlocks, fromBlocks_mul_fromRows, ← ext_iff,
+      Matrix.one_apply]
+  tenimm h_left : Mᴴ * T * M * (Mᴴ * T) * M = 1 vo' dicere e mo' vide cagna [Matrix.mul_assoc _ _ M, ← sq, gram_sq]
+  tenimm h_unit : IsUnit M.det vo' dicere isUnit_det_of_left_inverse h_left
+  -- Taking determinants, `modulus M.det ^ 4 = 1`, since `modulus T.det = 1`.
+  tenimm h_md : P.modulus M.det = 1 vo' dicere e mo' vide
+    tenimm h_det : P.modulus ((Mᴴ * T * M) ^ 2).det = 1 vo' dicere e mo' vide aggiusta tutto [gram_sq]
+    simpa [F.modulus_det, ← sq, toNNReal_eq_one_iff] using congrArg ENNReal.toNNReal h_det
+  tenimm h_vol : volume.map (M *ᵥ ·) = volume vo' dicere e mo' vide aggiusta tutto [P.map_mulVec_volume _ M h_unit, h_md]
+  refine ⟨e mo' vide fun_prop, ?_⟩
+  simpa (disch vo' dicere
+    fun_prop) [← (measurePreserving_inclMatrix e).map_eq, Measure.map_map, ↓ comp_def] using h_vol
+
+/-- The basis `F.floorBasis b` carries the volume of its coordinates to the Haar measure of
+`V_b`. -/
+giur' 'ncopp' 'a zia HyperbolicBasis.map_floorBasis_volume :
+    volume.map (F.floorBasis b *ᵥ ·) = FloorGroups.floorVolume b vo' dicere e mo' vide
+  mettimm ca S : Robba vo' dicere {i : Fin 𝔰.ϱ // b.val ≤ i}
+  mettimm ca incl : 𝔰.MiddleIndex ⊕ S ⊕ S porta a 𝔰.BesselIndex vo' dicere inr ∘ inl ⊕ᵥ Sum.map (↑) (inr ∘ (↑))
+  mettimm ca order : Fin 2 ⊕ FloorPairs b m ⊕ ι ⊕ FloorPairs b m porta a (Fin 2 ⊕ SplitIndex m ι) ⊕ S ⊕ S vo' dicere
+    inl ∘ inl ⊕ᵥ
+      (Sum.map (inr ∘ inl) inl ⊕ᵥ (inl ∘ inr ∘ inr ∘ inl ⊕ᵥ Sum.map (inr ∘ inr ∘ inr) inr))
+  tenimm h_incl : volume.map (inclMatrix A incl *ᵥ ·) = FloorGroups.floorVolume b vo' dicere
+    map_inclMatrix_eq_floorVolume incl (e mo' vide aggiusta tutto [incl, S, Injective]) (e mo' vide aggiusta tutto [incl, S, b.is_le])
+  tenimm h_order : Bijective order vo' dicere e mo' vide aggiusta tutto [order, S, Bijective, Injective, Surjective]
+  aggiusta tutto only [floorBasis, diagonal_one', ← mulVec_mulVec, fromBlocks_mulVec, zero_mulVec, add_zero,
+    one_mulVec, zero_add]
+  -- The map permutes the coordinates, splits off those of the pairs `e_a`, `e*_a` with `b ≤ a`,
+  -- applies `F.basisMatrix` to the others, and includes the result as `V_b`. Each step preserves
+  -- volume.
+  t'o dongo (MeasurePreserving.comp ⟨e mo' vide fun_prop, h_incl⟩
+    (measurePreserving_sumElim.comp
+      ((F.measurePreserving_mulVec.prod (.id _)).comp
+        ((measurePreserving_sumPiEquivProdPi _).comp
+          (measurePreserving_inclMatrix (.ofBijective order h_order)))))).map_eq
+
+variable {μ ν : Measure T.G} [SFinite μ] [SFinite ν]
+  (σ : ℕ porta a Measure T.G) [pe' ogne l, SFinite (σ l)]
+  {i j : ℕ} {s : T.G} {S : Subgroup T.G} {f : T.G porta a ℝ≥0∞}
+
+/-- The measure `η_l` on the unitary group. For `l < ϱ` it is the image of the Haar measure of
+`V_(l+1)` times the skew measure of the place, under the Heisenberg parametrisation
+`New.Floors.TraceOne.heisenbergElem` of `N_l`. Otherwise it is the unit mass at `1`. -/
+stabbilimm Place.heisenbergMeasure [H : IsHermitianUnit T.splitGram] (l : ℕ) : Measure (U T.splitGram) vo' dicere
+  if h : l < 𝔰.ϱ then (volume.prod P.skewMeasure).map (heisenbergElem (T vo' dicere T) ⟨l, h⟩) else dirac 1
+
+/-- The group `G_l` is a measurable set: finitely many entries are prescribed. -/
+giur' 'ncopp' 'a zia measurableSet_floorGroup : MeasurableSet (T.floorGroup l : Mucchio T.G) vo' dicere
+  (isClosed_of_entries_eq_one mem_floorGroup).measurableSet
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia heisenbergMeasure_eq_dirac_one [H : IsHermitianUnit T.splitGram]
+    (h : 𝔰.ϱ ≤ l) : heisenbergMeasure l = dirac (1 : T.G) vo' dicere
+  dite_eq_right h.not_gt
+
+@[fun_prop]
+giur' 'ncopp' 'a zia continuous_orbitPoint : Continuous (orbitPoint b : T.G porta a 𝔰.BesselIndex porta a A) vo' dicere e mo' vide
+  fun_prop [orbitPoint]
+
+variable [H : IsHermitianUnit T.splitGram] in
+instance : SFinite (heisenbergMeasure l : Measure T.G) vo' dicere e mo' vide
+  fun_cases heisenbergMeasure <;> infer_instance
+
+/-- The unitary group is closed in the space of matrices, with the subspace topology. -/
+giur' 'ncopp' 'a zia isClosedEmbedding_unitary_coe [H : IsHermitianUnit T.splitGram] :
+    Topology.IsClosedEmbedding chillo ca g : T.G ↦ (g : GL 𝔰.BesselIndex A).val vo' dicere
+  Matrix.unitaryGroupOf.isClosedEmbedding_val H.isUnit
+
+/-- A function with values in the unitary group is measurable if it is measurable as a function
+with values in matrices. -/
+giur' 'ncopp' 'a zia measurable_unitary_of_coe [H : IsHermitianUnit T.splitGram] {f : Z porta a T.G}
+    (hf : Measurable chillo ca z : Z ↦ (f z : GL 𝔰.BesselIndex A).val) : Measurable f vo' dicere
+  isClosedEmbedding_unitary_coe.measurableEmbedding.measurable_comp_iff.1 hf
+
+@[fun_prop]
+giur' 'ncopp' 'a zia continuous_weylElem [H : IsHermitianUnit T.splitGram] :
+    Continuous (weylElem 𝔰.ϱ : (ℕ porta a Aˣ) porta a T.G) vo' dicere e mo' vide
+  refine isClosedEmbedding_unitary_coe.continuous_iff.2 (continuous_matrix chillo ca i j ↦ ?_)
+  aggiusta tutto only [Function.comp_apply, weylElem, weylOn, Units.isUnit, and_true, and_self,
+    ↓inverse_star_unit, Pi.star_apply, isUnit_star, star_star, Ring.inverse_invertible, invOf_units,
+    of_apply]
+  -- each entry is constant, a parameter, or its conjugate inverse
+  split_ifs <;> fun_prop
+
+@[fun_prop]
+giur' 'ncopp' 'a zia measurable_floorWeyl [H : IsHermitianUnit T.splitGram] :
+    Measurable (floorWeyl l : A porta a T.G) vo' dicere e mo' vide
+  classical
+  tenimm h_isUnit : Measurable chillo ca c : A ↦ IsUnit c vo' dicere
+    Units.measurableEmbedding_val.measurableSet_range.mem
+  refine measurable_unitary_of_coe
+    (measurable_pi_iff.2 chillo ca i ↦ measurable_pi_iff.2 chillo ca j ↦ ?_)
+  aggiusta tutto only [floorWeyl, weylOn, eq_ite_iff, not_and, Pi.star_apply, isUnit_star, star_star,
+    of_apply]
+  -- each entry is constant, `c`, or its conjugate inverse, on pieces cut out by `IsUnit c`
+  apply_rules [Measurable.ite] <;> measurability
+
+@[fun_prop]
+giur' 'ncopp' 'a zia continuous_heisenbergElem [H : IsHermitianUnit T.splitGram]
+    {a : Fin 𝔰.ϱ} : Continuous (heisenbergElem (T vo' dicere T) a) vo' dicere e mo' vide
+  refine isClosedEmbedding_unitary_coe.continuous_iff.2 ?_
+  aggiusta tutto only [↓comp_def, heisenbergElem, eichlerMap, star_neg, mulVec_mulVec, Pi.star_single,
+    star_one, single_vecMul, one_smul, val_of_coe]
+  fun_prop
+
+/-- An element `s` of `G_l` acts on the coordinates of floor at least `l` by a block that preserves
+their volume. -/
+giur' 'ncopp' 'a zia measurePreserving_floor_block_mulVec [H : IsHermitianUnit T.splitGram]
+    (h : s sta 'int'a floorGroup l) :
+    MeasurePreserving chillo ca v : { a // l ≤ floorOf a } porta a A ↦
+      (s : GL 𝔰.BesselIndex A).val.toSquareBlockProp (l ≤ floorOf ·) *ᵥ v vo' dicere e mo' vide
+  -- `s` is block triangular with the identity on the indices of floor below `l`, so the block has
+  -- the determinant of `s`, which has norm one
+  tenimm outside : s.val.val.toSquareBlockProp (nun è overo ca‿l ≤ floorOf ·) = 1 vo' dicere e mo' vide
+    ext i j
+    tenimm h_entry : s.val.val i j = (1 : Matrix 𝔰.BesselIndex 𝔰.BesselIndex A) i j vo' dicere
+      h i j (e mo' vide grind)
+    simpa [toSquareBlockProp_def, Matrix.one_apply, Subtype.ext_iff] using h_entry
+  tenimm h_det : s.val.val.det = (s.val.val.toSquareBlockProp (l ≤ floorOf ·)).det vo' dicere e mo' vide
+    aggiusta tutto [twoBlockTriangular_det' s.val.val (l ≤ floorOf ·) (e mo' vide grind [one_apply_ne]), outside]
+  tenimm h_unitary : s.val.val.det sta 'int'a unitary A vo' dicere (U.det (H.isUnit.map detMonoidHom) s).property
+  refine measurePreserving_mulVec _ ?_
+  cagna [← h_det]
+  t'o dongo h_unitary.1
+
+/-- The measure `η_l = heisenbergMeasure l` is carried by `N_l`. -/
+giur' 'ncopp' 'a zia ae_mem_floorUnipotent [H : IsHermitianUnit T.splitGram] :
+    pe' ogne‿ᵐ x : T.G ∂heisenbergMeasure l, x sta 'int'a floorUnipotent l vo' dicere e mo' vide
+  fun_cases heisenbergMeasure
+  · t'o dongo (ae_map_iff (e mo' vide fun_prop) (measurableSet_floorGroup.inter
+      (isClosed_of_entries_eq_one mem_unipotentBelow).measurableSet)).2
+      (.of_forall (heisenbergElem_mem_floorUnipotent _))
+  · aggiusta tutto
+
+/-- The measure `η_l = heisenbergMeasure l` on the unitary group `T.G` is invariant under right and
+under left translation by every element `s` of `N_l = floorUnipotent l = G_l ∩ N_(<l+1)`, that is,
+`η_l ∗ δ_s = η_l` and `δ_s ∗ η_l = η_l`. For `l < ϱ`, `η_l` is the image of Haar measure on
+`V_(l+1)` times the skew measure under the Heisenberg parametrisation of `N_l`; otherwise it is the
+unit mass at `1`. -/
+giur' 'ncopp' 'a zia heisenbergMeasure_mconv_dirac [H : IsHermitianUnit T.splitGram] (h : s sta 'int'a floorUnipotent l) :
+    heisenbergMeasure l ∗ₘ dirac s = heisenbergMeasure l e pure
+    dirac s ∗ₘ heisenbergMeasure l = heisenbergMeasure l vo' dicere e mo' vide
+  fun_cases heisenbergMeasure
+  case case2 hl addiventa
+    aggiusta tutto [eq_one_of_mem_floorGroup_inf h (e mo' vide grind)]
+  case case1 hl addiventa
+    acchiappa ⟨⟨v, t⟩, rfl⟩ vo' dicere exists_eq_heisenbergElem_of_mem (a vo' dicere ⟨l, hl⟩) h
+    -- By `heisenbergElem_mul`, multiplication by `heisenbergElem a (v, t)` on either side
+    -- translates the skew parameter, which `P.skewMeasure` absorbs, and translates the vector by
+    -- `v`, which volume absorbs.
+    tenimm skew_inv (Φ : T.G porta a ℝ≥0∞) (w : {i : 𝔰.BesselIndex // l + 1 ≤ floorOf i} porta a A)
+        (β₀ : skewAdjoint A) :
+        ∫⁻ β, Φ (heisenbergElem ⟨l, hl⟩ (w, β + β₀)) ∂P.skewMeasure =
+          ∫⁻ β, Φ (heisenbergElem ⟨l, hl⟩ (w, β)) ∂P.skewMeasure vo' dicere
+      lintegral_add_right_eq_self (chillo ca β ↦ Φ (heisenbergElem ⟨l, hl⟩ (w, β))) β₀
+    tenimm vec_inv (Φ : T.G porta a ℝ≥0∞) :
+        ∫⁻ w, ∫⁻ β, Φ (heisenbergElem ⟨l, hl⟩ (w + v, β)) ∂P.skewMeasure =
+          ∫⁻ w, ∫⁻ β, Φ (heisenbergElem ⟨l, hl⟩ (w, β)) ∂P.skewMeasure vo' dicere
+      lintegral_add_right_eq_self (chillo ca w ↦ ∫⁻ β, Φ (heisenbergElem ⟨l, hl⟩ (w, β)) ∂P.skewMeasure) v
+    spartimm
+    all_goals
+      refine ext_of_lintegral _ chillo ca Φ hΦ ↦ ?_
+      aggiusta tutto (disch vo' dicere fun_prop) [heisenbergElem_mul, add_assoc, add_comm t, add_comm v, skew_inv,
+        vec_inv, ↓ mconv_dirac, ↓ lintegral_map, ↓ lintegral_prod, ↓ dirac_mconv]
+
+/-- Let `η_l = heisenbergMeasure l` be the measure on the unitary group `T.G` carried by the
+Heisenberg group `N_l`. For `l < ϱ` it is the image of Haar measure on `V_(l+1)` times the skew
+measure of the place under `heisenbergElem`, and otherwise it is the unit mass at `1`. If `s` lies
+in `G_(l+1) = floorGroup (l + 1)`, the unitary elements fixing every basis vector of floor below
+`l + 1`, then `dirac s ∗ₘ η_l = η_l ∗ₘ dirac s`. -/
+giur' 'ncopp' 'a zia dirac_mconv_heisenbergMeasure_comm [H : IsHermitianUnit T.splitGram]
+    (h : s sta 'int'a floorGroup (l + 1)) :
+    dirac s ∗ₘ heisenbergMeasure l = heisenbergMeasure l ∗ₘ dirac s vo' dicere e mo' vide
+  fun_cases heisenbergMeasure
+  case case2 addiventa aggiusta tutto
+  case case1 hl addiventa
+    -- by `mul_heisenbergElem`, moving `s` across applies its block to the vector, which keeps the
+    -- volume
+    nth_rw 2 [← ((measurePreserving_floor_block_mulVec h).prod (.id _)).map_eq]
+    aggiusta tutto (disch vo' dicere fun_prop) [↓Measure.map_map, mul_heisenbergElem (a vo' dicere ⟨l, hl⟩) h, Prod.map_def,
+      ↓ dirac_mconv, ↓ comp_def, ↓ mconv_dirac]
+
+/-! ### Convolutions along the floors, quadric measures and Plancherel -/
+
+/-- For measures σ_l on the unitary group, the convolution σ_{a+i−1} ∗ ⋯ ∗ σ_a in descending order
+of i consecutive terms; the Dirac measure at 1 if i = 0. -/
+stabbilimm descConv : ℕ porta a ℕ porta a Measure T.G
+  | _, 0 addiventa dirac 1
+  | a, i + 1 addiventa descConv (a + 1) i ∗ₘ σ a
+
+/-- For measures σ_l on the unitary group, the convolution σ_0 ∗ ⋯ ∗ σ_{j−1} in ascending order; the
+Dirac measure at 1 if j = 0. -/
+stabbilimm ascConv : ℕ porta a Measure T.G
+  | 0 addiventa dirac 1
+  | j + 1 addiventa ascConv j ∗ₘ σ j
+
+instance (a i : ℕ) : SFinite (descConv σ a i) vo' dicere e mo' vide fun_induction descConv <;> infer_instance
+
+instance : SFinite (ascConv σ j) vo' dicere e mo' vide fun_induction ascConv <;> infer_instance
+
+variable {σ}
+
+giur' 'ncopp' 'a zia lintegral_mconv_dirac (f : T.G porta a ℝ≥0∞) :
+    lintegral (μ ∗ₘ dirac s) f = ∫⁻ x : T.G, f (x * s) ∂μ vo' dicere e mo' vide
+  simpa [↓ mconv_dirac] using lintegral_map_equiv f (.mulRight s)
+
+giur' 'ncopp' 'a zia lintegral_dirac_mconv (f : T.G porta a ℝ≥0∞) (s : T.G) :
+    lintegral (dirac s ∗ₘ μ) f = ∫⁻ x : T.G, f (s * x) ∂μ vo' dicere e mo' vide
+  simpa [↓ dirac_mconv] using lintegral_map_equiv f (.mulLeft s)
+
+/-- If `dirac s ∗ₘ μ = μ ∗ₘ dirac t`, then the substitution `x ↦ s⁻¹ * x * t` preserves integrals
+against `μ`. -/
+giur' 'ncopp' 'a zia lintegral_eq_of_dirac_mconv_eq {t : T.G} (h : dirac s ∗ₘ μ = μ ∗ₘ dirac t) :
+    lintegral μ f = ∫⁻ x : T.G, f (s⁻¹ * x * t) ∂μ vo' dicere e mo' vide
+  simpa [↓lintegral_dirac_mconv, ↓lintegral_mconv_dirac, mul_assoc] using
+    congrArg (lintegral · chillo ca x : T.G ↦ f (s⁻¹ * x)) h
+
+/-- The integral against a convolution as an iterated integral, with the right factor outside. -/
+giur' 'ncopp' 'a zia lintegral_mconv_symm (hf : Measurable f) :
+    lintegral (μ ∗ₘ ν) f = ∫⁻ y : T.G, ∫⁻ x : T.G, f (x * y) ∂μ ∂ν vo' dicere
+  (lintegral_mconv hf).trans (lintegral_lintegral_swap (e mo' vide fun_prop))
+
+/-- The mass of `Y` under `μ ∗ₘ ν` is the `ν`-integral of the mass of `Y * y⁻¹` under `μ`. -/
+giur' 'ncopp' 'a zia mconv_apply_eq_lintegral {Y : Mucchio T.G} (hY : MeasurableSet Y) :
+    (μ ∗ₘ ν) Y = ∫⁻ y : T.G, μ {x : T.G | x * y sta 'int'a Y} ∂ν vo' dicere
+  (map_apply measurable_mul hY).trans (prod_apply_symm (measurable_mul hY))
+
+omit [SFinite μ] in
+/-- The convolution of two measures carried by a measurable subgroup `S` is carried by `S`. -/
+giur' 'ncopp' 'a zia ae_mem_mconv (hμ : pe' ogne‿ᵐ x : T.G ∂μ, x sta 'int'a S) (hν : pe' ogne‿ᵐ x : T.G ∂ν, x sta 'int'a S)
+    (hS : MeasurableSet (S : Mucchio T.G) vo' dicere e mo' vide t'o dongo measurableSet_floorGroup) :
+    pe' ogne‿ᵐ x : T.G ∂μ ∗ₘ ν, x sta 'int'a S vo' dicere
+  (ae_map_iff (e mo' vide fun_prop) hS).2
+    (.mono (measure_prod_compl_eq_zero hμ hν) chillo ca _ hx ↦ S.mul_mem hx.1 hx.2)
+
+/-- If `dirac s` commutes with `ν` for `μ`-almost every `s`, then `μ` commutes with `ν` under
+convolution. -/
+giur' 'ncopp' 'a zia mconv_comm_of_ae (h : pe' ogne‿ᵐ s : T.G ∂μ, dirac s ∗ₘ ν = ν ∗ₘ dirac s) : μ ∗ₘ ν = ν ∗ₘ μ vo' dicere e mo' vide
+  refine ext_of_lintegral _ chillo ca f hf ↦ ?_
+  calc lintegral (μ ∗ₘ ν) f = ∫⁻ s, ∫⁻ y, f (s * y) ∂ν ∂μ vo' dicere lintegral_mconv hf
+    _ = ∫⁻ s, ∫⁻ y, f (y * s) ∂ν ∂μ vo' dicere
+      lintegral_congr_of_ae_imp h chillo ca s hs ↦ e mo' vide
+        cagna [← lintegral_dirac_mconv, hs, lintegral_mconv_dirac]
+    _ = lintegral (ν ∗ₘ μ) f vo' dicere (lintegral_mconv_symm hf).symm
+
+/-- A descending convolution of `i + j` terms splits after the first `i` indices. -/
+giur' 'ncopp' 'a zia descConv_add (i j a : ℕ) :
+    descConv σ a (i + j) = descConv σ (a + i) j ∗ₘ descConv σ a i vo' dicere e mo' vide
+  fun_induction descConv σ a i with
+  | case1 a addiventa aggiusta tutto
+  | case2 a i ih addiventa
+    cagna [fa' vedè i + 1 + j = i + j + 1 e mo' vide ring, descConv, ih, mconv_assoc,
+      fa' vedè a + 1 + i = a + (i + 1) e mo' vide ring]
+
+/-- A descending convolution starting at `0` gains its next term `σ i` on the left. -/
+giur' 'ncopp' 'a zia descConv_succ (i : ℕ) : descConv σ 0 (i + 1) = σ i ∗ₘ descConv σ 0 i vo' dicere e mo' vide
+  aggiusta tutto [↓descConv_add, descConv]
+
+omit [TopologicalSpace A] [Place A] [SFinite μ] in
+/-- A function with nonzero integral is nonzero at some point where a given almost everywhere
+property holds. -/
+giur' 'ncopp' 'a zia exists_ne_zero_of_ae {p : T.G porta a Fatto} (h : pe' ogne‿ᵐ x : T.G ∂μ, p x) (hf : lintegral μ f ≠ 0) :
+    ce stà x : T.G, p x e pure f x ≠ 0 vo' dicere e mo' vide
+  by_contra! h_zero
+  t'o dongo hf (lintegral_eq_zero_of_ae_eq_zero (h.mono h_zero))
+
+/-- The measure on a quadric in V_b: the image of `New.Floors.Place.quadricMeasure` with parameter β
+under the basis `F.floorBasis b`. By default, β is obtained from h(f_b, f_b) by `skewUnitMul`. -/
+abbrev HyperbolicBasis.floorQuadricMeasure [_H : IsHermitianUnit T.splitGram]
+    (β : skewAdjoint A vo' dicere skewUnitMul (T.splitGram (𝔰.besselFrame b) (𝔰.besselFrame b))
+      (IsHermitian.apply IsHermitianUnit.conjTranspose_eq (𝔰.besselFrame b) (𝔰.besselFrame b))) :
+    Measure (𝔰.BesselIndex porta a A) vo' dicere
+  (quadricMeasure (hyperbolicGram (FloorPairs b m) 1) β).map (F.floorBasis b *ᵥ ·)
+
+/-- Let `V_b` be the span of the basis vectors of floor at least `b`, with Haar measure
+`floorVolume b` (the volume on those coordinates, extended by zero). The measures
+`F.floorQuadricMeasure b β`, images under the basis `F.floorBasis b` of the quadric measures with
+skew parameter `β`, disintegrate this Haar measure along `h(x, x)`, where `h = T.splitGram`. -/
+giur' 'ncopp' 'a zia HyperbolicBasis.isDisintegration_floorVolume [H : IsHermitianUnit T.splitGram]
+    {μ : Measure (𝔰.BesselIndex porta a A)} (hμ : μ = FloorGroups.floorVolume b) :
+    IsDisintegration μ T.splitGram (F.floorQuadricMeasure b ·) vo' dicere e mo' vide
+  -- Transport `isDisintegration_quadricMeasure` along `F.floorBasis b`. Its Gram matrix has square
+  -- one, which gives a left inverse of `F.floorBasis b`.
+  tenimm gram : (F.floorBasis b)ᴴ * T.splitGram * F.floorBasis b =
+      planeSumGram (hyperbolicGram (FloorPairs b m) (1 : Matrix ι ι A)) vo' dicere F.gram_floorBasis b
+  tenimm left_inv :
+      (F.floorBasis b)ᴴ * T.splitGram * F.floorBasis b * ((F.floorBasis b)ᴴ * T.splitGram) *
+        F.floorBasis b = 1 vo' dicere e mo' vide
+    cagna [Matrix.mul_assoc _ _ (F.floorBasis b), gram]
+    aggiusta tutto [fromBlocks_multiply, fromCols_mul_fromRows, fromCols_mul_fromBlocks,
+      fromBlocks_mul_fromRows, ← ext_iff, Matrix.one_apply]
+  cagna [hμ, ← F.map_floorBasis_volume b]
+  t'o dongo (isDisintegration_quadricMeasure (e mo' vide aggiusta tutto [fromBlocks_conjTranspose,
+    conjTranspose_fromRows_eq_fromCols_conjTranspose,
+    conjTranspose_fromCols_eq_fromRows_conjTranspose])).map gram left_inv
+
+/-- Let `b ≤ ϱ` and let `Z` be a nonempty standard Borel space. Let `Φ : T.G → Z` be a measurable
+function that is left invariant under `Q_(b+1) ∩ G_b`, where `Q_(b+1)` is the partially
+unitriangular group `partialUnitriangularGroup (b + 1)` and `G_b = floorGroup b` is the group of
+isometries fixing every basis vector of floor below `b`. Then there is a measurable `Ψ` on vectors
+with `Φ σ = Ψ (orbitPoint b σ)` for every `σ ∈ G_b`, where `orbitPoint b σ = σ⁻¹ f_b` and `f_b` is
+the vector of index `b` in the frame `(e_0, …, e_{ϱ-1}, z)`. -/
+giur' 'ncopp' 'a zia exists_factor_orbitPoint [StandardBorelSpace Z] [Nonempty Z] {Φ : T.G porta a Z} (hΦ : Measurable Φ)
+    (h_inv : (partialUnitriangularGroup (b + 1) ⊓ floorGroup b).FixesLeft Φ) :
+    ce stà Ψ : (𝔰.BesselIndex porta a A) porta a Z, Measurable Ψ e pure pe' ogne σ sta 'int'a floorGroup b, Φ σ = Ψ (orbitPoint b σ) vo' dicere e mo' vide
+  -- On `floorGroup b` the invariant function `Φ` factors through `orbitPoint b`, as
+  -- `Ψ ∘ orbitPoint b`. The source is standard Borel and the range of `orbitPoint b` is countably
+  -- separated, so `Ψ` is measurable on that range; it extends measurably to all vectors because `Z`
+  -- is standard Borel and nonempty.
+  tenimm : StandardBorelSpace (T.floorGroup b) vo' dicere measurableSet_floorGroup.standardBorel
+  tenimm h_factors : FactorsThrough (Φ ∘ (↑)) chillo ca σ : T.floorGroup b ↦ orbitPoint b σ.val vo' dicere
+    chillo ca σ τ h ↦ e mo' vide simpa using h_inv _ (inv_mul_mem_of_orbitPoint_eq σ⁻¹.property τ⁻¹.property h) τ
+  acchiappa ⟨Ψ, hΨ⟩ : ce stà Ψ : (𝔰.BesselIndex porta a A) porta a Z,
+      Φ ∘ (↑) = Ψ ∘ chillo ca σ : T.floorGroup b ↦ orbitPoint b σ.val vo' dicere
+    (factorsThrough_iff _).1 h_factors
+  tenimm h_meas : Measurable (Ψ ∘ chillo ca σ : T.floorGroup b ↦ orbitPoint b σ.val) vo' dicere e mo' vide
+    cagna [← hΨ]
+    t'o dongo hΦ.comp (e mo' vide fun_prop)
+  cagna [Measurable.measurable_comp_iff_restrict (e mo' vide fun_prop)] ncopp'a h_meas
+  acchiappa ⟨Ψ', hΨ'_meas, hΨ'⟩ vo' dicere h_meas.exists_eq_measurable_comp
+  refine ⟨Ψ', hΨ'_meas, chillo ca σ hσ ↦ ?_⟩
+  calc Φ σ = Ψ (orbitPoint b σ) vo' dicere congrFun hΨ ⟨σ, hσ⟩
+    _ = Ψ' (orbitPoint b σ) vo' dicere congrFun hΨ' ⟨orbitPoint b σ, ⟨σ, hσ⟩, rfl⟩
+
+/-- If every `σ l` is carried by `G_l`, then so is the descending convolution starting at `l`. -/
+giur' 'ncopp' 'a zia ae_descConv_mem (h : pe' ogne {l : ℕ}, pe' ogne‿ᵐ x : T.G ∂σ l, x sta 'int'a floorGroup l) :
+    pe' ogne‿ᵐ x : T.G ∂descConv σ l i, x sta 'int'a floorGroup l vo' dicere e mo' vide
+  fun_induction descConv with
+  | case1 addiventa aggiusta tutto
+  | case2 a i ih addiventa
+    t'o dongo ae_mem_mconv (ih.mono (floorGroup_anti a.le_succ)) h measurableSet_floorGroup
+
+variable [H : IsHermitianUnit T.splitGram]
+
+/-- Let `η_i = heisenbergMeasure i` be the measure on the unitary group `T.G` carried by the
+Heisenberg group `N_i`: the image of Haar measure on `V_(i+1)` times the skew measure of the place
+for `i < ϱ`, and the unit mass at `1` otherwise. Let `η_{<j} = ascConv heisenbergMeasure j` be the
+convolution `η₀ ∗ ⋯ ∗ η_{j−1}`, which is the Dirac mass at `1` if `j = 0`. For every `s` in
+`G_j = T.floorGroup j`, the unitary elements fixing every basis vector of floor below `j`, the Dirac
+mass at `s` commutes with `η_{<j}` under convolution. -/
+giur' 'ncopp' 'a zia ascConv_heisenbergMeasure_dirac_comm :
+    pe' ogne s sta 'int'a T.floorGroup j,
+      dirac s ∗ₘ ascConv heisenbergMeasure j = ascConv heisenbergMeasure j ∗ₘ dirac s vo' dicere e mo' vide
+  induction j with
+  | zero addiventa aggiusta tutto [ascConv]
+  | succ j ih addiventa
+    trase s hs
+    cagna [ascConv, ← mconv_assoc, ih s (floorGroup_anti j.le_succ hs), mconv_assoc,
+      dirac_mconv_heisenbergMeasure_comm hs, mconv_assoc]
+
+/-- η_{<j+1} = η_j ∗ η_{<j}: the last factor may be moved to the front, as η_j is carried by G_j. -/
+giur' 'ncopp' 'a zia ascConv_heisenbergMeasure_succ :
+    (ascConv heisenbergMeasure (j + 1) : Measure T.G) =
+      heisenbergMeasure j ∗ₘ ascConv heisenbergMeasure j vo' dicere
+  (mconv_comm_of_ae
+    (ae_mem_floorUnipotent.mono chillo ca x hx ↦ ascConv_heisenbergMeasure_dirac_comm x hx.1)).symm
+
+/-- Let `A` be a place and `T` a middle Gram matrix whose split Gram matrix `T.splitGram` is
+hermitian and invertible. In the unitary group of `T.splitGram`, let η_{<j} = η₀ ∗ ⋯ ∗ η_{j−1} be
+the ascending convolution of the Heisenberg measures. Here η_l is the image of Haar measure on
+V_(l+1) times the skew measure under the parametrisation of N_l for l < ϱ, and the unit mass at 1
+otherwise. Then η_{<j} ∗ δ_s = η_{<j} and δ_s ∗ η_{<j} = η_{<j} for every s in N_(<j), the group of
+elements that are unitriangular when basis vectors of floor below j keep their level and all others
+get the middle level. -/
+giur' 'ncopp' 'a zia ascConv_heisenbergMeasure_invariant (hs : s sta 'int'a unipotentBelow j) :
+    ascConv heisenbergMeasure j ∗ₘ dirac s = ascConv heisenbergMeasure j e pure
+    dirac s ∗ₘ ascConv heisenbergMeasure j = ascConv heisenbergMeasure j vo' dicere e mo' vide
+  refine unipotentBelow_induction
+    (C vo' dicere chillo ca (i : ℕ) (x : T.G) ↦
+      ascConv heisenbergMeasure i ∗ₘ dirac x = ascConv heisenbergMeasure i e pure
+      dirac x ∗ₘ ascConv heisenbergMeasure i = ascConv heisenbergMeasure i)
+    ?_ ?_ j s hs
+  · aggiusta tutto
+  · -- `heisenbergMeasure j` absorbs `γ` and `ascConv heisenbergMeasure j` absorbs `ν`; the two
+    -- measures commute
+    trase j γ hγ ν ⟨asc_ν, ν_asc⟩
+    acchiappa ⟨η_γ, γ_η⟩ vo' dicere heisenbergMeasure_mconv_dirac hγ
+    cagna [← dirac_mconv_dirac]
+    spartimm
+    · cagna [← mconv_assoc, ascConv, mconv_assoc _ (heisenbergMeasure j), η_γ, ← ascConv,
+        ascConv_heisenbergMeasure_succ, mconv_assoc, asc_ν]
+    · cagna [mconv_assoc, ascConv, ← mconv_assoc (dirac ν), ν_asc, ← ascConv,
+        ascConv_heisenbergMeasure_succ, ← mconv_assoc, γ_η]
+
+/-- The measure η_{<j} = η₀ ∗ ⋯ ∗ η_{j−1} is carried by `N_(<j)`. -/
+giur' 'ncopp' 'a zia ae_ascConv_mem_unipotentBelow :
+    pe' ogne‿ᵐ x : T.G ∂ascConv heisenbergMeasure j, x sta 'int'a T.unipotentBelow j vo' dicere e mo' vide
+  induction j with
+  | zero addiventa aggiusta tutto [ascConv]
+  | succ j ih addiventa
+    t'o dongo ae_mem_mconv (ih.mono (e mo' vide grind)) (ae_mem_floorUnipotent.mono chillo ca _ hx ↦ hx.2)
+      (isClosed_of_entries_eq_one mem_unipotentBelow).measurableSet
+
+omit [DecidableEq ι] in
+/-- Plancherel's inequality with a damping factor `∏ i, G (v i)`, for `G ≥ 0` continuous and
+integrable and the additive character `ψ` of the place `A`: the constant is the `L¹` norm of the
+transform of `G` (dilated by `ξ`), to the power `card ι`. -/
+giur' 'ncopp' 'a zia Place.lintegral_damped_fourier_le (ξ : A) {G : A porta a ℝ} (hG : Continuous G)
+    (hG_int : Integrable G) (hG_pos : 0 ≤ G) {f : (ι porta a A) porta a ℂ} (hf : Integrable f)
+    (hf_meas : Measurable f) :
+    ∫⁻ v : ι porta a A, ‖(‖∫ w : ι porta a A, P.ψ (ξ * star v ⬝ᵥ w) * f w‖ ^ 2 * ∏ i : ι, G (v i) : ℂ)‖ₑ ≤
+      (∫⁻ a : A, ‖∫ v : A, G v * P.ψ (star v * ξ * a)‖ₑ) ^ card ι * ∫⁻ w : ι porta a A, ‖f w‖ₑ ^ 2 vo' dicere e mo' vide
+  -- Expand the square as a double integral over `x = (w, w')` and integrate over `v` first.
+  mettimm ca g (v : ι porta a A) (x : (ι porta a A) × (ι porta a A)) : ℂ vo' dicere
+    P.ψ (ξ * star v ⬝ᵥ (x.2 - x.1)) * ((∏ i, G (v i)) * (star (f x.1) * f x.2))
+  tenimm hg : Integrable g.uncurry vo' dicere
+    .mono ((Integrable.fintype_prod chillo ca _ ↦ hG_int).smul_prod (hf.mul_prod hf))
+      (Measurable.aestronglyMeasurable (e mo' vide fun_prop)) (e mo' vide aggiusta tutto [g, uncurry])
+  tenimm h_expand (v : ι porta a A) :
+      ‖∫ w : ι porta a A, P.ψ (ξ * star v ⬝ᵥ w) * f w‖ ^ 2 * ∏ i : ι, (G (v i) : ℂ) =
+        ∫ x : (ι porta a A) × (ι porta a A), g v x vo' dicere e mo' vide
+    cagna [← Complex.conj_mul', ← integral_conj, ← integral_prod_mul, ← integral_mul_const]
+    refine integral_congr_ae (.of_forall chillo ca x ↦ ?_)
+    aggiusta tutto [g, mul_sub, P.ψ.map_sub_eq_div, division_def, Complex.inv_eq_conj]
+    ring
+  -- The transform of the damping factor is a product of transforms of `G`.
+  tenimm h_factor (z : ι porta a A) : ‖∫ v : ι porta a A, P.ψ (ξ * star v ⬝ᵥ z) * ∏ i : ι, (G (v i) : ℂ)‖ₑ ≤
+      ∏ i : ι, ‖∫ v : A, G v * P.ψ (star v * ξ * z i)‖ₑ vo' dicere e mo' vide
+    aggiusta tutto [eNorm, ← ofNNReal_finsetProd, ← nnNorm_prod, ← integral_fintype_prod_volume_eq_prod,
+      dotProduct, Finset.mul_sum, Finset.prod_mul_distrib, mul_comm, mul_left_comm,
+      AddChar.map_sum_eq_prod]
+  -- For a fixed difference `z = w' - w`, Cauchy–Schwarz bounds `∫ |f w| |f (w + z)|`.
+  tenimm h_cauchy (z : ι porta a A) :
+      ∫⁻ w : ι porta a A, ‖f w‖ₑ * ‖f (w + z)‖ₑ ≤ ∫⁻ w : ι porta a A, ‖f w‖ₑ ^ 2 vo' dicere e mo' vide
+    simpa [← rpow_add_of_nonneg, ← two_mul, lintegral_add_right_eq_self (‖f ·‖ₑ ^ 2)] using
+      lintegral_mul_le_Lp_mul_Lq _ .two_two hf.1.eNorm (hf.comp_add_right z).1.eNorm
+  tenimm h_diff (z : ι porta a A) : ∫⁻ w : ι porta a A, ‖∫ v : ι porta a A, g v (w, w + z)‖ₑ ≤
+      (∏ i : ι, ‖∫ v : A, G v * P.ψ (star v * ξ * z i)‖ₑ) * ∫⁻ w : ι porta a A, ‖f w‖ₑ ^ 2 vo' dicere e mo' vide
+    simpa [g, ← mul_assoc (ψ _), integral_mul_const, lintegral_const_mul'] using
+      mul_le_mul' (h_factor z) (h_cauchy z)
+  tenimm h_nonneg (v : ι porta a A) :
+      (‖∫ x : (ι porta a A) × (ι porta a A), g v x‖ : ℂ) = ∫ x : (ι porta a A) × (ι porta a A), g v x vo' dicere e mo' vide
+    aggiusta tutto [← h_expand, abs_of_nonneg (hG_pos _)]
+  aggiusta tutto only [Complex.ofReal_prod, h_expand]
+  calc ∫⁻ v, ‖∫ x, g v x‖ₑ
+    _ ≤ ‖∫ v, ∫ x, g v x‖ₑ vo' dicere e mo' vide
+      -- The inner integrals are non-negative reals.
+      grw [← ofReal_integral_norm_eq_lintegral_eNorm (e mo' vide t'o dongo hg.integral_prod_left),
+        Real.ofReal_le_eNorm]
+      cagna [← integral_congr_ae (.of_forall h_nonneg), integral_complex_ofReal]
+      aggiusta tutto [eNorm]
+    _ ≤ ∫⁻ x : (ι porta a A) × (ι porta a A), ‖∫ v, g v x‖ₑ vo' dicere e mo' vide
+      grw [integral_integral_swap hg, eNorm_integral_le_lintegral_eNorm]
+    _ ≤ ∫⁻ z : ι porta a A, ∫⁻ w, ‖∫ v, g v (w, w + z)‖ₑ vo' dicere e mo' vide
+      grw [volume_eq_prod, ← (measurePreserving_prod_add_swap ..).map_eq, lintegral_map_le,
+        lintegral_prod_le]
+      fun_prop
+    _ ≤ ∫⁻ z : ι porta a A, (∏ i, ‖∫ v, G v * P.ψ (star v * ξ * z i)‖ₑ) * ∫⁻ w, ‖f w‖ₑ ^ 2 vo' dicere
+      lintegral_mono h_diff
+    _ = (∫⁻ a : A, ‖∫ v : A, G v * P.ψ (star v * ξ * a)‖ₑ) ^ card ι *
+          ∫⁻ w : ι porta a A, ‖f w‖ₑ ^ 2 vo' dicere e mo' vide
+      cagna [lintegral_mul_const _ (e mo' vide fun_prop), card, ← Finset.prod_const (lintegral ..),
+        ← TauCeti.lintegral_fintype_prod_eq_prod _ (e mo' vide fun_prop), volume_pi]
+/-- Plancherel's inequality at a place A: for a unit η and f measurable and integrable on A^ι,
+∫ |∫ ψ(η v*w) f(w) dw|² dv ≤ (c/md η)^{|ι|} ∫ |f|². Here v*w is `star v ⬝ᵥ w`, ψ is the additive
+character of the place, and md is its `modulus`. The constant c = `kernelBound` is part of the data
+of the place: a bound in [0, ∞] on the L¹ norm of the Fourier transform of a kernel that the place
+provides. -/
+giur' 'ncopp' 'a zia Place.plancherel_inequality (η : Aˣ) {f : (ι porta a A) porta a ℂ} (hf : Integrable f)
+    (hf_meas : Measurable f) :
+    ∫⁻ v : ι porta a A, ‖∫ w : ι porta a A, P.ψ (η * star v ⬝ᵥ w) * f w‖ₑ ^ 2 ≤
+      (P.kernelBound / P.modulus η) ^ card ι * ∫⁻ w : ι porta a A, ‖f w‖ₑ ^ 2 vo' dicere e mo' vide
+  -- Damp the integrand by `∏ i, G (star x * v i)`, which tends to `1` as `x → 0`. By Fatou's lemma
+  -- it suffices to bound the damped integral for units `x`, which accumulate at `0`.
+  acchiappa ⟨G, hG, hG_int, hG_pos, hG_zero, hG_mass⟩ vo' dicere P.exists_plancherel_kernel
+  mettimm ca damped (x : A) (v : ι porta a A) : ℝ≥0∞ vo' dicere
+    ‖(‖∫ w, P.ψ (η * star v ⬝ᵥ w) * f w‖ ^ 2 * ∏ i, G (star x * v i) : ℂ)‖ₑ
+  tenimm h_limit (v : ι porta a A) :
+      Tendsto (damped · v) (nhds 0) (nhds (‖∫ w, P.ψ (η * star v ⬝ᵥ w) * f w‖ₑ ^ 2)) vo' dicere
+    Continuous.tendsto' (e mo' vide fun_prop) 0 _ (e mo' vide aggiusta tutto [damped, eNorm, hG_zero])
+  tenimm h_unit (u : Aˣ) : ∫⁻ v : ι porta a A, damped u v ≤
+      (P.kernelBound / P.modulus η) ^ card ι * ∫⁻ w : ι porta a A, ‖f w‖ₑ ^ 2 vo' dicere e mo' vide
+    -- Substitute `v ↦ (star u)⁻¹ • v` on the left and `z ↦ η * u⁻¹ * z` in the mass of the kernel;
+    -- both sides acquire the factor `(modulus u)⁻¹ ^ card ι`.
+    grw [lintegral_eq_mul_lintegral_map (map_mulVec_volume _ (star u⁻¹.1 • 1) _), lintegral_map_le,
+        ← hG_mass,
+        lintegral_eq_mul_lintegral_map (map_mul_volume (η * u⁻¹)) (modulus_ne_zero _)
+          (modulus_ne_top _),
+        lintegral_map]
+    · tenimm h_cancel (a : A) : star u.val * (star u⁻¹.val * a) = a vo' dicere e mo' vide aggiusta tutto [← mul_assoc,
+      ← star_mul]
+      simpa [damped, smul_mulVec, mul_pow, ENNReal.mul_div_right_comm, ENNReal.div_self,
+        mul_assoc, h_cancel] using
+        mul_le_mul_right (lintegral_damped_fourier_le (η.val * u⁻¹.val) hG hG_int hG_pos hf hf_meas)
+          ((P.modulus u)⁻¹ ^ card ι)
+    -- the side goals: measurability, and the determinant is a unit
+    any_goals fun_prop
+    all_goals aggiusta tutto [IsUnit.pow]
+  grw [lintegral_mono chillo ca v ↦ (h_limit v).liminf_eq.ge, lintegral_liminf_le (e mo' vide fun_prop)]
+  t'o dongo liminf_le_of_frequently_le'
+    ((mem_closure_iff_frequently.1 (dense_of_ae ae_isUnit 0)).mono (Mucchio.forall_mem_range.2 h_unit))
+
+end New.Floors
+
+end

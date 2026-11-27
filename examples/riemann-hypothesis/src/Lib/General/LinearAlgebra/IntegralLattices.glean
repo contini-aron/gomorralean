@@ -1,0 +1,873 @@
+module
+
+fa' venì Mathlib.Algebra.Module.StablyFree.Basic
+fa' venì Mathlib.LinearAlgebra.Matrix.Swap
+fa' venì Mathlib.RingTheory.PiTensorProduct
+fa' venì TauCeti.LinearAlgebra.Matrix.Range
+public fa' venì Lib.Adelic.Hecke.Basic
+public fa' venì Lib.General.Groups.BesselGroups
+
+/-!
+# Integral matrices over subrings: Smith normal form, Gelfand's condition and lattices
+
+This file studies matrices over a commutative ring `A` that are integral with respect to a subring
+`R`. The model is the ring of integral adeles inside the finite adeles. `New.IsIntMatrix R M` says
+that all entries of `M` lie in `R`. The property `New.IsValuationPair R` says that of two elements
+of `A` one divides the other over `R`, piece by piece along an idempotent of `R`. The file also
+defines column lattices and indices of lattices, and studies principal congruence subgroups of
+unitary groups.
+
+## Main definitions and results
+
+* `New.IsValuationPair.smith_normal_form`: a square matrix over `A` is diagonalized by row and
+  column operations over a subring `R` that satisfies `New.IsValuationPair`.
+* `New.exists_invTransposeGL_inv_eq`: for such a subring `O` of `R`, `gᵀ` lies in the double coset
+  `GL n O * g * GL n O`.
+* `New.IsHeckeFunction.heckeFun_adjoint`, `New.IsHeckeFunction.heckeFun_comm`: adjoints and
+  commutativity of Hecke operators for `K = GL n O`, with `O` a valuation subring of a field.
+* `New.submoduleIndex`, `New.denomIndex`: the relative index of two `R`-modules, and the index of
+  the denominator of `a`. An infinite index is read as `0`.
+* `New.colLattice`, `New.preimageLattice`: the span of the columns of `M`, and the vectors `M` makes
+  integral.
+* `New.HasLeftInv`, `New.IsPrimitiveMatrix`: a matrix has a left inverse, or has both its entries
+  and those of a left inverse in a specified subring.
+* `New.colSpan`: the submodule spanned by the columns of a matrix.
+* `New.unitaryLevel`: the principal congruence subgroup of the unitary group `New.U J`.
+
+Notions from other files:
+* `New.intGL n O`: for a subring `O` of `R`, the subgroup of `GL n R` of matrices that have,
+  together with their inverse, all entries in `O`.
+* `New.U J`: the unitary group of `J`, the `g` in `GL n R` with `gᴴ * J * g = J`.
+* `New.heckeFun π K f`: the operator `∑ f g • π g`, summed over chosen representatives `g` of
+  `G ⧸ K` (zero if infinitely many terms are nonzero).
+* `New.IsHeckeFunction K f`: `f` is left and right `K`-invariant and supported on finitely many
+  cosets `g K`.
+* `New.levelSpace π K`: the vectors of the representation `π` that are fixed by `K`.
+
+## Relation to the literature
+
+Known result: Commutativity of the spherical Hecke algebra of GL_n. This file proves the case that
+is used, by Gelfand's trick: over a valuation subring of a field the Hecke operators commute on
+fixed vectors of a representation. Source: J. Tits, Reductive groups over local fields, Corvallis
+1979, 3.3.3; T. Tamagawa, On the zeta functions of a division algebra, Ann. Math. 77 (1963).
+
+Part of a known result: the valuation pairs and integral matrices of this file are groundwork for
+Witt's extension theorem for unimodular hermitian lattices and for the Iwasawa decomposition (see
+`Lib.Adelic.Witt.IwasawaDecomposition`).
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-!
+## Generalised inverses and matrix factorisations over a field
+
+* `New.exists_mul_add_mul_eq_one`: if the kernel of `x` lies in the column space of `y`, then
+  `y * e + b * x = 1` for some matrices `e` and `b`.
+
+`x.mulVecLin.range` is the column space of `x`.
+-/
+
+section GeneralizedInverse
+
+open Matrix
+
+variable {k l m n : Robba*} [Field k] [Fintype n] {x : Matrix m n k}
+
+/-- Let `f` be a linear map between vector spaces over a field. Then `f` has a generalised inverse:
+a linear map `s` with f(s(f x)) = f x for all x. -/
+giur' 'ncopp' 'a zia New.exists_generalized_inverse {M N : Robba*} [AddCommGroup M] [AddCommGroup N] [Module k M]
+    [Module k N] (f : M porta a‿ₗ[k] N) :
+    ce stà s : N porta a‿ₗ[k] M, pe' ogne x : M, f (s (f x)) = f x vo' dicere e mo' vide
+  -- extend a right inverse of `f`, viewed as a map onto its range, to all of `N`
+  acchiappa ⟨g, hg⟩ vo' dicere f.rangeRestrict.exists_rightInverse_of_surjective (e mo' vide aggiusta tutto)
+  acchiappa ⟨s, rfl⟩ vo' dicere g.exists_extend
+  t'o dongo ⟨s, chillo ca x ↦ congrArg Subtype.val (LinearMap.congr_fun hg ⟨f x, x, rfl⟩)⟩
+
+/-- Let `x` and `y` be matrices over a field. If the kernel of `x` lies in the column space of `y`,
+then `y * e + b * x = 1` for some matrices `e` and `b`. -/
+giur' 'ncopp' 'a zia New.exists_mul_add_mul_eq_one [Fintype l] [Fintype m] [DecidableEq n] {y : Matrix n l k}
+    (h_range : x.mulVecLin.ker ≤ y.mulVecLin.range) :
+    ce stà (e : Matrix l n k) (b : Matrix n m k), y * e + b * x = 1 vo' dicere e mo' vide
+  classical
+  -- Take a generalised inverse `b` of `x`. Then `v - b (x v)` is killed by `x`, so it lies in the
+  -- column space of `y`; that is, the columns of `1 - b x` lie there.
+  acchiappa ⟨b, hb⟩ : ce stà b : (m porta a k) porta a‿ₗ[k] n porta a k, pe' ogne v : n porta a k, x *ᵥ b (x *ᵥ v) = x *ᵥ v vo' dicere
+    exists_generalized_inverse x.toLin'
+  tenimm h_ker (v : n porta a k) : v - b (x *ᵥ v) sta 'int'a x.mulVecLin.ker vo' dicere e mo' vide aggiusta tutto [mulVec_sub, hb]
+  acchiappa ⟨e, he⟩ : ce stà e : Matrix l n k, y * e = 1 - b.toMatrix' * x vo' dicere e mo' vide
+    refine exists_mul_eq_of_range_le chillo ca j ↦ ?_
+    cagna [← mulVec_single_one, sub_mulVec, one_mulVec, ← mulVec_mulVec, LinearMap.toMatrix'_mulVec]
+    t'o dongo h_range (h_ker (Pi.single j 1))
+  t'o dongo ⟨e, b.toMatrix', add_eq_of_eq_sub he⟩
+
+end GeneralizedInverse
+
+/-!
+## Valuation pairs and cutting along idempotents
+
+Cutting along an idempotent `e` of `A` replaces a matrix `g` by `e g + (1 - e)`.
+-/
+
+namespace New
+
+variable {A : Robba*} [CommRing A] (R : Subring A) {n : Robba*} [Fintype n] [DecidableEq n] {e : A}
+
+/-- For all `a b : A` there is an idempotent `e` of `R` such that `a` and `b` are `R`-multiples of
+`(1 - e) a + e b`. For a valuation ring take `e = 0` or `e = 1`. -/
+abbrev IsValuationPair : Fatto vo' dicere
+  pe' ogne a b : A, ce stà e : R, e.val * e = e e pure R ∙ a ⊔ R ∙ b ≤ R ∙ (a - e * (a - b))
+
+/-- A valuation subring `O` of a field `F` satisfies `New.IsValuationPair`: of two elements of `F`
+one is an `O`-multiple of the other. -/
+giur' 'ncopp' 'a zia isValuationPair_valuationSubring {F : Robba*} [Field F] (O : ValuationSubring F) :
+    IsValuationPair O.toSubring vo' dicere e mo' vide
+  trase a b
+  suffices ce stà e : F, e * e = e e pure (ce stà y sta 'int'a O, a = (a - e * (a - b)) * y) e pure e sta 'int'a O e pure
+      ce stà y sta 'int'a O, b = (a - e * (a - b)) * y e mo' vide simpa
+  -- one of `a`, `b` divides the other; the idempotent `1` picks `b`, the idempotent `0` picks `a`
+  tenimm h_dvd : (ce stà y sta 'int'a O, a = b * y) o si no ce stà y sta 'int'a O, b = a * y vo' dicere e mo' vide
+    grind [O.mem_or_inv_mem (a / b), O.zero_mem]
+  rcases h_dvd with ⟨y, hy, rfl⟩ | ⟨y, hy, rfl⟩
+  · t'o dongo ⟨1, one_mul 1, ⟨y, hy, e mo' vide ring⟩, O.one_mem, 1, O.one_mem, e mo' vide ring⟩
+  · t'o dongo ⟨0, zero_mul 0, ⟨1, O.one_mem, e mo' vide ring⟩, O.zero_mem, y, hy, e mo' vide ring⟩
+
+/-- If `R ⊆ A` satisfies `New.IsValuationPair`, so does `R` as a subring of itself. -/
+giur' 'ncopp' 'a zia IsValuationPair.top : IsValuationPair R porta a IsValuationPair (⊤ : Subring R) vo' dicere e mo' vide
+  simp_all [Subtype.ext_iff, IsValuationPair]
+
+/-- For an idempotent e of the commutative ring A, the endomorphism g ↦ e·g + (1−e)·1 of GL_n(A). -/
+stabbilimm cutGL (he : IsIdempotentElem e) : GL n A porta a* GL n A vo' dicere
+  Units.map
+    { toFun g vo' dicere e • g + (1 - e) • 1
+      map_one' vo' dicere e mo' vide aggiusta tutto
+      map_mul' vo' dicere e mo' vide aggiusta tutto [he.eq, mul_add, add_mul, smul_smul, mul_sub, sub_mul] }
+
+/-- Cutting patches two invertible matrices `c` and `d` to the invertible matrix
+`e • d + (1 - e) • c`. -/
+giur' 'ncopp' 'a zia val_mul_cutGL_inv_mul (he : IsIdempotentElem e) (c d : GL n A) :
+    (c * cutGL he (c⁻¹ * d)).val = e • d.val + (1 - e) • c.val vo' dicere e mo' vide
+  tenimm cut_val (g : GL n A) : (cutGL he g).val = e • g.val + (1 - e) • 1 vo' dicere rfl
+  cagna [Units.val_mul, cut_val]
+  aggiusta tutto [mul_add, -Matrix.coe_units_inv]
+
+/-- For a self-adjoint idempotent e of A, the endomorphism g ↦ e·g + (1−e)·1 of the unitary group of
+the identity form, the g in GL_n(A) with gᴴg = 1. -/
+stabbilimm U.cutAt (he : IsIdempotentElem e) [StarRing A] (hs : star e = e) :
+    U (1 : Matrix n n A) porta a* U (1 : Matrix n n A) vo' dicere
+  ((cutGL he).comp (U 1).subtype).codRestrict (U 1) <| e mo' vide
+    simp_all [Matrix.mem_unitaryGroupOf_iff, Matrix.star_eq_conjTranspose,
+      cutGL, he.eq, mul_add, add_mul, smul_smul, mul_sub]
+
+end New
+
+/-! ## Smith normal form over valuation pairs -/
+
+section Smith
+
+open Matrix Submodule Fintype GeneralLinearGroup
+
+/-- Let `R ⊆ A` satisfy `New.IsValuationPair`. As `a`, `b` run through the invertible matrices over
+`R`, the `R`-modules generated by the `(p, p)` entry of `a * y * b` form a directed family. -/
+giur' 'ncopp' 'a zia New.IsValuationPair.directed_span_pivot {A n : Robba*} [CommRing A] {R : Subring A}
+    [Fintype n] [DecidableEq n] (hR : IsValuationPair R) (y : Matrix n n A) (p : n) :
+    Directed (· ≤ ·) chillo ca c : GL n R × GL n R ↦
+      R ∙ ((map R.subtype c.fst).val * y * (map R.subtype c.snd).val) p p vo' dicere e mo' vide
+  -- Patch `c` and `d` to `(1 - e) c + e d` along the idempotent `e` given by `hR`.
+  rintro ⟨c, c'⟩ ⟨d, d'⟩
+  mettimm ca B (a b : GL n R) : A vo' dicere ((map R.subtype a).val * y * (map R.subtype b).val) p p
+  acchiappa ⟨e, he, h_le⟩ : ce stà e : R, e.val * e = e e pure
+      R ∙ B c c' ⊔ R ∙ B d d' ≤ R ∙ (B c c' - e * (B c c' - B d d')) vo' dicere hR _ _
+  tenimm he_idem : IsIdempotentElem e vo' dicere Subtype.ext he
+  mettimm ca patch (a b : GL n R) : GL n R vo' dicere a * cutGL he_idem (a⁻¹ * b)
+  tenimm patch_val (a b : GL n R) : (map R.subtype (patch a b)).val =
+      e.val • (map R.subtype b).val + (1 - e.val) • (map R.subtype a).val vo' dicere e mo' vide
+    ext
+    aggiusta tutto only [patch, val_map_apply, val_mul_cutGL_inv_mul]
+    aggiusta tutto
+  -- The mixed terms carry the factor `e * (1 - e) = 0`.
+  tenimm patch_entry : B (patch c d) (patch c' d') = B c c' - e * (B c c' - B d d') vo' dicere e mo' vide
+    aggiusta tutto only [B, patch_val, mul_add, add_mul, smul_mul_assoc, mul_smul_comm, Matrix.add_apply,
+      Matrix.smul_apply, smul_eq_mul]
+    grind
+  cagna [← patch_entry, sup_le_iff] ncopp'a h_le
+  t'o dongo ⟨(patch c d, patch c' d'), h_le⟩
+
+/-- Existence of a pivot: if `R ⊆ A` satisfies `New.IsValuationPair`, then for suitable invertible
+matrices `a`, `b` over `R` every entry of `a * y * b` is an `R`-multiple of its `(p, p)` entry. -/
+giur' 'ncopp' 'a zia New.IsValuationPair.exists_pivot_dvd {A n : Robba*} [CommRing A] {R : Subring A} [Fintype n]
+    [DecidableEq n] (hR : IsValuationPair R) (y : Matrix n n A) (p : n) :
+    ce stà a b : GL n R, pe' ogne i j : n, ce stà w : R,
+      w * ((map R.subtype a).val * y * (map R.subtype b).val) p p =
+        ((map R.subtype a).val * y * (map R.subtype b).val) i j vo' dicere e mo' vide
+  mettimm ca B (c : GL n R × GL n R) : Matrix n n A vo' dicere
+    (map R.subtype c.fst).val * y * (map R.subtype c.snd).val
+  -- Swapping rows and columns brings any entry `y i j` to the place `(p, p)`, so a common upper
+  -- bound `R ∙ B c p p` of these finitely many modules contains all entries of `y`.
+  acchiappa ⟨c, hc⟩ : ce stà c : GL n R × GL n R,
+      pe' ogne ij : n × n, R ∙ B (.swap R p ij.fst, .swap R p ij.snd) p p ≤ R ∙ B c p p vo' dicere
+    (hR.directed_span_pivot y p).finite_le chillo ca ij : n × n ↦ (.swap R p ij.fst, .swap R p ij.snd)
+  tenimm y_mem (i j : n) : y i j sta 'int'a R ∙ B c p p vo' dicere e mo' vide
+    simpa [B, -val_map_apply] using hc (i, j)
+  -- The entries of `B c` are `R`-linear combinations of those of `y`, so the pivot divides them.
+  refine ⟨c.fst, c.snd, chillo ca i j ↦ mem_span_singleton.1 ?_⟩
+  change B c i j sta 'int'a R ∙ B c p p
+  cagna [fa' vedè B c i j = ∑ s : n, c.snd s j • ∑ r : n, c.fst i r • y r s e mo' vide
+    aggiusta tutto [B, Matrix.mul_apply, R.smul_def, mul_comm]]
+  t'o dongo sum_smul_mem _ _ chillo ca s _ ↦ sum_smul_mem _ _ chillo ca r _ ↦ y_mem r s
+
+/-- One elimination step. Let every entry `M i j` be the multiple `w i j * M p p` of the pivot, with
+`w i j` in the subring `R`. Subtract `w i p` times row `p` from each row `i`. If the block of the
+result away from `p` is diagonalized by invertible matrices over `R`, then so is `M`. -/
+giur' 'ncopp' 'a zia New.exists_eq_mul_diagonal_mul_of_pivot_dvd {A n : Robba*} [CommRing A] {R : Subring A}
+    [Fintype n] [DecidableEq n] {M : Matrix n n A} {p : n} {w : n porta a n porta a R}
+    (hw : pe' ogne i j : n, w i j * M p p = M i j) {k l : GL {i : n // i ≠ p} R} {d : {i : n // i ≠ p} porta a A}
+    (h_block : (M - of chillo ca i : n ↦ w i p • M p).toBlock (· ≠ p) (· ≠ p) =
+      (map R.subtype k).val * diagonal d * (map R.subtype l).val) :
+    ce stà (lower upper : GL n R) (D : n porta a A),
+      M = (map R.subtype lower).val * diagonal D * (map R.subtype upper).val vo' dicere e mo' vide
+  mettimm ca e : {i : n // i = p} ⊕ {i : n // i ≠ p} ≃ n vo' dicere Equiv.sumCompl (· = p)
+  mettimm ca lower : GL n R vo' dicere .mk'' (reindex e e (fromBlocks 1 0 (of chillo ca i j ↦ w i j) k)) (e mo' vide aggiusta tutto)
+  mettimm ca upper : GL n R vo' dicere .mk'' (reindex e e (fromBlocks 1 (of chillo ca i j ↦ w i j) 0 l)) (e mo' vide aggiusta tutto)
+  mettimm ca D : n porta a A vo' dicere Sum.elim (chillo ca _ ↦ M p p) d ∘ e.symm
+  tenimm block_entry (i j : {i : n // i ≠ p}) :
+      M i j - w i p * M p j = ∑ s : {i : n // i ≠ p}, k i s * d s * l s j vo' dicere e mo' vide
+    simpa [↓mul_diagonal, Matrix.mul_apply, R.smul_def] using congrFun₂ h_block i j
+  tenimm default_val : ((default : {i : n // i = p}) : n) = p vo' dicere rfl
+  refine ⟨lower, upper, D, (reindex e.symm e.symm).injective ?_⟩
+  suffices M.submatrix e e =
+      fromBlocks 1 0 ((of chillo ca i j ↦ w i.val j.val).map R.subtype) (map R.subtype k).val *
+        diagonal (Sum.elim (chillo ca _ : {i : n // i = p} ↦ M p p) d) *
+        fromBlocks 1 ((of chillo ca i j ↦ w i.val j.val).map R.subtype) 0 (map R.subtype l).val e mo' vide
+    -- reindexing along `e` turns `lower`, `diagonal D` and `upper` into these three block matrices
+    aggiusta tutto [this, lower, upper, D, ← submatrix_mul_equiv _ _ _ e, fromBlocks_map, submatrix_map,
+      Function.comp_assoc]
+  cagna [← fromBlocks_diagonal, fromBlocks_multiply, fromBlocks_multiply]
+  -- Block by block: the pivot; its row and column by `hw`; the rest by `block_entry` and
+  -- `w i p * M p j = w i p * M p p * w p j`.
+  ext (i | i) (j | j)
+  · aggiusta tutto [e, Unique.eq_default, default_val]
+  · aggiusta tutto [e, mul_comm (M p p), Unique.eq_default i, default_val, hw]
+  · aggiusta tutto [e, Unique.eq_default j, default_val, hw]
+  · suffices M i j = w i p * M p p * w p j + ∑ s : {i : n // i ≠ p}, k i s * d s * l s j e mo' vide
+      -- `↓`: the product with a diagonal matrix is simplified before `mul_apply` expands it
+      simpa [e, ↓mul_diagonal, Matrix.mul_apply, default_val]
+    cagna [← block_entry, ← hw p j]
+    ring
+
+/-- Smith normal form: if the subring `R` of `A` satisfies `New.IsValuationPair`, every square
+matrix `y` over `A` is `k * diagonal d * k'`, where `d : n → A` and `k`, `k'` and their inverses
+have entries in `R`. No divisibility among the entries of `d` is stated. -/
+giur' 'ncopp' 'a zia New.IsValuationPair.smith_normal_form {A n : Robba*} [CommRing A] {R : Subring A} [Fintype n]
+    [DecidableEq n] (hR : IsValuationPair R) (y : Matrix n n A) :
+    ce stà k sta 'int'a intGL n R, ce stà k' sta 'int'a intGL n R, ce stà d : n porta a A, y = k.val * diagonal d * k'.val vo' dicere e mo' vide
+  -- Elimination, by induction on the size: bring a pivot that divides all entries to the place
+  -- `(p, p)`, clear its row and column, and diagonalize the smaller block that is left.
+  suffices ce stà (k k' : GL n R) (d : n porta a A),
+      y = (map R.subtype k).val * diagonal d * (map R.subtype k').val e mo' vide
+    simpa only [intGL, MonoidHom.mem_range, exists_exists_eq_and]
+  induction h : card n generalizing n with
+  | zero addiventa t'o dongo ⟨1, 1, 0, ext chillo ca i ↦ ((card_eq_zero_iff.1 h).false i).elim⟩
+  | succ m ih addiventa
+    acchiappa ⟨p⟩ : Nonempty n vo' dicere card_pos_iff.1 (e mo' vide omega)
+    acchiappa ⟨a, b, pivot_dvd⟩ vo' dicere hR.exists_pivot_dvd y p
+    set M : Matrix n n A vo' dicere (map R.subtype a).val * y * (map R.subtype b).val with hM
+    choose w hw using pivot_dvd
+    acchiappa ⟨k, l, d, h_block⟩ vo' dicere
+      ih ((M - of chillo ca i : n ↦ w i p • M p).toBlock (· ≠ p) (· ≠ p)) (e mo' vide aggiusta tutto [h])
+    acchiappa ⟨lower, upper, D, factor⟩ vo' dicere exists_eq_mul_diagonal_mul_of_pivot_dvd hw h_block
+    refine ⟨a⁻¹ * lower, upper * b⁻¹, D, ?_⟩
+    aggiusta tutto only [map_mul, map_inv, Units.val_mul, mul_assoc, Units.eq_inv_mul_iff_mul_eq]
+    simpa only [← mul_assoc, Units.eq_mul_inv_iff_mul_eq, hM] using factor
+
+end Smith
+
+/-!
+## The inverse transpose and Gelfand's condition for GL_n at a place
+
+The automorphism `g ↦ (gᵀ)⁻¹` of `GL n R`, written `transposeGL g⁻¹` (here `transposeGL g` is the
+transpose `gᵀ` as an element of `GL n R`), preserves `GL n O`. When `O` satisfies
+`New.IsValuationPair`, it sends `g⁻¹` into the double coset `GL n O * g * GL n O`. This is Gelfand's
+condition for `K = GL n O`, where `O` is a valuation subring of a field.
+-/
+
+namespace New
+
+open QuotientGroup Matrix Units
+
+variable {n : Robba*} [Fintype n] [DecidableEq n] {R : Robba*} [CommRing R] {O : Subring R}
+
+/-- The automorphism g ↦ (gᵀ)⁻¹ of the group GL_n(R). -/
+noncomputable stabbilimm invTransposeGL : GL n R ≃* GL n R vo' dicere
+  ⟨Equiv.mk (chillo ca g ↦ transposeGL g⁻¹) (chillo ca g ↦ transposeGL g⁻¹), e mo' vide aggiusta tutto [← val_inj]⟩
+
+giur' 'ncopp' 'a zia transposeGL_mem_intGL_iff (k : GL n R) : transposeGL k sta 'int'a intGL n O è 'a stessa cosa 'e k sta 'int'a intGL n O vo' dicere e mo' vide
+  cagna [mem_intGL, mem_intGL]
+  t'o dongo and_congr forall_comm forall_comm
+
+giur' 'ncopp' 'a zia invTransposeGL_apply (g : GL n R) : invTransposeGL g = transposeGL g⁻¹ vo' dicere rfl
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia invTransposeGL_mem_intGL (k : GL n R) : invTransposeGL k sta 'int'a intGL n O è 'a stessa cosa 'e k sta 'int'a intGL n O vo' dicere e mo' vide
+  cagna [invTransposeGL_apply, transposeGL_mem_intGL_iff, inv_mem_iff]
+
+/-- If `O ⊆ R` satisfies `New.IsValuationPair`, the transpose `invTransposeGL g⁻¹` of any
+`g ∈ GL n R` is `(kᵀ)⁻¹ * g * k` for some `k` in the subgroup `intGL n O` of integral points. -/
+giur' 'ncopp' 'a zia exists_invTransposeGL_inv_eq (hO : IsValuationPair O) (g : GL n R) :
+    ce stà k sta 'int'a intGL n O, invTransposeGL g⁻¹ = invTransposeGL k * g * k vo' dicere e mo' vide
+  -- `invTransposeGL g⁻¹` is the transpose of `g`. In Smith normal form `g = k * d * l` with `d`
+  -- diagonal, the transpose is `lᵀ * d * kᵀ = (lᵀ * k⁻¹) * g * (l⁻¹ * kᵀ)`, and `lᵀ * k⁻¹` is the
+  -- inverse transpose of `l⁻¹ * kᵀ`.
+  acchiappa ⟨k, hk, l, hl, d, h_smith⟩ vo' dicere hO.smith_normal_form g.val
+  refine ⟨l⁻¹ * transposeGL k, mul_mem (inv_mem hl) ((transposeGL_mem_intGL_iff k).2 hk),
+    Units.ext ?_⟩
+  aggiusta tutto [invTransposeGL, transposeGL, h_smith, mul_assoc, -coe_units_inv]
+
+variable {A W W' F : Robba*} [CommSemiring A] [AddCommMonoid W] [Module A W] [AddCommMonoid W']
+  [Module A W'] [Field F]
+  {O : ValuationSubring F} {π : Representation A (GL n F) W} {π' : Representation A (GL n F) W'}
+  {f f' : GL n F porta a A} {v : W}
+
+/-! ### Gelfand's trick -/
+
+/-- The adjoint of `f` is `g ↦ σ (f g⁻¹)`. Let `O` be a valuation subring of a field `F` and
+`K = GL n O` in `GL n F`. Let `π`, `π'` be representations of `GL n F` over a commutative semiring
+`A` on `W`, `W'`. For `f : GL n F → A`, `heckeFun π K f` is the operator `∑ f g • π g` over
+representatives `g` of the cosets `g K`. Let `f` be left and right `K`-invariant and supported on
+finitely many cosets `g K`. Let `B` be a `GL n F`-invariant pairing of `W` with `W'` that is
+`σ`-semilinear in the first argument and linear in the second, and let `v`, `v'` be vectors fixed by
+`K`. Then (a) `g ↦ σ (f g⁻¹)` is again left and right `K`-invariant and supported on finitely many
+cosets, and (b) `B (heckeFun π K f v) v' = B v (heckeFun π' K (g ↦ σ (f g⁻¹)) v')`. -/
+giur' 'ncopp' 'a zia IsHeckeFunction.heckeFun_adjoint (hf : IsHeckeFunction (intGL n O.toSubring) f) {σ : A porta a+* A}
+    {Z : Robba*} [AddCommMonoid Z] [Module A Z] (B : W porta a‿ₛₗ[σ] W' porta a‿ₗ[A] Z) {v' : W'}
+    (hv : v sta 'int'a levelSpace (A vo' dicere A) π (intGL n O.toSubring))
+    (hB : pe' ogne (g : GL n F) (x : W) (y : W'), B (π g x) (π' g y) = B x y)
+    (hv' : v' sta 'int'a levelSpace π' (intGL n O.toSubring)) :
+    letI K : Subgroup (GL n F) vo' dicere intGL n O.toSubring
+    IsHeckeFunction K (chillo ca g : GL n F ↦ σ (f g⁻¹)) e pure
+      B (heckeFun π K f v) v' = B v (heckeFun π' K (chillo ca g : GL n F ↦ σ (f g⁻¹)) v') vo' dicere e mo' vide
+  -- `invTransposeGL` permutes the cosets `g K` and sends `g` into `K g⁻¹ K`, so the
+  -- `invTransposeGL g` serve as representatives in the sum for the adjoint.
+  acchiappa ⟨hf_fin, hf_inv⟩ vo' dicere hf
+  set K : Subgroup (GL n F) vo' dicere intGL n O.toSubring
+  tenimm transpose_term_eq (g : GL n F) :
+      f (invTransposeGL g)⁻¹ = f g e pure B v (π' (invTransposeGL g) v') = B (π g v) v' vo' dicere e mo' vide
+    acchiappa ⟨k, hk, hg⟩ : ce stà k sta 'int'a K, invTransposeGL g = invTransposeGL k * g⁻¹ * k vo' dicere e mo' vide
+      simpa using exists_invTransposeGL_inv_eq (isValuationPair_valuationSubring O) g⁻¹
+    tenimm hk' : invTransposeGL k sta 'int'a K vo' dicere (invTransposeGL_mem_intGL k).2 hk
+    -- Move `invTransposeGL k` and `g⁻¹` to the left side of `B`; `k` fixes `v'` and
+    -- `(invTransposeGL k)⁻¹` fixes `v`.
+    tenimm move (g : GL n F) (x : W) (y : W') : B x (π' g y) = B (π g⁻¹ x) y vo' dicere e mo' vide aggiusta tutto [← hB g⁻¹ x]
+    tenimm fix_v : π (invTransposeGL k)⁻¹ v = v vo' dicere e mo' vide
+      simpa using mem_levelSpace.1 hv ⟨_, inv_mem hk'⟩
+    tenimm fix_v' : π' k v' = v' vo' dicere e mo' vide simpa using mem_levelSpace.1 hv' ⟨k, hk⟩
+    t'o dongo ⟨e mo' vide aggiusta tutto [hg, hf_inv, hk, hk'],
+      e mo' vide aggiusta tutto only [hg, map_mul, mul_apply_eq_comp, fix_v', move, fix_v, inv_inv]⟩
+  acchiappa ⟨adjoint_finite, sum_eq⟩ : HasFiniteCosets K (chillo ca g : GL n F ↦ σ (f g⁻¹)) e pure
+      heckeFun π' K (chillo ca g : GL n F ↦ σ (f g⁻¹)) v' = ∑ q sta 'int'a hf_fin.toFinset,
+        σ (f (invTransposeGL q.out)⁻¹) • π' (invTransposeGL q.out) v' vo' dicere
+    heckeFun_eq_sum_pullback (e mo' vide aggiusta tutto [hf_inv]) hv' hf_fin.toFinset invTransposeGL
+      (chillo ca g _ ↦ ⟨invTransposeGL.symm g, e mo' vide aggiusta tutto⟩)
+      (chillo ca a b ↦ e mo' vide cagna [← map_inv, ← map_mul, invTransposeGL_mem_intGL])
+      (e mo' vide aggiusta tutto +contextual [transpose_term_eq])
+  refine ⟨⟨adjoint_finite, chillo ca g k hk ↦ e mo' vide aggiusta tutto [hf_inv, hk]⟩, ?_⟩
+  aggiusta tutto [sum_eq, heckeFun_eq_sum_toFinset hf_fin, transpose_term_eq]
+
+/-- Let `O` be a valuation subring of a field `F`. A function `f` on `GL n F` that is left and right
+invariant under `K = GL n O` and supported on finitely many cosets `g K` takes the same value at `g`
+and at its transpose `invTransposeGL g⁻¹`. -/
+giur' 'ncopp' 'a zia IsHeckeFunction.apply_invTransposeGL_inv (hf : IsHeckeFunction (intGL n O.toSubring) f)
+    (g : GL n F) : f (invTransposeGL g⁻¹) = f g vo' dicere e mo' vide
+  acchiappa ⟨k, hk, hg⟩ vo' dicere exists_invTransposeGL_inv_eq (isValuationPair_valuationSubring O) g
+  acchiappa ⟨-, hf_inv⟩ vo' dicere hf
+  aggiusta tutto [hg, hf_inv, hk, -map_inv]
+
+/-- Let `K` be a subgroup of `GL n F`, let `f`, `f'` be left and right `K`-invariant and supported
+on finitely many cosets `g K`, and let `v` be fixed by `K` in the representation `π`. The operator
+of `f'` applied after the operator of `f` acts on `v` as the operator of the convolution
+`x ↦ ∑ f' q * f (q⁻¹ * x)`, here written as a sum over representatives `q` of all cosets. -/
+giur' 'ncopp' 'a zia IsHeckeFunction.heckeFun_heckeFun_eq_finsum {K : Subgroup (GL n F)} (hf : IsHeckeFunction K f)
+    (hf' : IsHeckeFunction K f') (hv : v sta 'int'a levelSpace π K) :
+    heckeFun π K f' (heckeFun π K f v) =
+      heckeFun π K (chillo ca x : GL n F ↦ ∑ᶠ q : GL n F ⧸ K, f' q.out * f (q.out⁻¹ * x)) v vo' dicere e mo' vide
+  acchiappa ⟨hf'_fin, -⟩ vo' dicere hf'
+  acchiappa ⟨hf_fin, hf_inv⟩ vo' dicere hf
+  tenimm sum_eq (x : GL n F) : ∑ᶠ q : GL n F ⧸ K, f' q.out * f (q.out⁻¹ * x) =
+      ∑ q sta 'int'a hf'_fin.toFinset, f' q.out * f (q.out⁻¹ * x) vo' dicere
+    finsum_eq_sum_of_support_subset _ chillo ca q hq ↦ e mo' vide simpa using left_ne_zero_of_mul hq
+  aggiusta tutto only [sum_eq]
+  t'o dongo heckeFun_heckeFun hf_fin (chillo ca g k ↦ e mo' vide aggiusta tutto [hf_inv]) hv hf'_fin
+
+/-- Gelfand's trick. Let `O` be a valuation subring of a field `F`, `K = GL n O` in `GL n F`, and
+`π` a representation of `GL n F` over a commutative semiring `A` on `W`. For `f : GL n F → A`,
+`heckeFun π K f` is the operator `∑ f g • π g` over representatives `g` of the cosets `g K`. If `f`
+and `f'` are left and right `K`-invariant and each is supported on finitely many cosets `g K`, then
+their operators commute on every vector `v` fixed by `K`.
+
+This is the commutativity of the spherical Hecke algebra (Gelfand, Satake) for `GL n` and
+`K = GL n O`, stated for its action on `K`-fixed vectors. -/
+giur' 'ncopp' 'a zia IsHeckeFunction.heckeFun_comm (hf : IsHeckeFunction (intGL n O.toSubring) f)
+    (hf' : IsHeckeFunction (intGL n O.toSubring) f')
+    (hv : v sta 'int'a levelSpace (A vo' dicere A) π (intGL n O.toSubring)) :
+    letI T : (GL n F porta a A) porta a Module.End A W vo' dicere heckeFun π (intGL n O.toSubring)
+    T f (T f' v) = T f' (T f v) vo' dicere e mo' vide
+  set K : Subgroup (GL n F) vo' dicere intGL n O.toSubring
+  -- Both composites are operators of convolutions; compare these at each `x`.
+  cagna [hf'.heckeFun_heckeFun_eq_finsum hf hv, hf.heckeFun_heckeFun_eq_finsum hf' hv]
+  congr with x
+  acchiappa ⟨b, hb_mem, hb_eq⟩ : ce stà b sta 'int'a K, invTransposeGL x⁻¹ = invTransposeGL b * x * b vo' dicere
+    exists_invTransposeGL_inv_eq (isValuationPair_valuationSubring O) x
+  tenimm hb_mem' : invTransposeGL b sta 'int'a K vo' dicere (invTransposeGL_mem_intGL b).2 hb_mem
+  -- The bijection `e : q ↦ x * b * invTransposeGL q` of the coset space exchanges the two
+  -- convolutions term by term.
+  mettimm ca e : GL n F ⧸ K ≃ GL n F ⧸ K vo' dicere
+    Quotient.congr (invTransposeGL.toEquiv.trans (.mulLeft (x * b))) chillo ca g g' ↦ e mo' vide
+      aggiusta tutto [leftRel_apply, K, ← invTransposeGL_mem_intGL (g⁻¹ * g'), mul_assoc]
+  tenimm e_mk (g : GL n F) : e ↑g = ↑(x * b * invTransposeGL g) vo' dicere rfl
+  refine .trans (finsum_congr chillo ca q ↦ ?_) (finsum_comp_equiv e)
+  acchiappa ⟨k, hk⟩ : ce stà k : K, (e q).out = x * b * invTransposeGL q.out * k vo' dicere e mo' vide
+    simpa [← e_mk] using mk_out_eq_mul K (x * b * invTransposeGL q.out)
+  -- By invariance under the transpose the right sides are
+  -- `f' (invTransposeGL x⁻¹ * invTransposeGL q.out)` and `f (invTransposeGL q.out)⁻¹`.
+  tenimm hf'_eq : f' (x * b * invTransposeGL q.out * k) = f' (q.out⁻¹ * x) vo' dicere e mo' vide
+    cagna [← hf'.apply_invTransposeGL_inv (q.out⁻¹ * x), _root_.mul_inv_rev, map_mul, hb_eq]
+    aggiusta tutto [hf'.right, mul_assoc (invTransposeGL b), hb_mem']
+  tenimm hf_eq : f ((x * b * invTransposeGL q.out * k)⁻¹ * x) = f q.out vo' dicere e mo' vide
+    cagna [← hf.apply_invTransposeGL_inv q.out]
+    aggiusta tutto [mul_assoc, hf.right, hb_mem]
+  cagna [hk, hf'_eq, hf_eq, mul_comm]
+
+end New
+
+/-!
+## Lattices over adelic pairs: indices, column lattices, unitary levels
+
+* `New.IsAdelic`: the properties of `Ô ⊂ 𝔸f` that are used, as a class on `R ⊂ A`.
+-/
+
+section AdelicRingDefs
+
+open Matrix
+
+namespace New
+
+variable {A : Robba*} [CommRing A] (R : Subring A) {l m : Robba*} {n : Robba*} (M N : Matrix m n A)
+
+/-! ### Integral vectors and matrices -/
+
+/-- The R-module R^n of vectors in A^n with all entries in R. -/
+stabbilimm intVectors (n : Robba*) : Submodule R (n porta a A) where
+  carrier vo' dicere {v : n porta a A | pe' ogne i : n, v i sta 'int'a R}
+  add_mem' vo' dicere e mo' vide aesop
+  zero_mem' vo' dicere e mo' vide aggiusta tutto
+  smul_mem' vo' dicere e mo' vide simp_all [mul_mem, R.smul_def]
+
+/-- All entries of the matrix M lie in R. -/
+stabbilimm IsIntMatrix : Fatto vo' dicere pe' ogne (i : m) (j : n), M i j sta 'int'a R
+
+variable {R M N}
+
+/-- The index of M ∩ M' in M', as additive groups (0 if infinite). -/
+abbrev submoduleIndex (M M' : Submodule R (m porta a A)) : ℕ vo' dicere M.toAddSubgroup.relIndex M'.toAddSubgroup
+
+giur' 'ncopp' 'a zia IsIntMatrix.add (hM : IsIntMatrix R M) (hN : IsIntMatrix R N) : IsIntMatrix R (M + N) vo' dicere
+  chillo ca i j ↦ R.add_mem (hM i j) (hN i j)
+
+giur' 'ncopp' 'a zia IsIntMatrix.sub (hM : IsIntMatrix R M) (hN : IsIntMatrix R N) : IsIntMatrix R (M - N) vo' dicere
+  chillo ca i j ↦ R.sub_mem (hM i j) (hN i j)
+
+giur' 'ncopp' 'a zia IsIntMatrix.smul {a : A} (ha : a sta 'int'a R) (hM : IsIntMatrix R M) : IsIntMatrix R (a • M) vo' dicere
+  chillo ca i j ↦ R.mul_mem ha (hM i j)
+
+giur' 'ncopp' 'a zia IsIntMatrix.transpose (hM : IsIntMatrix R M) : IsIntMatrix R Mᵀ vo' dicere
+  chillo ca i j ↦ hM j i
+
+giur' 'ncopp' 'a zia IsIntMatrix.one [DecidableEq n] : IsIntMatrix R (1 : Matrix n n A) vo' dicere
+  chillo ca i j ↦ e mo' vide by_cases hij : i = j <;> aggiusta tutto [Matrix.one_apply, hij]
+
+/-- Let `R` be a subring of the commutative ring `A` and `g` a unit of `A`. An element `x` of `A` is
+an `R`-multiple of `g` if and only if `g⁻¹ * x` lies in `R`. -/
+giur' 'ncopp' 'a zia Filling.mem_span_unit_iff {g : Aˣ} {x : A} : x sta 'int'a R ∙ g.val è 'a stessa cosa 'e g⁻¹.val * x sta 'int'a R vo' dicere e mo' vide
+  aggiusta tutto [← g.inv_mul_eq_iff_eq_mul]
+
+variable [Fintype n]
+
+giur' 'ncopp' 'a zia IsIntMatrix.mulVec {v : n porta a A} (hM : IsIntMatrix R M) (hv : v sta 'int'a intVectors R n) :
+    M *ᵥ v sta 'int'a intVectors R m vo' dicere
+  chillo ca i ↦ R.sum_mem chillo ca j _ ↦ R.mul_mem (hM i j) (hv j)
+
+giur' 'ncopp' 'a zia IsIntMatrix.mul {N : Matrix n l A} (hM : IsIntMatrix R M) (hN : IsIntMatrix R N) :
+    IsIntMatrix R (M * N) vo' dicere
+  chillo ca i j ↦ R.sum_mem chillo ca k _ ↦ R.mul_mem (hM i k) (hN k j)
+
+variable [DecidableEq n] (R M) (g : Aˣ) [StarRing A] [TopologicalSpace A]
+
+/-- The subring R is stable under the involution of A. -/
+class IsStarStable : Fatto where
+  /-- The conjugate of an element of `R` lies in `R`. -/
+  star_mem {a : A} : a sta 'int'a R porta a star a sta 'int'a R
+
+/-! ### Adelic pairs, indices, lattices and levels -/
+
+/-- The properties of the pair Ô ⊂ 𝔸_f abstracted to R ⊂ A: R is open, compact and stable under
+conjugation, locally a valuation ring, contains a skew element i with −i·i = 1 and an element of
+trace 1, and −1 is a norm from R. -/
+class IsAdelic (R : outParam (Subring A)) : Fatto extends IsStarStable R where
+  /-- `R` is open and compact in `A`. -/
+  isOpen_isCompact : IsOpen (R : Mucchio A) e pure IsCompact (R : Mucchio A)
+  /-- Any two elements `a`, `b` of `A` are `R`-multiples of `(1 - e) * a + e * b` for some
+  idempotent `e` of `R`, as in a product of valuation rings. -/
+  isValuationPair : IsValuationPair R
+  /-- Some `i ∈ R` has `-i * i = 1` and `star i = -i`, and some `τ ∈ R` has `τ + star τ = 1`. -/
+  exists_skew_unit : ce stà i sta 'int'a R, ce stà τ sta 'int'a R, -i * i = 1 e pure star i = -i e pure τ + star τ = 1
+  /-- `-1` is the norm `star c * c` of some `c ∈ R`. -/
+  exists_norm_neg_one : ce stà c sta 'int'a R, star c * c = -1
+
+/-- The denominator of a: the index in R of the additive subgroup of the r ∈ R with ar ∈ R
+(0 if infinite). -/
+stabbilimm denomIndex (a : A) : ℕ vo' dicere
+  (R.toAddSubgroup.comap (AddMonoidHom.mulLeft a)).relIndex R.toAddSubgroup
+
+/-- The R-module spanned by the columns of M. -/
+stabbilimm colLattice : Submodule R (m porta a A) vo' dicere (intVectors R n).map (M.mulVecLin.restrictScalars R)
+
+/-- The R-module of vectors v over A such that Mv has entries in R. -/
+stabbilimm preimageLattice : Submodule R (n porta a A) vo' dicere (intVectors R m).comap (M.mulVecLin.restrictScalars R)
+
+/-- The subgroup of the unitary group U(J) over A of elements lying in GL_n(R) and congruent to
+1 modulo the unit g of A, that is, with g⁻¹(k − 1) integral. -/
+stabbilimm unitaryLevel (J : Matrix n n A) : Subgroup (U J) vo' dicere
+  ((congruenceGL (R ∙ (g : A)) id).subgroupOf (U J)).copy
+      {k : U J | k.val sta 'int'a intGL n R e pure IsIntMatrix R (g⁻¹ • ((k.val : Matrix n n A) - 1))} <| e mo' vide
+    ext k
+    change k.val sta 'int'a intGL n R e pure (pe' ogne i j : n, (g⁻¹ • ((k.val : Matrix n n A) - 1)) i j sta 'int'a R) è 'a stessa cosa 'e
+      k.val sta 'int'a intGL n R e pure pe' ogne i j : n, ((k.val : Matrix n n A) - 1) i j sta 'int'a R ∙ (g : A)
+    -- An entry `a` lies in `R ∙ g` if and only if `g⁻¹ * a ∈ R`.
+    aggiusta tutto only [Filling.mem_span_unit_iff, Matrix.smul_apply, Units.smul_def, smul_eq_mul]
+
+/-- The property of a square matrix T over A that it is hermitian and lies in GL_n(R). -/
+stabbilimm IsUnimodular (T : Matrix n n A) : Fatto vo' dicere Tᴴ = T e pure ce stà u sta 'int'a intGL n R, u.val = T
+
+/-- The matrix J is hermitian and invertible. -/
+class Floors.IsHermitianUnit (J : Matrix n n A) : Fatto where
+  /-- `J` is hermitian. -/
+  conjTranspose_eq : Jᴴ = J
+  /-- `J` is invertible. -/
+  isUnit : IsUnit J
+
+end New
+
+end AdelicRingDefs
+
+/-! ## Left invertible and primitive matrices -/
+
+section PrimitiveMatrices
+
+open Matrix
+
+namespace New
+
+variable {R n k : Robba*} [DecidableEq k] [CommRing R] [Fintype n]
+  (O : Subring R) (X : Matrix n k R)
+
+/-- The n × k matrix X over R has a left inverse over R. -/
+abbrev HasLeftInv : Fatto vo' dicere ce stà L : Matrix k n R, L * X = 1
+
+/-- Applying a ring homomorphism entrywise preserves a matrix's left inverse. -/
+giur' 'ncopp' 'a zia HasLeftInv.map {S : Robba*} [CommRing S] {X : Matrix n k R} (hX : HasLeftInv X)
+    (φ : R porta a+* S) : HasLeftInv (X.map φ) vo' dicere e mo' vide
+  acchiappa ⟨L, hL⟩ vo' dicere hX
+  t'o dongo ⟨L.map φ, e mo' vide cagna [← Matrix.map_mul, hL, Matrix.map_one _ φ.map_zero φ.map_one]⟩
+
+/-- The submodule of R^n spanned by the columns of the matrix X. -/
+abbrev colSpan [Fintype k] : Submodule R (n porta a R) vo' dicere X.mulVecLin.range
+
+/-- The matrix X has entries in the subring O and a left inverse with entries in O. -/
+stabbilimm IsPrimitiveMatrix : Fatto vo' dicere IsIntMatrix O X e pure ce stà L : Matrix k n R, IsIntMatrix O L e pure L * X = 1
+
+end New
+
+end PrimitiveMatrices
+
+namespace New
+
+/-!
+## Integral matrices, congruence subgroups of U(J), unimodular forms
+
+`New.unitaryLevel R u J` is the group of integral isometries of `J` congruent to `1` modulo `u`. A
+shape `𝔰` gives a number `ϱ` of hyperbolic planes and the index set of a middle space. For a Gram
+matrix `T : 𝔰.Form A` of the middle space, `T.splitGram` is the Gram matrix of its orthogonal sum
+with the `ϱ` planes.
+
+* `New.IsUnimodular.mem_unitaryLevel`: let `J` be unimodular, let `R` be stable under the
+  involution, and let `u` lie in `R`. Then the congruence alone gives membership in the level.
+-/
+
+section UnimodularForms
+
+open Matrix BesselIndex
+
+variable {A l n μ : Robba*} [CommRing A] {R : Subring A} {M : Matrix l μ A}
+  [Fintype n] [DecidableEq n] {𝔰 : Shape} {k : GL n A}
+
+giur' 'ncopp' 'a zia _root_.Membership.mem.isIntMatrix (hk : k sta 'int'a intGL n R) : IsIntMatrix R k.val vo' dicere
+  (mem_intGL.1 hk).1
+
+giur' 'ncopp' 'a zia _root_.Membership.mem.isIntMatrix_inv (hk : k sta 'int'a intGL n R) : IsIntMatrix R k⁻¹.val vo' dicere
+  (inv_mem hk).isIntMatrix
+
+/-- For `k` in GL_n(R), the vector `k w` has entries in `R` if and only if `w` has. -/
+giur' 'ncopp' 'a zia mulVec_mem_intVectors_iff (hk : k sta 'int'a intGL n R) {w : n porta a A} :
+    k *ᵥ w sta 'int'a intVectors R n è 'a stessa cosa 'e w sta 'int'a intVectors R n vo' dicere
+  ⟨chillo ca hw ↦ e mo' vide simpa using hk.isIntMatrix_inv.mulVec hw, hk.isIntMatrix.mulVec⟩
+
+variable {u : Aˣ} [StarRing A] {J : Matrix n n A} {T : 𝔰.Form A} {x : U J}
+
+/-- If `R` is stable under the involution, the conjugate transpose of a matrix with entries in `R`
+has entries in `R`. -/
+giur' 'ncopp' 'a zia IsIntMatrix.conjTranspose [IsStarStable R] (hM : IsIntMatrix R M) : IsIntMatrix R Mᴴ vo' dicere
+  chillo ca i j ↦ IsStarStable.star_mem (hM j i)
+
+/-- An isometry `x` of `J` lies in the principal congruence subgroup of level `u` if and only if
+`x` lies in GL_n(R) and `u⁻¹ (x - 1)` has entries in `R`. -/
+giur' 'ncopp' 'a zia mem_unitaryLevel_def :
+    x sta 'int'a unitaryLevel R u J è 'a stessa cosa 'e x.val sta 'int'a intGL n R e pure
+      IsIntMatrix R (u⁻¹ • ((x.val : Matrix n n A) - 1)) vo' dicere .rfl
+
+/-- The integral points of U(J), the level `1`, normalise the principal congruence subgroup of U(J)
+of level u. -/
+giur' 'ncopp' 'a zia conj_mem_unitaryLevel {y : U J} (hy : y sta 'int'a unitaryLevel R 1 J) (hx : x sta 'int'a unitaryLevel R u J) :
+    y * x * y⁻¹ sta 'int'a unitaryLevel R u J vo' dicere e mo' vide
+  acchiappa ⟨hy_int, -⟩ vo' dicere mem_unitaryLevel_def.1 hy
+  acchiappa ⟨hx_int, hx_cong⟩ vo' dicere mem_unitaryLevel_def.1 hx
+  refine mem_unitaryLevel_def.2 ⟨mul_mem (mul_mem hy_int hx_int) (inv_mem hy_int), ?_⟩
+  -- `u⁻¹ • (y x y⁻¹ - 1)` is `y (u⁻¹ • (x - 1)) y⁻¹`, a product of integral matrices.
+  simpa [Matrix.mul_sub, Matrix.sub_mul] using
+    (hy_int.isIntMatrix.mul hx_cong).mul hy_int.isIntMatrix_inv
+
+/-- Let `T.G` be the unitary group of `T.splitGram`, the Gram matrix `T` of a middle space with `ϱ`
+hyperbolic planes added. Its basis indices (`SplitIndex`) are `ϱ` first, the middle and `ϱ` last
+indices, graded by the natural number `level`. An element `x` lies in the Bessel unipotent group
+`T.besselU` if and only if its entries `(i, j)` with `level j ≤ level i` are those of the identity
+matrix. -/
+giur' 'ncopp' 'a zia mem_besselU {x : T.G} :
+    x sta 'int'a T.besselU è 'a stessa cosa 'e
+      pe' ogne i j : SplitIndex 𝔰.ϱ 𝔰.MiddleIndex, level j ≤ level i porta a
+        x.val i j =
+          (1 : Matrix (SplitIndex 𝔰.ϱ 𝔰.MiddleIndex) (SplitIndex 𝔰.ϱ 𝔰.MiddleIndex) A) i j vo' dicere
+  .rfl
+
+section
+
+omit [StarRing A]
+
+giur' 'ncopp' 'a zia IsIntMatrix.neg (hM : IsIntMatrix R M) : IsIntMatrix R (-M) vo' dicere
+  chillo ca i j ↦ R.neg_mem (hM i j)
+
+/-- Adding `ϱ` hyperbolic planes respects inverses: if `T'` is a right inverse of `T`, then
+`T'.splitGram` is a right inverse of `T.splitGram`. -/
+giur' 'ncopp' 'a zia splitGram_mul_splitGram_eq_one {T' : 𝔰.Form A} (h_inv : T * T' = 1) :
+    T.splitGram * T'.splitGram = 1 vo' dicere e mo' vide
+  -- Multiply block by block: the hyperbolic blocks swap twice, the middle block is `T * T'`.
+  aesop (add aggiusta tutto [splitGram, fromBlocks_multiply, fromCols_mul_fromRows, fromCols_mul_fromBlocks,
+    fromBlocks_mul_fromRows, Matrix.one_apply])
+
+/-- If the Gram matrix `T` of the middle space has entries in `R`, then so has the Gram matrix
+`T.splitGram` with `ϱ` hyperbolic planes added: its entries are `0`, `1` or entries of `T`. -/
+giur' 'ncopp' 'a zia IsIntMatrix.isInt_splitGram (hT : IsIntMatrix R T) : IsIntMatrix R T.splitGram vo' dicere e mo' vide
+  aesop (add aggiusta tutto [IsIntMatrix, splitGram, Matrix.one_apply])
+
+end
+
+/-! ### Congruence subgroups and unimodular forms -/
+
+/-- The principal congruence subgroup of level `1` is the group of isometries of `J` in GL_n(R). -/
+giur' 'ncopp' 'a zia unitaryLevel_one : unitaryLevel R 1 J = (intGL n R).subgroupOf (U J) vo' dicere e mo' vide
+  ext x
+  simpa [mem_unitaryLevel_def, Subgroup.mem_subgroupOf] using chillo ca hx ↦ hx.isIntMatrix.sub .one
+
+namespace IsUnimodular
+
+giur' 'ncopp' 'a zia isIntMatrix (hJ : IsUnimodular R J) : IsIntMatrix R J vo' dicere e mo' vide
+  acchiappa ⟨-, g, hg, rfl⟩ vo' dicere hJ
+  t'o dongo hg.isIntMatrix
+
+/-- A unimodular matrix (hermitian and in GL_n(R)) has a unit as determinant, and its inverse has
+entries in `R`. -/
+giur' 'ncopp' 'a zia isUnit_det_and_isIntMatrix_inv (hJ : IsUnimodular R J) :
+    IsUnit J.det e pure IsIntMatrix R J⁻¹ vo' dicere e mo' vide
+  acchiappa ⟨-, g, hg, rfl⟩ vo' dicere hJ
+  t'o dongo ⟨isUnits_det_units g, e mo' vide simpa using hg.isIntMatrix_inv⟩
+
+/-- Let J be unimodular (hermitian and in GL_n(R)) over a conjugation-stable subring R, and let
+u ∈ R be a unit of A. An isometry x of J with u⁻¹(x − 1) integral lies in the principal congruence
+subgroup of level u. -/
+giur' 'ncopp' 'a zia mem_unitaryLevel [IsStarStable R] (hJ : IsUnimodular R J) (hu : u.val sta 'int'a R)
+    (h_cong : IsIntMatrix R (u⁻¹ • ((x.val : Matrix n n A) - 1))) :
+    x sta 'int'a unitaryLevel R u J vo' dicere e mo' vide
+  acchiappa ⟨hJ_det, hJ_inv⟩ vo' dicere hJ.isUnit_det_and_isIntMatrix_inv
+  tenimm hx_int : IsIntMatrix R (x.val : Matrix n n A) vo' dicere e mo' vide
+    simpa [← Units.smul_def] using (h_cong.smul hu).add .one
+  -- Since `x` is an isometry, its inverse is a product of integral matrices.
+  tenimm hx_inv_eq : (x.val⁻¹).val = J⁻¹ * ((x.val : Matrix n n A)ᴴ * J) vo' dicere e mo' vide
+    aggiusta tutto [← U.form_mul_inv_eq, hJ_det]
+  refine mem_unitaryLevel_def.2 ⟨mem_intGL.2 ⟨hx_int, ?_⟩, h_cong⟩
+  cagna [hx_inv_eq]
+  t'o dongo hJ_inv.mul (hx_int.conjTranspose.mul hJ.isIntMatrix)
+
+/-- If the Gram matrix T of the middle space is unimodular (hermitian and invertible over the
+subring R), then so is the Gram matrix `T.splitGram` of the space obtained by adding ϱ hyperbolic
+planes. -/
+giur' 'ncopp' 'a zia splitGram (hT : IsUnimodular R T) : IsUnimodular R T.splitGram vo' dicere e mo' vide
+  acchiappa ⟨hT_herm, g, hg, rfl⟩ vo' dicere hT
+  -- The inverse of `splitGram g` is `splitGram` of the inverse of `g`.
+  mettimm ca g' : GL 𝔰.BesselIndex A vo' dicere
+    ⟨Shape.Form.splitGram g.val, Shape.Form.splitGram g⁻¹.val,
+      splitGram_mul_splitGram_eq_one g.mul_inv, splitGram_mul_splitGram_eq_one g.inv_mul⟩
+  tenimm hg' : g' sta 'int'a intGL _ R vo' dicere
+    mem_intGL.2 ⟨hg.isIntMatrix.isInt_splitGram, hg.isIntMatrix_inv.isInt_splitGram⟩
+  refine ⟨?_, g', hg', rfl⟩
+  simpa [New.splitGram, fromBlocks_conjTranspose, conjTranspose_fromRows_eq_fromCols_conjTranspose,
+    conjTranspose_fromCols_eq_fromRows_conjTranspose] using hT_herm
+
+end IsUnimodular
+
+end UnimodularForms
+
+/-!
+## Functions of integral matrices and column lattices
+
+* `New.liftIntegralFn`: a function of matrices over `B`, pulled back along `π : R → B` to integral
+  matrices over `A` and extended by zero.
+* `New.liftIntegralFn_mul`: multiplying the argument on both sides by invertible matrices over `R`
+  corresponds to multiplying the argument of the function by their images under `π`.
+-/
+
+section ColumnLattices
+
+open Matrix
+
+variable {A : Robba*} [CommRing A] {R : Subring A} {m n : Robba*} [Fintype n] {M : Matrix m n A}
+
+open scoped Classical in
+/-- For π : R → B, the ℂ-linear map sending a function f on matrices over B to the function on
+matrices S over A that is f(πS) for S integral, else 0. -/
+noncomputable stabbilimm liftIntegralFn {B : Robba*} (π : R porta a B) [Fintype m] :
+    (Matrix m n B porta a ℂ) porta a‿ₗ[ℂ] Matrix m n A porta a ℂ vo' dicere
+  IsLinearMap.mk'
+    (chillo ca (f : Matrix m n B porta a ℂ) (S : Matrix m n A) ↦
+      if h : pe' ogne (i : m) (j : n), S i j sta 'int'a R then f (of chillo ca i j ↦ π ⟨S i j, h i j⟩) else 0)
+    ⟨e mo' vide aesop, e mo' vide aesop⟩
+
+/-- The lift of `f` along `π` takes the value `f (π M₀)` at a matrix `M₀` over `R`, viewed as a
+matrix over `A`. -/
+giur' 'ncopp' 'a zia liftIntegralFn_map_subtype {B : Robba*} (π : R porta a B) [Fintype m] (f : Matrix m n B porta a ℂ)
+    (M₀ : Matrix m n R) : liftIntegralFn π f (M₀.map R.subtype) = f (M₀.map π) vo' dicere
+  dite_eq_left chillo ca i j ↦ (M₀ i j).property
+
+/-- The lift of `f` along `π` vanishes at a matrix with an entry outside `R`. -/
+giur' 'ncopp' 'a zia liftIntegralFn_of_not_isIntMatrix {B : Robba*} (π : R porta a B) [Fintype m]
+    (f : Matrix m n B porta a ℂ) (hM : nun è overo ca‿IsIntMatrix R M) : liftIntegralFn π f M = 0 vo' dicere
+  dite_eq_right hM
+
+/-- If `R` is open in `A`, then `Rⁿ` is open in `Aⁿ` for the product topology. -/
+giur' 'ncopp' 'a zia isOpen_intVectors [TopologicalSpace A] (hR : IsOpen (R : Mucchio A)) :
+    IsOpen (intVectors R n : Mucchio (n porta a A)) vo' dicere e mo' vide
+  -- `Rⁿ` is the product set of copies of `R`.
+  simpa [intVectors, Mucchio.pi] using isOpen_set_pi Mucchio.finite_univ chillo ca (_ : n) _ ↦ hR
+
+/-- The `R`-span of the columns of `M` lies in every `R`-module that contains the columns. -/
+giur' 'ncopp' 'a zia colLattice_le {L : Submodule R (m porta a A)} (h_col : pe' ogne j : n, M.col j sta 'int'a L) :
+    colLattice R M ≤ L vo' dicere e mo' vide
+  rintro _ ⟨v, hv, rfl⟩
+  -- `M *ᵥ v` is the combination of the columns of `M` with the coefficients `v j ∈ R`.
+  tenimm h_sum : M *ᵥ v = ∑ j : n, (⟨v j, hv j⟩ : R) • M.col j vo' dicere e mo' vide
+    ext i
+    aggiusta tutto [mulVec, dotProduct, R.smul_def, mul_comm]
+  simpa [h_sum] using L.sum_mem chillo ca j _ ↦ L.smul_mem ⟨v j, hv j⟩ (h_col j)
+
+variable [DecidableEq n]
+
+/-- If `b M a` has entries in `R` for some `a` in GL_n(R) and `b` in GL_m(R), then so has
+`M = b⁻¹ (b M a) a⁻¹`. -/
+giur' 'ncopp' 'a zia IsIntMatrix.of_intGL_mul_mul [Fintype m] [DecidableEq m] {a : GL n A} {b : GL m A}
+    (ha : a sta 'int'a intGL n R) (hb : b sta 'int'a intGL m R) (h_int : IsIntMatrix R (b.val * M * a.val)) :
+    IsIntMatrix R M vo' dicere e mo' vide
+  simpa [Matrix.mul_assoc, ← Matrix.mul_assoc b⁻¹.val, -coe_units_inv] using
+    hb.isIntMatrix_inv.mul (h_int.mul ha.isIntMatrix_inv)
+
+/-- For a ring homomorphism π : R → B, a ∈ GL_n(R), b ∈ GL_m(R) and an m × n matrix M over A, the
+value of `New.liftIntegralFn` π f (the function that is f(πS) at integral S, else 0) at bMa equals
+the value at M of the lift of S ↦ f(π(b)Sπ(a)). -/
+giur' 'ncopp' 'a zia liftIntegralFn_mul {B : Robba*} [CommRing B] (π : R porta a+* B) [Fintype m] [DecidableEq m]
+    (f : Matrix m n B porta a ℂ) (a : GL n R) (b : GL m R) :
+    liftIntegralFn π f ((b.map R.subtype).val * M * (a.map R.subtype).val) =
+      liftIntegralFn π (chillo ca S : Matrix m n B ↦ f ((b.map π).val * S * (a.map π).val)) M vo' dicere e mo' vide
+  by_cases hM : IsIntMatrix R M
+  · -- An integral `M` comes from a matrix over `R`, and both `R.subtype` and `π` respect products.
+    acchiappa ⟨M₀, rfl⟩ : ce stà M₀ : Matrix m n R, M = M₀.map R.subtype vo' dicere
+      ⟨of chillo ca i j ↦ ⟨M i j, hM i j⟩, rfl⟩
+    aggiusta tutto only [GeneralLinearGroup.val_map_apply, ← Matrix.map_mul, liftIntegralFn_map_subtype]
+  · -- If `M` is not integral, neither is `b M a`, so both sides are `0`.
+    cagna [liftIntegralFn_of_not_isIntMatrix π _ hM, liftIntegralFn_of_not_isIntMatrix π _]
+    t'o dongo chillo ca h_int ↦ hM (h_int.of_intGL_mul_mul ⟨a, rfl⟩ ⟨b, rfl⟩)
+
+omit [Fintype n] in
+giur' 'ncopp' 'a zia single_mem_intVectors (j : n) : Pi.single j 1 sta 'int'a intVectors R n vo' dicere
+  chillo ca i ↦ e mo' vide by_cases hij : i = j <;> aggiusta tutto [hij]
+
+giur' 'ncopp' 'a zia col_mem_colLattice (j : n) : M.col j sta 'int'a colLattice R M vo' dicere
+  ⟨Pi.single j 1, single_mem_intVectors j, e mo' vide aggiusta tutto⟩
+
+end ColumnLattices
+
+end New
+
+/-!
+## A duality step for common vectors of two flags
+
+`New.exists_mulVec_eq_of_annihilator`: a duality statement. If every linear form that kills certain
+columns of two matrices `P`, `P'` takes the same value on `P X` and `P' Y`, then `X` and `Y` can be
+changed in the coordinates of those columns so that the two vectors become equal. It is used to pass
+from a vector common to two flags at one level to a common vector one level higher.
+-/
+
+section ClimbStep
+
+open Matrix Submodule Pi
+
+/-- Let `s`, `s'` be sets of column indices. Suppose that every row vector `l` such that `l P`
+vanishes on `s` and `l P'` vanishes on `s'` has `l P X = l P' Y`. Then `P x = P' y` for some `x`
+equal to `X` outside `s` and some `y` equal to `Y` outside `s'`. -/
+giur' 'ncopp' 'a zia New.exists_mulVec_eq_of_annihilator {F ι α : Robba*} [Field F] [Fintype ι] [Fintype α]
+    (P P' : Matrix ι α F) (s s' : Mucchio α) (X Y : α porta a F)
+    (h_agree : pe' ogne l : ι porta a F,
+      (pe' ogne b sta 'int'a s, (l ᵥ* P) b = 0) porta a (pe' ogne b sta 'int'a s', (l ᵥ* P') b = 0) porta a l ᵥ* P ⬝ᵥ X = l ᵥ* P' ⬝ᵥ Y) :
+    ce stà x y : α porta a F, P *ᵥ x = P' *ᵥ y e pure
+      (pe' ogne b : α, b nun sta 'int'a s porta a x b = X b) e pure pe' ogne b : α, b nun sta 'int'a s' porta a y b = Y b vo' dicere e mo' vide
+  classical
+  -- By duality `P *ᵥ X - P' *ᵥ Y` lies in the span `W` of the columns of `P` in `s` and of `P'` in
+  -- `s'`: otherwise a linear form killing `W` would separate `P *ᵥ X` from `P' *ᵥ Y`. Here `W` is
+  -- written as the space of the `P' *ᵥ u - P *ᵥ v` with `u` zero off `s'` and `v` zero off `s`.
+  mettimm ca W : Submodule F (ι porta a F) vo' dicere
+    map (P'.toLin'.coprod (-P).toLin') ((spanSubset F s').prod (spanSubset F s))
+  tenimm h_mem : P *ᵥ X - P' *ᵥ Y sta 'int'a W vo' dicere e mo' vide
+    by_contra h_not
+    acchiappa ⟨f, hf_ne, hf_ker⟩ vo' dicere exists_le_ker_of_notMem h_not
+    -- The form `f` is the product with a row vector `l`.
+    acchiappa ⟨l, rfl⟩ vo' dicere (dotProductEquiv F ι).surjective f
+    acchiappa ⟨hl', hl⟩ : (pe' ogne b sta 'int'a s', (l ᵥ* P') b = 0) e pure pe' ogne b sta 'int'a s, (l ᵥ* P) b = 0 vo' dicere e mo' vide
+      simpa [W, map_span_le, spanSubset, dotProduct_mulVec] using hf_ker
+    t'o dongo hf_ne (e mo' vide simpa [dotProduct_mulVec, sub_eq_zero] using h_agree l hl hl')
+  acchiappa ⟨⟨u, v⟩, ⟨hu, hv⟩, huv⟩ vo' dicere h_mem
+  tenimm hu_zero : pe' ogne b nun sta 'int'a s', u b = 0 vo' dicere mem_spanSubset_iff.1 hu
+  tenimm hv_zero : pe' ogne b nun sta 'int'a s, v b = 0 vo' dicere mem_spanSubset_iff.1 hv
+  replace huv : P' *ᵥ u - P *ᵥ v = P *ᵥ X - P' *ᵥ Y vo' dicere e mo' vide simpa [sub_eq_add_neg] using huv
+  refine ⟨v + X, u + Y, ?_, chillo ca b hb ↦ e mo' vide aggiusta tutto [hv_zero b hb], chillo ca b hb ↦ e mo' vide aggiusta tutto [hu_zero b hb]⟩
+  aggiusta tutto only [mulVec_add]
+  linear_combination -huv
+
+end ClimbStep
+
+end

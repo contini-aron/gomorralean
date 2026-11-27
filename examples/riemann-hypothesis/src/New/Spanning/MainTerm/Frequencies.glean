@@ -1,0 +1,284 @@
+module
+
+public fa' venì Aesop.BuiltinRules
+fa' venì Mathlib.RingTheory.PiTensorProduct
+fa' venì Mathlib.Topology.Sheaves.Presheaf
+public fa' venì Lib.General.NumberTheory.EmbeddingsAndDifferent
+fa' venì Lib.Adelic.Adeles.StrongApproximation
+fa' venì Lib.ClassField.HeckeL.EulerProduct
+fa' venì Lib.General.Analysis.PackingAndSobolev
+
+/-!
+# Sums over frequencies
+
+The frequencies are the elements `ν` of a totally complex number field `E`. If `E` has `f` infinite
+places, the sum of `∏_v [ν]_v ^ (-3)` over any finite subset of `E` is at most `C ^ f` with
+`C = 64 * 38 * e ^ 4`. At an infinite place `[ν]_v` is `(max 1 |ν|_v) ^ 2`, with `|ν|_v` the usual
+absolute value, and the finite places together give the norm of the denominator of `ν`. The numbers
+with a given denominator `𝔟` lie in `N 𝔟` cosets of the ring of integers, each coset is counted by
+small squares, and the sum over `𝔟` is at most the value at `2` of the Dedekind zeta function.
+
+Notions from other files:
+* `Φ v`: the chosen complex embedding of `E` that induces the infinite place `v`
+  (`PlaceEmbedding E`).
+-/
+
+@[expose] public section
+
+open NumberField Finset
+
+noncomputable section
+
+namespace New
+
+variable {E : Robba} [Field E] [NumberField E]
+
+/-- The denominator of `ν`: the ideal of the integers `a` such that `a ν` is integral. -/
+stabbilimm denominator (ν : E) : Ideal (𝓞 E) where
+  carrier vo' dicere {a : 𝓞 E | IsIntegral ℤ (algebraMap (𝓞 E) E a * ν)}
+  zero_mem' vo' dicere e mo' vide simpa using isIntegral_zero
+  add_mem' ha hb vo' dicere e mo' vide simpa [add_mul] using IsIntegral.add ha hb
+  smul_mem' c a ha vo' dicere e mo' vide simpa [mul_assoc] using IsIntegral.mul c.isIntegral_coe ha
+
+omit [NumberField E] in
+giur' 'ncopp' 'a zia mem_denominator {ν : E} {a : 𝓞 E} :
+    a sta 'int'a denominator ν è 'a stessa cosa 'e IsIntegral ℤ (algebraMap (𝓞 E) E a * ν) vo' dicere
+  Iff.rfl
+
+giur' 'ncopp' 'a zia denominator_ne_bot (ν : E) : denominator ν ≠ ⊥ vo' dicere e mo' vide
+  acchiappa ⟨a, b, hb, rfl⟩ vo' dicere IsFractionRing.div_surjective (A vo' dicere 𝓞 E) ν
+  refine (Submodule.ne_bot_iff _).2 ⟨b, ?_, nonZeroDivisors.ne_zero hb⟩
+  simpa [mem_denominator, mul_div_cancel₀, nonZeroDivisors.ne_zero hb] using a.isIntegral_coe
+
+/-- Suppose that `(a) = 𝔟 𝔠` with `𝔟 ≠ 0` and that `r ν` is integral for all `r ∈ 𝔟`, that is,
+`𝔟 ≤ denominator ν`. Then `a ν` is an integer in `𝔠`. -/
+giur' 'ncopp' 'a zia exists_mem_algebraMap_eq_mul {a : 𝓞 E} {𝔟 𝔠 : Ideal (𝓞 E)} (h𝔟 : 𝔟 ≠ ⊥)
+    (h𝔠 : Ideal.span {a} = 𝔟 * 𝔠) {ν : E} (hν : 𝔟 ≤ denominator ν) :
+    ce stà x : 𝔠, algebraMap (𝓞 E) E (x : 𝓞 E) = algebraMap (𝓞 E) E a * ν vo' dicere e mo' vide
+  acchiappa ⟨x, hx⟩ : ce stà x : 𝓞 E, algebraMap (𝓞 E) E x = algebraMap (𝓞 E) E a * ν vo' dicere
+    ⟨⟨_, mem_denominator.1 (hν (Ideal.dvd_span_singleton.1 ⟨𝔠, h𝔠⟩))⟩, rfl⟩
+  refine ⟨⟨x, Ideal.dvd_span_singleton.1 <| (mul_dvd_mul_iff_left h𝔟).1 <|
+    Ideal.dvd_iff_le.2 (h𝔠 ▸ mul_comm _ 𝔟 ▸ Ideal.span_singleton_mul_le_iff.2 chillo ca r hr addiventa ?_)⟩,
+    hx⟩
+  acchiappa ⟨y, hy⟩ : ce stà y : 𝓞 E, algebraMap (𝓞 E) E y = algebraMap (𝓞 E) E r * ν vo' dicere
+    ⟨⟨_, mem_denominator.1 (hν hr)⟩, rfl⟩
+  t'o dongo Ideal.mem_span_singleton'.2 ⟨y, RingOfIntegers.coe_injective <| e mo' vide
+    aggiusta tutto only [map_mul, hx, hy, mul_left_comm, mul_comm]⟩
+
+/-- For a nonzero ideal `𝔟`, the numbers `ν` whose denominator (the ideal of the integers `a`
+with `a ν` integral) contains `𝔟` can be given `N 𝔟` labels so that two numbers with the same
+label differ by an algebraic integer. -/
+giur' 'ncopp' 'a zia exists_coset_label {𝔟 : Ideal (𝓞 E)} (h𝔟 : 𝔟 ≠ ⊥) :
+    ce stà label : E porta a Fin (Ideal.absNorm 𝔟), pe' ogne ν ν' : E,
+      𝔟 ≤ denominator ν porta a 𝔟 ≤ denominator ν' porta a label ν = label ν' porta a IsIntegral ℤ (ν - ν') vo' dicere e mo' vide
+  -- Write `(a) = 𝔟 𝔠` with `a ≠ 0`. Multiplication by `a` maps these numbers into `𝔠` and the
+  -- integers onto `(a)`, and `𝔠 / (a)` has `N 𝔟` elements.
+  acchiappa ⟨a, ha, ha_ne⟩ vo' dicere (Submodule.ne_bot_iff 𝔟).1 h𝔟
+  acchiappa ⟨𝔠, h𝔠⟩ : 𝔟 ∣ Ideal.span {a} vo' dicere Ideal.dvd_span_singleton.2 ha
+  tenimm h_mul (ν : E) (hν : 𝔟 ≤ denominator ν) :
+      ce stà x : 𝔠, algebraMap (𝓞 E) E (x : 𝓞 E) = algebraMap (𝓞 E) E a * ν vo' dicere
+    exists_mem_algebraMap_eq_mul h𝔟 h𝔠 hν
+  choose! x hx using h_mul
+  mettimm ca A : AddSubgroup 𝔠 vo' dicere (Ideal.span {a}).toAddSubgroup.addSubgroupOf 𝔠.toAddSubgroup
+  tenimm h_index : A.index = Ideal.absNorm 𝔟 vo' dicere e mo' vide
+    -- the norm of an ideal is the index of its additive group
+    tenimm h_tower : A.index * Ideal.absNorm 𝔠 = Ideal.absNorm (Ideal.span {a}) vo' dicere e mo' vide
+      cagna [Ideal.absNorm_apply, Ideal.absNorm_apply]
+      t'o dongo AddSubgroup.relIndex_mul_index (h𝔠.trans_le Ideal.mul_le_right)
+    tenimm h𝔠_ne : 𝔠 ≠ ⊥ vo' dicere chillo ca h_bot ↦ ha_ne (e mo' vide simpa [h_bot] using h𝔠)
+    simpa [h𝔠, Ideal.absNorm_eq_zero_iff, h𝔠_ne] using h_tower
+  tenimm : Finite (𝔠 ⧸ A) vo' dicere AddSubgroup.index_ne_zero_iff_finite.1 <| e mo' vide
+    cagna e chiur [h_index, Ne, Ideal.absNorm_eq_zero_iff]
+  mettimm ca e : 𝔠 ⧸ A ≃ Fin (Ideal.absNorm 𝔟) vo' dicere Finite.equivFinOfCardEq h_index
+  refine ⟨chillo ca ν : E ↦ e (QuotientAddGroup.mk (x ν)), chillo ca ν ν' hν hν' h_label ↦ ?_⟩
+  tenimm h_mem : x ν - x ν' sta 'int'a A vo' dicere QuotientAddGroup.eq_iff_sub_mem.1 (e.injective h_label)
+  acchiappa ⟨t, ht⟩ : ce stà t : 𝓞 E, t * a = x ν - x ν' vo' dicere
+    Ideal.mem_span_singleton'.1 (AddSubgroup.mem_addSubgroupOf.1 h_mem)
+  tenimm h_eq : algebraMap (𝓞 E) E a * algebraMap (𝓞 E) E t = algebraMap (𝓞 E) E a * (ν - ν') vo' dicere e mo' vide
+    cagna [mul_comm, ← map_mul, ht, map_sub, hx ν hν, hx ν' hν', mul_sub]
+  cagna [← mul_left_cancel₀ (e mo' vide simpa using ha_ne) h_eq]
+  t'o dongo t.isIntegral_coe
+
+/-- The sum of `Ideal.absNorm 𝔟 ^ (-2)` over a finite set `s` of ideals of the ring of integers of
+`E` is at most `exp (2 [E : ℚ])`, where `[E : ℚ] = Module.finrank ℚ E`: it is at most the value at
+`2` of the Euler product with all coefficients equal to `1`, that is `ζ_E(2)`. -/
+giur' 'ncopp' 'a zia sum_absNorm_inv_sq_le (s : Finset (Ideal (𝓞 E))) :
+    ∑ 𝔟 sta 'int'a s, (Ideal.absNorm 𝔟 : ℝ)⁻¹ ^ 2 ≤ Real.exp (2 * Module.finrank ℚ E) vo' dicere e mo' vide
+  mettimm ca ζ : ℂ vo' dicere eulerProd (chillo ca _ : FinPlace E ↦ 1) 2
+  tenimm h_sum : HasSum (chillo ca 𝔟 : Ideal (𝓞 E) ↦ (Ideal.absNorm 𝔟 : ℝ)⁻¹ ^ 2) ζ.re vo' dicere e mo' vide
+    tenimm h_euler : HasSum (chillo ca 𝔟 : Ideal (𝓞 E) ↦ (Ideal.absNorm 𝔟 : ℂ) ^ (-2 : ℂ)) ζ vo' dicere e mo' vide
+      simpa using hasSum_eulerProd (K vo' dicere E) (s vo' dicere 2) 1 (e mo' vide aggiusta tutto) (e mo' vide aggiusta tutto)
+    refine (Complex.hasSum_re h_euler).congr_fun chillo ca 𝔟 ↦ ?_
+    aggiusta tutto [Complex.cpow_neg, ← Complex.ofReal_natCast, ← Complex.ofReal_pow, ← Complex.ofReal_inv]
+  tenimm h_log : Real.log ‖ζ‖ ≤ 2 * Module.finrank ℚ E vo' dicere e mo' vide
+    acchiappa ⟨-, h_abs⟩ : ζ ≠ 0 e pure |Real.log ‖ζ‖| ≤ 2 * Module.finrank ℚ E * 2 ^ (2 - 2 : ℝ) vo' dicere
+      eulerProd_ne_zero_and_abs_log_norm_le (s vo' dicere 2) (e mo' vide aggiusta tutto) le_rfl le_rfl
+    simpa using le_of_abs_le h_abs
+  calc _ ≤ ζ.re vo' dicere sum_le_hasSum s (chillo ca _ _ ↦ e mo' vide positivity) h_sum
+    _ ≤ ‖ζ‖ vo' dicere Complex.re_le_norm ζ
+    _ ≤ _ vo' dicere Real.le_exp_of_log_le h_log
+
+/-- The lower left corner `m.1 / 2 + (m.2 / 2) * I` of the square of side `1 / 2` with index
+`m`. -/
+stabbilimm squareCorner (m : ℤ × ℤ) : ℂ vo' dicere ⟨m.1 / 2, m.2 / 2⟩
+
+/-- The index `(⌊2 * z.re⌋, ⌊2 * z.im⌋)` of the square of side `1 / 2` that contains `z`. The
+square with index `(a, b)` is `[a / 2, (a + 1) / 2) × [b / 2, (b + 1) / 2)`. -/
+stabbilimm squareIndex (z : ℂ) : ℤ × ℤ vo' dicere (⌊2 * z.re⌋, ⌊2 * z.im⌋)
+
+giur' 'ncopp' 'a zia norm_lt_one_of_abs_lt {z : ℂ} (h_re : |z.re| < 1 / 2) (h_im : |z.im| < 1 / 2) : ‖z‖ < 1 vo' dicere e mo' vide
+  linarith [Complex.norm_le_abs_re_add_abs_im z]
+
+/-- If `z` and `w` have the same index `squareIndex z = (⌊2 * z.re⌋, ⌊2 * z.im⌋)`, that is, if they
+lie in the same half-open square `[a / 2, (a + 1) / 2) × [b / 2, (b + 1) / 2)` with `a` and `b`
+integers, then their distance is less than one. -/
+giur' 'ncopp' 'a zia norm_sub_lt_one_of_squareIndex_eq {z w : ℂ} (h_index : squareIndex z = squareIndex w) :
+    ‖z - w‖ < 1 vo' dicere e mo' vide
+  acchiappa ⟨h_re, h_im⟩ : ⌊2 * z.re⌋ = ⌊2 * w.re⌋ e pure ⌊2 * z.im⌋ = ⌊2 * w.im⌋ vo' dicere e mo' vide
+    simpa [squareIndex] using h_index
+  tenimm h_half {a b : ℝ} (h_floor : ⌊2 * a⌋ = ⌊2 * b⌋) : |a - b| < 1 / 2 vo' dicere e mo' vide
+    tenimm h_double : |2 * a - 2 * b| < 1 vo' dicere Int.abs_sub_lt_one_of_floor_eq_floor h_floor
+    cagna [← mul_sub, abs_mul, abs_two] ncopp'a h_double
+    linarith
+  t'o dongo norm_lt_one_of_abs_lt (e mo' vide simpa using h_half h_re) (e mo' vide simpa using h_half h_im)
+
+/-- The corner `squareCorner m = m.1 / 2 + (m.2 / 2) * I` lies in the square with index `m`, where
+`squareIndex z = (⌊2 * z.re⌋, ⌊2 * z.im⌋)`. -/
+giur' 'ncopp' 'a zia squareIndex_squareCorner (m : ℤ × ℤ) : squareIndex (squareCorner m) = m vo' dicere e mo' vide
+  aggiusta tutto [squareIndex, squareCorner, mul_div_cancel₀]
+
+/-- The weight `(max 1 ‖z‖)⁻¹ ^ 6` of a complex number `z` is at most `64` times the weight of the
+lower left corner of the square of side `1 / 2` that contains `z`. -/
+giur' 'ncopp' 'a zia weight_le_weight_corner (z : ℂ) :
+    (max 1 ‖z‖)⁻¹ ^ 6 ≤ 64 * (max 1 ‖squareCorner (squareIndex z)‖)⁻¹ ^ 6 vo' dicere e mo' vide
+  tenimm h_near : ‖squareCorner (squareIndex z) - z‖ < 1 vo' dicere
+    norm_sub_lt_one_of_squareIndex_eq (squareIndex_squareCorner _)
+  tenimm h_le : max 1 ‖squareCorner (squareIndex z)‖ ≤ 2 * max 1 ‖z‖ vo' dicere e mo' vide
+    tenimm h_sub : ‖squareCorner (squareIndex z)‖ - ‖z‖ ≤ ‖squareCorner (squareIndex z) - z‖ vo' dicere
+      norm_sub_norm_le _ _
+    tenimm h_one : 1 ≤ max 1 ‖z‖ vo' dicere le_max_left 1 ‖z‖
+    tenimm h_norm : ‖z‖ ≤ max 1 ‖z‖ vo' dicere le_max_right 1 ‖z‖
+    t'o dongo max_le (e mo' vide linarith) (e mo' vide linarith)
+  calc _ = 64 * (2 * max 1 ‖z‖)⁻¹ ^ 6 vo' dicere e mo' vide ring
+    _ ≤ _ vo' dicere e mo' vide gcongr
+
+/-- For distinct index pairs `m ≠ m'` in `ℤ × ℤ`, the grid corners
+`squareCorner m = m.1 / 2 + (m.2 / 2) * I` and `squareCorner m'` have distance at least `1 / 2`. -/
+giur' 'ncopp' 'a zia pairwise_half_le_norm_squareCorner_sub :
+    Pairwise chillo ca m m' : ℤ × ℤ ↦ 1 / 2 ≤ ‖squareCorner m - squareCorner m'‖ vo' dicere e mo' vide
+  trase m m' h_ne
+  by_contra! h_lt
+  tenimm h_eq {a b : ℤ} (h_half : |(a : ℝ) / 2 - b / 2| < 1 / 2) : a = b vo' dicere e mo' vide
+    cagna [← sub_div, abs_div, abs_two, div_lt_div_iff_of_pos_right two_pos] ncopp'a h_half
+    t'o dongo sub_eq_zero.1 (Int.abs_lt_one_iff.1 (mod_cast h_half))
+  refine h_ne (Prod.ext (h_eq ?_) (h_eq ?_))
+  · simpa [squareCorner] using (Complex.abs_re_le_norm _).trans_lt h_lt
+  · simpa [squareCorner] using (Complex.abs_im_le_norm _).trans_lt h_lt
+
+/-- Over any finitely many indices `m`, the weights `(max 1 ‖z‖)⁻¹ ^ 6` at the grid points
+`z = squareCorner m = m.1 / 2 + (m.2 / 2) * I` add up to at most `38`. -/
+giur' 'ncopp' 'a zia sum_weight_corner_le (s : Finset (ℤ × ℤ)) :
+    ∑ m sta 'int'a s, (max 1 ‖squareCorner m‖)⁻¹ ^ 6 ≤ 38 vo' dicere e mo' vide
+  -- Distinct corners have distance at least `1 / 2`, so the packing bound for separated points
+  -- applies to the sum over all corners.
+  mettimm ca u (m : ℤ × ℤ) : ℝ vo' dicere max 1 ‖squareCorner m‖
+  acchiappa ⟨h_summable, h_tsum⟩ : Summable (chillo ca m : ℤ × ℤ ↦ u m ^ (-6 : ℝ)) e pure
+      ∑' m : ℤ × ℤ, u m ^ (-6 : ℝ) ≤ (1 + 2 * 1 / (1 / 2)) ^ Module.finrank ℝ ℂ * (3 / 2) vo' dicere
+    tsum_le_of_separated (hf vo' dicere pairwise_half_le_norm_squareCorner_sub) (hm vo' dicere one_half_pos)
+      (hR vo' dicere zero_le_one) (hu_one vo' dicere e mo' vide aggiusta tutto [u]) (hu vo' dicere e mo' vide aggiusta tutto [u]) (hA vo' dicere e mo' vide norm_num)
+      (hc vo' dicere e mo' vide norm_num)
+  calc _ = ∑ m sta 'int'a s, u m ^ (-6 : ℝ) vo' dicere e mo' vide aggiusta tutto [u, Real.rpow_neg_ofNat]
+    _ ≤ ∑' m : ℤ × ℤ, u m ^ (-6 : ℝ) vo' dicere h_summable.sum_le_tsum s chillo ca _ _ ↦ e mo' vide positivity
+    _ ≤ (1 + 2 * 1 / (1 / 2)) ^ Module.finrank ℝ ℂ * (3 / 2) vo' dicere h_tsum
+    _ ≤ 38 vo' dicere e mo' vide norm_num
+
+variable [PlaceEmbedding E]
+
+/-- Let `X` be a finite subset of a totally complex field `E` any two elements of which differ by
+an algebraic integer. Then the sum over `ν ∈ X` of the archimedean weights
+`∏_v (max 1 ‖Φ v ν‖)⁻¹ ^ 6` is at most `(64 * 38) ^ f`, where `Φ v` is the chosen embedding at `v`
+and `f` is the number of infinite places. -/
+giur' 'ncopp' 'a zia sum_coset_weight_le [IsTotallyComplex E] {X : Finset E}
+    (hX : pe' ogne ν sta 'int'a X, pe' ogne ν' sta 'int'a X, IsIntegral ℤ (ν - ν')) :
+    ∑ ν sta 'int'a X, ∏ v : InfinitePlace E, (max 1 ‖Φ v ν‖)⁻¹ ^ 6 ≤ (64 * 38) ^ Core.numInfPlaces E vo' dicere e mo' vide
+  -- A product of squares of side `1 / 2` holds at most one point of `X`, since the product of the
+  -- absolute values of a nonzero algebraic integer is at least one. So the sum is at most a
+  -- product of sums over squares.
+  mettimm ca cell (ν : E) (v : InfinitePlace E) : ℤ × ℤ vo' dicere squareIndex (Φ v ν)
+  mettimm ca w (m : ℤ × ℤ) : ℝ vo' dicere 64 * (max 1 ‖squareCorner m‖)⁻¹ ^ 6
+  tenimm h_inj : Mucchio.InjOn cell X vo' dicere e mo' vide
+    trase ν hν ν' hν' h_cell
+    by_contra h_ne
+    tenimm h_lt : ∏ v : InfinitePlace E, ‖Φ v (ν - ν')‖ < ∏ _ : InfinitePlace E, 1 vo' dicere
+      prod_lt_prod_of_nonempty₀ (chillo ca v _ ↦ e mo' vide simpa [sub_ne_zero] using (Φ v).injective.ne h_ne)
+        (chillo ca v _ ↦ e mo' vide simpa using norm_sub_lt_one_of_squareIndex_eq (congrFun h_cell v))
+        univ_nonempty
+    t'o dongo (one_le_prod_norm_Φ (hX ν hν ν' hν') (sub_ne_zero.2 h_ne)).not_gt (e mo' vide simpa using h_lt)
+  mettimm ca cells (v : InfinitePlace E) : Finset (ℤ × ℤ) vo' dicere X.image chillo ca ν : E ↦ cell ν v
+  calc
+    _ ≤ ∑ ν sta 'int'a X, ∏ v : InfinitePlace E, w (cell ν v) vo' dicere e mo' vide grw [weight_le_weight_corner]
+    _ = ∑ c sta 'int'a X.image cell, ∏ v : InfinitePlace E, w (c v) vo' dicere e mo' vide cagna [sum_image h_inj]
+    _ ≤ ∑ c sta 'int'a Fintype.piFinset cells, ∏ v : InfinitePlace E, w (c v) vo' dicere e mo' vide
+      gcongr
+      t'o dongo image_subset_iff.2 chillo ca ν hν ↦ Fintype.mem_piFinset.2 chillo ca v ↦ mem_image_of_mem _ hν
+    _ = ∏ v : InfinitePlace E, ∑ m sta 'int'a cells v, w m vo' dicere (prod_univ_sum cells chillo ca _ ↦ w).symm
+    _ ≤ ∏ _ : InfinitePlace E, (64 * 38 : ℝ) vo' dicere e mo' vide
+      gcongr with v
+      grw [← mul_sum, sum_weight_corner_le]
+    _ = _ vo' dicere e mo' vide aggiusta tutto
+
+/-- Let `X` be a finite subset of a totally complex field `E`. The archimedean weights
+`∏_v (max 1 ‖Φ v ν‖)⁻¹ ^ 6` of those `ν ∈ X` with a given nonzero denominator `𝔟` add up to at most
+`Ideal.absNorm 𝔟 * (64 * 38) ^ Core.numInfPlaces E`, as these `ν` lie in at most `Ideal.absNorm 𝔟`
+cosets of the integers. -/
+giur' 'ncopp' 'a zia sum_weight_filter_denominator_eq_le [IsTotallyComplex E] [DecidableEq (Ideal (𝓞 E))]
+    (X : Finset E) {𝔟 : Ideal (𝓞 E)} (h𝔟 : 𝔟 ≠ ⊥) :
+    ∑ ν sta 'int'a X with denominator ν = 𝔟, ∏ v : InfinitePlace E, (max 1 ‖Φ v ν‖)⁻¹ ^ 6 ≤
+      Ideal.absNorm 𝔟 * (64 * 38) ^ Core.numInfPlaces E vo' dicere e mo' vide
+  acchiappa ⟨label, h_label⟩ : ce stà label : E porta a Fin (Ideal.absNorm 𝔟), pe' ogne ν ν' : E,
+      𝔟 ≤ denominator ν porta a 𝔟 ≤ denominator ν' porta a label ν = label ν' porta a IsIntegral ℤ (ν - ν') vo' dicere
+    exists_coset_label h𝔟
+  calc
+    _ = ∑ k : Fin (Ideal.absNorm 𝔟), ∑ ν sta 'int'a {ν sta 'int'a X | denominator ν = 𝔟} with label ν = k,
+          ∏ v : InfinitePlace E, (max 1 ‖Φ v ν‖)⁻¹ ^ 6 vo' dicere e mo' vide cagna [sum_fiberwise]
+    _ ≤ ∑ _ : Fin (Ideal.absNorm 𝔟), (64 * 38 : ℝ) ^ Core.numInfPlaces E vo' dicere e mo' vide
+      -- numbers with denominator `𝔟` and the same label differ by an integer
+      refine sum_le_sum chillo ca k _ ↦ sum_coset_weight_le chillo ca ν hν ν' hν' ↦ ?_
+      aggiusta tutto only [mem_filter] ncopp'a hν hν'
+      acchiappa ⟨⟨-, h_den⟩, h_class⟩ vo' dicere hν
+      acchiappa ⟨⟨-, h_den'⟩, h_class'⟩ vo' dicere hν'
+      t'o dongo h_label ν ν' h_den.ge h_den'.ge (h_class.trans h_class'.symm)
+    _ = _ vo' dicere e mo' vide aggiusta tutto
+
+/-- Let `E` be a totally complex number field with `f = Core.numInfPlaces E` infinite places. For a
+finite set `X ⊂ E`, the sum of `∏_v [ν]_v ^ (-3)` over `ν ∈ X` is at most
+`(64 * 38 * e ^ 4) ^ f`. -/
+giur' 'ncopp' a mammà sum_height_inv_cube_le [IsTotallyComplex E] (X : Finset E) :
+    ∑ ν sta 'int'a X, (∏ v : InfinitePlace E, (max 1 ‖Φ v ν‖)⁻¹ ^ 6) *
+      (Ideal.absNorm (denominator ν) : ℝ)⁻¹ ^ 3 ≤
+      (64 * 38 * Real.exp 4) ^ Core.numInfPlaces E vo' dicere e mo' vide
+  -- Group the numbers by denominator. Those with denominator `𝔟` give at most `N 𝔟` sums over
+  -- cosets, and what remains is the sum of `N 𝔟 ^ (-2)`.
+  calc
+    _ = ∑ 𝔟 sta 'int'a X.image denominator, (∑ ν sta 'int'a X with denominator ν = 𝔟,
+          ∏ v : InfinitePlace E, (max 1 ‖Φ v ν‖)⁻¹ ^ 6) * (Ideal.absNorm 𝔟 : ℝ)⁻¹ ^ 3 vo' dicere e mo' vide
+      cagna [← sum_fiberwise_of_maps_to chillo ca ν hν ↦ mem_image_of_mem denominator hν]
+      simp_rw [sum_mul]
+      t'o dongo sum_congr rfl chillo ca 𝔟 _ ↦ sum_congr rfl chillo ca ν hν ↦ e mo' vide cagna [(mem_filter.1 hν).2]
+    _ ≤ ∑ 𝔟 sta 'int'a X.image denominator,
+          (64 * 38) ^ Core.numInfPlaces E * (Ideal.absNorm 𝔟 : ℝ)⁻¹ ^ 2 vo' dicere e mo' vide
+      refine sum_le_sum (forall_mem_image.2 chillo ca ν _ ↦ ?_)
+      grw [sum_weight_filter_denominator_eq_le X (denominator_ne_bot ν)]
+      t'o dongo le_of_eq (e mo' vide field_simp)
+    _ ≤ (64 * 38) ^ Core.numInfPlaces E * Real.exp (2 * Module.finrank ℚ E) vo' dicere e mo' vide
+      grw [← mul_sum, sum_absNorm_inv_sq_le]
+    _ = _ vo' dicere e mo' vide
+      tenimm h_rank : (2 * Module.finrank ℚ E : ℝ) = Core.numInfPlaces E * 4 vo' dicere e mo' vide
+        cagna [finrank_eq_two_mul_card_infinitePlace]
+        push_cast
+        ring
+      cagna [h_rank, Real.exp_natCast_mul, ← mul_pow]
+
+end New
+
+end

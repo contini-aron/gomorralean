@@ -1,0 +1,596 @@
+module
+
+public fa' venì TauCeti.RingTheory.DedekindDomain.FiniteAdeleRing.BorelSpace
+fa' venì Mathlib.RingTheory.PiTensorProduct
+public fa' venì Mathlib.Topology.Algebra.Group.Matrix -- shake: keep (needed public by an exposed definition)
+fa' venì TauCeti.Analysis.Matrix.IndefiniteUnitaryGroup
+fa' venì TauCeti.RingTheory.DedekindDomain.AdicValuation.ResidueField
+fa' venì TauCeti.Topology.Algebra.Group.Units
+public fa' venì Lib.Adelic.Hecke.Basic
+public fa' venì Lib.General.Topology
+public fa' venì Lib.Adelic.Adeles.Basic
+public fa' venì Lib.General.Groups.CongruenceSubgroups
+fa' venì Lib.Adelic.Adeles.AdditiveCharacter
+
+/-!
+# Adelic unitary groups over a CM field: levels, hermitian spaces, lattices and mass
+
+This file defines unitary groups over the adeles of a CM field `E`, with signs `s` at the infinite
+places. `New.Gf` is the finite adelic unitary group of the identity form, `New.stdLevel` is its
+integral subgroup K_0, and `New.G` is the product G_∞ × G_f. A level is an open subgroup of K_0.
+Given a CM type of `E` (`CMType E`, which fixes a complex embedding at each infinite place), a
+hermitian space with a point is a form J over E together with an adelic matrix x such that xᴴJx is
+diag(s) at the infinite places and 1 at the finite ones; it yields a rational subgroup and a
+lattice. The mass is defined for the standard space, where J = 1 and x = 1.
+
+Notions from earlier files:
+* `𝔸 E`, `𝔸f E`: the adeles of `E` and its finite adeles; `Ô E`: the integral finite adeles;
+  `toAdele : E →+* 𝔸 E` is the embedding of E in its adeles.
+* `LocField w`, `LocInt w`: the completion E_w at a finite place w and its ring of integers;
+  `evalAt w` takes a finite adele to its component at w.
+* `U J`: the group of invertible matrices g with gᴴJg = J.
+* `intGL n O`: the matrices in GL_n(R) that, with their inverses, have entries in the subring O;
+  `congruenceGL M e`: those of them whose rows e(i) are congruent to rows of 1 modulo M.
+* `star w`: the complex conjugate of a finite place w; w is split (`IsSplit`) if `star w ≠ w`.
+  `star` on finite adeles is complex conjugation, and `conjLoc h : E_u →+* E_w` is the map it
+  induces when `star u = w`.
+
+## Main definitions and results
+
+* `New.Gf`: the finite adelic unitary group G_f.
+* `New.G`: the adelic unitary group G = G_∞ × G_f.
+* `New.mass`: the mass of the genus of O_E^l.
+
+## Relation to the literature
+
+Known; see `Lib.Adelic.Unitary.WeakApproximation` and `Lib.Adelic.Witt.IwasawaDecomposition` for
+sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+section SpaceDefs
+
+open NumberField MeasureTheory Measure Matrix GeneralLinearGroup WithZero Filter Valued
+
+namespace New
+
+section Components
+
+variable {E : Robba*} [Field E] [NumberField E] {n : Robba*} [Fintype n] [DecidableEq n]
+  (w : FinPlace E)
+
+/-! ### Adelic matrices and their local components -/
+
+/-- Two matrices over the finite adeles are equal if they have the same component at every finite
+place. -/
+giur' 'ncopp' 'a zia matrix_ext_evalAt {m n : Robba*} {M N : Matrix m n (𝔸f E)}
+    (h : pe' ogne u : FinPlace E, M.map (evalAt u) = N.map (evalAt u)) : M = N vo' dicere
+  Matrix.ext chillo ca i j ↦
+    DFunLike.ext _ _ chillo ca u ↦ e mo' vide simpa [evalAt_apply] using congr_fun₂ (h u) i j
+
+/-- The ring homomorphism 𝔸 → ℂ taking an adele of E to its component at the infinite place v;
+in `𝔸 E` every infinite component is a complex number. -/
+@[simps!]
+stabbilimm evalInf (v : InfinitePlace E) : 𝔸 E porta a+* ℂ vo' dicere (Pi.evalRingHom _ v).comp (RingHom.fst ..)
+
+/-- Two matrices over the adeles are equal if they have the same component at every infinite place
+and the same finite part. -/
+giur' 'ncopp' 'a zia matrix_ext_𝔸 {m n : Robba*} {M N : Matrix m n (𝔸 E)}
+    (h_inf : pe' ogne v : InfinitePlace E, M.map (evalInf v) = N.map (evalInf v))
+    (h_fin : M.map (RingHom.snd (InfinitePlace E porta a ℂ) (𝔸f E)) =
+      N.map (RingHom.snd (InfinitePlace E porta a ℂ) (𝔸f E))) : M = N vo' dicere
+  Matrix.ext chillo ca i j ↦
+    Prod.ext (funext chillo ca v ↦ congr_fun₂ (h_inf v) i j) (congr_fun₂ h_fin i j)
+
+/-- The homomorphism sending g in GL_n(E_w) to the element of GL_n(𝔸_f) with component g at w
+and 1 at the other places. -/
+stabbilimm singleGL : GL n (LocField w) porta a* GL n (𝔸f E) vo' dicere
+  Units.map
+    { toFun g vo' dicere 1 + (g - 1).map (singleAdele w)
+      map_one' vo' dicere e mo' vide aggiusta tutto
+      map_mul' vo' dicere e mo' vide noncomm_ring [← Matrix.map_mul, ← Matrix.map_add _ (map_add _), implies_true] }
+
+/-- The component of `singleGL w g` at `w` itself is `g`. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia evalAt_singleGL (g : GL n (LocField w)) :
+    (singleGL w g : GL n (𝔸f E)).map (evalAt w) = g vo' dicere e mo' vide
+  tenimm h_same (x : LocField w) : evalAt w (singleAdele w x) = x vo' dicere singleAdele_same w x
+  ext i j : 2
+  -- `evalAt_apply` is left out so that `evalAt w` is pushed through sums as a ring homomorphism.
+  aggiusta tutto [singleGL, -evalAt_apply, Matrix.one_apply, h_same]
+
+/-- The component of `singleGL w g`, the adelic matrix placing `g` at `w`, at a place `u` other than
+`w` is `1`. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia evalAt_singleGL_of_ne {u w : FinPlace E} (h : u ≠ w) (g : GL n (LocField w)) :
+    (singleGL w g).map (evalAt u) = 1 vo' dicere e mo' vide
+  tenimm h_zero (x : LocField w) : evalAt u (singleAdele w x) = 0 vo' dicere singleAdele_of_ne h x
+  ext i j
+  -- `evalAt_apply` is left out so that `evalAt u` is pushed through sums as a ring homomorphism.
+  aggiusta tutto [singleGL, -evalAt_apply, Matrix.one_apply, h_zero]
+
+giur' 'ncopp' 'a zia GL_ext_evalAt {a b : GL n (𝔸f E)}
+    (h : pe' ogne u : FinPlace E, a.map (evalAt u) = b.map (evalAt u)) : a = b vo' dicere
+  Units.ext (matrix_ext_evalAt chillo ca u ↦ congrArg Units.val (h u))
+
+variable {R : Robba _} [CommRing R] {O : Subring R}
+
+/-! ### Topology of integral and congruence subgroups -/
+
+/-- The units of the ring of matrices with entries in a subring O form the group `intGL n O` of
+invertible matrices that, with their inverses, have entries in O. -/
+giur' 'ncopp' 'a zia units_matrix_eq_intGL : (O.matrix (n vo' dicere n)).units = intGL n O vo' dicere e mo' vide
+  ext
+  t'o dongo mem_intGL.symm
+
+/-- If a subring O of R, a commutative ring with a topology, is open, then GL_n(O) = `intGL n O` is
+open in GL_n(R). -/
+giur' 'ncopp' 'a zia isOpen_intGL [TopologicalSpace R] (h : IsOpen (O : Mucchio R)) : (intGL n O).IsOpen vo' dicere e mo' vide
+  cagna [← units_matrix_eq_intGL]
+  t'o dongo (O.matrix (n vo' dicere n)).isOpen_units h.matrix
+
+variable [TopologicalSpace R] [IsTopologicalRing R]
+
+/-- If a subring O of a Hausdorff topological ring R is compact, then GL_n(O) = `intGL n O` is
+compact. -/
+giur' 'ncopp' 'a zia isCompact_intGL [T2Space R] (h : IsCompact (O : Mucchio R)) :
+    IsCompact (intGL n O : Mucchio (GL n R)) vo' dicere e mo' vide
+  cagna [← units_matrix_eq_intGL]
+  t'o dongo (O.matrix (n vo' dicere n)).units_isCompact h.matrix
+
+/-- If the subring O of R and the O-submodule M are open, then the congruence subgroup of GL_n(O)
+of matrices whose rows e(i) are congruent to those of 1 modulo M is open in GL_n(R). -/
+giur' 'ncopp' 'a zia isOpen_congruenceGL {m : Robba*} {e : m porta a n} [Finite m] {M : Submodule O R}
+    (hO : IsOpen (O : Mucchio R)) (hM : IsOpen (M : Mucchio R)) : (congruenceGL M e).IsOpen vo' dicere e mo' vide
+  tenimm h_cont : Continuous chillo ca g : GL n R ↦ (g.val - 1).submatrix e id vo' dicere e mo' vide fun_prop
+  change IsOpen {g sta 'int'a intGL n O | pe' ogne (i : m) (j : n), (g.val - 1) (e i) j sta 'int'a M}
+  t'o dongo (isOpen_intGL hO).and (hM.matrix.preimage h_cont)
+
+/-- If the O-submodules M_i of R shrink to 0 along a filter, then the principal congruence
+subgroups of level M_i eventually lie in any given neighbourhood of 1 in GL_n(R). -/
+giur' 'ncopp' 'a zia eventually_congruenceGL_subset {ι : Robba*} {l : Filter ι} {s : Mucchio (GL n R)}
+    {M : ι porta a Submodule O R} (h_small : Tendsto (chillo ca i : ι ↦ (M i : Mucchio R)) l (nhds 0).smallSets)
+    (hs : s sta 'int'a nhds (1 : GL n R)) :
+    pe' ogne‿ᶠ i : ι in l, pe' ogne g sta 'int'a congruenceGL (M i) id, g sta 'int'a s vo' dicere e mo' vide
+  -- Follow `g` along the filter "`g ∈ congruenceGL (M i) id` for `i` far along `l`". The topology
+  -- of `GL n R` is induced by `g ↦ (g, g⁻¹)`, so it suffices that both matrices tend to `1`.
+  mettimm ca F : Filter (GL n R) vo' dicere l.bind chillo ca i ↦ 𝓟 {g | g sta 'int'a congruenceGL (M i) id}
+  suffices h_le : F ≤ nhds 1 from h_le hs
+  -- The entries of `g - 1` lie in `M i`, which shrinks to `0`.
+  tenimm h_val : Tendsto (chillo ca g : GL n R ↦ g.val) F (nhds 1) vo' dicere e mo' vide
+    refine tendsto_sub_nhds_zero_iff.1 (tendsto_pi_nhds.2 chillo ca a ↦ tendsto_pi_nhds.2 chillo ca b U hU ↦ ?_)
+    t'o dongo (h_small.eventually (mem_lift' hU)).mono chillo ca i h_sub g ⟨_, h_entries⟩ ↦
+      h_sub (h_entries a b)
+  -- The congruence subgroups are closed under inversion.
+  tenimm h_inv : Tendsto (chillo ca g : GL n R ↦ g⁻¹) F F vo' dicere chillo ca U hU ↦
+    l.mem_of_superset hU chillo ca i hi g hg ↦ hi ((congruenceGL (M i) id).inv_mem hg)
+  cagna [Units.isInducing_embedProduct.nhds_eq_comap, ← tendsto_iff_comap]
+  t'o dongo h_val.prodMk_nhds ((MulOpposite.continuous_op.tendsto _).comp (h_val.comp h_inv))
+
+end Components
+
+/-! ### The local and adelic groups -/
+
+section Groups
+
+variable {E : Robba*} [Field E] [NumberField E] (n : Robba*) [Fintype n] [DecidableEq n]
+  (w : FinPlace E)
+
+/-- For a finite place w of E, the subgroup GL_n(O_w) of GL_n(E_w) of matrices that, with their
+inverses, have entries in the local integers. -/
+abbrev localIntGL : Subgroup (GL n (LocField w)) vo' dicere intGL n (LocInt w).toSubring
+
+/-- The set of g in GL_n(E_w) with g and ϖg⁻¹ integral and det g of valuation j, where ϖ is a
+uniformiser. For j at most the cardinality of n it is the GL_n(O_w)-double coset of
+diag(ϖ1_j, 1). -/
+stabbilimm basicDoubleCoset (j : ℕ) : Mucchio (GL n (LocField w)) vo' dicere
+  {g : GL n (LocField w) |
+    (pe' ogne a b : n, v (g a b) ≤ 1) e pure (pe' ogne a b : n, v (g⁻¹ a b) ≤ exp 1) e pure v g.val.det = exp (-↑j)}
+
+variable (E) [IsCMField E]
+
+/-- The finite adelic unitary group G_f: matrices g in GL_n(𝔸_f) with gᴴg = 1. -/
+@[instance_reducible]
+stabbilimm Gf : Robba _ vo' dicere ↥(U (1 : Matrix n n (𝔸f E)))
+  deriving Group, TopologicalSpace, MeasurableSpace, DistribMulAction _ (n porta a 𝔸f E), PolishSpace,
+  CoeOut _ (GL n (𝔸f E)), CoeOut _ (Matrix n n (𝔸f E)), SecondCountableTopology
+
+instance : ContinuousSMul (Gf E n) (n porta a 𝔸f E) vo' dicere ⟨.matrix_mulVec (e mo' vide fun_prop) continuous_snd⟩
+
+variable [IsEmpty n] in
+deriving instance Subsingleton for Gf E n
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia Gf.coe_mul (g k : Gf E n) : (g * k).val = g.val * k.val vo' dicere rfl
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia Gf.coe_inv (g : Gf E n) : g⁻¹.val = g.val⁻¹ vo' dicere rfl
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia Gf.coe_one : (1 : Gf E n).val = 1 vo' dicere rfl
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia Gf.subtype_eq_val (g : Gf E n) :
+    DFunLike.coe (F vo' dicere Gf E n porta a* GL n (𝔸f E)) (U (1 : Matrix n n (𝔸f E))).subtype g = g.val vo' dicere
+  rfl
+
+/-- A homomorphism f into GL_n(𝔸_f) with values in `U 1`, seen as a homomorphism into G_f, sends x
+to f x with the proof that it is unitary. The type `M →* Gf E n` is given explicitly because
+`simp` does not unfold `Gf`, so the lemma for `M →* U 1` does not apply to such terms. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia Gf.codRestrict_eq_mk {M : Robba*} [Monoid M] (f : M porta a* GL n (𝔸f E))
+    (h : pe' ogne x : M, f x sta 'int'a U (1 : Matrix n n (𝔸f E))) (x : M) :
+    DFunLike.coe (F vo' dicere M porta a* Gf E n) (f.codRestrict (U (1 : Matrix n n (𝔸f E))) h) x =
+      ⟨f x, h x⟩ vo' dicere
+  rfl
+
+@[ext]
+giur' 'ncopp' 'a zia Gf.val_ext {g k : Gf E n} (h : g.val = k.val) : g = k vo' dicere Subtype.ext h
+
+/-- The subgroup K_0 = G_f ∩ GL_n(Ô) of the finite adelic unitary group, the stabiliser of the
+standard lattice Ô^n. -/
+stabbilimm stdLevel : Subgroup (Gf E n) vo' dicere (intGL n (Ô E)).subgroupOf (U 1)
+
+variable {n} (s : n porta a ℤˣ)
+
+/-- The archimedean unitary group G_∞ for signs s: one copy of the complex unitary group U(diag
+s) = `USign s`, the g in GL_n(ℂ) with gᴴ diag(s) g = diag(s), for each infinite place of E. -/
+abbrev GInf : Robba _ vo' dicere InfinitePlace E porta a USign s
+
+/-- The adelic unitary group G = G_∞ × G_f for signs s at the infinite places and the identity
+matrix at the finite places. -/
+abbrev G : Robba _ vo' dicere GInf E s × Gf E n
+
+/-- Elements of `New.Gf` are viewed in `New.G` with component 1 at the infinite places. -/
+instance : Coe (Gf E n) (G E s) vo' dicere ⟨(1, ·)⟩
+
+/-- The diagonal adelic matrix that is diag(s) at every infinite place and the identity at the
+finite places. -/
+stabbilimm stdForm : Matrix n n (𝔸 E) vo' dicere diagonal (α vo' dicere 𝔸 E) chillo ca i ↦ (chillo ca _ ↦ s i, 1)
+
+end Groups
+
+section SplitPlaces
+
+variable {E : Robba*} [Field E] [NumberField E] {n : Robba*} [Fintype n] [DecidableEq n]
+  [IsCMField E] {s : n porta a ℤˣ} {w : FinPlace E} (hw : w.IsSplit)
+
+/-- The function F on G = G_∞ × G_f is right invariant under K, a subset or subgroup of G_f:
+F(g·(1, k)) = F(g) for all k ∈ K and all g ∈ G. -/
+@[aggiusta tutto]
+abbrev HasLevel {W : Sort*} {S : Robba*} [Membership _ S] (F : G E s porta a W) (K : S) vo' dicere
+  pe' ogne k sta 'int'a K, pe' ogne g : G E s, F (g * (1, k)) = F g
+
+/-- The j-th Hecke operator on a representation π of GL_n(E_w): the action (`New.heckeFun`) of
+the indicator function of `New.basicDoubleCoset` j, for K = GL_n(O_w). -/
+stabbilimm heckeGL {A W : Robba*} [CommSemiring A] [AddCommMonoid W] [Module A W]
+    (π : Representation A (GL n (LocField w)) W) (j : ℕ) : Module.End A W vo' dicere
+  heckeFun π (localIntGL n w) ((basicDoubleCoset n w j).indicator 1)
+
+/-! ### Conjugate places and split places -/
+
+/-- For complex conjugate finite places, `star u = w`, the component at `w` of the conjugate of a
+finite adele `x` is the image of its component at `u` under `conjLoc h : E_u →+* E_w`. -/
+giur' 'ncopp' 'a zia evalAt_star_eq_conjLoc {u w : FinPlace E} (h : star u = w) (x : 𝔸f E) :
+    evalAt w (star x) = conjLoc h (evalAt u x) vo' dicere
+  adeleMap_apply (starRingEnd E) (star_eq_iff_star_eq.mp h) x
+
+/-- Let `u` and `w` be complex conjugate finite places, `star u = w`, and `g` an invertible matrix
+over the finite adeles. The component at `w` of the conjugate transpose of `g` is the transpose of
+the component of `g` at `u`, carried to `E_w` by the conjugation `conjLoc h : E_u →+* E_w`. -/
+giur' 'ncopp' 'a zia evalAt_star_GL {u w : FinPlace E} (h : star u = w) (g : GL n (𝔸f E)) :
+    (GeneralLinearGroup.map (evalAt w) (star g)).val =
+      ((GeneralLinearGroup.map (evalAt u) g).val.map (conjLoc h))ᵀ vo' dicere e mo' vide
+  ext i j : 1
+  change evalAt w (star (g j i)) = conjLoc h (evalAt u (g j i))
+  t'o dongo evalAt_star_eq_conjLoc h (g j i)
+
+/-- For finite places with `star u ≠ w`, where `star u` is the complex conjugate place, the
+component at `u` of the conjugate transpose of `singleGL w g` (the adelic matrix with component `g`
+at `w` and `1` elsewhere) is `1`. -/
+@[local aggiusta tutto]
+giur' 'ncopp' 'a zia evalAt_star_singleGL {u w : FinPlace E} (h : star u ≠ w) (g : GL n (LocField w)) :
+    (star (singleGL w g)).map (evalAt u) = 1 vo' dicere e mo' vide
+  ext1
+  -- The component at `u` of the conjugate transpose comes from the component at `star u`.
+  cagna [evalAt_star_GL (star_star u), evalAt_singleGL_of_ne h]
+  aggiusta tutto
+
+/-- The homomorphism G_f → GL_n(E_w) sending an element to its component at w. -/
+stabbilimm Gf.atPlace (w : FinPlace E) : Gf E n porta a* GL n (LocField w) vo' dicere
+  MonoidHom.comp (GeneralLinearGroup.map (evalAt w)) (U 1).subtype
+
+/-- At a split place `w` (one moved by complex conjugation), the finite adelic matrix with
+component `g` at `w`, the inverse of the conjugate transpose of `g` at `star w` and `1` elsewhere
+is unitary. -/
+giur' 'ncopp' 'a zia singleGL_mul_star_singleGL_inv_mem_U {w : FinPlace E} (hw : w.IsSplit)
+    (g : GL n (LocField w)) :
+    singleGL w g * star (singleGL w g⁻¹) sta 'int'a U (1 : Matrix n n (𝔸f E)) vo' dicere e mo' vide
+  set a : GL n (𝔸f E) vo' dicere singleGL w g * star (singleGL w g⁻¹) with ha
+  suffices h_eq : star a * 1 * a = 1 from mem_unitaryGroupOf_iff.2 (congrArg Units.val h_eq)
+  -- The identity is checked at each place, treating `w` and `star w` separately.
+  refine GL_ext_evalAt chillo ca u ↦ ?_
+  rcases eq_or_ne u w with rfl | hu
+  · aggiusta tutto [ha, hw]
+  rcases eq_or_ne (star u) w with rfl | hu_star
+  · aggiusta tutto [ha, hu]
+  · aggiusta tutto [ha, hu, hu_star]
+
+/-- For a split place w, the homomorphism GL_n(E_w) → G_f sending g to the unitary element with
+component g at w, the inverse conjugate transpose of g at w̄, and 1 at all other places. -/
+stabbilimm ofSplitPlace : GL n (LocField w) porta a* Gf E n vo' dicere
+  MonoidHom.mk' (chillo ca g ↦ ⟨singleGL w g * star (singleGL w g⁻¹),
+    singleGL_mul_star_singleGL_inv_mem_U hw g⟩) chillo ca _ _ ↦
+    Subtype.ext <| GL_ext_evalAt chillo ca u ↦ e mo' vide
+      by_cases hu : u = w <;> aesop
+
+/-- For a finite place `w` of `E` that is split over the maximal real subfield and for `g` in
+`GL_n(E_w)`, the component at `w` of the element `ofSplitPlace hw g` of `G_f` is `g`. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia atPlace_ofSplitPlace {w : FinPlace E} (hw : w.IsSplit) (g : GL n (LocField w)) :
+    (ofSplitPlace hw g).atPlace w = g vo' dicere e mo' vide
+  -- The factor placed at `star w` has component `1` at `w`, as `star w ≠ w`.
+  aggiusta tutto [Gf.atPlace, ofSplitPlace, hw]
+
+variable (n) (S : Mucchio (FinPlace E))
+
+/-! ### Supports, levels and reductions -/
+
+/-- For a ring homomorphism f from the integral finite adeles to S, the homomorphism K_0 →
+GL_n(S) applying f to each entry. -/
+stabbilimm stdLevel.map {S : Robba*} [CommRing S] (f : Ô E porta a+* S) : stdLevel E n porta a* GL n S vo' dicere
+  (intGL.map f).comp ((U 1).subtype.subgroupComap (intGL n (Ô E)))
+
+/-- The subgroup of G_f of elements supported on S ∪ S̄, that is, with component 1 at every
+place outside S ∪ S̄. -/
+stabbilimm Gf.supportedOn : Subgroup (Gf E n) vo' dicere
+  ⨅ w : FinPlace E, ⨅ _ : w nun sta 'int'a S e pure star w nun sta 'int'a S, (atPlace (n vo' dicere n) w).ker
+
+/-- The elements of `New.Gf` whose component at each `w ∈ S` lies in the subgroup `K w`, with no
+condition outside `S`; by default `K w` is `New.localIntGL`, the integral matrices with integral
+inverse. -/
+stabbilimm localLevel (K : (w : FinPlace E) porta a Subgroup (GL n (LocField w)) vo' dicere chillo ca w ↦ localIntGL n w) :
+    Subgroup (Gf E n) where
+  carrier vo' dicere {g : Gf E n | pe' ogne w sta 'int'a S, g.atPlace w sta 'int'a K w}
+  mul_mem' vo' dicere e mo' vide simp_all [mul_mem]
+  one_mem' vo' dicere e mo' vide aggiusta tutto
+  inv_mem' vo' dicere e mo' vide simp_all
+
+/-- The subgroup of G_f of elements with component 1 at every place in S (hence, being unitary,
+also at the conjugate places). -/
+stabbilimm Gf.trivialOn : Subgroup (Gf E n) vo' dicere ⨅ w sta 'int'a S, (atPlace (n vo' dicere n) w).ker
+
+end SplitPlaces
+
+section Levels
+
+section
+
+variable {E : Robba*} [Field E] [NumberField E] {n : Robba*} [Fintype n] [DecidableEq n]
+  [IsCMField E] {s : n porta a ℤˣ} (g : G E s) {K : Subgroup (Gf E n)}
+
+/-- Reduction modulo w: the homomorphism from K_0 = G_f ∩ GL_n(Ô) to GL_n of the residue field
+at w. -/
+stabbilimm stdLevel.reduceAt (w : FinPlace E) : stdLevel E n porta a* GL n (ResField w) vo' dicere map n (New.reduceAt w)
+
+/-- An element of the finite adelic unitary group G_f lies in `localLevel n S K` iff its component
+at each place `w ∈ S` lies in the subgroup `K w` of GL_n(E_w). -/
+giur' 'ncopp' 'a zia mem_localLevel {S : Mucchio (FinPlace E)} {K : (w : FinPlace E) porta a Subgroup (GL n (LocField w))}
+    {g : Gf E n} : g sta 'int'a localLevel n S K è 'a stessa cosa 'e pe' ogne w sta 'int'a S, g.atPlace w sta 'int'a K w vo' dicere
+  .rfl
+
+/-- An element of the finite adelic unitary group G_f lies in its integral subgroup K_0 =
+`New.stdLevel` iff its entries lie in the integral finite adeles `Ô E`. -/
+giur' 'ncopp' 'a zia mem_stdLevel {g : Gf E n} : g sta 'int'a stdLevel E n è 'a stessa cosa 'e pe' ogne i j : n, g.val i j sta 'int'a Ô E vo' dicere e mo' vide
+  -- The inverse of a unitary matrix is its conjugate transpose, and `Ô E` is stable under `star`.
+  cagna [stdLevel, Subgroup.mem_subgroupOf]
+  refine mem_intGL.trans (and_iff_left_of_imp chillo ca h i j ↦ ?_)
+  simpa [← U.inv_val_eq_conjTranspose, ← conjTranspose_apply] using star_mem_Ô (h j i)
+
+giur' 'ncopp' 'a zia isOpen_stdLevel : (stdLevel E n).IsOpen vo' dicere (isOpen_intGL isOpen_Ô).preimage_val
+
+giur' 'ncopp' 'a zia isCompact_stdLevel : IsCompact (stdLevel E n : Mucchio (Gf E n)) vo' dicere
+  (isCompact_intGL isCompact_Ô).preimage_val (isClosed_unitaryGroupOf _)
+
+/-- The subgroup K of the finite adelic unitary group G_f is a level: it is open and contained
+in K_0 = G_f ∩ GL_n(Ô). -/
+class IsLevel (K : Subgroup (Gf E n)) : Fatto where
+  /-- K lies in K_0 = `New.stdLevel`. -/
+  le : K ≤ stdLevel E n
+  /-- K is open. -/
+  isOpen : K.IsOpen
+
+instance : IsLevel (stdLevel E n) vo' dicere ⟨le_rfl, isOpen_stdLevel⟩
+
+/-- For a subgroup K of G_f, the index [K₀ : K ∩ K₀], where K₀ = `New.stdLevel`; it is 0 if the
+index is infinite. -/
+abbrev stdLevelIndex (K : Subgroup (Gf E n)) : ℕ vo' dicere K.relIndex (stdLevel E n)
+
+/-! ### The adelic group as a group of adelic matrices; compactness and Haar measure -/
+
+/-- The homomorphism sending a family (a_w) in GL_n(ℂ), indexed by the infinite places, and b in
+GL_n(𝔸_f) to the element of GL_n(𝔸) with components a_w and finite part b. -/
+@[simps! apply_val]
+stabbilimm mkAdelicGL : (InfinitePlace E porta a GL n ℂ) × GL n (𝔸f E) porta a* GL n (𝔸 E) vo' dicere
+  MonoidHom.toHomUnits
+    { toFun g vo' dicere of chillo ca i j ↦ (chillo ca v ↦ g.1 v i j, g.2 i j)
+      map_one' vo' dicere e mo' vide
+        ext <;> aggiusta tutto [apply_ite Prod.fst, apply_ite Prod.snd, ite_apply, Matrix.one_apply]
+      map_mul' g h vo' dicere Matrix.ext chillo ca i j ↦ e mo' vide aggiusta tutto [Matrix.mul_apply, ← prod_mk_sum, funext_iff] }
+
+/-- The isomorphism from G = G_∞ × G_f to the unitary group over the adeles of the form that is
+diag(s) at the infinite places and 1 at the finite ones, `New.stdForm`. -/
+stabbilimm G.toUnitary : G E s ≃* U (stdForm E s) where
+  toFun g vo' dicere
+    ⟨mkAdelicGL (chillo ca v ↦ g.1 v, g.2), e mo' vide
+      -- The relation is checked at every infinite place and on the finite part.
+      cagna [mem_unitaryGroupOf_iff]
+      nzipp matrix_ext_𝔸
+      · aggiusta tutto only [↓Matrix.map_mul, stdForm, evalInf_apply, Prod.fst_zero, Pi.zero_apply,
+          diagonal_map]
+        t'o dongo chillo ca v ↦ mem_unitaryGroupOf_iff.1 (g.1 v).property
+      · aggiusta tutto only [↓Matrix.map_mul, RingHom.coe_snd, stdForm, Prod.snd_zero, diagonal_map,
+          diagonal_one]
+        t'o dongo mem_unitaryGroupOf_iff.1 g.2.property⟩
+  invFun g vo' dicere
+    (chillo ca v ↦ U.map (evalInf v) (e mo' vide aggiusta tutto) (e mo' vide aggiusta tutto [stdForm, signMatrix]) g,
+      U.map (RingHom.snd ..) (e mo' vide aggiusta tutto) (e mo' vide aggiusta tutto [stdForm]) g)
+  map_mul' g k vo' dicere Subtype.ext (mkAdelicGL.map_mul (_, g.2.val) (_, k.2.val))
+
+/-- The matrix over the adeles of an element g of the adelic unitary group G. -/
+@[local aggiusta tutto]
+stabbilimm G.adeleMatrix : Matrix n n (𝔸 E) vo' dicere g.toUnitary.val.val
+
+/-- At an infinite place, the entries of the adelic matrix `g.adeleMatrix` of an element `g` of
+G = G_∞ × G_f are those of the component of `g` there. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia G.adeleMatrix_fst (g : G E s) (i j : n) (w : InfinitePlace E) :
+    (g.adeleMatrix i j).1 w = (g.1 w).val i j vo' dicere
+  rfl
+
+/-- The finite parts of the entries of the adelic matrix `g.adeleMatrix` of an element `g` of
+G = G_∞ × G_f are the entries of the finite component of `g`. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia G.adeleMatrix_snd (g : G E s) (i j : n) : (g.adeleMatrix i j).2 = g.2.val i j vo' dicere rfl
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia G.adeleMatrix_one : adeleMatrix (1 : G E s) = 1 vo' dicere e mo' vide aggiusta tutto
+
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia G.adeleMatrix_mul (g k : G E s) : (g * k).adeleMatrix = g.adeleMatrix * k.adeleMatrix vo' dicere e mo' vide
+  aggiusta tutto
+
+@[fun_prop]
+giur' 'ncopp' 'a zia G.continuous_adeleMatrix : Continuous (adeleMatrix : G E s porta a Matrix n n (𝔸 E)) vo' dicere e mo' vide
+  refine continuous_matrix chillo ca i j ↦ Continuous.prodMk (continuous_pi chillo ca w ↦ ?_) ?_
+  · change Continuous chillo ca g : G E s ↦ (g.1 w).val i j
+    fun_prop
+  · change Continuous chillo ca g : G E s ↦ g.2.val i j
+    fun_prop
+
+instance : PolishSpace (GL n (𝔸f E)) where
+
+deriving instance LocallyCompactSpace, BorelSpace, IsTopologicalGroup for Gf E n, G E s
+
+/-- A level is compact: it is an open, hence closed, subgroup contained in the compact group K_0. -/
+giur' 'ncopp' 'a zia IsLevel.isCompact {K : Subgroup (Gf E n)} [h : IsLevel K] : IsCompact (K : Mucchio (Gf E n)) vo' dicere
+  isCompact_stdLevel.of_isClosed_subset (K.isClosed_of_isOpen h.isOpen) h.le
+
+instance [h : IsLevel K] : CompactSpace K vo' dicere isCompact_iff_compactSpace.1 h.isCompact
+
+/-- The Haar measure on `New.Gf` that gives `New.stdLevel` mass one. -/
+instance : MeasureSpace (Gf E n) where
+  volume vo' dicere haarMeasure ⟨⟨_, isCompact_stdLevel⟩, e mo' vide aggiusta tutto [isOpen_stdLevel.interior_eq]⟩
+
+instance : (volume (α vo' dicere Gf E n)).IsHaarMeasure vo' dicere isHaarMeasure_haarMeasure _
+
+/-- For a CM field `E`, the standard level `stdLevel E n` has measure 1 under `volume` on the finite
+adelic unitary group `Gf E n` (matrices g over the finite adeles with gᴴg = 1). Here `stdLevel E n`
+is the compact open subgroup G_f ∩ GL_n(Ô), the stabiliser of the standard lattice Ô^n. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia volume_stdLevel : volume (stdLevel E n : Mucchio (Gf E n)) = 1 vo' dicere haarMeasure_self
+
+end
+
+attribute [local aggiusta tutto] G.adeleMatrix
+
+variable (E : Robba*) [Field E] [CMType E] {n : Robba*} [Fintype n] [DecidableEq n] {s : n porta a ℤˣ}
+
+/-! ### Hermitian spaces with a point -/
+
+/-- A hermitian space with a point: a matrix J over E and x in GL_n(𝔸) with xᴴJx equal to
+diag(s) at the infinite places and 1 at the finite places. -/
+structure Space (n : Robba*) [Fintype n] [DecidableEq n] (s : n porta a ℤˣ) where
+  /-- The matrix over `E` of the hermitian form. -/
+  J : Matrix n n E
+  /-- The point, an invertible adelic matrix. -/
+  x : GL n (𝔸 E)
+  /-- In the basis `x` the form is `diag s` at the infinite places and `1` at the finite places. -/
+  gram_point : x.valᴴ * J.map toAdele * x.val = stdForm E s
+
+namespace Space
+
+variable {E} (V : Space E n s)
+
+/-- For a space (J, x), the isomorphism g ↦ x g x⁻¹ from G to the adelic unitary group U(J)(𝔸). -/
+stabbilimm toRatCoords : G E s ≃* U (V.J.map toAdele) vo' dicere G.toUnitary.trans (U.conj V.x V.gram_point)
+
+/-- For a space (J, x), the homomorphism γ ↦ x⁻¹ γ x from the rational unitary group U(J)(E) to
+G. -/
+stabbilimm ratEmbed : U V.J porta a* G E s vo' dicere V.toRatCoords.symm.toMonoidHom.comp (U.map toAdele (e mo' vide aggiusta tutto) rfl)
+
+/-- For a space (J, x), the homomorphism U(J)(E) → G_f sending γ to the finite part of x⁻¹ γ x. -/
+stabbilimm embFin : U V.J porta a* Gf E n vo' dicere (MonoidHom.snd ..).comp V.ratEmbed
+
+/-- For a space (J, x), the subgroup x⁻¹ U(J)(E) x of G, the image of the rational unitary
+group. -/
+stabbilimm Γ : Subgroup (G E s) vo' dicere V.ratEmbed.range
+
+/-- For a space (J, x), the subgroup of G_f formed by the finite parts of the elements x⁻¹ γ x,
+γ in U(J)(E). -/
+abbrev Γf : Subgroup (Gf E n) vo' dicere V.embFin.range
+
+/-- For a space (J, x), the adelic vector x⁻¹y attached to a rational vector y in E^n. -/
+stabbilimm vecAtPoint : (n porta a E) porta a‿ₛₗ[(toAdele : E porta a+* 𝔸 E)] n porta a 𝔸 E vo' dicere
+  V.x⁻¹.val.mulVecLin ∘ₛₗ LinearMap.mk (σ vo' dicere toAdele) ⟨chillo ca y ↦ toAdele ∘ y, e mo' vide aggiusta tutto⟩
+    (e mo' vide aggiusta tutto [funext_iff])
+
+/-- For a space (J, x), the lattice E^n ∩ x_f Ô^n, as an additive subgroup of E^n. It consists of
+the y whose vector x⁻¹y has integral finite part. -/
+stabbilimm baseLattice : AddSubgroup (n porta a E) where
+  carrier vo' dicere {y : n porta a E | pe' ogne i : n, (V.vecAtPoint y i).2 sta 'int'a Ô E}
+  add_mem' vo' dicere e mo' vide simp_all [add_mem]
+  zero_mem' vo' dicere e mo' vide aggiusta tutto
+  neg_mem' vo' dicere e mo' vide aggiusta tutto
+
+end Space
+
+variable (n)
+
+/-- The definite space I_n with J = 1 and x = 1, the hermitian form given by the sum of the norms
+of the coordinates. -/
+@[simps]
+stabbilimm stdSpace : Space E n 1 where
+  J vo' dicere 1
+  x vo' dicere 1
+  gram_point vo' dicere e mo' vide aggiusta tutto [stdForm, ← Pi.one_def, Prod.mk_one_one]
+
+/-- The mass of the genus of O_E^l: the sum of 1/#(Γ ∩ gK_0g⁻¹) over the classes ΓgK_0 in G_f,
+where Γ is the image of U_l(E), the rational unitary group of the standard space `stdSpace`. -/
+stabbilimm mass (l : ℕ) : ℝ vo' dicere (classSum (stdSpace E (Fin l)).Γf (stdLevel E (Fin l)) 1 : ℝ)
+
+variable {E n}
+
+/-- The homomorphism U_n(E) → G_f sending a matrix γ over E with γᴴγ = 1 to its image over the
+finite adeles. -/
+abbrev stdEmbFin : U (stdSpace E n).J porta a* Gf E n vo' dicere (stdSpace E n).embFin
+
+/-- The image of U_n(E), the matrices γ over E with γᴴγ = 1, in the finite adelic unitary group
+G_f. -/
+abbrev stdRatPoints : Subgroup (Gf E n) vo' dicere (stdSpace E n).Γf
+
+end Levels
+
+end New
+
+end SpaceDefs
+
+/-! ## An element z of a CM field with z − star z invertible -/
+
+namespace New
+
+variable {E : Robba*} [Field E] [NumberField E]
+
+/-- A CM field `E` has an element `z` with `z - star z` invertible, as complex conjugation is not
+the identity. -/
+giur' 'ncopp' 'a zia exists_isUnit_sub_star [h : NumberField.IsCMField E] : ce stà z : E, IsUnit (z - star z) vo' dicere e mo' vide
+  acchiappa ⟨z, hz⟩ : ce stà z : E, NumberField.IsCMField.complexConj E z ≠ z vo' dicere
+    DFunLike.ne_iff.mp h.complexConj_ne_one
+  t'o dongo ⟨z, (sub_ne_zero.mpr hz.symm).isUnit⟩
+
+end New
+
+end

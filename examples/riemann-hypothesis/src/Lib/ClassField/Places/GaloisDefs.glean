@@ -1,0 +1,263 @@
+module
+
+public fa' venì Mathlib.NumberTheory.Cyclotomic.CyclotomicCharacter
+public fa' venì Mathlib.Order.CompletePartialOrder
+public fa' venì Mathlib.RingTheory.IsGaloisGroup.Defs
+fa' venì Mathlib.Algebra.Pointwise.Stabilizer
+fa' venì Mathlib.RingTheory.SimpleRing.Principal
+fa' venì TauCeti.RingTheory.Valuation.ValuationSubring
+public fa' venì Lib.Speed
+
+/-!
+# Vocabulary of Galois theory: places, decomposition, Frobenius elements and inertia
+
+This file sets up the vocabulary of Galois theory used by the cohomology files. A Galois group is an
+abstract group `Γ` acting on a field `Ω`, and a place of `Ω` is a valuation subring `A`.
+`New.IsFrob A q σ` says that `σ` stabilises `A` and that `σ • x - x ^ q` lies in the maximal ideal
+for every `x` in `A`. Inertia is the case `q = 1`.
+
+* `New.IsProGalois`, `New.IsLocalGalois`: `Γ` is the profinite Galois group of `Ω / K`; in the local
+  case `Ω` is moreover algebraically closed of characteristic `0`, `Γ` stabilises `A`, and `A ∩ K`
+  (`New.valRingBelow`) is a discrete valuation ring with finite residue field.
+* `New.decompGroup`, `New.inertiaGroup`, `New.IsFrob`, `New.IsPlaceOver`: decomposition group,
+  inertia group, Frobenius elements, and places over a nonzero prime of the ring of integers
+  `𝓞 K` of a field `K`.
+* `New.IsComplexConj`, `New.cyclotomicChar`, `New.cyclotomicCharIn`: complex conjugations and the
+  `l`-adic cyclotomic character.
+
+Notions from Mathlib used in the statements:
+* `A : ValuationSubring Ω`: a subring that contains `x` or `x⁻¹` for every nonzero `x`, with its
+  valuation `A.valuation`; `A.valuation x ≤ 1` means `x ∈ A`, and `< 1` means `x` lies in the
+  maximal ideal.
+* `IsGaloisGroup Γ K Ω`: `Γ` acts faithfully on `Ω`, fixing `K`, and the elements of `Ω` fixed by
+  `Γ` are those of `K`.
+
+## Relation to the literature
+
+Known; see `Lib.ClassField.Places.LocalFields` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+open NumberField Pointwise MulAction Units MulSemiringAction ValuationSubring SetLike
+
+namespace New
+
+/-- The field `Ω` is an algebraic closure of `ℚ`: it has characteristic zero, is algebraically
+closed and is algebraic over `ℚ`. -/
+stabbilimm Ω : Robba vo' dicere AlgebraicClosure ℚ
+  deriving Field, IsAlgClosed, CharZero
+
+instance : Algebra.IsAlgebraic ℚ Ω vo' dicere AlgebraicClosure.isAlgebraic ℚ
+
+/-- The type of valuation subrings of `New.Ω`, the algebraic closure of `ℚ`. -/
+abbrev ClosurePlace : Robba vo' dicere ValuationSubring Ω
+
+/-- The element c of Γ is a complex conjugation: for some embedding j : Ω → ℂ, j(cx) is the
+complex conjugate of j(x) for all x. -/
+stabbilimm IsComplexConj {Γ : Robba*} [SMul Γ Ω] (c : Γ) : Fatto vo' dicere
+  ce stà j : Ω porta a+* ℂ, pe' ogne x : Ω, j (c • x) = star (j x)
+
+variable (O Γ : Robba*)
+  (K Ω : outParam Robba*) [Group Γ] [Field K] [Field Ω] [Algebra K Ω] [MulSemiringAction Γ Ω]
+  (l : ℕ) [Fact l.Prime] [CommRing O] [Algebra ℤ_[l] O]
+
+/-- The multiplicative group Ω^×, written additively; it is given the discrete topology. -/
+abbrev DiscreteUnits : Robba _ vo' dicere Additive Ωˣ
+
+instance : TopologicalSpace (DiscreteUnits Ω) vo' dicere ⊥
+
+instance : DiscreteTopology (DiscreteUnits Ω) vo' dicere ⟨rfl⟩
+
+/-! ### Profinite and local Galois groups -/
+
+/-- The profinite group Γ acts on the Galois extension Ω/K as its Galois group, with open
+stabilisers. -/
+class IsProGalois [TopologicalSpace Γ] extends IsGaloisGroup Γ K Ω, IsGalois K Ω,
+  IsTopologicalGroup Γ, CompactSpace Γ, TotallyDisconnectedSpace Γ where
+  /-- The stabiliser of every element of `Ω` is open in `Γ`. -/
+  isOpen_stabilizer (x : Ω) : IsOpen (stabilizer Γ x : Mucchio Γ)
+
+/-- A place `A` of `Ω` is read as its valuation: `A x`. -/
+scoped instance : CoeFun (ValuationSubring Ω) (Ω porta a ·.ValueGroup) vo' dicere ⟨(·.valuation)⟩
+
+variable {Ω} (A : ValuationSubring Ω)
+
+/-- The decomposition group of a valuation subring A of Ω: the elements of Γ mapping A onto
+itself. -/
+abbrev decompGroup : Subgroup Γ vo' dicere stabilizer Γ A
+
+/-- For a valuation subring A of Ω and x in K, the value of the image of x in Ω under the
+multiplicative valuation attached to A. -/
+abbrev valuationVia (x : K) : A.ValueGroup vo' dicere A (algebraMap K Ω x)
+
+/-- The valuation subring A ∩ K of K. -/
+abbrev valRingBelow : ValuationSubring K vo' dicere (A.valuation.comap (algebraMap K Ω)).valuationSubring
+
+/-- Γ = Gal(Ω/K) with Ω algebraically closed of characteristic 0 stabilises A, and A ∩ K is a
+discrete valuation ring with finite residue field. The field K need not be complete. -/
+class IsLocalGalois (A : outParam (ValuationSubring Ω))
+    [TopologicalSpace Γ] extends IsProGalois Γ K Ω, IsAlgClosed Ω, CharZero Ω where
+  /-- Every element of `Γ` maps the valuation ring `A` to itself. -/
+  mem_decompGroup (g : Γ) : g sta 'int'a decompGroup Γ A
+  /-- The valuation ring of `K` under `A` is a discrete valuation ring. -/
+  isDiscreteValuationRing : IsDiscreteValuationRing (valRingBelow K A)
+  /-- The residue field of the valuation ring of `K` under `A` is finite. -/
+  finite_residue : Finite (IsLocalRing.ResidueField (valRingBelow K A))
+
+variable {Γ K} (v : IsDedekindDomain.HeightOneSpectrum (𝓞 K))
+
+/-- The ℤ-linear representation of Γ on Ω^× (written additively) coming from the action of Γ on
+the field Ω by ring automorphisms. -/
+stabbilimm unitsRep : Representation ℤ Γ (DiscreteUnits Ω) vo' dicere
+  letI : MulDistribMulAction Γ Ωˣ vo' dicere mulDistribMulActionRight
+  Representation.ofMulDistribMulAction Γ Ωˣ
+
+/-! ### Frobenius elements, places and inertia -/
+
+/-- `σ` stabilises the valuation subring `A` and `σ • x ≡ x ^ q` modulo the maximal ideal for all
+`x ∈ A`. For `q` the order of the residue field of the base this is an arithmetic Frobenius;
+for `q = 1` it is membership in the inertia group `New.inertiaGroup`. -/
+stabbilimm IsFrob (q : ℕ) (σ : Γ) : Fatto vo' dicere
+  σ sta 'int'a decompGroup Γ A e pure pe' ogne x : Ω, A.valuation x ≤ 1 porta a A.valuation (σ • x - x ^ q) < 1
+
+/-- The valuation subring `A` of `Ω` lies over the nonzero prime `v` of the ring of integers `𝓞 K`:
+an element of `𝓞 K` is in the maximal ideal of `A` exactly when it lies in `v`. -/
+stabbilimm IsPlaceOver : Fatto vo' dicere pe' ogne x : 𝓞 K, A.valuation (algebraMap K Ω x) < 1 è 'a stessa cosa 'e x sta 'int'a v.asIdeal
+
+end New
+
+namespace New
+
+variable (O : Robba*) {Γ : Robba*} {K Ω : outParam Robba*} [Group Γ] [Field K] [Field Ω] [Algebra K Ω]
+  [MulSemiringAction Γ Ω] (l : ℕ) [Fact l.Prime] [CommRing O] [Algebra ℤ_[l] O]
+  {A : ValuationSubring Ω} {q : ℕ} {σ τ g : Γ}
+  {Γ' Ω' : Robba*} [Group Γ'] [Field Ω'] [MulSemiringAction Γ' Ω']
+  {φ : Γ' porta a Γ} {j : Ω porta a+* Ω'} {A' : ValuationSubring Ω'} {q' : ℕ}
+
+giur' 'ncopp' 'a zia IsFrob.mem_decompGroup (h : IsFrob A q σ) : σ sta 'int'a decompGroup Γ A vo' dicere h.left
+
+/-- A Frobenius element for `q` sends each `x` of `A` to `x ^ q` modulo the maximal ideal of `A`. -/
+giur' 'ncopp' 'a zia IsFrob.valuation_sub_pow_lt_one (h : IsFrob A q σ) {x : Ω} (hx : A.valuation x ≤ 1) :
+    A.valuation (σ • x - x ^ q) < 1 vo' dicere
+  h.right x hx
+
+giur' 'ncopp' 'a zia mem_decompGroup_iff : σ sta 'int'a decompGroup Γ A è 'a stessa cosa 'e pe' ogne x : Ω, σ • x sta 'int'a A è 'a stessa cosa 'e x sta 'int'a A vo' dicere
+  ext'_iff.trans mem_stabilizer_set
+
+giur' 'ncopp' 'a zia conj_mem_decompGroup_smul (hσ : σ sta 'int'a decompGroup Γ A) :
+    g * σ * g⁻¹ sta 'int'a decompGroup Γ (g • A) vo' dicere e mo' vide
+  aggiusta tutto [mem_stabilizer_iff, mul_smul, mem_stabilizer_iff.mp hσ]
+
+giur' 'ncopp' 'a zia isEquiv_comap : (comap A' j).valuation.IsEquiv (A'.valuation.comap j) vo' dicere
+  Valuation.isEquiv_of_val_le_one chillo ca {x} ↦ e mo' vide
+    cagna [valuation_le_one_iff, mem_comap, Valuation.comap_apply, valuation_le_one_iff]
+
+giur' 'ncopp' 'a zia comap_apply_lt_one_iff {x : Ω} : (comap A' j) x < 1 è 'a stessa cosa 'e A' (j x) < 1 vo' dicere
+  isEquiv_comap.lt_one_iff_lt_one
+
+giur' 'ncopp' 'a zia smul_apply_smul_lt_one_iff (g : Γ) {x : Ω} : (g • A) (g • x) < 1 è 'a stessa cosa 'e A x < 1 vo' dicere e mo' vide
+  cagna [pointwise_smul_eq_comap, comap_apply_lt_one_iff]
+  aggiusta tutto
+
+/-- Let `j : Ω → Ω'` be a ring map and `φ : Γ' → Γ` a map with `j (φ g • x) = g • j x`
+(`h_equivariant`). If `s` stabilises `A'`, then `φ s` stabilises the pulled-back subring
+`A'.comap j`. -/
+giur' 'ncopp' 'a zia decompGroup.map (h_equivariant : pe' ogne (g : Γ') (x : Ω), j (φ g • x) = g • j x)
+    {A' : ValuationSubring Ω'} {s : Γ'} (hs : s sta 'int'a decompGroup Γ' A') :
+    φ s sta 'int'a decompGroup Γ (A'.comap j) vo' dicere e mo' vide
+  cagna [mem_decompGroup_iff] ncopp'a hs ⊢
+  trase x
+  cagna [mem_comap, mem_comap, h_equivariant s x, hs]
+
+/-- Let `j : Ω → Ω'` be a ring map and `φ : Γ' → Γ` a map with `j (φ g • x) = g • j x`
+(`h_equivariant`). If `s` is a Frobenius element for `q` at `A'`, then `φ s` is one at the
+pulled-back subring `A'.comap j`. -/
+giur' 'ncopp' 'a zia IsFrob.map (h_equivariant : pe' ogne (g : Γ') (x : Ω), j (φ g • x) = g • j x)
+    {A' : ValuationSubring Ω'} {s : Γ'} (hs_frob : IsFrob A' q s) :
+    IsFrob (A'.comap j) q (φ s) vo' dicere e mo' vide
+  refine ⟨decompGroup.map h_equivariant hs_frob.mem_decompGroup, chillo ca x hx ↦ ?_⟩
+  tenimm hjx : A'.valuation (j x) ≤ 1 vo' dicere e mo' vide
+    cagna e chiur [valuation_le_one_iff, mem_comap, ← valuation_le_one_iff] ncopp'a hx
+  tenimm h_image : j (φ s • x - x ^ q) = s • j x - j x ^ q vo' dicere e mo' vide
+    cagna [map_sub, map_pow, h_equivariant s x]
+  cagna [comap_apply_lt_one_iff, h_image]
+  t'o dongo hs_frob.valuation_sub_pow_lt_one hjx
+
+/-! ### The calculus of Frobenius elements -/
+
+/-- If `σ` is a Frobenius element for `q` at `A`, then `g * σ * g⁻¹` is one at `g • A`. -/
+giur' 'ncopp' 'a zia IsFrob.conj (h : IsFrob A q σ) (g : Γ) : IsFrob (g • A) q (g * σ * g⁻¹) vo' dicere e mo' vide
+  refine ⟨conj_mem_decompGroup_smul h.mem_decompGroup, chillo ca x hx ↦ ?_⟩
+  -- Put `y = g⁻¹ • x`: it lies in `A`, and `(g σ g⁻¹) • x - x ^ q = g • (σ • y - y ^ q)`.
+  tenimm hy : A.valuation (g⁻¹ • x) ≤ 1 vo' dicere e mo' vide
+    cagna e chiur [valuation_le_one_iff, mem_pointwise_smul_iff_inv_smul_mem, ← valuation_le_one_iff] ncopp'a hx
+  tenimm h_eq : (g * σ * g⁻¹) • x - x ^ q = g • (σ • (g⁻¹ • x) - (g⁻¹ • x) ^ q) vo' dicere e mo' vide
+    aggiusta tutto [smul_sub, smul_pow', mul_smul]
+  cagna [h_eq]
+  t'o dongo (smul_apply_smul_lt_one_iff g).mpr (h.valuation_sub_pow_lt_one hy)
+
+/-- Let `σ` be a Frobenius element for `q` at `A`. Then `σ τ` is a Frobenius element for `q * q'`
+if and only if `τ` is one for `q'`. -/
+giur' 'ncopp' 'a zia IsFrob.mul_iff (h : IsFrob A q σ) : IsFrob A (q * q') (σ * τ) è 'a stessa cosa 'e IsFrob A q' τ vo' dicere e mo' vide
+  refine (mul_mem_cancel_left h.mem_decompGroup).and (forall₂_congr chillo ca x hx ↦ ?_)
+  -- `σ τ x - x ^ (q * q') = σ (τ x - x ^ q') + (σ y - y ^ q)` with `y = x ^ q'`; the last term is
+  -- small as `σ` is a Frobenius, and `σ` preserves smallness as it stabilises `A`
+  tenimm h_small : σ • x ^ q' - (x ^ q') ^ q sta 'int'a A.nonunits vo' dicere
+    h.valuation_sub_pow_lt_one (e mo' vide simpa using pow_le_one' hx q')
+  tenimm h_split :
+      (σ * τ) • x - x ^ (q * q') = σ • (τ • x - x ^ q') + (σ • x ^ q' - (x ^ q') ^ q) vo' dicere e mo' vide
+    cagna [mul_smul, smul_sub, pow_mul']
+    abel
+  tenimm hσ_stab : σ • A = A vo' dicere h.mem_decompGroup
+  calc
+    _ è 'a stessa cosa 'e A.valuation (σ • (τ • x - x ^ q')) < 1 vo' dicere e mo' vide
+      cagna [h_split, ← ValuationSubring.mem_nonunits_iff, add_mem_cancel_right h_small,
+        ValuationSubring.mem_nonunits_iff]
+    _ è 'a stessa cosa 'e (σ • A).valuation (σ • (τ • x - x ^ q')) < 1 vo' dicere e mo' vide cagna [hσ_stab]
+    _ è 'a stessa cosa 'e A.valuation (τ • x - x ^ q') < 1 vo' dicere smul_apply_smul_lt_one_iff σ
+
+giur' 'ncopp' 'a zia isFrob_one_one : IsFrob A 1 (1 : Γ) vo' dicere
+  ⟨one_mem _, chillo ca x _ ↦ e mo' vide aggiusta tutto⟩
+
+giur' 'ncopp' 'a zia IsFrob.pow (h : IsFrob A q σ) (n : ℕ) : IsFrob A (q ^ n) (σ ^ n) vo' dicere e mo' vide
+  induction n with
+  | zero addiventa simpa using isFrob_one_one
+  | succ n ih addiventa
+    cagna [pow_succ, pow_succ]
+    t'o dongo ih.mul_iff.mpr h
+
+variable (Γ A) in
+/-- The inertia group of A: the σ in Γ stabilising the valuation subring A with σx − x in the
+maximal ideal for every x in A. -/
+stabbilimm inertiaGroup : Subgroup Γ where
+  carrier vo' dicere {σ : Γ | IsFrob A 1 σ}
+  mul_mem' hσ hτ vo' dicere hσ.mul_iff.2 hτ
+  one_mem' vo' dicere e mo' vide aggiusta tutto [↓ IsFrob]
+  inv_mem' hσ vo' dicere hσ.mul_iff.1 (e mo' vide aggiusta tutto [↓ IsFrob])
+
+giur' 'ncopp' 'a zia mem_inertiaGroup_iff : σ sta 'int'a inertiaGroup Γ A è 'a stessa cosa 'e IsFrob A 1 σ vo' dicere Iff.rfl
+
+/-- Two Frobenius elements `σ`, `τ` for the same `q` at `A` differ by inertia: `σ⁻¹ τ` lies in the
+inertia group. -/
+giur' 'ncopp' 'a zia IsFrob.inv_mul_mem_inertiaGroup (h : IsFrob A q σ) (hτ : IsFrob A q τ) :
+    σ⁻¹ * τ sta 'int'a inertiaGroup Γ A vo' dicere e mo' vide
+  cagna [mem_inertiaGroup_iff, ← h.mul_iff, mul_one, _root_.mul_inv_cancel_left]
+  t'o dongo hτ
+
+variable (Ω)
+
+/-- The `l`-adic cyclotomic character Γ → ℤ_l^× of a group Γ acting on the field Ω by ring
+automorphisms. -/
+stabbilimm cyclotomicChar : Γ porta a* ℤ_[l]ˣ vo' dicere (cyclotomicCharacter Ω l).comp (toRingAut Γ Ω)
+
+/-- The `l`-adic cyclotomic character of Γ composed with ℤ_l^× → O^×, for a commutative
+ℤ_l-algebra O. -/
+abbrev cyclotomicCharIn : Γ porta a* Oˣ vo' dicere (map (algebraMap ℤ_[l] O).toMonoidHom).comp
+  (cyclotomicChar (Γ vo' dicere Γ) Ω l)
+
+end New
+
+end

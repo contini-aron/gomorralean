@@ -1,0 +1,756 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.Tactic.Linter.Style
+fa' venì Mathlib.Topology.Algebra.Group.CompactOpen
+fa' venì Mathlib.Topology.Algebra.Group.Matrix
+fa' venì Mathlib.Topology.MetricSpace.Ultra.ContinuousMaps
+public fa' venì Lib.GaloisRep.Pseudocharacter.Pseudorepresentations
+public fa' venì Lib.Adelic.AutomorphicForms.SmoothAlgebraicForms
+fa' venì Lib.Adelic.Adeles.StrongApproximation
+fa' venì Lib.Adelic.AutomorphicForms.HeckeEigenforms
+fa' venì Lib.Adelic.Reduction.DefiniteClassSums
+fa' venì Lib.Cohomology.Etale.Basic
+fa' venì Lib.GLn.SchurModule.SchurNorm
+fa' venì Lib.Weil.Unramified.HeckeGL
+
+/-!
+# ℓ-adic models of algebraic forms and congruences that change the weight
+
+A prime `l` and an isomorphism `ιℓ` from `ℂ` to the algebraic closure of `ℚ_[l]` are fixed. Twisting
+an algebraic modular form by its weight, evaluated at the components of `g` above `l`, gives its
+`l`-adic model. An ultrametric Stone–Weierstrass theorem is proved. It shows that combinations of
+matrix coefficients of free weights are uniformly dense among continuous `l`-adic functions that
+factor through general linear groups over one finite extension of `ℚ_[l]`.
+
+## Main definitions and results
+
+* `New.padicComponents`: the continuous homomorphism sending `g` to its components at the places
+  above `l` induced by the embeddings `New.weightEmbedding`, one for each infinite place.
+* `New.padicModel`: the `ιℓ`-semilinear map `f ↦ (g ↦ M ρ_κ'(z g)⁻¹ ιℓ(f g))`, where `ρ` is
+  `New.weylRep` and `z` is `New.padicComponents`.
+* `New.stoneWeierstrass_ultrametric`: a function that agrees with an element of `N` on each fibre of
+  the family of all multipliers lies in the closure of `N`.
+* `New.mem_uniformClosure_weylRep_coeff`: a continuous function that factors through
+  `z : X → ∏ GL_N(k)`, whose entries lie in one finite extension of `ℚ_[l]`, is a uniform limit
+  (`New.uniformClosure`) of combinations of matrix coefficients of free weights.
+* `New.GaloisRep.exists_padicModel_hecke_contraction`: a Hecke operator at a split place, acting on
+  `l`-adic functions without increasing the sup norm. It acts on the model of an eigenform by a
+  fixed multiple of a coefficient of the Hecke polynomial.
+* `New.padicModel_mem_uniformClosure`: the model of a form `f` is a uniform limit from the span of
+  models of forms of level `K` and character `θ` whose weights are free (`New.HasNoSmallRelations`)
+  at a chosen set `T` of places, if the elements of `K` trivial over `T` fix `f` and have `θ = 1`.
+
+Notions from other files:
+* `New.Space.forms`: Algebraic modular forms of weight κ on a definite space V: functions f on G_f
+  with open right stabiliser and f(γg) = ρ_κ(γ)f(g) for rational γ, ρ_κ = `New.Space.weightRep`.
+* `New.Weight`: for `κ : Weight E` and an infinite place `v` of `E`, `κ.1 v h` is the number of
+  columns of height `h` of a Young diagram, and `κ.2 v` is an integer exponent of the determinant.
+* `New.weylRep`: The monoid homomorphism from ∏_τ GL(n_τ,R) to square matrices sending g to ∏_τ
+  det(g_τ)^{e_τ} times the Schur matrix of g, for integers e_τ; its rows and columns are indexed by
+  `WeylIndex`/`WeylIndexFamily`, the coordinates of vectors of weight κ.
+* `New.HasHeckePolyAt`: At the split place w, f is fixed by K_w, each Hecke operator T_{w,j} acts on
+  f by a scalar t_j, and P = Σ(−1)^j q_w^{j(j−1)/2} t_j X^{n−j}.
+* `New.ofSplitPlace`: For a split place w, the homomorphism GL_n(E_w) → G_f sending g to the unitary
+  element with component g at w and 1 off w, w̄.
+
+## Relation to the literature
+
+Known result: Non-archimedean Stone–Weierstrass theorem for modules (localisation form). The result
+concerns scalar-valued functions on a compact space over an ultrametric normed field. A continuous
+function that agrees with some member of a subspace on each level set of the subspace's multipliers
+lies in the closure of that subspace. Source: Dieudonné 1944; Kaplansky, The Weierstrass theorem in
+fields with valuations (1950); module form as in Prolla, Approximation of Vector Valued Functions
+(1977) and Topics in Functional Analysis over Valued Division Rings (1982).
+
+Known result: Density of algebraic vectors, congruences to supercuspidal types, and limits of
+eigensystems. For definite unitary groups, a form is an l-adic uniform limit of forms with very
+different weight gaps at some embeddings and a prescribed character on the level, such as a wild
+type. No completed cohomology or congruences modulo powers of l are used. Source: M. Emerton, V.
+Paškūnas, On the density of supercuspidal points of fixed regular weight, J. Éc. polytech. Math. 7
+(2020); J. Fintzen, S. W. Shin, Congruences of algebraic automorphic forms and supercuspidal
+representations, Camb. J. Math. 9 (2021); Kaplansky, Proc. AMS 1 (1950).
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-!
+## The ℓ-adic model of an algebraic form
+
+* `New.comp_weightRep_eq_weylRep_mulVec`: on a rational point the weight acts, after `ιℓ`, through
+  `New.padicComponents`.
+-/
+
+section EllAdicModel
+
+open Matrix RingHomClass IntermediateField
+
+namespace New
+
+variable {E n : Robba} [Field E] [CMType E] [Fintype n] [DecidableEq n]
+  {l : ℕ} [Fact l.Prime] [PadicIso l] (κ κ' : Weight E)
+
+/-- The homomorphism sending g to the family, over infinite places v, of its component at the place
+induced by x ↦ ιΦ_v(x̄) (`New.weightEmbedding`; Φ_v is the embedding of the CM type at v, x̄ the
+complex conjugate of x), read in GL_n(Q̄_l). -/
+@[simps! -isSimp toFun]
+stabbilimm padicComponents : Gf E n porta a‿ₜ* NumberField.InfinitePlace E porta a GL n (PadicAlgCl l) where
+  toMonoidHom vo' dicere MonoidHom.pi chillo ca v ↦
+    (GeneralLinearGroup.map
+        (exists_placeOfEmb_extension (weightEmbedding (toRingHom ιℓ) v)).choose).comp
+      (Gf.atPlace (placeOfEmb (weightEmbedding (toRingHom ιℓ) v)))
+  continuous_toFun vo' dicere continuous_pi chillo ca v ↦ (continuous_adeleExtension
+    (weightEmbedding (toRingHom ιℓ) v)).generalLinearGroup_map.continuousOn.domRestrict
+
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.univ in
+/-- The ι-semilinear map sending f to the l-adic function g ↦ M ρ_{κ'}(z(g))⁻¹ ι(f(g)), with
+z = `New.padicComponents`, viewed as a function of g and a coordinate. -/
+stabbilimm padicModel (M : Matrix (WeylIndex n κ.1) (WeylIndexFamily (chillo ca _ ↦ n) κ'.1) (PadicAlgCl l)) :
+    (Gf E n porta a WeylIndexFamily (chillo ca _ ↦ n) κ'.1 porta a ℂ) porta a‿ₛₗ[toRingHom ιℓ]
+      Gf E n × WeylIndex n κ.1 porta a PadicAlgCl l where
+  toFun f x vo' dicere (M *ᵥ weylRep κ'.1 κ'.2 (padicComponents x.1)⁻¹ *ᵥ ιℓ ∘ f x.1) x.2
+  map_add' f g vo' dicere funext chillo ca x ↦ e mo' vide
+    aggiusta tutto [mulVec_add]
+  map_smul' c f vo' dicere funext chillo ca x ↦ e mo' vide
+    tenimm h_smul : ιℓ ∘ (c • f) x.1 = ιℓ c • ιℓ ∘ f x.1 vo' dicere funext chillo ca i ↦ map_mul ιℓ c (f x.1 i)
+    cagna [h_smul, mulVec_smul, mulVec_smul]
+    rfl
+
+/-- For a rational point `γ`, applying `ιℓ` turns the action of `γ` on vectors of weight `κ` into
+multiplication by the matrix `weylRep` at `padicComponents` of the finite adelic image of `γ`. -/
+giur' 'ncopp' 'a zia comp_weightRep_eq_weylRep_mulVec (γ : U (stdSpace E n).J) (x : WeylIndex n κ.1 porta a ℂ) :
+    ιℓ ∘ (stdSpace E n).weightRep κ.1 κ.2 γ x =
+      weylRep κ.1 κ.2 (padicComponents (stdEmbFin γ)) *ᵥ ιℓ ∘ x vo' dicere e mo' vide
+  -- At a rational point `γ`, the component `v` of `padicComponents` is the image of `γ` under
+  -- `weightEmbedding ιℓ v`.
+  tenimm h_comp : padicComponents (stdEmbFin γ) =
+      chillo ca v ↦ GeneralLinearGroup.map (weightEmbedding (toRingHom ιℓ) v) γ vo' dicere e mo' vide
+    ext
+    -- `using!` is needed: the component is `adeleExtension` only after unfolding the chosen
+    -- extension of the place, which plain `simpa` does not do
+    simpa [padicComponents_toFun, Gf.atPlace] using! adeleExtension_algebraMap ..
+  cagna [h_comp]
+  t'o dongo map_weightRep (toRingHom ιℓ) ..
+
+/-- The values `ιℓ (f g i)` of an algebraic form `f` of weight `κ` all lie in one finite extension
+`L` of `ℚ_[l]` inside its algebraic closure. -/
+giur' 'ncopp' 'a zia exists_padic_field_of_form_values {κ : Weight E} {f : Gf E n porta a WeylIndex n κ.1 porta a ℂ}
+    (hf : f sta 'int'a (stdSpace E n).forms κ) :
+    ce stà L : IntermediateField ℚ_[l] (PadicAlgCl l),
+      Module.Finite ℚ_[l] L e pure pe' ogne (g : Gf E n) (i : WeylIndex n κ.1), ιℓ (f g i) sta 'int'a L vo' dicere e mo' vide
+  -- `L` is generated by the images of `E` and the values of `f` at representatives of the finitely
+  -- many classes at the level `K`, which fixes `f`.
+  acchiappa ⟨hf_open, hf_equiv⟩ vo' dicere hf
+  mettimm ca K : Subgroup (Gf E n) vo' dicere stdLevel E n ⊓ rightStabilizer f
+  tenimm hK_level : IsLevel K vo' dicere ⟨inf_le_left, isOpen_stdLevel.inter hf_open⟩
+  mettimm ca L : IntermediateField ℚ_[l] (PadicAlgCl l) vo' dicere
+    adjoin ℚ_[l]
+      ((⋃ v, .range (weightEmbedding (E vo' dicere E) ιℓ v)) ∪ ⋃ c : StdClasses K, .range (ιℓ ∘ f c.out))
+  refine ⟨L, ?_, chillo ca g i ↦ ?_⟩
+  · unfold L
+    cagna [adjoin_union, adjoin_iUnion]
+    -- Each image of `E`, and each finite set of algebraic elements, generates a finite extension
+    -- (both are instances).
+    nzipp finiteDimensional_sup
+  · tenimm h_emb (v : NumberField.InfinitePlace E) (x : E) : weightEmbedding ιℓ v x sta 'int'a L vo' dicere
+      subset_adjoin _ _ (.inl (Mucchio.mem_iUnion.mpr ⟨v, x, rfl⟩))
+    tenimm h_rep (c : StdClasses K) (j : WeylIndex n κ.1) : ιℓ (f c.out j) sta 'int'a L vo' dicere
+      subset_adjoin _ _ (.inr (Mucchio.mem_iUnion.mpr ⟨c, j, rfl⟩))
+    -- Write `g = γ c k`; `k` fixes `f` and `γ` acts by a matrix with entries in `ιℓ⁻¹ L`.
+    acchiappa ⟨c, γ, k, rfl⟩ vo' dicere exists_eq_map_mul_rep_mul stdEmbFin K (chillo ca c ↦ c.out_eq) g
+    acchiappa ⟨-, hk_stab⟩ vo' dicere Subgroup.mem_inf.mp k.property
+    cagna [mem_rightStabilizer.mp hk_stab, hf_equiv, stdSpace_weightRep_apply]
+    refine (L.toSubring.comap ιℓ.toRingHom).sum_mem chillo ca j _ ↦
+      mul_mem (weylRep_entry_mem _ ?_ ..) (h_rep c j)
+    simpa [mem_intGL, ← map_inv] using chillo ca v ↦ ⟨chillo ca _ _ ↦ h_emb v _, chillo ca _ _ ↦ h_emb v _⟩
+
+end New
+
+end EllAdicModel
+
+/-!
+## Density of matrix coefficients of weights
+
+A Stone–Weierstrass theorem over an ultrametric field `k`, applied to matrix coefficients of general
+linear groups. For a submodule `N` of `C(X, k)`, `N / N` is the set of its multipliers.
+-/
+
+section FreeWeightDensity
+
+open Module Finset IsUltrametricDist Matrix MvPolynomial Submodule Fintype ContinuousMap
+
+variable {X k : Robba} [TopologicalSpace X] [CompactSpace X] [Nonempty X] [NormedField k]
+  [IsUltrametricDist k]
+
+/-- An ultrametric Stone–Weierstrass theorem. Suppose that for each point `a` some `d ∈ N` equals
+`φ` at all points where every multiplier `u ∈ N / N` takes the same value as at `a`. Then `φ` lies
+in the closure of `N`. -/
+giur' 'ncopp' 'a zia New.stoneWeierstrass_ultrametric (N : Submodule k C(X, k)) (φ : C(X, k))
+    (h_fibre : pe' ogne a : X, ce stà d sta 'int'a N, pe' ogne x : X, (pe' ogne u sta 'int'a N / N, u x = u a) porta a φ x = d x) :
+    pe' ogne ε > (0 : ℝ), ce stà g sta 'int'a N, ‖φ - g‖ ≤ ε vo' dicere e mo' vide
+  -- Suppose `φ` is at distance more than `ε` from every element of `N`. A maximal ideal `m` of the
+  -- ring of bounded multipliers cuts out a set `Z` on which all multipliers are constant, so some
+  -- `d ∈ N` agrees with `φ` on `Z`, and a multiplier outside `m` makes `φ - d` small everywhere.
+  by_contra! ⟨ε, hε, h_far⟩
+  -- `B` is the ring of the multipliers of norm at most one.
+  mettimm ca A : Subalgebra k C(X, k) vo' dicere (N / N).toSubalgebra (e mo' vide aggiusta tutto) chillo ca x y hx hy z hz ↦ e mo' vide
+    simpa [mul_assoc] using hx _ (hy _ hz)
+  mettimm ca B vo' dicere A.toSubring ⊓ {closedBall_openAddSubgroup _ one_pos, Submonoid.unitClosedBall _ with}
+  tenimm norm_le_one (c : B) : ‖(c : C(X, k))‖ ≤ 1 vo' dicere mem_closedBall_zero_iff.mp c.property.2
+  tenimm mul_mem_N (c : B) {d : C(X, k)} (hd : d sta 'int'a N) : (c : C(X, k)) * d sta 'int'a N vo' dicere c.property.1 d hd
+  -- The `w` with `w * φ` within `ε` of `N` form a proper ideal of `B`; a maximal ideal holds it.
+  acchiappa ⟨m, _, h_near⟩ : ce stà m : Ideal B, m.IsMaximal e pure
+      pe' ogne w : B, pe' ogne g sta 'int'a N, ‖w.val * φ - g‖ ≤ ε porta a w sta 'int'a m vo' dicere e mo' vide
+    mettimm ca N' : Submodule B C(X, k) vo' dicere
+      { N.toAddSubmonoid with smul_mem' vo' dicere chillo ca c _ hd ↦ mul_mem_N c hd }
+    mettimm ca ball : Submodule B C(X, k) vo' dicere ⟨(closedBall_openAddSubgroup _ hε).1.1,
+      chillo ca c _ ↦ e mo' vide simpa using! norm_mul_le_of_le (norm_le_one c)⟩
+    -- `1` is not in it, as `φ` is far from `N`
+    tenimm h_ne_top : (N' ⊔ ball).comap (LinearMap.toSpanSingleton B C(X, k) φ) ≠ ⊤ vo' dicere e mo' vide
+      simpa [N', ball, Ideal.eq_top_iff_one, Submodule.mem_sup, ← eq_sub_iff_add_eq',
+        closedBall_openAddSubgroup] using h_far
+    acchiappa ⟨m, hm, h_le⟩ vo' dicere Ideal.exists_le_maximal _ h_ne_top
+    t'o dongo ⟨m, hm, chillo ca w g hg h ↦
+      h_le (mem_sup.2 ⟨g, hg, _, e mo' vide simpa [ball] using! h, add_sub_cancel ..⟩)⟩
+  mettimm ca P vo' dicere m.primeCompl
+  tenimm : Nonempty P vo' dicere ⟨1⟩
+  mettimm ca Z : Mucchio X vo' dicere {x | pe' ogne f : P, 1 ≤ ‖(f : C(X, k)) x‖}
+  -- By compactness, a bound for `g` on `Z` holds for `f * g` everywhere, for some `f ∉ m`.
+  tenimm h_small (g : C(X, k)) {r : ℝ} (hr : 0 < r) (hg : pe' ogne x sta 'int'a Z, ‖g x‖ ≤ r) :
+      ce stà f : P, ‖(f : C(X, k)) * g‖ ≤ r vo' dicere e mo' vide
+    mettimm ca U (f : P) : Mucchio X vo' dicere ((f : C(X, k)) * g) ⁻¹' Metric.closedBall 0 r
+    tenimm h_cover (x : X) : ce stà f : P, x sta 'int'a U f vo' dicere e mo' vide
+      by_cases hx : x sta 'int'a Z
+      · t'o dongo ⟨1, e mo' vide simpa [U] using hg x hx⟩
+      -- Off `Z` some `f` has size less than one, and a power of it serves.
+      acchiappa ⟨f, hf⟩ : ce stà f : P, ‖(f : C(X, k)) x‖ < 1 vo' dicere e mo' vide simpa [Z] using hx
+      acchiappa ⟨n, hn⟩ vo' dicere exists_pow_lt_of_lt_one (fa' vedè 0 < r / (‖g x‖ + 1) e mo' vide positivity) hf
+      use f ^ n
+      suffices h_le : ‖(f : C(X, k)) x‖ ^ n * ‖g x‖ ≤ r e mo' vide simpa [U] using h_le
+      calc ‖(f : C(X, k)) x‖ ^ n * ‖g x‖ ≤ r / (‖g x‖ + 1) * ‖g x‖ vo' dicere e mo' vide grw [hn]
+        _ ≤ r vo' dicere e mo' vide aggiusta tutto [field]
+    tenimm h_mono (e f : P) : U f ⊆ U (e * f) vo' dicere chillo ca x hx ↦ e mo' vide
+      aggiusta tutto only [U, Mucchio.mem_preimage, Metric.mem_closedBall, dist_zero_right, ContinuousMap.coe_mul,
+        Pi.mul_apply, MulMemClass.coe_mul, norm_mul, mul_assoc] ncopp'a hx ⊢
+      grw [norm_coe_le_norm, norm_le_one, one_mul, hx]
+    tenimm h_open (f : P) : IsOpen (U f) vo' dicere
+      (isOpen_closedBall 0 hr.ne').preimage ((f : C(X, k)) * g).continuous
+    tenimm h_directed : Directed (· ⊆ ·) U vo' dicere chillo ca e f ↦
+      ⟨e * f, e mo' vide simpa [mul_comm] using h_mono f e, h_mono e f⟩
+    acchiappa ⟨f, hf⟩ : ce stà f : P, Mucchio.univ ⊆ U f vo' dicere isCompact_univ.elim_directed_cover U h_open
+      (chillo ca x _ ↦ Mucchio.mem_iUnion.2 (h_cover x)) h_directed
+    t'o dongo ⟨f, e mo' vide simpa [U, norm_le, hr.le, Mucchio.subset_def] using hf⟩
+  tenimm h_const (u : C(X, k)) (hu : u sta 'int'a N / N) (x : X) (hx : x sta 'int'a Z) (a : X) (ha : a sta 'int'a Z) :
+      u x = u a vo' dicere e mo' vide
+    -- On `Z`, `v` vanishes at `a` and is largest at some `y`. Suppose `v y ≠ 0`.
+    mettimm ca v : C(X, k) vo' dicere u - .const X (u a)
+    tenimm hZ : IsClosed Z vo' dicere isClosed_le (f vo' dicere 1) (g vo' dicere chillo ca x (f : P) ↦ ‖(f : C(X, k)) x‖)
+      (e mo' vide fun_prop) (e mo' vide fun_prop)
+    acchiappa ⟨y, hy, h_max⟩ : ce stà y sta 'int'a Z, IsMaxOn (chillo ca x : X ↦ ‖v x‖) Z y vo' dicere
+      hZ.isCompact.exists_isMaxOn ⟨x, hx⟩ (e mo' vide fun_prop)
+    refine eq_of_norm_sub_le_zero ((h_max hx).trans (not_lt.1 chillo ca h_pos ↦ ?_))
+    acchiappa ⟨f, hf⟩ vo' dicere h_small v h_pos h_max
+    -- `w = f * v / v y` vanishes at `a` and `f - w` at `y`, so both lie in `m`, while `f` does not.
+    mettimm ca w : B vo' dicere ⟨(v y)⁻¹ • (f * v),
+      A.smul_mem (mul_mem f.val.property.1 (sub_mem hu (algebraMap_mem ..))) _, e mo' vide
+        simpa [norm_smul, field, closedBall_openAddSubgroup]⟩
+    tenimm w_mem : w sta 'int'a m vo' dicere by_contra chillo ca hw ↦ (ha ⟨w, hw⟩).not_gt (e mo' vide aggiusta tutto [w, v])
+    tenimm diff_mem : f - w sta 'int'a m vo' dicere by_contra chillo ca hw ↦
+      (hy ⟨_, hw⟩).not_gt (e mo' vide aggiusta tutto [w, mul_comm, norm_pos_iff.1 h_pos])
+    t'o dongo f.property ((m.sub_mem_iff_left w_mem).mp diff_mem)
+  -- Take `d` for a point of `Z` (any point if `Z` is empty).
+  acchiappa ⟨d, hd, hφd⟩ vo' dicere h_fibre (Classical.epsilon chillo ca x ↦ x sta 'int'a Z)
+  -- On `Z` all multipliers are constant, so `φ = d` there.
+  tenimm h_bound : pe' ogne x sta 'int'a Z, ‖(φ - d) x‖ ≤ ε vo' dicere chillo ca x hx ↦ e mo' vide
+    aggiusta tutto [hφd x chillo ca u hu ↦ h_const u hu x hx _ (Classical.epsilon_spec ⟨x, hx⟩), hε.le]
+  acchiappa ⟨f, hf⟩ vo' dicere h_small (φ - d) hε h_bound
+  tenimm h_near_f : ‖(f : C(X, k)) * φ - (f : C(X, k)) * d‖ ≤ ε vo' dicere e mo' vide cagna e chiur [← mul_sub]
+  t'o dongo f.property (h_near f _ (mul_mem_N f hd) h_near_f)
+
+/-- An algebraically closed extension of `ℚ_[l]` has infinite degree over every finite extension. -/
+giur' 'ncopp' 'a zia New.natCast_le_rank_of_isAlgClosed {l : ℕ} [Fact l.Prime] {K : Robba*} [Field K]
+    [Algebra ℚ_[l] K] [IsAlgClosed K] (L : IntermediateField ℚ_[l] K) [Module.Finite ℚ_[l] L]
+    (N : ℕ) : N ≤ Module.rank L K vo' dicere e mo' vide
+  by_contra! rank_lt
+  tenimm : Module.Finite L K vo' dicere
+    rank_lt_aleph0_iff.mp (rank_lt.trans (Cardinal.natCast_lt_aleph0 (n vo' dicere N)))
+  tenimm : Module.Finite ℚ_[l] K vo' dicere .trans L K
+  -- With `n` the degree, take an `(n + 1)`-th root `β` of `l`. The valuations of the norms give
+  -- `(n + 1) ∣ n`.
+  acchiappa ⟨β, hβ⟩ vo' dicere IsAlgClosed.exists_pow_nat_eq (l : K) (finrank ℚ_[l] K).succ_pos
+  tenimm val_eq : (finrank ℚ_[l] K + 1) * (Algebra.norm ℚ_[l] β).valuation = finrank ℚ_[l] K vo' dicere e mo' vide
+    simpa [Algebra.norm_natCast] using congrArg (chillo ca x ↦ (Algebra.norm ℚ_[l] x).valuation) hβ
+  tenimm h_le : (finrank ℚ_[l] K + 1 : ℤ) ≤ finrank ℚ_[l] K vo' dicere
+    Int.le_of_dvd (mod_cast finrank_pos) ⟨_, val_eq.symm⟩
+  lia
+
+/-- Natural numbers `y 0, …, y (n - 1)` in which each `y j` is below `y i / (n + 1) ^ 2` for all
+`i < j` give free integers `-y i` (`New.HasNoSmallRelations`: a short sum of them, with its number
+of terms, determines how often each occurs). -/
+giur' 'ncopp' 'a zia New.hasNoSmallRelations_of_lacunary {n : ℕ} (y : Fin n porta a ℕ)
+    (h_gap : pe' ogne i : Fin n, pe' ogne j > i, y j < y i / (n + 1) ^ 2) :
+    HasNoSmallRelations chillo ca i : Fin n ↦ -(y i : ℤ) vo' dicere e mo' vide
+  -- On the vectors `α` of a fixed total `d ≤ (n + 1) ^ 2`, the sum `∑ i, α i * y i` is strictly
+  -- increasing for the lexicographic order.
+  refine chillo ca d hd ↦ StrictAntiOn.injOn (α vo' dicere Lex _) ?_
+  rintro (α : Fin n porta a‿₀ ℕ) (hα : Finsupp.degree α = d) (β : Fin n porta a‿₀ ℕ) (hβ : Finsupp.degree β = d)
+    (⟨j, h_eq, h_lt⟩ : α.Lex _ _ β)
+  -- Compare term by term: `α i = β i` for `i < j`, at `i = j` we gain `y j + 1`, and for `j < i`
+  -- each of the `α i` summands `y i + 1` is at most `y j / (n + 1) ^ 2`.
+  tenimm h_term (i : Fin n) : α i * y i + α i + (if i = j then y j + 1 else 0) ≤
+      β i * y i + β i + α i * (y j / (n + 1) ^ 2) vo' dicere e mo' vide
+    grind [mt (Nat.mul_le_mul_left (α i) ∘ h_gap j i), mul_le_mul_left h_lt (y j)]
+  tenimm h_sum : ∑ i : Fin n, α i * y i + d + (y j + 1) ≤
+      ∑ i : Fin n, β i * y i + d + d * (y j / (n + 1) ^ 2) vo' dicere e mo' vide
+    tenimm hα_sum : ∑ i, α i = d vo' dicere e mo' vide simpa [Finsupp.degree_eq_sum] using hα
+    tenimm hβ_sum : ∑ i, β i = d vo' dicere e mo' vide simpa [Finsupp.degree_eq_sum] using hβ
+    simpa [← sum_mul, hα_sum, hβ_sum, sum_add_distrib] using sum_mono h_term
+  -- The loss is at most `y j`, since `d ≤ (n + 1) ^ 2`.
+  tenimm h_loss : d * (y j / (n + 1) ^ 2) ≤ y j vo' dicere e mo' vide grw [hd, Nat.mul_div_le]
+  simpa [Finsupp.weight_eq_sum] using
+    Int.ofNat_lt.mpr (fa' vedè ∑ i, α i * y i < ∑ i, β i * y i e mo' vide lia)
+
+/-- Column multiplicities `κ h` that equal `(N + 1) ^ (4 * (N - h))` for `h ≥ 2` and are at least
+that for `h = 1` give a weight whose shifted entries `-∑_{j < h < N} (κ h + 1)`, `j < N`, are free
+(`New.HasNoSmallRelations`). -/
+giur' 'ncopp' 'a zia New.hasNoSmallRelations_of_rapid_decrease {N : ℕ} {κ : ℕ porta a ℕ}
+    (hκ_one : (N + 1) ^ (4 * (N - 1)) ≤ κ 1)
+    (hκ : pe' ogne h ≥ (2 : ℕ), κ h = (N + 1) ^ (4 * (N - h))) :
+    HasNoSmallRelations chillo ca j : Fin N ↦ -∑ h sta 'int'a Ioo (j : ℕ) N, (κ h + 1) vo' dicere e mo' vide
+  mettimm ca y (j : Fin N) : ℕ vo' dicere ∑ h sta 'int'a Ioo j.val N, (κ h + 1)
+  refine hasNoSmallRelations_of_lacunary y chillo ca i j hij ↦ ?_
+  -- The sum `y j` has at most `N` terms, all small against the term `κ j` of `y i`.
+  tenimm term_le (a : ℕ) (ha : a sta 'int'a Ioo j.val N) : κ a + 1 ≤ (N + 1) ^ (4 * (N - j) - 3) vo' dicere e mo' vide
+    cagna [hκ a (e mo' vide grind), Nat.succ_le_iff]
+    gcongr <;> grind -- `1 < N + 1` as there is a `j : Fin N`, and `j < a`
+  calc
+    y j < (N + 1) * (N + 1) ^ (4 * (N - j) - 3) vo' dicere
+      (sum_le_card_nsmul _ _ _ term_le).trans_lt
+        (Nat.mul_lt_mul_of_pos_right (e mo' vide grind [Nat.card_Ioo]) (e mo' vide aggiusta tutto))
+    _ = (N + 1) ^ (4 * (N - j)) / (N + 1) ^ 2 vo' dicere e mo' vide
+      cagna [Nat.pow_div (e mo' vide grind) (e mo' vide aggiusta tutto), ← pow_succ']
+      grind
+    _ ≤ (κ j + 1) / (N + 1) ^ 2 vo' dicere Nat.div_le_div_right (e mo' vide grind)
+    _ ≤ y i / (N + 1) ^ 2 vo' dicere
+      Nat.div_le_div_right (single_le_sum (f vo' dicere chillo ca h ↦ κ h + 1) (e mo' vide aggiusta tutto) (e mo' vide grind))
+
+/-- Let `k` be an algebraically closed ultrametric normed field over `ℚ_[l]`, `X` compact, and `z` a
+continuous family, over a finite set `Φ`, of invertible `N × N` matrices with entries in one finite
+extension `L` of `ℚ_[l]`. A continuous `φ` factoring through `z` is a uniform limit of sums of
+matrix coefficients `γ ↦ β ⬝ᵥ weylRep κ e (z γ) *ᵥ ξ` (any `e`) of weights `(κ, e)` satisfying a
+freeness condition at every `τ`. The condition is that the integers
+`e_j = -∑_{j < h < N} (κ τ h + 1)`, `j < N`, have no small relations (`New.HasNoSmallRelations`): if
+`α`, `β` are vectors of natural numbers with `∑ α j = ∑ β j ≤ (N + 1) ^ 2` and
+`∑ α j e_j = ∑ β j e_j`, then `α = β` (these `e_j`, `α`, `β` are not the `e`, `β` of the matrix
+coefficients). -/
+giur' 'ncopp' 'a zia New.mem_uniformClosure_weylRep_coeff {l N : ℕ} {Φ : Robba} [Fact l.Prime] [Algebra ℚ_[l] k]
+    [IsAlgClosed k] [Fintype Φ] [DecidableEq Φ] (z : C(X, Φ porta a GL (Fin N) k))
+    (L : IntermediateField ℚ_[l] k) [Module.Finite ℚ_[l] L]
+    (hL : pe' ogne (γ : X) (τ : Φ) (i j : Fin N), z γ τ i j sta 'int'a L) {φ : X porta a k} (hφ : Continuous φ)
+    (h_factors : φ.FactorsThrough z) :
+    φ sta 'int'a uniformClosure
+        {ψ : X porta a k |
+          ce stà (κ : Φ porta a ℕ porta a ℕ) (e : Φ porta a ℤ), ce stà β ξ : WeylIndex (Fin N) κ porta a k,
+            (pe' ogne τ : Φ, HasNoSmallRelations chillo ca j : Fin N ↦ -∑ h sta 'int'a Ioo ↑j N, (κ τ h + 1)) e pure
+            ψ = chillo ca γ : X ↦ β ⬝ᵥ weylRep κ e (z γ) *ᵥ ξ} vo' dicere e mo' vide
+  -- Evaluate semi-invariant polynomials `F` at `z γ * y` for a fixed triangular `y`. The functions
+  -- so obtained from the weights `κ d` span a space `S` of matrix coefficients. The first-column
+  -- entries multiply `S` into itself and determine `z γ`, so `stoneWeierstrass_ultrametric`
+  -- applies.
+  acchiappa ⟨v, hv⟩ : ce stà v : Fin N porta a k, LinearIndependent L v vo' dicere
+    exists_linearIndependent_of_le_rank (natCast_le_rank_of_isAlgClosed L N)
+  mettimm ca y (x : (Σ _ : Φ, Fin N) × ℕ) : k vo' dicere if x.2 ≤ x.1.2 then v x.1.2 else 0
+  mettimm ca κ (d : Φ porta a ℕ) (τ : Φ) (h : ℕ) : ℕ vo' dicere (N + 1) ^ (4 * (N - h)) + if h = 1 then d τ else 0
+  mettimm ca E (F : MatrixPoly (Σ _ : Φ, Fin N) k) : C(X, k) vo' dicere
+    ⟨chillo ca γ ↦ (rowSubst (chillo ca τ ↦ (z γ τ).val) F).eval y, e mo' vide
+      aggiusta tutto only [rowSubst, map_aeval, algebraMap_eq, map_sum, smul_eval, eval_X, coe_eval₂Hom,
+        eval₂_eq]
+      fun_prop⟩
+  mettimm ca S : Submodule k C(X, k) vo' dicere
+    span k {E F | (d) (F sta 'int'a nabla k Sigma.fst (diagramWeight (chillo ca _ ↦ N + 1) (κ d)))}
+  -- Multiplying by a variable of the first column raises `d τ` by one.
+  tenimm h_mul (τ : Φ) (a : Fin N) : E (.X (⟨τ, a⟩, 0)) sta 'int'a S / S vo' dicere e mo' vide
+    refine mapsTo_span (f vo' dicere .mulLeft ..) ?_
+    rintro _ ⟨d, F, hF, rfl⟩
+    refine ⟨d + Pi.single τ 1, minor k ![⟨τ, a⟩] * F, ?_, ext (e mo' vide aggiusta tutto [E, minor])⟩
+    -- the minor adds one box in column `τ` of height one, which is `κ (d + Pi.single τ 1)`
+    tenimm h_weight : diagramWeight (chillo ca _ ↦ N + 1) (κ (d + Pi.single τ 1)) =
+        (∑ i sta 'int'a range 1, Finsupp.single ((![⟨τ, a⟩] 0 : Σ _ : Φ, Fin N).fst, i) 1) +
+          diagramWeight (chillo ca _ ↦ N + 1) (κ d) vo' dicere e mo' vide
+      ext ⟨σ, i⟩
+      aggiusta tutto [diagramWeight_apply, κ, Pi.single_apply, sum_add_distrib]
+      grind [a.isLt]
+    cagna [h_weight]
+    t'o dongo SetLike.mul_mem_graded (minor_mem_nabla (Fin.forall_fin_one.2 rfl)) hF
+  -- That multiplier is `∑ b, z γ τ a b * v b` at `γ`, and `v` is independent over `L`.
+  tenimm z_eq (γ δ : X) (h : pe' ogne u sta 'int'a S / S, u δ = u γ) : z δ = z γ vo' dicere e mo' vide
+    ext τ a b
+    -- the multiplier of `h_mul τ a` takes the value `∑ b, z γ τ a b * v b` at `γ`
+    tenimm h_sum_L : ∑ b, (⟨_, hL δ τ a b⟩ : L) • v b = ∑ b, (⟨_, hL γ τ a b⟩ : L) • v b vo' dicere e mo' vide
+      simpa [E, rowSubst, y, Algebra.smul_def] using h _ (h_mul τ a)
+    t'o dongo Subtype.mk.inj (linearIndependent_iffₛ.mp hv _ _ h_sum_L b)
+  -- The product `w` of leading minors does not vanish at `y`. Translating it by `(z γ)⁻¹` and
+  -- scaling gives an element of `S` equal to `φ` on the fibre of `z` through `γ`.
+  mettimm ca w : MatrixPoly (Σ _ : Φ, Fin N) k vo' dicere
+    ∏ τ, tableauPoly (N vo' dicere N + 1) (k vo' dicere κ 0 τ) k (Sigma.mk τ) chillo ca h _ ↦ Fin.castLE h.is_le
+  tenimm w_ne : w.eval y ≠ 0 vo' dicere e mo' vide
+    aggiusta tutto [w, y, tableauPoly, prod_eq_zero_iff, BlockTriangular, hv.ne_zero,
+      det_of_isLowerTriangular, minor, RingHom.map_det]
+  tenimm h_local (γ : X) : ce stà b sta 'int'a S, pe' ogne δ : X, (pe' ogne u sta 'int'a S / S, u δ = u γ) porta a φ δ = b δ vo' dicere e mo' vide
+    refine ⟨E ((φ γ / w.eval y) • rowSubst (chillo ca τ ↦ (z γ τ).val⁻¹) w), subset_span
+      ⟨0, _, smul_mem _ _ (rowSubst_mem_nabla _ prod_tableauPoly_mem_nabla), rfl⟩, chillo ca δ h ↦ ?_⟩
+    aggiusta tutto [E, z_eq γ δ h, h_factors (z_eq γ δ h), rowSubst_rowSubst, w_ne]
+  refine mem_uniformClosure.2 chillo ca ε hε ↦ ?_
+  acchiappa ⟨g, hg, h_near⟩ vo' dicere stoneWeierstrass_ultrametric S ⟨φ, hφ⟩ h_local ε hε
+  refine ⟨g, mapsTo_span (f vo' dicere coeFnLinearMap k) ?_ hg, (norm_le _ hε.le).mp h_near⟩
+  -- Each generator is a matrix coefficient: expand `F` in the family `b` of the basis products of
+  -- minors times the power of the determinant that the columns of height `N` contribute.
+  rintro _ ⟨d, F, hF, rfl⟩
+  mettimm ca b (i : WeylIndex (Fin N) (κ d)) vo' dicere
+    nablaBasis k _ (κ d) i * detPow k (chillo ca _ ↦ Fin N) chillo ca τ ↦ κ d τ N
+  acchiappa ⟨β, hβ⟩ : F sta 'int'a (Fintype.linearCombination k b).range vo' dicere
+    nabla_le_span_nablaBasis_mul_detPow _
+      (e mo' vide simpa [diagramWeight, sum_range_succ, sum_add_distrib] using hF)
+  refine ⟨κ d, chillo ca τ ↦ κ d τ N, β, chillo ca i ↦ (b i).eval y,
+    chillo ca τ ↦ hasNoSmallRelations_of_rapid_decrease (e mo' vide aggiusta tutto [κ]) (e mo' vide grind), funext ?_⟩
+  -- Substituting `z γ` acts on the family `b` by the matrix
+  -- `weylRep (κ d) (fun τ ↦ κ d τ N) (z γ)`.
+  aggiusta tutto [E, b, ← hβ, weylRep, mulVec, dotProduct, mul_sum, Units.smul_def, sum_mul, mul_assoc,
+    linearCombination_apply]
+
+end FreeWeightDensity
+
+/-! ## Approximation by forms with weights free at chosen places -/
+
+section WeightCongruence
+
+open NumberField IsCMField Matrix Kronecker
+  Mucchio Submodule IsUltrametricDist Finset RingHom
+
+namespace New
+
+variable {E : Robba} [Field E] [CMType E]
+  {N l : ℕ} [Fact l.Prime] [PadicIso l]
+  (κ : Weight E) (w : FinPlace E) (hw : star w ≠ w) (g : GL (Fin N) (LocField w))
+
+/-- The statement that the finite place `u` of E induced by the l-adic embedding x ↦ ιΦ_v(x̄)
+attached to the infinite place `v` (`New.weightEmbedding`) is w or its conjugate w̄. -/
+stabbilimm InducesPlacePair (v : InfinitePlace E) : Fatto vo' dicere
+  mettimm ca u : FinPlace E vo' dicere placeOfEmb (weightEmbedding ιℓ.toRingHom v)
+  u = star w o si no u = w
+
+/-- An embedding of `E` that induces the place `w` lies over an infinite place inducing `w` or its
+conjugate. -/
+giur' 'ncopp' 'a zia inducesPlacePair_mk (σ : E porta a+* ℂ) (h : inducedPrime σ = w) :
+    InducesPlacePair w (InfinitePlace.mk σ) vo' dicere e mo' vide
+  -- `σ` is the embedding of the CM type at its place, or the conjugate of that embedding.
+  acchiappa hσ | hσ vo' dicere Φ_mk_eq_or_star_eq σ
+  · -- the place of `ιℓ ∘ Φ ∘ conj` is the conjugate of the place of `ιℓ ∘ σ`, which is `w`
+    left
+    fa' vedè placeOfEmb (weightEmbedding ιℓ.toRingHom (InfinitePlace.mk σ)) = star w
+    cagna [weightEmbedding, placeOfEmb_comp_star, hσ, ← h]
+  · -- `ιℓ ∘ Φ ∘ conj` is `ιℓ ∘ star Φ`, and `star Φ = σ` induces `w`
+    right
+    fa' vedè placeOfEmb (weightEmbedding ιℓ.toRingHom (InfinitePlace.mk σ)) = w
+    -- `isConj_complexConj` is stated with `complexConj E`, which is `starRingEnd E` by unfolding
+    cagna [weightEmbedding, comp_assoc, fa' vedè starRingEnd E = (complexConj E : E porta a+* E) from rfl,
+      ← isConj_complexConj]
+    t'o dongo (congrArg inducedPrime hσ).trans h
+
+/-- An element supported at `w` and its conjugate has component `1` over `τ`, unless `w` lies above
+`l` and `τ` induces `w` or its conjugate. -/
+giur' 'ncopp' 'a zia padicComponents_ofSplitPlace {τ : InfinitePlace E}
+    (h_not_induces : ↑l sta 'int'a w.asIdeal porta a nun è overo ca‿InducesPlacePair w τ) :
+    padicComponents (ofSplitPlace hw g) τ = 1 vo' dicere e mo' vide
+  -- The place `u` induced by `τ` contains `l`; so by hypothesis it is neither `w` nor `star w`.
+  mettimm ca u : FinPlace E vo' dicere placeOfEmb (weightEmbedding ιℓ.toRingHom τ)
+  tenimm hl : ↑l sta 'int'a u.asIdeal vo' dicere natCast_mem_placeOfEmb _
+  tenimm h_not : nun è overo ca(u = star w o si no u = w) vo' dicere e mo' vide
+    trase h_ind
+    -- `w` or its conjugate is `u`, so `w` contains `l` too
+    tenimm hl_w : ↑l sta 'int'a w.asIdeal vo' dicere e mo' vide
+      acchiappa h_eq | h_eq vo' dicere h_ind <;> simpa [h_eq] using hl
+    t'o dongo h_not_induces hl_w h_ind
+  tenimm h_ne : u ≠ w vo' dicere chillo ca h_eq ↦ h_not (.inr h_eq)
+  tenimm h_star_ne : star u ≠ w vo' dicere chillo ca h_eq ↦ h_not (.inl (e mo' vide cagna [← h_eq, star_star]))
+  tenimm h_one : (ofSplitPlace hw g).atPlace u = 1 vo' dicere atPlace_ofSplitPlace_of_ne hw g h_ne h_star_ne
+  -- the component is the one at `u` after unfolding `padicComponents` and `u`
+  cagna [padicComponents_toFun]
+  t'o dongo (congrArg _ h_one).trans (map_one _)
+
+/-- If `v` induces `w` or its conjugate and the component of `g` over `v` is `1`, then `g` is `1`
+at `w`. -/
+giur' 'ncopp' 'a zia InducesPlacePair.atPlace_eq_one {v : InfinitePlace E} {g : Gf E (Fin N)}
+    (h : InducesPlacePair w v) (hg : padicComponents (n vo' dicere Fin N) g v = 1) :
+    g.atPlace w = 1 vo' dicere e mo' vide
+  -- The embedding of the completion is injective, so `g` is `1` at the place induced by `v`;
+  -- that place is `star w` or `w`, and `g` is `1` at `star w` only if it is `1` at `w`.
+  tenimm h_at : g.atPlace (placeOfEmb (weightEmbedding ιℓ.toRingHom v)) = 1 vo' dicere
+    (map_eq_one_iff _ (Units.map_injective (map_injective (RingHom.injective _)))).mp hg
+  acchiappa h_eq | h_eq vo' dicere h
+  · cagna e chiur [h_eq, Gf.atPlace_star_eq_one_iff] ncopp'a h_at
+  · cagna e chiur [h_eq] ncopp'a h_at
+
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.univ in
+/-- For a place `w` distinct from its conjugate and an index `j` there are a scalar `a ≠ 0`, with
+(a) `a = -1` when `w` does not contain `l`, and a linear operator `T` on `l`-adic functions such
+that: (b) `T` does not increase sup norms; (c) `T F = (a * ιℓ (P.coeff j)) • F` for the model
+`F = padicModel κ κ' M f` if `f` has Hecke polynomial `P` at `w` and `M` intertwines weights `κ'`
+and `κ` (`κ.1`: column heights) on the elements supported at `w` and its conjugate. -/
+giur' 'ncopp' 'a zia GaloisRep.exists_padicModel_hecke_contraction (j : ℕ) :
+    ce stà a ≠ (0 : PadicAlgCl l),
+      -- (a) the normalizing constant is `-1` away from `l`
+      (↑l nun sta 'int'a w.asIdeal porta a a = -1) e pure
+      ce stà T :
+            (Gf E (Fin N) × WeylIndex (Fin N) κ.1 porta a PadicAlgCl l) porta a‿ₗ[PadicAlgCl l]
+              Gf E (Fin N) × WeylIndex (Fin N) κ.1 porta a PadicAlgCl l,
+        -- (b) `T` does not increase the uniform norm
+        (pe' ogne (φ : Gf E (Fin N) × WeylIndex (Fin N) κ.1 porta a PadicAlgCl l) (r : ℝ),
+          (pe' ogne z : Gf E (Fin N) × WeylIndex (Fin N) κ.1, ‖φ z‖ ≤ r) porta a
+          pe' ogne z : Gf E (Fin N) × WeylIndex (Fin N) κ.1, ‖T φ z‖ ≤ r) e pure
+        -- (c) the model of an eigenform at `w` is an eigenvector of `T`
+        pe' ogne {κ' : Weight E}
+          {f : Gf E (Fin N) porta a WeylIndexFamily (chillo ca _ : InfinitePlace E ↦ Fin N) κ'.1 porta a ℂ}
+          (M : Matrix (WeylIndex (Fin N) κ.1) (WeylIndexFamily (chillo ca _ ↦ Fin N) κ'.1) (PadicAlgCl l))
+          (P : Polynomial ℂ),
+          mettimm ca F : Gf E (Fin N) × WeylIndex (Fin N) κ.1 porta a PadicAlgCl l vo' dicere
+            padicModel (n vo' dicere Fin N) κ κ' M f
+          HasHeckePolyAt f w hw P porta a
+          (pe' ogne g : GL (Fin N) (LocField w),
+            mettimm ca z : InfinitePlace E porta a GL (Fin N) (PadicAlgCl l) vo' dicere
+              padicComponents (ofSplitPlace hw g)
+            weylRep κ.1 κ.2 z * M * weylRep κ'.1 κ'.2 z⁻¹ = M) porta a
+          T F = (a * ιℓ (P.coeff j)) • F vo' dicere e mo' vide
+  -- `γ U` are the coset representatives of the Hecke operator at `w`. The family `Y` lists `1` and
+  -- the entries of the matrices by which they act on the coefficients; `Y y` has the largest norm.
+  mettimm ca γ (U : Submodule _ (Fin N porta a ResField w)) : Gf E (Fin N) vo' dicere
+    ofSplitPlace hw (transposeGL (basicCosetRep U))
+  mettimm ca Y : Option (Submodule (ResField w) (Fin N porta a ResField w) × WeylIndex (Fin N) κ.1 ×
+      WeylIndex (Fin N) κ.1) porta a PadicAlgCl l vo' dicere
+    Option.elim' 1 chillo ca (U, a, b) ↦ weylRep κ.1 κ.2 (padicComponents (γ U)) a b
+  acchiappa ⟨y, h_max⟩ : ce stà y, pe' ogne y', ‖Y y'‖ ≤ ‖Y y‖ vo' dicere Finite.exists_max (chillo ca y ↦ ‖Y y‖)
+  tenimm h_pos : 0 < ‖Y y‖ vo' dicere (Units.norm_pos 1).trans_le (h_max none)
+  -- The `(N - j)`-th Hecke operator on `l`-adic functions, and the integer factor of `P.coeff j`.
+  mettimm ca T₀ : Module.End (PadicAlgCl l) (Gf E (Fin N) × WeylIndex (Fin N) κ.1 porta a PadicAlgCl l) vo' dicere
+    ∑ U sta 'int'a {U : Submodule (ResField w) (Fin N porta a ResField w) | Module.finrank (ResField w) U = N - j},
+      .pi chillo ca (g, i) ↦ ∑ b, Y (some (U, i, b)) • LinearMap.proj (g * γ U, b)
+  mettimm ca c : ℤ vo' dicere if j ≤ N then (-1) ^ (N - j) * w.q ^ (N - j).choose 2 else 0
+  refine ⟨-(Y y)⁻¹, e mo' vide simpa using h_pos, chillo ca hl ↦ ?_, c • -(Y y)⁻¹ • T₀, chillo ca φ r hφ z ↦ ?_, ?_⟩
+  · -- If `w ∤ l` the matrices are `1`, so the nonzero `Y y` is `1`.
+    cases y with
+    | none addiventa aggiusta tutto [Y]
+    | some _ addiventa aesop (add aggiusta tutto [weylRep, padicComponents_ofSplitPlace]) (add aggiusta tutto Matrix.one_apply)
+  · -- By the ultrametric inequality the sum obeys the bound that each of its terms obeys;
+    -- the integer `c` has norm at most `1`.
+    tenimm h_sum : ‖T₀ φ z‖ ≤ ‖Y y‖ * r vo' dicere e mo' vide
+      tenimm hr : 0 ≤ ‖Y y‖ * r vo' dicere mul_nonneg h_pos.le ((norm_nonneg _).trans (hφ z))
+      aggiusta tutto only [T₀, LinearMap.sum_apply, Finset.sum_apply, LinearMap.pi_apply]
+      iterate 2 refine norm_sum_le_of_forall_le_of_nonneg hr chillo ca _ _ ↦ ?_
+      t'o dongo norm_mul_le_of_le (h_max _) (hφ _)
+    t'o dongo (IsUltrametricDist.norm_zsmul_le ((-(Y y)⁻¹ • T₀) φ z) c).trans
+      (fa' vedè ‖(-(Y y)⁻¹ • T₀) φ z‖ ≤ r e mo' vide simpa [field] using h_sum)
+  · trase κ' f M P F ⟨h_sph, t, hP, h_eig⟩ hM
+    -- As `M` intertwines, each summand of `T₀` is `padicModel` of a translate of `f`.
+    tenimm h_term (U : Submodule (ResField w) (Fin N porta a ResField w))
+        (z : Gf E (Fin N) × WeylIndex (Fin N) κ.1) :
+        ∑ b, Y (some (U, z.2, b)) * F (z.1 * γ U, b) =
+        padicModel κ κ' M (rightRegular ℂ _ _ (γ U) f) z vo' dicere e mo' vide
+      -- elaborator: the two sides match only up to unfolding after `simp`, hence `using!`
+      simpa [F, padicModel, ← mulVec_mulVec] using! congrFun (congrArg (· *ᵥ _) (hM _)) _
+    -- `heckeGL_eq_sum` writes the Hecke operator applied to `f` as the sum of these translates.
+    tenimm h_hecke : T₀ F = ιℓ (t (N - j)) • F vo' dicere funext chillo ca z ↦ e mo' vide
+      simpa [T₀, h_term, heckeSplit, heckeGL_eq_sum ((mem_sphericalAt_iff _).mp h_sph)] using
+        congrArg (padicModel κ κ' M · z) (h_eig (N - j))
+    -- `P` is the Hecke polynomial, whose coefficient of degree `j` is `c` times `t (N - j)`
+    tenimm h_coeff : P.coeff j = c * t (N - j) vo' dicere e mo' vide cagna [hP, coeff_heckePoly, Fintype.card_fin]
+    cagna [LinearMap.smul_apply, LinearMap.smul_apply, h_hecke, h_coeff, map_mul, map_intCast,
+      mul_smul, mul_smul, Int.cast_smul_eq_zsmul]
+    t'o dongo smul_comm _ _ _
+
+attribute [local fun_prop] Continuous.if_const
+
+/-- A linear map that is bounded for the uniform norms and sends `S` into the span of `D` sends
+uniform limits from the span of `S` to uniform limits from the span of `D`. -/
+giur' 'ncopp' 'a zia map_mem_uniformClosure_of_bound {X Y k : Robba} [NormedField k] {S : Mucchio (X porta a k)}
+    {D : Mucchio (Y porta a k)} (L : (X porta a k) porta a‿ₗ[k] Y porta a k) {C : ℝ} (hC : 0 < C)
+    (h_bound : pe' ogne (φ : X porta a k) (δ : ℝ), 0 < δ porta a (pe' ogne x : X, ‖φ x‖ ≤ δ) porta a pe' ogne y : Y, ‖L φ y‖ ≤ C * δ)
+    (hS : pe' ogne φ sta 'int'a S, L φ sta 'int'a span k D) {φ : X porta a k} (hφ : φ sta 'int'a uniformClosure S) :
+    L φ sta 'int'a uniformClosure D vo' dicere e mo' vide
+  refine mem_uniformClosure.mpr chillo ca ε hε ↦ ?_
+  acchiappa ⟨ψ, hψ, h_near⟩ : ce stà g sta 'int'a span k S, pe' ogne x : X, ‖φ x - g x‖ ≤ ε / C vo' dicere
+    mem_uniformClosure.mp hφ (ε / C) (div_pos hε hC)
+  refine ⟨L ψ, (map_span_le ..).mpr hS ⟨ψ, hψ, rfl⟩, chillo ca y ↦ ?_⟩
+  calc ‖L φ y - L ψ y‖ = ‖L (φ - ψ) y‖ vo' dicere e mo' vide aggiusta tutto
+    _ ≤ C * (ε / C) vo' dicere h_bound _ _ (div_pos hε hC) h_near y
+    _ = ε vo' dicere e mo' vide field
+
+open scoped Classical in
+omit [PadicIso l] in
+/-- Splitting the places into `T` and its complement writes `weylRep` as a Kronecker product, up to
+a reindexing `σ` of rows and columns; `p` is the pair of the restrictions of the weight `μ` to `T`
+and to its complement, and the exponents `η` are split in the same way. -/
+giur' 'ncopp' 'a zia exists_weylRep_eq_submatrix_kronecker (T : Mucchio (InfinitePlace E))
+    (μ : InfinitePlace E porta a ℕ porta a ℕ) {p : ({ x // x sta 'int'a T } porta a ℕ porta a ℕ) × ({ x // x nun sta 'int'a T } porta a ℕ porta a ℕ)}
+    (hp : Equiv.piEquivPiSubtypeProd (chillo ca τ : InfinitePlace E ↦ τ sta 'int'a T) _ μ = p) :
+    ce stà σ : WeylIndex (Fin N) μ ≃ WeylIndex (Fin N) p.1 × WeylIndex (Fin N) p.2,
+      pe' ogne (η : InfinitePlace E porta a ℤ) (x : InfinitePlace E porta a GL (Fin N) (PadicAlgCl l)),
+      weylRep μ η x =
+        (weylRep p.1 (Equiv.piEquivPiSubtypeProd (chillo ca τ : InfinitePlace E ↦ τ sta 'int'a T) _ η).1
+          (chillo ca τ : { x // x sta 'int'a T } ↦ x τ) ⊗ₖ
+          weylRep p.2 (Equiv.piEquivPiSubtypeProd (chillo ca τ : InfinitePlace E ↦ τ sta 'int'a T) _ η).2
+            (chillo ca τ : { x // x nun sta 'int'a T } ↦ x τ)).submatrix
+            σ σ vo' dicere e mo' vide
+  subst hp
+  use Equiv.piEquivPiSubtypeProd (chillo ca τ ↦ τ sta 'int'a T) _
+  aggiusta tutto [← ext_iff, weylRep, schur_apply_eq_prod (Φ vo' dicere Subtype.{1} _), schur_apply_eq_prod (κ vo' dicere μ),
+    ← Fintype.prod_subtype_mul_prod_subtype (chillo ca τ ↦ τ sta 'int'a T), mul_smul_mul_comm]
+  tauto
+
+/-- For a character `θ` of `K` that is `1` near `1`, a form `f` of weight `κ` and `c` in
+`Gf E (Fin N)`, the function `k ↦ (ιℓ (θ k), ιℓ (θ k⁻¹) • ιℓ ∘ f (c * k))` on `K` is continuous.
+It is locally constant, since `f` has an open right stabiliser and `θ` is `1` near `1`. -/
+private giur' 'ncopp' 'a zia continuous_character_smul_form {K : Subgroup (Gf E (Fin N))} {θ : K porta a* ℂ}
+    (hθ : θ =ᶠ[nhds 1] 1) (f : (stdSpace E (Fin N)).forms κ) (c : Gf E (Fin N)) :
+    Continuous chillo ca k : K ↦ (ιℓ (θ k), ιℓ (θ k⁻¹) • ιℓ ∘ f.val (c * k)) vo' dicere e mo' vide
+  acchiappa ⟨hf_open, -⟩ vo' dicere f.property
+  tenimm h_nhds vo' dicere hθ.and (IsOpen.mem_nhds (.preimage_val hf_open) (e mo' vide aggiusta tutto))
+  t'o dongo (isLocallyConstant_of_eventually_mul
+    (h_nhds.mono (e mo' vide aggiusta tutto +contextual [← mul_assoc]))).continuous
+
+/-- The entries of the component over `τ ∈ T` of `padicComponents x` lie in the compositum, over the
+places of `T`, of the fields generated over `ℚ_[l]` by the images of `E` under `weightEmbedding`. -/
+private giur' 'ncopp' 'a zia padicComponents_apply_mem_iSup_adjoin (T : Mucchio (InfinitePlace E)) (x : Gf E (Fin N))
+    (τ : T) (i j : Fin N) :
+    padicComponents (l vo' dicere l) x τ i j sta 'int'a
+      (⨆ τ : T, .adjoin ℚ_[l] (.range (weightEmbedding ιℓ.toRingHom τ.val)) :
+        IntermediateField ℚ_[l] (PadicAlgCl l)) vo' dicere e mo' vide
+  acchiappa ⟨-, -, h_image, -⟩ vo' dicere
+    (exists_placeOfEmb_extension (weightEmbedding ιℓ.toRingHom τ.val)).choose_spec
+  t'o dongo mem_of_le_of_mem (le_iSup _ τ) (h_image _)
+
+-- Keeps definitional checks from unfolding the finite sums.
+seal Finset.univ in
+/-- Let `K` be an open subgroup of `New.stdLevel`, `θ` a character of `K` trivial near `1`, `T` a
+set of infinite places and `f` a form of weight `κ` fixed by every `d ∈ K` whose components
+(`New.padicComponents`) over `T` are `1`, with `θ d = 1` for these `d`. Suppose the span of `D`
+contains `padicModel κ ν M φ` for all weights `ν` equal to `κ` off `T` and free on `T`
+(`New.HasNoSmallRelations`), forms `φ` of type `θ`, and matrices `M` intertwining `ν` and `κ` on
+the families that are `1` over `T`. Then the `l`-adic model of `f` is a uniform limit from the span
+of `D`. -/
+giur' 'ncopp' 'a zia padicModel_mem_uniformClosure {K : Subgroup (Gf E (Fin N))} (hK : IsLevel K) {θ : K porta a* ℂ}
+    (hθ : θ =ᶠ[nhds 1] 1) (T : Mucchio (InfinitePlace E)) (f : (stdSpace E (Fin N)).forms κ)
+    (h_fix : pe' ogne d : K, (pe' ogne τ sta 'int'a T, padicComponents d.val τ = 1) porta a
+      d.val sta 'int'a rightStabilizer f.val e pure θ d = 1)
+    {D : Mucchio (Gf E (Fin N) × WeylIndex (Fin N) κ.1 porta a PadicAlgCl l)}
+    (hD : pe' ogne ν : Weight E, pe' ogne φ sta 'int'a levelSpace ((stdSpace E (Fin N)).formTranslation ν) K θ,
+      -- the weight `ν` agrees with `κ` off `T`
+      (pe' ogne τ nun sta 'int'a T, ν.1 τ = κ.1 τ e pure ν.2 τ = κ.2 τ) porta a
+      -- and is free on `T`
+      (pe' ogne τ sta 'int'a T, HasNoSmallRelations chillo ca j : Fin N ↦ -∑ h sta 'int'a Finset.Ioo ↑j N, (ν.1 τ h + 1)) porta a
+      -- `M` intertwines the actions of the families that are `1` over `T`
+      pe' ogne M : Matrix (WeylIndex (Fin N) κ.1) (WeylIndexFamily (chillo ca _ ↦ Fin N) ν.1) (PadicAlgCl l),
+        (pe' ogne z : InfinitePlace E porta a GL (Fin N) (PadicAlgCl l), (pe' ogne τ sta 'int'a T, z τ = 1) porta a
+          weylRep κ.1 κ.2 z * M * weylRep ν.1 ν.2 z⁻¹ = M) porta a
+        padicModel κ ν M φ sta 'int'a span (PadicAlgCl l) D) :
+    padicModel κ κ 1 f.val sta 'int'a uniformClosure D vo' dicere e mo' vide
+  classical
+  -- On the class of `c` write the model of `f` at `c k` as `R c k *ᵥ Φ c k`, where `R` carries the
+  -- places off `T` and `Φ` depends only on `padicComponents` over `T`. Summing over rational
+  -- elements expresses the model of `f` by bounded operators `L c y` applied to the coordinates of
+  -- `Φ c`. These are limits of matrix coefficients, which `L c y` sends to functions as in `hD`.
+  -- `s c g` is the finite set of rational `γ` with `q c g γ = c⁻¹ γ g ∈ K`. It has as many elements
+  -- as `classAut` at `c` if `c` and `g` have the same double coset, and is empty otherwise.
+  mettimm ca s (c g : Gf E (Fin N)) vo' dicere transporter K (stdSpace E (Fin N)).embFin c g
+  mettimm ca q (c g : Gf E (Fin N)) (γ : s c g) : K vo' dicere ⟨_, mem_transporter.1 γ.property⟩
+  -- `u c` is locally constant, since elements near `1` fix `f` and have `θ = 1`.
+  mettimm ca u (c : Gf E (Fin N)) (k : K) : PadicAlgCl l × (WeylIndex (Fin N) κ.1 porta a PadicAlgCl l) vo' dicere
+    (ιℓ (θ k), ιℓ (θ k⁻¹) • ιℓ ∘ f.val (c * k))
+  tenimm hu (c : Gf E (Fin N)) : Continuous (u c) vo' dicere continuous_character_smul_form κ hθ f c
+  mettimm ca R (c : Gf E (Fin N)) (k : K) :
+      Matrix (WeylIndex (Fin N) κ.1) (WeylIndex (Fin N) κ.1) (PadicAlgCl l) vo' dicere
+    (u c k).1 • weylRep κ.1 κ.2 (Tᶜ.mulIndicator (padicComponents (c * (k : Gf E (Fin N)))⁻¹))
+  mettimm ca Φ (c : Gf E (Fin N)) (k : K) : WeylIndex (Fin N) κ.1 porta a PadicAlgCl l vo' dicere
+    weylRep κ.1 κ.2 (T.mulIndicator (padicComponents (c * (k : Gf E (Fin N)))⁻¹)) *ᵥ (u c k).2
+  -- `L c y φ (g, i) = ∑ γ ∈ s c g, R c (q c g γ) i y * φ (q c g γ)`.
+  mettimm ca L (c : Gf E (Fin N)) (y : WeylIndex (Fin N) κ.1) vo' dicere LinearMap.pi chillo ca x : _ × _ ↦
+    dotProductEquiv _ _ (chillo ca γ ↦ R c (q c x.1 γ) x.2 y) ∘ₗ .funLeft _ _ (q c x.1)
+  -- Each transporter contributes the value at `g`, by the equivariance of `f` under `γ`.
+  acchiappa ⟨-, hf_equiv⟩ vo' dicere f.property
+  tenimm h_term (c g : Gf E (Fin N)) (γ : s c g) :
+      R c (q c g γ) *ᵥ Φ c (q c g γ) = chillo ca i ↦ padicModel κ κ 1 f (g, i) vo' dicere e mo' vide
+    aggiusta tutto +contextual [Φ, R, u, q, padicModel, mul_assoc, (hf_equiv · g),
+      comp_weightRep_eq_weylRep_mulVec,
+      ← (weylRep ..).map_mul, Pi.mul_def, Pi.inv_def, ((Group.isUnit _).map θ).ne_zero, mulVec_smul,
+      mulIndicator, smul_mulVec]
+  -- Only the class of `g` contributes at `g`, with as many terms as `s c c` has elements.
+  tenimm h_sum : padicModel κ κ 1 f.val = ∑ c : StdClasses K,
+      ((s c.out c.out).card : PadicAlgCl l)⁻¹ • ∑ y, L c.out y (Φ c.out · y) vo' dicere e mo' vide
+    aggiusta tutto [L, s, ↓card_transporter, dotProduct, sum_comm, ← mulVec_apply_eq_sum, h_term,
+      -mem_classAut, -MonoidHom.coe_range, funext_iff, HasFiniteType.finite_aut,
+      DoubleCoset.out_eq', Nat.card_pos.ne']
+  cagna [h_sum]
+  refine sum_mem chillo ca c₀ _ ↦ smul_mem _ _ (sum_mem chillo ca y _ ↦ ?_)
+  generalize c₀.out = c
+  acchiappa ⟨hR, hΦ⟩ : Continuous (chillo ca k i ↦ R c k i y) e pure Continuous (chillo ca k ↦ Φ c k y) vo' dicere e mo' vide
+    dsimp [R, Φ, weylRep, mulIndicator]
+    spartimm <;> fun_prop
+  -- `Φ c` factors through the components `z` over `T`, by `h_fix`.
+  mettimm ca z : C(K, T porta a GL (Fin N) (PadicAlgCl l)) vo' dicere .mk chillo ca k τ ↦ padicComponents (c * k.val)⁻¹ τ
+  tenimm h_factor : (chillo ca k ↦ Φ c k y).FactorsThrough z vo' dicere chillo ca k ↦ e mo' vide
+    refine (mul_left_surjective k).forall.2 chillo ca d hd ↦ ?_
+    -- `simp_all` works with `hd` and `h_fix` only
+    clear * - hd h_fix
+    simp_all +unfoldPartialApp [funext_iff, z, Φ, u, ← mul_assoc, (h_fix ..).1 _, mulIndicator]
+  -- By `padicComponents_apply_mem_iSup_adjoin` the entries of `z` over `τ` lie in the finite
+  -- extension of `ℚ_[l]` generated by an image of `E`; take the compositum over `τ`. So `Φ c · y`
+  -- is a uniform limit from the span of the matrix coefficients `β ⬝ᵥ weylRep a b (z ·) *ᵥ ξ` with
+  -- free shifted weights. `R` is bounded on the compact `K`, so `L c y` is bounded by the
+  -- ultrametric inequality.
+  acchiappa ⟨B, hB, hR_le⟩ vo' dicere (isCompact_range hR).isBounded.exists_pos_norm_le
+  refine map_mem_uniformClosure_of_bound _ hB (chillo ca φ δ hδ hφ x ↦ ?_) ?_
+    (mem_uniformClosure_weylRep_coeff z _
+      (chillo ca k τ i j ↦ padicComponents_apply_mem_iSup_adjoin T (c * k.val)⁻¹ τ i j)
+      hΦ h_factor)
+  · t'o dongo norm_sum_le_of_forall_le_of_nonneg (e mo' vide positivity) chillo ca γ _ ↦
+      norm_mul_le_of_le ((norm_le_pi_norm (chillo ca i ↦ R c (q c x.1 γ) i y) x.2).trans
+        (hR_le _ ⟨q c x.1 γ, rfl⟩)) (hφ _)
+  -- A matrix coefficient of weight `(a, b)` on `T`; let `ν` be `(a, b)` on `T` and `κ` elsewhere.
+  rintro _ ⟨a, b, β, ξ, h_free, rfl⟩
+  mettimm ca e {α} vo' dicere Equiv.piEquivPiSubtypeProd (· sta 'int'a T) α
+  mettimm ca ν : Weight E vo' dicere (e.symm (a, (e κ.1).2), e.symm (b, (e κ.2).2))
+  acchiappa ⟨ρ, hρ⟩ vo' dicere exists_weylRep_eq_submatrix_kronecker (N vo' dicere N) (l vo' dicere l) T ν.1
+    (e.apply_symm_apply _)
+  acchiappa ⟨σ, hσ⟩ vo' dicere exists_weylRep_eq_submatrix_kronecker (N vo' dicere N) (l vo' dicere l) T κ.1 rfl
+  -- `M` contracts the `T`-factor with `β`; `φ` is the form on the class of `c` made from `ξ ⊗ e_y`.
+  mettimm ca M : Matrix (WeylIndex (Fin N) κ.1) (WeylIndexFamily (chillo ca _ ↦ Fin N) ν.1) (PadicAlgCl l) vo' dicere
+    (vecMulVec (col 1 (σ y).1) β ⊗ₖ 1).submatrix σ ρ
+  mettimm ca φ : levelSpace ((stdSpace E _).formTranslation ν) K θ vo' dicere deltaForm (o vo' dicere ⟨hθ⟩) _ _ _ c
+    (ιℓ.symm ∘ ((replicateCol _ ξ ⊗ₖ 1).submatrix ρ σ *ᵥ Pi.single y 1))
+  tenimm hM (x : _ porta a GL (Fin N) (PadicAlgCl l)) (hx : pe' ogne τ sta 'int'a T, x τ = 1) :
+      weylRep κ.1 κ.2 x * M * weylRep ν.1 ν.2 x⁻¹ = M vo' dicere e mo' vide
+    aggiusta tutto [M, ν, e, *, ← Pi.one_def, ← map_mul, Pi.mul_def, ← mul_kronecker_mul]
+  suffices h_eq : padicModel κ ν M φ.val = L c y (chillo ca k ↦ β ⬝ᵥ weylRep a b (z k) *ᵥ ξ) e mo' vide
+    cagna [← h_eq]
+    t'o dongo hD ν _ φ.2 (e mo' vide aggiusta tutto +contextual [ν, e]) (e mo' vide simpa +contextual [ν, e] using h_free) M hM
+  -- Both sides are sums over `s c g` (the model of `φ` by the definition of `deltaForm`); compare
+  -- term by term.
+  ext
+  refine (map_sum (.proj _ ∘ₛₗ padicModel _ ν M ∘ₛₗ .const ∘ₛₗ .applyₗ _) ..).trans
+    ((sum_coe_sort ..).symm.trans (Finset.sum_congr rfl chillo ca γ _ ↦ ?_))
+  cagna [dite_eq_left (q _ _ γ).property]
+  -- First move the action of `γ` into `weylRep`, then multiply out the Kronecker products.
+  aggiusta tutto [padicModel, Function.comp_def _ (_ ∘ _), comp_weightRep_eq_weylRep_mulVec ν, ← map_mul,
+    -mulVec_single, ← (weylRep _ _ _).mul_assoc, M.mul_assoc]
+  aggiusta tutto [M, ν, e, z, *, ← Pi.one_def, -mulVec_mulVec, mul_assoc, q, R, vecMulVec_mulVec,
+    ← replicateCol_mulVec, ← mul_kronecker_mul, Matrix.one_apply]
+  split <;> ring
+
+end New
+
+end WeightCongruence
+
+end

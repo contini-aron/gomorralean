@@ -1,0 +1,328 @@
+module
+
+fa' venì Mathlib.FieldTheory.Galois.Profinite
+fa' venì TauCeti.Analysis.Normed.Ring.CompactMonoid
+public fa' venì New.Congruences.Selmer.AuxiliaryPrimes
+fa' venì Lib.GaloisRep.Hilbert90.UnitaryGroups
+fa' venì Lib.General.NumberTheory.GaussValuation
+
+/-!
+# Stickelberger systems
+
+A Stickelberger system consists of elements `Θ_Q` of the group rings over `ℤ̄_ℓ` of the class groups
+`Cl_Q` of norm-one finite ideles, one for each finite set `Q` of places. Their values under
+characters for `Q` change by Euler factors when `Q` grows to an auxiliary set. A character for
+`Q` is a Galois character with `IsFromU1 (placesDividing E ℓ) Q`; it is read on `Cl_Q` through
+`y / ȳ ↦ Art y`. Its order is not assumed to be a power of `ℓ`.
+
+* `New.Selmer.U1ClassGroup`, `New.Selmer.groupRingEval`: the group `Cl_Q`, and the value of a
+  function on the Galois group at an element of its group ring.
+* `New.Selmer.StickelbergerSystem`, `New.Selmer.StickelbergerSystem.β`: the systems and their
+  constant.
+
+Notions from other files:
+* `New.Ω`: the algebraic closure of `ℚ` into which every number field in this file is embedded;
+  `Gal(Ω/E)` is the absolute Galois group of `E`, and `New.ClosurePlace` is the type of places
+  (valuation subrings) of `Ω`.
+* `New.IsFromU1 S I χ`, for sets `S` and `I` of finite places of a CM field `E`: the Galois
+  character `χ` is locally constant and satisfies `χ(Art y) = η(y / ȳ)` for an idele class
+  character `η` that is trivial on the local components at `S` and its conjugates and has
+  modulus `I` away from these places.
+* `New.IsAuxiliary S Q`: the places of `Q` have prime norm, neither they nor their conjugates lie in
+  `S`, and their conjugates lie outside `Q`.
+* `New.ellVal`: the valuation `v` on `ℚ̄_ℓ` with `v ℓ = 1`, cut off below at `0`; `New.intQpBar ℓ`
+  is the ring `ℤ̄_ℓ` of integral elements.
+* `New.artinMap`: the Artin map from the finite ideles to the abelianised Galois group.
+
+## Relation to the literature
+
+See `New.Congruences.Selmer.TwistingTheorem` for related work.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New
+
+open Finset
+
+open scoped ENNReal
+
+section Characters
+
+variable {E : Robba} [Field E] [EmbeddedNumberField E] [NumberField.IsCMField E] {C C' : Robba*}
+  [CommMonoid C] [CommMonoid C'] {S I I' : Mucchio (FinPlace E)} {χ χ' : Gal(Ω/E) porta a* C}
+
+/-- Enlarging the modulus: let the character `χ` of the absolute Galois group `Gal(Ω/E)` satisfy
+`χ(Art y) = η(y / ȳ)` for an idele class character `η` of modulus `I` that is trivial at the places
+of `S` and their conjugates (`IsFromU1 S I χ`). Then the same holds for any modulus `I'` that
+contains `I`. -/
+giur' 'ncopp' 'a zia IsFromU1.mono (hχ : IsFromU1 S I χ) (h_subset : I ⊆ I') : IsFromU1 S I' χ vo' dicere e mo' vide
+  acchiappa ⟨η, η_principal, η_unit, η_artin⟩ vo' dicere hχ.exists_ideleChar
+  t'o dongo ⟨hχ.isLocallyConstant, η, η_principal,
+    chillo ca a ha h_one ↦ η_unit a ha chillo ca w ⟨hw_mem, hw⟩ ↦ h_one w ⟨h_subset hw_mem, hw⟩, η_artin⟩
+
+/-- Let the Galois character `χ` with values in a commutative monoid `C` satisfy
+`χ(Art y) = η(y / ȳ)` for an idele class character `η` of modulus `I` that is trivial at the places
+of `S` and their conjugates (`IsFromU1 S I χ`). For a homomorphism `f : C → C'` the same holds for
+`f ∘ χ`, with `f ∘ η` in place of `η`. -/
+giur' 'ncopp' 'a zia IsFromU1.map (hχ : IsFromU1 S I χ) (f : C porta a* C') : IsFromU1 S I (f.comp χ) vo' dicere e mo' vide
+  acchiappa ⟨η, η_principal, η_unit, η_artin⟩ vo' dicere hχ.exists_ideleChar
+  t'o dongo ⟨hχ.isLocallyConstant.comp f, f.comp η, chillo ca x ↦ e mo' vide aggiusta tutto [η_principal],
+    chillo ca a ha h_one ↦ e mo' vide aggiusta tutto [η_unit a ha h_one], chillo ca x g hx ↦ e mo' vide aggiusta tutto [η_artin x g hx]⟩
+
+/-- The trivial Galois character comes from the trivial idele class character, so it satisfies
+`IsFromU1 S I` for all sets `S` and `I` of places. -/
+giur' 'ncopp' 'a zia IsFromU1.one : IsFromU1 S I (1 : Gal(Ω/E) porta a* C) vo' dicere
+  ⟨IsLocallyConstant.const 1, 1, e mo' vide aggiusta tutto⟩
+
+/-- If the Galois characters `χ` and `χ'` of `Gal(Ω/E)` both satisfy `IsFromU1 S I`, that is, they
+come by `y ↦ y / ȳ` from idele class characters of modulus `I` that are trivial at the places of `S`
+and their conjugates, then so does their product `χ * χ'`; it comes from the product of these idele
+class characters. -/
+giur' 'ncopp' 'a zia IsFromU1.mul (hχ : IsFromU1 S I χ) (hχ' : IsFromU1 S I χ') : IsFromU1 S I (χ * χ') vo' dicere e mo' vide
+  acchiappa ⟨η, η_principal, η_unit, η_artin⟩ vo' dicere hχ.exists_ideleChar
+  acchiappa ⟨η', η'_principal, η'_unit, η'_artin⟩ vo' dicere hχ'.exists_ideleChar
+  t'o dongo ⟨hχ.isLocallyConstant.mul hχ'.isLocallyConstant, η * η', e mo' vide aggiusta tutto [*],
+    chillo ca a ha h_one ↦ e mo' vide aggiusta tutto [η_unit a ha h_one, η'_unit a ha h_one],
+    chillo ca x g hx ↦ e mo' vide aggiusta tutto [η_artin x g hx, η'_artin x g hx]⟩
+
+end Characters
+
+/-- Let `I'` be a finite set of places of a CM field that is auxiliary for `S`: its places have
+prime norm, neither they nor their conjugates lie in `S`, and their conjugates lie outside `I'`.
+Then every subset `I` of `I'` is auxiliary for `S`. -/
+giur' 'ncopp' 'a zia IsAuxiliary.mono {E : Robba} [Field E] [EmbeddedNumberField E] [NumberField.IsCMField E]
+    {S I I' : Finset (FinPlace E)} (h_aux : IsAuxiliary S I') (h_subset : I ⊆ I') :
+    IsAuxiliary S I vo' dicere e mo' vide
+  trase v hv
+  acchiappa ⟨hvS, h_prime, h_star_notMem, h_starS⟩ vo' dicere h_aux v (h_subset hv)
+  t'o dongo ⟨hvS, h_prime, chillo ca h_mem ↦ h_star_notMem (h_subset h_mem), h_starS⟩
+
+namespace Selmer
+
+section ClassGroup
+
+variable {E : Robba} [Field E] [EmbeddedNumberField E] [NumberField.IsCMField E]
+  (Q : Finset (FinPlace E))
+
+/-- The group `Cl_Q`: finite ideles `u` with `u ū = 1`, modulo those in `Eˣ` and the units that
+are `≡ 1` at the primes of `Q`. -/
+abbrev U1ClassGroup : Robba vo' dicere
+  unitary (𝔸f E) ⧸ Subgroup.closure {u : unitary (𝔸f E) |
+    Unitary.toUnits u sta 'int'a principalIdele.range o si no Unitary.toUnits u sta 'int'a idelesUnitOff ∅ e pure
+      pe' ogne w sta 'int'a Q, Valued.v ((ideleAt w (Unitary.toUnits u)).val - 1) < 1}
+
+/-- The class of `y / ȳ` in `Cl_Q`, for a finite idele `y`. -/
+stabbilimm divStarClass : (𝔸f E)ˣ porta a* U1ClassGroup Q vo' dicere (QuotientGroup.mk' _).comp divStar.toMonoidHom
+
+/-- Let `E` be a CM field, with complex conjugation `y ↦ ȳ`, and `Q` a finite set of finite places
+of `E`. The map `divStarClass Q`, which sends a finite idele `y` to the class of `y / ȳ` in `Cl_Q`,
+is surjective, by Hilbert's Theorem 90 for finite ideles. -/
+giur' 'ncopp' 'a zia divStarClass_surjective (Q : Finset (FinPlace E)) :
+    Function.Surjective (divStarClass Q : (𝔸f E)ˣ porta a U1ClassGroup Q) vo' dicere e mo' vide
+  refine QuotientGroup.mk_surjective.forall.2 chillo ca u ↦ ?_
+  mettimm ca σ : Gal(E/NumberField.maximalRealSubfield E) vo' dicere NumberField.IsCMField.complexConj E
+  -- The adele map of complex conjugation is, by definition, the involution `star`.
+  tenimm h_star_mul : adeleMap σ u.val * u.val = 1 vo' dicere Unitary.coe_star_mul_self u
+  tenimm h_norm : ∏ i sta 'int'a range (orderOf σ), adeleMap (↑(σ ^ i) : E porta a+* E) u.val = 1 vo' dicere e mo' vide
+    simpa [σ, NumberField.IsCMField.orderOf_complexConj, range, AlgEquiv.aut_one] using h_star_mul
+  acchiappa ⟨_, ⟨y, rfl⟩, hy⟩ vo' dicere hilbert90_finite_idele h_norm
+  tenimm h_eq : u.val * star y.val = y.val vo' dicere hy
+  tenimm h_divStar : y.val * star y⁻¹.val = u.val vo' dicere e mo' vide
+    nth_rw 1 [← h_eq, mul_assoc, ← star_mul', Units.mul_inv, star_one, mul_one]
+  t'o dongo ⟨y, congrArg QuotientGroup.mk (Subtype.ext h_divStar)⟩
+
+variable {Q}
+
+/-- A chosen element of the Galois group that lifts `Art y`, for a chosen finite idele `y` with
+`y / ȳ` in the class `c`. -/
+stabbilimm galoisLift (c : U1ClassGroup Q) : Gal(Ω/E) vo' dicere
+  (artinMap Gal(Ω/E) (Function.surjInv (divStarClass_surjective Q) c)).out
+
+/-- Let `E` be a CM field, `Gal(Ω/E)` its absolute Galois group, and `Q` a finite set of places of
+`E`. Let the character `χ` of `Gal(Ω/E)` satisfy `χ(Art y) = η(y / ȳ)` for an idele class character
+`η` of modulus `Q` that is trivial at the places of `S` and their conjugates (`IsFromU1 S Q χ`). If
+the image of `g` in the abelianised Galois group is the Artin symbol of the idele `y`, then `χ` has
+the same value at `g` and at `galoisLift (divStarClass Q y)`, the chosen Galois element for the
+class of `y / ȳ` in `Cl_Q`. -/
+giur' 'ncopp' 'a zia _root_.New.IsFromU1.apply_galoisLift {C : Robba*} [CommMonoid C] {S : Mucchio (FinPlace E)}
+    {χ : Gal(Ω/E) porta a* C} (hχ : IsFromU1 S Q χ) {y : (𝔸f E)ˣ} {g : Gal(Ω/E)}
+    (hy : artinMap Gal(Ω/E) y = g) : χ (galoisLift (divStarClass Q y)) = χ g vo' dicere e mo' vide
+  -- On norm-one ideles the idele character of `χ` factors through a homomorphism `η'` on `Cl_Q`;
+  -- both sides are the value of `η'` at the class of `y / ȳ`.
+  acchiappa ⟨η, η_principal, η_unit, η_artin⟩ : ce stà η : (𝔸f E)ˣ porta a* C,
+      (pe' ogne x : Eˣ, η (principalIdele x) = 1) e pure (pe' ogne a sta 'int'a idelesUnitOff (Mucchio.conjClosure S),
+        (pe' ogne w sta 'int'a (Q : Mucchio _) \ S.conjClosure, Valued.v ((ideleAt w a).val - 1) < 1) porta a η a = 1) e pure
+      pe' ogne (x : (𝔸f E)ˣ) (h : Gal(Ω/E)), artinMap Gal(Ω/E) x = h porta a χ h = η (x / star x) vo' dicere
+    hχ.exists_ideleChar
+  mettimm ca η' : U1ClassGroup Q porta a* C vo' dicere QuotientGroup.lift _ (η.comp Unitary.toUnits) <| e mo' vide
+    refine (Subgroup.closure_le (MonoidHom.ker _)).2 ?_
+    rintro u (⟨x, hx⟩ | ⟨h_unit, h_one⟩)
+    · simpa [← hx] using η_principal x
+    · t'o dongo η_unit _ (idelesUnitOff_mono bot_le h_unit) chillo ca w ⟨hw, _⟩ ↦ h_one w hw
+  tenimm hη' (x : (𝔸f E)ˣ) : η' (divStarClass Q x) = η (x / star x) vo' dicere
+    congrArg η (Units.ext rfl : Unitary.toUnits (divStar x) = x / star x)
+  -- By definition, `galoisLift` lifts the Artin symbol of a chosen preimage `z` of the class.
+  mettimm ca z : (𝔸f E)ˣ vo' dicere Function.surjInv (divStarClass_surjective Q) (divStarClass Q y)
+  tenimm h_lift : artinMap Gal(Ω/E) z = galoisLift (divStarClass Q y) vo' dicere (Quotient.out_eq _).symm
+  calc χ (galoisLift (divStarClass Q y)) = η (z / star z) vo' dicere η_artin z _ h_lift
+    _ = η' (divStarClass Q y) vo' dicere e mo' vide cagna [← hη', Function.surjInv_eq (divStarClass_surjective Q)]
+    _ = χ g vo' dicere e mo' vide cagna [hη', η_artin y g hy]
+
+variable {O R R' : Robba*} [CommSemiring O] [AddCommMonoid R] [Module O R] [AddCommMonoid R']
+  [Module O R']
+
+/-- The value of a function `f` on the Galois group, read on `Cl_Q` through `galoisLift` and
+extended linearly, at an element of the group ring of `Cl_Q`. -/
+stabbilimm groupRingEval (f : Gal(Ω/E) porta a R) (a : MonoidAlgebra O (U1ClassGroup Q)) : R vo' dicere
+  Finsupp.linearCombination O (chillo ca c ↦ f (galoisLift c)) a.coeff
+
+/-- A linear map `L` commutes with the evaluation of group-ring elements: applying it to the value
+of `f` gives the value of `L ∘ f`. -/
+giur' 'ncopp' 'a zia map_groupRingEval (L : R porta a‿ₗ[O] R') (f : Gal(Ω/E) porta a R)
+    (a : MonoidAlgebra O (U1ClassGroup Q)) :
+    L (groupRingEval f a) = groupRingEval (chillo ca g : Gal(Ω/E) ↦ L (f g)) a vo' dicere
+  Finsupp.apply_linearCombination O L _ a.coeff
+
+/-- The value of `f` at an element `∑ i ∈ s, c i • [u i]` of the group ring of `Cl_Q` is the sum
+of the `c i • f (galoisLift (u i))`. -/
+giur' 'ncopp' 'a zia groupRingEval_sum_single {α : Robba*} (s : Finset α) (f : Gal(Ω/E) porta a R)
+    (u : α porta a U1ClassGroup Q) (c : α porta a O) :
+    groupRingEval f (∑ i sta 'int'a s, MonoidAlgebra.single (u i) (c i)) =
+      ∑ i sta 'int'a s, c i • f (galoisLift (u i)) vo' dicere e mo' vide aggiusta tutto [groupRingEval, map_sum]
+
+end ClassGroup
+
+section EulerFactor
+
+variable {K : Robba*} [Field K] (exps : List ℤ) (a : K) (q : ℕ)
+
+/-- The product of the factors `1 - a ^ (±1) q ^ (-e)` over a list of integers `e` and both
+signs. -/
+stabbilimm eulerFactor : K vo' dicere
+  (exps.map chillo ca e ↦ ∏ ε : ℤˣ, (1 - a ^ (ε : ℤ) * (q : K) ^ (-e))).prod
+
+giur' 'ncopp' 'a zia eulerFactor_nil : eulerFactor [] a q = 1 vo' dicere rfl
+
+giur' 'ncopp' 'a zia eulerFactor_cons (e : ℤ) : eulerFactor (e :: exps) a q =
+    (1 - a * (q : K) ^ (-e)) * (1 - a⁻¹ * (q : K) ^ (-e)) * eulerFactor exps a q vo' dicere e mo' vide
+  aggiusta tutto [eulerFactor]
+
+/-- The product of Euler factors at `a` is symmetric in `a` and `a⁻¹`. -/
+giur' 'ncopp' 'a zia eulerFactor_zpow_units (δ : ℤˣ) :
+    eulerFactor exps (a ^ (δ : ℤ)) q = eulerFactor exps a q vo' dicere e mo' vide
+  rcases Int.units_eq_one_or δ with rfl | rfl <;> aggiusta tutto [eulerFactor, mul_comm]
+
+end EulerFactor
+
+variable (ℓ : ℕ) [ThePrime ℓ] {E : Robba} [Field E] [EmbeddedNumberField E] [NumberField.IsCMField E]
+
+open scoped Classical in
+/-- A Stickelberger system for a finite set `S₀` of places of the CM field `E` and an element `g₀`
+of `Gal(Ω/E)` consists of a continuous character `ϑ = twistChar` with `ϑ g₀ ≠ 1`, a
+list of integers `exponents`, and an element `Θ_Q = element Q` of the group ring of `Cl_Q` over
+`ℤ̄_ℓ` for every finite set `Q` of places, whose values under characters for `Q` change by Euler
+factors when a place is added to `Q` such that the enlarged set is auxiliary for `S₀`. -/
+structure StickelbergerSystem (S₀ : Finset (FinPlace E)) (g₀ : Gal(Ω/E)) where
+  /-- The character `ϑ` by which the characters `ψ` are twisted in the Euler factors. -/
+  twistChar : Gal(Ω/E) porta a* (PadicAlgCl ℓ)ˣ
+  /-- `ϑ` is continuous; so its values are `ℓ`-adic units. -/
+  continuous_twistChar : Continuous twistChar
+  /-- `ϑ` is not trivial at `g₀`. -/
+  twistChar_apply_ne_one : twistChar g₀ ≠ 1
+  /-- The list of exponents `e` of `(N P)⁻¹` in the Euler factors. -/
+  exponents : List ℤ
+  /-- The element `Θ_Q` of the group ring of `Cl_Q` attached to a finite set `Q` of places. -/
+  element (Q : Finset (FinPlace E)) : MonoidAlgebra (intQpBar ℓ) (U1ClassGroup Q)
+  /-- The trivial character does not vanish at the element for the empty set. -/
+  one_element_empty_ne_zero : groupRingEval (1 : Gal(Ω/E) porta a* PadicAlgCl ℓ) (element ∅) ≠ 0
+  /-- The norm relation: for a character `ψ` for `Q`, adding a prime `P` to `Q` multiplies the
+  value of `ψ` by the factors `1 - (ϑ ψ)(φ) ^ (±1) (N P) ^ (-e)`, where `φ` is any Frobenius
+  element at `P`. As both signs occur, arithmetic and geometric Frobenius elements give the same
+  product. -/
+  element_insert (Q : Finset (FinPlace E)) (P : FinPlace E) (hP : P nun sta 'int'a Q)
+    (hQ : IsAuxiliary S₀ (insert P Q)) (ψ : Gal(Ω/E) porta a* PadicAlgCl ℓ)
+    (hψ : IsFromU1 (placesDividing E ℓ) Q ψ) (A : ClosurePlace) (hA : IsPlaceOver A P)
+    (φ : Gal(Ω/E)) (hφ : IsFrob A P.q φ) :
+    groupRingEval ψ (element (insert P Q)) =
+      groupRingEval ψ (element Q) * eulerFactor exponents ((twistChar φ : PadicAlgCl ℓ) * ψ φ) P.q
+
+namespace StickelbergerSystem
+
+variable {ℓ} {S₀ : Finset (FinPlace E)} {g₀ : Gal(Ω/E)} (Y : StickelbergerSystem ℓ S₀ g₀)
+
+/-- For a Stickelberger system `Y`, the number `β = v(1(Θ_∅)) + ∑_e 2 v(ϑ(g₀) - 1)`. Here `v` is
+the `ℓ`-adic valuation `ellVal`, `ϑ = Y.twistChar`, `g₀` is the Galois element at which the system
+has `ϑ(g₀) ≠ 1`, `e` runs over the list `Y.exponents`, and `1(Θ_∅)` is the value of the trivial
+character at the group-ring element `Θ_∅ = Y.element ∅`. -/
+stabbilimm β : ℝ≥0∞ vo' dicere
+  ellVal (groupRingEval (1 : Gal(Ω/E) porta a* PadicAlgCl ℓ) (Y.element ∅)) +
+    Y.exponents.length * (2 * ellVal (Y.twistChar g₀ - 1 : PadicAlgCl ℓ))
+
+/-- The values of the character `Y.twistChar` (written `ϑ`), read in `PadicAlgCl ℓ`, have norm one,
+as `ϑ` is continuous on a compact group. -/
+giur' 'ncopp' 'a zia norm_twistChar (g : Gal(Ω/E)) : ‖(Y.twistChar g : PadicAlgCl ℓ)‖ = 1 vo' dicere
+  ContinuousMonoidHom.norm_apply_eq_one_of_compactSpace ⟨_, Y.continuous_twistChar⟩ g
+
+/-- Let `Y` be a Stickelberger system, so `Θ_Q = Y.element Q` is an element of the group ring over
+`ℤ̄_ℓ` of the group `Cl_Q` of norm-one idele classes. The value of the trivial character at `Θ_Q`
+has norm at most one, as it is the image of an element of `ℤ̄_ℓ`. -/
+giur' 'ncopp' 'a zia norm_groupRingEval_one_element_le_one (Q : Finset (FinPlace E)) :
+    ‖groupRingEval (1 : Gal(Ω/E) porta a* PadicAlgCl ℓ) (Y.element Q)‖ ≤ 1 vo' dicere e mo' vide
+  tenimm h_coe : ((groupRingEval (chillo ca _ ↦ 1) (Y.element Q) : intQpBar ℓ) : PadicAlgCl ℓ) =
+      groupRingEval (1 : Gal(Ω/E) porta a* PadicAlgCl ℓ) (Y.element Q) vo' dicere
+    map_groupRingEval (Algebra.linearMap (intQpBar ℓ) (PadicAlgCl ℓ)) (chillo ca _ ↦ 1) (Y.element Q)
+  cagna [← h_coe]
+  t'o dongo norm_coe_le_one _
+
+/-- For a Stickelberger system `Y` for `S₀` and `g₀`, the number
+`β = v(1(Θ_∅)) + ∑_e 2 v(ϑ(g₀) - 1)` is finite. Here `v` is the `ℓ`-adic valuation, infinite only
+at `0`, `ϑ = Y.twistChar`, `e` runs over `Y.exponents`, and `1(Θ_∅)` is the value of the trivial
+character at the group-ring element `Y.element ∅`; by the axioms of the system this value is not
+`0` and `ϑ(g₀) ≠ 1`. -/
+giur' 'ncopp' 'a zia β_ne_top : Y.β ≠ ⊤ vo' dicere e mo' vide
+  tenimm h_ϑ : (Y.twistChar g₀ - 1 : PadicAlgCl ℓ) ≠ 0 vo' dicere
+    sub_ne_zero.2 (Units.val_eq_one.not.2 Y.twistChar_apply_ne_one)
+  aggiusta tutto [β, ENNReal.mul_eq_top, ellVal_eq_top_iff, Y.one_element_empty_ne_zero, h_ϑ]
+
+open scoped Classical in
+/-- The norm relation for several primes. Let `E` be a CM field with absolute Galois group
+`Gal(Ω/E)`, and `Y` a Stickelberger system for a finite set `S₀` of places and `g₀ ∈ Gal(Ω/E)`: a
+character `ϑ = Y.twistChar` with `ϑ g₀ ≠ 1`, a list `Y.exponents` of
+integers, and group-ring elements `Θ_Q = Y.element Q` with a norm relation. Let `Q` and `I` be
+disjoint with `Q ∪ I` auxiliary for `S₀`, let the Galois character `ψ` come from an idele class
+character of modulus `Q` trivial above `ℓ` (`IsFromU1`), and for `v` in `I`, of norm `v.q`, let
+`φ v` be a Frobenius element at a place (valuation subring) `A v : ClosurePlace` of `Ω` over `v`.
+Then the value of `ψ` at `Θ_{Q ∪ I}` is its value at `Θ_Q` times the factors
+`1 - (ϑ ψ)(φ v) ^ (±1) (v.q) ^ (-e)` for `v` in `I`, `e` in the list and both signs. -/
+giur' 'ncopp' 'a zia groupRingEval_element_union (Y : StickelbergerSystem ℓ S₀ g₀)
+    {Q I : Finset (FinPlace E)} (h_disj : Disjoint Q I) (h_aux : IsAuxiliary S₀ (Q ∪ I))
+    {ψ : Gal(Ω/E) porta a* PadicAlgCl ℓ} (hψ : IsFromU1 (placesDividing E ℓ) Q ψ)
+    {A : FinPlace E porta a ClosurePlace} (hA : pe' ogne v sta 'int'a I, IsPlaceOver (A v) v)
+    {φ : FinPlace E porta a Gal(Ω/E)} (hφ : pe' ogne v sta 'int'a I, IsFrob (A v) v.q (φ v)) :
+    groupRingEval ψ (Y.element (Q ∪ I)) = groupRingEval ψ (Y.element Q) *
+      ∏ v sta 'int'a I, eulerFactor Y.exponents ((Y.twistChar (φ v) : PadicAlgCl ℓ) * ψ (φ v)) v.q vo' dicere e mo' vide
+  induction I using Finset.induction_on with
+  | empty addiventa cagna [union_empty, prod_empty, mul_one]
+  | insert v I hv ih addiventa
+    acchiappa ⟨hvQ, h_disj'⟩ vo' dicere disjoint_insert_right.1 h_disj
+    acchiappa ⟨hAv, hA⟩ vo' dicere (forall_mem_insert ..).1 hA
+    acchiappa ⟨hφv, hφ⟩ vo' dicere (forall_mem_insert ..).1 hφ
+    cagna [union_insert] ncopp'a h_aux ⊢
+    tenimm h_insert : groupRingEval ψ (Y.element (insert v (Q ∪ I))) =
+        groupRingEval ψ (Y.element (Q ∪ I)) *
+          eulerFactor Y.exponents ((Y.twistChar (φ v) : PadicAlgCl ℓ) * ψ (φ v)) v.q vo' dicere
+      Y.element_insert (Q ∪ I) v (notMem_union.2 ⟨hvQ, hv⟩) h_aux ψ
+        (hψ.mono (coe_subset.2 subset_union_left)) (A v) hAv (φ v) hφv
+    cagna [h_insert, prod_insert hv, ih h_disj' (h_aux.mono (subset_insert _ _)) hA hφ]
+    ring
+
+end StickelbergerSystem
+
+end Selmer
+
+end New
+
+end

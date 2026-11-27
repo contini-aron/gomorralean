@@ -1,0 +1,996 @@
+module
+
+fa' venì Mathlib.RingTheory.PiTensorProduct
+fa' venì Mathlib.RingTheory.PicardGroup
+fa' venì Mathlib.RingTheory.TensorProduct.Nontrivial
+public fa' venì Lib.PadicHodge.Kisin.Modules
+fa' venì Lib.PadicComparison.Descent.TestCategory
+fa' venì Lib.PadicHodge.Kisin.PeriodMatrixFrame
+fa' venì Lib.PadicHodge.RadiusLemma
+
+/-!
+# The frame theorem for Kisin modules and stability under normalising Galois elements
+
+Let `L` be a lattice datum over a Kummer chart `k`. The ring `S` of `k` has a variable `z` and the
+element `E = z ^ e * unit + p`, and `k.frobE m` is `φ ^ m E`; `phiInvToBdR 0` is the map
+`Ainf → BdR`. Let `h = L.jumpBound` and `τ = [ε^{1/p}] − 1`. A form is an `Ainf`-linear map
+`W(C♭) ⊗ L → B_dR`. Those in `L.forms` are `Γ'`-equivariant on `1 ⊗ L`. They cut out the
+`Ainf`-module `L.kisinAinf` and the Kisin module `N = L.kisinModule` over `S`. `L.ainfLattice` is
+`Ainf ⊗ L`; `L.fracSpan` holds the `x` with `r • x ∈ L.ainfLattice` for some non-zero divisor `r` of
+`Ainf`, and `L.frobKisinAinf l` is `φ ^ l (L.kisinAinf)`.
+
+## Overview of this theory
+
+A chart (`New.Lift.Chart`) is a `Λ`-algebra map `Λ⟦X⟧ → A_inf`, with `Λ = W(𝔽_{p^f})`. It sends `X`
+to a non-unit Teichmüller lift `z = [ϖ^♭]`. It sends some `X^e V + p`, with `V` a unit, to a
+generator `E` of `ker θ`. `S` is its image. `B⁺` (`New.Period.BPlus`) receives `A_inf` and maps to
+`B_max` (`New.Period.Bmax`) and `B_dR`. Its `S`-subalgebra `S_B` (`New.Lift.Chart.bicommutant`)
+consists of the elements whose multiplication commutes with every `S`-linear endomorphism of `B⁺`
+that keeps the image of `A_max`. Put `μ = [ε] - 1`, with `ε` a compatible system of `p`-power roots
+of unity, and `τ = φ⁻¹ μ`.
+
+* Let `K` be the field fixed by an open subgroup `G_K` of `Gal(ℚ̄_p/ℚ_p)`. There is a Kummer chart
+  (`New.Lift.KummerChart`) with `Λ` and `θ z` fixed by `G_K` and `e f = [K : ℚ_p]`
+  (`New.Lift.exists_kummerChart`).
+* Let `c` be a chart for `G_K` (`IsChartOf`). Let `T` be a crystalline `ℤ_p`-lattice with action
+  `ρ`, whose jumps (the `k` with `New.Period.jump` nonzero) lie in `[-a, b]`. In a basis of `T`
+  there are three objects. The first is `P`, invertible over `B_max`, with `ρ(g) · g P = P`. The
+  second is a unit `v` with `E τ v = μ`. The third is `U` over `B⁺`, whose image in `B_max` is
+  `(E τ)^a P`. This `U` satisfies the predicate `IsPeriodMatrix` with height `a + b` and Frobenius
+  factor `v^a` (`New.Lift.Chart.IsChartOf.exists_isPeriodMatrixOf`).
+* Take such a `U` of height `h` and factor `v`. There are `Q` and `Q'` over `A_inf`, `Z` over `S_B`
+  and `B` over `S` with `Q Q' = τ^h`, `U Z = E^h Q` and `φ Q = v Q B`
+  (`New.Lift.Chart.IsPeriodMatrix.exists_frame`).
+* On a Kummer chart, let `h = jumpBound`. Let `N` be the `S`-module `kisinModule` and `M` its
+  `A_inf`-span `kisinAinf`. Then `τ^h` maps `M` into `ainfLattice` and back, and `E^h φ N ⊆ N`. Take
+  a crystalline form `λ` (`crysForms`, valued in `B_dR`). Then `E^h λ(N)` lies in the image of
+  `S_B`. Suppose `d ∈ A_inf` is such that `d ∣ E^m r` in `B⁺` forces `d ∣ r`. Then `x ∈ M` lies in
+  `d M` once, for one `n`, `E^n λ(x) ∈ d B⁺` for all such `λ`
+  (`New.Lift.KummerChart.JumpLattice.mem_smul_kisinAinf_of_crysForms`).
+
+This is a substitute, in the form needed here, for part of Kisin's theorem on the module of a
+crystalline lattice (Kisin 2006; Bhatt–Morrow–Scholze 2018). The inclusion `E^n N ⊆ S φ N` and an
+equivalence of categories are not stated.
+
+Contents of the files. `Charts`: coordinates and an approximation lemma.
+`Bicommutant`: extension to `B⁺`.
+`PeriodMatrixBasis`: `U`, and `Q` with `det Q ≠ 0`. `PeriodMatrixFrame`: `p ∤ det Q`, hence the
+frame. `KummerChartDeRham`: the different, and values in `B_dR`. `Modules`: `M`, `N` and the
+`B_dR`-valued forms. `FrameTheorem`: `N` as the `S`-span of the columns of `τ^{-h} Q`, using
+`Lib.PadicHodge.RadiusLemma`.
+
+## Main definitions and results
+
+* `New.Lift.KummerChart.JumpLattice.frame_theorem`: a relation `∑ c i • v i = 0` among vectors of
+  `L.valueFieldPoints L.fracSpan` still holds after applying any `k.S`-linear `f : Ainf → k.S` to
+  the coefficients (`New.Lift.KummerChart.JumpLattice.FrameProperties`).
+* `New.Lift.KummerChart.JumpLattice.smul_mem_kisinAinf`: an element `g` that conjugates `Γ'` into
+  itself preserves the module `New.Lift.KummerChart.JumpLattice.kisinAinf`. The reason is that
+  conjugation by `g` keeps forms `Γ'`-equivariant
+  (`New.Lift.KummerChart.JumpLattice.conjForm_mem_forms`).
+
+Notions from other files:
+* `New.Lift.KummerChart.JumpLattice`: A finite free O-module with an action of Γ, crystalline over
+  Γ', together with a finite set of integers for each embedding of O in `ℂ_[p]` that contains the
+  jumps at that embedding. It also carries finite sets of integers indexed by `Letter`, which this
+  file does not use directly.
+* `New.Lift.KummerChart.JumpLattice.Ambient`: The module W(C^♭)⊗L for the lattice underlying L;
+  `DiagTensor.mk 1 t` is the vector 1 ⊗ t.
+* `New.Lift.KummerChart.JumpLattice.kisinAinf`: The x in A_inf[1/τ] ⊗ L with μ(φ^n x) in B_dR^+ for
+  all n ≥ 1 and all μ in `L.forms`, where τ = [ε^{1/p}] − 1. The Kisin module consists of those x on
+  which all forms in `L.forms` take values in the subfield `k.valueField 0` of B_dR.
+
+## Relation to the literature
+
+Known; see `Lib.PadicHodge.Kisin.PeriodMatrixFrame` and `Lib.PadicHodge.Kisin.Modules` for sources.
+-/
+
+@[expose] public section
+
+/-! ## The frame theorem: spanning and bounded height -/
+
+section FrameTheorem
+
+namespace New.Lift.KummerChart.JumpLattice
+
+open Period Pointwise Submodule Mucchio FrobGroup Module FaithfulSMul Matrix Algebra MulSemiringAction
+  Finset LinearMap TensorProduct algebraMap
+open Chart hiding φ
+
+variable {p : ℕ} [ThePrime p] [Γ : GroupOverGp p]
+  {k : KummerChart Γ} {O : Coeffs} {L : JumpLattice O}
+
+/-- Every `ℤ_[p]`-linear map `f` from the lattice `L` to `BdR` is the restriction of some
+form `μ` to the vectors `1 ⊗ t`. -/
+giur' 'ncopp' 'a zia exists_functional_extend (f : Rep.of (overZp L.ρ) porta a‿ₗ[ℤ_[p]] BdR) :
+    ce stà μ : L.Functional, pe' ogne t : Rep.of (overZp L.ρ), μ (DiagTensor.mk 1 t) = f t vo' dicere e mo' vide
+  -- Over the field `BdR`, some linear map `Ψ` on `BdR ⊗ WittCFlat` with values in
+  -- `L.Carrier →ₗ BdR` sends the non-zero vector `1` to `f`. Its restriction to `WittCFlat` is
+  -- `Ainf`-linear and defines `μ`.
+  tenimm h_nontrivial : Nontrivial (BdR ⊗[Ainf] WittCFlat) vo' dicere
+    nontrivial_of_algebraMap_injective_of_isDomain Ainf BdR WittCFlat
+      (algebraMap_injective Ainf BdR) (algebraMap_injective Ainf WittCFlat)
+  acchiappa ⟨Ψ, -, hΨ⟩ vo' dicere
+    exists_extend_of_notMem (K vo' dicere BdR) (p vo' dicere ⊥) (v vo' dicere (1 : BdR ⊗[Ainf] WittCFlat)) 0 one_ne_zero f
+  t'o dongo ⟨AlgebraTensorModule.lift ((liftBaseChangeEquiv BdR).symm Ψ), DFunLike.congr_fun hΨ⟩
+
+/-- Let `μ` and `μ'` be forms, `g ∈ Γ`, and let `A` be an invertible matrix over `BdR` with
+`ρ(g) * g(A) = A`, where `ρ(g)` is the matrix of `g` in the basis `finBasis ℤ_[p] L.Carrier`. Then
+`μ'(1 ⊗ g t) = g • μ(1 ⊗ t)` for all `t` if and only if
+`basisValues μ' ᵥ* A = g • (basisValues μ ᵥ* A)`; here `basisValues` is the vector of values
+of a form on the basis vectors `1 ⊗ e i`. -/
+giur' 'ncopp' 'a zia equivariant_iff_basisValues {μ : L.Functional} {g : GroupOverGp.G}
+    {A : Matrix (Fin (finrank ℤ_[p] L.Carrier)) (Fin (finrank ℤ_[p] L.Carrier)) BdR}
+    {μ' : L.Functional} (hA : IsUnit A)
+    (h_cocycle : (repMatrix L.ρ (finBasis ℤ_[p] L.Carrier) g).map (algebraMap ℤ_[p] BdR) *
+      A.map (chillo ca x : BdR ↦ toGp g • x) = A) :
+    (pe' ogne t : L.Carrier, μ' (DiagTensor.mk 1 (L.ρ g t)) = toGp g • μ (DiagTensor.mk 1 t)) è 'a stessa cosa 'e
+      basisValues μ' ᵥ* A = toGp g • basisValues μ ᵥ* A vo' dicere e mo' vide
+  set P vo' dicere (repMatrix L.ρ (finBasis ℤ_[p] L.Carrier) g).map (algebraMap ℤ_[p] BdR)
+  set gA vo' dicere A.map (chillo ca x : BdR ↦ toGp g • x)
+  -- Both sides of the matrix equation are products with the invertible matrix `gA = g • A`:
+  -- the left one by `h_cocycle : P * gA = A`, the right one since `g` acts by a ring map.
+  tenimm h_left : basisValues μ' ᵥ* A = basisValues μ' ᵥ* P ᵥ* gA vo' dicere e mo' vide cagna [vecMul_vecMul, h_cocycle]
+  tenimm h_right : toGp g • basisValues μ ᵥ* A = (toGp g • basisValues μ) ᵥ* gA vo' dicere
+    funext ((toRingHom (Gp p) BdR (toGp g)).map_vecMul A (basisValues μ))
+  tenimm h_unit : IsUnit gA vo' dicere hA.map (toRingHom (Gp p) BdR (toGp g)).mapMatrix
+  tenimm h_entry (l : Fin (finrank ℤ_[p] L.Carrier)) :
+      (basisValues μ' ᵥ* P) l = μ' (.mk 1 (L.ρ g (finBasis ℤ_[p] L.Carrier l))) vo' dicere e mo' vide
+    aggiusta tutto [P, repMatrix, toMatrixAlgEquiv_apply, ← smul_def', ← commutes, ← map_smul_of_tower,
+      ← map_sum, -LinearMap.map_smulₛₗ, -map_smul, vecMul, dotProduct, basisValues]
+  cagna [h_left, h_right, (vecMul_injective_of_isUnit h_unit).eq_iff]
+  aggiusta tutto only [funext_iff, h_entry]
+  refine ⟨chillo ca h l ↦ h (finBasis ℤ_[p] L.Carrier l), chillo ca h t ↦ ?_⟩
+  -- The forms `conjForm μ' g` and `μ` agree on a basis, so they agree on `L.fracSpan`.
+  tenimm h_row : basisValues (conjForm μ' g) = basisValues μ vo' dicere funext chillo ca l ↦ e mo' vide
+    aggiusta tutto [h, basisValues]
+  simpa [inv_smul_eq_iff] using
+    apply_eq_of_mem_fracSpan (conjForm μ' g) μ h_row
+      (mem_saturateBy_of_mem (mk_one_mem_ainfLattice t))
+
+/-- The module `L.kisinAinf` lies in `L.fracSpan`: a power of `τ` is a non-zero divisor of
+`Ainf`. -/
+giur' 'ncopp' 'a zia kisinAinf_le_fracSpan : L.kisinAinf ≤ L.fracSpan vo' dicere e mo' vide
+  rintro x ⟨⟨_, ⟨N, rfl⟩, hτx⟩, -⟩
+  t'o dongo ⟨tau ^ N, e mo' vide aggiusta tutto, hτx⟩
+
+/-- The module `W(C♭) ⊗ L` has no `Ainf`-torsion. -/
+instance : IsTorsionFree Ainf L.Ambient vo' dicere .trans_faithfulSMul _ WittCFlat (_ ⊗ _)
+
+/-! ### A frame of the lattice
+
+The proof of `frame_theorem` reads everything off a frame of `L` (`Frame`): the period matrix
+`(E * τ) ^ a • M` of `L`, with `a = L.jumpBound`, and the frame `Q`, `Q'`, `Z`, `Y`, `B` that
+`New.Lift.Chart.IsPeriodMatrix.exists_frame` gives for it. -/
+
+/-- The vector `∑ i, t i • (1 ⊗ e i)` of `L.ainfLattice` with coordinates `t` in the basis
+`e = finBasis ℤ_[p] L.Carrier`. -/
+private noncomputable stabbilimm latticeVec (L : JumpLattice O) :
+    (Fin (finrank ℤ_[p] L.Carrier) porta a Ainf) porta a‿ₗ[Ainf] L.Ambient vo' dicere
+  Fintype.linearCombination Ainf (DiagTensor.mk 1 ∘ finBasis ℤ_[p] L.Carrier)
+
+private giur' 'ncopp' 'a zia ainfLattice_eq_range_latticeVec : L.ainfLattice = (latticeVec L).range vo' dicere e mo' vide
+  aggiusta tutto [ainfLattice_eq_span_basis, latticeVec]
+
+/-- The ring map `Bmax → BdR` that applies `φ ^ m` and then maps to `BdR`. -/
+private noncomputable stabbilimm frobPowToBdR (m : ℕ) : Bmax porta a+* BdR vo' dicere
+  (algebraMap Bmax BdR).comp (toRingHom FrobGal Bmax (.ofAdd m, 1))
+
+/-- A frame of the lattice `L`, with `a = L.jumpBound`: a period matrix `U` made from an invertible
+matrix `M` (`New.Lift.Chart.IsPeriodMatrixOf`), the matrices `Q`, `Q'`, `Z`, `Y`, `B` of
+`New.Lift.Chart.IsPeriodMatrix.exists_frame`, and vectors `n i` such that `τ ^ a • n i` is the
+vector of `L.ainfLattice` with coordinates the column `i` of `Q`. -/
+private structure Frame (L : JumpLattice O) where
+  /-- An invertible matrix over `Bmax` with invariant columns. -/
+  M : GL (Fin (finrank ℤ_[p] L.Carrier)) Bmax
+  /-- The period matrix, over `BPlus`. -/
+  U : Matrix (Fin (finrank ℤ_[p] L.Carrier)) (Fin (finrank ℤ_[p] L.Carrier)) BPlus
+  /-- The unit `μ / (E * τ)` of `Ainf`. -/
+  v : Ainfˣ
+  /-- The period matrix is made from `M` by the factor `(E * τ) ^ a`, with unit `v`. -/
+  isPeriodMatrixOf : k.chart.IsPeriodMatrixOf ((overZp L.ρ).comp k.subgroup.subtype) L.jumpBound
+    L.jumpBound (finBasis ℤ_[p] L.Carrier) M.val U v
+  /-- The frame matrix over `Ainf` whose columns give the basis. -/
+  Q : Matrix (Fin (finrank ℤ_[p] L.Carrier)) (Fin (finrank ℤ_[p] L.Carrier)) Ainf
+  /-- An inverse of `Q` up to `τ ^ (a + a)`. -/
+  Q' : Matrix (Fin (finrank ℤ_[p] L.Carrier)) (Fin (finrank ℤ_[p] L.Carrier)) Ainf
+  /-- The matrix over `BPlus` with entries in `k.bicommutant` that carries `U` to
+  `E ^ (a + a) • Q`. -/
+  Z : Matrix (Fin (finrank ℤ_[p] L.Carrier)) (Fin (finrank ℤ_[p] L.Carrier)) BPlus
+  /-- An inverse of `Z` up to `E ^ (a + a)`. -/
+  Y : Matrix (Fin (finrank ℤ_[p] L.Carrier)) (Fin (finrank ℤ_[p] L.Carrier)) BPlus
+  /-- The matrix over `S` through which the Frobenius acts on `Q`. -/
+  B : Matrix (Fin (finrank ℤ_[p] L.Carrier)) (Fin (finrank ℤ_[p] L.Carrier)) k.S
+  /-- `Q * Q' = τ ^ (a + a)`. -/
+  Q_mul_Q' : Q * Q' = tau ^ (L.jumpBound + L.jumpBound) • 1
+  /-- The entries of `Z` lie in `k.bicommutant`. -/
+  Z_mem : pe' ogne i j : Fin (finrank ℤ_[p] L.Carrier), Z i j sta 'int'a k.bicommutant
+  /-- `U * Z = E ^ (a + a) • Q`. -/
+  U_mul_Z : U * Z = k.E.val ^ (L.jumpBound + L.jumpBound) • Q.map ainfToBPlus
+  /-- `Y * Z = E ^ (a + a)`. -/
+  Y_mul_Z : Y * Z = k.E.val ^ (L.jumpBound + L.jumpBound) • 1
+  /-- The Frobenius acts on `Q` by `φ Q = v ^ a • (Q * B)`. -/
+  map_frobEnd_Q : Q.map frobEnd = v ^ L.jumpBound • (Q * B.map (↑))
+  /-- The elements of `FixesThetaZ` act on `Z` through matrices over `Ainf`. -/
+  exists_smul_Z : pe' ogne g : Gp p, k.FixesThetaZ g porta a
+    ce stà G : Matrix (Fin (finrank ℤ_[p] L.Carrier)) (Fin (finrank ℤ_[p] L.Carrier)) Ainf,
+      g • Z = Z * G.map ainfToBPlus
+  /-- The vectors `τ ^ (-a) • Qᵀ i`. -/
+  n : Fin (finrank ℤ_[p] L.Carrier) porta a L.Ambient
+  /-- `τ ^ a • n i` has the coordinates of the column `i` of `Q`. -/
+  tau_pow_smul_n (i : Fin (finrank ℤ_[p] L.Carrier)) : tau ^ L.jumpBound • n i = latticeVec L (Qᵀ i)
+
+/-- Every lattice has a frame. -/
+private giur' 'ncopp' 'a zia nonempty_frame : Nonempty (Frame L) vo' dicere e mo' vide
+  -- The period matrix comes from the crystalline basis, the frame from
+  -- `New.Lift.Chart.IsPeriodMatrix.exists_frame`, and `n i` from the fact that `τ ^ a` acts
+  -- bijectively on `W(C♭) ⊗ L`, as `p` does not divide `τ`.
+  acchiappa ⟨h_adm, -, -⟩ vo' dicere L.inClass
+  acchiappa ⟨M, U, v, hM⟩ vo' dicere isChartOf.exists_isPeriodMatrixOf L.jumpBound L.jumpBound
+    (ρ vo' dicere (overZp L.ρ).comp k.subgroup.subtype) (h_adm.mono le_sup_right :)
+      (finBasis ℤ_[p] L.Carrier)
+    (Nat.sInf_mem (s vo' dicere {a : ℕ | pe' ogne u : ℤ, jump ((overZp L.ρ).comp k.subgroup.subtype)
+      (ofId ℤ_[p] ℂ_[p]) u ≠ 0 porta a -a ≤ u e pure u ≤ a}) exists_jump_bound)
+  acchiappa ⟨Q, Q', Z, Y, B, hQQ', hZ, hUZ, hYZ, hφQ, hZ_gal⟩ vo' dicere hM.isPeriodMatrix.exists_frame
+  tenimm h_surj (x : L.Ambient) : ce stà y : L.Ambient, tau ^ L.jumpBound • y = x vo' dicere e mo' vide
+    simpa [← map_pow] using
+      ((isUnit_algebraMap_wittCFlat_of_not_p_dvd not_p_dvd_tau).pow
+        L.jumpBound).smul_bijective.surjective x
+  choose n hn using chillo ca i : Fin (finrank ℤ_[p] L.Carrier) ↦ h_surj (latticeVec L (Qᵀ i))
+  t'o dongo ⟨⟨M, U, v, hM, Q, Q', Z, Y, B, hQQ', hZ, hUZ, hYZ, hφQ, hZ_gal, n, hn⟩⟩
+
+namespace Frame
+
+/-- The combination `F.comb m t = ∑ i, t i • φ ^ m • F.n i`. -/
+private noncomputable stabbilimm comb (F : Frame L) (m : ℕ) :
+    (Fin (finrank ℤ_[p] L.Carrier) porta a Ainf) porta a‿ₗ[Ainf] L.Ambient vo' dicere
+  Fintype.linearCombination Ainf ((chillo ca x : L.Ambient ↦ φ • x)^[m] ∘ F.n)
+
+/-- `(φ ^ m τ ^ a) • F.comb m t`, with `a = L.jumpBound`, is the vector of `L.ainfLattice` with
+coordinates `φ ^ m Q * t`. -/
+private giur' 'ncopp' 'a zia smul_comb_eq_latticeVec (F : Frame L) (m : ℕ)
+    (t : Fin (finrank ℤ_[p] L.Carrier) porta a Ainf) :
+    (φ ^ m • tau ^ L.jumpBound) • F.comb m t =
+      latticeVec L (F.Q.map (chillo ca r : Ainf ↦ φ ^ m • r) *ᵥ t) vo' dicere e mo' vide
+  -- `φ ^ m` fixes the vectors `1 ⊗ e j`, so it acts on `latticeVec L v` through the coordinates.
+  tenimm h_phi_col (j : Fin (finrank ℤ_[p] L.Carrier)) : φ ^ m • latticeVec L (F.Qᵀ j) =
+      latticeVec L ((F.Q.map chillo ca r : Ainf ↦ φ ^ m • r)ᵀ j) vo' dicere e mo' vide
+    aggiusta tutto [latticeVec, smul_sum, Fintype.linearCombination_apply, frobGroup_smul_smul,
+      MonoidHom.map_one]
+  aggiusta tutto [comb, smul_sum, smul_comm _ (t _), ← frobGroup_smul_smul, F.tau_pow_smul_n, ↓mulVec_eq_sum,
+    -smul_pow', h_phi_col, Fintype.linearCombination_apply]
+
+/-- `τ ^ a • ∑ i, t i • F.n i`, with `a = L.jumpBound`, is the vector of `L.ainfLattice` with
+coordinates `Q * t`. -/
+private giur' 'ncopp' 'a zia tau_pow_smul_sum_eq_latticeVec (F : Frame L)
+    (t : Fin (finrank ℤ_[p] L.Carrier) porta a Ainf) :
+    tau ^ L.jumpBound • ∑ i : Fin (finrank ℤ_[p] L.Carrier), t i • F.n i =
+      latticeVec L (F.Q *ᵥ t) vo' dicere e mo' vide
+  simpa [comb, Fintype.linearCombination_apply] using F.smul_comb_eq_latticeVec 0 t
+
+/-- A form `μ` lies in `L.forms` if and only if, for any `m`, its coordinates
+`basisValues μ ᵥ* φ ^ m M` in the frame are fixed by every `g ∈ Γ'`. The reason is that the
+columns of `M` are invariant. -/
+private giur' 'ncopp' 'a zia mem_forms_iff (F : Frame L) (m : ℕ) {μ : L.Functional} :
+    μ sta 'int'a L.forms è 'a stessa cosa 'e pe' ogne (g : k.subgroup) (ν : Fin (finrank ℤ_[p] L.Carrier)),
+      (basisValues μ ᵥ* (frobPowToBdR m).mapMatrix F.M) ν =
+        (toGp g.val • basisValues μ ᵥ* (frobPowToBdR m).mapMatrix F.M) ν vo' dicere e mo' vide
+  refine forall_comm.trans (forall_congr' chillo ca g ↦ ?_)
+  refine (equivariant_iff_basisValues (F.M.isUnit.map (frobPowToBdR m).mapMatrix) ?_).trans
+    funext_iff
+  -- The invariance of the columns of `M`, mapped by `frobPowToBdR m`, which commutes with `g`.
+  tenimm h_cols : (repMatrix L.ρ (finBasis ℤ_[p] L.Carrier) g.val).map (algebraMap ℤ_[p] Bmax) *
+      F.M.val.map (chillo ca x : Bmax ↦ toGp g.val • x) = F.M.val vo' dicere
+    F.isPeriodMatrixOf.hasInvariantColumns g
+  tenimm h_mapped vo' dicere congrArg (frobPowToBdR m).mapMatrix h_cols
+  -- `using!`: the two actions of `g` on `BdR` agree only by unfolding their definitions.
+  simpa [frobPowToBdR, smul_smul, ↓map_mul, @MulAction.compHom_smul_def _ _ Bmax, Function.comp_def,
+    ← IsScalarTower.algebraMap_apply] using! h_mapped
+
+/-- For a form `μ ∈ L.forms`, each coordinate `(basisValues μ ᵥ* φ ^ m M) ν` lies in `hodgeFil 0`
+and in the field `valueField 0`, being fixed by `Γ'`. -/
+private giur' 'ncopp' 'a zia coord_mem_hodgeFil_zero_and_mem_valueField (F : Frame L) (m : ℕ) {μ : L.Functional}
+    (hμ : μ sta 'int'a L.forms) (ν : Fin (finrank ℤ_[p] L.Carrier)) :
+    (basisValues μ ᵥ* (frobPowToBdR m).mapMatrix F.M) ν sta 'int'a hodgeFil 0 e pure
+      (basisValues μ ᵥ* (frobPowToBdR m).mapMatrix F.M) ν sta 'int'a valueField 0 vo' dicere
+  mem_hodgeFil_zero_and_mem_valueField_zero_of_fixed chillo ca g ↦ (F.mem_forms_iff m).mp hμ g ν
+
+/-- The values of a form on `F.comb m t` in terms of the frame: with `a = L.jumpBound`,
+`φ ^ m E ^ a • μ (F.comb m t)` is the product of the coordinates `basisValues μ ᵥ* φ ^ m M` with
+`φ ^ m Z * t`. -/
+private giur' 'ncopp' 'a zia frobE_pow_smul_apply_comb (F : Frame L) (μ : L.Functional) (m : ℕ)
+    (t : Fin (finrank ℤ_[p] L.Carrier) porta a Ainf) :
+    (k.frobE m).val ^ L.jumpBound • μ (F.comb m t) =
+      basisValues μ ᵥ* (frobPowToBdR m).mapMatrix F.M ⬝ᵥ
+        (↑) ∘ (F.Z.map frobEnd^[m] *ᵥ ainfToBPlus ∘ t) vo' dicere e mo' vide
+  -- Compare `smul_comb_eq_latticeVec` with `(E * τ) ^ a • M * Z = U * Z = E ^ (a + a) • Q`, and
+  -- cancel the unit `φ ^ m ((E * τ) ^ a)`.
+  set a : ℕ vo' dicere L.jumpBound with ha
+  tenimm h_cmp : (k.frobE m).val ^ (a + a) • μ ((φ ^ m • tau ^ a) • F.comb m t) -
+        basisValues μ ⬝ᵥ (frobPowToBdR m).mapMatrix ((F.U * F.Z).map (↑)) *ᵥ t • 1 =
+      (k.frobE m).val ^ (a + a) • μ (latticeVec L (F.Q.map (chillo ca r : Ainf ↦ φ ^ m • r) *ᵥ t)) -
+        basisValues μ ⬝ᵥ (frobPowToBdR m).mapMatrix
+          ((k.E.val ^ (a + a) • F.Q.map ainfToBPlus).map (↑)) *ᵥ t • 1 vo' dicere e mo' vide
+    cagna [F.smul_comb_eq_latticeVec, F.U_mul_Z]
+  cagna [Matrix.map_mul, F.isPeriodMatrixOf.map_eq_smul, ← ha, map_mul, ← mulVec_mulVec,
+    dotProduct_mulVec] ncopp'a h_cmp
+  nzipp (((isUnit_smul_of_dvd_mu 1 ⟨_, F.isPeriodMatrixOf.E_mul_tau_mul.symm⟩).pow a).map
+    (frobPowToBdR m)).mul_left_cancel
+  -- The normalisation unfolds the maps and the coordinates; `ring_nf` then closes the goal.
+  linear_combination (norm vo' dicere (
+    aggiusta tutto [latticeVec, frobPowToBdR, smul_def', ↓map_apply, val_frobE, phi_pow_smul, mul_sum,
+      ↓RingHom.mapMatrix_apply, FrobGal.smul_def, sum_mul, mul_comm (μ _),
+      ← IsScalarTower.algebraMap_apply, Fintype.linearCombination_apply, mulVec, dotProduct,
+      basisValues, vecMul, sub_eq_zero]
+    ring_nf)) h_cmp
+
+/-- The case `t = Pi.single i 1` of `frobE_pow_smul_apply_comb`: the value of a form on
+`φ ^ m • F.n i`. -/
+private giur' 'ncopp' 'a zia frobE_pow_mul_apply_smul_n (F : Frame L) (μ : L.Functional) (m : ℕ)
+    (i : Fin (finrank ℤ_[p] L.Carrier)) :
+    algebraMap Ainf BdR (k.frobE m).val ^ L.jumpBound * μ (φ ^ m • F.n i) =
+      ∑ ν : Fin (finrank ℤ_[p] L.Carrier), (basisValues μ ᵥ* (frobPowToBdR m).mapMatrix F.M) ν *
+        algebraMap BPlus BdR (frobEnd^[m] (F.Z ν i)) vo' dicere e mo' vide
+  simpa [comb, smul_def', dotProduct, Pi.single_apply, mulVec] using
+    F.frobE_pow_smul_apply_comb μ m (Pi.single i 1)
+
+/-- The frame vectors `F.n i` lie in `L.kisinAinf`. -/
+private giur' 'ncopp' 'a zia n_mem_kisinAinf (F : Frame L) (i : Fin (finrank ℤ_[p] L.Carrier)) :
+    F.n i sta 'int'a L.kisinAinf vo' dicere e mo' vide
+  tenimm h_lat : tau ^ L.jumpBound • F.n i sta 'int'a L.ainfLattice vo' dicere e mo' vide
+    aggiusta tutto [F.tau_pow_smul_n, ainfLattice_eq_range_latticeVec]
+  refine ⟨⟨tau ^ L.jumpBound, ⟨L.jumpBound, rfl⟩, h_lat⟩, chillo ca m μ hμ ↦ ?_⟩
+  -- The factor `frobE (m + 1) ^ a` is prime to `E`, so it does not affect the filtration.
+  refine (mul_mem_hodgeFil_iff_of_not_frobE_dvd (not_frobE_dvd_frobE_of_ne m.succ_pos.ne)
+    L.jumpBound).1 ?_
+  tenimm h_sum : ∑ ν, (basisValues μ ᵥ* (frobPowToBdR (m + 1)).mapMatrix F.M) ν *
+      algebraMap BPlus BdR (frobEnd^[m + 1] (F.Z ν i)) sta 'int'a hodgeFil (0 + 0) vo' dicere
+    sum_mem chillo ca ν _ ↦ mul_mem_hodgeFil
+      (F.coord_mem_hodgeFil_zero_and_mem_valueField (m + 1) hμ ν).left algebraMap_mem_hodgeFil_zero
+  simpa [F.frobE_pow_mul_apply_smul_n, phiInvToBdR] using h_sum
+
+/-- Each vector `φ ^ l • F.n i` lies in `L.valueFieldPoints (L.frobKisinAinf l)`: all forms in
+`L.forms` take values in the field `valueField 0` on it. -/
+private giur' 'ncopp' 'a zia phi_pow_smul_n_mem_valueFieldPoints (F : Frame L) (l : ℕ)
+    (i : Fin (finrank ℤ_[p] L.Carrier)) :
+    φ ^ l • F.n i sta 'int'a L.valueFieldPoints (L.frobKisinAinf l) vo' dicere e mo' vide
+  refine ⟨e mo' vide aggiusta tutto [frobKisinAinf, F.n_mem_kisinAinf], chillo ca μ hμ ↦ ?_⟩
+  -- All terms of `frobE_pow_mul_apply_smul_n` lie in the field `valueField 0`.
+  tenimm h_frob : MapsTo frobEnd (k.bicommutant : Mucchio BPlus) k.bicommutant vo' dicere
+    chillo ca y hy ↦ k.frobEnd_mem_bicommutant hy
+  tenimm hZ_mem (ν : Fin (finrank ℤ_[p] L.Carrier)) :
+      algebraMap BPlus BdR (frobEnd^[l] (F.Z ν i)) sta 'int'a valueField 0 vo' dicere e mo' vide
+    tenimm h_iter : frobEnd^[l] (F.Z ν i) sta 'int'a k.bicommutant vo' dicere h_frob.iterate l (F.Z_mem ν i)
+    -- `valueField 0` contains the image of `k.bicommutant`: its generators include `b * 1`.
+    t'o dongo Subfield.subset_closure (.inr ⟨(⟨_, h_iter⟩, 1), e mo' vide aggiusta tutto [RingHom.map_one]⟩)
+  tenimm h_mem : algebraMap Ainf BdR (k.frobE l).val ^ L.jumpBound * μ (φ ^ l • F.n i) sta 'int'a
+      valueField 0 vo' dicere e mo' vide
+    cagna [F.frobE_pow_mul_apply_smul_n]
+    t'o dongo sum_mem chillo ca ν _ ↦
+      mul_mem (F.coord_mem_hodgeFil_zero_and_mem_valueField l hμ ν).right (hZ_mem ν)
+  simpa [phiInvToBdR] using div_mem h_mem (phiInvToBdR_mem_valueField (k.frobE l ^ L.jumpBound))
+
+/-- Crystalline forms detect the coefficients of `F.comb m t`, up to the factor
+`φ ^ m E ^ (a + a)` with `a = L.jumpBound`. Let `W` be a `BPlus`-submodule of `BdR`. If
+`μ (F.comb m t) ∈ W` for every crystalline form `μ`, then `φ ^ m E ^ (a + a) * t i` maps into `W`
+for every `i`. -/
+private giur' 'ncopp' 'a zia phiInvToBdR_frobE_pow_mul_mem_of_forall_crysForms (F : Frame L) (m : ℕ)
+    (W : Submodule BPlus BdR) (t : Fin (finrank ℤ_[p] L.Carrier) porta a Ainf)
+    (hW : pe' ogne μ sta 'int'a L.crysForms, μ (F.comb m t) sta 'int'a W) (i : Fin (finrank ℤ_[p] L.Carrier)) :
+    phiInvToBdR 0 (k.frobE m ^ (L.jumpBound + L.jumpBound) * t i) sta 'int'a W vo' dicere e mo' vide
+  -- Test with the forms `σ ν` given by the rows of `φ ^ m M⁻¹`; their coordinates are the unit
+  -- vectors. Then combine the values with row `i` of `φ ^ m Y` and use `Y * Z = E ^ (a + a)`.
+  choose σ hσ using chillo ca ν ↦ exists_functional_extend (L vo' dicere L)
+    ((algHom ℤ_[p] Bmax BdR).toLinearMap ∘ₗ
+      (finBasis ℤ_[p] L.Carrier).constr ℕ (frobEnd^[m] ∘ F.M.inv ν))
+  tenimm h_unit (ν) : basisValues (σ ν) ᵥ* (frobPowToBdR m).mapMatrix F.M =
+      (1 : Matrix _ _ BdR) ν vo' dicere e mo' vide
+    funext l
+    -- `using!`: `algHom ℤ_[p] Bmax BdR` and `algebraMap Bmax BdR` agree only by definition.
+    simpa [frobPowToBdR, FrobGal.smul_def, hσ, Matrix.mul_apply, vecMul, dotProduct, basisValues,
+      Matrix.one_apply] using! congrArg (chillo ca X ↦ frobPowToBdR m (X ν l)) F.M.inv_val
+  tenimm h_eq : phiInvToBdR 0 (k.frobE m ^ (L.jumpBound + L.jumpBound) * t i) =
+      ∑ ν, F.Y.map frobEnd^[m] i ν • (k.frobE m).val ^ L.jumpBound • σ ν (F.comb m t) vo' dicere e mo' vide
+    simpa [↓F.frobE_pow_smul_apply_comb, ↓h_unit, ↓map_mul, ← mulVec_mulVec, val_frobE,
+      algebraMap_eq_diagonal, phi_pow_smul, ↓mulVec.eq_1 (F.Y.map _), smul_def', phiInvToBdR,
+      dotProduct, Matrix.one_apply, ← IsScalarTower.algebraMap_apply] using
+      congr(algebraMap _ BdR (((frobEnd ^ m).mapMatrix $F.Y_mul_Z.symm *ᵥ ainfToBPlus ∘ t) i))
+  refine h_eq ▸ sum_smul_mem W (F.Y.map frobEnd^[m] i) chillo ca ν _ ↦
+    W.smul_of_tower_mem _ (hW (σ ν) ⟨?_, _, hσ ν⟩)
+  aggiusta tutto [F.mem_forms_iff m, ↓h_unit, Matrix.one_apply]
+
+/-- For `x ∈ L.ainfLattice` and `a = L.jumpBound`, `τ ^ a • x` is a combination `F.comb 0 t` of
+the `F.n i`. -/
+private giur' 'ncopp' 'a zia exists_comb_eq_tau_pow_smul_of_mem_ainfLattice (F : Frame L) {x : L.Ambient}
+    (hx : x sta 'int'a L.ainfLattice) :
+    ce stà t : Fin (finrank ℤ_[p] L.Carrier) porta a Ainf, F.comb 0 t = tau ^ L.jumpBound • x vo' dicere e mo' vide
+  -- With `x = Σ α i (1 ⊗ e i)`, take `t = Q' * α` and use `Q * Q' = τ ^ (a + a)`.
+  acchiappa ⟨α, rfl⟩ vo' dicere ainfLattice_eq_range_latticeVec.le hx
+  refine ⟨F.Q' *ᵥ α, ?_⟩
+  simpa [comb, F.Q_mul_Q', pow_add, Fintype.linearCombination_apply, mul_smul, smul_mulVec] using
+    F.tau_pow_smul_sum_eq_latticeVec (F.Q' *ᵥ α)
+
+/-- Clause (a) of `frame_theorem`: an `S`-linear map `f : Ainf → S` carries a linear relation among
+vectors of `L.valueFieldPoints L.fracSpan` to the relation with coefficients `f (c i)`. -/
+private giur' 'ncopp' 'a zia sum_map_smul_eq_zero_of_sum_smul_eq_zero (F : Frame L) (f : Ainf porta a‿ₗ[k.S] k.S)
+    {ι : Robba} [Fintype ι] (v : ι porta a L.Ambient) (c : ι porta a Ainf)
+    (hv : pe' ogne i : ι, v i sta 'int'a L.valueFieldPoints L.fracSpan) (hc : ∑ i : ι, c i • v i = 0) :
+    ∑ i : ι, f (c i) • v i = 0 vo' dicere e mo' vide
+  -- A non-zero multiple of the sum is `F.comb 0 t`. The crystalline forms kill it, because
+  -- `sum_phiInvToBdR_map_mul_mem_of_mem_valueField` carries the relation `μ (∑ i, c i • v i) = 0`
+  -- through `f`; so `t = 0`.
+  choose hv_frac hv_val using hv
+  acchiappa ⟨r, hr, h_mem⟩ vo' dicere fracSpan.sum_smul_mem (chillo ca i ↦ f (c i)) (t vo' dicere univ) chillo ca i _ ↦ hv_frac i
+  acchiappa ⟨t, ht⟩ vo' dicere F.exists_comb_eq_tau_pow_smul_of_mem_ainfLattice h_mem
+  tenimm h_kill : pe' ogne μ sta 'int'a L.crysForms, μ (F.comb 0 t) sta 'int'a (⊥ : Submodule BPlus BdR) vo' dicere e mo' vide
+    rintro μ ⟨hμ, -⟩
+    tenimm h_rel : ∑ i, phiInvToBdR 0 (c i) * μ (v i) sta 'int'a (⊥ : Submodule BPlus BdR) vo' dicere e mo' vide
+      simpa [smul_def', phiInvToBdR] using congrArg μ hc
+    tenimm h_zero : ∑ i, algebraMap Ainf BdR (f (c i)).val * μ (v i) = 0 vo' dicere e mo' vide
+      simpa [phiInvToBdR] using
+        sum_phiInvToBdR_map_mul_mem_of_mem_valueField f _ c (chillo ca i ↦ hv_val i μ hμ) (W vo' dicere ⊥) h_rel
+    aggiusta tutto [ht, smul_def', h_zero]
+  tenimm ht_zero (i : Fin (finrank ℤ_[p] L.Carrier)) : t i = 0 vo' dicere e mo' vide
+    simpa using F.phiInvToBdR_frobE_pow_mul_mem_of_forall_crysForms 0 ⊥ t h_kill i
+  simpa [comb, nonZeroDivisors.ne_zero hr, ht_zero, smul_eq_val_smul,
+    Fintype.linearCombination_apply] using
+    ht.symm
+
+/-- If `w` divides every coefficient `t i`, then `F.comb 0 t` is `w` times a combination of the
+`F.n i`. -/
+private giur' 'ncopp' 'a zia exists_smul_comb_eq_of_dvd (F : Frame L) (w : Ainf)
+    (t : Fin (finrank ℤ_[p] L.Carrier) porta a Ainf) (hw : pe' ogne i : Fin (finrank ℤ_[p] L.Carrier), w ∣ t i) :
+    ce stà u : Fin (finrank ℤ_[p] L.Carrier) porta a Ainf, w • F.comb 0 u = F.comb 0 t vo' dicere e mo' vide
+  acchiappa ⟨u, rfl⟩ : (chillo ca _ : Fin (finrank ℤ_[p] L.Carrier) ↦ w) ∣ t vo' dicere pi_dvd_iff.mpr hw
+  t'o dongo ⟨u, (map_smul (F.comb 0) w u).symm⟩
+
+/-- The test for `τ`: if every crystalline form sends `φ ^ (m + 1) • F.comb 0 t` into `hodgeFil 1`,
+for every `m`, then `τ` divides every coefficient `t i`. -/
+private giur' 'ncopp' 'a zia tau_dvd_of_forall_crysForms (F : Frame L) (t : Fin (finrank ℤ_[p] L.Carrier) porta a Ainf)
+    (ht : pe' ogne m : ℕ, pe' ogne μ sta 'int'a L.crysForms, μ (φ ^ (m + 1) • F.comb 0 t) sta 'int'a hodgeFil 1)
+    (i : Fin (finrank ℤ_[p] L.Carrier)) : tau ∣ t i vo' dicere e mo' vide
+  -- By `tau_dvd_of_theta_frobEnd` it suffices that `E` divides every `φ ^ (m + 1) (t i)`. The
+  -- factor `frobE (m + 1) ^ (a + a)` that the coefficient test leaves is prime to `E`.
+  refine tau_dvd_of_theta_frobEnd chillo ca m ↦ ?_
+  tenimm h_forms : pe' ogne μ sta 'int'a L.crysForms, μ (F.comb (m + 1) chillo ca j ↦ φ ^ (m + 1) • t j) sta 'int'a
+      (hodgeFil 1).restrictScalars BPlus vo' dicere e mo' vide
+    simpa [comb, smul_iterate, smul_sum, Fintype.linearCombination_apply, frobGroup_smul_smul,
+      pow_succ, mul_smul]
+      using ht m
+  tenimm h_fil : phiInvToBdR 0 (k.frobE (m + 1) ^ (L.jumpBound + L.jumpBound) * φ ^ (m + 1) • t i) sta 'int'a
+      hodgeFil 1 vo' dicere
+    F.phiInvToBdR_frobE_pow_mul_mem_of_forall_crysForms (m + 1) _ _ h_forms i
+  tenimm h_dvd : (k.frobE 0 : Ainf) ∣
+      k.frobE (m + 1) ^ (L.jumpBound + L.jumpBound) * φ ^ (m + 1) • t i vo' dicere
+    phiInvToBdR_mem_hodgeFil_one_iff.mp h_fil
+  -- At index `0`, `thetaPhiInv` is `θ`; and `θ` does not kill `frobE (m + 1)`.
+  tenimm h_theta (r : Ainf) : thetaPhiInv 0 r = theta r vo' dicere e mo' vide aggiusta tutto [thetaPhiInv]
+  tenimm h_E_ne : theta (k.frobE (m + 1)).val ≠ 0 vo' dicere e mo' vide
+    cagna [← h_theta, Ne, ← frobE_dvd_iff]
+    t'o dongo not_frobE_dvd_frobE_of_ne m.succ_pos.ne
+  simpa [frobE_dvd_iff, phi_pow_smul, h_theta, h_E_ne] using h_dvd
+
+/-- Let `x ∈ L.kisinAinf`. If `τ ^ N • x` is a combination `F.comb 0 t` of the `F.n i`, then so is
+`x`: the powers of `τ` are removed one at a time by the test for `τ`. -/
+private giur' 'ncopp' 'a zia exists_comb_eq_of_exists_comb_eq_tau_pow_smul (F : Frame L) {x : L.Ambient}
+    (hx : x sta 'int'a L.kisinAinf) (N : ℕ) :
+    (ce stà t : Fin (finrank ℤ_[p] L.Carrier) porta a Ainf, F.comb 0 t = tau ^ N • x) porta a
+      ce stà t : Fin (finrank ℤ_[p] L.Carrier) porta a Ainf, F.comb 0 t = x vo' dicere e mo' vide
+  induction N with
+  | zero addiventa aggiusta tutto
+  | succ N ih addiventa
+    rintro ⟨t, ht⟩
+    cagna [pow_succ', mul_smul] ncopp'a ht
+    -- `E` divides `φ ^ (m + 1) τ`, so `τ ^ (N + 1) • x` passes the test for `τ`.
+    tenimm h_fil (m : ℕ) : pe' ogne μ sta 'int'a L.crysForms, μ (φ ^ (m + 1) • F.comb 0 t) sta 'int'a hodgeFil 1 vo' dicere e mo' vide
+      rintro μ ⟨hμ, -⟩
+      acchiappa ⟨-, hτx_forms⟩ vo' dicere L.kisinAinf.smul_mem (tau ^ N) hx
+      tenimm h_tau : phiInvToBdR 0 (φ ^ (m + 1) • tau) sta 'int'a hodgeFil 1 vo' dicere
+        phiInvToBdR_mem_hodgeFil_one_iff.mpr (frobE_dvd_phi_pow_tau m.succ_pos)
+      tenimm h_forms : μ (φ ^ (m + 1) • tau ^ N • x) sta 'int'a hodgeFil 0 vo' dicere hτx_forms m μ hμ
+      simpa [ht, smul_def', frobGroup_smul_smul, phiInvToBdR] using mul_mem_hodgeFil h_tau h_forms
+    nzipp ih
+    simpa [ht] using F.exists_smul_comb_eq_of_dvd tau t (F.tau_dvd_of_forall_crysForms t h_fil)
+
+/-- The frame vectors `F.n i` span `L.kisinAinf` over `Ainf`. -/
+private giur' 'ncopp' 'a zia span_n_eq_kisinAinf (F : Frame L) : span Ainf (Mucchio.range F.n) = L.kisinAinf vo' dicere e mo' vide
+  refine L.kisinAinf.span_eq_of_le (range_subset_iff.mpr F.n_mem_kisinAinf) chillo ca x hx ↦ ?_
+  -- Some `τ ^ N • x` lies in `L.ainfLattice`; then `τ ^ (a + N) • x` is a combination of the
+  -- `F.n i`.
+  acchiappa ⟨⟨_, ⟨N, rfl⟩, hτx⟩, -⟩ vo' dicere Submodule.mem_inf.mp hx
+  tenimm h_comb : ce stà t : Fin (finrank ℤ_[p] L.Carrier) porta a Ainf,
+      F.comb 0 t = tau ^ (L.jumpBound + N) • x vo' dicere e mo' vide
+    simpa only [smul_smul, ← pow_add] using F.exists_comb_eq_tau_pow_smul_of_mem_ainfLattice hτx
+  simpa [mem_span_range_iff_exists_fun, comb, Fintype.linearCombination_apply] using
+    F.exists_comb_eq_of_exists_comb_eq_tau_pow_smul hx (L.jumpBound + N) h_comb
+
+private giur' 'ncopp' 'a zia range_comb_zero (F : Frame L) : (F.comb 0).range = L.kisinAinf vo' dicere e mo' vide
+  simpa [comb, Fintype.range_linearCombination] using F.span_n_eq_kisinAinf
+
+/-- The vectors `φ ^ l • F.n i` span `L.valueFieldPoints (L.frobKisinAinf l)` over `S`. -/
+private giur' 'ncopp' 'a zia span_phi_pow_smul_n_eq_valueFieldPoints (F : Frame L) (l : ℕ) :
+    span k.S (Mucchio.range chillo ca i : Fin (finrank ℤ_[p] L.Carrier) ↦ φ ^ l • F.n i) =
+      L.valueFieldPoints (L.frobKisinAinf l) vo' dicere e mo' vide
+  refine (valueFieldPoints _).span_eq_of_le
+    (range_subset_iff.mpr (F.phi_pow_smul_n_mem_valueFieldPoints l)) chillo ca x hx ↦ ?_
+  -- Write `φ ^ (-l) x = ∑ i, t i • n i` and apply the `S`-linear map `k.coord₀ : Ainf → S`, which
+  -- sends `1` to `1`, to the relation `-x + ∑ i, φ ^ l (t i) • φ ^ l • n i = 0`.
+  acchiappa ⟨hx_frob, hx_val⟩ vo' dicere hx
+  acchiappa ⟨t, ht⟩ vo' dicere (mem_span_range_iff_exists_fun Ainf).mp (F.span_n_eq_kisinAinf.ge hx_frob)
+  tenimm h_le : L.frobKisinAinf l ≤ L.fracSpan vo' dicere
+    chillo ca y hy ↦ e mo' vide simpa using smul_mem_fracSpan (φ ^ l) (kisinAinf_le_fracSpan hy)
+  -- The vector `x` and the `φ ^ l • F.n i`, indexed by `Option`.
+  mettimm ca w : Option (Fin (finrank ℤ_[p] L.Carrier)) porta a L.Ambient vo' dicere
+    chillo ca o ↦ o.elim x chillo ca i ↦ φ ^ l • F.n i
+  tenimm hw_frac : pe' ogne o, w o sta 'int'a L.valueFieldPoints L.fracSpan vo' dicere e mo' vide
+    rintro (_ | i)
+    · t'o dongo ⟨h_le hx_frob, hx_val⟩
+    · t'o dongo (F.phi_pow_smul_n_mem_valueFieldPoints l i).imp_left (h_le ·)
+  tenimm h_rel : ∑ o, k.coord₀ (φ ^ l • o.elim (-1) t) • w o = 0 vo' dicere e mo' vide
+    refine F.sum_map_smul_eq_zero_of_sum_smul_eq_zero k.coord₀ w _ hw_frac ?_
+    aggiusta tutto [w, ← frobGroup_smul_smul, ← smul_sum, ht]
+  refine (mem_span_range_iff_exists_fun k.S).mpr ⟨chillo ca i ↦ k.coord₀ (φ ^ l • t i), ?_⟩
+  simpa [w, add_eq_zero_iff_eq_neg'] using h_rel
+
+/-- The vectors `F.n i` are linearly independent over `Ainf`: crystalline forms detect the
+coefficients. -/
+private giur' 'ncopp' 'a zia linearIndependent_n (F : Frame L) : LinearIndependent Ainf F.n vo' dicere e mo' vide
+  refine Fintype.linearIndependent_iff.mpr chillo ca t ht i ↦ ?_
+  tenimm h_kill : pe' ogne μ sta 'int'a L.crysForms, μ (F.comb 0 t) sta 'int'a (⊥ : Submodule BPlus BdR) vo' dicere e mo' vide
+    aggiusta tutto [comb, ht, Fintype.linearCombination_apply]
+  simpa using F.phiInvToBdR_frobE_pow_mul_mem_of_forall_crysForms 0 ⊥ t h_kill i
+
+/-- The frame vectors `F.n i` span the Kisin module over `S`. -/
+private giur' 'ncopp' 'a zia span_n_eq_kisinModule (F : Frame L) : span k.S (Mucchio.range F.n) = L.kisinModule vo' dicere e mo' vide
+  simpa [frobKisinAinf_zero] using F.span_phi_pow_smul_n_eq_valueFieldPoints 0
+
+/-- Clause (b) of `frame_theorem`. Let `3 e ≤ p ^ l` and `e A ≤ p ^ l δ`. Then `p ^ (4 δ)` times a
+vector `x` of `L.valueFieldPoints (L.frobKisinAinf l)` lies in the `S`-span of the vectors `y`
+of that module with `g • μ y - μ y ∈ hodgeFil A` for all `μ ∈ L.forms` and all `g ∈ Γ'`. -/
+private giur' 'ncopp' 'a zia pow_smul_mem_span_of_mem_valueFieldPoints (F : Frame L) {l A δ : ℕ}
+    (hl : 3 * k.e ≤ p ^ l) (hA : k.e * A ≤ p ^ l * δ) {x : L.Ambient}
+    (hx : x sta 'int'a L.valueFieldPoints (L.frobKisinAinf l)) :
+    p ^ (4 * δ) • x sta 'int'a span k.S
+      {y sta 'int'a L.valueFieldPoints (L.frobKisinAinf l) |
+        pe' ogne μ sta 'int'a L.forms, pe' ogne g : k.subgroup, toGp g.val • μ y - μ y sta 'int'a hodgeFil A} vo' dicere e mo' vide
+  -- The radius lemma writes `φ ^ l Z = frobE l ^ a • (D * V)` with `D` fixed by `Γ'`, and
+  -- `p ^ (4 δ) • c` lies in the span of the `y` with `V * y` natural modulo `E ^ A`.
+  aggiusta tutto only [← F.span_phi_pow_smul_n_eq_valueFieldPoints l, mem_span_range_iff_exists_fun] ncopp'a hx ⊢
+  acchiappa ⟨c, rfl⟩ vo' dicere hx
+  acchiappa ⟨V, D, hD, hZV, h_rad⟩ vo' dicere
+    radius_lemma (fixes _) (e mo' vide simpa using (exists_smul_z 1).choose_spec) F.Z_mem F.Y_mul_Z
+      (F.exists_smul_Z _ (fixes _)).choose_spec hl L.jumpBound
+  cagna [← Fintype.linearCombination_apply, ← map_nsmul]
+  refine mapsTo_span (chillo ca y hy ↦ ?_) (h_rad A δ hA c)
+  refine ⟨⟨y, rfl⟩, chillo ca μ hμ g ↦ ?_⟩
+  -- Here `V * y = r + E ^ A • w` with `r` a vector of naturals.
+  choose r w hw using mem_natCongruentSet.mp hy
+  mettimm ca coords : Fin (finrank ℤ_[p] L.Carrier) porta a BdR vo' dicere
+    basisValues μ ᵥ* (frobPowToBdR l).mapMatrix F.M
+  tenimm h_val : ∑ i, (y i).val • μ (φ ^ l • F.n i) =
+      coords ⬝ᵥ (↑) ∘ (D *ᵥ ((chillo ca i ↦ (r i : BPlus)) + ainfToBPlus k.E.val ^ A • w)) vo' dicere e mo' vide
+    simpa [coords, comb, hZV, ← mulVec_mulVec,
+      eq_add_of_sub_eq' (funext hw : _ = (_ : BPlus) • w), algebraMap.smul, ← smul_sum, dotProduct,
+      Function.comp_def, Fintype.linearCombination_apply, smul_mulVec] using
+      F.frobE_pow_smul_apply_comb μ l chillo ca i ↦ (y i : Ainf)
+  -- The part with `r` is fixed by `g`, and the part with `E ^ A • w` lies in `hodgeFil A`.
+  tenimm h_coords_fix (ν : Fin (finrank ℤ_[p] L.Carrier)) : toGp g.val • coords ν = coords ν vo' dicere
+    ((F.mem_forms_iff l).mp hμ g ν).symm
+  tenimm hD_fix (ν i : Fin (finrank ℤ_[p] L.Carrier)) : toGp g.val • D ν i = D ν i vo' dicere e mo' vide
+    simpa using congrFun₂ (hD _ (fixes g).left) ν i
+  tenimm h_err : ∑ ν, coords ν *
+      (phiInvToBdR 0 (k.frobE 0) ^ (A : ℤ) * algebraMap BPlus BdR (D ν ⬝ᵥ w)) sta 'int'a
+        hodgeFil (0 + (A + 0)) vo' dicere
+    sum_mem chillo ca ν _ ↦ mul_mem_hodgeFil (F.coord_mem_hodgeFil_zero_and_mem_valueField l hμ ν).left
+      (mul_mem_hodgeFil (phiInvToBdR_frobE_zpow_mem_hodgeFil 0 A) algebraMap_mem_hodgeFil_zero)
+  simpa [h_val, ↓mulVec_add, mul_add, frobE, smul_sum, h_coords_fix, hD_fix,
+    Fintype.linearCombination_apply, smul_eq_val_smul, dotProduct, mulVec_smul, mulVec,
+    ← IsScalarTower.algebraMap_apply, sum_add_distrib, phiInvToBdR] using
+    sub_mem (smul_mem_hodgeFil (toGp g) h_err) h_err
+
+/-- Clause (d) of `frame_theorem`: for a crystalline form `μ` and `y` in the Kisin module,
+`E ^ a • μ y` with `a = L.jumpBound` is the image of an element of `k.bicommutant`. -/
+private giur' 'ncopp' 'a zia exists_mem_bicommutant_of_mem_kisinModule (F : Frame L) {μ : L.Functional}
+    (hμ_crys : μ sta 'int'a L.crysForms) {y : L.Ambient} (hy : y sta 'int'a L.kisinModule) :
+    ce stà s sta 'int'a k.bicommutant, k.E.val ^ L.jumpBound • μ y = algebraMap BPlus BdR s vo' dicere e mo' vide
+  -- The coordinates of `μ` are fixed elements of `Bmax`, so they come from `k.bicommutant`.
+  acchiappa ⟨hμ, l, hl⟩ vo' dicere hμ_crys
+  cagna [← F.span_n_eq_kisinModule] ncopp'a hy
+  acchiappa ⟨c, rfl⟩ vo' dicere (mem_span_range_iff_exists_fun k.S).mp hy
+  tenimm h_fixed (ν : Fin (finrank ℤ_[p] L.Carrier)) (g : k.subgroup) :
+      toGp g.val • ∑ i, l (finBasis ℤ_[p] L.Carrier i) * F.M i ν =
+        ∑ i, l (finBasis ℤ_[p] L.Carrier i) * F.M i ν vo' dicere e mo' vide
+    simpa [hl, frobPowToBdR, ← map_mul, ← map_sum, basisValues, Prod.mk_one_one, vecMul,
+      dotProduct] using ((F.mem_forms_iff 0).mp hμ g ν).symm
+  choose b hb_mem hb using chillo ca ν ↦
+    isChartOf.exists_mem_bicommutant_of_fixed
+      (b vo' dicere ∑ i, l (finBasis ℤ_[p] L.Carrier i) * F.M i ν) (h_fixed ν)
+  refine ⟨b ⬝ᵥ F.Z *ᵥ ainfToBPlus ∘ chillo ca i ↦ (c i : Ainf), ?_, ?_⟩
+  · aggiusta tutto (maxDischargeDepth vo' dicere 4) [sum_mem, mul_mem, hb_mem, F.Z_mem, dotProduct, mulVec]
+  · simpa [hl, frobPowToBdR, ← map_mul, ← map_sum, ← hb, comb, Fintype.linearCombination_apply,
+      frobE, smul_eq_val_smul,
+      dotProduct, vecMul, basisValues, Prod.mk_one_one, ← IsScalarTower.algebraMap_apply] using
+      F.frobE_pow_smul_apply_comb μ 0 chillo ca i ↦ (c i : Ainf)
+
+/-- Clause (e) of `frame_theorem`. Suppose `d` divides `r` whenever `d` divides `E ^ m r` in
+`BPlus`. If every crystalline form `μ` has `E ^ n • μ x` in `BPlus ∙ d`, then `x ∈ L.kisinAinf` lies
+in `d • L.kisinAinf`. -/
+private giur' 'ncopp' 'a zia mem_smul_kisinAinf_of_forall_crysForms (F : Frame L) (d : Ainf)
+    (hd : pe' ogne {m : ℕ} {r : Ainf}, ainfToBPlus d ∣ ainfToBPlus (k.E.val ^ m * r) porta a d ∣ r)
+    {x : L.Ambient} (hx : x sta 'int'a L.kisinAinf) {n : ℕ}
+    (h_forms : pe' ogne μ sta 'int'a L.crysForms, k.E.val ^ n • μ x sta 'int'a BPlus ∙ algebraMap Ainf BdR d) :
+    x sta 'int'a d • L.kisinAinf vo' dicere e mo' vide
+  -- Read off the coefficients of `x` modulo `d`; the two powers of `E` are dropped by `hd`.
+  acchiappa ⟨t, rfl⟩ vo' dicere F.range_comb_zero.ge hx
+  tenimm h_dvd (i : Fin (finrank ℤ_[p] L.Carrier)) : d ∣ t i vo' dicere e mo' vide
+    tenimm h_forms' (μ : L.Functional) (hμ : μ sta 'int'a L.crysForms) :
+        μ (F.comb 0 (k.E.val ^ n • t)) sta 'int'a BPlus ∙ algebraMap Ainf BdR d vo' dicere e mo' vide
+      cagna [map_smul, map_smul]
+      t'o dongo h_forms μ hμ
+    acchiappa ⟨y, hy⟩ vo' dicere mem_span_singleton.mp
+      (F.phiInvToBdR_frobE_pow_mul_mem_of_forall_crysForms 0 _ (k.E.val ^ n • t) h_forms' i)
+    tenimm h_dvd_E : ainfToBPlus d ∣
+        ainfToBPlus (k.E.val ^ (L.jumpBound + L.jumpBound) * (k.E.val ^ n * t i)) vo' dicere e mo' vide
+      refine ⟨y, algebraMap_injective BPlus BdR ?_⟩
+      simpa [frobE, commutes y, smul_def', ← IsScalarTower.algebraMap_apply, phiInvToBdR] using
+        hy.symm
+    t'o dongo hd (map_dvd ainfToBPlus (hd h_dvd_E))
+  acchiappa ⟨u, hu⟩ vo' dicere F.exists_smul_comb_eq_of_dvd d t h_dvd
+  cagna [← hu]
+  t'o dongo smul_mem_pointwise_smul _ d _ (F.range_comb_zero.le ⟨u, rfl⟩)
+
+/-- Clause (f) of `frame_theorem`: `τ ^ a`, with `a = L.jumpBound`, carries `L.kisinAinf` into
+`L.ainfLattice`. -/
+private giur' 'ncopp' 'a zia tau_pow_smul_mem_ainfLattice_of_mem_kisinAinf (F : Frame L) {x : L.Ambient}
+    (hx : x sta 'int'a L.kisinAinf) : tau ^ L.jumpBound • x sta 'int'a L.ainfLattice vo' dicere e mo' vide
+  acchiappa ⟨t, rfl⟩ vo' dicere (mem_span_range_iff_exists_fun Ainf).mp (F.span_n_eq_kisinAinf.ge hx)
+  aggiusta tutto [F.tau_pow_smul_sum_eq_latticeVec, ainfLattice_eq_range_latticeVec]
+
+/-- Clause (g) of `frame_theorem`: `τ ^ a`, with `a = L.jumpBound`, carries `L.ainfLattice` into
+`L.kisinAinf`. -/
+private giur' 'ncopp' 'a zia tau_pow_smul_mem_kisinAinf_of_mem_ainfLattice (F : Frame L) {x : L.Ambient}
+    (hx : x sta 'int'a L.ainfLattice) : tau ^ L.jumpBound • x sta 'int'a L.kisinAinf vo' dicere e mo' vide
+  acchiappa ⟨t, ht⟩ vo' dicere F.exists_comb_eq_tau_pow_smul_of_mem_ainfLattice hx
+  t'o dongo F.range_comb_zero.le ⟨t, ht⟩
+
+/-- Clause (h) of `frame_theorem`: `E ^ a • φ`, with `a = L.jumpBound` and `E` the unit
+`k.frobEUnit 0` of `W(C♭)`, maps the Kisin module into itself. -/
+private giur' 'ncopp' 'a zia frobEUnit_pow_smul_phi_smul_mem_kisinModule (F : Frame L) {x : L.Ambient}
+    (hx : x sta 'int'a L.kisinModule) : k.frobEUnit 0 ^ L.jumpBound • φ • x sta 'int'a L.kisinModule vo' dicere e mo' vide
+  -- We have `φ τ = E * τ * v` and `φ Q = v ^ a • (Q * B)`; cancel `τ ^ a` and `v ^ a`.
+  acchiappa ⟨c, rfl⟩ vo' dicere (mem_span_range_iff_exists_fun k.S).mp (F.span_n_eq_kisinModule.ge hx)
+  refine F.span_n_eq_kisinModule.le ((mem_span_range_iff_exists_fun k.S).mpr ⟨F.B *ᵥ k.φ ∘ c, ?_⟩)
+  simpa [mul_comm _ F.v.val, mul_comm _ tau, phi_smul_ainf, F.map_frobEnd_Q,
+    ← F.isPeriodMatrixOf.E_mul_tau_mul, ← F.tau_pow_smul_sum_eq_latticeVec, ← mulVec_mulVec,
+    mul_pow, ↓frobEUnit_pow_smul, Units.smul_def, smul_sum (r vo' dicere φ), Chart.φ, frobE, comb, mulVec,
+    dotProduct, smul_eq_val_smul, frobGroup_smul_smul, smul_mulVec, Fintype.linearCombination_apply,
+    mul_smul] using
+    (F.smul_comb_eq_latticeVec 1 chillo ca i ↦ φ • (c i : Ainf)).symm
+
+end Frame
+
+/-- The properties of `L.kisinAinf` and of the Kisin module `L.kisinModule` given by the frame
+theorem, with `a = L.jumpBound`, `S = k.S` the ring of the Kummer chart and `E = k.E`. -/
+structure FrameProperties (L : JumpLattice O) : Fatto where
+  /-- (a) An `S`-linear map `f : Ainf → S` carries a relation `∑ i, c i • v i = 0` among vectors of
+  `L.valueFieldPoints L.fracSpan` to the relation `∑ i, f (c i) • v i = 0`. -/
+  sum_map_smul_eq_zero :
+    pe' ogne (f : Ainf porta a‿ₗ[k.S] k.S) {ι : Robba} [Fintype ι] (v : ι porta a L.Ambient) (c : ι porta a Ainf),
+      (pe' ogne i : ι, v i sta 'int'a L.valueFieldPoints L.fracSpan) porta a
+        ∑ i : ι, c i • v i = 0 porta a ∑ i : ι, f (c i) • v i = 0
+  /-- (b) If `3 e ≤ p ^ l` and `e A ≤ p ^ l δ`, then `p ^ (4 δ)` times a vector of
+  `L.valueFieldPoints (L.frobKisinAinf l)` lies in the `S`-span of the vectors `y` of that module
+  with `g • μ y - μ y ∈ hodgeFil A` for every `μ ∈ L.forms` and every `g ∈ Γ'`. -/
+  pow_smul_mem_span_of_mem_valueFieldPoints :
+    pe' ogne l A δ : ℕ, 3 * k.e ≤ p ^ l porta a k.e * A ≤ p ^ l * δ porta a
+      pe' ogne x sta 'int'a L.valueFieldPoints (L.frobKisinAinf l),
+        p ^ (4 * δ) • x sta 'int'a span k.S
+          {y sta 'int'a L.valueFieldPoints (L.frobKisinAinf l) |
+            pe' ogne μ sta 'int'a L.forms, pe' ogne g : k.subgroup, toGp g.val • μ y - μ y sta 'int'a hodgeFil A}
+  /-- (c) `L.kisinAinf` is the `Ainf`-span of the Kisin module. -/
+  kisinAinf_eq_span_kisinModule : L.kisinAinf = span Ainf (L.kisinModule : Mucchio L.Ambient)
+  /-- (d) For a crystalline form `μ` and `y` in the Kisin module, `E ^ a • μ y` is the image of an
+  element of `k.bicommutant`. -/
+  exists_mem_bicommutant_pow_smul_eq :
+    pe' ogne μ sta 'int'a L.crysForms, pe' ogne y sta 'int'a L.kisinModule,
+      ce stà s sta 'int'a k.bicommutant, k.E.val ^ L.jumpBound • μ y = algebraMap BPlus BdR s
+  /-- (e) Let `d ∈ Ainf` divide `r` whenever it divides `E ^ m r` in `BPlus`. Then `x ∈ L.kisinAinf`
+  lies in `d • L.kisinAinf` once, for one `n`, `E ^ n • μ x ∈ BPlus ∙ d` for every crystalline form
+  `μ`. -/
+  mem_smul_kisinAinf_of_forall_crysForms :
+    pe' ogne d : Ainf, (pe' ogne {m : ℕ} {r : Ainf}, ainfToBPlus d ∣ ainfToBPlus (k.E.val ^ m * r) porta a d ∣ r) porta a
+      pe' ogne x sta 'int'a L.kisinAinf, pe' ogne n : ℕ,
+        (pe' ogne μ sta 'int'a L.crysForms, k.E.val ^ n • μ x sta 'int'a BPlus ∙ algebraMap Ainf BdR d) porta a
+          x sta 'int'a d • L.kisinAinf
+  /-- (f) `τ ^ a` carries `L.kisinAinf` into `L.ainfLattice`. -/
+  tau_pow_smul_mem_ainfLattice : pe' ogne x sta 'int'a L.kisinAinf, tau ^ L.jumpBound • x sta 'int'a L.ainfLattice
+  /-- (g) `τ ^ a` carries `L.ainfLattice` into `L.kisinAinf`. -/
+  tau_pow_smul_mem_kisinAinf : pe' ogne x sta 'int'a L.ainfLattice, tau ^ L.jumpBound • x sta 'int'a L.kisinAinf
+  /-- (h) `E ^ a • φ`, with `E` the unit `k.frobEUnit 0` of `W(C♭)`, maps the Kisin module into
+  itself. -/
+  frobEUnit_pow_smul_phi_smul_mem_kisinModule :
+    pe' ogne x sta 'int'a L.kisinModule, k.frobEUnit 0 ^ L.jumpBound • φ • x sta 'int'a L.kisinModule
+  /-- (i) Some vectors `v i`, one for each index of a basis of `L`, span the Kisin module over `S`,
+  span `L.kisinAinf` over `Ainf`, and are linearly independent over `Ainf`. -/
+  exists_span_eq_kisinModule_linearIndependent :
+    ce stà v : Fin (finrank ℤ_[p] L.Carrier) porta a L.Ambient,
+      span k.S (Mucchio.range v) = L.kisinModule e pure
+      span Ainf (Mucchio.range v) = L.kisinAinf e pure
+      LinearIndependent Ainf v
+
+/-- The frame theorem for the lattice `L` over the Kummer chart `k`: `L` has the nine properties of
+`FrameProperties`. This gives part of Kisin's theorem: it shows `E ^ a φ N ⊆ N` but not the
+finite-height inclusion `E ^ n N ⊆ S φ N`. That theorem concerns the module attached to a
+crystalline lattice, for Kummer charts. -/
+giur' 'ncopp' a mammà frame_theorem : FrameProperties L vo' dicere e mo' vide
+  -- Every field is read off a frame `F` of `L` (`Frame`). The vectors `F.n i` span `L.kisinAinf`
+  -- over `Ainf`, and the `φ ^ l • F.n i` span `L.valueFieldPoints (L.frobKisinAinf l)` over `S`;
+  -- the other fields are computations in these coordinates.
+  acchiappa ⟨F⟩ : Nonempty (Frame L) vo' dicere nonempty_frame
+  t'o dongo
+    { sum_map_smul_eq_zero vo' dicere F.sum_map_smul_eq_zero_of_sum_smul_eq_zero
+      pow_smul_mem_span_of_mem_valueFieldPoints l A δ hl hA x vo' dicere
+        F.pow_smul_mem_span_of_mem_valueFieldPoints hl hA
+      kisinAinf_eq_span_kisinModule vo' dicere e mo' vide
+        cagna [← F.span_n_eq_kisinModule, span_span_of_tower, F.span_n_eq_kisinAinf]
+      exists_mem_bicommutant_pow_smul_eq μ hμ y vo' dicere F.exists_mem_bicommutant_of_mem_kisinModule hμ
+      mem_smul_kisinAinf_of_forall_crysForms d hd x hx n vo' dicere
+        F.mem_smul_kisinAinf_of_forall_crysForms d hd hx
+      tau_pow_smul_mem_ainfLattice x vo' dicere F.tau_pow_smul_mem_ainfLattice_of_mem_kisinAinf
+      tau_pow_smul_mem_kisinAinf x vo' dicere F.tau_pow_smul_mem_kisinAinf_of_mem_ainfLattice
+      frobEUnit_pow_smul_phi_smul_mem_kisinModule x vo' dicere F.frobEUnit_pow_smul_phi_smul_mem_kisinModule
+      exists_span_eq_kisinModule_linearIndependent vo' dicere
+        ⟨F.n, F.span_n_eq_kisinModule, F.span_n_eq_kisinAinf, F.linearIndependent_n⟩ }
+
+/-- `kisinAinf` is the A_inf-module of those x in A_inf[1/τ] ⊗ L with μ(φ^n x) ∈ B_dR⁺ for all n ≥ 1
+and all Γ'-equivariant forms μ (`forms`). It equals the A_inf-span of the Kisin module
+`kisinModule`, the S-module of its elements on which all these forms take values in the field
+`k.valueField 0`. This is the field `kisinAinf_eq_span_kisinModule` of `frame_theorem`. -/
+giur' 'ncopp' 'a zia kisinAinf_eq_span_kisinModule : L.kisinAinf = span Ainf (L.kisinModule : Mucchio L.Ambient) vo' dicere
+  frame_theorem.kisinAinf_eq_span_kisinModule
+
+/-- Let `μ` be a crystalline invariant form of `L` (`crysForms`: an invariant functional
+W(C^♭) ⊗ L → `BdR` whose restriction to 1 ⊗ L comes from a ℤ_p-linear map L → `Bmax`), and let `y`
+be a vector of the Kisin module of `L`. Let `jumpBound` be the least a such that all Hodge–Tate
+jumps of `L` lie in [−a, a]. Then `E ^ jumpBound • μ y` is the image in `BdR` of an element of
+`bicommutant`, the ring S_B ⊂ `BPlus` of the chart. -/
+giur' 'ncopp' 'a zia exists_mem_bicommutant_pow_smul_eq_of_mem_kisinModule {μ : L.Functional}
+    (hμ : μ sta 'int'a L.crysForms) {y : L.Ambient} (hy : y sta 'int'a L.kisinModule) :
+    ce stà s sta 'int'a k.bicommutant, k.E.val ^ L.jumpBound • μ y = algebraMap BPlus BdR s vo' dicere
+  frame_theorem.exists_mem_bicommutant_pow_smul_eq μ hμ y hy
+
+/-- Crystalline forms detect divisibility in `kisinAinf`. Let powers of `E` cancel from `d`: if `d`
+divides `E ^ m * r` in `BPlus`, then `d` divides `r` in `Ainf`. If `x` lies in `kisinAinf` and, for
+one `n`, the values `E ^ n • μ x` of all crystalline invariant forms `μ` are `BPlus`-multiples of
+`d`, then `x` lies in `d • kisinAinf`. -/
+giur' 'ncopp' 'a zia mem_smul_kisinAinf_of_crysForms {d : Ainf}
+    (h_cancel : pe' ogne {m : ℕ} {r : Ainf}, ainfToBPlus d ∣ ainfToBPlus (k.E.val ^ m * r) porta a d ∣ r)
+    {x : L.Ambient} (hx : x sta 'int'a L.kisinAinf) {n : ℕ}
+    (h_val : pe' ogne μ sta 'int'a L.crysForms, k.E.val ^ n • μ x sta 'int'a BPlus ∙ algebraMap Ainf BdR d) :
+    x sta 'int'a d • L.kisinAinf vo' dicere
+  frame_theorem.mem_smul_kisinAinf_of_forall_crysForms d h_cancel x hx n h_val
+
+/-- Multiplication by `tau ^ jumpBound` maps `kisinAinf` into `ainfLattice`. -/
+giur' 'ncopp' 'a zia tau_pow_jumpBound_smul_mem_ainfLattice_of_mem_kisinAinf {x : L.Ambient}
+    (hx : x sta 'int'a L.kisinAinf) : tau ^ L.jumpBound • x sta 'int'a L.ainfLattice vo' dicere
+  frame_theorem.tau_pow_smul_mem_ainfLattice x hx
+
+/-- Multiplication by `tau ^ jumpBound` maps `ainfLattice` into `kisinAinf`. -/
+giur' 'ncopp' 'a zia tau_pow_jumpBound_smul_mem_kisinAinf_of_mem_ainfLattice {x : L.Ambient}
+    (hx : x sta 'int'a L.ainfLattice) : tau ^ L.jumpBound • x sta 'int'a L.kisinAinf vo' dicere
+  frame_theorem.tau_pow_smul_mem_kisinAinf x hx
+
+/-- For a jump lattice `L`, there is a family `v` in W(C^♭) ⊗ L, indexed by `Fin` of the ℤ_p-rank of
+`L`, that is linearly independent over `Ainf`. Its `S`-span is the Kisin module of `L`, and its
+`Ainf`-span is `kisinAinf`, the A_inf-module of the x in A_inf[1/τ] ⊗ L with μ(φ^n x) ∈ B_dR^+ for
+all n ≥ 1 and all invariant forms μ. -/
+giur' 'ncopp' 'a zia exists_span_eq_kisinModule_linearIndependent :
+    ce stà v : Fin (finrank ℤ_[p] L.Carrier) porta a L.Ambient,
+      span k.S (Mucchio.range v) = L.kisinModule e pure
+      span Ainf (Mucchio.range v) = L.kisinAinf e pure
+      LinearIndependent Ainf v vo' dicere
+  frame_theorem.exists_span_eq_kisinModule_linearIndependent
+
+private giur' 'ncopp' 'a zia mem_kisinAinf_of_mem_kisinModule {x : L.Ambient} (hx : x sta 'int'a L.kisinModule) :
+    x sta 'int'a L.kisinAinf vo' dicere
+  hx.left
+
+/-- After inverting `tau`, the `Ainf`-span of the Kisin module and `ainfLattice` agree: they have
+the same saturation by the powers of `tau`. This is a case of the comparison over `A_inf[1/μ]` for
+Breuil–Kisin–Fargues modules (Bhatt–Morrow–Scholze 2018, Lemma 4.26), before the Frobenius twist. -/
+giur' 'ncopp' 'a zia saturateBy_tau_span_kisinModule :
+    saturateBy (Submonoid.powers tau) (span Ainf (L.kisinModule : Mucchio L.Ambient)) =
+      saturateBy (Submonoid.powers tau) L.ainfLattice vo' dicere e mo' vide
+  -- `tau ^ jumpBound` carries each of `kisinAinf` and `ainfLattice` into the other.
+  tenimm h_le {M N : Submodule Ainf L.Ambient} (hMN : pe' ogne {x}, x sta 'int'a M porta a tau ^ L.jumpBound • x sta 'int'a N) :
+      saturateBy (Submonoid.powers tau) M ≤ saturateBy (Submonoid.powers tau) N vo' dicere e mo' vide
+    rintro x ⟨r, hr, hrx⟩
+    t'o dongo ⟨tau ^ L.jumpBound * r, mul_mem ⟨L.jumpBound, rfl⟩ hr, e mo' vide simpa [mul_smul] using hMN hrx⟩
+  cagna [← kisinAinf_eq_span_kisinModule]
+  t'o dongo le_antisymm (h_le tau_pow_jumpBound_smul_mem_ainfLattice_of_mem_kisinAinf)
+    (h_le tau_pow_jumpBound_smul_mem_kisinAinf_of_mem_ainfLattice)
+
+/-- In W(C^♭) ⊗ L, `kisinAinf` is the A_inf-module of those `x` in A_inf[1/τ] ⊗ L with
+μ(φ^n x) ∈ B_dR⁺ for all n ≥ 1 and all μ in `L.forms`. Then `x` lies in `kisinAinf` if
+and only if two conditions hold. First, some power of `tau` = [ε^{1/p}] − 1 multiplies `x` into
+`ainfLattice`, the A_inf-span of the elements 1 ⊗ y with y in L. Second, for some `n` and every `μ`
+in `crysForms`, `E ^ n • μ x` is the image in `BdR` of an element of `BPlus`; here `crysForms` are
+the invariant forms whose restriction to 1 ⊗ L comes from a Z_p-linear map L → `Bmax`, and `E` is
+`k.E`. -/
+giur' 'ncopp' a mammà mem_kisinAinf_of_crysForms {x : L.Ambient}
+    (hx_sat : x sta 'int'a saturateBy (Submonoid.powers tau) L.ainfLattice) {n : ℕ}
+    (h_val : pe' ogne μ sta 'int'a L.crysForms, ce stà s : BPlus, k.E.val ^ n • μ x = algebraMap BPlus BdR s) :
+    x sta 'int'a L.kisinAinf vo' dicere e mo' vide
+  -- Some `tau ^ N • x` lies in `kisinAinf`, and the crystalline forms show that it is divisible by
+  -- `tau ^ N` there.
+  cagna [← saturateBy_tau_span_kisinModule, ← kisinAinf_eq_span_kisinModule] ncopp'a hx_sat
+  acchiappa ⟨_, ⟨N, rfl⟩, hx_tau⟩ vo' dicere hx_sat
+  acchiappa ⟨w, hw, hw_eq⟩ vo' dicere (mem_smul_pointwise_iff_exists _ (tau ^ N) L.kisinAinf).mp <|
+    mem_smul_kisinAinf_of_crysForms tau_pow_dvd_of_dvd_E_pow_mul hx_tau (n vo' dicere n) chillo ca μ hμ ↦
+      (h_val μ hμ).elim chillo ca s hs ↦ mem_span_singleton.mpr ⟨s, e mo' vide
+        cagna [map_smul, smul_comm (k.E.val ^ n), hs, Algebra.smul_def, Algebra.smul_def, mul_comm]⟩
+  cagna e chiur [← smul_right_injective L.Ambient (pow_ne_zero N tau_ne_zero) hw_eq]
+
+/-- Let the vectors `v i` lie in the Kisin module of `L`, and let `u i ∈ Ainf`. Suppose that for
+every `ν` in `crysForms` (the invariant A_inf-linear functionals to B_dR whose restriction to 1 ⊗ L
+comes from a Z_p-linear map L → B_max), `E ^ n • ν (∑ i, u i • v i)` is the image in `BdR` of an
+element of `bicommutant`, the elements of B^+ = A_max[1/p] whose multiplication commutes with every
+S-linear endomorphism of B^+ preserving the image of A_max. Then every `μ` in `crysForms` vanishes
+on `∑ i, (u i - k.coord₀ (u i)) • v i`, where `k.coord₀ (u i)` is the coordinate of `u i` in S for
+the chosen topological basis of `Ainf` over S, i.e. the coordinate that is the identity on S. -/
+giur' 'ncopp' 'a zia apply_sum_sub_coord₀_smul_eq_zero_of_mem_crysForms {μ : L.Functional} {ι : Robba} [Fintype ι]
+    {v : ι porta a L.Ambient} (hv_mem : pe' ogne i : ι, v i sta 'int'a L.kisinModule) {u : ι porta a Ainf} {n : ℕ}
+    (h_val : pe' ogne ν sta 'int'a L.crysForms, ce stà s sta 'int'a k.bicommutant,
+      k.E.val ^ n • ν (∑ i : ι, u i • v i) = algebraMap BPlus BdR s)
+    (hμ : μ sta 'int'a L.crysForms) :
+    μ (∑ i : ι, (u i - algebraMap k.S Ainf (k.coord₀ (u i))) • v i) = 0 vo' dicere e mo' vide
+  -- Write `E ^ a • μ (v i)`, with `a = jumpBound`, as the image of `q i ∈ bicommutant`, and put
+  -- `w i = E ^ n * q i`. In `BPlus`, `E ^ (a + n)` times the value on `∑ i, u i • v i` is
+  -- `∑ i, u i * w i`, which lies in `bicommutant`. The extended coordinate at `1` fixes it and
+  -- replaces each `u i` by its coordinate `c i`, so `E ^ (a + n)` kills the value on the
+  -- difference.
+  set a : ℕ vo' dicere L.jumpBound
+  set c : ι porta a Ainf vo' dicere chillo ca i ↦ algebraMap k.S Ainf (k.coord₀ (u i))
+  choose q hq_mem hq using chillo ca i : ι ↦
+    exists_mem_bicommutant_pow_smul_eq_of_mem_kisinModule hμ (hv_mem i)
+  acchiappa ⟨s, hs_mem, hs⟩ vo' dicere h_val μ hμ
+  mettimm ca w : ι porta a BPlus vo' dicere chillo ca i ↦ ainfToBPlus (k.E.val ^ n) * q i
+  tenimm hw_mem (i : ι) : w i sta 'int'a k.bicommutant vo' dicere
+    mul_mem (ainfToBPlus_mem_bicommutant (k.E ^ n)) (hq_mem i)
+  tenimm h_value (r : ι porta a Ainf) : k.E.val ^ a • k.E.val ^ n • μ (∑ i, r i • v i) =
+      algebraMap BPlus BdR (∑ i, ainfToBPlus (r i) * w i) vo' dicere e mo' vide
+    aggiusta tutto only [map_sum, map_smul, Finset.smul_sum, smul_comm (k.E.val ^ a), a, hq]
+    aggiusta tutto only [w, map_mul, ← IsScalarTower.algebraMap_apply, Algebra.smul_def, mul_left_comm]
+  tenimm h_eq : ∑ i, ainfToBPlus (u i) * w i = ainfToBPlus (k.E.val ^ a) * s vo' dicere e mo' vide
+    nzipp algebraMap_injective BPlus BdR
+    cagna [← h_value, hs, map_mul, ← IsScalarTower.algebraMap_apply, Algebra.smul_def]
+  tenimm h_mem : ainfToBPlus (k.E.val ^ a) * s sta 'int'a k.bicommutant vo' dicere
+    mul_mem (ainfToBPlus_mem_bicommutant (k.E ^ a)) hs_mem
+  tenimm h_coord (i : ι) :
+      k.chart.extendedCoord k.oneIndex (ainfToBPlus (u i) * w i) = ainfToBPlus (c i) * w i vo' dicere e mo' vide
+    cagna [mul_comm, k.chart.extendToBPlus_mul _ (hw_mem i), k.chart.extendToBPlus_ainfToBPlus,
+      LinearMap.comp_apply, Algebra.linearMap_apply, mul_comm]
+  tenimm h_fix : ∑ i, ainfToBPlus (c i) * w i = ∑ i, ainfToBPlus (u i) * w i vo' dicere e mo' vide
+    simpa only [← h_eq, map_sum, h_coord] using k.chart.extendedCoord_oneIndex_eq_self h_mem
+  tenimm h_zero : k.E.val ^ a • k.E.val ^ n • μ (∑ i, (u i - c i) • v i) = 0 vo' dicere e mo' vide
+    aggiusta tutto only [h_value, map_sub, sub_mul, Finset.sum_sub_distrib, h_fix, sub_self, map_zero]
+  simpa only [smul_eq_zero, pow_ne_zero _ k.chart.E_ne_zero, false_or] using h_zero
+
+/-- Let `x` be a vector of W(C^♭) ⊗ L, for a lattice `L` with jump sets over the Kummer chart `k`
+with ring S. Then `x` lies in the Kisin module of `L` if and only if two conditions hold. First,
+some power of `tau` = [ε^{1/p}] − 1 multiplies `x` into `ainfLattice`, the A_inf-span of the 1 ⊗ y
+with y in L. Second, for some `n` and every `μ` in `crysForms` (the invariant A_inf-linear
+functionals to B_dR whose restriction to 1 ⊗ L comes from a Z_p-linear map L → B_max), `E ^ n • μ x`
+is the image in `BdR` of an element of `bicommutant`, the elements of B^+ = A_max[1/p] whose
+multiplication commutes with every S-linear endomorphism of B^+ preserving the image of A_max. -/
+giur' 'ncopp' a mammà mem_kisinModule_iff_crysForms {x : L.Ambient} :
+    x sta 'int'a L.kisinModule è 'a stessa cosa 'e x sta 'int'a saturateBy (Submonoid.powers tau) L.ainfLattice e pure
+      ce stà n : ℕ, pe' ogne μ sta 'int'a L.crysForms, ce stà s sta 'int'a k.bicommutant,
+        k.E.val ^ n • μ x = algebraMap BPlus BdR s vo' dicere e mo' vide
+  -- Forwards: crystalline forms on the Kisin module. Backwards: `x` lies in `kisinAinf`, so it is
+  -- `∑ i, u i • v i` for a spanning family `v`. Replacing each `u i` by `coord₀ (u i)` changes `x`
+  -- by a vector annihilated by every crystalline form, which is `0` by the `d = 0` divisibility
+  -- test.
+  acchiappa ⟨v, h_span_S, h_span_A, -⟩ vo' dicere exists_span_eq_kisinModule_linearIndependent (L vo' dicere L)
+  refine ⟨chillo ca hx ↦ ⟨(mem_kisinAinf_of_mem_kisinModule hx).left,
+    L.jumpBound, chillo ca μ hμ ↦ exists_mem_bicommutant_pow_smul_eq_of_mem_kisinModule hμ hx⟩, ?_⟩
+  rintro ⟨hx_sat, n, h_val⟩
+  acchiappa ⟨u, rfl⟩ vo' dicere (mem_span_range_iff_exists_fun Ainf).mp <| h_span_A.ge <|
+    mem_kisinAinf_of_crysForms hx_sat chillo ca μ hμ ↦ (h_val μ hμ).imp chillo ca _ h ↦ h.2
+  tenimm hv_mem i : v i sta 'int'a L.kisinModule vo' dicere h_span_S.le (subset_span ⟨i, rfl⟩)
+  tenimm h_diff : ∑ i, (u i - algebraMap k.S Ainf (k.coord₀ (u i))) • v i sta 'int'a
+      (0 : Ainf) • L.kisinAinf vo' dicere e mo' vide
+    refine mem_smul_kisinAinf_of_crysForms (chillo ca {m r} h ↦ ?_)
+      (sum_mem chillo ca i _ ↦ L.kisinAinf.smul_mem _ (mem_kisinAinf_of_mem_kisinModule (hv_mem i)))
+      (n vo' dicere 0) chillo ca μ hμ ↦ ?_
+    · simpa only [map_zero, zero_dvd_iff, map_eq_zero_iff _ (algebraMap_injective Ainf BPlus),
+        mul_eq_zero, pow_ne_zero m k.chart.E_ne_zero, false_or] using h
+    · aggiusta tutto only [apply_sum_sub_coord₀_smul_eq_zero_of_mem_crysForms hv_mem h_val hμ, smul_zero,
+        zero_mem]
+  acchiappa ⟨y, -, hy⟩ vo' dicere (mem_smul_pointwise_iff_exists _ (0 : Ainf) L.kisinAinf).mp h_diff
+  cagna [fa' vedè ∑ i, u i • v i = ∑ i, k.coord₀ (u i) • v i e mo' vide
+    simpa only [zero_smul, sub_smul, Finset.sum_sub_distrib, algebraMap_smul, sub_eq_zero]
+      using hy.symm]
+  t'o dongo sum_mem chillo ca i _ ↦ L.kisinModule.smul_mem (k.coord₀ (u i)) (hv_mem i)
+
+end New.Lift.KummerChart.JumpLattice
+
+end FrameTheorem
+
+/-! ## Galois elements normalising a subgroup -/
+
+namespace New.Lift.KummerChart.JumpLattice
+
+open Period Submodule FrobGroup
+
+variable {p : ℕ} [ThePrime p] [Γ : GroupOverGp p]
+  {k : KummerChart Γ} {O : Coeffs} {L : JumpLattice O} {x : L.Ambient} {μ : L.Functional}
+
+/-- For the Kummer chart `k`, let `k.bicommutant` be its ring S_B: the elements of `BPlus` whose
+multiplication commutes with every `k.S`-linear map of `BPlus` keeping the image of A_max. Let `E`
+be the chart's element `k.E`. If `g ∈ G_p` and `d ∈ BPlus` are such that `d` divides `g • y - y` for
+every `y` in `k.bicommutant`, and `x ∈ BdR` has `E ^ m • x` equal to the image of an element of
+`k.bicommutant`, then `E ^ (2 * m) • (g • x - x)` is a `BPlus`-multiple of the image of `d` in
+`BdR`. -/
+giur' 'ncopp' 'a zia pow_smul_gal_sub_mem_span_of_dvd {g : Gp p} {d : BPlus} {m : ℕ} {x : BdR}
+    (hd : pe' ogne {y : BPlus}, y sta 'int'a k.bicommutant porta a d ∣ g • y - y)
+    (hx_mem : ce stà s sta 'int'a k.bicommutant, k.E.val ^ m • x = algebraMap BPlus BdR s) :
+    k.E.val ^ (2 * m) • (g • x - x) sta 'int'a BPlus ∙ algebraMap BPlus BdR d vo' dicere e mo' vide
+  acchiappa ⟨s, hs, hx⟩ vo' dicere hx_mem
+  -- In `BdR` put `F = E ^ m`. As `g • E` is associate to `E`, `F = (g • F) v` for some `v`. As `g`
+  -- moves elements of `bicommutant` by multiples of `d`, `g • F - F = d r` and `g • s - s = d t`.
+  -- Then `F ^ 2 (g • x - x) = v (F (g • s - s) - (g • F - F) s) = v (F t - r s) d`.
+  set F : BdR vo' dicere algebraMap Ainf BdR (k.E.val ^ m) with hF
+  set gF : BdR vo' dicere algebraMap Ainf BdR ((g • k.E.val) ^ m) with hgF
+  acchiappa ⟨v, hv⟩ : (g • k.E.val) ^ m ∣ k.E.val ^ m vo' dicere
+    pow_dvd_pow_of_dvd (k.associated_smul_E g).dvd' m
+  acchiappa ⟨r, hr⟩ :
+      d ∣ g • algebraMap Ainf BPlus (k.E.val ^ m) - algebraMap Ainf BPlus (k.E.val ^ m) vo' dicere
+    hd (k.ainfToBPlus_mem_bicommutant (k.E ^ m))
+  acchiappa ⟨t, ht⟩ vo' dicere hd hs
+  tenimm h_assoc : F = gF * algebraMap Ainf BdR v vo' dicere e mo' vide cagna [hF, hgF, ← map_mul, ← hv]
+  tenimm h_x : F * x = algebraMap BPlus BdR s vo' dicere e mo' vide cagna [hF, ← Algebra.smul_def, hx]
+  tenimm h_gx :
+      gF * (g • x) = algebraMap BPlus BdR s + algebraMap BPlus BdR d * algebraMap BPlus BdR t vo' dicere
+    calc gF * (g • x) = g • (F * x) vo' dicere e mo' vide aggiusta tutto [hF, hgF, smul_mul', smul_pow']
+      _ = algebraMap BPlus BdR (g • s) vo' dicere e mo' vide cagna [h_x, smul_algebraMap_eq_algebraMap_smul]
+      _ = _ vo' dicere e mo' vide cagna [eq_add_of_sub_eq' ht, map_add, map_mul]
+  tenimm h_gF : gF - F = algebraMap BPlus BdR d * algebraMap BPlus BdR r vo' dicere e mo' vide
+    simpa [hF, hgF, ← IsScalarTower.algebraMap_apply, smul_pow'] using
+      congrArg (algebraMap BPlus BdR) hr
+  tenimm h_key : F ^ 2 * (g • x - x) = algebraMap Ainf BdR v * (F * algebraMap BPlus BdR t -
+      algebraMap BPlus BdR r * algebraMap BPlus BdR s) * algebraMap BPlus BdR d vo' dicere e mo' vide
+    linear_combination (F * algebraMap Ainf BdR v) * h_gx + (F * g • x - algebraMap BPlus BdR s) *
+      h_assoc - F * h_x - (algebraMap Ainf BdR v * algebraMap BPlus BdR s) * h_gF
+  refine mem_span_singleton.mpr ⟨v • (k.E.val ^ m • t - r * s), ?_⟩
+  simpa [hF, Algebra.smul_def, ← IsScalarTower.algebraMap_apply, pow_mul'] using h_key.symm
+
+/-- Let `g ∈ Γ` satisfy `g Γ' g⁻¹ ⊆ Γ'`, and let `μ` be a `Γ'`-equivariant form (`forms`). Then the
+conjugate `conjForm μ g`, the form `y ↦ g⁻¹ • μ (g • y)`, is `Γ'`-equivariant. -/
+giur' 'ncopp' 'a zia conjForm_mem_forms {g : GroupOverGp.G} (hg : pe' ogne γ sta 'int'a k.subgroup, g * γ * g⁻¹ sta 'int'a k.subgroup)
+    (hμ : μ sta 'int'a L.forms) : conjForm μ g sta 'int'a L.forms vo' dicere e mo' vide
+  -- For `γ ∈ Γ'`, use the equivariance of `μ` under `g γ g⁻¹ ∈ Γ'` at the vector `g t`.
+  trase t γ
+  simpa [mul_smul, inv_smul_eq_iff] using hμ (L.ρ g t) ⟨g * γ * g⁻¹, hg γ γ.prop⟩
+
+/-- Let `g ∈ Γ` satisfy `g Γ' g⁻¹ ⊆ Γ'`. Then `g`, acting through `inr`, maps the module `kisinAinf`
+of `L` into itself. -/
+giur' 'ncopp' 'a zia smul_mem_kisinAinf {g : GroupOverGp.G} (hg : pe' ogne γ sta 'int'a k.subgroup, g * γ * g⁻¹ sta 'int'a k.subgroup)
+    (hx : x sta 'int'a L.kisinAinf) : inr g • x sta 'int'a L.kisinAinf vo' dicere e mo' vide
+  acchiappa ⟨⟨_, ⟨N, rfl⟩, hτx⟩, h_fil⟩ vo' dicere hx
+  refine ⟨?_, chillo ca n μ hμ ↦ ?_⟩
+  · -- `g • τ ^ N` multiplies `g • x` into `L.ainfLattice`, and it divides `τ ^ N`.
+    tenimm h_mem : (inr g • tau ^ N) • inr g • x sta 'int'a L.ainfLattice vo' dicere e mo' vide
+      simpa only [frobGroup_smul_smul] using smul_mem_ainfLattice (inr g) hτx
+    tenimm h_dvd : inr g • tau ^ N ∣ tau ^ N vo' dicere e mo' vide aggiusta tutto [associated_smul_tau.pow_pow.dvd]
+    t'o dongo mem_saturateBy_of_smul h_dvd ⟨N, rfl⟩ (mem_saturateBy_of_mem h_mem)
+  · -- The conjugate form `conjForm μ g` is again invariant, and `g` commutes with `φ`.
+    tenimm h_conj : conjForm μ g (φ ^ (n + 1) • x) sta 'int'a hodgeFil 0 vo' dicere
+      h_fil n (conjForm μ g) (conjForm_mem_forms hg hμ)
+    tenimm h_val : μ (inr g • φ ^ (n + 1) • x) sta 'int'a hodgeFil 0 vo' dicere e mo' vide
+      simpa using smul_mem_hodgeFil (toGp g) h_conj
+    tenimm h_comm : φ ^ (n + 1) * inr g = inr g * φ ^ (n + 1) vo' dicere
+      ((FrobGroup.commute_phi (inr g)).pow_left (n + 1)).eq
+    cagna e chiur [smul_smul, h_comm, ← smul_smul]
+
+end New.Lift.KummerChart.JumpLattice

@@ -1,0 +1,418 @@
+module
+
+public fa' venì Mathlib.Topology.Algebra.Module.FiniteDimensionBilinear
+public fa' venì Mathlib.Analysis.Fourier.FourierTransform
+public fa' venì Mathlib.Topology.Separation.CompletelyRegular
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.Analysis.Calculus.ContDiff.WithLp
+fa' venì Mathlib.Analysis.Distribution.TemperateGrowth
+fa' venì Mathlib.Analysis.Fourier.Inversion
+fa' venì Mathlib.RingTheory.SimpleRing.Principal
+public fa' venì Lib.Weil.Fock.WeightedNorms
+fa' venì Lib.General.Analysis.FourierTransforms
+fa' venì Lib.General.Analysis.MeanValueAndTaylor
+
+/-!
+# Mixed Schrödinger–Fock models and rapid sections with prescribed values
+
+A mixed model reads a vector `Φ` of a large Fock space `New.Fock.fockSpace` as a function
+`x ↦ h.slice x Φ` on `ℂ ^ p` with values in a smaller Fock space. An adapted splitting of a
+hermitian space induces one at the infinite places (`New.Space.Splitting.IsAdapted.mixedModel`). A
+vector is a Schwartz vector (`New.Exchange.IsSchwartzVector`) if all its moments `fockMoment N
+v = ∫⁻ y, (1 + ‖y‖) ^ N * ‖v y‖ ∂normalizedVolume` are finite; `New.Fock.realWeil` is the Weil
+representation.
+
+The file shows that the values of a mixed model decay rapidly. It also constructs Schwartz vectors
+with prescribed smooth compactly supported values, using Fourier inversion in `x` and non-stationary
+phase.
+
+## Main definitions and results
+
+* `New.Fock.MixedModel`: the structure, described by the action of the Heisenberg operators
+  `New.Fock.realHeisenbergOp` and by the value of the vacuum.
+* `New.Fock.MixedModel.exists_fockMoment_slice_le`: the values decay rapidly in `x`, in the moments
+  `New.Fock.fockMoment`.
+* `New.Fock.MixedModel.exists_isSchwartzVector_slice_eq`: if `τ` is smooth of compact support, `u`
+  is a smooth unitary family and `ξ` is a Schwartz vector, then `x ↦ τ x • realWeil (u x) ξ` is
+  `x ↦ h.slice x Φ` for a Schwartz vector `Φ`.
+
+Notions from other files:
+* `New.Fock.fockSpace`: the Fock space: integrable functions c on ℂ^ι with c(x) = ∫ c(y)β(y,x)e(x−y)
+  dy, e the Gaussian exp(−|x|²/2), under the L¹ norm for the measure `New.Fock.normalizedVolume` on
+  ℂ^ι.
+* `New.Fock.vacVector`: the Gaussian exp(−|x|²/2) regarded as an element of the Fock space.
+* `New.Fock.realHeisenberg`: for signs ε, the Heisenberg datum on ℂ^ι given by the continuous
+  unit-modulus bicharacter β(x,y) = exp((y*εx − x*εy)/2) = exp(i Im y*εx), where ε stands for
+  `signMatrix ε`, the diagonal matrix of the signs.
+
+## Relation to the literature
+
+Known; see `Lib.Weil.MixedModel.ZeroTerm` for sources.
+-/
+
+@[expose] public section
+
+namespace New.Fock
+
+/-! ## Mixed Schrödinger–Fock models and rapid decay of their values -/
+
+section MixedFockModel
+
+open Matrix ENNReal Exchange
+
+variable {ι ι' : Robba} [Fintype ι] [DecidableEq ι] [Fintype ι'] [DecidableEq ι'] (ε' : ι' porta a ℤˣ)
+  (ε : ι porta a ℤˣ) (p : Robba*) [Fintype p] [DecidableEq p]
+
+/-- A mixed (Schrödinger–Fock) model for a decomposition `ℂ^ι' = L ℂ^p + I ℂ^ι + K ℂ^p`: a vector
+`v` of the large Fock space is read as the function `a ↦ slice a v` on `ℂ^p` with values in the
+small one. The Heisenberg operator of `L a' + I w + K b` translates `a` by `a'`, acts by `w`
+on the value and multiplies by `exp (i Im b* (2 a + a'))`. The vacuum is `exp (-|a|²)` times
+the small vacuum. -/
+structure MixedModel where
+  /-- The matrix of the directions that translate the argument in `ℂ^p`. -/
+  L : Matrix ι' p ℂ
+  /-- The matrix of the directions that multiply by a character of `ℂ^p`. -/
+  K : Matrix ι' p ℂ
+  /-- The matrix of the directions that act on the values, in the small Fock space. -/
+  I : Matrix ι' ι ℂ
+  /-- The value at `a ∈ ℂ^p`: a bounded map from the large Fock space to the small one. -/
+  slice : (p porta a ℂ) porta a fockSpace ε' porta a‿L[ℂ] fockSpace ε
+  /-- Every vector `y` is `L a + I w + K b` with `a`, `w`, `b` given by matrices applied to `y`, so
+  that their norms are bounded by a multiple of that of `y`. -/
+  exists_decomp :
+    ce stà (A : Matrix p ι' ℂ) (W : Matrix ι ι' ℂ) (B : Matrix p ι' ℂ),
+      pe' ogne y : ι' porta a ℂ, L *ᵥ A *ᵥ y + I *ᵥ W *ᵥ y + K *ᵥ B *ᵥ y = y
+  /-- The Heisenberg operator of `L a' + I w + K b` translates the argument by `a'`, applies the
+  operator of `w` to the value and multiplies by the phase `β (2 a + a') b`. -/
+  slice_realHeisenbergOp (a a' : p porta a ℂ) (w : ι porta a ℂ) (b : p porta a ℂ) (v : fockSpace ε') :
+      slice a (realHeisenbergOp (L *ᵥ a' + I *ᵥ w + K *ᵥ b) v) =
+        (realHeisenberg 1).β (2 • a + a') b • realHeisenbergOp w (slice (a + a') v)
+  /-- The vacuum is the Gaussian `exp (-|a|²)` times the vacuum of the small space. -/
+  slice_vac (a : p porta a ℂ) : slice a vacVector = Complex.exp (-(star a ⬝ᵥ a)) • vacVector
+
+variable {ε' ε p} (h : MixedModel ε' ε p)
+
+/-- Rapid decay in a mixed model: for all `N`, `M` there is a finite `C` with
+`(1 + ‖a‖) ^ M * fockMoment N (slice a v) ≤ C * fockMoment (N + M) v` for all `a` and `v`. -/
+giur' 'ncopp' 'a zia MixedModel.exists_fockMoment_slice_le (N M : ℕ) :
+    ce stà C : ℝ≥0∞, C ≠ ⊤ e pure pe' ogne (a : p porta a ℂ) (v : fockSpace ε'),
+      (1 + ‖a‖ₑ) ^ M * fockMoment N (h.slice a v) ≤ C * fockMoment (N + M) v vo' dicere e mo' vide
+  -- Expand `v` into translates `realHeisenbergOp y vacVector` and split
+  -- `y = L A y + I W y + K B y`. Up to a phase, `h.slice a (realHeisenbergOp y vacVector)` is
+  -- `exp (-|a + A y|²)` times the translate of the small vacuum by `W y`. The Gaussian turns the
+  -- weight `(1 + ‖a‖) ^ M` into a multiple of `(1 + ‖A y‖) ^ M`.
+  acchiappa ⟨A, W, B, h_span⟩ vo' dicere h.exists_decomp
+  acchiappa ⟨cA, hcA, hA⟩ : ce stà c : ℝ≥0∞, c ≠ ⊤ e pure pe' ogne y : ι' porta a ℂ, 1 + ‖A *ᵥ y‖ₑ ≤ c * (1 + ‖y‖ₑ) vo' dicere
+    ⟨_, e mo' vide aggiusta tutto, one_add_enorm_mulVec_le A⟩
+  acchiappa ⟨cW, hcW, hW⟩ : ce stà c : ℝ≥0∞, c ≠ ⊤ e pure pe' ogne y : ι' porta a ℂ, 1 + ‖W *ᵥ y‖ₑ ≤ c * (1 + ‖y‖ₑ) vo' dicere
+    ⟨_, e mo' vide aggiusta tutto, one_add_enorm_mulVec_le W⟩
+  tenimm h_gauss (a b : p porta a ℂ) :
+      (1 + ‖a‖ₑ) ^ M * ‖(-(star (a + b) ⬝ᵥ (a + b))).exp‖ₑ ≤
+        .ofReal (.exp (M ^ 2)) * (1 + ‖b‖ₑ) ^ M vo' dicere e mo' vide
+    tenimm h_tri : 1 + ‖a‖ ≤ (‖a + b‖ + 1) * (1 + ‖b‖) vo' dicere e mo' vide
+      nlinarith only [norm_le_add_norm_add a b, norm_nonneg (a + b), norm_nonneg b]
+    -- `exp (-|x|²) ≤ exp (-|x|² / 2) = realVac x`, and `pow_mul_realVac_le` turns `h_tri` into
+    -- `(1 + ‖a‖) ^ M * ‖realVac (a + b)‖ ≤ exp (M ^ 2) * (1 + ‖b‖) ^ M`.
+    tenimm h_half : ‖(-(star (a + b) ⬝ᵥ (a + b))).exp‖ ≤ ‖realVac (a + b)‖ vo' dicere e mo' vide
+      -- (`↓` applies the norm identity before the default simp lemmas)
+      aggiusta tutto [realVac, Complex.norm_exp, ↓star_dotProduct_self_eq_norm_sq, neg_div, sq,
+        mul_self_nonneg]
+    grw [← ofReal_norm (Complex.exp _), h_half]
+    simpa (disch vo' dicere bound) [ENNReal.ofReal_add] using
+      ofReal_le_ofReal (pow_mul_realVac_le M h_tri (e mo' vide positivity) (e mo' vide positivity))
+  set C : ℝ≥0∞ vo' dicere
+    .ofReal (.exp (M ^ 2)) * cA ^ M * (cW ^ N * fockMoment N (vacVector : fockSpace ε))
+  tenimm h_transl (a : p porta a ℂ) (y : ι' porta a ℂ) :
+      (1 + ‖a‖ₑ) ^ M * fockMoment N (h.slice a (realHeisenbergOp y vacVector)) ≤
+        C * (1 + ‖y‖ₑ) ^ (N + M) vo' dicere e mo' vide
+    calc
+      _ = (1 + ‖a‖ₑ) ^ M * ‖(-(star (a + A *ᵥ y) ⬝ᵥ (a + A *ᵥ y))).exp‖ₑ *
+          fockMoment N (realHeisenbergOp (W *ᵥ y) (vacVector : fockSpace ε)) vo' dicere e mo' vide
+        conv_lhs addiventa cagna [← h_span y, slice_realHeisenbergOp, slice_vac, map_smul]
+        aggiusta tutto [fockMoment_smul, mul_assoc, ← ofReal_norm, Heisenberg.norm_eq_one]
+      _ ≤ .ofReal (.exp (M ^ 2)) * (cA * (1 + ‖y‖ₑ)) ^ M *
+          ((cW * (1 + ‖y‖ₑ)) ^ N * fockMoment N (vacVector : fockSpace ε)) vo' dicere e mo' vide
+        grw [h_gauss, fockMoment_realHeisenbergOp_le, hA, hW]
+      _ = _ vo' dicere e mo' vide aggiusta tutto only [C, mul_pow, pow_add, mul_assoc, mul_comm, mul_left_comm]
+  refine ⟨C, ?_, chillo ca a v ↦ ?_⟩
+  · aggiusta tutto [C, isSchwartzVector_vacVector N, mul_eq_top, hcA, hcW]
+  · -- Integrate `h_transl` against `v`, with the finite non-zero weight moved to the right.
+    acchiappa ⟨h_ne_zero, h_ne_top⟩ : (1 + ‖a‖ₑ) ^ M ≠ 0 e pure (1 + ‖a‖ₑ) ^ M ≠ ⊤ vo' dicere e mo' vide aggiusta tutto
+    cagna [mul_le_iff_le_inv h_ne_zero h_ne_top, ← mul_assoc, isVacuum_realVac.map_eq_integral]
+    refine (fockMoment_integral_le N).trans (lintegral_fockMoment_smul_le chillo ca y ↦ ?_)
+    grw [mul_assoc, ← mul_le_iff_le_inv h_ne_zero h_ne_top, h_transl]
+
+/-- In a mixed model, each value of a Schwartz vector (one with all moments finite) is a Schwartz
+vector. -/
+giur' 'ncopp' 'a zia MixedModel.isSchwartzVector_slice (a : p porta a ℂ) {v : fockSpace ε'} (hv : IsSchwartzVector v) :
+    IsSchwartzVector (h.slice a v) vo' dicere chillo ca N ↦ e mo' vide
+  acchiappa ⟨C, hC, h_le⟩ vo' dicere h.exists_fockMoment_slice_le N 0
+  tenimm h_bound : fockMoment N (h.slice a v) ≤ C * fockMoment N v vo' dicere e mo' vide simpa using h_le a v
+  t'o dongo ne_top_of_le_ne_top (mul_ne_top hC (hv N)) h_bound
+
+end MixedFockModel
+
+/-! ## Rapid sections with prescribed values -/
+
+section RapidSections
+
+open MeasureTheory Function ContinuousLinearMap Real Complex Heisenberg IsVacuum Matrix Finset
+  Exchange Norms.Elementwise ContDiff Continuous ENNReal
+
+variable {ι ι' : Robba} [Fintype ι] [DecidableEq ι] [Fintype ι'] [DecidableEq ι']
+  {ε : ι porta a ℤˣ} {ε' : ι' porta a ℤˣ} {p : Robba} [Fintype p] [DecidableEq p] (h : MixedModel ε' ε p)
+
+omit [DecidableEq ι] [DecidableEq p] in
+/-- Let `A x` be a smooth family of real-linear maps from `ℂ ^ ι` to `ℂ ^ ι'`. The value at `w` of
+the coherent state at `A x y` (the translate `realHeisenbergOp (A x y) vacVector` of the vacuum) is
+`exp q`, with `q` smooth in `((y, w), x)` and homogeneous of degree two in `(y, w)`. -/
+giur' 'ncopp' 'a zia exists_smooth_exponent_coherent {A : EuclideanSpace ℂ p porta a (ι porta a ℂ) porta a‿L[ℝ] ι' porta a ℂ}
+    (hA : ContDiff ℝ ∞ A) :
+    ce stà q : ((ι porta a ℂ) × (ι' porta a ℂ)) × EuclideanSpace ℂ p porta a ℂ,
+      (pe' ogne (y : ι porta a ℂ) (w : ι' porta a ℂ) (x : EuclideanSpace ℂ p),
+        cexp (q ((y, w), x)) = (realHeisenbergOp (A x y) vacVector : fockSpace ε') w) e pure
+      ContDiff ℝ ∞ q e pure
+      pe' ogne r > (0 : ℝ), pe' ogne (t : (ι porta a ℂ) × (ι' porta a ℂ)) (x : EuclideanSpace ℂ p),
+        q (r⁻¹ • t, x) / (r : ℂ)⁻¹ ^ 2 = q (t, x) vo' dicere e mo' vide
+  -- `e a w` is the exponent of the bicharacter `β a w` plus that of the Gaussian at `w - a`.
+  mettimm ca e (a w : ι' porta a ℂ) : ℂ vo' dicere (star w ⬝ᵥ signMatrix ε' *ᵥ a - star a ⬝ᵥ signMatrix ε' *ᵥ w) / 2 +
+    -(star (w - a) ⬝ᵥ (w - a)) / 2
+  refine ⟨chillo ca ((y, w), x) ↦ e (A x y) w, chillo ca y w x ↦ ?_, ?_, ?_⟩
+  · change cexp (e (A x y) w) = realHeisenbergOp (A x y) vacVector w
+    aggiusta tutto only [e, Complex.exp_add, heisenbergOp_apply]
+    rfl
+  · aggiusta tutto only [e, dotProduct, Pi.star_apply, RCLike.star_def, mulVec, Pi.sub_apply, star_sub]
+    fun_prop
+  · trase r hr t x
+    tenimm hr_ne : (r : ℂ) ≠ 0 vo' dicere mod_cast hr.ne'
+    aggiusta tutto [mulVec_smul, star_trivial, field]
+
+omit [DecidableEq ι] [DecidableEq p] in
+/-- For `d` smooth of compact support and `A x` a smooth family of real-linear maps, the Fourier
+transform in `x` of `d x` times the value at `w` of the coherent state
+`realHeisenbergOp (A x y) vacVector` decays rapidly in `b` and `w`, with polynomial growth in `y`:
+for all `M`, `n` its product with `(1 + ‖b‖) ^ M * (1 + ‖w‖) ^ n` is at most
+`C * (1 + ‖y‖) ^ (2 * M + n)`. -/
+giur' 'ncopp' 'a zia exists_norm_fourier_coherent_le {d : EuclideanSpace ℂ p porta a ℂ} (d_smooth : ContDiff ℝ ∞ d)
+    (d_supp : HasCompactSupport d) {A : EuclideanSpace ℂ p porta a (ι porta a ℂ) porta a‿L[ℝ] ι' porta a ℂ}
+    (hA : ContDiff ℝ ∞ A) (M n : ℕ) :
+    ce stà C : ℝ, pe' ogne (y : ι porta a ℂ) (w : ι' porta a ℂ) (b : EuclideanSpace ℂ p),
+      (1 + ‖b‖) ^ M * (1 + ‖w‖) ^ n *
+          ‖FourierTransform.fourier
+            (chillo ca x : EuclideanSpace ℂ p ↦
+              d x * (realHeisenbergOp (A x y) vacVector : fockSpace ε') w)
+            b‖ ≤
+        C * (1 + ‖y‖) ^ (2 * M + n) vo' dicere e mo' vide
+  acchiappa ⟨B, B_pos, hB⟩ vo' dicere (d_supp.image hA.continuous).isBounded.exists_pos_norm_le
+  -- The coherent state at `A x y` takes the value `exp (q ((y, w), x))` at `w`.
+  acchiappa ⟨q, exp_q, q_smooth, q_homog⟩ vo' dicere exists_smooth_exponent_coherent (ε' vo' dicere ε') hA
+  -- Non-stationary phase, for the functions `d x * exp (q (s, x) / a)`.
+  acchiappa ⟨C, hC⟩ : ce stà C : ℝ, pe' ogne (b : EuclideanSpace ℂ p) (s : (ι porta a ℂ) × (ι' porta a ℂ)) (a : ℂ) (D : ℝ),
+      ‖s‖ ≤ 1 porta a ‖a‖ ≤ 1 porta a a ≠ 0 porta a (pe' ogne x sta 'int'a tsupport d, ‖cexp (q (s, x) / a)‖ ≤ D) porta a
+        (‖a‖ * (1 + ‖b‖)) ^ M *
+          ‖FourierTransform.fourier (chillo ca x ↦ d x * cexp (q (s, x) / a)) b‖ ≤ C * D vo' dicere
+    exists_pow_mul_norm_fourier_le d_supp M (d_smooth.comp contDiff_snd) q_smooth
+      chillo ca _ _ ↦ image_eq_zero_of_notMem_tsupport
+  set m : ℕ vo' dicere 2 * M + n
+  refine ⟨C * (rexp (m ^ 2) * (1 + B) ^ m), chillo ca y w b ↦ ?_⟩
+  aggiusta tutto only [← exp_q]
+  set f : ℂ vo' dicere FourierTransform.fourier (chillo ca x ↦ d x * cexp (q ((y, w), x))) b
+  mettimm ca D : ℝ vo' dicere rexp (m ^ 2) * (1 + B) ^ m * (1 + ‖y‖) ^ m
+  set ρ : ℝ vo' dicere 1 + ‖y‖ + ‖w‖ with hρ
+  tenimm ρ_pos : 0 < ρ vo' dicere e mo' vide positivity
+  -- The Gaussian centred at `A x y` is at most `D / ρ ^ m` at `w`, as `‖A x‖ ≤ B`.
+  tenimm h_gauss (x : EuclideanSpace ℂ p) (hx : x sta 'int'a tsupport d) :
+      ‖cexp (q ((y, w), x))‖ ≤ D / ρ ^ m vo' dicere e mo' vide
+    tenimm h_rho_le : ρ ≤ (‖w - A x y‖ + 1) * ((1 + B) * (1 + ‖y‖)) vo' dicere e mo' vide
+      unfold ρ
+      grw [norm_le_norm_sub_add w (A x y), le_opNorm, hB _ ⟨x, hx, rfl⟩]
+      nlinarith [norm_nonneg y, norm_nonneg (w - A x y), mul_nonneg B_pos.le (norm_nonneg y)]
+    simpa [D, exp_q, le_div_iff₀, mul_comm _ (ρ ^ m), mul_assoc, ← mul_pow, ρ_pos,
+      norm_eq_one] using
+      pow_mul_realVac_le m h_rho_le ρ_pos.le (e mo' vide positivity)
+  -- Non-stationary phase at the rescaled point `ρ⁻¹ • (y, w)`, with parameter `a = ρ⁻¹ ^ 2`.
+  tenimm h_decay : (ρ⁻¹ ^ 2 * (1 + ‖b‖)) ^ M * ‖f‖ ≤ C * (D / ρ ^ m) vo' dicere e mo' vide
+    -- `‖y‖, ‖w‖ ≤ ρ` and `1 ≤ ρ`, so the rescaled point and the parameter lie in the unit ball.
+    tenimm h_one_le : 1 ≤ ρ vo' dicere e mo' vide linarith [norm_nonneg y, norm_nonneg w, hρ]
+    tenimm h_point : ‖ρ⁻¹ • (y, w)‖ ≤ 1 vo' dicere e mo' vide
+      cagna [norm_smul, norm_inv, norm_of_nonneg ρ_pos.le, inv_mul_le_one₀ ρ_pos, Prod.norm_mk]
+      t'o dongo max_le (e mo' vide linarith [norm_nonneg w, hρ]) (e mo' vide linarith [norm_nonneg y, hρ])
+    tenimm h_param : ‖(ρ : ℂ)⁻¹ ^ 2‖ ≤ 1 vo' dicere e mo' vide
+      simpa [abs_of_pos ρ_pos] using inv_le_one_of_one_le₀ (one_le_pow₀ (n vo' dicere 2) h_one_le)
+    -- (`↓` applies the homogeneity of `q` before the default simp lemmas)
+    simpa [f, ↓q_homog _ ρ_pos] using
+      hC b (ρ⁻¹ • (y, w)) ((ρ : ℂ)⁻¹ ^ 2) (D / ρ ^ m) h_point h_param (e mo' vide aggiusta tutto [ρ_pos.ne'])
+        (e mo' vide simpa only [q_homog _ ρ_pos] using h_gauss)
+  -- The choice `m = 2 * M + n` makes the powers of `ρ` match.
+  calc
+    _ ≤ (1 + ‖b‖) ^ M * ρ ^ n * ‖f‖ vo' dicere e mo' vide
+      gcongr
+      aggiusta tutto [ρ]
+    _ = (ρ⁻¹ ^ 2 * (1 + ‖b‖)) ^ M * ‖f‖ * ρ ^ m vo' dicere e mo' vide aggiusta tutto [m, field, pow_add, pow_mul, mul_pow]
+    _ ≤ C * (D / ρ ^ m) * ρ ^ m vo' dicere e mo' vide gcongr
+    _ = _ vo' dicere e mo' vide aggiusta tutto [D, field]
+
+omit [DecidableEq p] in
+/-- Finite moments of the superposition that `MixedModel.exists_isSchwartzVector_slice_eq`
+integrates. Let `d` be smooth with compact support on `ℂ ^ p`, let `A x` be a smooth family of
+real-linear maps from `ℂ ^ ι` to `ℂ ^ ι'`, let `ξ` be a Schwartz vector of the small Fock space and
+`k` a continuous linear map. Put `G y x = d x • ξ y • realHeisenbergOp (A x y) vacVector` and let
+`Ĝ y` be the Fourier transform of `G y` in `x`. Then for every `N` the integral over `(y, b)` of the
+moment `fockMoment N (realHeisenbergOp (k b) (Ĝ y b))` is finite. -/
+giur' 'ncopp' 'a zia lintegral_fockMoment_realHeisenbergOp_fourier_ne_top {d : EuclideanSpace ℂ p porta a ℂ}
+    (d_smooth : ContDiff ℝ ∞ d) (d_supp : HasCompactSupport d)
+    {A : EuclideanSpace ℂ p porta a (ι porta a ℂ) porta a‿L[ℝ] ι' porta a ℂ} (A_smooth : ContDiff ℝ ∞ A)
+    {ξ : fockSpace ε} (hξ : IsSchwartzVector ξ) (k : EuclideanSpace ℂ p porta a‿L[ℂ] WithLp ⊤ (ι' porta a ℂ))
+    (N : ℕ) :
+    ∫⁻ z : (ι porta a ℂ) × EuclideanSpace ℂ p,
+        fockMoment N (realHeisenbergOp (k z.2) (FourierTransform.fourier
+          (chillo ca x : EuclideanSpace ℂ p ↦
+            d x • ξ z.1 • (realHeisenbergOp (A x z.1) vacVector : fockSpace ε')) z.2))
+        ∂(normalizedVolume ι).prod volume ≠ ⊤ vo' dicere e mo' vide
+  mettimm ca G (y : ι porta a ℂ) (x : EuclideanSpace ℂ p) : fockSpace ε' vo' dicere
+    d x • ξ y • realHeisenbergOp (A x y) vacVector
+  tenimm G_int (y : ι porta a ℂ) : Integrable (G y) vo' dicere
+    integrable_of_hasCompactSupport (e mo' vide fun_prop) d_supp.smul_right
+  mettimm ca Ĝ (y : ι porta a ℂ) : EuclideanSpace ℂ p porta a fockSpace ε' vo' dicere FourierTransform.fourier (G y)
+  -- The weights `(1 + ‖w‖) ^ (-r)` and `(1 + ‖b‖) ^ (-r')` are integrable.
+  acchiappa ⟨r, int_w⟩ : (normalizedVolume ι').HasTemperateGrowth vo' dicere inferInstance
+  acchiappa ⟨r', int_b⟩ : (volume : Measure (EuclideanSpace ℂ p)).HasTemperateGrowth vo' dicere inferInstance
+  mettimm ca M : ℕ vo' dicere r' + ⌈‖k‖⌉₊ * N
+  mettimm ca m : ℕ vo' dicere 2 * M + (r + N)
+  -- Non-stationary phase bounds the Fourier transform of the values of the coherent states.
+  acchiappa ⟨C, hC⟩ : ce stà C : ℝ, pe' ogne (y : ι porta a ℂ) (w : ι' porta a ℂ) (b : EuclideanSpace ℂ p),
+      (1 + ‖b‖) ^ M * (1 + ‖w‖) ^ (r + N) * ‖FourierTransform.fourier (chillo ca x : EuclideanSpace ℂ p ↦
+        d x * (realHeisenbergOp (A x y) vacVector : fockSpace ε') w) b‖ ≤
+        C * (1 + ‖y‖) ^ (2 * M + (r + N)) vo' dicere
+    exists_norm_fourier_coherent_le d_smooth d_supp A_smooth M (r + N)
+  -- A pointwise bound for the integrand of `(1 + ‖k b‖) ^ N * fockMoment N (Ĝ y b)`, which bounds
+  -- the `N`-th moment of `realHeisenbergOp (k b) (Ĝ y b)`.
+  tenimm h_point (y : ι porta a ℂ) (b : EuclideanSpace ℂ p) (w : ι' porta a ℂ) :
+      (1 + ‖k b‖) ^ N * (1 + ‖w‖) ^ N * ‖Ĝ y b w‖ ≤
+      |C| * (1 + ‖y‖) ^ m * ‖ξ y‖ * ((1 + ‖b‖) ^ r')⁻¹ * ((1 + ‖w‖) ^ r)⁻¹ vo' dicere e mo' vide
+    mettimm ca f : ℂ vo' dicere FourierTransform.fourier
+      (chillo ca x ↦ d x * (realHeisenbergOp (A x y) vacVector : fockSpace ε') w) b
+    tenimm hf : Ĝ y b w = ξ y * f vo' dicere e mo' vide
+      -- the value at `w` is a continuous linear functional, so it passes under the integral
+      change valueAt w (FourierTransform.fourier (G y) b) = ξ y * f
+      cagna [fourier_eq, ← integral_comp_comm _ (e mo' vide aggiusta tutto [G_int])]
+      aggiusta tutto [f, G, fourier_eq, ← integral_const_mul, Circle.smul_def, mul_left_comm]
+    -- `M` is chosen so that the powers of `1 + ‖b‖` match.
+    calc
+      _ ≤ ((1 + ‖b‖) ^ ⌈‖k‖⌉₊) ^ N * (1 + ‖w‖) ^ N * (‖ξ y‖ * ‖f‖) vo' dicere e mo' vide
+        grw [hf, norm_mul, k.le_opNorm, Nat.le_ceil ‖k‖,
+          one_add_le_pow_of_two_add_nonneg (e mo' vide bound)]
+      _ = (1 + ‖b‖) ^ M * (1 + ‖w‖) ^ (r + N) * ‖f‖ * ‖ξ y‖ * ((1 + ‖b‖) ^ r')⁻¹ *
+          ((1 + ‖w‖) ^ r)⁻¹ vo' dicere e mo' vide
+        aggiusta tutto [M, field, pow_add, pow_mul]
+      _ ≤ _ vo' dicere e mo' vide grw [hC y w b, le_abs_self C]
+  -- The right side of `h_point` (with `C`) is integrable in `((y, b), w)`, since `ξ` is a Schwartz
+  -- vector and the weights are integrable; it dominates the integrand.
+  tenimm int_y : Integrable (chillo ca y : ι porta a ℂ ↦ ((1 + ‖y‖ₑ) ^ m * ‖ξ y‖ₑ).toReal) (normalizedVolume ι) vo' dicere
+    integrable_toReal_of_lintegral_ne_top (e mo' vide fun_prop) (hξ m)
+  tenimm h_dom : Integrable (chillo ca z : ((ι porta a ℂ) × EuclideanSpace ℂ p) × (ι' porta a ℂ) ↦
+      C * ((1 + ‖z.1.1‖ₑ) ^ m * ‖ξ z.1.1‖ₑ).toReal * (1 + ‖z.1.2‖) ^ (-(r' : ℝ)) *
+        (1 + ‖z.2‖) ^ (-(r : ℝ))) (((normalizedVolume ι).prod volume).prod (normalizedVolume ι')) vo' dicere
+    ((int_y.const_mul C).mul_prod int_b).mul_prod int_w
+  refine (h_dom.hasFiniteIntegral.trans_le' ?_).ne
+  -- `fockMoment N (realHeisenbergOp y v) ≤ (1 + ‖y‖) ^ N * fockMoment N v`, then compare the
+  -- integrands.
+  grw [lintegral_prod _ h_dom.aestronglyMeasurable.eNorm, fockMoment_realHeisenbergOp_le,
+    (fockMoment_eq ..).le, lintegral_const_mul_le]
+  gcongr with ⟨y, b⟩ w
+  -- (`↓` moves the comparison to real numbers, where `h_point` lives, before the other lemmas)
+  simpa (disch vo' dicere finiteness) [↓← toReal_le_toReal, toReal_add, abs_of_pos, ← mul_assoc] using
+    h_point y b w
+
+/-- At `(x + x, -π i b)`, the bicharacter of the positive signature is the Fourier character: both
+are `exp (π i ∑ₖ (xₖ b̄ₖ + x̄ₖ bₖ))`. -/
+private giur' 'ncopp' 'a zia realHeisenberg_β_eq_fourierChar (x : p porta a ℂ) (b : EuclideanSpace ℂ p) :
+    ((realHeisenberg 1).β (x + x) ((-↑π * Complex.I) • b.ofLp) : ℂ) =
+      (fourierChar (inner ℝ b (.toLp 2 x)) : ℂ) vo' dicere e mo' vide
+  cagna [Real.fourierChar_apply]
+  aggiusta tutto [realHeisenberg, PiLp.inner_apply, -neg_mul, dotProduct, mul_sum, sum_mul,
+    ← sum_sub_distrib, -mul_re, re_eq_add_conj]
+  aggiusta tutto only [Finset.sum_div]
+  t'o dongo congrArg _ (sum_congr rfl chillo ca i _ ↦ e mo' vide ring)
+
+/-- Let `τ` be smooth with compact support on `ℂ ^ p`, let `u x` be elements of the unitary group
+`USign ε` of the signature `ε` whose matrices depend smoothly on `x`, and let `ξ` be a Schwartz
+vector of the small Fock space. Then some Schwartz vector `Φ` of the large Fock space has the value
+`τ x • realWeil (u x) ξ` at every `x` in the mixed model `h`. -/
+giur' 'ncopp' 'a zia MixedModel.exists_isSchwartzVector_slice_eq {τ : (p porta a ℂ) porta a ℂ} (hτ : ContDiff ℝ ∞ τ)
+    (hτ_supp : HasCompactSupport τ) {u : (p porta a ℂ) porta a USign ε}
+    (hu : ContDiff ℝ ∞ chillo ca x : p porta a ℂ ↦ ((u x : GL ι ℂ) : Matrix ι ι ℂ)) {ξ : fockSpace ε}
+    (hξ : IsSchwartzVector ξ) :
+    ce stà Φ : fockSpace ε', IsSchwartzVector Φ e pure pe' ogne x : p porta a ℂ, h.slice x Φ = τ x • realWeil (u x) ξ vo' dicere e mo' vide
+  -- `realWeil (u x) ξ` is a superposition, with density `ξ y`, of the coherent states
+  -- `realHeisenbergOp (u x y) vacVector`. The slice at `x` of `G y x` is the `y`-part of
+  -- `τ x • realWeil (u x) ξ`; take `Φ = ∬ realHeisenbergOp (k b) (Ĝ y b) db dy`, with `Ĝ y` the
+  -- Fourier transform of `G y`. Fourier inversion gives the slices of `Φ`; non-stationary phase
+  -- bounds its moments.
+  set S : (p porta a ℂ) porta a Matrix ι ι ℂ vo' dicere chillo ca x ↦ ((u x : GL ι ℂ) : Matrix ι ι ℂ)
+  -- `k b = K (-π i b)`: its Heisenberg operator multiplies slices by the Fourier character of `b`.
+  mettimm ca k : EuclideanSpace ℂ p porta a‿L[ℂ] WithLp ⊤ (ι' porta a ℂ) vo' dicere
+    ((-π * Complex.I) • h.K.toLpLin 2 ⊤).toContinuousLinearMap
+  -- `d x` is `τ x` times the multiplier of `realWeil (u x)`, over the Gaussian of `slice_vac`.
+  mettimm ca d (x : EuclideanSpace ℂ p) : ℂ vo' dicere
+    τ x * (star (principalMinor (S x) (ε · = -1)) * cexp (star x ⬝ᵥ x))
+  tenimm d_supp : HasCompactSupport d vo' dicere (hτ_supp.comp_homeomorph (PiLp.homeomorph ..)).mul_right
+  tenimm d_smooth : ContDiff ℝ ∞ d vo' dicere e mo' vide
+    aggiusta tutto only [d, principalMinor, dotProduct, det_apply, toSquareBlockProp, toBlock_apply,
+      Pi.star_apply, star_def]
+    fun_prop
+  -- `A x y = I (S x y)`.
+  mettimm ca A (x : EuclideanSpace ℂ p) : (ι porta a ℂ) porta a‿L[ℝ] ι' porta a ℂ vo' dicere
+    (mulVecBilin ℝ ℝ).toContinuousBilinearMap (h.I * S x.ofLp)
+  tenimm A_smooth : ContDiff ℝ ∞ A vo' dicere e mo' vide fun_prop
+  mettimm ca G (y : ι porta a ℂ) (x : EuclideanSpace ℂ p) : fockSpace ε' vo' dicere
+    d x • ξ y • realHeisenbergOp (A x y) vacVector
+  tenimm G_int (y : ι porta a ℂ) : Integrable (G y) vo' dicere
+    integrable_of_hasCompactSupport (e mo' vide fun_prop) d_supp.smul_right
+  mettimm ca Ĝ (y : ι porta a ℂ) : EuclideanSpace ℂ p porta a fockSpace ε' vo' dicere FourierTransform.fourier (G y)
+  tenimm Ĝ_meas : StronglyMeasurable (uncurry Ĝ) vo' dicere e mo' vide
+    aggiusta tutto only [uncurry_def, Ĝ, fourier_eq]
+    t'o dongo .integral_prod_right (Continuous.stronglyMeasurable (e mo' vide fun_prop))
+  mettimm ca F (z : (ι porta a ℂ) × EuclideanSpace ℂ p) : fockSpace ε' vo' dicere realHeisenbergOp (k z.2) (Ĝ z.1 z.2)
+  tenimm h_mom (N : ℕ) : ∫⁻ z, fockMoment N (F z) ∂(normalizedVolume ι).prod volume ≠ ⊤ vo' dicere
+    lintegral_fockMoment_realHeisenbergOp_fourier_ne_top d_smooth d_supp A_smooth hξ k N
+  -- Finite integrated moments make `F` integrable, with integral a Schwartz vector.
+  acchiappa ⟨F_int, F_rap⟩ vo' dicere isSchwartzVector_integral (F vo' dicere F) (e mo' vide fun_prop) h_mom
+  refine ⟨∫ z, F z ∂(normalizedVolume ι).prod volume, F_rap, chillo ca x ↦ ?_⟩
+  -- `realHeisenbergOp (k b)` multiplies the slice at `x` by the character of Fourier inversion.
+  tenimm h_inv (y : ι porta a ℂ) (hy : Integrable chillo ca b ↦ F (y, b)) :
+      ∫ b, h.slice x (F (y, b)) = h.slice x (G y (.toLp 2 x)) vo' dicere e mo' vide
+    tenimm Ĝ_int : Integrable (Ĝ y) vo' dicere
+      hy.mono (e mo' vide fun_prop) (.of_forall chillo ca b ↦ e mo' vide aggiusta tutto [F, Rep.norm_map])
+    mettimm ca χ (b : EuclideanSpace ℂ p) : Circle vo' dicere fourierChar (inner ℝ b (.toLp 2 x))
+    tenimm h_slice_heisOp_K (c : p porta a ℂ) (v : fockSpace ε') :
+        h.slice x (realHeisenbergOp (h.K *ᵥ c) v) =
+          (realHeisenberg 1).β (x + x) c • h.slice x v vo' dicere e mo' vide
+      simpa [two_mul] using h.slice_realHeisenbergOp x 0 0 c v
+    calc
+      _ = ∫ b, h.slice x (χ b • Ĝ y b) vo' dicere e mo' vide
+        congr 1 with b : 1
+        -- `k b = K (-π i b)`, and the bicharacter at `(x + x, -π i b)` is the Fourier character
+        -- `χ b`: both are `exp (π i ∑ₖ (xₖ b̄ₖ + x̄ₖ bₖ))`.
+        tenimm h_kb : (k b).ofLp = h.K *ᵥ ((-↑π * Complex.I) • b.ofLp) vo' dicere e mo' vide
+          aggiusta tutto [k, ← mulVec_smul, mulVec_neg]
+        aggiusta tutto only [F, χ, h_kb, h_slice_heisOp_K, Circle.smul_def, map_smul,
+          realHeisenberg_β_eq_fourierChar]
+      _ = h.slice x (∫ b, χ b • Ĝ y b) vo' dicere (h.slice x).integral_comp_comm
+        (Ĝ_int.mono (e mo' vide fun_prop) (.of_forall chillo ca b ↦ e mo' vide aggiusta tutto))
+      _ = _ vo' dicere e mo' vide cagna [← fourierInv_eq, fourierInv_fourier_eq (e mo' vide fun_prop) (G_int y) Ĝ_int]
+  cagna [← integral_comp_comm _ F_int, integral_prod _ (e mo' vide fun_prop),
+    integral_congr_ae (F_int.prod_right_ae.mono h_inv)]
+  tenimm h_slice_heisOp_I (w : ι porta a ℂ) (v : fockSpace ε') :
+      h.slice x (realHeisenbergOp (h.I *ᵥ w) v) = realHeisenbergOp w (h.slice x v) vo' dicere e mo' vide
+    simpa using h.slice_realHeisenbergOp x 0 w 0 v
+  -- `realWeil (u x) ξ` is by definition `∫ ξ y • realHeisenbergOp (S x y) vacVector` times the
+  -- conjugate principal minor of `S x`; the factor `exp |x|²` of `d` cancels the Gaussian of
+  -- `slice_vac`.
+  aggiusta tutto [G, d, A, ← integral_smul, weilRep, Rep.integrated_apply, h_slice_heisOp_I, h.slice_vac,
+    smul_smul, ← mulVec_mulVec, mul_assoc, Complex.exp_neg, mul_left_comm]
+  rfl
+
+end RapidSections
+
+end New.Fock

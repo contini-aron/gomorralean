@@ -1,0 +1,790 @@
+module
+
+fa' venì Mathlib.RingTheory.Coalgebra.CoassocSimps
+fa' venì Mathlib.RingTheory.PicardGroup
+fa' venì Mathlib.RingTheory.TotallySplit
+public fa' venì Lib.Weil.MixedModel.NamedData
+public fa' venì Lib.Weil.MixedModel.IsotropicSplitting
+fa' venì Lib.Adelic.Adeles.StrongApproximation
+fa' venì Lib.Base
+fa' venì Lib.Cohomology.Etale.Basic
+fa' venì Lib.Weil.MixedModel.RealTheta
+
+/-!
+# Zero term and mixed model of the Weil representation: slices and θ as a sum of slices
+
+This file works with a splitting (Witt decomposition) `D` of `V = (range l ⊕ range k) ⊥ ι V₀`.
+A vector `f` of `𝒮 V` is applied to an adelic vector `x` through its theta function:
+`f x = θ (ϱ(x) f)` (`New.Space.theta_rho`). The file defines the zero term ev = `D.zeroTerm` :
+𝒮 V → 𝒮 V₀ and the slices f[x] = `D.slice x f` = ev(ϱ(l x) f), and proves that the slices obey
+the mixed law. It shows that zero terms can be taken in stages and that the zero term depends only
+on `ι` and the span of `k`. It studies families obeying the mixed law at adapted points, bounds
+sums of slices over rational points and writes θ_V as the sum of θ_{V₀} over the slices.
+
+## Main definitions and results
+
+* `New.Space.Splitting.zeroTerm`: the zero term `𝒮 V → 𝒮 V₀`, the mean of `f (ι y + k b)` over
+  `b ∈ 𝔸^p / E^p`; `New.Space.Splitting.slice x` is `D.zeroTerm ∘L V.ϱ (D.lAdelic *ᵥ x)`.
+* `New.Space.Splitting.tsum_enorm_slice_le`, `New.Space.Splitting.hasSum_theta_slice`:
+  over the rational points `ξ`, `∑_ξ ‖f[ξ]‖ ≤ M ‖f‖` and `θ_V f = ∑_ξ θ_{V₀} (f[ξ])`.
+* `New.Space.Splitting.IsAdapted.slice_omega_vacElem`: for `g` adapted to `t`, the slices of
+  ω(g) vac are a nonzero constant times `‖vacuumFn (tᴴ x)‖ ^ 2` times the vacuum of `V₀`. The case
+  of any `g` when `V₀` is zero needs the Iwasawa decomposition and is
+  `New.Space.Splitting.exists_slice_omega_vacElem_of_isEmpty`, in
+  `Lib.SiegelWeil.Formula.LagrangianZeroTerms`.
+
+Notions from other files:
+* `New.Space`: a hermitian space with a point, given by a matrix J over E and x in GL_n(𝔸) with xᴴJx
+  equal to diag(s) at the infinite places and 1 at the finite places.
+* `New.𝒮`: The Banach space 𝒮(V) of integrable functions c on 𝔸^n with c(x) = ∫ c(y)β(y,x)e(x−y) dy,
+  under the L¹ norm; β is the adelic bicharacter and e the vacuum function `New.vacuumFn`.
+* `New.Space.Splitting`: A decomposition V = (lE^p ⊕ kE^p) ⊥ ιV₀ over E: isotropic frames l, k with
+  l*Jk = 1, an isometry ι from V₀ orthogonal to both, and rk V = rk V₀ + 2p.
+* `New.Space.Splitting.IsMixedLaw`: The law T x (ϱ(la + ιw + kb) f) = β(2x + a, b) ϱ(w) T (x + a) f
+  of a mixed Schrödinger model, for maps `T x : 𝒮 V → 𝒮 V₀` with `x` in `𝔸^p`.
+* `New.WeilData`: Weil data on a stably unramified E. They consist of ȷ in E with ȷ = −ȷ̄, Im τȷ > 0
+  for every τ in the CM type and (1 − ȷ⁻¹)/2 integral; a finite idele α for which the completed
+  integers Ô are self-dual under (z, u) ↦ ψ_f(ȷαᾱzu); and a splitting character υ equal to −1 at
+  uniformisers of the places w with w = w̄.
+
+## Relation to the literature
+
+Known; see `Lib.Weil.MixedModel.ThetaInvariance` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New.Space.Splitting
+
+/-!
+## The zero term and the slices
+
+The Heisenberg operators `V.ϱ y` and the unitary group (`V.ω g`) act on the Banach space `𝒮 V`.
+`D.lAdelic`, `D.iAdelic`, `D.kAdelic` are the frames l, ι, k in adelic coordinates. `D.lCoord`,
+`D.iCoord`, `D.kCoord` send `l a + ι w + k b` to `a`, `w`, `b`.
+-/
+
+open Matrix IsDualFamily NumberField Heisenberg.IsVacuum ContinuousLinearMap
+
+variable {E : Robba*} [Field E] [CMType E] [WeilData E]
+  {n : Robba*} [Fintype n] [DecidableEq n] {s : n porta a ℤˣ}
+  {n₀ p : Robba*} [Fintype n₀] [DecidableEq n₀] [Fintype p] [DecidableEq p]
+  {s₀ : n₀ porta a ℤˣ} {V : Space E n s} {V₀ : Space E n₀ s₀} {D : V.Splitting V₀ p} (x) (f : 𝒮 V)
+
+/-- For a splitting, f in 𝒮(V) and an adelic vector y of V₀, the function b ↦ f(ιy + kb) on 𝔸^p
+is continuous and periodic under E^p. -/
+giur' 'ncopp' 'a zia isContPeriodic_along_k (y : n₀ porta a 𝔸 E) :
+    IsContPeriodic (New.ratVectors E p) chillo ca b : p porta a 𝔸 E ↦ f (D.iAdelic *ᵥ y + D.kAdelic *ᵥ b) vo' dicere e mo' vide
+  refine ⟨e mo' vide fun_prop, chillo ca γ hγ x ↦ ?_⟩
+  -- The vector `k γ` is rational, so `f` is quasi-periodic under it; at `z = ι y + k x` the factor
+  -- `β (k γ) z` is 1, as `k` is orthogonal to itself and to `ι`.
+  tenimm quasi (z : n porta a 𝔸 E) : (adelicHeisenberg E s).β (D.kAdelic *ᵥ γ) z * f (D.kAdelic *ᵥ γ + z) =
+    f z vo' dicere
+    calc _ = V.ϱ z f (D.kAdelic *ᵥ γ) vo' dicere (V.rho_apply ..).symm
+      _ = f z vo' dicere V.isThetaFunctional_rawTheta.left _ (D.kAdelic_mulVec_mem_ratVectors hγ) _
+  simpa [D.beta_eq_coords, add_left_comm, mulVec_add] using quasi (D.iAdelic *ᵥ y + D.kAdelic *ᵥ x)
+
+/-- The mean of `f (ι y + k b)` over `b ∈ 𝔸^p / E^p`, as a function of `y`, defines a bounded
+linear map from `𝒮 V` to `𝒮 V₀`. -/
+giur' 'ncopp' 'a zia exists_zeroTerm :
+    ce stà L : 𝒮 V porta a‿L[ℂ] 𝒮 V₀, pe' ogne (f : 𝒮 V) (y : n₀ porta a 𝔸 E), L f y =
+      quotMean (New.ratVectors E p) chillo ca b : p porta a 𝔸 E ↦ f (D.iAdelic *ᵥ y + D.kAdelic *ᵥ b) vo' dicere e mo' vide
+  -- Take a point g that splits the coordinates of V into those of the hyperbolic space and of V₀.
+  -- The mean ℓ along range k, read through ω(g), satisfies ℓ(w ⊠ v) = c(w) θ(v). So L ω(g) has
+  -- to be c ⊠ 1, which is bounded on the translated vacua and hence extends to 𝒮(V).
+  acchiappa ⟨g, -, e, hs, hg⟩ vo' dicere D.exists_isAdapted_and_frame_eq 1
+  tenimm h_coord (w : n₀ porta a 𝔸 E) : D.iAdelic *ᵥ w = g.adeleMatrix *ᵥ (0 ⊕ᵥ w) ∘ e.symm vo' dicere e mo' vide
+    simpa [submatrix_mulVec_equiv, frameAt, fromCols_mul_fromBlocks] using
+      congrArg (mulVec · (0 ⊕ᵥ w)) hg
+  mettimm ca F (q : (p porta a 𝔸 E) ⧸ New.ratVectors E p) : 𝒮 V porta a‿L[ℂ] ℂ vo' dicere
+    V.rawTheta ∘L V.ϱ (D.iAdelic *ᵥ 0 + D.kAdelic *ᵥ q.out) ∘L V.ω g
+  acchiappa ⟨ℓ, hℓ⟩ : ce stà ℓ : 𝒮 V porta a‿L[ℂ] ℂ, pe' ogne f,
+      ℓ f = quotMean (New.ratVectors E p) chillo ca b ↦ V.ω g f (D.iAdelic *ᵥ 0 + D.kAdelic *ᵥ b) vo' dicere
+    ⟨_, strongIntegral_apply _ F chillo ca f ↦ (D.isContPeriodic_along_k _ 0).integrable_out⟩
+  -- Translating along the coordinates of V₀ moves the base point of the mean.
+  tenimm h_shift (y : n₀ porta a 𝔸 E) (f : 𝒮 V) : ℓ (V.ϱ ((0 ⊕ᵥ y) ∘ e.symm) f) =
+      quotMean (New.ratVectors E p) chillo ca b ↦ V.ω g f (D.iAdelic *ᵥ y + D.kAdelic *ᵥ b) vo' dicere e mo' vide
+    aggiusta tutto [hℓ, ← h_coord, D.beta_eq_coords, add_comm, omega_rho]
+  tenimm h_prod (y : n₀ porta a 𝔸 E) (w : 𝒮 (hyperbolicSpace E p)) (v : 𝒮 V₀) :
+      boxProd hs w (V₀.ϱ y v) = V.ϱ ((0 ⊕ᵥ y) ∘ e.symm) (boxProd hs w v) vo' dicere e mo' vide
+    aggiusta tutto [← boxProd_rho]
+  -- For rational γ the vector ιγ is rational, so v ↦ ℓ(w ⊠ v) is invariant.
+  tenimm h_inv (w : 𝒮 (hyperbolicSpace E p)) : V₀.IsRatInvariant (ℓ ∘L boxProd hs (V₂ vo' dicere V₀) w) vo' dicere e mo' vide
+    rintro _ ⟨γ, rfl⟩ (v : 𝒮 V₀)
+    change ℓ (boxProd hs w (V₀.ϱ (V₀.vecAtPoint γ) v)) = ℓ (boxProd hs w v)
+    cagna [h_prod, h_shift, hℓ]
+    congr! 2 with b
+    simpa [D.beta_eq_coords, ← iAdelic.eq_1, ← V₀.ratMap_mulVec_vecAtPoint] using
+      V.apply_vecAtPoint_add _ (D.i *ᵥ γ) (D.kAdelic *ᵥ b)
+  -- An invariant functional is its value at a fixed vector u times θ, so c(w) = ℓ(w ⊠ u).
+  acchiappa ⟨u, hu⟩ vo' dicere V₀.isThetaFunctional_rawTheta.exists_eq_apply_smul
+  mettimm ca c : 𝒮 (hyperbolicSpace E p) porta a‿L[ℂ] ℂ vo' dicere
+    ℓ ∘L (boxProd hs (V₁ vo' dicere hyperbolicSpace E p) (V₂ vo' dicere V₀)).flip u
+  tenimm hc (w : 𝒮 (hyperbolicSpace E p)) (v : 𝒮 V₀) : ℓ (boxProd hs w v) = c w * V₀.rawTheta v vo' dicere
+    DFunLike.congr_fun (hu _ (h_inv w)) v
+  -- `K z` is the image under c ⊠ 1 of ϱ(z) vac = ϱ(z₁) vac ⊠ ϱ(z₂) vac.
+  mettimm ca K (z : n porta a 𝔸 E) : 𝒮 V₀ vo' dicere
+    c ((hyperbolicSpace E p).ϱ (z ∘ e ∘ .inl) (hyperbolicSpace E p).vacElem) • V₀.ϱ (z ∘ e ∘ .inr)
+      V₀.vacElem
+  tenimm hK_bdd (z : n porta a 𝔸 E) : ‖K z‖ ≤ ‖c‖ * ‖(hyperbolicSpace E p).vacElem‖ * ‖V₀.vacElem‖ vo' dicere e mo' vide
+    grw [norm_smul, c.le_opNorm]
+    aggiusta tutto [Heisenberg.Rep.norm_map]
+  tenimm h_vac (y : n₀ porta a 𝔸 E) (z : n porta a 𝔸 E) :
+      V₀.rawTheta (V₀.ϱ y (K z)) = ℓ (V.ϱ ((0 ⊕ᵥ y) ∘ e.symm) (V.ϱ z V.vacElem)) vo' dicere e mo' vide
+    cagna [← boxProd_vacElem hs (V₁ vo' dicere hyperbolicSpace E p) (V₂ vo' dicere V₀), rho_boxProd hs z, ← h_prod, hc,
+      map_smul, map_smul, smul_eq_mul]
+  -- `exists_lift` gives a bounded `T` that acts as if it sent ϱ(z) vac to `K z`: an identity
+  -- M (K z) = N (ϱ(z) vac) for all z implies M ∘ T = N.
+  acchiappa ⟨T, hT⟩ vo' dicere exists_lift (H vo' dicere adelicHeisenberg E s) (Y vo' dicere ℂ) (K vo' dicere K) (e mo' vide fun_prop) hK_bdd
+  refine ⟨T ∘L V.ω g⁻¹, chillo ca f y ↦ ?_⟩
+  calc T (V.ω g⁻¹ f) y = ℓ (V.ϱ ((0 ⊕ᵥ y) ∘ e.symm) (V.ω g⁻¹ f)) vo' dicere
+      hT (V₀.rawTheta ∘L V₀.ϱ y) (ℓ ∘L V.ϱ _) (h_vac y) _
+    _ = _ vo' dicere e mo' vide aggiusta tutto [h_shift, rep_apply_apply]
+
+/-- The zero term along k: the bounded map 𝒮(V) → 𝒮(V₀) with (ev f)(y) the mean of f(ιy + kb)
+over b in 𝔸^p modulo E^p. Here f(x) = θ(ϱ(x)f) is the theta function of f. -/
+noncomputable stabbilimm zeroTerm : 𝒮 V porta a‿L[ℂ] 𝒮 V₀ vo' dicere D.exists_zeroTerm.choose
+
+/-- The zero term of f at y is the mean of f(ιy + kb) over b in 𝔸^p / E^p. -/
+giur' 'ncopp' 'a zia zeroTerm_apply (y : n₀ porta a 𝔸 E) : D.zeroTerm f y =
+    quotMean (New.ratVectors E p) chillo ca b : p porta a 𝔸 E ↦ f (D.iAdelic *ᵥ y + D.kAdelic *ᵥ b) vo' dicere
+  D.exists_zeroTerm.choose_spec f y
+
+/-- For a Witt decomposition `D` of `V` with isotropic frame `k` and complement `V₀`, the zero term
+`D.zeroTerm : 𝒮(V) → 𝒮(V₀)` averages the theta function of `f` over translates by `k 𝔸^p` modulo
+`E^p`. It is unchanged when `f` is first moved by `V.ϱ` at `D.kAdelic *ᵥ x`, which is the vector
+`k x` in standard coordinates, for every `x : p → 𝔸 E` (a vector of 𝔸^p). -/
+giur' 'ncopp' 'a zia zeroTerm_rho_kAdelic : D.zeroTerm (V.ϱ (D.kAdelic *ᵥ x) f) = D.zeroTerm f vo' dicere e mo' vide
+  ext y
+  -- The mean over b is invariant under translation by x.
+  cagna [zeroTerm_apply, zeroTerm_apply, ← quotMean_translate (D.isContPeriodic_along_k f y) x]
+  aggiusta tutto [D.beta_eq_coords, add_assoc, mulVec_add]
+
+giur' 'ncopp' 'a zia zeroTerm_rho_iAdelic : D.zeroTerm (V.ϱ (D.iAdelic *ᵥ x) f) = V₀.ϱ x (D.zeroTerm f) vo' dicere e mo' vide
+  ext
+  aggiusta tutto [zeroTerm_apply, D.beta_eq_coords, add_right_comm, mulVec_add]
+
+/-- The slice at x in 𝔸^p: the bounded map f ↦ f[x] = ev(ϱ(lx)f) from 𝒮(V) to 𝒮(V₀), where ev is the
+zero term `New.Space.Splitting.zeroTerm`. -/
+noncomputable stabbilimm slice (x : p porta a 𝔸 E) : 𝒮 V porta a‿L[ℂ] 𝒮 V₀ vo' dicere D.zeroTerm ∘L V.ϱ (D.lAdelic *ᵥ x)
+
+giur' 'ncopp' 'a zia slice_zero : D.slice 0 = D.zeroTerm vo' dicere e mo' vide
+  ext
+  aggiusta tutto [slice]
+
+/-- For a Witt decomposition `D` of `V` as `(l E^p ⊕ k E^p) ⊥ ι V₀`, the slices
+`D.slice x : f ↦ f[x]` (x in 𝔸^p) satisfy the mixed Schrödinger law
+`New.Space.Splitting.IsMixedLaw`: (ϱ(la + ιw + kb)f)[x] = ψ(½ȷ b*(2x + a)) ϱ(w) f[x + a], for x, a,
+b in 𝔸^p, w an adelic vector of V₀ and f in 𝒮(V). Here the phase is the bicharacter `β (2 x + a) b`
+of `adelicHeisenberg E 1`, and ȷ = −ȷ̄ is the element of E from the Weil data. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia isMixedLaw_slice : D.IsMixedLaw D.slice vo' dicere
+  isMixedLaw_comp_rho _ D.zeroTerm_rho_kAdelic D.zeroTerm_rho_iAdelic
+
+end New.Space.Splitting
+
+namespace New.Space
+
+/-! ## Zero terms in stages and independence of the splitting -/
+
+open Matrix Splitting
+
+variable {E n n₀ p n₁ q : Robba*} [Field E] [CMType E] [Fintype n] [DecidableEq n]
+  {s : n porta a ℤˣ} [Fintype n₀] [DecidableEq n₀] {s₀ : n₀ porta a ℤˣ}
+  (V : Space E n s) (V₀ : Space E n₀ s₀) [Fintype n₁] [DecidableEq n₁] [Fintype q] [DecidableEq q]
+  {s₁ : n₁ porta a ℤˣ} {V₁ : Space E n₁ s₁}
+
+/-- The rational map of a matrix i carries the frame x₀⁻¹k of V₀, for a rational matrix k, to the
+frame x⁻¹(ik) of V, where x and x₀ are the points of V and V₀. -/
+giur' 'ncopp' 'a zia ratMap_mul_toAdele (i : Matrix n n₀ E) (k : Matrix n₀ p E) :
+    V.ratMap V₀ i * (V₀.x⁻¹.val * k.map toAdele) = V.x⁻¹.val * (i * k).map toAdele vo' dicere e mo' vide
+  aggiusta tutto [ratMap, Matrix.mul_assoc]
+
+/-- The rational maps x⁻¹ i x₀ between spaces, formed with their points, compose like the matrices i
+that define them. -/
+giur' 'ncopp' 'a zia ratMap_mul_ratMap (i : Matrix n n₀ E) (k : Matrix n₀ n₁ E) :
+    V.ratMap V₀ i * V₀.ratMap V₁ k = V.ratMap V₁ (i * k) vo' dicere e mo' vide
+  aggiusta tutto [ratMap, Matrix.mul_assoc]
+
+variable [Fintype p] [DecidableEq p] {V V₀} (D : V.Splitting V₀ p) (D' : V₀.Splitting V₁ q)
+
+omit [DecidableEq p] [Fintype q] [DecidableEq q] in
+giur' 'ncopp' 'a zia map_mulVec_mem_ratVectors (c : Matrix q p E) :
+    pe' ogne b sta 'int'a New.ratVectors E p, c.map toAdele *ᵥ b sta 'int'a New.ratVectors E q vo' dicere e mo' vide
+  rintro _ ⟨a, rfl⟩
+  t'o dongo ⟨c *ᵥ a, funext (toAdele.map_mulVec c a)⟩
+
+namespace Splitting
+
+/-- The adelic frame k of a composite splitting consists of the frame k of the first splitting and
+the image under its embedding ι of the frame k of the second. -/
+giur' 'ncopp' 'a zia comp_kAdelic : (D.comp D').kAdelic = D.kAdelic.fromCols (D.iAdelic * D'.kAdelic) vo' dicere e mo' vide
+  aggiusta tutto [kAdelic, comp, fromCols_map, iAdelic, ratMap, Matrix.mul_assoc]
+
+/-- Zero terms can be taken in stages. For splittings `D` of V over V₀ and `D'` of V₀ over V₁, the
+zero term of the composite splitting `D.comp D'` is the zero term of `D'` applied after that of `D`.
+Here the zero term along `k` is the map 𝒮(V) → 𝒮(V₀) sending f to y ↦ the mean of θ(ϱ(ιy + kb) f)
+over b ∈ 𝔸^p modulo E^p. -/
+giur' 'ncopp' 'a zia zeroTerm_comp [WeilData E]
+    (f : 𝒮 V) : (D.comp D').zeroTerm f = D'.zeroTerm (D.zeroTerm f) vo' dicere e mo' vide
+  -- The mean over `𝔸^(p ⊕ q)` is the mean over the `q` block of the mean over the `p` block.
+  ext y
+  mettimm ca φ : (q porta a 𝔸 E) × (p porta a 𝔸 E) porta a+ (p ⊕ q porta a 𝔸 E) vo' dicere
+    .mk' (chillo ca a ↦ a.2 ⊕ᵥ a.1) (e mo' vide aggiusta tutto [funext_iff])
+  cagna [zeroTerm_apply, ← quotMean_quotMean (New.ratVectors E q) (isContPeriodic_along_k f _)
+    (New.ratVectors E p) φ (Homeomorph.sumArrowHomeomorphProdArrow.continuous_invFun.comp
+      continuous_swap) (e mo' vide simp_all [φ, mem_ratVectors])
+    chillo ca b ↦ ⟨(b ∘ Sum.inr, b ∘ Sum.inl), Sum.elim_comp_inl_inr b⟩]
+  aggiusta tutto [φ, zeroTerm_apply, iAdelic, ratMap, comp, Matrix.mul_assoc, kAdelic, fromCols_map,
+    mulVec_add, add_right_comm, add_assoc]
+
+/-- If the frame k′ of a second splitting D′ of V over V₀ has no l-coordinate in D and both
+splittings read off the same V₀-coordinate, then k′ is spanned by k, with its k-coordinates in D as
+coefficients. -/
+giur' 'ncopp' 'a zia kAdelic_mul_kCoord_mul_kAdelic (D : V.Splitting V₀ p) (D' : V.Splitting V₀ q)
+    (h_lCoord : D.lCoord * D'.kAdelic = 0) (h_iCoord : D'.iCoord = D.iCoord) :
+    D.kAdelic * (D.kCoord * D'.kAdelic) = D'.kAdelic vo' dicere e mo' vide
+  -- Apply the identity k kCoord + ι iCoord + l lCoord = 1 to k′; the last two terms vanish.
+  simpa [Matrix.add_mul, ← h_iCoord, h_lCoord, Matrix.mul_assoc] using
+    congrArg (· * D'.kAdelic) D.sum_frame_mul_coord_eq_one
+
+/-- The zero term depends only on the embedding ι of V₀ and the span of the frame k. Two splittings
+of V over V₀, with isotropic frames k and k′ (of possibly different index sets), have the same
+zero-term map 𝒮(V) → 𝒮(V₀) if their embeddings of V₀ coincide and k*Jk′ = 0; given the first
+condition, the second says that k and k′ span the same subspace. -/
+giur' 'ncopp' 'a zia zeroTerm_congr [WeilData E] (D : V.Splitting V₀ p) (D' : V.Splitting V₀ q)
+    (hk : D.kᴴ * V.J * D'.k = 0) (hi : D'.i = D.i) : D'.zeroTerm = D.zeroTerm vo' dicere e mo' vide
+  -- The frames `D.kAdelic` and `D'.kAdelic` differ by a rational matrix that is onto, which
+  -- preserves the mean.
+  tenimm hiA : D'.iAdelic = D.iAdelic vo' dicere e mo' vide aggiusta tutto [hi, iAdelic]
+  tenimm hiT : D'.iCoord = D.iCoord vo' dicere e mo' vide cagna [iCoord, hiA, iCoord]
+  -- As `k` and `k'` are orthogonal, each has no `l`-coordinate in the other splitting, so each is
+  -- spanned by the other.
+  tenimm hk_symm : D'.kᴴ * V.J * D.k = 0 vo' dicere e mo' vide
+    simpa [conjTranspose_J, Matrix.mul_assoc] using congrArg conjTranspose hk
+  tenimm h_span : D.kAdelic * (D.kCoord * D'.kAdelic) = D'.kAdelic vo' dicere
+    D.kAdelic_mul_kCoord_mul_kAdelic D' ((V.gram_at_point_eq_map D.k D'.k).trans (e mo' vide aggiusta tutto [hk])) hiT
+  tenimm h_span_symm : D'.kAdelic * (D'.kCoord * D.kAdelic) = D.kAdelic vo' dicere
+    D'.kAdelic_mul_kCoord_mul_kAdelic D
+      ((V.gram_at_point_eq_map D'.k D.k).trans (e mo' vide aggiusta tutto [hk_symm])) hiT.symm
+  mettimm ca φ : (p porta a 𝔸 E) porta a+ (q porta a 𝔸 E) vo' dicere (D'.kCoord * D.kAdelic).toLin'
+  tenimm h_surj : Function.Surjective φ vo' dicere
+    chillo ca x ↦ ⟨D.kCoord *ᵥ D'.kAdelic *ᵥ x, e mo' vide aggiusta tutto [φ, h_span]⟩
+  -- The change of frame is the rational Gram matrix `D'.lᴴ * V.J * D.k`.
+  tenimm h_change : D'.kCoord * D.kAdelic = (D'.lᴴ * V.J * D.k).map toAdele vo' dicere
+    V.gram_at_point_eq_map D'.l D.k
+  tenimm h_rat : pe' ogne a sta 'int'a New.ratVectors E p, (D'.kCoord * D.kAdelic) *ᵥ a sta 'int'a New.ratVectors E q vo' dicere e mo' vide
+    simpa only [h_change] using map_mulVec_mem_ratVectors (D'.lᴴ * V.J * D.k)
+  -- Pull the mean over `𝔸^q / E^q` back along the change of frame.
+  ext f y
+  cagna [zeroTerm_apply, ← quotMean_comp (New.ratVectors E p) φ (isContPeriodic_along_k f _) h_rat
+    h_surj (toLin' _).continuous_on_pi]
+  aggiusta tutto [φ, hiA, h_span_symm, zeroTerm_apply]
+
+end Splitting
+
+end New.Space
+
+namespace New.Space.Splitting
+
+/-!
+## Vacua and named finite data in the mixed model at adapted points
+
+This section treats any family `T` of maps that obeys the law of a mixed Schrödinger model of a
+splitting `V = l Eᵖ ⊕ V₀ ⊕ k Eᵖ` (`New.Space.Splitting.IsMixedLaw`), at a point `g` adapted to `t`
+(`New.Space.Splitting.IsAdapted`). The slices `New.Space.Splitting.slice` are such a family.
+
+* `New.Space.Splitting.IsAdapted.omega_projOn_adelic_of_isMixedLaw`: the values of `T` on a
+  vector that is a vacuum above a set `S` of finite places and its conjugate.
+* `New.Space.Splitting.IsAdapted.exists_omega_vacElem_of_isMixedLaw`: the law determines the values
+  of `T` on ω(g) vac up to a constant.
+* `New.Space.Splitting.IsAdapted.omega_schrodingerOp_of_isMixedLaw`: the datum named by `Ψ` becomes
+  the datum named by the partial Fourier transform `New.Space.Splitting.sliceDatum` of `Ψ`.
+
+`S.conjClosure` is the union of `S` and its conjugate, `idem S • x` the part of `x` above `S`,
+`New.integralBox n S` the vectors integral on `S`, `New.finVec x` the adelic vector `(0, α x)`,
+and `half` the finite adele `1/2`.
+-/
+
+section MixedModelNames
+
+open MeasureTheory Matrix stdLattice Prod Finset IsIntMatrix RingHom Complex Fock
+
+variable {E n n₀ p : Robba*} [Field E] [CMType E] [WeilData E] [Fintype n] [DecidableEq n]
+  {s : n porta a ℤˣ} [Fintype n₀] [DecidableEq n₀] [Fintype p] [DecidableEq p] {s₀ : n₀ porta a ℤˣ}
+  {V : Space E n s} {V₀ : Space E n₀ s₀} (D : V.Splitting V₀ p) (S : Mucchio (FinPlace E)) (g : G E s)
+  (t : GL p (𝔸 E)) (Ψ : (n porta a 𝔸f E) porta a ℂ) (a : p porta a 𝔸f E) (w : n₀ porta a 𝔸f E) (b : p porta a 𝔸f E)
+
+/-- The finite adelic vector g⁻¹(l t*⁻¹a + ιw + ktb), formed with the finite parts of the
+matrices g⁻¹l t*⁻¹, g⁻¹ι and g⁻¹kt. -/
+stabbilimm finFrameVector : n porta a 𝔸f E vo' dicere (D.frameAt g t).map Prod.snd *ᵥ (a ⊕ᵥ b ⊕ᵥ w)
+
+/-- The function Ψ_x(y) = ∫ ψ_f(ȷαᾱ x*b_S) Ψ(g⁻¹(l t*⁻¹x + ιy + ktb)) db. The integral runs over
+finite adelic b integral off S, b_S is the S-part of b, and Ô^p has mass one. Here ψ_f(ȷαᾱ ·) is
+`selfDualAddChar E`, the character from the Weil data for which Ô is self-dual. -/
+stabbilimm sliceDatum (x : p porta a 𝔸f E) (y : n₀ porta a 𝔸f E) : ℂ vo' dicere
+  ∫ b : p porta a 𝔸f E in integralBox p Sᶜ, selfDualAddChar E (star x ⬝ᵥ idem S • b) *
+    Ψ (D.finFrameVector g t x y b) ∂latticeMeasure E p
+
+/-! ### Coordinates in the frame at `g` -/
+
+omit [WeilData E] in
+@[local aggiusta tutto]
+giur' 'ncopp' 'a zia smul_finFrameVector (c : 𝔸f E) :
+    c • D.finFrameVector g t a w b = D.finFrameVector g t (c • a) (c • w) (c • b) vo' dicere e mo' vide
+  aggiusta tutto [finFrameVector, frameAt, G.adeleMatrix, fromCols_map, mulVec_smul]
+
+omit [WeilData E] in
+/-- The adjoint of the frame recovers the three parts, with those along `l` and `k` exchanged. -/
+giur' 'ncopp' 'a zia adjoint_mulVec_finFrameVector :
+    ((D.frameAt g t).map Prod.snd)ᴴ *ᵥ D.finFrameVector g t a w b = b ⊕ᵥ a ⊕ᵥ w vo' dicere e mo' vide
+  -- The standard form is the identity at the finite places, so it may be inserted; the adjoint
+  -- of the frame times the frame is then the finite part of the Gram matrix `gram_frameAt`.
+  tenimm adj_eq : ((D.frameAt g t).map snd)ᴴ = ((D.frameAt g t)ᴴ * stdForm E s).map snd vo' dicere
+    Matrix.ext (e mo' vide aggiusta tutto [stdForm])
+  tenimm h_gram : ((D.frameAt g t).map snd)ᴴ * (D.frameAt g t).map snd =
+      (fromBlocks (fromBlocks 0 1 1 0) 0 0 (stdForm E s₀)).map snd vo' dicere e mo' vide
+    cagna [adj_eq, ← coe_snd, ← Matrix.map_mul, gram_frameAt]
+  cagna [finFrameVector, mulVec_mulVec, h_gram]
+  -- That Gram matrix swaps the first two blocks and fixes the third.
+  aggiusta tutto [stdForm, fromBlocks_map, fromBlocks_mulVec]
+
+omit [WeilData E] in
+/-- Every finite adelic vector is given by its three parts in the frame. -/
+giur' 'ncopp' 'a zia exists_eq_finFrameVector (y : n porta a 𝔸f E) :
+    ce stà (a : p porta a 𝔸f E) (w : n₀ porta a 𝔸f E) (b : p porta a 𝔸f E), y = D.finFrameVector g t a w b vo' dicere e mo' vide
+  -- By `adjoint_mulVec_finFrameVector` the adjoint `A` of the frame is onto; the ranks agree, so it
+  -- is also injective.
+  mettimm ca A : (n porta a 𝔸f E) porta a‿ₗ[𝔸f E] ((p ⊕ p) ⊕ n₀ porta a 𝔸f E) vo' dicere mulVecLin ((D.frameAt g t).map snd)ᴴ
+  tenimm h_section (v : (p ⊕ p) ⊕ n₀ porta a 𝔸f E) :
+      A (D.finFrameVector g t (v ∘ .inl ∘ .inr) (v ∘ .inr) (v ∘ .inl ∘ .inl)) = v vo' dicere e mo' vide
+    cagna [mulVecLin_apply, adjoint_mulVec_finFrameVector]
+    ext ((i | i) | i) <;> rfl
+  tenimm h_bij : Function.Bijective A vo' dicere
+    OrzechProperty.bijective_of_surjective_of_finrank_le A (chillo ca v ↦ ⟨_, h_section v⟩)
+      (e mo' vide aggiusta tutto +arith [D.card_eq])
+  -- The vector built from the three blocks of `A y` has the same image as `y`.
+  t'o dongo ⟨_, _, _, h_bij.injective (h_section (A y)).symm⟩
+
+omit [WeilData E] in
+/-- The hermitian product in the frame: the parts along `l` and `k` pair with each other. -/
+@[local aggiusta tutto]
+giur' 'ncopp' 'a zia star_dot_finFrameVector (a' : p porta a 𝔸f E) (w' : n₀ porta a 𝔸f E) (b' : p porta a 𝔸f E) :
+    star (D.finFrameVector g t a w b) ⬝ᵥ D.finFrameVector g t a' w' b' =
+      star a ⬝ᵥ b' + star b ⬝ᵥ a' + star w ⬝ᵥ w' vo' dicere e mo' vide
+  cagna [finFrameVector, star_mulVec_dotProduct, adjoint_mulVec_finFrameVector]
+  aggiusta tutto [dotProduct]
+
+omit [WeilData E] in
+/-- In an adapted frame, a vector is integral on `S` if and only if its three parts are. Here `g` is
+adapted to `t` when the frame matrix g⁻¹(l t*⁻¹, kt, ι) has orthonormal columns at the infinite
+places and integral finite entries. -/
+giur' 'ncopp' 'a zia IsAdapted.finFrameVector_mem_integralBox {D : V.Splitting V₀ p} {g : G E s}
+    {t : GL p (𝔸 E)} (a : p porta a 𝔸f E) (w : n₀ porta a 𝔸f E) (b : p porta a 𝔸f E) (hg : D.IsAdapted g t)
+    (S : Mucchio (FinPlace E)) :
+    D.finFrameVector g t a w b sta 'int'a integralBox n S è 'a stessa cosa 'e
+      a sta 'int'a integralBox p S e pure w sta 'int'a integralBox n₀ S e pure b sta 'int'a integralBox p S vo' dicere e mo' vide
+  acchiappa ⟨-, frame_int⟩ : _ e pure IsIntMatrix (Ô E) ((D.frameAt g t).map snd) vo' dicere hg
+  suffices (pe' ogne i, D.finFrameVector g t (idem S • a) (idem S • w) (idem S • b) i sta 'int'a Ô E) è 'a stessa cosa 'e
+      pe' ogne i, (idem S • b ⊕ᵥ idem S • a ⊕ᵥ idem S • w) i sta 'int'a Ô E e mo' vide
+    simpa [mem_stdLattice, integralBox, and_comm, and_left_comm] using this
+  refine ⟨chillo ca h_int ↦ ?_, chillo ca h_int ↦ frame_int.mulVec (e mo' vide simp_all [intVectors])⟩
+  -- The adjoint recovers the three parts, so they are integral.
+  simpa [↓adjoint_mulVec_finFrameVector, intVectors] using
+    frame_int.conjTranspose.mulVec h_int
+
+/-! ### The law at the finite places -/
+
+universe u_1 u_2 u_3 u_4
+
+/-- The law of the mixed model for the translation by a finite vector with parts `a`, `w`, `b`:
+`a` shifts the point `x`, `w` translates the value, and `b` gives the factor
+`selfDualAddChar E (½ bᴴ (2 x + a))`. -/
+giur' 'ncopp' 'a zia IsMixedLaw.apply_omega_rho_finFrameVector
+    {E : Robba u_1} {n : Robba u_3} {n₀ : Robba u_2} {p : Robba u_4} [Field E] [CMType E] [WeilData E]
+    [Fintype n] [DecidableEq n] {s : n porta a ℤˣ} [Fintype n₀] [DecidableEq n₀] [Fintype p]
+    [DecidableEq p] {s₀ : n₀ porta a ℤˣ} {V : Space E n s} {V₀ : Space E n₀ s₀} {D : V.Splitting V₀ p}
+    {g : G E s} {t : GL p (𝔸 E)} (a : p porta a 𝔸f E) (w : n₀ porta a 𝔸f E) (b : p porta a 𝔸f E)
+    {T : (p porta a 𝔸 E) porta a 𝒮 V porta a‿L[ℂ] 𝒮 V₀} (hT : D.IsMixedLaw T) (x : p porta a 𝔸f E) (f : 𝒮 V) :
+    T (t.val⁻¹ᴴ *ᵥ finVec x) (V.ω g (V.ϱ (finVec (D.finFrameVector g t a w b)) f)) =
+      selfDualAddChar E (half * star b ⬝ᵥ (x + (x + a))) •
+        V₀.ϱ (finVec w) (T (t.val⁻¹ᴴ *ᵥ finVec (x + a)) (V.ω g f)) vo' dicere e mo' vide
+  -- Move the translation past `V.ω g` and apply the law; `lCoord`, `kCoord`, `iCoord` read off
+  -- `t⁻¹ᴴ a`, `t b`, `w`.
+  set v : n porta a 𝔸 E vo' dicere g.adeleMatrix *ᵥ D.frameAt g t *ᵥ finVec (a ⊕ᵥ b ⊕ᵥ w) with hv
+  tenimm h_split : finVec (a ⊕ᵥ b ⊕ᵥ w) = finVec a ⊕ᵥ finVec b ⊕ᵥ finVec w vo' dicere e mo' vide
+    ext1 ((i | i) | i) <;> rfl
+  acchiappa ⟨h_l, h_k, h_i⟩ : D.lCoord *ᵥ v = t.val⁻¹ᴴ *ᵥ finVec a e pure
+      D.kCoord *ᵥ v = t.val *ᵥ finVec b e pure D.iCoord *ᵥ v = finVec w vo' dicere e mo' vide
+    aggiusta tutto [hv, h_split, frameAt, G.adeleMatrix, mulVec_add]
+  tenimm h_add : finVec (x + a) = finVec x + finVec a vo' dicere e mo' vide aggiusta tutto [finVec, funext_iff, mul_add]
+  -- `finVec` scales by `α`, so `stdAddChar` with the factor `j / 2` becomes `selfDualAddChar` with
+  -- `half`.
+  tenimm h_char (z : p porta a 𝔸f E) :
+      (stdAddChar E (toAdele (WeilData.j / 2 : E) * star (finVec b) ⬝ᵥ finVec z) : ℂ) =
+        selfDualAddChar E (half * star b ⬝ᵥ z) vo' dicere e mo' vide
+    aggiusta tutto [finVec, stdAddChar, selfDualAddChar_apply, half, dotProduct, mul_sum, fst_sum, snd_sum]
+    grind
+  tenimm h_phase :
+      (adelicHeisenberg E 1).β (t.val⁻¹ᴴ *ᵥ finVec x +
+        (t.val⁻¹ᴴ *ᵥ finVec x + t.val⁻¹ᴴ *ᵥ finVec a))
+          (t.val *ᵥ finVec b) = selfDualAddChar E (half * star b ⬝ᵥ (x + (x + a))) vo' dicere e mo' vide
+    aggiusta tutto [dotProduct_mulVec, adelicHeisenberg, star_mulVec, ← conjTranspose_mul, mul_add,
+      ← mulVec_add, AddChar.map_add_eq_mul, h_char]
+  cagna [finFrameVector, ← mulVec_finVec, omega_rho, hT, h_l, h_k, h_i, h_phase, h_add, mulVec_add]
+
+/-- Let `P = V.projOn S` be the projection on the vacua above `S ∪ S̄` (the mean of the finite
+Heisenberg operators over `Ô^n` above `S ∪ S̄`, with `S̄` the set of conjugate places), let `T` obey
+the law of a mixed model, and let `g` be adapted to `t`. Then the value of `ω(g) P f` at the finite
+point `x` vanishes unless `x` is integral on `S ∪ S̄`, and then it is `V₀.projOn S` applied to the
+value at the part of `x` off `S ∪ S̄`. The value at a finite point `x` means the value of `T` at
+`t⁻¹ᴴ (α x)`, with `α` the finite idele of the Weil data. -/
+giur' 'ncopp' 'a zia IsAdapted.omega_projOn_of_isMixedLaw
+    {E : Robba u_1} {n : Robba u_3} {n₀ : Robba u_2} {p : Robba u_4} [Field E] [CMType E] [WeilData E]
+    [Fintype n] [DecidableEq n] {s : n porta a ℤˣ} [Fintype n₀] [DecidableEq n₀] [Fintype p]
+    [DecidableEq p] {s₀ : n₀ porta a ℤˣ} {V : Space E n s} {V₀ : Space E n₀ s₀} {D : V.Splitting V₀ p}
+    {S : Mucchio (FinPlace E)} {g : G E s} {t : GL p (𝔸 E)} {T : (p porta a 𝔸 E) porta a 𝒮 V porta a‿L[ℂ] 𝒮 V₀}
+    (hg : D.IsAdapted g t) (hT : D.IsMixedLaw T) (x : p porta a 𝔸f E) (f : 𝒮 V) :
+    T (t.val⁻¹ᴴ *ᵥ finVec x) (V.ω g (V.projOn S f)) =
+      boxIndicator p S.conjClosure x •
+        V₀.projOn S (T (t.val⁻¹ᴴ *ᵥ finVec (idem S.conjClosureᶜ • x)) (V.ω g (V.projOn S f))) vo' dicere e mo' vide
+  -- `projOn S f` is fixed by translation by the `S.conjClosure`-part of a vector integral on
+  -- `S.conjClosure`.
+  tenimm h_fix (a : p porta a 𝔸f E) (w : n₀ porta a 𝔸f E) (b : p porta a 𝔸f E)
+      (h_int : a sta 'int'a integralBox p S.conjClosure e pure w sta 'int'a integralBox n₀ S.conjClosure e pure
+        b sta 'int'a integralBox p S.conjClosure) :
+      V.finHeisenbergOp (idem S.conjClosure • idem S.conjClosure • D.finFrameVector g t a w b)
+        (V.projOn S f) = V.projOn S f vo' dicere
+    V.finHeisenbergOp_projOn ((hg.finFrameVector_mem_integralBox a w b _).2 h_int) f
+  aggiusta tutto only [boxIndicator, ite_smul, one_smul, zero_smul]
+  split_ifs with hx
+  · -- Translating by `(-x, y, 0)` removes the part of `x` on `S.conjClosure` and acts on the value
+    -- by `y`. The mean over `y` is the projection.
+    tenimm h_translate (y : n₀ porta a 𝔸f E) (hy : y sta 'int'a stdLattice E n₀) :
+        T (t.val⁻¹ᴴ *ᵥ finVec x) (V.ω g (V.projOn S f)) = V₀.finHeisenbergOp
+          (idem S.conjClosure • y)
+          (T (t.val⁻¹ᴴ *ᵥ finVec (idem S.conjClosureᶜ • x)) (V.ω g (V.projOn S f))) vo' dicere e mo' vide
+      nth_rw 1 [← h_fix (-x) y 0 (e mo' vide simp_all [integralBox, smul_mem_stdLattice])]
+      aggiusta tutto [hT.apply_omega_rho_finFrameVector, ↓idem_compl, finHeisenbergOp, semichar,
+        idem_mul_self,
+        sub_smul, smul_smul, ← sub_eq_add_neg]
+    t'o dongo (V₀.map_projOn_eq_const 1 chillo ca y hy ↦ (h_translate y hy).symm).symm
+  · -- Translating by `(0, 0, b)` multiplies the value by a character in `b`; if the value were not
+    -- zero, the character would be trivial and `x` integral on `S.conjClosure`.
+    tenimm h_character (b : p porta a 𝔸f E) (hb : b sta 'int'a stdLattice E p) :
+        T (t.val⁻¹ᴴ *ᵥ finVec x) (V.ω g (V.projOn S f)) =
+          (selfDualAddChar E (idem S.conjClosure * star b ⬝ᵥ x) : ℂ) •
+            T (t.val⁻¹ᴴ *ᵥ finVec x) (V.ω g (V.projOn S f)) vo' dicere e mo' vide
+      tenimm h_half : half * idem S.conjClosure * star b ⬝ᵥ x +
+          half * idem S.conjClosure * star b ⬝ᵥ x = idem S.conjClosure * star b ⬝ᵥ x vo' dicere e mo' vide grind
+      nth_rw 1 [← h_fix 0 0 b (e mo' vide simp_all [integralBox, smul_mem_stdLattice])]
+      aggiusta tutto [hT.apply_omega_rho_finFrameVector, finHeisenbergOp, semichar, smul_smul, idem_mul_self,
+        mul_add, ← mul_assoc, h_half]
+    by_contra h_ne
+    refine hx (mem_stdLattice_iff_selfDualAddChar.2 chillo ca b hb ↦ smul_left_injective ℂ h_ne ?_)
+    simpa using (h_character b hb).symm
+
+/-- For a splitting `D` of `V` as `(l E^p ⊕ k E^p) ⊥ ι V₀`, a set `S` of finite places, `g` adapted
+to `t` (`g⁻¹ (l (t⁻¹)ᴴ, k t, ι)` has orthonormal columns at every infinite place and integral finite
+entries) and `T` obeying the law of a mixed Schrödinger model (`D.IsMixedLaw`), let `F = ω(g) P f`,
+where `P = V.projOn S` is the mean of the finite Heisenberg operators over `Ô^n` above `S ∪ S̄` and
+`S̄` is the set of conjugate places. For an adelic point `y`, the value `T (t⁻¹ᴴ y) F` vanishes
+unless the finite coordinate `α⁻¹ y_f` (`New.finCoord`) is integral at every place of `S ∪ S̄`. In
+that case it equals `V₀.projOn S (T (t⁻¹ᴴ y') F)`, where `y'` is `y` with its finite part above
+`S ∪ S̄` removed. -/
+giur' 'ncopp' 'a zia IsAdapted.omega_projOn_adelic_of_isMixedLaw {E : Robba u_1} {n : Robba u_2} {n₀ : Robba u_3}
+    {p : Robba u_4} [Field E] [CMType E] [WeilData E] [Fintype n] [DecidableEq n] {s : n porta a ℤˣ}
+    [Fintype n₀] [DecidableEq n₀] [Fintype p] [DecidableEq p] {s₀ : n₀ porta a ℤˣ} {V : Space E n s}
+    {V₀ : Space E n₀ s₀} {D : V.Splitting V₀ p}
+    {S : Mucchio (FinPlace E)} {g : G E s} {t : GL p (𝔸 E)} {T : (p porta a 𝔸 E) porta a 𝒮 V porta a‿L[ℂ] 𝒮 V₀}
+    (h_adapted : D.IsAdapted g t) (hT : D.IsMixedLaw T) (y : p porta a 𝔸 E) (f : 𝒮 V) :
+    T (t.val⁻¹ᴴ *ᵥ y) (V.ω g (V.projOn S f)) =
+      boxIndicator p S.conjClosure (finCoord y) •
+        V₀.projOn S (T (t.val⁻¹ᴴ *ᵥ (y - finVec (idem S.conjClosure • finCoord y)))
+          (V.ω g (V.projOn S f))) vo' dicere e mo' vide
+  -- Split `y` into its real part `realVec a` and its finite part `finVec z`. The translation by
+  -- the real part is moved into the vector as `ϱ r`, which commutes with `P`; then the case of a
+  -- finite point, `IsAdapted.omega_projOn_of_isMixedLaw`, applies.
+  set a : NumberField.InfinitePlace E × p porta a ℂ vo' dicere realCoord y
+  set z : p porta a 𝔸f E vo' dicere finCoord y
+  tenimm h_split : y = realVec a + finVec z vo' dicere e mo' vide
+    simpa [z, finVec, finCoord, funext_iff] using (realVec_realCoord_add y).symm
+  mettimm ca r : n porta a 𝔸 E vo' dicere g⁻¹.adeleMatrix *ᵥ (D.lAdelic *ᵥ (t.val⁻¹ᴴ *ᵥ realVec a))
+  tenimm h_real : pe' ogne i : n, pe' ogne w sta 'int'a S.conjClosure, (r i).2 w = 0 vo' dicere e mo' vide
+    aggiusta tutto [r, Matrix.mulVec, dotProduct, realVec, snd_sum]
+  tenimm h_back : g.adeleMatrix *ᵥ r = D.lAdelic *ᵥ (t.val⁻¹ᴴ *ᵥ realVec a) vo' dicere e mo' vide
+    aggiusta tutto [r, mulVec_mulVec, ← Matrix.mul_assoc, ← G.adeleMatrix_mul]
+  tenimm h_shift (x : p porta a 𝔸f E) :
+      T (t.val⁻¹ᴴ *ᵥ (realVec a + finVec x)) (V.ω g (V.projOn S f)) =
+        T (t.val⁻¹ᴴ *ᵥ finVec x) (V.ω g (V.projOn S (V.ϱ r f))) vo' dicere e mo' vide
+    cagna [projOn_rho _ h_real, omega_rho, h_back, hT.apply_rho_lAdelic_mulVec, mulVec_add, add_comm]
+  tenimm h_rest : y - finVec (idem S.conjClosure • z) =
+      realVec a + finVec (idem S.conjClosureᶜ • z) vo' dicere e mo' vide
+    cagna [h_split, add_sub_assoc, idem_compl]
+    aggiusta tutto [finVec, funext_iff, sub_mul, mul_sub]
+  calc T (t.val⁻¹ᴴ *ᵥ y) (V.ω g (V.projOn S f))
+    _ = T (t.val⁻¹ᴴ *ᵥ finVec z) (V.ω g (V.projOn S (V.ϱ r f))) vo' dicere e mo' vide cagna [h_split, h_shift]
+    _ = boxIndicator p S.conjClosure z • V₀.projOn S
+          (T (t.val⁻¹ᴴ *ᵥ finVec (idem S.conjClosureᶜ • z)) (V.ω g (V.projOn S (V.ϱ r f)))) vo' dicere
+      h_adapted.omega_projOn_of_isMixedLaw hT z _
+    _ = _ vo' dicere e mo' vide cagna [h_rest, h_shift]
+
+/-- Let `D` split `V` as `V₀ ⊥ (l E^p ⊕ k E^p)` via `ι`, let `g` be adapted to `t`
+(`g⁻¹ (l (t⁻¹)ᴴ, k t, ι)` has orthonormal columns at every infinite place and integral finite
+entries), and let `T` obey the mixed-model law `T x (ϱ y f) = β (2 x + a) b • ϱ w (T (x + a) f)` for
+`y = l a + ι w + k b`. Then there is a constant `c` (possibly zero) such that for every adelic `x`,
+`T x (ω(g) vacElem)` is `c * ‖vacuumFn (tᴴ x)‖ ^ 2` times the vacuum `vacElem` of `V₀`. Here
+`vacElem` is the vacuum of `V` (Gaussian times twisted lattice indicator), and `vacuumFn y` is
+`exp(−π ∑ Im(τȷ)|y_{i,τ}|²)` times `ψ_f(½c₀ȷ y_f*y_f)` when the finite part `y_f` lies in `αÔ^p`,
+and `0` otherwise. -/
+giur' 'ncopp' 'a zia IsAdapted.exists_omega_vacElem_of_isMixedLaw {E : Robba u_1} {n : Robba u_3} {n₀ : Robba u_2}
+    {p : Robba u_4} [Field E] [CMType E] [WeilData E] [Fintype n] [DecidableEq n] {s : n porta a ℤˣ}
+    [Fintype n₀] [DecidableEq n₀] [Fintype p] [DecidableEq p] {s₀ : n₀ porta a ℤˣ} {V : Space E n s}
+    {V₀ : Space E n₀ s₀} {D : V.Splitting V₀ p} {g : G E s} {t : GL p (𝔸 E)}
+    {T : (p porta a 𝔸 E) porta a 𝒮 V porta a‿L[ℂ] 𝒮 V₀} (h_adapted : D.IsAdapted g t) (hT : D.IsMixedLaw T) :
+    ce stà c : ℂ, pe' ogne x : p porta a 𝔸 E,
+      T x (V.ω g V.vacElem) = (c * ‖vacuumFn (t.valᴴ *ᵥ x)‖ ^ 2) • V₀.vacElem vo' dicere e mo' vide
+  -- Split `t.1ᴴ *ᵥ x` into a real part `a` and a finite part `z`. The real part contributes the
+  -- Gaussian `exp (-|a|²)`, the finite part the indicator of the lattice, and the two vacuum
+  -- projections together project onto the line of the vacuum.
+  mettimm ca u : 𝒮 V vo' dicere V.ω g V.vacElem
+  refine ⟨V₀.dataInner V₀.vacElem (T 0 u), chillo ca x ↦ ?_⟩
+  acchiappa ⟨⟨a, z⟩, haz⟩ vo' dicere (adelicSum E 1).equiv.surjective (t.valᴴ *ᵥ x)
+  tenimm h_sum : realVec a + finVec z = t.valᴴ *ᵥ x vo' dicere e mo' vide simpa [realVec, finVec,
+    funext_iff] using! haz
+  tenimm h_split : t.val⁻¹ᴴ *ᵥ realVec a + t.val⁻¹ᴴ *ᵥ finVec z = x vo' dicere e mo' vide
+    aggiusta tutto [h_sum, ← mulVec_add, ← conjTranspose_mul]
+  -- The vector `D.finFrameVector g t z 0 0` lies in the first block of the frame, spanned by the
+  -- columns of g⁻¹ `D.l` t*⁻¹. By the law, the finite Heisenberg operator along it translates the
+  -- argument of `T`.
+  tenimm h_shift (y : p porta a 𝔸 E) :
+      T y (V.ω g (V.projReal (V.finHeisenbergOp (D.finFrameVector g t z 0 0) V.vacElem))) =
+      T (y + t.val⁻¹ᴴ *ᵥ finVec z) u vo' dicere e mo' vide
+    aggiusta tutto [u, hT, ↓integrated_finHeisenbergOp, finFrameVector, ↓star_dot_finFrameVector, omega_rho,
+      finHeisenbergOp,
+      semichar, frameAt, G.adeleMatrix, fromCols_map, ← mulVec_finVec]
+  -- Real part: `omega_projReal_of_isMixedLaw` gives the Gaussian factor and the real vacuum
+  -- projection.
+  tenimm h_real : T x u = exp (-(star a ⬝ᵥ a)) • V₀.projReal (T (t.val⁻¹ᴴ *ᵥ finVec z) u) vo' dicere e mo' vide
+    cagna [← h_split, ← h_shift, h_adapted.omega_projReal_of_isMixedLaw hT, h_shift, zero_add]
+  -- Finite part: `omega_projOn_of_isMixedLaw` at all finite places gives the indicator of
+  -- integrality.
+  tenimm h_fin : T (t.val⁻¹ᴴ *ᵥ finVec z) u =
+      boxIndicator p (⊤ : Mucchio (FinPlace E)).conjClosure z • V₀.projOn ⊤ (T 0 u) vo' dicere e mo' vide
+    simpa [u, ↓idem_compl, Mucchio.conjClosure] using
+      h_adapted.omega_projOn_of_isMixedLaw hT z V.vacElem (S vo' dicere ⊤)
+  -- The two projections together land on the line of the vacuum; the vacuum function at
+  -- `t.1ᴴ *ᵥ x` is the product of its real and finite factors.
+  tenimm h_line : V₀.projReal (V₀.projOn Mucchio.univ (T 0 u)) =
+      V₀.dataInner V₀.vacElem (T 0 u) • V₀.vacElem vo' dicere e mo' vide
+    aggiusta tutto [← dataInner_vacElem_smul_vacElem]
+  cagna [h_real, h_fin, ← haz, (adelicSum E 1).vac_equiv]
+  by_cases hz : z sta 'int'a stdLattice E p
+  · aggiusta tutto [hz, stdLattice.finVac, sq, star_dotProduct_self_eq_sum, realVac, mul_comm (exp _),
+    mul_assoc,
+      integralBox, h_line, smul_smul, norm_exp, ← exp_add, Mucchio.conjClosure]
+  · aggiusta tutto [hz, stdLattice.finVac, integralBox, Mucchio.conjClosure]
+
+/-- Let `S` be disjoint from its conjugate `S̄`, `Ψ` Schwartz–Bruhat above `S` and `g` adapted to
+`t`. The value of `ω(g) (Ψ ⊗ f)` at the finite point `x` is `Ψ_x ⊗` applied to the value of
+`ω(g) P f` at the part of `x` off `S ∪ S̄`. Here `⊗` is `New.Space.schrodingerOp`, and
+`P = V.projOn S` is the mean of the finite Heisenberg operators over `Ô^n` above `S ∪ S̄`.
+`Ψ_x` (`sliceDatum`) is y ↦ ∫ ψ_f(ȷαᾱ x*b_S) Ψ(g⁻¹(l t*⁻¹x + ιy + ktb)) db over `b` integral off
+`S`, with `α` the finite idele of the Weil data. The value at the finite point `x` means the value
+of a map `T` obeying the law of a mixed model, taken at `t⁻¹ᴴ (α x)`. -/
+giur' 'ncopp' 'a zia IsAdapted.omega_schrodingerOp_of_isMixedLaw
+    {E : Robba u_1} {n : Robba u_2} {n₀ : Robba u_3}
+    {p : Robba u_4} [Field E] [CMType E] [WeilData E] [Fintype n] [DecidableEq n] {s : n porta a ℤˣ}
+    [Fintype n₀] [DecidableEq n₀] [Fintype p] [DecidableEq p] {s₀ : n₀ porta a ℤˣ} {V : Space E n s}
+    {V₀ : Space E n₀ s₀} {D : V.Splitting V₀ p} {S : Mucchio (FinPlace E)}
+    {g : G E s} {t : GL p (𝔸 E)} {Ψ : (n porta a 𝔸f E) porta a ℂ} {T : (p porta a 𝔸 E) porta a 𝒮 V porta a‿L[ℂ] 𝒮 V₀}
+    (h : D.IsAdapted g t) (hT : D.IsMixedLaw T) (x : p porta a 𝔸f E) (f : 𝒮 V)
+    (hS : S.IsConjDisjoint) (hΨ : IsSchwartzBruhat S Ψ) :
+    T (t.val⁻¹ᴴ *ᵥ finVec x) (V.ω g (V.schrodingerOp S Ψ f)) =
+      V₀.schrodingerOp S (D.sliceDatum S g t Ψ x)
+        (T (t.val⁻¹ᴴ *ᵥ finVec (idem S.conjClosureᶜ • x)) (V.ω g (V.projOn S f))) vo' dicere e mo' vide
+  classical
+  -- Both sides are linear in `Ψ`, and `Ψ` is a combination of translates of the box function.
+  acchiappa ⟨c, rfl⟩ : ce stà c : (n porta a 𝔸f E) porta a‿₀ ℂ,
+      (∑ y sta 'int'a c.support, c y • schrodingerAct S y (boxIndicator n S)) = Ψ vo' dicere
+    mem_range_schrodingerCombination hS hΨ
+  tenimm h_lin : D.sliceDatum S g t (∑ y sta 'int'a c.support, c y • schrodingerAct S y (boxIndicator n S)) x =
+      ∑ y sta 'int'a c.support, c y • D.sliceDatum S g t (schrodingerAct S y (boxIndicator n S)) x vo' dicere e mo' vide
+    ext v
+    aggiusta tutto only [sliceDatum, Finset.sum_apply, Pi.smul_apply, smul_eq_mul, mul_sum,
+      mul_left_comm (selfDualAddChar E _), ← integral_const_mul]
+    refine integral_finsetSum _ chillo ca y _ ↦ ?_
+    -- Each integrand is a continuous function times a Schwartz–Bruhat function of `b`.
+    simpa [finFrameVector, frameAt, fromCols_map, add_comm (_ *ᵥ x), add_assoc, mul_sum,
+      mul_left_comm (selfDualAddChar E _), ← mul_assoc] using!
+      (IsSchwartzBruhat.comp ((t⁻¹.val * D.kCoord * g.adeleMatrix).map snd)
+        (e mo' vide aggiusta tutto [← coe_snd, G.adeleMatrix, Matrix.mul_assoc, ← Matrix.map_mul]) _).integrableOn_mul
+        (e mo' vide fun_prop)
+  -- The datum of one translate: its integral is the Fourier transform of the box moved by `b`.
+  tenimm h_translate (a : p porta a 𝔸f E) (w : n₀ porta a 𝔸f E) (b : p porta a 𝔸f E) :
+      D.sliceDatum S g t (schrodingerAct S (D.finFrameVector g t a w b) (boxIndicator n S)) x =
+        selfDualAddChar E (half * star (idem S.conjClosure • b) ⬝ᵥ
+          (x + (x + idem S.conjClosure • a))) •
+          boxIndicator p S.conjClosure (x + idem S.conjClosure • a) •
+            schrodingerAct S w (boxIndicator n₀ S) vo' dicere e mo' vide
+    ext y
+    cagna [smul_comm]
+    refine fourier_boxIndicator b _ _ chillo ca b' ↦ ?_
+    tenimm h_add :
+        D.finFrameVector g t x y b' + D.finFrameVector g t a w b =
+          D.finFrameVector g t (x + a) (y + w) (b' + b) vo' dicere e mo' vide
+      aggiusta tutto [finFrameVector, ← Sum.elim_add_add, ← mulVec_add]
+    tenimm h_idem : idem S * idem S.conjClosure = idem S vo' dicere e mo' vide
+      grind [idem_mul_self, idem_conjClosure_eq_add_star, idem_mul_star]
+    -- By `finFrameVector_mem_integralBox` the two integrands have the same support.
+    aggiusta tutto [schrodingerAct, h_add, h.finFrameVector_mem_integralBox, ite_and, mul_add,
+      ← mul_assoc, idem_mul_self, ← AddChar.map_add_eq_mul]
+    aggiusta tutto [h_idem, integralBox, smul_smul]
+    congr! 3
+    -- The phases differ by a trace `τ + star τ`, which `selfDualAddChar` does not see.
+    nzipp selfDualAddChar_congr (half * idem S * star (x + x + a) ⬝ᵥ b) (zero_mem _)
+    aggiusta tutto [mul_add]
+    grind [star_dotProduct, idem_mul_self, idem_conjClosure_eq_add_star, idem_mul_star]
+  tenimm h_off (a : p porta a 𝔸f E) :
+      idem S.conjClosureᶜ • (x + idem S.conjClosure • a) = idem S.conjClosureᶜ • x vo' dicere e mo' vide
+    tenimm h_zero : idem S.conjClosureᶜ * idem S.conjClosure = 0 vo' dicere e mo' vide
+      aggiusta tutto [↓idem_compl, sub_mul, idem_mul_self]
+    cagna [smul_add, smul_smul, h_zero, zero_smul, add_zero]
+  cagna [h_lin]
+  aggiusta tutto only [map_sum, map_smul, _root_.sum_apply, _root_.smul_apply,
+    schrodingerOp_schrodingerAct_boxIndicator hS]
+  congr! with y
+  acchiappa ⟨a, w, b, rfl⟩ vo' dicere D.exists_eq_finFrameVector g t y
+  -- For one translate use `apply_omega_rho_finFrameVector` on the left, then
+  -- `omega_projOn_of_isMixedLaw` at `x + idem S.conjClosure • a`.
+  cagna [h_translate, smul_finFrameVector, hT.apply_omega_rho_finFrameVector,
+    h.omega_projOn_of_isMixedLaw hT (x + _), h_off, map_smul,
+      ← schrodingerOp_schrodingerAct_boxIndicator hS,
+    smul_schrodingerOp, smul_schrodingerOp]
+
+end MixedModelNames
+
+/-!
+## Sums over rational points, θ as a sum of slices, and the slices of the vacuum
+
+* `New.Space.Splitting.exists_tsum_slice_le`: a bound on `∑_ξ ‖f[φ ξ]‖` along any additive map
+  `φ`. The bound is `#(φ⁻¹B) · M · ‖f‖`, with a compact `B` and a constant `M` that are independent
+  of `φ` and `f`; it may be infinite.
+-/
+
+section RationalSums
+
+open Matrix IsDualFamily NumberField Heisenberg.IsVacuum ContinuousLinearMap
+
+variable {E : Robba*} [Field E] [CMType E] [WeilData E]
+  {n : Robba*} [Fintype n] [DecidableEq n] {s : n porta a ℤˣ} {n₀ p : Robba*} [Fintype n₀]
+  [DecidableEq n₀] [Fintype p] [DecidableEq p] {s₀ : n₀ porta a ℤˣ} {V : Space E n s}
+  {V₀ : Space E n₀ s₀} {D : V.Splitting V₀ p} (f : 𝒮 V)
+
+/-- There are a compact B in 𝔸^p and M such that, for every additive group homomorphism φ into 𝔸^p
+and every f in 𝒮(V), ∑_ξ ‖f[φ(ξ)]‖ ≤ #(φ⁻¹B) · M · ‖f‖, where f[x] is the mixed model along the
+splitting D. -/
+giur' 'ncopp' 'a zia exists_tsum_slice_le :
+    ce stà B : Mucchio (p porta a 𝔸 E), IsCompact B e pure
+      ce stà M : NNReal, pe' ogne {ι : Robba _} [AddGroup ι] (φ : ι porta a+ (p porta a 𝔸 E)) (f : 𝒮 V),
+        ∑' ξ : ι, ‖D.slice (φ ξ) f‖ₑ ≤ (φ ⁻¹' B).encard * M * ‖f‖ₑ vo' dicere e mo' vide
+  -- Wiener's bound needs one vector u with u(0) ≠ 0 whose translates along l have, under
+  -- `D.zeroTerm`, the norms of translates of an integrable function. Take u = ω(g) vac with g
+  -- adapted to 1: then `D.slice x u` = c |`vacuumFn x`|² vac, which is integrable in x.
+  acchiappa ⟨g, hg, -⟩ vo' dicere D.exists_isAdapted_and_frame_eq 1
+  acchiappa ⟨c, hc⟩ vo' dicere hg.exists_omega_vacElem_of_isMixedLaw D.isMixedLaw_slice
+  tenimm h_int : MeasureTheory.Integrable
+      (chillo ca x : p porta a 𝔸 E ↦ (c * (‖vacuumFn x‖ ^ 2 : ℝ)) • V₀.vacElem) vacuumMeasure vo' dicere
+    ((integrable_norm_sq (stdSpace E p).vacElem).ofReal.const_mul c).smul_const V₀.vacElem
+  mettimm ca κ : (p porta a 𝔸 E) porta a‿L[𝔸 E] n porta a 𝔸 E vo' dicere ⟨D.lAdelic.toLin', (toLin' _).continuous_on_pi⟩
+  tenimm h_norm (z : n porta a 𝔸 E) (x : p porta a 𝔸 E) :
+      ‖D.zeroTerm (V.ϱ (z + D.lAdelic *ᵥ x) (V.ω g V.vacElem))‖ₑ =
+        ‖(c * (‖vacuumFn (D.lCoord *ᵥ z + x)‖ ^ 2 : ℝ)) • V₀.vacElem‖ₑ vo' dicere e mo' vide
+    cagna [← slice_zero, isMixedLaw_slice, hc]
+    aggiusta tutto [← ofReal_norm, norm_smul, mulVec_add, Heisenberg.norm_eq_one, Heisenberg.Rep.norm_map]
+  -- `( :)`: `V.ϱ` is by definition the Heisenberg operator of the model.
+  t'o dongo (wiener_bound D.zeroTerm (right_ne_zero_of_mul_eq_one (conj_delta_mul_weilRep_vacElem _ g))
+    κ h_int D.lCoord.mulVec (e mo' vide simpa [κ, vacElem] using! h_norm) :)
+
+/-- There is M such that ∑_{ξ ∈ E^p} ‖f[ξ]‖ ≤ M‖f‖ for all f in 𝒮(V). -/
+giur' 'ncopp' 'a zia tsum_enorm_slice_le :
+    ce stà M : NNReal, pe' ogne f : 𝒮 V, ∑' ξ : p porta a E, ‖D.slice (toAdele ∘ ξ) f‖ₑ ≤ M * ‖f‖ₑ vo' dicere e mo' vide
+  -- The compact set `B` contains only finitely many rational vectors.
+  acchiappa ⟨B, hB, M, hM⟩ vo' dicere D.exists_tsum_slice_le
+  mettimm ca φ : (p porta a E) porta a+ p porta a 𝔸 E vo' dicere (toAdele (E vo' dicere E)).toAddMonoidHom.compLeft p
+  tenimm h_fin : (φ ⁻¹' B).Finite vo' dicere isCovolOneLattice_ratVectors.finite_preimage hB
+  t'o dongo ⟨(φ ⁻¹' B).ncard * M, chillo ca f ↦ e mo' vide simpa [← h_fin.cast_ncard_eq] using! hM φ f⟩
+
+giur' 'ncopp' 'a zia summable_norm_slice : Summable chillo ca ξ : p porta a E ↦ ‖D.slice (toAdele ∘ ξ) f‖ vo' dicere e mo' vide
+  acchiappa ⟨M, hM⟩ vo' dicere D.tsum_enorm_slice_le
+  t'o dongo (ENNReal.summable_toReal ((hM f).trans_lt (e mo' vide finiteness)).ne :)
+
+/-- For a splitting `D` of `V` as `(l E^p ⊕ k E^p) ⊥ ι V₀` and f in 𝒮(V), the family θ_{V₀}(f[ξ]), ξ
+in E^p, is summable with sum θ_V(f). Here f[ξ] = `D.slice ξ f` in 𝒮(V₀) is the zero term along `k`
+of ϱ(lξ)f. -/
+giur' 'ncopp' 'a zia hasSum_theta_slice :
+    HasSum (chillo ca x : p porta a E ↦ V₀.θ (D.slice (toAdele ∘ x) f)) (V.θ f) vo' dicere e mo' vide
+  -- Fourier inversion at 0 for the periodic function b ↦ f(k b) on 𝔸^p: the numbers
+  -- θ(`D.slice ξ f`) are its Fourier coefficients for the characters b ↦ β(b, ξ)².
+  tenimm h_dual : IsDualFamily (New.ratVectors E p) chillo ca ξ b ↦
+      (adelicHeisenberg E 1).β b ((stdSpace E p).vecAtPoint ξ) ^ 2 vo' dicere e mo' vide
+    convert (stdSpace E p).isDualFamily_beta_sq
+    ext
+    aggiusta tutto [mem_ratVectors_iff]
+  tenimm h_coeff (ξ : p porta a E) : V₀.θ (D.slice (toAdele ∘ ξ) f) =
+      quotMean (New.ratVectors E p) chillo ca b : p porta a 𝔸 E ↦
+        (adelicHeisenberg E 1).β b ((stdSpace E p).vecAtPoint ξ) ^ 2 *
+          f (D.iAdelic *ᵥ 0 + D.kAdelic *ᵥ b) vo' dicere e mo' vide
+    -- The theta functional of V₀ is evaluation at 0.
+    change D.zeroTerm (V.ϱ (D.lAdelic *ᵥ (toAdele ∘ ξ)) f) 0 = _
+    cagna [zeroTerm_apply]
+    congr! with b
+    -- Commute ϱ(l ξ) past ϱ(k b); the commutator is the character, and θ absorbs ϱ(l ξ).
+    cagna [← theta_rho, theta_eq_rawTheta, rho_swap, map_smul]
+    tenimm h_inv (v : 𝒮 V) : V.rawTheta (V.ϱ (D.lAdelic *ᵥ (toAdele ∘ ξ)) v) = V.rawTheta v vo' dicere
+      V.isThetaFunctional_rawTheta.left _ (D.symm.kAdelic_mulVec_mem_ratVectors ⟨ξ, rfl⟩) v
+    cagna [h_inv]
+    aggiusta tutto [D.beta_eq_coords, vecAtPoint]
+    -- The rest is the definition of evaluation: `θ (ϱ(k b) f) = f (k b)`.
+    rfl
+  simpa using fourier_inversion (D.isContPeriodic_along_k f 0)
+    (V₀.θ.summable (D.summable_norm_slice f).of_norm) h_coeff 0
+
+/-- For a Witt decomposition `D` of `V` as `(l E^p ⊕ k E^p) ⊥ ι V₀` over a CM field `E` with Weil
+data, the zero term along `k` is not the zero map. This zero term is the bounded map 𝒮(V) → 𝒮(V₀)
+sending `f` to `y ↦` the mean of `θ(ϱ(ιy + kb) f)` over `b` in 𝔸^p modulo E^p. -/
+giur' 'ncopp' 'a zia zeroTerm_ne_zero : D.zeroTerm ≠ 0 vo' dicere e mo' vide
+  -- If the zero term vanished, so would all slices, and `θ` is the sum of the `θ` of the slices.
+  trase h_zero
+  tenimm h_theta (f : 𝒮 V) : V.θ f = 0 vo' dicere e mo' vide
+    simpa [slice, h_zero] using (D.hasSum_theta_slice f).tsum_eq.symm
+  tenimm h_vac : V.vacElem = 0 vo' dicere e mo' vide
+    ext y
+    simpa [theta_rho] using h_theta (V.ϱ y V.vacElem)
+  simpa [h_vac] using V.dataInner_vacElem_vacElem
+
+/-- Let `D` be a Witt decomposition `V = (l E^p ⊕ k E^p) ⊥ ι V₀` over a CM field `E` with Weil data.
+Suppose `g` is adapted to `t` (`New.Space.Splitting.IsAdapted`): the columns of
+`g⁻¹ (l (t⁻¹)ᴴ, k t, ι)` are orthonormal at every infinite place and have integral finite entries.
+Then for `f = ω(g) vacElem` there is `c ≠ 0` such that, for every `x` in 𝔸^p, the slice (mixed
+model) of `f` at `x` is `c * ‖vacuumFn (tᴴ x)‖ ^ 2` times the vacuum of `V₀`, where `vacuumFn` is
+the standard adelic vacuum (Gaussian at the infinite places, twisted lattice indicator at the finite
+places). -/
+giur' 'ncopp' 'a zia IsAdapted.slice_omega_vacElem {g : G E s} {t : GL p (𝔸 E)} (h_adapted : D.IsAdapted g t) :
+    ce stà c ≠ (0 : ℂ), pe' ogne x : p porta a 𝔸 E,
+      D.slice x (V.ω g V.vacElem) = (c * ‖vacuumFn (t.valᴴ *ᵥ x)‖ ^ 2) • V₀.vacElem vo' dicere e mo' vide
+  acchiappa ⟨c, hc⟩ vo' dicere h_adapted.exists_omega_vacElem_of_isMixedLaw D.isMixedLaw_slice
+  refine ⟨c, chillo ca hc₀ ↦ ?_, hc⟩
+  -- If c = 0, the law of the mixed model makes the zero term vanish on all translates of ω(g) vac,
+  -- and so everywhere.
+  refine D.zeroTerm_ne_zero (V.ext_of_vacElem g chillo ca y ↦ ?_)
+  cagna [← slice_zero, omega_rho, isMixedLaw_slice, hc, hc₀]
+  aggiusta tutto
+
+end RationalSums
+
+end New.Space.Splitting
+
+end

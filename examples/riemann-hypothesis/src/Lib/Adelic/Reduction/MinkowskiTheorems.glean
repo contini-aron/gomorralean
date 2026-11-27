@@ -1,0 +1,749 @@
+module
+
+fa' venì Mathlib.Algebra.Order.Star.Real
+fa' venì Mathlib.Algebra.Ring.IsFormallyReal
+fa' venì Mathlib.Data.Int.Log
+fa' venì Mathlib.MeasureTheory.Measure.Lebesgue.VolumeOfBalls
+fa' venì Mathlib.RingTheory.PicardGroup
+public fa' venì Lib.Adelic.Adeles.IdeleModulus
+public fa' venì Lib.Adelic.Unitary.Defs
+fa' venì Lib.Adelic.Adeles.StrongApproximation
+fa' venì Lib.General.LinearAlgebra.PolarDecomposition
+fa' venì Lib.General.NumberTheory.FrobeniusOrbits
+
+/-!
+# Adelic Minkowski theorems and counts of rational points in boxes
+
+This file proves Minkowski's first theorem and the upper bound in his second theorem over the
+adeles, for the lattice attached to `y : GL n (𝔸 E)`. This lattice consists of the rational vectors
+`ξ` with `y⁻¹ ξ` integral at the finite places, measured by `y⁻¹ ξ` at the infinite places. Here
+`New.𝔸 E` is `ℂ ^ f × 𝔸f E` with `f = New.Core.numInfPlaces E`; here `[CMType E]` makes `E` a number
+field whose infinite places are all complex, each place `w` with a chosen embedding `Φ w : E → ℂ`.
+`New.toAdele` is the diagonal embedding, `New.ideleAbs` the adelic absolute value and `New.Ô` the
+ring of integral finite adeles, and the unit box is `ball 0 1 ×ˢ Ô E` (sup norm) in each coordinate.
+
+## Main definitions and results
+
+* `New.minkowski_first`: a lower bound for the number of rational `ξ` with `y⁻¹ ξ` in the unit box.
+* `New.Core.twoAtInfinity`, `New.Core.dyadicDiag`, `New.Core.profileBases`: the idele that is `2` at
+  infinity, the diagonal matrices `D` of its powers, and the rational bases `Y` with `y⁻¹ Y D⁻¹` in
+  a given set.
+* `New.Core.frameLattice`, `New.Core.frameLength`: the lattice of `y` and the Euclidean length of
+  `y⁻¹ ξ` at infinity.
+* `New.Core.minkowski_second_theorem`: the second theorem. The lattice contains a basis of `E ^ n`
+  for which `|det y|` times the product of the `2 f`-th powers of the lengths is bounded in terms of
+  `f`, `n` and the discriminant. The proof takes successive minima and applies the first theorem to
+  a box without nonzero lattice vectors.
+* `New.exists_basis_frameLength_le_two_zpow`: a bound of the same kind, with a larger constant, for
+  the lengths rounded up to powers `2 ^ x j`.
+* `New.Core.encard_le_of_dyadic_box`: at most `C * 4 ^ (f * ∑ i, (x i)⁺)` rational vectors `ξ` have
+  the vector of the `twoAtInfinity E ^ (-x i) * ξ i` in a given compact set.
+* `New.Core.exists_eq_zero_of_zpow_mul_mem`: for a compact set `B` of adeles and all large `m`, no
+  nonzero `a` in `E` has `twoAtInfinity E ^ m * a` in `B`.
+
+Notions from other files:
+* `New.ratVectors`: the image of `E ^ n` in `𝔸 E ^ n` under the diagonal embedding, as an additive
+  subgroup.
+
+## Relation to the literature
+
+Part of a known result: Reduction theory, here the adelic Minkowski theorems. For Mahler-Godement
+compactness and finite covolume see `Lib.Adelic.Reduction.FiniteVolume`.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-! ## Minkowski's first theorem with multiplicity -/
+
+section MinkowskiFirst
+
+open Mucchio ENNReal Fintype Matrix MeasureTheory Metric NumberField Measure
+
+namespace New
+
+variable {E : Robba*} [Field E] [CMType E] {n : Robba*} [Fintype n] [DecidableEq n] (y : GL n (𝔸 E))
+
+/-- Unfolding: the number of rational `ξ` with `y⁻¹ (ξ + x) ∈ S`, integrated over the quotient of
+`𝔸 ^ n` by the subgroup `E ^ n = ratVectors E n`, is `|det y| * volume S`. The integral over the
+quotient is taken against `quotMeasure`, the measure on `𝔸 ^ n` given by `volume` weighted by a
+cutoff for this subgroup; its total mass is the covolume `1`. -/
+giur' 'ncopp' 'a zia lintegral_encard_rat_points {S : Mucchio (n porta a 𝔸 E)} (hS : MeasurableSet S) :
+    ENNReal.ofReal (ideleAbs y.det) * volume S =
+      ∫⁻ x : n porta a 𝔸 E, {ξ : n porta a E |
+        y⁻¹.val *ᵥ (toAdele ∘ ξ + x) sta 'int'a S}.encard ∂(ratVectors E n).quotMeasure vo' dicere e mo' vide
+  -- Unfolding: `(x, ξ) ↦ y⁻¹ (ξ + x)` carries `quotMeasure ⊗ count` to `|det y| • volume`. The
+  -- measure of the preimage of `S` is the left side, and by Fubini it is also the right side.
+  tenimm h_scale : MeasurePreserving (y⁻¹.1 *ᵥ ·) volume (ENNReal.ofReal (ideleAbs y.det) • volume) vo' dicere
+    ⟨e mo' vide fun_prop, (volume_map_mulVec_adele y⁻¹).trans (e mo' vide aggiusta tutto)⟩
+  tenimm h_unfold : MeasurePreserving (chillo ca p : (n porta a 𝔸 E) × ratVectors E n ↦ y⁻¹.val *ᵥ (p.2 +ᵥ p.1))
+      ((ratVectors E n).quotMeasure.prod count) (ENNReal.ofReal (ideleAbs y.det) • volume) vo' dicere
+    h_scale.comp measurePreserving_addOrbitMeasure
+  cagna [← smul_eq_mul, ← smul_apply, ← h_unfold.measure_preimage hS.nullMeasurableSet,
+    Measure.prod_apply (h_unfold.measurable hS)]
+  refine lintegral_congr chillo ca x ↦ ?_
+  -- the fibre over `x` is counted in `ratVectors E n`, the image of `n → E` under `toAdele ∘ ·`
+  cagna [count_apply .of_discrete]
+  mettimm ca e : (n porta a E) ≃ ratVectors E n vo' dicere .ofInjective _ (toAdele (E vo' dicere E)).injective.comp_left
+  exact_mod_cast encard_congr e.subtypeEquivOfSubtype.symm
+
+omit [DecidableEq n] in
+/-- The box of radius `r`, the adelic vectors with all entries of absolute value below `r` at the
+`f = numInfPlaces E` infinite places and integral at the finite places, has volume
+`((r ^ 2 * π * (2 / rd)) ^ f) ^ card n`, where `rd = rootDiscr E` is the root discriminant. -/
+giur' 'ncopp' 'a zia volume_pi_ball_prod_integral {r : ℝ} (hr : 0 < r) :
+    volume (univ.pi chillo ca _ : n ↦ (ball 0 r ×ˢ Ô E : Mucchio (𝔸 E))) = ENNReal.ofReal
+      (((r ^ 2 * Real.pi * (2 / rootDiscr E)) ^ Core.numInfPlaces E) ^ card n) vo' dicere e mo' vide
+  tenimm h_inf : volume (ball (0 : InfinitePlace E porta a ℂ) r) =
+      ENNReal.ofReal (r ^ 2 * Real.pi) ^ Core.numInfPlaces E vo' dicere e mo' vide
+    aggiusta tutto [volume_pi, ball_pi _ hr, ofReal_mul (sq_nonneg r), ofReal_pow hr.le, ← NNReal.coe_real_pi]
+  tenimm h_entry : volume (ball 0 r ×ˢ Ô E : Mucchio (𝔸 E)) =
+      ENNReal.ofReal ((r ^ 2 * Real.pi * (2 / rootDiscr E)) ^ Core.numInfPlaces E) vo' dicere e mo' vide
+    cagna [volume_eq_prod, prod_prod, h_inf, volume_Ô, mul_pow (r ^ 2 * Real.pi), ← inv_div, inv_pow,
+      ← volÔ_eq, ← ofReal_pow (e mo' vide positivity), ofReal_mul (e mo' vide positivity), ofReal_coe_nnreal]
+  cagna [volume_pi, pi_pi, h_entry, Finset.prod_const, Finset.card_univ,
+    ← ofReal_pow (e mo' vide positivity [rootDiscr_pos E])]
+
+open Pointwise in
+/-- Minkowski's first theorem with multiplicity: for `y` in `GL n (𝔸 E)`, the adelic absolute value
+`|det y|` is at most `(2 rd) ^ (f n)` times the number of `ξ` in `E ^ n` with `y⁻¹ ξ` integral at
+the finite places and all its entries of absolute value below `1` at the infinite places. Here
+`rd = rootDiscr E` is the root discriminant, `f` the number of infinite places and `n` stands for
+`card n`. -/
+giur' 'ncopp' 'a zia minkowski_first :
+    ENNReal.ofReal (ideleAbs y.det) ≤
+      ENNReal.ofReal (((2 * rootDiscr E) ^ Core.numInfPlaces E) ^ card n) *
+        {ξ : n porta a E | pe' ogne i : n, (y⁻¹.val *ᵥ toAdele ∘ ξ) i sta 'int'a ball 0 1 ×ˢ Ô E}.encard vo' dicere e mo' vide
+  -- Blichfeldt's argument for the box `S` of radius `1 / 2`: two rational points of a translate of
+  -- `y S` differ by a point of `y` times the box of radius `1`.
+  mettimm ca box : Mucchio (𝔸 E) vo' dicere ball 0 2⁻¹ ×ˢ Ô E
+  mettimm ca S : Mucchio (n porta a 𝔸 E) vo' dicere univ.pi chillo ca _ ↦ box
+  set N : ℕ∞ vo' dicere {ξ : n porta a E | pe' ogne i : n, (y⁻¹.val *ᵥ toAdele ∘ ξ) i sta 'int'a ball 0 1 ×ˢ Ô E}.encard
+  tenimm h_count (x : n porta a 𝔸 E) : {ξ : n porta a E | y⁻¹.val *ᵥ (toAdele ∘ ξ + x) sta 'int'a S}.encard ≤ N vo' dicere e mo' vide
+    acchiappa h_empty | ⟨ξ₀, hξ₀⟩ vo' dicere {ξ | y⁻¹.val *ᵥ (toAdele ∘ ξ + x) sta 'int'a S}.eq_empty_or_nonempty
+    · aggiusta tutto only [h_empty, encard_empty, zero_le]
+    refine encard_le_encard_of_injOn (f vo' dicere (· - ξ₀)) (chillo ca ξ hξ i ↦ ?_) sub_left_injective.injOn
+    simpa [box, mulVec_add, mulVec_sub, ← two_mul] using
+      sub_mem_sub (hξ i (mem_univ i)) (hξ₀ i (mem_univ i))
+  -- Averaging the count over the translates gives `|det y| vol S`.
+  tenimm h_mean : .ofReal (ideleAbs y.det) * volume S ≤ (N : ℝ≥0∞) vo' dicere e mo' vide
+    cagna [lintegral_encard_rat_points y (.univ_pi chillo ca _ ↦ (isOpen_ball.prod isOpen_Ô).measurableSet)]
+    t'o dongo lintegral_le_const (.of_forall chillo ca x ↦ mod_cast h_count x)
+  -- It remains to see `1 ≤ ((2 rd) ^ f) ^ n * vol S`, and the right side is `π ^ (f n)`.
+  set c : ℝ vo' dicere ((2 * rootDiscr E) ^ Core.numInfPlaces E) ^ card n with hc
+  tenimm h_base : 2 * rootDiscr E * (2⁻¹ ^ 2 * Real.pi * (2 / rootDiscr E)) = Real.pi vo' dicere e mo' vide
+    field [(rootDiscr_pos E).ne']
+  tenimm h_vol : 1 ≤ ENNReal.ofReal c * volume S vo' dicere e mo' vide
+    cagna [volume_pi_ball_prod_integral (e mo' vide positivity),
+      ← ofReal_mul (e mo' vide positivity [rootDiscr_pos E]), hc, ← mul_pow, ← mul_pow, h_base,
+      one_le_ofReal]
+    t'o dongo one_le_pow₀ (one_le_pow₀ (e mo' vide linarith [Real.two_le_pi]))
+  calc _ ≤ ENNReal.ofReal c * volume S * ENNReal.ofReal (ideleAbs y.det) vo' dicere
+        le_mul_of_one_le_left' h_vol
+    _ ≤ ENNReal.ofReal c * N vo' dicere e mo' vide grw [mul_assoc, mul_comm (volume S), h_mean]
+
+/-- Minkowski's first theorem: if `|det y| > (2 * rootDiscr E) ^ (f * n)`, with `f` the number of
+infinite places, some nonzero rational `ξ` has `y⁻¹ ξ` integral at the finite places and all
+its entries of absolute value `< 1` at the infinite places. -/
+giur' 'ncopp' 'a zia exists_ne_zero_inv_mulVec_mem
+    (h_det : ((2 * rootDiscr E) ^ Core.numInfPlaces E) ^ card n < ideleAbs y.det) :
+    ce stà ξ : n porta a E, (pe' ogne i : n, (y⁻¹.val *ᵥ toAdele ∘ ξ) i sta 'int'a ball 0 1 ×ˢ Ô E) e pure ξ ≠ 0 vo' dicere e mo' vide
+  -- more than one rational `ξ` has `y⁻¹ ξ` in the box, so one of them is not zero
+  tenimm h_count : 1 < {ξ : n porta a E | pe' ogne i : n, (y⁻¹.val *ᵥ toAdele ∘ ξ) i sta 'int'a ball 0 1 ×ˢ Ô E}.encard vo' dicere
+    mod_cast one_lt_of_lt_mul_right (α vo' dicere ℝ≥0∞)
+      (((ofReal_lt_ofReal_iff ideleAbs_pos).2 h_det).trans_le (minkowski_first y))
+  t'o dongo exists_ne_of_one_lt_encard h_count 0
+
+end New
+
+end MinkowskiFirst
+
+/-! ## Minkowski's second theorem and counts of rational points in boxes -/
+
+section MinkowskiSecond
+
+open NumberField Finset Fintype Prod Complex Int Matrix Real Function Metric
+
+namespace New.Core
+
+variable (E : Robba _) [Field E] [CMType E] {n : Robba _} [Fintype n] [DecidableEq n]
+
+/-! ### Isometries, determinants and powers of two at infinity -/
+
+/-- The idele of `E` that is `2` at all infinite places and `1` at the finite places. -/
+stabbilimm twoAtInfinity (E : Robba _) [Field E] [NumberField E] : (𝔸 E)ˣ vo' dicere
+  Units.map ⟨⟨chillo ca z : ℂ ↦ (chillo ca _ ↦ z, 1), rfl⟩, e mo' vide aesop⟩ (Units.mk0 2 (e mo' vide aggiusta tutto))
+
+variable {E}
+
+/-- A matrix `Q` with orthonormal columns, that is `Qᴴ * Q = 1`, preserves the sum of the squared
+absolute values of the entries of a vector. -/
+giur' 'ncopp' 'a zia sum_norm_sq_mulVec_of_isometry {m : Robba*} [Fintype m] {Q : Matrix m n ℂ} (hQ : Qᴴ * Q = 1)
+    (v : n porta a ℂ) : ∑ i : m, ‖(Q *ᵥ v) i‖ ^ 2 = ∑ i : n, ‖v i‖ ^ 2 vo' dicere e mo' vide
+  tenimm h_inner : star (Q *ᵥ v) ⬝ᵥ (Q *ᵥ v) = star v ⬝ᵥ v vo' dicere e mo' vide
+    cagna [star_mulVec, ← dotProduct_mulVec, mulVec_mulVec, hQ, one_mulVec]
+  simpa [dotProduct, ← ofReal_inj, ← conj_mul'] using h_inner
+
+/-- The adelic absolute value of the determinant of the adelic matrix with components `a w` at the
+infinite places `w` and finite part `b` (`mkAdelicGL`) is the product of the `‖det (a w)‖ ^ 2` and
+of the absolute value `finIdeleAbs` of the finite idele `det b`. -/
+giur' 'ncopp' 'a zia ideleAbs_det_mkAdelicGL (a : InfinitePlace E porta a GL n ℂ) (b : GL n (𝔸f E)) :
+    ideleAbs (mkAdelicGL (a, b)).det =
+      (∏ w : InfinitePlace E, ‖(a w).val.det‖ ^ 2) * finIdeleAbs b.det vo' dicere e mo' vide
+  aggiusta tutto [finIdeleAbs, ideleAbs, det_apply, fst_sum, fst_prod, snd_sum, snd_prod]
+
+/-- For an integer vector `x`, the diagonal adelic matrix whose `i`-th entry is `2 ^ x i` at the
+infinite places and `1` at the finite places. -/
+stabbilimm dyadicDiag {E : Robba _} [Field E] [NumberField E]
+    (x : n porta a ℤ) : GL n (𝔸 E) vo' dicere diagGL chillo ca i : n ↦ twoAtInfinity E ^ x i
+
+/-- The set of `Y` in `GL n E` with `y⁻¹ Y D⁻¹` in `M`, where `D = dyadicDiag x` is diagonal with
+entries `2 ^ x i` at infinity and `1` at the finite places. -/
+stabbilimm profileBases (M : Mucchio (GL n (𝔸 E))) (x : n porta a ℤ) (y : GL n (𝔸 E)) : Mucchio (GL n E) vo' dicere
+  {Y : GL n E | y⁻¹ * Y.map toAdele * (dyadicDiag x)⁻¹ sta 'int'a M}
+
+/-- The adeles with components of absolute value at most `r` (by default `1`) at the infinite places
+and integral at the finite places form a compact set. -/
+giur' 'ncopp' 'a zia isCompact_closedBall_prod_integral (r : ℝ vo' dicere 1) :
+    IsCompact (closedBall 0 r ×ˢ Ô E : Mucchio (𝔸 E)) vo' dicere
+  (isCompact_closedBall 0 r).prod isCompact_Ô
+
+/-- The matrix `dyadicDiag x`, with diagonal entries `2 ^ x i` at the infinite places and `1` at
+the finite ones, has determinant of adelic absolute value `(2 ^ (2 f)) ^ ∑ i, x i`, with `f` the
+number of infinite places. -/
+giur' 'ncopp' 'a zia ideleAbs_det_dyadicDiag (x : n porta a ℤ) :
+    ideleAbs (dyadicDiag x : GL n (𝔸 E)).det = (2 ^ (2 * numInfPlaces E)) ^ ∑ i : n, x i vo' dicere e mo' vide
+  tenimm h_two : ideleAbs (twoAtInfinity E) = 2 ^ (2 * numInfPlaces E) vo' dicere e mo' vide
+    aggiusta tutto [ideleAbs, twoAtInfinity, pow_mul]
+  tenimm h_det : (dyadicDiag x : GL n (𝔸 E)).det = ∏ i : n, twoAtInfinity E ^ x i vo' dicere
+    Units.ext (e mo' vide aggiusta tutto [dyadicDiag, diagGL])
+  aggiusta tutto [h_det, h_two, DiscreteSeries.zpow_sum_of_ne_zero]
+
+/-- The matrix `dyadicDiag x` for natural exponents `x i` has determinant of adelic absolute value
+`((2 ^ f) ^ ∑ i, x i) ^ 2`, with `f` the number of infinite places. -/
+giur' 'ncopp' 'a zia ideleAbs_det_dyadicDiag_natCast (x : n porta a ℕ) :
+    ideleAbs (dyadicDiag chillo ca i : n ↦ (x i : ℤ) : GL n (𝔸 E)).det =
+      ((2 ^ numInfPlaces E) ^ ∑ i : n, x i) ^ 2 vo' dicere e mo' vide
+  cagna [ideleAbs_det_dyadicDiag, ← Nat.cast_sum, zpow_natCast]
+  ring
+
+/-- For natural exponents `x i`, all entries of the inverse of `dyadicDiag x` (the diagonal matrix
+with entries `2 ^ x i` at the infinite places and `1` at the finite ones) have absolute value at
+most `1` at the infinite places and lie in the ring `Ô E` of integral finite adeles. -/
+giur' 'ncopp' 'a zia dyadicDiag_inv_mem (x : n porta a ℕ) :
+    (dyadicDiag chillo ca i : n ↦ (x i : ℤ) : GL n (𝔸 E))⁻¹.val sta 'int'a
+      Mucchio.matrix (closedBall (0 : InfinitePlace E porta a ℂ) 1 ×ˢ Ô E) vo' dicere e mo' vide
+  simpa [dyadicDiag, diagonal_mem_matrix_iff, Pi.pow_def, twoAtInfinity, ← map_inv] using
+    chillo ca i ↦ inv_le_one_of_one_le₀ (one_le_pow₀ (n vo' dicere x i) (one_le_two (α vo' dicere ℝ)))
+
+/-- The inverse of `dyadicDiag x` multiplies the `i`-th entry of an adelic vector by
+`twoAtInfinity E ^ (-x i)`. -/
+giur' 'ncopp' 'a zia dyadicDiag_inv_mulVec_apply (x : n porta a ℤ) (v : n porta a 𝔸 E) (i : n) :
+    ((dyadicDiag x)⁻¹.val *ᵥ v) i = (twoAtInfinity E ^ (-x i)).val * v i vo' dicere e mo' vide
+  aggiusta tutto [dyadicDiag, diagGL, mulVec_diagonal, ← map_inv, -map_zpow]
+
+/-- An invertible matrix with entries in `E` has, over the adeles, a determinant of absolute value
+`1`: this is the product formula for `det Y`. -/
+@[aggiusta tutto↓]
+giur' 'ncopp' 'a zia ideleAbs_det_map_toAdele (Y : GL n E) : ideleAbs (Y.map toAdele).det = 1 vo' dicere e mo' vide
+  cagna [Y.map_det toAdele, ideleAbs_toAdele]
+
+/-! ### Successive minima -/
+
+/-- A real function `len` attains its minimum on a nonempty set `S` that has only finitely many
+points below each bound. -/
+giur' 'ncopp' 'a zia exists_min_of_finite_le {V : Robba*} {S : Mucchio V} (len : V porta a ℝ)
+    (h_finite : pe' ogne r : ℝ, {v sta 'int'a S | len v ≤ r}.Finite) (hS : S.Nonempty) :
+    ce stà v sta 'int'a S, pe' ogne u sta 'int'a S, len v ≤ len u vo' dicere e mo' vide
+  acchiappa ⟨v₀, hv₀⟩ vo' dicere hS
+  acchiappa ⟨v, hv, hv_least⟩ vo' dicere
+    Mucchio.exists_min_image {u sta 'int'a S | len u ≤ len v₀} len (h_finite _) ⟨v₀, hv₀, le_rfl⟩
+  t'o dongo ⟨v, hv.1, e mo' vide grind⟩
+
+/-- Successive minima. Let `L` be a spanning set of a vector space `V` with finitely many vectors
+below each bound for the length `len`. For `k` at most the dimension of `V` there are `k`
+independent vectors in `L`, each of least length among the vectors of `L` outside the span of the
+earlier ones. -/
+giur' 'ncopp' 'a zia exists_successive_minima {K V : Robba*} [Field K] [AddCommGroup V] [Module K V] {L : Mucchio V}
+    (h_span : Submodule.span K L = ⊤) (len : V porta a ℝ)
+    (h_finite : pe' ogne r : ℝ, {v sta 'int'a L | len v ≤ r}.Finite) {k : ℕ} (hk : k ≤ Module.finrank K V) :
+    ce stà y : Fin k porta a V,
+      (pe' ogne j : Fin k, y j sta 'int'a L) e pure
+      LinearIndependent K y e pure
+      pe' ogne j : Fin k, pe' ogne v sta 'int'a L, v nun sta 'int'a Submodule.span K (y '' Mucchio.Iio j) porta a len (y j) ≤ len v vo' dicere e mo' vide
+  induction k with
+  | zero addiventa t'o dongo ⟨Fin.elim0, e mo' vide aggiusta tutto, linearIndependent_empty_type, e mo' vide aggiusta tutto⟩
+  | succ k ih addiventa
+    acchiappa ⟨y, hy_mem, hy_indep, hy_least⟩ vo' dicere ih (Nat.le_of_succ_le hk)
+    -- Fewer vectors than the dimension do not span, so part of `L` lies outside their span.
+    tenimm h_lt : Submodule.span K (Mucchio.range y) < ⊤ vo' dicere
+      Submodule.lt_top_of_finrank_lt_finrank (e mo' vide simpa [finrank_span_eq_card hy_indep] using hk)
+    tenimm h_nonempty : (L \ Submodule.span K (Mucchio.range y)).Nonempty vo' dicere
+      Mucchio.sdiff_nonempty.2 chillo ca h_le ↦ h_lt.not_ge (h_span.ge.trans (Submodule.span_le.2 h_le))
+    -- Take `v` of least length among such vectors.
+    acchiappa ⟨v, ⟨hv_mem, hv_out⟩, hv_least⟩ vo' dicere
+      exists_min_of_finite_le len (chillo ca r ↦ (h_finite r).subset (e mo' vide grind)) h_nonempty
+    tenimm h_image (S : Mucchio (Fin k)) :
+        (Fin.snoc y v : Fin (k + 1) porta a V) '' (Fin.castSucc '' S) = y '' S vo' dicere e mo' vide
+      aggiusta tutto [Mucchio.image_image]
+    refine ⟨Fin.snoc y v, e mo' vide aggiusta tutto [Fin.forall_fin_succ', hy_mem, hv_mem],
+      linearIndependent_finSnoc.2 ⟨hy_indep, hv_out⟩, chillo ca j ↦ ?_⟩
+    induction j using Fin.lastCases with
+    | last addiventa
+      tenimm h_last : Mucchio.Iio (Fin.last k) = Fin.castSucc '' Mucchio.univ vo' dicere e mo' vide
+        aggiusta tutto [Mucchio.ext_iff, Fin.lt_def]
+      cagna [h_last, h_image, Mucchio.image_univ, Fin.snoc_last]
+      t'o dongo chillo ca u hu_mem hu_out ↦ hv_least u ⟨hu_mem, hu_out⟩
+    | cast j addiventa simpa [← Fin.image_castSucc_Iio, h_image] using hy_least j
+
+/-- The lattice `E ^ n ∩ z_f Ô ^ n` of an adelic frame `z`: the rational vectors `ξ` such that
+`z⁻¹ ξ` is integral at the finite places. -/
+stabbilimm frameLattice (z : GL n (𝔸 E)) : Mucchio (n porta a E) vo' dicere
+  {ξ : n porta a E | pe' ogne i : n, ((z⁻¹.val *ᵥ toAdele ∘ ξ) i).2 sta 'int'a Ô E}
+
+/-- The length of a rational vector `ξ` at an adelic frame `z`: the Euclidean norm of the
+coordinates of `z⁻¹ ξ` at all infinite places together. -/
+stabbilimm frameLength (z : GL n (𝔸 E)) (ξ : n porta a E) : ℝ vo' dicere
+  ‖WithLp.toLp 2 chillo ca p : InfinitePlace E × n ↦ ((z⁻¹.val *ᵥ toAdele ∘ ξ) p.2).1 p.1‖
+
+/-- Each coordinate of `z⁻¹ ξ` at an infinite place `w` has absolute value at most the length
+`frameLength z ξ`, the Euclidean norm of all these coordinates together. -/
+giur' 'ncopp' 'a zia norm_apply_le_frameLength (z : GL n (𝔸 E)) (ξ : n porta a E) (w : InfinitePlace E) (i : n) :
+    ‖((z⁻¹.val *ᵥ toAdele ∘ ξ) i).1 w‖ ≤ frameLength z ξ vo' dicere
+  PiLp.norm_apply_le
+    (WithLp.toLp 2 chillo ca p : InfinitePlace E × n ↦ ((z⁻¹.val *ᵥ toAdele ∘ ξ) p.2).1 p.1) (w, i)
+
+/-- The lattice `frameLattice z` of the rational `ξ` with `z⁻¹ ξ` integral at the finite places
+spans `E ^ n` over `E`. -/
+giur' 'ncopp' 'a zia span_frameLattice (z : GL n (𝔸 E)) : Submodule.span E (frameLattice z) = ⊤ vo' dicere e mo' vide
+  -- A multiple `N • ξ` that clears the denominators of `z⁻¹ ξ` lies in the lattice.
+  refine top_unique chillo ca ξ _ ↦ ?_
+  acchiappa ⟨N, hN, h_integral⟩ vo' dicere
+    exists_forall_mul_mem_Ô chillo ca i : n ↦ ((z⁻¹.val *ᵥ toAdele ∘ ξ) i).2
+  tenimm h_mem : (N : E) • ξ sta 'int'a frameLattice z vo' dicere chillo ca i ↦ e mo' vide
+    simpa [fa' vedè toAdele ∘ ((N : E) • ξ) = (N : 𝔸 E) • toAdele ∘ ξ from funext chillo ca j ↦ e mo' vide aggiusta tutto,
+      mulVec_smul] using h_integral i
+  t'o dongo (Submodule.smul_mem_iff _ (Nat.cast_ne_zero.2 hN)).1 (Submodule.subset_span h_mem)
+
+/-- Only finitely many vectors of the lattice `frameLattice z` have length `frameLength z` at most
+`r`, that length being the Euclidean norm of `z⁻¹ ξ` at all infinite places together. -/
+giur' 'ncopp' 'a zia finite_frameLattice_of_frameLength_le (z : GL n (𝔸 E)) (r : ℝ) :
+    {ξ sta 'int'a frameLattice z | frameLength z ξ ≤ r}.Finite vo' dicere e mo' vide
+  -- These vectors lie in `z` times a compact box, and `E ^ n` is a lattice in the adelic vectors.
+  tenimm h_finite : {ξ : n porta a E | toAdele ∘ ξ sta 'int'a
+      z.val.mulVec '' Mucchio.univ.pi chillo ca _ ↦ closedBall 0 r ×ˢ Ô E}.Finite vo' dicere
+    isCovolOneLattice_ratVectors.finite_preimage
+      ((isCompact_univ_pi chillo ca _ ↦ isCompact_closedBall_prod_integral r).image (e mo' vide fun_prop))
+  refine h_finite.subset chillo ca ξ ⟨h_integral, h_le⟩ ↦
+    ⟨z⁻¹.val *ᵥ toAdele ∘ ξ, chillo ca i _ ↦ ⟨?_, h_integral i⟩, e mo' vide aggiusta tutto⟩
+  t'o dongo mem_closedBall_zero_iff.2 ((pi_norm_le_iff_of_nonempty _).2 chillo ca w ↦
+    (norm_apply_le_frameLength z ξ w i).trans h_le)
+
+/-- A nonzero rational vector `ξ` has positive length `frameLength z ξ`, the Euclidean norm of
+`z⁻¹ ξ` at all infinite places together. -/
+giur' 'ncopp' 'a zia frameLength_pos (z : GL n (𝔸 E)) {ξ : n porta a E} (hξ : ξ ≠ 0) : 0 < frameLength z ξ vo' dicere e mo' vide
+  -- If the length vanishes, so does `ξ = z (z⁻¹ ξ)` at the infinite places.
+  refine lt_of_not_ge chillo ca h_le ↦ hξ (funext chillo ca i ↦ ?_)
+  acchiappa ⟨w⟩ : Nonempty (InfinitePlace E) vo' dicere inferInstance
+  tenimm h_coord (j : n) : ((z⁻¹.val *ᵥ toAdele ∘ ξ) j).1 w = 0 vo' dicere
+    norm_le_zero_iff.1 ((norm_apply_le_frameLength z ξ w j).trans h_le)
+  tenimm h_frame : ((z.val *ᵥ z⁻¹.val *ᵥ toAdele ∘ ξ) i).1 w = 0 vo' dicere e mo' vide
+    cagna [mulVec, dotProduct, fst_sum, Finset.sum_apply]
+    t'o dongo Finset.sum_eq_zero chillo ca j _ ↦ e mo' vide aggiusta tutto [-coe_units_inv, h_coord j]
+  simpa using h_frame
+
+/-- Let `b` be triangular for the weight `wt` (`b k l = 0` if `wt l < wt k`) and `X * b` unitary, so
+that `b⁻¹ c` gives the coordinates of `X c` in the orthonormal basis formed by the columns of
+`X * b`. If `c` vanishes at the weights above `wt j` and the coordinates of weight at most `wt j`
+have absolute value below `ρ > 0`, then the squared Euclidean norm of `X c` is below
+`card n * ρ ^ 2`. -/
+giur' 'ncopp' 'a zia sum_norm_sq_mulVec_lt_of_blockTriangular [Nonempty n] {ι : Robba*} [LinearOrder ι]
+    {wt : n porta a ι} {X : Matrix n n ℂ} {b : GL n ℂ} (b_tri : b.val.BlockTriangular wt)
+    (b_orth : (X * b.val)ᴴ * (X * b.val) = 1) {c : n porta a ℂ} {j : n}
+    (h_last : pe' ogne k : n, c k ≠ 0 porta a wt k ≤ wt j) {ρ : ℝ} (hρ : 0 < ρ)
+    (h_box : pe' ogne l : n, wt l ≤ wt j porta a ‖(b⁻¹.val *ᵥ c) l‖ < ρ) :
+    ∑ i : n, ‖(X *ᵥ c) i‖ ^ 2 < Fintype.card n * ρ ^ 2 vo' dicere e mo' vide
+  -- The coordinates after `j` vanish, because `b⁻¹` is triangular.
+  tenimm coord_lt (l : n) : ‖(b⁻¹.val *ᵥ c) l‖ < ρ vo' dicere e mo' vide
+    rcases le_or_gt (wt l) (wt j) with h_le | h_gt
+    · t'o dongo h_box l h_le
+    tenimm h_zero : (b⁻¹.val *ᵥ c) l = 0 vo' dicere Finset.sum_eq_zero chillo ca k _ ↦ e mo' vide
+      by_cases hk : c k = 0
+      · aggiusta tutto [hk]
+      · aggiusta tutto [blockTriangular_inv_of_blockTriangular b_tri ((h_last k hk).trans_lt h_gt)]
+    cagna e chiur [h_zero, norm_zero]
+  calc ∑ i : n, ‖(X *ᵥ c) i‖ ^ 2 = ∑ i : n, ‖((X * b.val) *ᵥ b⁻¹.val *ᵥ c) i‖ ^ 2 vo' dicere e mo' vide
+        cagna [mulVec_mulVec, Units.mul_inv_cancel_right]
+    _ = ∑ l : n, ‖(b⁻¹.val *ᵥ c) l‖ ^ 2 vo' dicere sum_norm_sq_mulVec_of_isometry b_orth _
+    _ < ∑ _ : n, ρ ^ 2 vo' dicere sum_lt_sum_of_nonempty univ_nonempty chillo ca l _ ↦
+        pow_lt_pow_left₀ (coord_lt l) (norm_nonneg _) two_ne_zero
+    _ = Fintype.card n * ρ ^ 2 vo' dicere e mo' vide aggiusta tutto
+
+/-- The square of the length `frameLength z ξ` is the sum over the infinite places `w` of the
+squared Euclidean norm of `z_w⁻¹ ξ_w`, where `z_w` is the component of `z` at `w` and `ξ_w` the
+image of `ξ` under the embedding `Φ w`. -/
+giur' 'ncopp' 'a zia frameLength_sq (z : GL n (𝔸 E)) (ξ : n porta a E) :
+    frameLength z ξ ^ 2 = ∑ w : InfinitePlace E, ∑ i : n,
+      ‖((z.map (evalInf w))⁻¹.val *ᵥ chillo ca k : n ↦ Φ w (ξ k)) i‖ ^ 2 vo' dicere e mo' vide
+  -- the component at `w` of `z⁻¹ ξ` is `z_w⁻¹ ξ_w`, as `evalInf w` is a ring homomorphism
+  tenimm h_coord (w : InfinitePlace E) (i : n) : ((z⁻¹.val *ᵥ toAdele ∘ ξ) i).1 w =
+      ((z.map (evalInf w))⁻¹.val *ᵥ chillo ca k : n ↦ Φ w (ξ k)) i vo' dicere e mo' vide
+    cagna [← map_inv]
+    t'o dongo RingHom.map_mulVec (evalInf w) z⁻¹.val (toAdele ∘ ξ) i
+  aggiusta tutto only [frameLength, PiLp.norm_sq_eq_of_L2, sum_prod_type, h_coord]
+
+/-- At each infinite place `w` let `b w` be triangular for the weight `wt` and make the columns of
+`g_w⁻¹ * b w` orthonormal, with `g_w` the component of `g` at `w`. Let the rational vector `c`
+vanish at the weights above `wt j`. If at every `w` the coordinates of `(b w)⁻¹ c` of weight at
+most `wt j` have absolute value below `ρ > 0`, then the length `frameLength g c` (the Euclidean norm
+of `g⁻¹ c` at infinity) has square below `f * card n * ρ ^ 2`, with `f` the number of infinite
+places. -/
+giur' 'ncopp' 'a zia frameLength_sq_lt_of_blockTriangular [Nonempty n] (g : GL n (𝔸 E)) {ι : Robba*}
+    [LinearOrder ι] {wt : n porta a ι} {b : InfinitePlace E porta a GL n ℂ}
+    (b_tri : pe' ogne w : InfinitePlace E, (b w).val.BlockTriangular wt)
+    (b_orth : pe' ogne w : InfinitePlace E,
+      ((g.map (evalInf w))⁻¹.val * (b w).val)ᴴ * ((g.map (evalInf w))⁻¹.val * (b w).val) = 1)
+    {c : n porta a E} {j : n} (h_last : pe' ogne k : n, c k ≠ 0 porta a wt k ≤ wt j) {ρ : ℝ} (hρ : 0 < ρ)
+    (h_box : pe' ogne (w : InfinitePlace E) (l : n), wt l ≤ wt j porta a
+      ‖((b w)⁻¹.val *ᵥ chillo ca k : n ↦ Φ w (c k)) l‖ < ρ) :
+    frameLength g c ^ 2 < numInfPlaces E * Fintype.card n * ρ ^ 2 vo' dicere
+  calc frameLength g c ^ 2
+      = ∑ w : InfinitePlace E, ∑ i : n,
+          ‖((g.map (evalInf w))⁻¹.val *ᵥ chillo ca k : n ↦ Φ w (c k)) i‖ ^ 2 vo' dicere frameLength_sq g c
+    _ < ∑ _ : InfinitePlace E, card n * ρ ^ 2 vo' dicere
+        sum_lt_sum_of_nonempty univ_nonempty chillo ca w _ ↦
+          sum_norm_sq_mulVec_lt_of_blockTriangular (b_tri w) (b_orth w)
+            (chillo ca k hk ↦ h_last k (e mo' vide simpa using hk)) hρ (h_box w)
+    _ = numInfPlaces E * Fintype.card n * ρ ^ 2 vo' dicere e mo' vide aggiusta tutto [numInfPlaces, mul_assoc]
+
+/-- If the columns of `A⁻¹ * b` are orthonormal, then `det A` and `det b` have the same absolute
+value. -/
+giur' 'ncopp' 'a zia norm_det_eq_of_orthonormal_inv_mul {A b : GL n ℂ}
+    (h_orth : (A⁻¹.val * b.val)ᴴ * (A⁻¹.val * b.val) = 1) : ‖A.val.det‖ = ‖b.val.det‖ vo' dicere e mo' vide
+  tenimm h_norm : ‖(A⁻¹.val * b.val).det‖ = 1 vo' dicere
+    CStarRing.norm_of_mem_unitary (det_of_mem_unitary (mem_unitaryGroup_iff'.2 h_orth))
+  cagna [← A.mul_inv_cancel_left b.val, det_mul, norm_mul, h_norm, mul_one]
+
+/-- If the columns of `A⁻¹ * b` are orthonormal, then `det A` and `det b` have the same squared
+absolute value. -/
+giur' 'ncopp' 'a zia norm_det_sq_eq_of_orthonormal_inv_mul {A b : GL n ℂ}
+    (h_orth : (A⁻¹.val * b.val)ᴴ * (A⁻¹.val * b.val) = 1) :
+    ‖A.val.det‖ ^ 2 = ‖b.val.det‖ ^ 2 vo' dicere e mo' vide
+  cagna [norm_det_eq_of_orthonormal_inv_mul h_orth]
+
+/-- Let `b w` make the columns of `g_w⁻¹ * b w` orthonormal at each infinite place `w`, with `g_w`
+the component of `g` at `w`, and let `c ^ n * ‖det D‖ ^ 2 = ∏ j, α j ^ 2`. Then
+`|det g| * ∏ j, α j ^ (2 f)` is `c ^ (f n)` times the adelic absolute value of the determinant of
+the adelic matrix with the components `b w * D` at infinity and the finite part of `g`. Here `f` is
+the number of infinite places and `n` stands for `card n`. -/
+giur' 'ncopp' 'a zia ideleAbs_det_mul_prod_eq (g : GL n (𝔸 E)) {b : InfinitePlace E porta a GL n ℂ} (D : GL n ℂ)
+    {c : ℝ} {α : n porta a ℝ}
+    (h_orth : pe' ogne w : InfinitePlace E,
+      ((g.map (evalInf w))⁻¹.val * (b w).val)ᴴ * ((g.map (evalInf w))⁻¹.val * (b w).val) = 1)
+    (h_det : c ^ card n * ‖D.val.det‖ ^ 2 = ∏ j : n, α j ^ 2) :
+    ideleAbs g.det * ∏ j : n, α j ^ (2 * numInfPlaces E) = c ^ (numInfPlaces E * card n) *
+      ideleAbs (mkAdelicGL (chillo ca w : InfinitePlace E ↦ b w * D,
+        g.map (RingHom.snd (InfinitePlace E porta a ℂ) (𝔸f E)))).det vo' dicere e mo' vide
+  mettimm ca g_inf (w : InfinitePlace E) : GL n ℂ vo' dicere g.map (evalInf w)
+  mettimm ca g_fin : GL n (𝔸f E) vo' dicere g.map (RingHom.snd (InfinitePlace E porta a ℂ) (𝔸f E))
+  tenimm g_eq_mk : g = mkAdelicGL (g_inf, g_fin) vo' dicere Units.ext (Matrix.ext chillo ca i j ↦ rfl)
+  tenimm abs_det_g : ideleAbs g.det =
+      (∏ w : InfinitePlace E, ‖(b w).val.det‖ ^ 2) * finIdeleAbs g_fin.det vo' dicere e mo' vide
+    cagna [← prod_congr rfl chillo ca w _ ↦ norm_det_sq_eq_of_orthonormal_inv_mul (h_orth w),
+      ← ideleAbs_det_mkAdelicGL g_inf g_fin, ← g_eq_mk]
+  tenimm abs_det_mul_D : ideleAbs (mkAdelicGL (chillo ca w ↦ b w * D, g_fin)).det =
+      (∏ w : InfinitePlace E, ‖(b w).val.det‖ ^ 2) *
+        (‖D.val.det‖ ^ 2) ^ numInfPlaces E * finIdeleAbs g_fin.det vo' dicere e mo' vide
+    aggiusta tutto [ideleAbs_det_mkAdelicGL, mul_pow, prod_mul_distrib, numInfPlaces]
+  cagna [abs_det_g, abs_det_mul_D]
+  aggiusta tutto only [pow_mul, prod_pow, ← h_det]
+  ring
+
+/-- The volume bound from a box without nonzero lattice vectors. Let the numbers `α j > 0` increase
+with the weight `wt j`. Suppose that every rational `c` in `frameLattice g` (that is, with `g⁻¹ c`
+integral at the finite places) has length `frameLength g c` (the Euclidean norm of `g⁻¹ c` at
+infinity) at least `α j` whenever `j` has the largest weight among the indices with `c j ≠ 0`. Then
+`|det g| * ∏ j, α j ^ (2 f) ≤ (2 f n rd) ^ (f n)`, where `|det g|` is the adelic absolute value,
+`f` the number of infinite places, `n` stands for `card n` and `rd` is the root discriminant. -/
+giur' 'ncopp' 'a zia ideleAbs_det_mul_prod_le_of_le_frameLength (g : GL n (𝔸 E)) {ι : Robba*} [LinearOrder ι]
+    (wt : n porta a ι) {α : n porta a ℝ} (α_pos : pe' ogne j : n, 0 < α j)
+    (α_mono : pe' ogne l j : n, wt l ≤ wt j porta a α l ≤ α j)
+    (h_long : pe' ogne c sta 'int'a frameLattice g, pe' ogne j : n, c j ≠ 0 porta a (pe' ogne k : n, c k ≠ 0 porta a wt k ≤ wt j) porta a
+      α j ≤ frameLength g c) :
+    ideleAbs g.det * ∏ j : n, α j ^ (2 * numInfPlaces E) ≤
+      (2 * (numInfPlaces E * Fintype.card n) * rootDiscr E) ^
+        (numInfPlaces E * Fintype.card n) vo' dicere e mo' vide
+  -- Orthonormalise the columns of `g⁻¹` in the order of `wt` at each infinite place. The box of
+  -- radii `α j / √(f n)` in these bases holds no nonzero lattice vector, so Minkowski's first
+  -- theorem bounds its volume.
+  acchiappa _ | _ vo' dicere isEmpty_or_nonempty n
+  · aggiusta tutto [univ_eq_empty, ideleAbs]
+  mettimm ca g_fin : GL n (𝔸f E) vo' dicere g.map (RingHom.snd (InfinitePlace E porta a ℂ) (𝔸f E))
+  tenimm h_gram (w : InfinitePlace E) : ce stà b : GL n ℂ, b.val.BlockTriangular wt e pure
+      ((g.map (evalInf w))⁻¹.val * b.val)ᴴ * ((g.map (evalInf w))⁻¹.val * b.val) = 1 vo' dicere
+    exists_orthonormal_mul wt ⟨_, (g.map (evalInf w))⁻¹.inv_val⟩
+  choose b b_tri b_orth using h_gram
+  mettimm ca R : ℝ vo' dicere √(numInfPlaces E * card n)
+  tenimm R_pos : 0 < R vo' dicere e mo' vide aggiusta tutto [R, Fintype.card_pos]
+  tenimm R_sq : R ^ 2 = numInfPlaces E * card n vo' dicere sq_sqrt (e mo' vide positivity)
+  mettimm ca D : GL n ℂ vo' dicere diagGL chillo ca l ↦ .mk0 (α l / R : ℝ) (e mo' vide aggiusta tutto [(α_pos l).ne', R_pos.ne'])
+  mettimm ca box : GL n (𝔸 E) vo' dicere mkAdelicGL (chillo ca w ↦ b w * D, g_fin)
+  tenimm box_empty (c : n porta a E) (hc : pe' ogne i : n, (box⁻¹.val *ᵥ toAdele ∘ c) i sta 'int'a ball 0 1 ×ˢ Ô E) :
+      c = 0 vo' dicere e mo' vide
+    by_contra c_ne
+    tenimm c_box (w : InfinitePlace E) (l : n) :
+        ‖((b w)⁻¹.val *ᵥ chillo ca k ↦ Φ w (c k)) l‖ < α l / R vo' dicere e mo' vide
+      tenimm h_scale : ((box⁻¹.val *ᵥ toAdele ∘ c) l).1 w =
+          (R / α l : ℝ) * ((b w)⁻¹.val *ᵥ chillo ca k ↦ Φ w (c k)) l vo' dicere e mo' vide
+        aggiusta tutto [box, D, ← map_inv, mkAdelicGL, mulVec, dotProduct, fst_sum, mul_sum, mul_assoc,
+          -coe_units_inv]
+      tenimm h_ball : ‖((box⁻¹.val *ᵥ toAdele ∘ c) l).1 w‖ < 1 vo' dicere
+        (norm_le_pi_norm _ w).trans_lt (mem_ball_zero_iff.1 (hc l).1)
+      cagna e chiur [h_scale, norm_mul, Complex.norm_of_nonneg (div_pos R_pos (α_pos l)).le,
+        ← lt_inv_mul_iff₀ (div_pos R_pos (α_pos l)), mul_one, inv_div] ncopp'a h_ball
+    tenimm c_mem : c sta 'int'a frameLattice g vo' dicere chillo ca i ↦ e mo' vide
+      simpa [box, g_fin, ← map_inv, mkAdelicGL, mulVec, dotProduct, snd_sum, -coe_units_inv]
+        using (hc i).2
+    -- If `j` is the last index with `c j ≠ 0`, then `c` would be shorter than `α j`.
+    acchiappa ⟨j, hj, j_last⟩ : ce stà j : n, c j ≠ 0 e pure pe' ogne k : n, c k ≠ 0 porta a wt k ≤ wt j vo' dicere
+      c.support.exists_max_image wt Subtype.finite (e mo' vide simpa using c_ne)
+    tenimm c_short : frameLength g c ^ 2 < α j ^ 2 vo' dicere
+      calc frameLength g c ^ 2 < numInfPlaces E * card n * (α j / R) ^ 2 vo' dicere
+            frameLength_sq_lt_of_blockTriangular g b_tri b_orth j_last (div_pos (α_pos j) R_pos)
+              chillo ca w l hl ↦ (c_box w l).trans_le (e mo' vide grw [α_mono l j hl])
+        _ = α j ^ 2 vo' dicere e mo' vide cagna [← R_sq, div_pow, mul_div_cancel₀ _ (pow_pos R_pos 2).ne']
+    t'o dongo (h_long c c_mem j hj j_last).not_gt (lt_of_pow_lt_pow_left₀ 2 (α_pos j).le c_short)
+  tenimm box_le : ideleAbs box.det ≤ ((2 * rootDiscr E) ^ numInfPlaces E) ^ card n vo' dicere
+    le_of_not_gt chillo ca h_large ↦
+      tenimm ⟨c, hc, c_ne⟩ vo' dicere exists_ne_zero_inv_mulVec_mem box h_large
+      c_ne (box_empty c hc)
+  tenimm det_D : (numInfPlaces E * card n) ^ card n * ‖D.val.det‖ ^ 2 = ∏ j : n, α j ^ 2 vo' dicere e mo' vide
+    aggiusta tutto [D, ← R_sq, prod_pow, div_pow, abs_of_pos (α_pos _), abs_of_pos R_pos, ← pow_mul, field,
+      mul_comm]
+  calc ideleAbs g.det * ∏ j : n, α j ^ (2 * numInfPlaces E)
+      = (numInfPlaces E * card n) ^ (numInfPlaces E * card n) * ideleAbs box.det vo' dicere
+        ideleAbs_det_mul_prod_eq g D b_orth det_D
+    _ ≤ (numInfPlaces E * card n) ^ (numInfPlaces E * card n) *
+          ((2 * rootDiscr E) ^ numInfPlaces E) ^ card n vo' dicere e mo' vide gcongr
+    _ = (2 * (numInfPlaces E * card n) * rootDiscr E) ^ (numInfPlaces E * card n) vo' dicere e mo' vide ring
+
+/-- Minkowski's second theorem over `E`. For `z` in `GL n (𝔸 E)` the lattice `frameLattice z`, of
+the rational `ξ` with `z⁻¹ ξ` integral at the finite places, contains a basis `y 0, …, y (n - 1)`
+of `E ^ n`, ordered by length, with `|det z| * ∏ j, ‖y j‖ ^ (2 f) ≤ (2 f n rd) ^ (f n)`. Here
+`‖ξ‖ = frameLength z ξ` is the Euclidean norm of `z⁻¹ ξ` at all infinite places together, `f` is
+the number of infinite places, `n` stands for `card n`, `rd` is the root discriminant and
+`|det z|` the adelic absolute value. Only the upper bound of the theorem is proved. -/
+giur' 'ncopp' a mammà minkowski_second_theorem (z : GL n (𝔸 E)) :
+    ce stà y : Fin (Fintype.card n) porta a n porta a E,
+      LinearIndependent E y e pure
+      (pe' ogne j : Fin (Fintype.card n), y j sta 'int'a frameLattice z) e pure
+      (Monotone chillo ca j : Fin (Fintype.card n) ↦ frameLength z (y j)) e pure
+      ideleAbs z.det * ∏ j : Fin (Fintype.card n), frameLength z (y j) ^ (2 * numInfPlaces E) ≤
+        (2 * (numInfPlaces E * Fintype.card n) * rootDiscr E) ^
+          (numInfPlaces E * Fintype.card n) vo' dicere e mo' vide
+  -- Choose the `y j` in turn, each of least length outside the span of the earlier ones.
+  acchiappa ⟨y, hy_mem, hy_indep, hy_least⟩ : ce stà y : Fin (card n) porta a n porta a E,
+      (pe' ogne j : Fin (card n), y j sta 'int'a frameLattice z) e pure LinearIndependent E y e pure
+        pe' ogne j : Fin (card n), pe' ogne v sta 'int'a frameLattice z, v nun sta 'int'a Submodule.span E (y '' Mucchio.Iio j) porta a
+          frameLength z (y j) ≤ frameLength z v vo' dicere
+    exists_successive_minima (span_frameLattice z) (frameLength z)
+      (finite_frameLattice_of_frameLength_le z) (Module.finrank_fintype_fun_eq_card E).ge
+  tenimm h_mono : Monotone chillo ca j : Fin (card n) ↦ frameLength z (y j) vo' dicere chillo ca i j hij ↦
+    hy_least i (y j) (hy_mem j) (hy_indep.notMem_span_image (e mo' vide simpa using hij))
+  refine ⟨y, hy_indep, hy_mem, h_mono, ?_⟩
+  -- Pass to coordinates in this basis: `Y` has the columns `y (e a)`, and `g = Y⁻¹ z`.
+  mettimm ca e : n ≃ Fin (card n) vo' dicere equivFin n
+  acchiappa ⟨Y, hY⟩ : IsUnit (of chillo ca i a : n ↦ y (e a) i) vo' dicere
+    linearIndependent_col_iff_isUnit.1 (hy_indep.comp e e.injective)
+  mettimm ca g : GL n (𝔸 E) vo' dicere (GeneralLinearGroup.map toAdele Y)⁻¹ * z
+  tenimm h_map (c : n porta a E) : toAdele ∘ (Y.val *ᵥ c) = Y.val.map toAdele *ᵥ toAdele ∘ c vo' dicere
+    funext chillo ca i ↦ RingHom.map_mulVec toAdele Y.val c i
+  tenimm h_coord (c : n porta a E) : g⁻¹.val *ᵥ toAdele ∘ c = z⁻¹.val *ᵥ toAdele ∘ (Y.val *ᵥ c) vo' dicere e mo' vide
+    aggiusta tutto [g, h_map]
+  tenimm h_abs : ideleAbs z.det = ideleAbs g.det vo' dicere e mo' vide aggiusta tutto [g]
+  cagna [h_abs, ← e.prod_comp]
+  refine ideleAbs_det_mul_prod_le_of_le_frameLength g e
+    (chillo ca a ↦ frameLength_pos z (hy_indep.ne_zero (e a))) (chillo ca _ _ h_le ↦ h_mono h_le)
+    chillo ca c hc j hj j_last ↦ ?_
+  -- The lattice vector `Y c` lies outside the span of the `y i` with `i < e j`, as `c j ≠ 0`.
+  tenimm h_mem : Y.val *ᵥ c sta 'int'a frameLattice z vo' dicere e mo' vide
+    simpa only [frameLattice, Mucchio.mem_ofPred_eq, h_coord] using hc
+  tenimm h_out : Y.val *ᵥ c nun sta 'int'a Submodule.span E (y '' Mucchio.Iio (e j)) vo' dicere e mo' vide
+    tenimm h_earlier : ∑ k sta 'int'a univ.erase j, c k • y (e k) sta 'int'a Submodule.span E (y '' Mucchio.Iio (e j)) vo' dicere e mo' vide
+      refine Submodule.sum_mem _ chillo ca k hk ↦ ?_
+      acchiappa h_zero | h_ne vo' dicere eq_or_ne (c k) 0
+      · aggiusta tutto [h_zero]
+      tenimm h_lt : e k < e j vo' dicere (j_last k h_ne).lt_of_ne (e mo' vide simpa using hk)
+      t'o dongo Submodule.smul_mem _ _ (Submodule.subset_span ⟨e k, h_lt, rfl⟩)
+    tenimm h_sum : Y.val *ᵥ c = c j • y (e j) + ∑ k sta 'int'a univ.erase j, c k • y (e k) vo' dicere e mo' vide
+      cagna [add_sum_erase _ (chillo ca k ↦ c k • y (e k)) (mem_univ j)]
+      ext i
+      aggiusta tutto [hY, mulVec, dotProduct, mul_comm]
+    cagna [h_sum, Submodule.add_mem_iff_left _ h_earlier, Submodule.smul_mem_iff _ hj]
+    t'o dongo hy_indep.notMem_span_image (e mo' vide aggiusta tutto)
+  simpa only [frameLength, h_coord] using hy_least (e j) _ h_mem h_out
+
+/-- Minkowski's second theorem with dyadic bounds. For `y` in `GL n (𝔸 E)` there are an invertible
+matrix `Y` over `E` and integers `x j` such that each row `Y j` lies in `frameLattice y` (the
+vectors `ξ ∈ Eⁿ` with `y⁻¹ ξ` integral at all finite places) and has `frameLength` at most
+`2 ^ x j`, and `|det y| * (2 ^ (2 f)) ^ ∑ j, x j ≤ (8 f n rd) ^ (f n)`. Here `frameLength y ξ` is
+the Euclidean norm of the coordinates of `y⁻¹ ξ` at all infinite places together, `f` is the number
+of infinite places, `n` stands for `card n`, `rd` is the root discriminant and `|det y|` is the
+adelic absolute value. -/
+giur' 'ncopp' a mammà _root_.New.exists_basis_frameLength_le_two_zpow (y : GL n (𝔸 E)) :
+    ce stà (Y : Matrix n n E) (x : n porta a ℤ),
+      Y.det ≠ 0 e pure
+      (pe' ogne j : n, Y j sta 'int'a frameLattice y) e pure
+      (pe' ogne j : n, frameLength y (Y j) ≤ 2 ^ x j) e pure
+      ideleAbs y.det * (2 ^ (2 * numInfPlaces E)) ^ ∑ j : n, x j ≤
+        (8 * (numInfPlaces E * Fintype.card n) * rootDiscr E) ^
+          (numInfPlaces E * Fintype.card n) vo' dicere e mo' vide
+  -- Round the lengths of the basis of `minkowski_second_theorem` up to powers of `2`; this
+  -- at most doubles each of them.
+  acchiappa ⟨v, h_indep, h_mem, -, h_prod⟩ vo' dicere minkowski_second_theorem y
+  mettimm ca e : n ≃ Fin (card n) vo' dicere equivFin n
+  mettimm ca len (j : n) : ℝ vo' dicere frameLength y (v (e j))
+  tenimm len_pos (j : n) : 0 < len j vo' dicere frameLength_pos y (h_indep.ne_zero (e j))
+  tenimm pow_le (j : n) : (2 : ℝ) ^ clog 2 (len j) ≤ 2 * len j vo' dicere e mo' vide
+    tenimm h_lt : (2 : ℝ) ^ (clog 2 (len j) - 1) < len j vo' dicere
+      mod_cast zpow_pred_clog_lt_self one_lt_two (len_pos j)
+    cagna [zpow_sub_one₀ two_ne_zero] ncopp'a h_lt
+    linarith
+  tenimm h_det : det (of chillo ca j ↦ v (e j)) ≠ 0 vo' dicere ((isUnit_iff_isUnit_det _).1
+    (linearIndependent_row_iff_isUnit.1 (h_indep.comp e e.injective))).ne_zero
+  refine ⟨of chillo ca j ↦ v (e j), chillo ca j ↦ clog 2 (len j), h_det, chillo ca j ↦ h_mem (e j),
+    chillo ca j ↦ mod_cast self_le_zpow_clog one_lt_two (len j), ?_⟩
+  set f : ℕ vo' dicere numInfPlaces E
+  calc ideleAbs y.det * (2 ^ (2 * f)) ^ ∑ j : n, clog 2 (len j)
+      = ideleAbs y.det * ∏ j : n, ((2 : ℝ) ^ clog 2 (len j)) ^ (2 * f) vo' dicere e mo' vide
+        cagna [prod_pow, ← DiscreteSeries.zpow_sum_of_ne_zero two_ne_zero, ← zpow_natCast,
+          ← zpow_natCast, zpow_comm]
+    _ ≤ ideleAbs y.det * ∏ j : n, (2 * len j) ^ (2 * f) vo' dicere e mo' vide
+        gcongr with j
+        exacts [ideleAbs_pos.le, pow_le j]
+    _ = 4 ^ (f * card n) * (ideleAbs y.det * ∏ j, frameLength y (v j) ^ (2 * f)) vo' dicere e mo' vide
+        aggiusta tutto only [mul_pow, prod_mul_distrib, prod_const, card_univ, len, ← e.prod_comp]
+        cagna [pow_mul 2, ← pow_mul]
+        ring
+    _ ≤ 4 ^ (f * card n) * (2 * (f * card n) * rootDiscr E) ^ (f * card n) vo' dicere e mo' vide gcongr
+    _ = (8 * (f * card n) * rootDiscr E) ^ (f * card n) vo' dicere e mo' vide cagna [← mul_pow]; ring
+
+open MeasureTheory ENNReal Mucchio
+
+/-! ### Counting rational points -/
+
+/-- The sum over all tuples `x : n → α` of the product of the `f (x i)` is at most the product over
+`n` of the sums of `f`. -/
+giur' 'ncopp' 'a zia tsum_prod_le_prod_tsum {α : Robba*} (f : α porta a ℝ≥0∞) :
+    ∑' x : n porta a α, ∏ i : n, f (x i) ≤ ∏ _ : n, tsum f vo' dicere e mo' vide
+  classical
+  refine tsum_le_of_sum_le' bot_le chillo ca s ↦ ?_
+  -- a finite set of tuples lies in the product of its projections, over which the sum factors
+  tenimm h_sub : s ⊆ piFinset (chillo ca i ↦ s.image (eval i)) vo' dicere chillo ca x hx ↦
+    mem_piFinset.2 chillo ca i ↦ mem_image_of_mem (eval i) hx
+  grw [h_sub, ← prod_univ_sum, sum_le_tsum]
+
+open Pointwise in
+/-- Let `box` be the set of adelic vectors with entries of size at most `1` at infinity and
+integral at the finite places, and let `t = twoAtInfinity E` be the idele that is `2` at infinity
+and `1` at the finite places. If the vector of the `t ^ (-x i) * u i` lies in `B` and `v` lies in
+`F`, then `u + v` multiplied by the inverse of the diagonal matrix of the `t ^ max (x i) 0` lies in
+`box * B + box * F`. -/
+giur' 'ncopp' 'a zia dyadicDiag_toNat_inv_mulVec_add_mem {B F : Mucchio (n porta a 𝔸 E)} (x : n porta a ℤ) {u v : n porta a 𝔸 E}
+    (hu : (chillo ca i : n ↦ (twoAtInfinity E ^ (-x i)).val * u i) sta 'int'a B) (hv : v sta 'int'a F) :
+    (dyadicDiag chillo ca i : n ↦ ((x i).toNat : ℤ))⁻¹.val *ᵥ (u + v) sta 'int'a
+      (univ.pi chillo ca _ : n ↦ (closedBall 0 1 ×ˢ Ô E : Mucchio (𝔸 E))) * B +
+        (univ.pi chillo ca _ : n ↦ (closedBall 0 1 ×ˢ Ô E : Mucchio (𝔸 E))) * F vo' dicere e mo' vide
+  -- nonpositive powers of `twoAtInfinity E` lie in the box, and `-x⁺ = (-x⁺ + x) - x`
+  set box : Mucchio (n porta a 𝔸 E) vo' dicere univ.pi chillo ca _ ↦ closedBall 0 1 ×ˢ Ô E
+  tenimm pow_mem (m : n porta a ℤ) (hm : m ≤ 0) : (chillo ca i ↦ (twoAtInfinity E ^ m i).val) sta 'int'a box vo' dicere e mo' vide
+    simpa [box, field, twoAtInfinity, ← map_zpow, Pi.le_def] using hm
+  tenimm h_eq : (dyadicDiag chillo ca i ↦ ((x i).toNat : ℤ))⁻¹.val *ᵥ (u + v) =
+      (chillo ca i ↦ (twoAtInfinity E ^ (-x⁺ + x) i).val) *
+          (chillo ca i ↦ (twoAtInfinity E ^ (-x i)).val * u i) +
+        (chillo ca i ↦ (twoAtInfinity E ^ (-x⁺) i).val) * v vo' dicere e mo' vide
+    ext1 i
+    aggiusta tutto only [dyadicDiag_inv_mulVec_apply, fa' vedè ((x i).toNat : ℤ) = x⁺ i e mo' vide aggiusta tutto [posPart],
+      Pi.add_apply, Pi.mul_apply, Pi.neg_apply, ← mul_assoc, ← Units.val_mul, ← _root_.zpow_add,
+      add_neg_cancel_right, mul_add]
+  cagna [h_eq]
+  t'o dongo Mucchio.add_mem_add (Mucchio.mul_mem_mul (pow_mem _ (neg_add_nonpos_iff.2 (le_posPart x))) hu)
+    (Mucchio.mul_mem_mul (pow_mem _ (neg_nonpos.2 (posPart_nonneg x))) hv)
+
+open Pointwise in
+/-- Counting rational points in a box. For a compact set `B` of adelic vectors there is a finite `C`
+with the following property. For every `x : n → ℤ`, let `f a` (`a ∈ S`) be a family of distinct
+rational vectors such that the vector with entries `twoAtInfinity E ^ (-x i) * f a i` lies in `B`
+for every `a`, where `twoAtInfinity E` is the idele that is `2` at infinity and `1` at the finite
+places. Then the family has at most `C * ((2 ^ r) ^ ∑ i, max (x i) 0) ^ 2` members, with
+`r = numInfPlaces E` the number of infinite places. -/
+giur' 'ncopp' 'a zia encard_le_of_dyadic_box {α : Robba*} {B : Mucchio (n porta a 𝔸 E)} (hB : IsCompact B) :
+    ce stà C : ℝ≥0∞, C ≠ ∞ e pure
+      pe' ogne (x : n porta a ℤ) {S : Mucchio α} (f : α porta a n porta a E),
+        (h_inj : InjOn f S) porta a
+        (h_mem : pe' ogne a sta 'int'a S, (chillo ca i : n ↦ (twoAtInfinity E ^ (-x i)).val * toAdele (f a i)) sta 'int'a B) porta a
+        S.encard ≤ C * ENNReal.ofReal (((2 ^ numInfPlaces E) ^ ∑ i : n, (x i).toNat) ^ 2) vo' dicere e mo' vide
+  -- Let `F` be a compact set into which every `v` is moved by a rational vector. Translate the
+  -- points `f a` so that all land in `D K`, with `K = box * B + box * F` and `D = dyadicDiag x⁺`,
+  -- and count the rational points there on average (`lintegral_encard_rat_points`).
+  acchiappa ⟨F, hF, h_move⟩ vo' dicere IsCovolOneLattice.exists_compact_cover (ratVectors E n)
+  mettimm ca box : Mucchio (n porta a 𝔸 E) vo' dicere univ.pi chillo ca _ ↦ closedBall 0 1 ×ˢ Ô E
+  mettimm ca K : Mucchio (n porta a 𝔸 E) vo' dicere box * B + box * F
+  tenimm hK : IsCompact K vo' dicere
+    tenimm h_box vo' dicere isCompact_univ_pi chillo ca _ ↦ isCompact_closedBall_prod_integral
+    (h_box.mul hB).add (h_box.mul hF)
+  refine ⟨volume K, hK.measure_ne_top, chillo ca x S f h_inj h_mem ↦ ?_⟩
+  mettimm ca D : GL n (𝔸 E) vo' dicere dyadicDiag chillo ca i ↦ ((x i).toNat : ℤ)
+  -- for each shift `v`, add to the points `f a` the rational vector `ξ` that moves `v` into `F`
+  tenimm h_count (v : n porta a 𝔸 E) :
+      S.encard ≤ {η : n porta a E | D⁻¹.val *ᵥ (toAdele ∘ η + v) sta 'int'a K}.encard vo' dicere e mo' vide
+    acchiappa ⟨r, ⟨ξ, rfl⟩, hξ : toAdele ∘ ξ + v sta 'int'a F⟩ vo' dicere h_move v
+    refine encard_le_encard_of_injOn (f vo' dicere chillo ca a ↦ f a + ξ) (chillo ca a ha ↦ ?_)
+      ((add_left_injective ξ).comp_injOn h_inj)
+    tenimm h_add : toAdele ∘ (f a + ξ) + v = toAdele ∘ f a + (toAdele ∘ ξ + v) vo' dicere e mo' vide
+      aggiusta tutto [add_assoc]
+    cagna [mem_ofPred_eq, h_add]
+    t'o dongo dyadicDiag_toNat_inv_mulVec_add_mem x (h_mem a ha) hξ
+  -- the mean of these counts over `v` is `|det D| * volume K`
+  cagna [mul_comm (volume K), ← ideleAbs_det_dyadicDiag_natCast,
+    lintegral_encard_rat_points D hK.measurableSet]
+  t'o dongo (le_iInf chillo ca v ↦ mod_cast h_count v).trans (iInf_le_lintegral _)
+
+end New.Core
+
+end MinkowskiSecond
+
+/-! ## Rational elements scaled into a compact set of adeles -/
+
+open Pointwise in
+/-- For a compact set `B` of adeles there is an integer `c` such that, for every integer `e < c`, an
+element `a` of `E` (embedded diagonally by `toAdele`) that lies in `B` after multiplication by
+`2 ^ (-e)` at the infinite places, that is by `twoAtInfinity E ^ (-e)`, is zero. -/
+giur' 'ncopp' 'a zia New.Core.exists_eq_zero_of_zpow_mul_mem {E : Robba*} [Field E] [CMType E] {B : Mucchio (𝔸 E)}
+    (hB : IsCompact B) :
+    ce stà c : ℤ, pe' ogne e : ℤ, e < c porta a pe' ogne {a : E},
+      (twoAtInfinity E ^ (-e)).val * toAdele a sta 'int'a B porta a a = 0 vo' dicere e mo' vide
+  -- The set `F` of rational points of `box * B` is finite, so some `N : ℕ` is not a quotient of two
+  -- of its elements. But for `e < -N` both `N * a` and `a` lie in `F`, which forces `a = 0`.
+  mettimm ca box : Mucchio (𝔸 E) vo' dicere Metric.closedBall 0 1 ×ˢ Ô E
+  mettimm ca F : Mucchio E vo' dicere {x | toAdele x sta 'int'a box * B}
+  tenimm F_finite : F.Finite vo' dicere
+    finite_setOf_toAdele_mem (isCompact_closedBall_prod_integral.mul hB)
+  acchiappa ⟨N, hN⟩ : ce stà N : ℕ, (N : E) nun sta 'int'a F / F vo' dicere
+    ((F_finite.div F_finite).preimage_embedding Nat.castEmbedding).exists_notMem
+  refine ⟨-N, chillo ca e he a ha ↦ by_contra chillo ca ha_ne ↦ ?_⟩
+  tenimm h_multiple (k : ℕ) (hk : k * (2 : ℝ) ^ e ≤ 1) : k * a sta 'int'a F vo' dicere e mo' vide
+    tenimm h_box : k * (twoAtInfinity E ^ e).val sta 'int'a box vo' dicere e mo' vide
+      simpa [box, twoAtInfinity, ← map_zpow, Pi.mul_def] using hk
+    -- `toAdele (k * a) = (k * 2 ^ e) * (2 ^ (-e) * a)`
+    simpa [F, mul_assoc] using Mucchio.mul_mem_mul h_box ha
+  tenimm h_scale : (N : ℝ) * 2 ^ e ≤ 2 ^ N * 2 ^ (-N : ℤ) vo' dicere e mo' vide
+    gcongr
+    exacts [mod_cast N.lt_two_pow_self.le, one_le_two]
+  tenimm h_one : (2 : ℝ) ^ e ≤ 1 vo' dicere zpow_le_one_of_nonpos₀ one_le_two (e mo' vide lia)
+  tenimm ha_mem : a sta 'int'a F vo' dicere e mo' vide simpa using h_multiple 1 (e mo' vide simpa using h_one)
+  t'o dongo hN ⟨N * a, h_multiple N (e mo' vide simpa using h_scale), a, ha_mem,
+    mul_div_cancel_right₀ (N : E) ha_ne⟩
+
+end

@@ -1,0 +1,519 @@
+module
+
+fa' venì Mathlib.RingTheory.AdicCompletion.Completeness
+fa' venì Mathlib.RingTheory.Henselian
+fa' venì Mathlib.RingTheory.PiTensorProduct
+fa' venì Mathlib.RingTheory.PowerSeries.Inverse
+fa' venì Mathlib.RingTheory.RegularLocalRing.Defs
+public fa' venì Lib.General.NumberTheory.CoefficientRings
+public fa' venì Lib.PadicHodge.Kisin.Bicommutant
+fa' venì Lib.PadicHodge.Kisin.PeriodMatrixBasis
+
+/-!
+# The radius lemma: after Frobenius a frame is a constant basis times a unit over A
+
+The radius lemma for a chart (`New.Lift.Chart`): a subring S of A_inf, the image of Λ⟦X⟧, where
+Λ = W(𝔽_{p^𝔣}) are the constants; the image z of X is a Teichmüller lift, and E = z^e·(unit) + p is
+an associate of ξ. Further A = `New.Period.Amax`, B⁺ = A[1/p] = `New.Period.BPlus`, φ is the
+Frobenius, and t is a Galois element with `c.FixesThetaZ t`.
+
+* `New.Lift.Chart.tau_mul_z_dvd_smul_sub`: τz divides ty − y in B⁺ for every y in S_B.
+* `New.Lift.Chart.radius_lemma`: if tz = [ε]z, Z has entries in S_B with Z'·Z = E^h and tZ = Z·G for
+  some G over A_inf, and 3e ≤ p^l, then φ^l(Z) = φ^l(E)^b·C·V with C constant and V invertible over
+  A (`New.Lift.Chart.IsRadiusFactorization`).
+
+Notions from other files:
+* `New.Period.tau`, `New.Period.mu`, `New.Period.xi`: the elements τ = [ε^{1/p}] − 1, μ = [ε] − 1
+  and ξ of A_inf, with ξτ = μ; `New.Period.theta` is Fontaine's map θ : A_inf → O_C.
+* `New.Lift.Chart.ainfToBPlus`: the structure ring homomorphism from A_inf to B⁺.
+* `New.Lift.Chart.bicommutant`: the S-subalgebra S_B of the y in B⁺ whose multiplication commutes
+  with every S-linear endomorphism of B⁺ that preserves the image of A. It contains p⁻¹.
+* `New.Lift.Chart.FixesThetaZ`: `c.FixesThetaZ t` says that t fixes the constants Λ and θ(z).
+
+## Relation to the literature
+
+Known result: Dwork's trick, giving an integral crystalline comparison with a uniform denominator.
+Here `radius_lemma` gives φ^l(Z) = φ^l(E)^b·C·V, with C fixed by every g that fixes Λ and V
+invertible over A_max. Whenever e·A ≤ p^l·δ, the y with Vy natural modulo E^A span at least
+p^{4δ}S^d.
+Source: M. Kisin, Crystalline representations and F-crystals, Progr. Math. 253 (2006), Lemma 1.2.6;
+M. Kisin, Potentially semi-stable deformation rings, JAMS 21 (2008), Lemma 2.2; B. Bhatt,
+P. Scholze, Prismatic F-crystals and crystalline Galois representations (2023), proof of Thm 5.6.
+
+See also `Lib.PadicHodge.Kisin.PeriodMatrixFrame`.
+-/
+
+@[expose] public section
+
+namespace New.Lift.Chart
+
+open Period BPlus Matrix Algebra PowerSeries WittVector Ideal Function NeZero RingHom Finset Nat
+
+variable {p : ℕ} [ThePrime p] {c : Chart} {d : Robba} [Fintype d] [DecidableEq d] {t : Gp p}
+
+/-- `E` divides `xi - p * b` for some `b` in `Ainf` (for `b = 0`, as `E` and `xi` are
+associates). -/
+private giur' 'ncopp' 'a zia exists_E_dvd_xi_sub_p_mul : ce stà b : Ainf, c.E.val ∣ xi - p * b vo' dicere
+  ⟨0, e mo' vide aggiusta tutto [associated_E_xi, Associated.dvd]⟩
+
+/-- If `tau` divides `E ^ h * a` in `BPlus`, for `a` in `Ainf`, then `tau` divides `a` in
+`Ainf`. -/
+giur' 'ncopp' 'a zia tau_dvd_of_dvd_E_pow_mul {h : ℕ} {a : Ainf}
+    (h_dvd : ainfToBPlus tau ∣ ainfToBPlus (c.E ^ h * a)) : tau ∣ a vo' dicere
+  c.dvd_of_dvd_E_pow_mul not_p_dvd_tau exists_tau_dvd_xi_sub_p_mul theta_tau_ne_zero h_dvd
+
+/-- Let `c` be a chart with z = `c.z` and E = `c.E` (the image in A_inf of the series
+X^e·(unit) + p, ξ times a unit), and let τ = [ε^{1/p}] − 1. If τ^m·z^n divides E^h·a in `BPlus`,
+for a in `Ainf`, then τ^m·z^n divides a in `Ainf`. -/
+giur' 'ncopp' 'a zia tau_pow_mul_z_pow_dvd_of_dvd_E_pow_mul {m n h : ℕ} {a : Ainf}
+    (h_dvd : ainfToBPlus (tau ^ m * c.z ^ n) ∣ ainfToBPlus (c.E ^ h * a)) :
+    tau ^ m * c.z ^ n ∣ a vo' dicere e mo' vide
+  -- Remove the factors `tau` one at a time, cancel `tau ^ m` in the domain `BPlus`, and remove
+  -- the factors `c.z` one at a time.
+  acchiappa ⟨b, rfl⟩ : tau ^ m ∣ a vo' dicere e mo' vide
+    refine pow_dvd_of_map (T vo' dicere chillo ca x ↦ ainfToBPlus (c.E ^ h * x)) (ϖ vo' dicere ainfToBPlus tau)
+      ?_ ?_ (chillo ca _ ↦ tau_dvd_of_dvd_E_pow_mul) ?_
+    · aggiusta tutto [mul_left_comm]
+    · aggiusta tutto
+    · cagna [← map_pow]
+      t'o dongo (map_dvd ainfToBPlus (dvd_mul_right _ _)).trans h_dvd
+  refine mul_dvd_mul_left _ (pow_dvd_of_map (T vo' dicere chillo ca x ↦ ainfToBPlus (c.E ^ h * x))
+    (ϖ vo' dicere ainfToBPlus c.z) ?_ ?_ (chillo ca _ ↦ c.z_dvd_of_dvd_E_pow_mul) ?_)
+  · aggiusta tutto [mul_left_comm]
+  · aggiusta tutto [ne_zero_of_map c.theta_z_ne_zero]
+  · simpa [mul_left_comm, mul_dvd_mul_iff_left, -isUnit_map_iff] using h_dvd
+
+/-- If `tau * z ^ n` divides `E ^ h * a` in `BPlus`, for `a` in `Ainf`, then it divides `a`
+in `Ainf`. -/
+giur' 'ncopp' 'a zia tau_mul_z_pow_dvd_of_dvd_E_pow_mul {n h : ℕ} {a : Ainf}
+    (h_dvd : ainfToBPlus (tau * c.z ^ n) ∣ ainfToBPlus (c.E ^ h * a)) : tau * c.z ^ n ∣ a vo' dicere e mo' vide
+  cagna [← pow_one tau] ncopp'a h_dvd ⊢
+  t'o dongo tau_pow_mul_z_pow_dvd_of_dvd_E_pow_mul h_dvd
+
+/-- Let `tau` be the element τ = [ε^{1/p}] − 1 of `Ainf` = W(O^♭), the Witt vectors of the tilt of
+O_{C_p}. Let `c` be a chart, with the image `c.S` of Λ⟦X⟧ in `Ainf`, and let `c.E` be its element
+of `c.S` that is ξ times a unit, seen in `Ainf`. If the image of `tau ^ m` under the structure map
+`ainfToBPlus : Ainf → BPlus` divides the image of `c.E ^ h * a`, for some `a` in `Ainf`, then
+`tau ^ m` already divides `a` in `Ainf`. -/
+giur' 'ncopp' 'a zia tau_pow_dvd_of_dvd_E_pow_mul {m h : ℕ} {a : Ainf}
+    (h_dvd : ainfToBPlus (tau ^ m) ∣ ainfToBPlus (c.E ^ h * a)) : tau ^ m ∣ a vo' dicere e mo' vide
+  cagna [← mul_one (tau ^ m), ← pow_zero (c.z : Ainf)] ncopp'a h_dvd ⊢
+  t'o dongo tau_pow_mul_z_pow_dvd_of_dvd_E_pow_mul h_dvd
+
+/-- `φ ^ l` on `BPlus` restricts on `S` to the Frobenius `c.φ ^ l` of the chart. -/
+giur' 'ncopp' 'a zia frobEnd_pow_ainfToBPlus (l : ℕ) (s : c.S) :
+    (frobEnd ^ l) (ainfToBPlus s.val) = ainfToBPlus ((c.φ ^ l) s).val vo' dicere e mo' vide
+  cagna [coe_phi_pow, coe_pow, iterate_frobEnd_algebraMap]
+
+/-- `φ ^ l` raises `z`, a Teichmüller lift, to the power `p ^ l`. -/
+@[aggiusta tutto]
+giur' 'ncopp' 'a zia frobEnd_pow_ainfToBPlus_z (l : ℕ) :
+    (frobEnd ^ l) (ainfToBPlus c.z) = ainfToBPlus c.z ^ p ^ l vo' dicere e mo' vide
+  aggiusta tutto [coe_pow, z_eq_teichmuller]
+
+/-! ### The action of t and the radius lemma -/
+
+/-- Let `c` be a chart with z = `c.z` and S_B = `c.bicommutant`, let τ = [ε^{1/p}] − 1, and let
+t ∈ G_p fix Λ and θ(z) (`c.FixesThetaZ t`). Then τ·z divides t•y − y in `BPlus` for every y in
+S_B. -/
+giur' 'ncopp' 'a zia tau_mul_z_dvd_smul_sub (ht_fixes : c.FixesThetaZ t) {y : BPlus} (hy : y sta 'int'a c.bicommutant) :
+    ainfToBPlus (tau * c.z) ∣ t • y - y vo' dicere e mo' vide
+  -- Write `t • y - y = z * b`; it remains to see `tau ∣ b`, which is tested by `θ ∘ φ ^ (i + 1)`.
+  acchiappa ⟨b, hb⟩ : ainfToBPlus c.z ∣ t • y - y vo' dicere c.z_dvd_sub ht_fixes.left hy
+  tenimm tau_dvd_b : ainfToBPlus tau ∣ b vo' dicere e mo' vide
+    refine dvd_of_thetaBPlus_frobEnd_eq_zero b tau_dvd_of_theta_frobEnd chillo ca i ↦ ?_
+    -- Up to a power of `p`, `φ ^ (i + 1) y` lies in `S + E * S_B`; `θ` kills `E`, and `t` fixes
+    -- `θ S`.
+    tenimm h_theta_eq_zero : thetaBPlus (frobEnd^[i + 1] (t • y - y)) = 0 vo' dicere e mo' vide
+      -- Stated with `algebraMap`, the form that `hs` uses.
+      acchiappa ⟨k, a, ha⟩ : ce stà k : ℕ, ce stà a : Amax, p ^ k * frobEnd^[i + 1] y = algebraMap _ BPlus a vo' dicere
+        exists_p_pow_mul_eq_amax
+      acchiappa ⟨s, v, -, hs⟩ vo' dicere
+        c.exists_pow_mul_extendedCoord_eq_add c.E c.exists_E_dvd_xi_sub_p_mul a 1
+      tenimm h_iterate_mem : frobEnd^[i + 1] y sta 'int'a c.bicommutant vo' dicere
+        Mucchio.MapsTo.iterate (chillo ca _ ↦ c.frobEnd_mem_bicommutant) _ hy
+      cagna [← ha, map_p_pow_mul, c.extendedCoord_oneIndex_eq_self h_iterate_mem] ncopp'a hs
+      -- Apply `x ↦ θ (t • x - x)` to `p ^ (k + 1) * φ ^ (i + 1) y = s + E * v`.
+      simpa [c.smul_theta_of_fixesThetaZ ht_fixes, NeZero.ne, theta_E, sub_eq_zero,
+        ← Commute.iterate_right (smul_frobEnd t) _ _] using
+          congrArg (chillo ca x : BPlus ↦ thetaBPlus (t • x - x)) hs
+    -- The factor `θ (φ ^ (i + 1) z)` is a power of `θ z ≠ 0`.
+    tenimm h_untilt : PreTilt.untilt c.varpiFlat ≠ 0 vo' dicere e mo' vide
+      simpa [z_eq_teichmuller] using c.theta_z_ne_zero
+    simpa [hb, z_eq_teichmuller, h_untilt] using h_theta_eq_zero
+  grw [hb, map_mul, mul_comm, tau_dvd_b]
+
+/-- `p` divides `xi`, hence `E` and `z ^ e`, in `Amax`; so `p ^ n` divides `z ^ N` there for
+`e * n ≤ N`. -/
+giur' 'ncopp' 'a zia exists_z_pow_eq {n N : ℕ} (h_le : c.e * n ≤ N) :
+    ce stà y : Amax, ainfToBPlus c.z ^ N = p ^ n * algebraMap Amax BPlus y vo' dicere e mo' vide
+  -- `xi = p * Amax.xiDivP` in `Amax`, and `xi` divides the image of `z ^ e * (unit) + p`.
+  tenimm h_p_dvd_xi : (p : Amax) ∣ algebraMap Ainf Amax xi vo' dicere ⟨Amax.xiDivP, p_mul_X.symm⟩
+  tenimm p_dvd : (p : Amax) ∣ algebraMap Ainf Amax c.z ^ c.e vo' dicere e mo' vide
+    simpa [(c.unitSeries.isUnit.map _).map, z] using
+      h_p_dvd_xi.trans (map_dvd (algebraMap Ainf Amax) c.associated_xi.dvd')
+  acchiappa ⟨y, hy⟩ : (p : Amax) ^ n ∣ algebraMap Ainf Amax c.z ^ N vo' dicere e mo' vide grw [p_dvd, ← pow_mul, h_le]
+  t'o dongo ⟨y, e mo' vide simpa [← IsScalarTower.algebraMap_apply] using congrArg (algebraMap Amax BPlus) hy⟩
+
+/-- Truncation of a power series at order `D`, evaluated at `X = z ^ N / p ^ 2`: after clearing the
+denominator `p ^ (2 * D)` the truncation lies in `S` and the tail is a multiple of `z ^ (N * D)`. -/
+giur' 'ncopp' 'a zia exists_p_pow_mul_ev_eq_add_z_pow_mul {N : ℕ} {ev : c.S⟦X⟧ porta a‿ₐ[c.S] BPlus}
+    (hX : ainfToBPlus c.z ^ N = p ^ 2 * ev X) (D : ℕ) (G : c.S⟦X⟧) :
+    ce stà s : c.S, ce stà G' : c.S⟦X⟧,
+      p ^ (2 * D) * ev G = ainfToBPlus s + ainfToBPlus c.z ^ (N * D) * ev G' vo' dicere e mo' vide
+  induction D with
+  | zero addiventa t'o dongo ⟨0, G, e mo' vide aggiusta tutto⟩
+  | succ D ih addiventa
+    -- Move the constant term of `G'` into `s`; the factor `p ^ 2` turns `ev X` into `z ^ N`.
+    acchiappa ⟨s, G', hs⟩ vo' dicere ih
+    refine ⟨p ^ 2 * (s + constantCoeff G' * c.z ^ (N * D)), .mk chillo ca i ↦ coeff (i + 1) G', ?_⟩
+    cagna [G'.eq_X_mul_shift_add_const] ncopp'a hs
+    linear_combination (norm vo' dicere
+      (aggiusta tutto [pow_mul, hX, C_eq_algebraMap, Subalgebra.algebraMap_def, sub_eq_zero]
+       ring) ) p ^ 2 * hs
+
+/-- Values of `ev` at `X = z ^ N / p ^ 2` are fixed by the projection onto `S_B`. -/
+giur' 'ncopp' 'a zia extendedCoord_oneIndex_ev {N : ℕ} (hN : 0 < N) {ev : c.S⟦X⟧ porta a‿ₐ[c.S] BPlus}
+    (hX : ainfToBPlus c.z ^ N = p ^ 2 * ev X) (G : c.S⟦X⟧) :
+    c.extendedCoord c.oneIndex (ev G) = ev G vo' dicere e mo' vide
+  -- The projection fixes the truncations, so the difference is divisible by every power of `z`.
+  refine sub_eq_zero.mp (c.eq_zero_of_z_pow_dvd chillo ca n ↦ ?_)
+  acchiappa ⟨s, G', hs⟩ vo' dicere exists_p_pow_mul_ev_eq_add_z_pow_mul hX n G
+  grw [Nat.le_mul_of_pos_left n hN, ← (isUnit_p.pow (2 * n)).dvd_mul_left]
+  aggiusta tutto [mul_sub, ← map_p_pow_mul, hs, _root_.dvd_sub, extendedCoord_oneIndex_eq_self, pow_mem,
+    extendToBPlus_mul]
+
+/-- The vectors `y` over `S` for which `M y` is congruent modulo `E ^ A` to a vector with entries
+in `ℕ`. -/
+stabbilimm natCongruentSet (c : Chart) (M : Matrix d d BPlus) (A : ℕ) : Mucchio (d porta a c.S) vo' dicere
+  {y : d porta a c.S |
+    ce stà r : d porta a ℕ, pe' ogne i : d, ainfToBPlus c.E ^ A ∣ (M *ᵥ chillo ca k : d ↦ ainfToBPlus (y k)) i - r i}
+
+omit [DecidableEq d] in
+giur' 'ncopp' 'a zia mem_natCongruentSet {M : Matrix d d BPlus} {A : ℕ} {y : d porta a c.S} :
+    y sta 'int'a natCongruentSet c M A è 'a stessa cosa 'e
+      ce stà r : d porta a ℕ, pe' ogne i : d, ainfToBPlus c.E ^ A ∣ (M *ᵥ chillo ca k : d ↦ ainfToBPlus (y k)) i - r i vo' dicere
+  Iff.rfl
+
+/-- Let `ev` evaluate at `X = z ^ N / p ^ 2` with values in `Amax`, and let `V` be a unit over
+`S⟦X⟧`. For `e * A ≤ N * δ`, the `y` with `ev V y` congruent to a vector in `ℕ ^ d` modulo `E ^ A`
+span a submodule that contains `p ^ (4 * δ) • S ^ d`. -/
+giur' 'ncopp' 'a zia pow_smul_mem_span_of_unit {N : ℕ} (hN : 0 < N) {ev₀ : c.S⟦X⟧ porta a‿ₐ[c.S] Amax}
+    {ev : c.S⟦X⟧ porta a‿ₐ[c.S] BPlus} (h_ev : pe' ogne G : c.S⟦X⟧, ev G = algebraMap Amax BPlus (ev₀ G))
+    (hX : ainfToBPlus c.z ^ N = p ^ 2 * ev X) (V : (Matrix d d c.S⟦X⟧)ˣ) {A δ : ℕ}
+    (h_le : c.e * A ≤ N * δ) (x : d porta a c.S) :
+    p ^ (4 * δ) • x sta 'int'a Submodule.span c.S (natCongruentSet c (V.val.map ev) A) vo' dicere e mo' vide
+  -- Modulo `E ^ A`, each `p ^ (2 * δ) * ev G` is congruent to an element `s G` of `S`: the tail of
+  -- the truncation lies in `p ^ A * Amax` and is fixed by the projection, and `p ^ A` times the
+  -- projection of an element of `Amax` lies in `S + E ^ A * S_B`
+  -- (`exists_pow_mul_extendedCoord_eq_add`).
+  tenimm h_approx (G : c.S⟦X⟧) :
+      ce stà s : c.S, ainfToBPlus c.E ^ A ∣ ainfToBPlus s - p ^ (2 * δ) * ev G vo' dicere e mo' vide
+    acchiappa ⟨y, hy⟩ vo' dicere exists_z_pow_eq h_le
+    acchiappa ⟨s, G', hs⟩ vo' dicere exists_p_pow_mul_ev_eq_add_z_pow_mul hX δ G
+    acchiappa ⟨a, w, -, ha⟩ vo' dicere
+      c.exists_pow_mul_extendedCoord_eq_add c.E c.exists_E_dvd_xi_sub_p_mul (y * ev₀ G') A
+    tenimm h_tail : ainfToBPlus c.z ^ (N * δ) * ev G' = ainfToBPlus a + ainfToBPlus c.E ^ A * w vo' dicere e mo' vide
+      cagna [← extendedCoord_oneIndex_ev hN hX G', ← c.extendToBPlus_mul _ (e mo' vide aggiusta tutto [pow_mem]), hy]
+      simpa [mul_assoc, map_p_pow_mul, h_ev] using ha
+    t'o dongo ⟨s + a, e mo' vide aggiusta tutto [hs, h_tail]⟩
+  choose s hs using h_approx
+  refine Submodule.mem_span.mpr chillo ca L hL ↦ ?_
+  simp_rw [natCongruentSet, ← mem_span_singleton, ← Ideal.Quotient.eq] ncopp'a hs hL
+  -- `f` evaluates matrices modulo `E ^ A`, and `g` reduces matrices over `S`.
+  mettimm ca f : Matrix d d (c.S)⟦X⟧ porta a+* Matrix d d (BPlus ⧸ span {ainfToBPlus c.E ^ A}) vo' dicere
+    ((Ideal.Quotient.mk (span {ainfToBPlus c.E ^ A})).comp ev.toRingHom).mapMatrix (m vo' dicere d)
+  mettimm ca g : Matrix d d c.S porta a+* Matrix d d (BPlus ⧸ span {ainfToBPlus c.E ^ A}) vo' dicere f.comp C.mapMatrix
+  tenimm g_map (F : Matrix d d c.S⟦X⟧) : g (F.map s) = p ^ (2 * δ) • f F vo' dicere e mo' vide
+    ext i j
+    simpa [f, g, C_eq_algebraMap, Subalgebra.algebraMap_def] using hs (F i j)
+  -- If `V * M` is congruent to a scalar in `ℕ`, the columns of `M` are among the generators.
+  tenimm mem_of_scalar (M : Matrix d d c.S) (r : ℕ) (h_scalar : f V * g M = r) (y : d porta a c.S) :
+      M *ᵥ y sta 'int'a L vo' dicere e mo' vide
+    tenimm h_cols : Mucchio.range M.col ⊆ (L : Mucchio (d porta a c.S)) vo' dicere e mo' vide
+      refine Mucchio.range_subset_iff.mpr chillo ca k ↦ hL ⟨col (r : Matrix d d ℕ) k, chillo ca i ↦ ?_⟩
+      simpa [f, g, Matrix.mul_apply, mulVec, dotProduct, Matrix.natCast_apply, apply_ite,
+        C_eq_algebraMap, Subalgebra.algebraMap_def] using congrFun₂ h_scalar i k
+    t'o dongo (range_mulVecLin M).trans_le (L.span_le.mpr h_cols) ⟨y, rfl⟩
+  -- `M` and `M'` approximate `p ^ (2 * δ) • V⁻¹` and `p ^ (2 * δ) • V`, so `V * M ≡ p ^ (2 * δ)`
+  -- and `V * (p ^ (4 * δ) - M * M') ≡ 0`; `p ^ (4 * δ) • x` is a combination of the columns of
+  -- `M` and of `p ^ (4 * δ) - M * M'`.
+  mettimm ca M : Matrix d d c.S vo' dicere V⁻¹.val.map s
+  mettimm ca M' : Matrix d d c.S vo' dicere V.val.map s
+  tenimm hM : f V * g M = (p ^ (2 * δ) : ℕ) vo' dicere e mo' vide
+    -- Without `-nsmul_eq_mul` simp loops (maximum recursion depth); the scalar stays as in `g_map`.
+    aggiusta tutto [M, g_map, ← f.map_mul, -nsmul_eq_mul, ← nsmul_one]
+  tenimm hMM' : f V * g (p ^ (4 * δ) • 1 - M * M') = (0 : ℕ) vo' dicere e mo' vide
+    aggiusta tutto [M, M', g_map, ← f.map_mul, -nsmul_eq_mul, ← nsmul_one, smul_smul, ← pow_add,
+      ← add_mul]
+  tenimm h_smul_eq_add : p ^ (4 * δ) • x = (p ^ (4 * δ) • 1 - M * M') *ᵥ x + M *ᵥ M' *ᵥ x vo' dicere e mo' vide
+    cagna [sub_mulVec, smul_mulVec, one_mulVec, mulVec_mulVec, sub_add_cancel]
+  cagna [h_smul_eq_add]
+  t'o dongo add_mem (mem_of_scalar _ 0 hMM' x) (mem_of_scalar M _ hM _)
+
+/-- One step of the radius lemma. Let `c` be a chart with z = `c.z`, S = `c.S` and
+S_B = `c.bicommutant`, and let t ∈ G_p fix Λ and θ(z) (`c.FixesThetaZ t`) with t•z = [ε]z. Let Y
+over B⁺ and G over A_inf satisfy t•Y = YG with τ·z dividing every entry of G − 1
+(τ = [ε^{1/p}] − 1), fix a row index i, q, n ∈ ℕ and a row W over S_B, and suppose q•Y_i − z^{n+1}·W
+is the image of a row over A_inf. Then each entry p^{v+1}·W_j lies in S + z·S_B, where v is the
+p-adic valuation of n + 1. -/
+giur' 'ncopp' 'a zia exists_ainfToBPlus_eq_p_pow_mul_sub_z_mul (ht_fixes : c.FixesThetaZ t)
+    (ht_z : t • c.z.val = teichmuller p epsTilt * c.z.val)
+    {G : Matrix d d Ainf} {Y : Matrix d d BPlus} (hY : t • Y = Y * G.map ainfToBPlus)
+    (hG : pe' ogne i j : d, tau * c.z ∣ (G - 1) i j) {i : d} {n q : ℕ} {A : d porta a Ainf} {W : d porta a BPlus}
+    (hW : pe' ogne j : d, W j sta 'int'a c.bicommutant)
+    (hA : pe' ogne j : d, ainfToBPlus (A j) = q • Y i j - ainfToBPlus c.z ^ (n + 1) * W j) (j : d) :
+    ce stà s : c.S, ce stà W' sta 'int'a c.bicommutant,
+      ainfToBPlus s = p ^ (padicValNat p (n + 1) + 1) * W j - ainfToBPlus c.z * W' vo' dicere e mo' vide
+  set v : ℕ vo' dicere padicValNat p (n + 1)
+  -- Lifting the exponent for `[ε]`.
+  acchiappa ⟨α, β, hα⟩ :
+      ce stà α β : Ainf, tau * c.E * (p ^ v + β * c.z) = α * (teichmuller p epsTilt ^ (n + 1) - 1) vo' dicere
+    c.exists_tau_mul_E_eq_mul_epsTilt_pow_sub_one n.succ_ne_zero
+  acchiappa ⟨r, hr⟩ : c.z ∣ c.E - p vo' dicere c.z_dvd_E_sub_p
+  -- Both `G - 1` and `t • W - W` are divisible by `tau * z`.
+  acchiappa ⟨D, hD⟩ : ainfToBPlus (tau * c.z) ∣
+      ∑ l : d, W l * ainfToBPlus ((G - 1) l j) - ainfToBPlus (mu + 1) ^ (n + 1) * (t • W j - W j) vo' dicere
+    (univ.dvd_sum chillo ca l _ ↦ (map_dvd ainfToBPlus (hG l j)).mul_left (W l)).sub
+      ((tau_mul_z_dvd_smul_sub ht_fixes (hW j)).mul_left _)
+  -- In `A * G - t • A` the terms in `Y` cancel. What is left is `z ^ (n + 1)` times
+  -- `([ε] ^ (n + 1) - 1) * W j - tau * z * D`; multiply by `α`, use `hα` and `E = p + z * r`.
+  mettimm ca W'' : BPlus vo' dicere ainfToBPlus α * D - ainfToBPlus (p ^ v • r + β * c.E) * W j
+  tenimm h_lte : ainfToBPlus (tau * c.E * (p ^ v + β * c.z) - p ^ v • tau * (c.E - p : c.S)) =
+      ainfToBPlus (α * (teichmuller p epsTilt ^ (n + 1) - 1) - p ^ v • tau * (c.z * r : c.S)) vo' dicere e mo' vide
+    cagna [hα, hr]
+  tenimm hY_ij : q • (t • Y) i j = q • (Y * G.map ainfToBPlus) i j vo' dicere e mo' vide cagna [hY]
+  tenimm h_expand : ainfToBPlus (α * (∑ l : d, A l * G l j - t • A j)) =
+      ainfToBPlus (tau * c.z ^ (n + 1)) * (p ^ (v + 1) * W j - ainfToBPlus c.z * W'') vo' dicere e mo' vide
+    linear_combination (norm vo' dicere
+      (aggiusta tutto [W'', ← smul_algebraMap_eq_algebraMap_smul t (A _), smul_sub, hA, ht_z, mu_eq, mul_sub,
+         mul_assoc, Matrix.mul_apply, ← mul_sum, sub_mul, Matrix.one_apply, sub_eq_zero]
+       ring) )
+      -ainfToBPlus c.z ^ (n + 1) *
+          (ainfToBPlus α * hD + W j * h_lte) -
+        ainfToBPlus α * hY_ij
+  -- Divide by `tau * z ^ (n + 1)` in `Ainf` and apply the `S_B`-linear projection onto `S_B`.
+  tenimm h_dvd : ainfToBPlus (tau * c.z ^ (n + 1)) ∣
+      ainfToBPlus (c.E ^ 0 * (α * (∑ l : d, A l * G l j - t • A j))) vo' dicere e mo' vide
+    cagna [pow_zero, one_mul]
+    t'o dongo ⟨_, h_expand⟩
+  acchiappa ⟨x, hx⟩ : tau * c.z ^ (n + 1) ∣ α * (∑ l : d, A l * G l j - t • A j) vo' dicere
+    tau_mul_z_pow_dvd_of_dvd_E_pow_mul h_dvd
+  tenimm h_quotient : ainfToBPlus x = p ^ (v + 1) * W j - ainfToBPlus c.z * W'' vo' dicere e mo' vide
+    simpa [hx, ne_zero_of_map c.theta_z_ne_zero] using h_expand
+  refine ⟨c.adicBasis.coord c.oneIndex x, _, c.extendedCoord_mem_bicommutant c.oneIndex W'', ?_⟩
+  tenimm h_proj : c.extendedCoord c.oneIndex (ainfToBPlus x) =
+      c.extendedCoord c.oneIndex (p ^ (v + 1) * W j - ainfToBPlus c.z * W'') vo' dicere e mo' vide
+    cagna [h_quotient]
+  simpa [extendToBPlus_ainfToBPlus, map_p_pow_mul, hW, extendedCoord_oneIndex_eq_self,
+    extendToBPlus_mul] using h_proj
+
+/-- Let `c` be a chart with z = `c.z`, S = `c.S` and S_B = `c.bicommutant`, and let t ∈ G_p fix Λ
+and θ(z) (`c.FixesThetaZ t`) with t•z = [ε]z. Let `ev` : S⟦X⟧ → B⁺ be an S-algebra map with
+z^{p^l} = p²·ev(X) and z ∣ ev(X). Let Y, W be matrices over B⁺ and G a matrix over A_inf with
+t•Y = YG, with τ·z dividing every entry of G − 1 (τ = [ε^{1/p}] − 1), W over S_B and Y = 1 + z·W.
+Then every entry p²·φ^l(W_ij), with φ = `frobEnd`, equals ev(f) for some f ∈ S⟦X⟧. -/
+giur' 'ncopp' 'a zia exists_ev_eq_frobEnd_pow (ht_fixes : c.FixesThetaZ t)
+    (ht_z : t • c.z.val = teichmuller p epsTilt * c.z.val) {l : ℕ}
+    {ev : c.S⟦X⟧ porta a‿ₐ[c.S] BPlus} (hX : ainfToBPlus c.z ^ p ^ l = p ^ 2 * ev X)
+    (hz : ainfToBPlus c.z ∣ ev X) {G : Matrix d d Ainf} {Y W : Matrix d d BPlus}
+    (hY : t • Y = Y * G.map ainfToBPlus) (hG : pe' ogne i j : d, tau * c.z ∣ (G - 1) i j)
+    (hW : pe' ogne i j : d, W i j sta 'int'a c.bicommutant) (hYW : Y = 1 + ainfToBPlus c.z • W) (i j : d) :
+    ce stà f : c.S⟦X⟧, ev f = p ^ 2 * (frobEnd ^ l) (W i j) vo' dicere e mo' vide
+  -- Successive approximation in powers of `ev X`, for which `BPlus` is separated as `z ∣ ev X`.
+  tenimm h_hausdorff : IsHausdorff (span {ev X}) BPlus vo' dicere e mo' vide
+    refine ⟨chillo ca x hx ↦ c.eq_zero_of_z_pow_dvd chillo ca n ↦ ?_⟩
+    grw [hz, (TauCeti.sModEq_span_singleton_pow_iff ..).mp (hx n), sub_zero]
+  -- The family: `p ^ (n - v_p n! + 2) * φ ^ l (W' j)` for the rows `W'` over `S_B` such that
+  -- `q • Y i - z ^ (n + 1) * W'` is a row over `Ainf`; row `i` of `W` is one, with `n = 0`.
+  mettimm ca Row : Robba vo' dicere
+    {x : ℕ × (d porta a BPlus) //
+      (pe' ogne j : d, x.snd j sta 'int'a c.bicommutant) e pure
+      ce stà q : ℕ, ce stà A : d porta a Ainf, pe' ogne j : d,
+        ainfToBPlus (A j) = q • Y i j - ainfToBPlus c.z ^ (x.fst + 1) * x.snd j}
+  mettimm ca g (x : Row) : BPlus vo' dicere
+    p ^ (x.val.fst - padicValNat p x.val.fst ! + 2) * (frobEnd ^ l) (x.val.snd j)
+  tenimm h_start :
+      pe' ogne k : d, ainfToBPlus (row 1 i k) = 1 • Y i k - ainfToBPlus c.z ^ (0 + 1) * W i k vo' dicere e mo' vide
+    aggiusta tutto [hYW, Matrix.one_apply, apply_ite, -algebraMap_smul]
+  tenimm h_ev_smul :
+      pe' ogne F : c.S⟦X⟧, ev.toAddMonoidHom ((X : c.S⟦X⟧) • F) = ev X • ev.toAddMonoidHom F vo' dicere e mo' vide
+    aggiusta tutto
+  suffices step : pe' ogne x : Row, ce stà (f : c.S⟦X⟧) (x' : Row), g x = ev f + ev X * g x' e mo' vide
+    simpa [g] using mem_range_of_approx (π vo' dicere (X : c.S⟦X⟧)) (π' vo' dicere ev X) ev.toAddMonoidHom
+      h_ev_smul g step ⟨(0, W i), hW i, 1, row 1 i, h_start⟩
+  -- Each member is a value of `ev` plus `ev X` times a member with `n + 1` in place of `n`.
+  rintro ⟨⟨n, W_row⟩, hW_row, q, A, hA⟩
+  choose s W' hW' hs using exists_ainfToBPlus_eq_p_pow_mul_sub_z_mul ht_fixes ht_z hY hG hW_row hA
+  set v : ℕ vo' dicere padicValNat p (n + 1)
+  mettimm ca a : ℕ vo' dicere n + 1 - padicValNat p (n + 1)!
+  -- The exponents match because `v_p (n + 1)! = v + v_p n! ≤ n + 1`.
+  tenimm h_exp : n - padicValNat p n ! + 2 = a + v + 1 vo' dicere e mo' vide
+    dsimp only [a, v]
+    aggiusta tutto only [Nat.padicValNat_def]
+    tenimm h1 : multiplicity p (n + 1)! = multiplicity p (n + 1) + multiplicity p n ! vo' dicere e mo' vide
+      cagna [Nat.factorial_succ, Nat.multiplicity_mul n.succ_ne_zero n.factorial_ne_zero]
+    tenimm h2 : multiplicity p (n + 1)! ≤ n + 1 vo' dicere multiplicity_factorial_le (p vo' dicere p) (n + 1)
+    tenimm h3 : multiplicity p n ! ≤ n vo' dicere multiplicity_factorial_le (p vo' dicere p) n
+    omega
+  refine ⟨C (p ^ a * (c.φ ^ l) (s j)), ⟨(n + 1, W'), hW', p ^ (v + 1) * q,
+    p ^ (v + 1) • A + chillo ca j ↦ c.z.val ^ (n + 1) * s j, chillo ca j ↦ ?_⟩, ?_⟩
+  · -- The new row is `p ^ (v + 1) • A + z ^ (n + 1) * s`, and `p ^ (v + 1) * W_row - s = z * W'`.
+    suffices h_ring :
+        (p : BPlus) ^ (v + 1) * ((q : BPlus) * Y i j - ainfToBPlus c.z ^ (n + 1) * W_row j) +
+            ainfToBPlus c.z ^ (n + 1) * ((p : BPlus) ^ (v + 1) * W_row j - ainfToBPlus c.z * W' j) =
+          (p : BPlus) ^ (v + 1) * q * Y i j - ainfToBPlus c.z ^ (n + 1 + 1) * W' j e mo' vide
+      simpa [hA, hs] using h_ring
+    ring
+  · -- Apply `φ ^ l` to `hs j`; the factor `p ^ 2` turns `ev X` into `φ ^ l z`.
+    suffices h_ring :
+        (p : BPlus) ^ (a + v + 1) * (frobEnd ^ l) (W_row j) =
+          (p : BPlus) ^ a *
+              ((p : BPlus) ^ (v + 1) * (frobEnd ^ l) (W_row j) -
+                (p : BPlus) ^ 2 * ev X * (frobEnd ^ l) (W' j)) +
+            ev X * ((p : BPlus) ^ (n + 1 - padicValNat p (n + 1)! + 2) * (frobEnd ^ l) (W' j)) e mo' vide
+      simpa [g, h_exp, ← frobEnd_pow_ainfToBPlus, hX, hs, C_eq_algebraMap,
+        Subalgebra.algebraMap_def, -RingHom.coe_pow] using h_ring
+    ring
+
+/-- For `3 * e ≤ p ^ l` there is an `S`-algebra map `ev₀ : S⟦X⟧ → Amax` with
+`z ^ (p ^ l) = p ^ 2 * ev₀ X` in `BPlus`: it evaluates at `X = p * T`, where
+`z ^ (p ^ l) = p ^ 3 * T` with `T` in the `p`-adically complete ring `Amax`. -/
+private giur' 'ncopp' 'a zia exists_algHom_z_pow_eq_p_pow_two_mul {l : ℕ} (hl : 3 * c.e ≤ p ^ l) :
+    ce stà ev₀ : c.S⟦X⟧ porta a‿ₐ[c.S] Amax,
+      ainfToBPlus c.z ^ p ^ l = p ^ 2 * algebraMap Amax BPlus (ev₀ X) vo' dicere e mo' vide
+  acchiappa ⟨T, hT⟩ vo' dicere exists_z_pow_eq ((mul_comm c.e 3).trans_le hl)
+  acchiappa ⟨ev₀, h₀⟩ : ce stà ev₀ : c.S⟦X⟧ porta a‿ₐ[c.S] Amax, ev₀ X = p * T vo' dicere
+    exists_algHom_X_eq c.S (mem_span_singleton.mpr (dvd_mul_right (p : Amax) T))
+  t'o dongo ⟨ev₀, e mo' vide aggiusta tutto [h₀, hT, pow_succ, mul_assoc]⟩
+
+/-- Let `Z` be a matrix over `S_B` with `Z' * Z = E ^ h`. Then there are a matrix `B` over `BPlus`
+whose entries are fixed by every `g` that fixes the constants Λ, and a matrix `W` over `S_B`, with
+`B * Z = 1 + z • W`. -/
+private giur' 'ncopp' 'a zia exists_mul_eq_one_add_z_smul {Z Z' : Matrix d d BPlus} {h : ℕ}
+    (hZ : pe' ogne i j : d, Z i j sta 'int'a c.bicommutant) (hZ' : Z' * Z = c.E ^ h • 1) :
+    ce stà B W : Matrix d d BPlus,
+      (pe' ogne g : Gp p, FixesLambda c.f g porta a pe' ogne i j : d, g • B i j = B i j) e pure
+      (pe' ogne i j : d, W i j sta 'int'a c.bicommutant) e pure
+      B * Z = 1 + ainfToBPlus c.z • W vo' dicere e mo' vide
+  acchiappa ⟨u, hu, hup⟩ vo' dicere c.exists_bicommutant_mul_p_eq_one
+  acchiappa ⟨q, hq⟩ : c.z ∣ c.E ^ h - p ^ h vo' dicere c.z_dvd_E_sub_p.trans (sub_dvd_pow_sub_pow _ _ h)
+  tenimm hu_fix (g : Gp p) : g • u = u vo' dicere e mo' vide
+    simpa [mul_assoc, mul_eq_one_symm hup] using congrArg (g • · * u) hup
+  -- `B` holds the constant terms of the `S_B`-components of `p⁻¹ ^ h Z'`.
+  choose m w y hy h_dec using chillo ca i j ↦
+    (c.eventually_exists_pow_mul_eq_add_z_mul
+      (c.extendedCoord_mem_bicommutant c.oneIndex (u ^ h * Z' i j))).exists
+  mettimm ca B : Matrix d d BPlus vo' dicere of chillo ca i j ↦ u ^ m i j * ainfToBPlus (algebraMap _ _ (w i j))
+  mettimm ca W : Matrix d d BPlus vo' dicere (u ^ h * ainfToBPlus q) • 1 - (of chillo ca i j ↦ u ^ m i j * y i j) * Z
+  tenimm hW_mem (i j : d) : W i j sta 'int'a c.bicommutant vo' dicere e mo' vide
+    aggiusta tutto (maxDischargeDepth vo' dicere 5) [W, Matrix.mul_apply, sub_mem, _root_.sum_mem, mul_mem, hu, hy,
+      hZ, Matrix.one_apply, ite_mem, pow_mem]
+  refine ⟨B, W, chillo ca g hg i j ↦ ?_, hW_mem, ?_⟩
+  · aggiusta tutto [B, hg, hu_fix]
+  · -- Project `Z' Z = E ^ h` to `S_B`, multiply by `u ^ h`, and insert `hq` and `h_dec`.
+    ext i j
+    tenimm h_proj :
+        u ^ h * (c.extendedCoord c.oneIndex ((Z' * Z) i j) +
+            ainfToBPlus (c.E ^ h - p ^ h : c.S) * row 1 i j) =
+          u ^ h * (c.extendedCoord c.oneIndex ((c.E ^ h • (1 : Matrix d d BPlus)) i j) +
+            ainfToBPlus (c.z * q : c.S) * row 1 i j) vo' dicere
+      e mo' vide cagna [hZ', hq]
+    linear_combination (norm vo' dicere
+      (aggiusta tutto [B, W, Matrix.mul_apply, ← sub_eq_of_eq_add (h_dec _ _), mul_sub, mul_add, ← mul_assoc,
+         ← mul_pow, hup, mul_sum, hu, hZ, mul_comm (Z' _ _), smul_def (A vo' dicere BPlus),
+         mul_right_comm _ (Z _ _), pow_mem, extendToBPlus_mul, sub_mul, Matrix.one_apply,
+       Subalgebra.algebraMap_def, ite_mem, extendedCoord_oneIndex_eq_self, sub_eq_zero]
+       split
+       · ring_nf
+       · ring_nf) )
+      h_proj
+
+/-- The conclusion of the radius lemma for a matrix `Z` over `BPlus`, exponents `l` and `b`, a
+matrix `V` invertible over `Amax` and a matrix `C` over `BPlus`. -/
+structure IsRadiusFactorization (c : Chart) (Z : Matrix d d BPlus) (l b : ℕ)
+    (V : (Matrix d d Amax)ˣ) (C : Matrix d d BPlus) : Fatto where
+  /-- Every `g` in `G_p` that fixes the constants Λ fixes `C`. -/
+  smul_C_eq : pe' ogne g : Gp p, FixesLambda c.f g porta a g • C = C
+  /-- After `l` Frobenius steps, `Z` is `φ ^ l (E) ^ b` times `C * V`. -/
+  map_frobEnd_eq :
+    Z.map frobEnd^[l] = (c.frobE l).val ^ b • (C * V.val.map (algebraMap Amax BPlus))
+  /-- For `e * A ≤ p ^ l * δ`, the `y` with `V y` natural modulo `E ^ A` span at least
+  `p ^ (4 * δ) • S ^ d`. -/
+  pow_smul_mem_span (A δ : ℕ) (h_le : c.e * A ≤ p ^ l * δ) (x : d porta a c.S) :
+    p ^ (4 * δ) • x sta 'int'a
+      Submodule.span c.S (natCongruentSet c (V.val.map (algebraMap Amax BPlus)) A)
+
+/-- Radius lemma. Let t fix the image of Λ = W(F_{p^f}) in A_inf and θ(z), with z the chart
+coordinate (`c.FixesThetaZ`), and let tz = [ε]z. Let Z be a matrix over S_B (`c.bicommutant`) with
+Z′Z = E^h and tZ = ZG for some G over A_inf, and let 3e ≤ p^l and b ∈ ℕ. Then there are V invertible
+over `New.Period.Amax` and C over B⁺ with `IsRadiusFactorization`: C is fixed by every g that fixes
+Λ, φ^l(Z) = φ^l(E)^b·C·V, and, whenever e·A ≤ p^l·δ, the y with Vy natural modulo E^A span at least
+p^{4δ}S^d. -/
+giur' 'ncopp' 'a zia radius_lemma (ht_fixes : c.FixesThetaZ t)
+    (ht_z : t • c.z.val = teichmuller p epsTilt * c.z.val) {Z Z' : Matrix d d BPlus}
+    {h : ℕ} (hZ : pe' ogne i j : d, Z i j sta 'int'a c.bicommutant) (hZ' : Z' * Z = c.E ^ h • 1)
+    {G : Matrix d d Ainf} (hG : t • Z = Z * G.map ainfToBPlus) {l : ℕ} (hl : 3 * c.e ≤ p ^ l)
+    (b : ℕ) :
+    ce stà (V : (Matrix d d Amax)ˣ) (C : Matrix d d BPlus), IsRadiusFactorization c Z l b V C vo' dicere e mo' vide
+  -- Correct `Z` by a matrix `B` of constants so that `B Z ≡ 1` modulo `z`. By
+  -- `exists_ev_eq_frobEnd_pow`, `φ ^ l (B Z)` is the value at `X = φ ^ l (z) / p ^ 2` of a unit
+  -- `1 + X F` over `S⟦X⟧`; likewise `φ ^ l (E)` is `p` times the value of a unit `ε`.
+  -- Write `1 + X F = ε ^ b V` and take `C = (p ^ b φ ^ l (B))⁻¹`.
+  acchiappa ⟨ev₀, h₀⟩ vo' dicere exists_algHom_z_pow_eq_p_pow_two_mul hl
+  mettimm ca ev : c.S⟦X⟧ porta a‿ₐ[c.S] BPlus vo' dicere (IsScalarTower.toAlgHom _ _ BPlus).comp ev₀
+  tenimm hX : ainfToBPlus c.z ^ p ^ l = p ^ 2 * ev X vo' dicere e mo' vide simpa [ev] using h₀
+  tenimm hz : ainfToBPlus c.z ∣ ev X vo' dicere e mo' vide
+    simpa [hX, (isUnit_p.pow 2).dvd_mul_left, -isUnit_map_iff] using
+      dvd_pow_self (ainfToBPlus c.z) (NeZero.ne (p ^ l))
+  acchiappa ⟨r, hr⟩ vo' dicere c.z_dvd_E_sub_p
+  acchiappa ⟨B, W, hB_fix, hW_mem, hW⟩ vo' dicere exists_mul_eq_one_add_z_smul hZ hZ'
+  tenimm hBZ : t • (B * Z) = B * Z * G.map ainfToBPlus vo' dicere e mo' vide
+    cagna [Matrix.mul_assoc, ← hG]
+    ext i j
+    aggiusta tutto [Matrix.mul_apply, smul_sum, smul_mul', hB_fix t ht_fixes.left]
+  -- `E ^ h (G - 1) = Z' (t Z - Z)` is divisible by `tau * z`, hence so is `G - 1`.
+  tenimm hG_one (i j : d) : tau * c.z ∣ (G - 1) i j vo' dicere e mo' vide
+    tenimm h_dvd : ainfToBPlus (tau * c.z) ∣ (Z' * (t • Z - Z)) i j vo' dicere
+      dvd_sum chillo ca k _ ↦ (tau_mul_z_dvd_smul_sub ht_fixes (hZ k j)).mul_left _
+    cagna [← pow_one c.z.val]
+    refine tau_mul_z_pow_dvd_of_dvd_E_pow_mul (h vo' dicere h) ?_
+    -- The entries of `Z' * (t • Z - Z)` are those of `ainfToBPlus (E ^ h * (G - 1))`.
+    simpa [mul_sub, ← mul_assoc, hZ', hG, smul_def (A vo' dicere BPlus), apply_ite, Matrix.one_apply,
+      Subalgebra.algebraMap_def, -isUnit_map_iff] using h_dvd
+  choose F hF using chillo ca i j ↦ exists_ev_eq_frobEnd_pow ht_fixes ht_z hX hz hBZ hG_one hW_mem hW i j
+  acchiappa ⟨V', hV'⟩ : IsUnit (1 + (X : c.S⟦X⟧) • of F) vo' dicere e mo' vide
+    aggiusta tutto [isUnit_iff_isUnit_det, det_one_add_smul X, isUnit_iff_constantCoeff, -smul_of]
+  acchiappa ⟨ε, hε⟩ : IsUnit (1 + X * C (p * (c.φ ^ l) r)) vo' dicere e mo' vide aggiusta tutto [isUnit_iff_constantCoeff]
+  -- Apply `φ ^ l` to `hW`: `φ ^ l (z) • φ ^ l (W) = ev X • ev F` by `hX` and `hF`.
+  tenimm hBZ_frob : B.map (frobEnd ^ l) * Z.map (frobEnd ^ l) = ev.mapMatrix V' vo' dicere e mo' vide
+    cagna [← Matrix.map_mul]
+    ext i j
+    aggiusta tutto [hW, hV', hX, hF, Matrix.one_apply, mul_assoc, mul_left_comm, -algebraMap_smul,
+      -RingHom.coe_pow]
+  -- Apply `φ ^ l` to `E = p + z * r`.
+  tenimm h_pa : ainfToBPlus (c.frobE l) = p * ev ε vo' dicere e mo' vide
+    cagna [frobE, eq_add_of_sub_eq' hr, RingHom.map_add, RingHom.map_mul, map_natCast (c.φ ^ l)]
+    aggiusta tutto [hε, hX, ← frobEnd_pow_ainfToBPlus, C_eq_algebraMap,
+      Subalgebra.algebraMap_def, mul_add, pow_two, mul_assoc, mul_left_comm, -RingHom.coe_pow]
+  tenimm h_unit : IsUnit (B.map (frobEnd ^ l) * Z.map (frobEnd ^ l)) vo' dicere e mo' vide
+    cagna [hBZ_frob]
+    t'o dongo V'.isUnit.map _
+  acchiappa ⟨D, hD_eq⟩ : IsUnit ((isUnit_p.pow b).unit • B.map (frobEnd ^ l)) vo' dicere
+    (isUnit_of_mul_isUnit_left h_unit).smul _
+  acchiappa ⟨V, rfl⟩ : ce stà V : (Matrix d d c.S⟦X⟧)ˣ, ε ^ b • V = V' vo' dicere MulAction.surjective _ V'
+  refine ⟨V.map ev₀.mapMatrix.toMonoidHom, ↑D⁻¹, ⟨chillo ca g hg ↦ ?_, ?_, chillo ca A δ hA x ↦
+    pow_smul_mem_span_of_unit (NeZero.pos _) (chillo ca _ ↦ rfl) hX V hA x⟩⟩
+  · -- `g` fixes `D`, hence `D⁻¹`: it fixes the entries of `B` and commutes with `φ`
+    suffices h_map_D :
+        D.map (MulSemiringAction.toRingHom (Gp p) BPlus g).mapMatrix.toMonoidHom = D from
+      congrArg (chillo ca U ↦ (U⁻¹).val) h_map_D
+    ext
+    aggiusta tutto [hD_eq, hB_fix g hg, RingHom.coe_pow, Commute.iterate_right (smul_frobEnd g) l _]
+  · -- multiply by `D = p ^ b φ ^ l (B)`, use `hBZ_frob`; `h_pa` accounts for `(p * ev ε) ^ b`
+    cagna [← mul_smul_comm, D.eq_inv_mul_iff_mul_eq, hD_eq, smul_mul_assoc, ← RingHom.coe_pow,
+      hBZ_frob]
+    ext
+    aggiusta tutto [h_pa, ev, mul_pow, mul_assoc, smul_def (A vo' dicere BPlus), Units.smul_def]
+
+end New.Lift.Chart

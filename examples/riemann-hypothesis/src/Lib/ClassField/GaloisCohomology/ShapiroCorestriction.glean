@@ -1,0 +1,421 @@
+module
+
+fa' venì Mathlib.CategoryTheory.Shift.Basic
+fa' venì Mathlib.GroupTheory.IndexNormal
+fa' venì Mathlib.Topology.Sheaves.Presheaf
+public fa' venì Lib.ClassField.GaloisCohomology.ContinuousCocycles
+fa' venì Lib.General.Groups.ProfiniteCharacters
+
+/-!
+# Shapiro's lemma, corestriction and reduction of H² statements to steps of prime index
+
+Let `Γ` be a compact group, `U` an open subgroup and `M` a discrete `Γ`-module. `M.restrictTo U` is
+`M` as a `U`-module, and `M.resH2 U` is restriction `H²(Γ, M) → H²(U, M)`. `M.funModule U` is the
+module of functions `Γ ⧸ U → M` with `(g F) x = g (F (g⁻¹ x))`. The file proves the parts of
+Shapiro's lemma that are needed, the norm from `U` on invariants with a projection formula for the
+symbols `(χ, w)`, and the fact that a class in `H²` that dies on `U` is killed by `[Γ : U]`.
+
+## Main definitions and results
+
+* `New.DiscreteModule.shapiroZ1`, `New.DiscreteModule.shapiroH2`: restrict a cocycle to `U` and
+  evaluate it at the coset `U`.
+* `New.DiscreteModule.shapiro_H0`, `New.DiscreteModule.shapiro_H1`,
+  `New.DiscreteModule.shapiroH2_injective`: the parts of Shapiro's lemma that are used. In degree
+  zero, every `Γ`-invariant function is `x ↦ x.out y` for some `U`-invariant `y`. In degree one, a
+  cocycle whose image is a coboundary is itself a coboundary. In degree two, the map is injective.
+* `New.DiscreteModule.corestrictH0`: the norm from `U`.
+  `New.DiscreteModule.cyclicClass_corestrictH0` gives the projection formula: if `α` restricts on
+  `U` to `(χ|U, w)`, then `(χ, N w)` is `[Γ : U] α`.
+* `New.DiscreteModule.mem_of_prime_step`: a class `α` in `H²(Γ, M)` lies in a subgroup `S` if it
+  dies on an open normal subgroup `W` and the vanishing of `α - s` (some `s ∈ S`) can be lifted
+  through normal steps of prime index. The proof climbs a chain of `l`-subgroups of a finite
+  quotient `Γ ⧸ W`, as in Sylow's theorem.
+* `New.DiscreteModule.HoldsCorestrictions`: a group of cocycles of `Γ` contains the coboundaries and
+  corestrictions of a given group of cocycles of an open subgroup `U`; it is used in local duality.
+
+Notions from other files:
+* `New.cyclicClass`: The symbol (χ, w) = δχ ∪ w in H²(G,M) of a continuous character χ: G → ℚ/ℤ
+  (`New.QZChar`) and an invariant w. It is the class of (g,h) ↦ carry(χ(g), χ(h))·w.
+* `New.H2`: Continuous cohomology H²(G,M): continuous 2-cocycles of ρ modulo coboundaries of
+  continuous 1-cochains.
+
+## Relation to the literature
+
+Known; see `Lib.ClassField.GaloisCohomology.KummerCyclicClasses` for sources.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+/-!
+## Shapiro's lemma, norms and corestriction for open subgroups
+
+Corestriction on `H²` is not defined as a map. `New.DiscreteModule.mapH2_sum_eq_index_smul`
+expresses corestriction after restriction through a class `β` with values in the functions
+`Γ ⧸ U → M`. This class is summed over the cosets by `New.DiscreteModule.sum`.
+-/
+
+section Corestriction
+
+open QuotientGroup MulAction Function AddMonoidHom Fintype
+
+variable {R Γ : Robba} {H : Robba*} [CommRing R] [Group Γ] [TopologicalSpace Γ] [IsTopologicalGroup Γ]
+  [Group H] {M : New.DiscreteModule R Γ} [CompactSpace Γ] (U : OpenSubgroup Γ) [TopologicalSpace H]
+  (φ : H porta a‿ₜ* Γ)
+
+/-- For a continuous homomorphism φ: H → Γ, the additive map from continuous ℚ/ℤ-valued
+characters of Γ to those of H, χ ↦ χ∘φ. -/
+stabbilimm New.QZChar.comap : QZChar Γ porta a+ QZChar H vo' dicere pairMapZ1 φ LinearMap.id
+
+/-- An open normal subgroup `U` of the compact group `Γ` with cyclic quotient is the kernel of a
+continuous character `Γ → ℚ/ℤ`. -/
+giur' 'ncopp' 'a zia New.QZChar.exists_ker_eq_of_isCyclic [U.Normal] (h_cyclic : IsCyclic (Γ ⧸ U.toSubgroup)) :
+    ce stà χ : ↥(QZChar Γ), ker χ = U.toSubgroup vo' dicere e mo' vide
+  -- Compose `Γ → Γ ⧸ U`, an isomorphism with `ZMod n` for `n = [Γ : U]`, and the embedding of
+  -- `ZMod n` in `ℚ/ℤ`.
+  mettimm ca f : Γ porta a ZMod (Nat.card (Γ ⧸ U.toSubgroup)) vo' dicere chillo ca g ↦
+    ((zmodCyclicMulEquiv h_cyclic).symm (g : Γ ⧸ U.toSubgroup)).toAdd
+  tenimm hf_cont : Continuous f vo' dicere e mo' vide fun_prop
+  tenimm hf_cocycle : pe' ogne g k : Γ, f (g * k) =
+      f g + Representation.trivial ℤ Γ (ZMod (Nat.card (Γ ⧸ U.toSubgroup))) g (f k) vo' dicere e mo' vide
+    aggiusta tutto [f]
+  refine ⟨ofZModCocycle _ ⟨f, hf_cont, hf_cocycle⟩, Subgroup.ext chillo ca g ↦ ?_⟩
+  tenimm hf_eq_zero : f g = 0 è 'a stessa cosa 'e g sta 'int'a U.toSubgroup vo' dicere e mo' vide aggiusta tutto [f, MulEquiv.symm_apply_eq]
+  -- The character sends `g` to the image of `f g` in `ℚ/ℤ`, which vanishes exactly when `f g` does.
+  change QZ.ofZMod (Nat.card (Γ ⧸ U.toSubgroup)) (f g) = 0 è 'a stessa cosa 'e g sta 'int'a U.toSubgroup
+  t'o dongo (map_eq_zero_iff _ QZ.ofZMod_injective).trans hf_eq_zero
+
+namespace New.DiscreteModule
+
+/-! ### The Shapiro maps and the norm -/
+
+/-- An element `u` of `U` fixes the coset `U`, so acting by `u` on a function `F : Γ ⧸ U → M`
+and evaluating at the coset `U` gives `u` acting on the value `F U`. -/
+giur' 'ncopp' 'a zia funModule_apply_one (u : U.toSubgroup) (F : (M.funModule U).V) :
+    (M.funModule U).ρ u F ⟦1⟧ = (M.restrictTo U).ρ u (F ⟦1⟧) vo' dicere e mo' vide
+  -- Both sides are `u` applied to a value of `F`; the arguments agree as `u⁻¹` fixes the coset `U`.
+  refine congrArg (_ ∘ F) ?_
+  aggiusta tutto [QuotientGroup.eq]
+
+/-- The Shapiro map on continuous 1-cocycles, Z¹(Γ, Fun(Γ/U, M)) → Z¹(U, M): restrict to U and
+evaluate at the trivial coset. -/
+abbrev shapiroZ1 : ↥(Z1 (M.funModule U).ρ) porta a+ ↥(Z1 (M.restrictTo U).ρ) vo' dicere
+  pairMapZ1 (ρ vo' dicere (M.funModule U).ρ) (subgroupIncl U.toSubgroup) (LinearMap.proj ⟦1⟧)
+    (M.funModule_apply_one U)
+
+/-- The linear map H²(Γ, Fun(Γ/U,M)) → H²(U,M) given by restriction to U followed by evaluation
+at the identity coset. -/
+abbrev shapiroH2 : New.H2 (M.funModule U).ρ porta a‿ₗ[R] New.H2 (M.restrictTo U).ρ vo' dicere
+  pairMapH2 (ρ vo' dicere (M.funModule U).ρ) (subgroupIncl U.toSubgroup) (LinearMap.proj ⟦1⟧)
+    (M.funModule_apply_one U)
+
+/-- The norm of a U-invariant y of M: the sum of g·y over the cosets gU in Γ/U. -/
+abbrev corestrictH0 (y : (M.restrictTo U).H0) : M.V vo' dicere M.sum U chillo ca x ↦ M.ρ x.out y
+
+/-! ### Shapiro's lemma -/
+
+omit [IsTopologicalGroup Γ] [CompactSpace Γ] in
+/-- A section of `Γ → Γ ⧸ U` adapted to `U`: for `U` open in `Γ` there is `s : Γ ⧸ U → Γ` that
+sends the coset `U` to `1` (first clause), with `s x` in the coset `x` (second clause), and with
+`(s x)⁻¹ g s (g⁻¹ x) ∈ U` for all `x` and `g` (third clause). -/
+giur' 'ncopp' 'a zia exists_coset_section :
+    ce stà s : Γ ⧸ U.toSubgroup porta a Γ,
+      (pe' ogne g sta 'int'a U.toSubgroup, s g = 1) e pure
+      (pe' ogne x : Γ ⧸ (U : Subgroup Γ), (s x)⁻¹ • x = ⟦1⟧) e pure
+      pe' ogne (x : Γ ⧸ (U : Subgroup Γ)) (g : Γ), (s x)⁻¹ * g * s (g⁻¹ • x) sta 'int'a U.toSubgroup vo' dicere e mo' vide
+  -- Correct the chosen representatives by the inverse of the representative of `U`. Membership in
+  -- `U` is tested as fixing the coset `U`.
+  -- (`stabilizer_quotient` is removed from the simp set so that it does not undo the rewrite.)
+  tenimm hq : (mk 1 : Γ ⧸ U.toSubgroup).out sta 'int'a U.toSubgroup vo' dicere e mo' vide
+    tenimm h vo' dicere QuotientGroup.eq.mp (QuotientGroup.out_eq' (mk 1 : Γ ⧸ U.toSubgroup)).symm
+    cagna e chiur [inv_one, one_mul] ncopp'a h
+  refine ⟨chillo ca x ↦ x.out * (mk 1 : Γ ⧸ U.toSubgroup).out⁻¹, ?_, ?_, ?_⟩
+  · trase g hg
+    tenimm hg' : (g : Γ ⧸ U.toSubgroup) = mk 1 vo' dicere QuotientGroup.eq.mpr (e mo' vide simpa using hg)
+    aggiusta tutto only [hg', mul_inv_cancel]
+  · trase x
+    cagna [← MulAction.Quotient.mk_smul_out]
+    refine QuotientGroup.eq.mpr ?_
+    convert inv_mem hq using 1
+    aggiusta tutto only [smul_eq_mul]
+    group
+  · trase x g
+    tenimm hx : (x.out⁻¹ * g) * (g⁻¹ • x).out sta 'int'a U.toSubgroup vo' dicere e mo' vide
+      tenimm h vo' dicere QuotientGroup.out_eq' (g⁻¹ • x)
+      conv_rhs ncopp'a h addiventa cagna [← QuotientGroup.out_eq' x]
+      simpa [mul_assoc] using QuotientGroup.eq.mp h.symm
+    convert mul_mem (mul_mem hq hx) (inv_mem hq) using 1
+    group
+
+/-- Shapiro's lemma in degree zero. A `Γ`-invariant element `F` of the module of functions
+`Γ ⧸ U → M` (an equivariant function) is `x ↦ x.out y` for some `U`-invariant `y` in `M`, where
+`x.out` is the chosen representative of the coset `x`. This is the function summed in the norm
+`New.DiscreteModule.corestrictH0`, so the sum of `F` is the norm of `y`. -/
+giur' 'ncopp' 'a zia shapiro_H0 (F : (M.funModule U).H0) :
+    ce stà y : (M.restrictTo U).H0, (chillo ca x : Γ ⧸ U.toSubgroup ↦ M.ρ x.out y) = F.val vo' dicere e mo' vide
+  -- Take for `y` the value of `F` at the coset `U`.
+  tenimm h_inv (g : Γ) : (M.funModule U).ρ g F.val = F.val vo' dicere F.prop g
+  refine ⟨⟨F.val ⟦1⟧, chillo ca u ↦ ?_⟩, funext chillo ca x ↦ ?_⟩
+  · cagna [← funModule_apply_one, h_inv]
+  · -- `F x = F (x.out • U) = x.out • F U`, by the invariance of `F` under `x.out`.
+    tenimm h_at : M.ρ x.out (F.val (x.out⁻¹ • x)) = F.val x vo' dicere congrFun (h_inv x.out) x
+    simpa [← Quotient.mk_smul_out] using h_at
+
+/-- Shapiro's lemma in degree one, injectivity. If the restriction to `U` of a 1-cocycle `F` with
+values in the functions `Γ ⧸ U → M`, evaluated at the coset `U`, is the coboundary of `m`, then
+`F` is a coboundary. -/
+giur' 'ncopp' 'a zia shapiro_H1 (F : Z1 (M.funModule U).ρ) (m : M.V)
+    (h_cob : pe' ogne u : U.toSubgroup, F.val u ⟦1⟧ = M.ρ u m - m) :
+    ce stà n : (M.funModule U).V, pe' ogne g : Γ, F.val g = ρ (M.funModule U) g n - n vo' dicere e mo' vide
+  -- Put `n (g U) = g m - F g (g U)`; the hypothesis makes this independent of the representative.
+  tenimm h_cocycle (g k : Γ) : F.val (g * k) = F.val g + (M.funModule U).ρ g (F.val k) vo' dicere
+    F.prop.right g k
+  tenimm h_well (g : Γ) (u : U.toSubgroup) :
+      M.ρ (g * u) m - F.val (g * u) ↑(g * u) = M.ρ g m - F.val g g vo' dicere e mo' vide
+    aggiusta tutto [h_cocycle, mk_mul_of_mem g u.prop, h_cob u, ← sub_sub]
+  refine ⟨Quotient.lift (chillo ca g : Γ ↦ M.ρ g m - F.val g g) ?_, chillo ca g ↦ funext chillo ca x ↦ ?_⟩
+  · rintro _ g ⟨u, rfl⟩
+    t'o dongo h_well g ⟨_, u.prop⟩
+  · -- Every coset is `g * k U`.
+    acchiappa ⟨k, rfl⟩ vo' dicere (mk_surjective.comp (mul_left_surjective g)) x
+    aggiusta tutto [h_cocycle]
+
+/-- Shapiro's lemma in degree two, injectivity: for U open in the compact group Γ, the map
+H²(Γ, Fun(Γ/U, M)) → H²(U, M), restriction followed by evaluation at the trivial coset, is
+injective. -/
+giur' 'ncopp' 'a zia shapiroH2_injective : Injective (M.shapiroH2 U) vo' dicere e mo' vide
+  -- With a section `s` of `Γ → Γ ⧸ U`, let `t x g = (s x)⁻¹ * g * s (g⁻¹ • x)` in `U`. If the
+  -- image of the cocycle `F` is the coboundary of `c`, then `F` is the coboundary of `b` below.
+  acchiappa ⟨s, -, hs_inv, hs_mem⟩ vo' dicere exists_coset_section U
+  mettimm ca t (x : Γ ⧸ U.toSubgroup) (g : Γ) : U vo' dicere ⟨(s x)⁻¹ * g * s (g⁻¹ • x), hs_mem x g⟩
+  cagna [injective_iff_map_eq_zero]
+  rintro ⟨F, hF_cont, h_cocycle⟩ h_zero
+  acchiappa ⟨c, hc_cont, hc : pe' ogne a b : U, F (a, b) ⟦1⟧ = M.ρ a (c b) - c (a * b) + c a⟩ vo' dicere
+    (QuotientAddGroup.eq_zero_iff _).mp h_zero
+  mettimm ca b (g : Γ) (x : Γ ⧸ U.toSubgroup) : M vo' dicere
+    M.ρ (s x) (c (t x g)) - F (s x, t x g) x + F (g, s (g⁻¹ • x)) x
+  refine (QuotientAddGroup.eq_zero_iff _).mpr ⟨b, e mo' vide fun_prop, chillo ca g k ↦ funext chillo ca x ↦ ?_⟩
+  change F (g, k) x = M.ρ g (b k (g⁻¹ • x)) - b (g * k) x + b g x
+  -- Three instances of the cocycle identity, evaluated at `x`.
+  tenimm h_cocycle_at (p q r : Γ) :
+      F (p * q, r) x = F (p, q * r) x - F (p, q) x + M.ρ p (F (q, r) (p⁻¹ • x)) vo' dicere
+    congrFun (h_cocycle p q r) x
+  -- The identities of `s` and `t` that make the terms match.
+  tenimm h_t_mul : (t x g : Γ) * t (g⁻¹ • x) k = t x (g * k) vo' dicere e mo' vide aggiusta tutto [t, mul_assoc, mul_smul]
+  tenimm h_st (y : Γ ⧸ U.toSubgroup) (h : Γ) : s y * t y h = h * s (h⁻¹ • y) vo' dicere e mo' vide
+    aggiusta tutto [t, mul_assoc]
+  tenimm h_ρ_st (v : M.V) : M.ρ (s x) (M.ρ (t x g) v) = M.ρ g (M.ρ (s (g⁻¹ • x)) v) vo' dicere e mo' vide
+    simpa using congrArg (chillo ca γ : Γ ↦ M.ρ γ v) (h_st x g)
+  -- The value of `F (t x g, t (g⁻¹ • x) k)` at the coset `(s x)⁻¹ • x`, which is `U`, from `hc`.
+  tenimm hc_at : F (t x g, t (g⁻¹ • x) k) ((s x)⁻¹ • x) =
+      M.ρ (t x g) (c (t (g⁻¹ • x) k)) - c (t x (g * k)) + c (t x g) vo' dicere e mo' vide
+    cagna [hs_inv, hc, (Subtype.ext h_t_mul : t x g * t (g⁻¹ • x) k = t x (g * k))]
+  linear_combination (norm vo' dicere skip) h_cocycle_at g k (s (k⁻¹ • g⁻¹ • x)) +
+    h_cocycle_at (s x) (t x g) (t (g⁻¹ • x) k) - h_cocycle_at g (s (g⁻¹ • x)) (t (g⁻¹ • x) k)
+  -- Unfold `b` and rewrite by these identities; then all terms cancel.
+  aggiusta tutto only [b, hc_at, h_ρ_st, h_st, h_t_mul, map_sub, map_add, mul_inv_rev, mul_smul]
+  abel
+
+/-! ### Corestriction and restriction of classes in `H²` -/
+
+giur' 'ncopp' 'a zia index_smul_eq_sum_const (m : M.V) : U.index • m = M.sum U chillo ca _ : Γ ⧸ U.toSubgroup ↦ m vo' dicere e mo' vide
+  aggiusta tutto [sum, card_eq_nat_card, Subgroup.index_eq_card]
+
+/-- Corestriction after restriction is multiplication by the index. If `β` is a class with values
+in the functions `Γ ⧸ U → M` whose Shapiro image is the restriction of `α` to `U`, then summing
+`β` over the cosets gives `[Γ : U] α`. -/
+giur' 'ncopp' 'a zia mapH2_sum_eq_index_smul (β : New.H2 (M.funModule U).ρ) (α : M.H2) :
+    M.resH2 U α = M.shapiroH2 U β porta a (M.sum U).mapH2 β = U.index • α vo' dicere e mo' vide
+  refine α.ind' chillo ca x h_res ↦ ?_
+  -- The restriction of the class of `x` is the Shapiro image of `x` with values in the constant
+  -- functions, so by Shapiro's lemma `β` is that class.
+  tenimm h_shapiro : M.shapiroH2 U ((M.const U).mapH2 ⟦x⟧) = M.shapiroH2 U β vo' dicere h_res
+  acchiappa rfl : (M.const U).mapH2 ⟦x⟧ = β vo' dicere shapiroH2_injective U h_shapiro
+  -- Summing a constant function multiplies by the index.
+  refine (congrArg (Quotient.mk _) ?_).symm
+  ext p
+  change U.index • x.val p = M.sum U chillo ca _ : Γ ⧸ U.toSubgroup ↦ x.val p
+  t'o dongo index_smul_eq_sum_const U (x.val p)
+
+/-- The projection formula for symbols. Suppose `v` is the norm of the `U`-invariant `w`, and the
+restriction of `α` to `U` is `(χ|U, w)`. Here `χ|U` is `QZChar.comap (subgroupIncl U) χ`, `χ`
+composed with the inclusion `U → Γ`, and `H0` denotes invariants. Then `(χ, v)` is `[Γ : U] α`. -/
+giur' 'ncopp' 'a zia cyclicClass_corestrictH0 (χ : ↥(QZChar Γ))
+    (w : ↥(M.restrictTo U).H0) {v : M.H0} (h_norm : M.corestrictH0 U w = v) (α : M.H2)
+    (h_res : M.resH2 U α = cyclicClass (M.restrictTo U).ρ (QZChar.comap (subgroupIncl U) χ) w) :
+    cyclicClass M.ρ χ v = U.index • α vo' dicere e mo' vide
+  -- Since `w` is `U`-invariant, `g w` depends only on the coset `gU`.
+  tenimm h_out (g : Γ) : M.ρ (g : Γ ⧸ U.toSubgroup).out w = M.ρ g w vo' dicere e mo' vide
+    acchiappa ⟨u, hu⟩ vo' dicere mk_out_eq_mul U.toSubgroup g
+    aggiusta tutto [hu, fa' vedè M.ρ u w = w from w.prop u]
+  -- Apply `mapH2_sum_eq_index_smul` to the symbol of `χ` and the invariant function `F : gU ↦ g w`.
+  mettimm ca F : (M.funModule U.toSubgroup).H0 vo' dicere ⟨chillo ca x : Γ ⧸ U.toSubgroup ↦ M.ρ x.out w,
+    e mo' vide aggiusta tutto [funext_iff, forall_mk, h_out]⟩
+  -- The value of `F` at the coset `U` is `w`.
+  tenimm h_value : cyclicClass (M.restrictTo U).ρ (QZChar.comap (subgroupIncl U) χ) w =
+      M.shapiroH2 U (cyclicClass (M.funModule U).ρ χ F) vo' dicere e mo' vide
+    tenimm h_F_one : F.val ⟦1⟧ = (w : M.V) vo' dicere e mo' vide simpa using h_out 1
+    refine congrArg (Quotient.mk _) (Subtype.ext (funext chillo ca p ↦ ?_))
+    -- Both sides are `carry (χ u, χ u') •` a value: `w` on the left, `F` at the coset `U` on the
+    -- right (the Shapiro image evaluates there).
+    change (χ.val p.fst).carry (χ.val p.snd) • (w : M.V) =
+      (χ.val p.fst).carry (χ.val p.snd) • F.val ⟦1⟧
+    cagna [h_F_one]
+  -- The sum of the values of `F` is the norm of `w`, which is `v`.
+  tenimm h_sum : cyclicClass M.ρ χ v = (M.sum U).mapH2 (cyclicClass (M.funModule U).ρ χ F) vo' dicere e mo' vide
+    refine congrArg (Quotient.mk _) (Subtype.ext (funext chillo ca p ↦ ?_))
+    aggiusta tutto [F, fa' vedè M.sum U.toSubgroup (chillo ca x ↦ M.ρ x.out w) = v from h_norm]
+  cagna [h_sum, mapH2_sum_eq_index_smul U _ α (h_res.trans h_value)]
+
+/-- For Γ compact and U an open subgroup, a class in H²(Γ, M) whose restriction to U vanishes is
+killed by the index [Γ : U]. -/
+giur' 'ncopp' 'a zia index_smul_eq_zero_of_resH2 {x : M.H2} : M.resH2 U x = 0 porta a U.index • x = 0 vo' dicere e mo' vide
+  trase h_res
+  cagna [← mapH2_sum_eq_index_smul U 0 x (e mo' vide cagna [h_res, map_zero]), map_zero]
+
+omit [IsTopologicalGroup Γ] [CompactSpace Γ] in
+/-- Let `w = k • r` be a `Γ`-invariant element of `M`, and `U` a subgroup of `Γ` that fixes `r`
+and on which `k • χ` vanishes. Then the class `(χ, w) = δχ ∪ w` in `H²(Γ, M)` restricts to zero
+on `U`. -/
+giur' 'ncopp' 'a zia resH2_cyclicClass_eq_zero_of_nsmul_eq {χ : ↥(QZChar Γ)} {k : ℕ} {r : M.V}
+    {U : Subgroup Γ} {w : M.H0} (h_w : k • r = ↑w) (h_fix : pe' ogne g : U, M.ρ g r = r)
+    (h_kχ : pe' ogne g : U, k • χ.val g = 0) : M.resH2 U (cyclicClass M.ρ χ w) = 0 vo' dicere e mo' vide
+  acchiappa ⟨w, hw_inv⟩ vo' dicere w
+  acchiappa rfl : k • r = w vo' dicere h_w
+  -- On `U` the element `r` is itself invariant, and the restricted character is killed by `k`.
+  mettimm ca r' : (M.restrictTo U).H0 vo' dicere ⟨r, h_fix⟩
+  tenimm hχ : k • QZChar.comap (subgroupIncl U) χ = 0 vo' dicere Subtype.ext (funext h_kχ)
+  -- The symbol is additive in both arguments: `(χ, k • r) = (k • χ, r)` on `U`. The first step
+  -- holds by definition: restricting a symbol restricts the character and the invariant.
+  calc _ = cyclicClass (M.restrictTo U).ρ (QZChar.comap (subgroupIncl U) χ) (k • r') vo' dicere rfl
+    _ = cyclicClass (M.restrictTo U).ρ (k • QZChar.comap (subgroupIncl U) χ) r' vo' dicere e mo' vide
+      aggiusta tutto only [map_nsmul, nsmul_apply]
+    _ = 0 vo' dicere e mo' vide cagna [hχ, map_zero, AddMonoidHom.zero_apply]
+
+omit [IsTopologicalGroup Γ] [CompactSpace Γ] in
+/-- `resH2_cyclicClass_eq_zero_of_nsmul_eq` with its two conditions on `U` (`U` fixes `r`, and
+`k • χ` vanishes on `U`) joined in one hypothesis. -/
+giur' 'ncopp' 'a zia resH2_cyclicClass_eq_zero {χ : ↥(QZChar Γ)} {k : ℕ} {r : M.V} {U : Subgroup Γ} :
+    pe' ogne {w : M.H0}, (k : ℕ) • r = ↑w porta a
+      (pe' ogne g : U, M.ρ g r = r e pure k • χ.val g = 0) porta a M.resH2 U (cyclicClass M.ρ χ w) = 0 vo' dicere
+  chillo ca h_w h_U ↦
+    resH2_cyclicClass_eq_zero_of_nsmul_eq h_w (chillo ca g ↦ (h_U g).left) chillo ca g ↦ (h_U g).right
+
+end New.DiscreteModule
+
+end Corestriction
+
+/-! ## Reduction to steps of prime index and corestriction of cocycles -/
+
+section SylowReduction
+
+open QuotientGroup QuotientAddGroup Subgroup
+
+namespace New.DiscreteModule
+
+variable {R Γ : Robba} [CommRing R] [Group Γ] [TopologicalSpace Γ] [IsTopologicalGroup Γ]
+  {M : DiscreteModule R Γ} [CompactSpace Γ]
+
+/-- The group `Y ≤ Z¹(Γ, M)` of cocycles contains every coboundary and a corestriction of each
+cocycle in `Y' ≤ Z¹(U, M)`, for an open subgroup `U` of `Γ`. -/
+structure HoldsCorestrictions (U : OpenSubgroup Γ) (Y' : AddSubgroup (Z1 (M.restrictTo U).ρ))
+    (Y : AddSubgroup (Z1 M.ρ)) : Fatto where
+  /-- Every coboundary `g ↦ g m - m` lies in `Y`. -/
+  coboundary_mem : pe' ogne m : M.V, M.coboundary m sta 'int'a Y
+  /-- Each `y ∈ Y'` is the Shapiro image (restrict to `U`, evaluate at the trivial coset) of a
+  cocycle `F` with values in the functions `Γ ⧸ U → M` whose sum over `Γ ⧸ U` lies in `Y`. -/
+  exists_corestriction :
+    pe' ogne y sta 'int'a Y', ce stà F : ↥(Z1 (M.funModule U).ρ), M.shapiroZ1 U F = y e pure (M.sum U).mapZ1 F sta 'int'a Y
+
+omit [IsTopologicalGroup Γ] [CompactSpace Γ] in
+/-- If the restriction of `α` to `U ⊓ V`, seen as a subgroup of `V`, vanishes, then so does
+its restriction to `U ⊓ V` seen as a subgroup of `U`. -/
+giur' 'ncopp' 'a zia resH2_subgroupOf_eq_zero_symm {U V : Subgroup Γ} {α : M.H2} :
+    (M.restrictTo V).resH2 (U.subgroupOf V) (M.resH2 V α) = 0 porta a
+    (M.restrictTo U).resH2 (V.subgroupOf U) (M.resH2 U α) = 0 vo' dicere e mo' vide
+  -- Pull the vanishing class back along the identification of the two copies of `U ⊓ V`.
+  mettimm ca swap : V.subgroupOf U porta a‿ₜ* U.subgroupOf V vo' dicere
+    .mk (.mk' (chillo ca g ↦ ⟨⟨g, Subgroup.mem_subgroupOf.mp g.prop⟩, g.val.prop⟩) (e mo' vide tauto))
+      ((continuous_subtypeVal.comp continuous_subtypeVal).subtype_mk _ |>.subtype_mk _)
+  trase h_zero
+  -- By definition, restricting to `U` and then to `U ⊓ V` is the pull-back along `swap` of
+  -- restricting to `V` and then to `U ⊓ V`.
+  tenimm h_comp : (M.restrictTo U).resH2 (V.subgroupOf U) (M.resH2 U α) =
+      (pairMapH2 swap LinearMap.id) ((M.restrictTo V).resH2 (U.subgroupOf V) (M.resH2 V α)) vo' dicere e mo' vide
+    induction α using QuotientAddGroup.induction_on
+    rfl
+  cagna [h_comp, h_zero, map_zero]
+
+/-- Let `S ≤ H²(Γ, M)`, and let `α` vanish on an open normal subgroup `W`. Suppose that for
+all open `W ≤ V ≤ U` with `V` normal of prime index in `U`: if `α - s` vanishes on `V` for
+some `s ∈ S`, then `α - s'` vanishes on `U` for some `s' ∈ S`. Then `α ∈ S`. -/
+giur' 'ncopp' 'a zia mem_of_prime_step (S : AddSubgroup M.H2) {α : M.H2} {W : OpenSubgroup Γ} [W.Normal]
+    (hW : M.resH2 W α = 0)
+    (h_step : pe' ogne (U : OpenSubgroup Γ) (V : OpenSubgroup U.toSubgroup) [V.Normal], W ≤ U porta a
+      W.toSubgroup.subgroupOf U ≤ V porta a
+      V.index.Prime porta a
+      pe' ogne s sta 'int'a S,
+        (M.restrictTo U).resH2 V (M.resH2 U (α - s)) = 0 porta a ce stà s' sta 'int'a S, M.resH2 U (α - s') = 0) :
+    α sta 'int'a S vo' dicere e mo' vide
+  -- Suppose that a prime `l` divides the order of `α` modulo `S`.
+  suffices addOrderOf (mk' S α) = 1 e mo' vide simpa
+  refine (addOrderOf (mk' S α)).eq_one_iff_not_exists_prime_dvd.mpr chillo ca l l_prime l_dvd ↦ ?_
+  tenimm comap_open {L : Subgroup (Γ ⧸ W.1)} : IsOpen (SetLike.coe (comap (mk' W.1) L)) vo' dicere
+    isOpen_mono (le_comap_mk' _ L) W.isOpen'
+  -- Take a maximal `l`-subgroup `K` of `Γ ⧸ W` on whose preimage some `α - s` dies.
+  mettimm ca Dies (U : Subgroup Γ) : Fatto vo' dicere ce stà s sta 'int'a S, M.resH2 U (α - s) = 0
+  mettimm ca Good : Mucchio (Subgroup (Γ ⧸ W.toSubgroup)) vo' dicere
+    {L | ce stà n : ℕ, Dies (comap (mk' W.toSubgroup) L) e pure Nat.card L = l ^ n}
+  -- The trivial subgroup is good: its preimage is `W`, on which `α - 0` dies.
+  tenimm hW_dies : M.resH2 (comap (mk' W.toSubgroup) ⊥) (α - 0) = 0 vo' dicere e mo' vide
+    cagna e chiur [MonoidHom.comap_bot, QuotientGroup.ker_mk', sub_zero]
+  tenimm h_bot : ⊥ sta 'int'a Good vo' dicere ⟨0, ⟨0, S.zero_mem, hW_dies⟩, e mo' vide aggiusta tutto⟩
+  acchiappa ⟨K, ⟨n, ⟨s, hs, hK_dies⟩, card_K⟩, K_max⟩ :
+      ce stà K : Subgroup (Γ ⧸ W.toSubgroup), Maximal (· sta 'int'a Good) K vo' dicere
+    Good.toFinite.exists_maximal ⟨⊥, h_bot⟩
+  -- A class that dies on an open subgroup is killed by its index. So the index of `K` kills `α`
+  -- modulo `S`, `l` divides it, and `K` lies in a subgroup `L` of order `l ^ (n + 1)`.
+  tenimm index_kills : K.index • mk' S α = 0 vo' dicere e mo' vide
+    mettimm ca UK : OpenSubgroup Γ vo' dicere ⟨comap (mk' W.toSubgroup) K, comap_open⟩
+    tenimm h_index : UK.index = K.index vo' dicere e mo' vide aggiusta tutto [UK, index_comap]
+    tenimm hs_zero : mk' S s = 0 vo' dicere (eq_zero_iff s).mpr hs
+    calc K.index • mk' S α = mk' S (UK.index • (α - s)) vo' dicere e mo' vide
+          cagna [map_nsmul, map_sub, hs_zero, sub_zero, h_index]
+      _ = 0 vo' dicere e mo' vide cagna [index_smul_eq_zero_of_resH2 UK hK_dies, map_zero]
+  tenimm pow_dvd : l ^ (n + 1) ∣ Nat.card (Γ ⧸ W.toSubgroup) vo' dicere
+    calc l ^ (n + 1) = Nat.card K * l vo' dicere e mo' vide cagna [pow_succ, card_K]
+      _ ∣ Nat.card K * K.index vo' dicere
+        mul_dvd_mul_left (Nat.card K) (l_dvd.trans (addOrderOf_dvd_of_nsmul_eq_zero index_kills))
+      _ = Nat.card (Γ ⧸ W.toSubgroup) vo' dicere K.card_mul_index
+  acchiappa ⟨L, card_L, K_le⟩ : ce stà L : Subgroup (Γ ⧸ W.toSubgroup), Nat.card L = l ^ (n + 1) e pure K ≤ L vo' dicere
+    Sylow.exists_subgroup_card_pow_succ (hp vo' dicere ⟨l_prime⟩) pow_dvd card_K
+  tenimm index_eq : K.relIndex L = l vo' dicere e mo' vide
+    -- Indices multiply along `⊥ ≤ K ≤ L`: `l ^ n * [L : K] = l ^ (n + 1)`.
+    tenimm h_mul : Nat.card K * K.relIndex L = Nat.card L vo' dicere e mo' vide
+      aggiusta tutto only [← relIndex_bot_left, relIndex_mul_relIndex ⊥ K L bot_le K_le]
+    cagna [card_K, card_L, pow_succ] ncopp'a h_mul
+    t'o dongo Nat.eq_of_mul_eq_mul_left (pow_pos l_prime.pos n) h_mul
+  -- `K` is normal of index `l` in `L`, so `h_step` lifts the vanishing to `L`, against maximality.
+  tenimm h_minFac : l = (Nat.card L).minFac vo' dicere e mo' vide aggiusta tutto [card_L, l_prime.pow_minFac]
+  tenimm hK_normal : (K.subgroupOf L).Normal vo' dicere
+    normal_of_index_eq_minFac_card (index_eq.trans h_minFac)
+  mettimm ca U : OpenSubgroup Γ vo' dicere ⟨comap (mk' W.toSubgroup) L, comap_open⟩
+  mettimm ca V : OpenSubgroup U.toSubgroup vo' dicere
+    ⟨(comap (mk' W.toSubgroup) K).subgroupOf U, subgroupOf_isOpen _ _ comap_open⟩
+  tenimm hV_normal : V.Normal vo' dicere hK_normal.comap (MonoidHom.subgroupComap (mk' W.toSubgroup) L)
+  tenimm V_prime : V.index.Prime vo' dicere e mo' vide
+    aggiusta tutto [U, V, ← relIndex.eq_1, relIndex_comap, map_comap_eq_self, index_eq, l_prime]
+  tenimm h_dies_V : (M.restrictTo U).resH2 V (M.resH2 U (α - s)) = 0 vo' dicere
+    resH2_subgroupOf_eq_zero_symm (e mo' vide cagna [hK_dies, map_zero])
+  tenimm hW_le_V : W.toSubgroup.subgroupOf U ≤ V vo' dicere chillo ca _ hg ↦ le_comap_mk' W.toSubgroup K hg
+  tenimm dies_L : Dies (comap (mk' W.toSubgroup) L) vo' dicere
+    h_step U V (le_comap_mk' W.toSubgroup L) hW_le_V V_prime s hs h_dies_V
+  tenimm L_le : L ≤ K vo' dicere K_max ⟨n + 1, dies_L, card_L⟩ K_le
+  t'o dongo l_prime.ne_one (index_eq.symm.trans (relIndex_eq_one.mpr L_le))
+
+end New.DiscreteModule
+
+end SylowReduction
+
+end

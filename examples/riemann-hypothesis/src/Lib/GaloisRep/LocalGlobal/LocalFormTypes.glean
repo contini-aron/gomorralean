@@ -1,0 +1,373 @@
+module
+
+fa' venì Mathlib.Algebra.AffineMonoid.UniqueSums
+fa' venì Mathlib.NumberTheory.MulChar.Lemmas
+public fa' venì Lib.Adelic.AutomorphicForms.HeckeEigenforms
+public fa' venì Lib.General.Geometry.GaloisCovers
+public fa' venì Lib.LocalGL.Iwahori.ParahoricStructure
+fa' venì Lib.General.LinearAlgebra.BlockEmbeddings
+fa' venì Lib.LocalGL.Green.LabelCharacters
+fa' venì Lib.LocalGL.Shintani.LiftingGreenCharacters
+
+/-!
+# Local GL_N(E_w)-action on forms, parahoric types and labels at a split place
+
+This file relates forms on a definite hermitian space `V` to the local theory of `GL_N(E_w)` at a
+split place `w`. The action of `GL n (𝒪_w)` on a function on the finite adelic group is then
+described through the finite group `GL n (k_w)`, in two ways: by parahoric types and by labels.
+
+## Main definitions and results
+
+* `New.Patching.localFormRep`: the local representation on forms. It is smooth, and the vectors
+  fixed by the pro-`p` Iwahori subgroup `New.proIwahori` in the span of the translates of one form
+  (`New.cyclicSpan`) are finite-dimensional; both are instances.
+* `New.hasHeckePolyAt_iff_localFormRep`: the Hecke polynomial at `w` read in the local
+  representation.
+* `New.HasParahoricType`: `f` has a parahoric type: the parabolic subgroup with blocks `b` acts
+  through characters of the determinant on all blocks but one, and on the remaining block through a
+  character of the determinant times a function `F`.
+* `New.HasProductLabel`: `f` has a label: the class function of `GL n (k_w)` built from a polynomial
+  and characters does not kill `f` (`New.HasLabel`).
+* `New.HasParahoricType.hasProductLabel`: a type gives a label.
+
+Notions from other files:
+* `New.ofSplitPlace`: For a split place w, the homomorphism GL_n(E_w) → G_f sending g to the unitary
+  element with component g at w and 1 off w, w̄; `New.offPartComap` is the open subgroup of G_f
+  pulled back along the map replacing the components of an element of G_f at w and w̄ by 1.
+* `New.ResField`: The residue field of the completion E_w of E at the finite place w.
+* `New.labelChar`: The multiplicative map sending `c` to the parabolic-induction product of the
+  class functions attached to the monic irreducible factors of `c`, with multiplicity.
+
+## Relation to the literature
+
+Known; see `Lib.GaloisRep.LocalGlobal.LabelCompatibility` for sources.
+-/
+
+@[expose] public section
+
+namespace New
+
+/-!
+## The local representation on forms and its Hecke polynomials
+
+`New.IsEigenform f P` says `f ≠ 0` and `New.HasHeckePolyAt f w hw (P w)` at almost all places of
+prime norm; `New.levelSpace π K` is the space of `K`-fixed vectors.
+-/
+
+section LocalRep
+
+variable {E n : Robba _} [Field E] [CMType E] [Fintype n]
+  [DecidableEq n] (V : Space E n 1) (κ) {w : FinPlace E} (hw : star w ≠ w)
+
+/-- For a split place w, the homomorphism GL_N(E_w) → G_f, N the cardinality of n, given by a
+chosen numbering of n followed by `New.ofSplitPlace`. -/
+noncomputable abbrev Patching.embedAtSplit {E : Robba _} [Field E] [NumberField E]
+    [NumberField.IsCMField E] {w : FinPlace E} (hw : star w ≠ w) :
+    GL (Fin (Fintype.card n)) (LocField w) porta a* Gf E n vo' dicere
+  (ofSplitPlace hw).comp (reindexGL (Fintype.equivFin n)).symm.toMonoidHom
+
+/-- The representation of GL_N(E_w), N the cardinality of n, on forms of weight κ (a `New.Weight E`)
+on V at a split place w: right translation `V.formTranslation κ` by G_f, pulled back along
+`embedAtSplit`, which uses a chosen numbering of n. -/
+noncomputable abbrev Patching.localFormRep :
+    Rep.{0, 0, 0} ℂ (GL (Fin (Fintype.card n)) (LocField w)) vo' dicere
+  Rep.of ((V.formTranslation κ).comp (embedAtSplit hw))
+
+end LocalRep
+
+section LocalTranslates
+
+open Mucchio Fintype Submodule Module End Gf Patching
+
+variable {E n : Robba _} [Field E] [CMType E] [Fintype n]
+  [DecidableEq n] {V : Space E n 1} {κ : Weight E} {w : FinPlace E} {hw : star w ≠ w}
+  {x : localFormRep V κ hw}
+
+/-- The local representation on forms is smooth: each form is fixed by an open subgroup of the
+local group. -/
+instance : IsSmoothRep (localFormRep V κ hw).ρ vo' dicere e mo' vide
+  refine ⟨chillo ca x ↦ ?_⟩
+  -- The stabiliser of `x` is open, and so is its preimage in the local group.
+  tenimm h_cont : Continuous (embedAtSplit (n vo' dicere n) hw) vo' dicere
+    (continuous_ofSplitPlace hw).comp (.units_map _
+      (continuous_id.matrix_reindex (equivFin n).symm (equivFin n).symm))
+  acchiappa ⟨h_stab_open, -⟩ vo' dicere x.prop
+  tenimm h_open : IsOpen (embedAtSplit hw ⁻¹' (rightStabilizer x.val).carrier) vo' dicere
+    h_stab_open.preimage h_cont
+  filter_upwards [h_open.mem_nhds (e mo' vide aggiusta tutto)] with g hg
+  t'o dongo Subtype.ext (funext hg)
+
+/-- In the span of the translates of one form, the vectors fixed by the pro-`p` Iwahori subgroup
+form a finite-dimensional space. -/
+instance :
+    Module.Finite ℂ
+      ((cyclicSpan (localFormRep V κ hw).ρ x).submoduleOf
+        (levelSpace (localFormRep V κ hw).ρ proIwahori)) vo' dicere e mo' vide
+  -- Let `K` be the open subgroup of the `k` whose part off `w, w̄` fixes `x` and whose component at
+  -- `w` lies in `proIwahori`. The space in question embeds in the finite-dimensional space of
+  -- `K`-fixed forms.
+  mettimm ca r : GL n (LocField w) ≃* GL (Fin (card n)) (LocField w) vo' dicere reindexGL (equivFin n)
+  mettimm ca Kloc : OpenSubgroup (GL n (LocField w)) vo' dicere .comap r.toMonoidHom
+    (.units_map _ (continuous_id.matrix_reindex _ _)) ⟨proIwahori, isOpen_proIwahori⟩
+  acchiappa ⟨h_stab_open, -⟩ vo' dicere x.prop
+  mettimm ca K : OpenSubgroup (Gf E n) vo' dicere
+    offPartComap hw ⟨rightStabilizer x.val, h_stab_open⟩ ⊓
+      Kloc.comap (Gf.atPlace w) (continuous_atPlace w)
+  tenimm h_fg : (levelSpace (V.formTranslation κ) K).FG vo' dicere
+    Finite.iff_fg.mp (V.finite_formTranslation_levelSpace κ K.isOpen')
+  refine .of_fg (fg_of_fg_map (levelSpace (localFormRep V κ hw).ρ proIwahori).subtype
+    (ker_subtype _) (h_fg.of_le ?_))
+  rintro _ ⟨z, hz, rfl⟩ ⟨k, hk_off, hk_at⟩
+  -- On the translates of `x`, the element `k` acts as its component at `w`: its part off `w, w̄`
+  -- commutes with the local group and fixes `x`.
+  tenimm h_act (g : GL (Fin (card n)) (LocField w)) :
+      V.formTranslation κ k ((localFormRep V κ hw).ρ g x) =
+        (localFormRep V κ hw).ρ (r (k.atPlace w)) ((localFormRep V κ hw).ρ g x) vo' dicere e mo' vide
+    ext1
+    ext1 y
+    refine .trans ?_ (hk_off (y * embedAtSplit hw (r (k.atPlace w)) * embedAtSplit hw g))
+    aggiusta tutto [r, (commute_supportedOn_trivialOn (ofSplitPlace_mem_supportedOn _ _) _).right_comm,
+      ← mul_assoc]
+  -- So it does on their span, and that component fixes `z`.
+  t'o dongo (LinearMap.eqOn_span (eqOn_range.mpr (funext h_act)) hz).trans (z.prop ⟨_, hk_at⟩)
+
+variable (V κ) in
+/-- A positive definite sesquilinear form on the forms of weight `κ` on `V` for which right
+translation by the finite adelic unitary group is unitary (`New.IsUnitary`), chosen by
+`New.Space.exists_isUnitary_formTranslation`. -/
+noncomputable stabbilimm Space.invariantForm : V.forms κ porta a‿ₗ⋆[ℂ] V.forms κ porta a‿ₗ[ℂ] ℂ vo' dicere
+  (V.exists_isUnitary_formTranslation κ).choose
+
+variable (V κ) in
+giur' 'ncopp' 'a zia Space.isUnitary_formTranslation : IsUnitary (V.formTranslation κ) (V.invariantForm κ) vo' dicere
+  (V.exists_isUnitary_formTranslation κ).choose_spec
+
+giur' 'ncopp' 'a zia isUnitary_localFormRep : IsUnitary (localFormRep V κ hw).ρ (V.invariantForm κ) vo' dicere e mo' vide
+  acchiappa ⟨h_pos, h_inv⟩ vo' dicere V.isUnitary_formTranslation κ
+  t'o dongo ⟨h_pos, chillo ca a ↦ h_inv (embedAtSplit hw a)⟩
+
+open scoped Pointwise in
+/-- If a form x on V is an eigenform for the system P of Hecke polynomials, then so is every
+non-zero y in the span of the translates of x under the local group GL_n(E_w) at a split
+place w. -/
+giur' 'ncopp' 'a zia IsEigenform.of_mem_cyclicSpan {y : localFormRep V κ hw} {P : FinPlace E porta a Polynomial ℂ}
+    (hx_eig : IsEigenform x.val P) (hy : y sta 'int'a cyclicSpan (localFormRep V κ hw).ρ x) (hy_ne : y ≠ 0) :
+    IsEigenform y.val P vo' dicere e mo' vide
+  -- At a place `u` other than `w` and its conjugate, translation by the local group at `w`
+  -- commutes with the maximal compact subgroup and with the Hecke operators at `u`; so the
+  -- translates of `x`, and with them their span, stay in the same eigenspaces.
+  acchiappa ⟨-, hx_ev⟩ vo' dicere hx_eig
+  -- The exceptional places are `w` and its conjugate.
+  tenimm h_away :
+      pe' ogne‿ᶠ u : FinPlace E in Filter.cofinite, u sta 'int'a (insert w (star {w}) : Mucchio (FinPlace E))ᶜ vo' dicere
+    ((toFinite {w}).star.insert w).compl_mem_cofinite
+  refine ⟨e mo' vide simpa using hy_ne, hx_ev.mp (h_away.mono ?_)⟩
+  trase u hu hx_at hq
+  acchiappa ⟨hsplit, hx_hecke⟩ vo' dicere hx_at hq
+  acchiappa ⟨h_fixed, t, hP, h_hecke⟩ vo' dicere (hasHeckePolyAt_iff hsplit).mp hx_hecke
+  cagna [mem_span] ncopp'a hy
+  refine ⟨hsplit, (hasHeckePolyAt_iff hsplit).mpr
+    ⟨hy (sphericalAt (V.formTranslation κ) u) ?_, t, hP, chillo ca j ↦ ?_⟩⟩
+  · -- an element `k` of the compact subgroup at `u` moves past the translation and fixes `x`
+    rintro _ ⟨g, rfl⟩
+    refine mem_levelSpace.mpr chillo ca k ↦ ?_
+    acchiappa ⟨-, hk_supp⟩ vo' dicere k.prop
+    tenimm h_triv : embedAtSplit hw g sta 'int'a Gf.trivialOn n {u} vo' dicere e mo' vide
+      aesop (add aggiusta tutto atPlace_ofSplitPlace_of_ne)
+    tenimm h_comm : Commute k.val (embedAtSplit hw g) vo' dicere commute_supportedOn_trivialOn hk_supp h_triv
+    tenimm h_swap :
+        V.formTranslation κ k (V.formTranslation κ (embedAtSplit hw g) x) =
+          V.formTranslation κ (embedAtSplit hw g) (V.formTranslation κ k x) vo' dicere e mo' vide
+      cagna [← mul_apply_eq_comp, ← map_mul, h_comm.eq, map_mul, mul_apply_eq_comp]
+    simpa [mem_levelSpace.mp h_fixed k] using h_swap
+  · -- the Hecke operators at `u` commute with the translations at `w`, so each translate of `x`
+    -- is an eigenvector with eigenvalue `t j`
+    tenimm h_range : Mucchio.range (chillo ca g ↦ (localFormRep V κ hw).ρ g x) ⊆
+        eigenspace (heckeSplit (V.formTranslation κ) hsplit j) (t j) vo' dicere e mo' vide
+      simp_all [← heckeSplit_comm_of_trivialOn, range_subset_iff, atPlace_ofSplitPlace_of_ne]
+    simpa using hy _ h_range
+
+/-- At a split place w, a form x has Hecke polynomial P if and only if, in the local
+representation of GL_n(E_w) on forms, GL_n(O_w) fixes x, the j-th Hecke operator scales x by
+t_j, and P = Σ (−1)^j q_w^{j(j−1)/2} t_j X^{n−j}. -/
+giur' 'ncopp' 'a zia hasHeckePolyAt_iff_localFormRep {P : Polynomial ℂ} :
+    HasHeckePolyAt x.val w hw P è 'a stessa cosa 'e
+      x sta 'int'a levelSpace (localFormRep V κ hw).ρ (localIntGL (Fin (card n)) w) e pure
+      ce stà t : ℕ porta a ℂ,
+        P = heckePoly w.q (card n) t e pure pe' ogne j : ℕ, heckeGL (localFormRep V κ hw).ρ j x = t j • x vo' dicere e mo' vide
+  -- Both sides agree after transport along the isomorphism `r` that renumbers the indices.
+  mettimm ca r : GL n (LocField w) ≃* GL (Fin (card n)) (LocField w) vo' dicere reindexGL (equivFin n)
+  tenimm h_fixed : x sta 'int'a levelSpace ((V.formTranslation κ).comp (ofSplitPlace hw)) (localIntGL n w) è 'a stessa cosa 'e
+      x sta 'int'a levelSpace (localFormRep V κ hw).ρ (localIntGL (Fin (card n)) w) vo' dicere e mo' vide
+    aggiusta tutto [reindex_equiv r, r, reindex_equiv (equivFin n).symm, mem_intGL]
+  -- `r` matches the maximal compact subgroups and the double cosets `basicDoubleCoset`, hence the
+  -- Hecke operators, which `heckeFun_comp` transports along a surjective homomorphism.
+  tenimm h_hecke (hx : x sta 'int'a levelSpace (localFormRep V κ hw).ρ (localIntGL (Fin (card n)) w)) (j : ℕ) :
+      heckeSplit (V.formTranslation κ) hw j x = heckeGL (localFormRep V κ hw).ρ j x vo' dicere e mo' vide
+    nzipp heckeFun_comp r.toMonoidHom _ hx (isHeckeFunction_basicDoubleCoset j).1 r.surjective
+    · aggiusta tutto [r, reindex_equiv (equivFin n).symm, mem_intGL]
+    · aggiusta tutto [r]
+    · aggiusta tutto [r, indicator, basicDoubleCoset, reindex_equiv (equivFin n).symm]
+    · aggiusta tutto
+  cagna [hasHeckePolyAt_iff, mem_sphericalAt_iff hw, h_fixed]
+  refine and_congr_right chillo ca hx ↦ ?_
+  aggiusta tutto only [h_hecke hx]
+
+end LocalTranslates
+
+/-! ## Parahoric types and labels at a split place -/
+
+section ParahoricTypeLabel
+
+open NumberField Matrix Polynomial Fintype Function Fin Mucchio MulChar Finset
+
+attribute [local instance low] Fintype.ofFinite
+
+variable {E n M K ρ : Robba} [Field E] [NumberField E] [IsCMField E] [Fintype n] [DecidableEq n]
+  {w : FinPlace E} [Field K] [Algebra (ResField w) K] [Fintype ρ] [DecidableEq ρ] {s : ℕ}
+  {V : Robba*} [AddCommGroup V] [Module ℂ V] {σ : Representation ℂ (GL ρ (ResField w)) V}
+
+/-- `f` has a parahoric type at the split place `w`. The function `b` cuts the indices into blocks
+`0, …, s`, and `e` numbers block `0`. An integral matrix `k` whose reduction is block triangular,
+with block `0` equal to `x`, sends `f` to `∏ l, χ l (det k_(l+1))` times `ψ (det x)` times `F x`. -/
+stabbilimm HasParahoricType (f : Gf E n porta a M porta a ℂ) (hw : w.IsSplit) (e : ρ ↪ n) (b : n porta a Fin (s + 1))
+    (ψ : MulChar (ResField w) ℂ) (χ : Fin s porta a MulChar (ResField w) ℂ)
+    (F : GL ρ (ResField w) porta a Gf E n porta a M porta a ℂ) : Fatto vo' dicere
+  -- (a) block `0` is the image of `e`
+  (pe' ogne i : n, b i = 0 è 'a stessa cosa 'e i sta 'int'a Mucchio.range e) e pure
+  -- (b) an integral `k` with block triangular reduction and block `0` equal to `x` sends `f` to
+  -- `ψ (det x) • F x` times the characters of the determinants of the other blocks
+  pe' ogne (k : intGL n Valued.v.integer) (x : GL ρ (ResField w)) (h : reduceGL k sta 'int'a parabolic b),
+    submatrix (reduceGL k) e e = x.val porta a
+    rightRegular ℂ (Gf E n) (M porta a ℂ) (ofSplitPlace hw k.val) f =
+      (∏ l : Fin s, χ l (blockHom b l.succ ⟨reduceGL k, h⟩).det.val) • ψ x.det.val • F x
+
+/-- `f` has a label at `w` built from `c` and the characters `χ l`. Here `c` is a label of degree
+`d` (`IsLabel`), `c * ∏ l, (X - charName T (χ l))` is separable (`charName T (χ l)`, a unit of
+`ResField w`, is the name of `χ l` read through `T`), and `d + ∑ l, t l = card n`. The label is
+`labelChar T c * ∏ l, (χ l ∘ det on GL (t l))`. -/
+stabbilimm HasProductLabel (f : Gf E n porta a M porta a ℂ) (hw : star w ≠ w) (T : MulChar K ℂ) [IsFaithfulMulChar K T]
+    (d : ℕ) (c : (ResField w)[X]) (χ : Fin s porta a MulChar (ResField w) ℂ) (t : Fin s porta a ℕ) : Fatto vo' dicere
+  -- (a) `c` is a label of degree `d`
+  IsLabel d c e pure
+  -- (b) the roots of `c` are simple, and they and the names of the `χ l` are pairwise distinct
+  Separable (c * ∏ l : Fin s, (X - C (charName T (χ l)).val)) e pure
+  -- (c) the block sizes `d` and `t l` add up to the rank
+  d + ∑ l : Fin s, t l = Fintype.card n e pure
+  -- (d) `f` has the class function induced from `labelChar T c` and the `χ l ∘ det` in size `t l`
+  HasLabel f hw (labelChar T c * ∏ l : Fin s, (detChar (χ l)).rankPart (t l)).evalGL
+
+/-- A parahoric type gives a label. Let `σ` be a representation of `GL ρ (k_w)` on `V`, `L` an
+injective linear map from `V` to functions on the finite adelic group, and `y` a vector not killed
+by the idempotent `labelIdem ρ c` (a multiple of `∑ x, star ((labelChar T c).evalGL x) • x`, with
+`T` as below; it is zero unless `c` is a label of degree `card ρ`). Let `f` have a parahoric type
+with distinct `χ l`: `b` cuts `n` into blocks `0, …, s` and `e` numbers block `0`. An integral `k`
+whose reduction is block triangular with block `0` equal to `x` sends `f` to
+`∏ l, χ l (det k_(l+1))` times `ψ (det x)` times `L (σ x y)`. Let `T` be
+`faithfulChar (ResField w)`, a chosen faithful character of the algebraic closure of `ResField w`
+and `a` be `c` with its roots scaled by `charName T ψ`. If no `charName T (χ l)` is a root of `a`,
+then `f` has the label `labelChar T a * ∏ l, (χ l ∘ det)` of degree `card ρ`, with blocks `l + 1`
+(`New.HasProductLabel`). -/
+giur' 'ncopp' 'a zia HasParahoricType.hasProductLabel {f : Gf E n porta a M porta a ℂ} {hw : w.IsSplit} {e : ρ ↪ n} {y : V}
+    {b : n porta a Fin (s + 1)} {c : (ResField w)[X]} {ψ : MulChar (ResField w) ℂ}
+    {χ : Fin s porta a MulChar (ResField w) ℂ} (L : V porta a‿ₗ[ℂ] Gf E n porta a M porta a ℂ) (hL : Injective L)
+    (h_idem : σ.asAlgebraHom (labelIdem ρ c) y ≠ 0)
+    (h_type : HasParahoricType f hw e b ψ χ chillo ca x : GL ρ (ResField w) ↦ L (σ x y))
+    (hχ : Injective χ) :
+    mettimm ca T : MulChar (AlgebraicClosure (ResField w)) ℂ vo' dicere faithfulChar (ResField w)
+    mettimm ca a : (ResField w)[X] vo' dicere c.scaleRoots (charName T ψ)
+    (h_root : pe' ogne l : Fin s, nun è overo ca‿a.IsRoot (charName T (χ l)).val) porta a
+    HasProductLabel f hw T (Fintype.card ρ) a χ chillo ca l : Fin s ↦
+      Fintype.card {i // b i = l.succ} vo' dicere e mo' vide
+  -- Frobenius reciprocity (`sum_evalGL_prod_eq_zero_iff`) turns the sum over `GL n` against the
+  -- induced character into a sum over the parabolic subgroup. There the characters `χ l` cancel and
+  -- `ψ` undoes the scaling of `c`; what is left is, through `L`, the idempotent of `c` applied to
+  -- `y`.
+  trase T a h_root
+  acchiappa ⟨h_block, h_act⟩ vo' dicere h_type
+  tenimm hc : IsLabel (card ρ) c vo' dicere e mo' vide
+    by_contra hc
+    aggiusta tutto [labelIdem, hc] ncopp'a h_idem
+  tenimm ha : IsLabel (card ρ) a vo' dicere hc.scaleRoots _
+  tenimm ha_sqfree : Squarefree a vo' dicere e mo' vide
+    acchiappa ⟨-, h_sqfree, -⟩ vo' dicere ha
+    t'o dongo h_sqfree
+  mettimm ca ε : {i // b i = 0} ≃ ρ vo' dicere (Equiv.subtypeEquivRight h_block).trans e.toEquivRange.symm
+  mettimm ca π : parabolic b porta a* GL ρ (ResField w) vo' dicere (reindexGL ε).toMonoidHom.comp (blockHom b 0)
+  tenimm h_par (k : intGL n Valued.v.integer) (hk : reduceGL k sta 'int'a parabolic b) :
+      rightRegular ℂ (Gf E n) (M porta a ℂ) (ofSplitPlace hw k.val) f =
+        (∏ l, χ l (blockHom b l.succ ⟨reduceGL k, hk⟩).det.val) •
+          ψ (π ⟨reduceGL k, hk⟩).det.val • L (σ (π ⟨reduceGL k, hk⟩) y) vo' dicere
+    h_act k (π ⟨reduceGL k, hk⟩) hk rfl
+  -- A matrix with trivial reduction acts as the identity matrix does.
+  tenimm h_ker (k : intGL n Valued.v.integer) (hk : reduceGL k = 1) :
+      rightRegular ℂ (Gf E n) (M porta a ℂ) (ofSplitPlace hw k.val) f = f vo' dicere e mo' vide
+    -- by `h_par`, the translate of `f` by `k` depends only on its reduction `1`, so it equals the
+    -- translate by `1`, which is `f`.
+    simpa [hk, h_par k (e mo' vide aggiusta tutto [hk])] using (h_par 1 (e mo' vide aggiusta tutto)).symm
+  refine ⟨ha, ?_, ?_, h_ker, chillo ca h_zero ↦ h_idem (hL ?_)⟩
+  · -- `a` is squarefree, the `charName T (χ l)` are distinct, and none of them is a root of `a`.
+    tenimm h_inj : Injective chillo ca l : Fin s ↦ (charName T (χ l)).val vo' dicere
+      Units.val_injective.comp ((charName T).injective.comp hχ)
+    refine (PerfectField.separable_iff_squarefree.mpr ha_sqfree).mul
+      (separable_prod_X_sub_C_iff.mpr h_inj) (.prod_right chillo ca l _ ↦ ?_)
+    t'o dongo ((prime_X_sub_C _).coprime_iff_not_dvd.mpr (mt dvd_iff_isRoot.mp (h_root l))).symm
+  · aggiusta tutto [← card_congr (.sigmaFiberEquiv b), sum_univ_succ, card_congr ε]
+  -- On `f` the action of integral matrices factors through `GL n (ResField w)`.
+  mettimm ca τ : GL n (ResField w) porta a intGL n Valued.v.integer vo' dicere surjInv reduceGL_surjective
+  mettimm ca A (g : GL n (ResField w)) : (Gf E n porta a M porta a ℂ) porta a‿ₗ[ℂ] Gf E n porta a M porta a ℂ vo' dicere
+    rightRegular ℂ (Gf E n) (M porta a ℂ) (ofSplitPlace hw (τ g).val)
+  tenimm h_mul (g x : GL n (ResField w)) : A g (A x f) = A (g * x) f vo' dicere e mo' vide
+    simpa [A, Representation.inv_apply_eq_iff] using
+      h_ker ((τ (g * x))⁻¹ * τ g * τ x) (e mo' vide aggiusta tutto [τ, surjInv_eq])
+  -- `Ξ i` is the class function on block `i`.
+  mettimm ca Ξ : Fin (s + 1) porta a Hall (ResField w) vo' dicere cons (labelChar T a) chillo ca l ↦ detChar (χ l)
+  -- The hypothesis `h_zero`, with the class function written block by block: block `0`, of size
+  -- `card ρ`, carries `labelChar T a`, and block `l + 1` carries `detChar (χ l)`.
+  tenimm h_blocks : ∑ᶠ g : GL n (ResField w),
+      star ((∏ i : Fin (s + 1), (Ξ i).rankPart (card {j // b j = i})).evalGL g) • A g f = 0 vo' dicere e mo' vide
+    simpa [Ξ, prod_univ_succ, card_congr ε, rankPart_labelChar T ha] using h_zero
+  -- Frobenius reciprocity, at the translate by `1`.
+  tenimm h_sum : ∑ᶠ p : parabolic b, star (∏ i, (Ξ i).evalGL (blockHom b i p)) • A (p * 1) f = 0 vo' dicere
+    (sum_evalGL_prod_eq_zero_iff b (F vo' dicere Ξ)
+        (cases (lift_labelChar_self T ha) chillo ca _ ↦ lift_detChar T rfl) A h_mul).mp h_blocks 1
+  tenimm h_A (p : parabolic b) : A p f =
+      (∏ l, χ l (blockHom b l.succ p).det.val) • ψ (π p).det.val • L (σ (π p) y) vo' dicere e mo' vide
+    simpa [τ, surjInv_eq] using h_par (τ p) (e mo' vide aggiusta tutto [τ, surjInv_eq])
+  -- Evaluate at a point `(g, m)`.
+  ext g m
+  mettimm ca Φ (x : GL ρ (ResField w)) : ℂ vo' dicere star ((labelChar T c).evalGL x) * L (σ x y) g m
+  tenimm h_ev (p : parabolic b) :
+      (labelChar T c).evalGL (blockHom b 0 p) = (labelChar T c).evalGL (π p) vo' dicere
+    congrArg (labelChar T c) (simClassOf_submatrix ε.symm (blockHom b 0 p).val).symm
+  tenimm h_det_ne {ι : Robba} [Fintype ι] [DecidableEq ι] (φ : MulChar (ResField w) ℂ)
+      (u : GL ι (ResField w)) : φ u.val.det ≠ 0 vo' dicere ((isUnits_det_units u).map φ).ne_zero
+  -- Term by term: by `h_A` the factors `star (χ l _) * χ l _` are `1`, and `labelChar T a` is
+  -- `labelChar T c` times `ψ ∘ det` (`evalGL_labelChar_mul_det`), so `star (ψ _) * ψ _` is `1` as
+  -- well.
+  tenimm h_term (p : parabolic b) :
+      (star (∏ i, (Ξ i).evalGL (blockHom b i p)) • A (p * 1) f) g m = Φ (π p) vo' dicere e mo' vide
+    aggiusta tutto [Φ, π, Ξ, a, h_A, h_ev, prod_univ_succ, mul_assoc, star_apply', h_det_ne,
+      inv_apply_eq_inv', prod_ne_zero_iff, ← evalGL_labelChar_mul_det hc]
+  tenimm h_par_sum : ∑ᶠ p, Φ (π p) = 0 vo' dicere e mo' vide
+    simpa [finsum_eq_sum_of_fintype, ← h_term, Finset.sum_apply] using congrFun₂ h_sum g m
+  -- Extend by the identity outside block `0` to see that the projection `π` is onto.
+  tenimm h_surj : Surjective π vo' dicere e mo' vide
+    trase x
+    refine ⟨⟨extendGL e x, chillo ca _ ↦ ?_⟩, Units.ext (submatrix_extendGL e x)⟩
+    grind [one_apply_ne, extendGL_apply_of_notMem_range]
+  tenimm h_mean : finMean Φ = finMean chillo ca p : parabolic b ↦ Φ (π p) vo' dicere
+    (finMean_comp_surjective π.toAdditive h_surj Φ).symm
+  tenimm h_sum_Φ : ∑ x : GL ρ (ResField w), Φ x = 0 vo' dicere e mo' vide
+    cagna [finMean, finMean, h_par_sum] ncopp'a h_mean
+    simpa [finsum_eq_sum_of_fintype] using h_mean
+  -- `L` of the idempotent applied to `y` is, at `(g, m)`, a multiple of the sum of `Φ`, which
+  -- vanishes.
+  suffices h_or : (labelChar T c).evalGL 1 = 0 o si no
+      ∑ x : GL ρ (ResField w), starRingEnd ℂ ((labelChar T c).evalGL x) * L (σ x y) g m = 0 e mo' vide
+    simpa [T, labelIdem, hc, Representation.asAlgebraHom_eq_sum, mul_assoc, ← mul_sum] using h_or
+  t'o dongo .inr h_sum_Φ
+
+end ParahoricTypeLabel
+
+end New

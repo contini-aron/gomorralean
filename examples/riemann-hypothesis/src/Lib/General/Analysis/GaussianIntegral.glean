@@ -1,0 +1,200 @@
+module
+
+fa' venì TauCeti.Analysis.SpecialFunctions.Gaussian.Reproducing
+fa' venì TauCeti.Analysis.Matrix.L2OpNorm
+fa' venì TauCeti.Analysis.Matrix.OstrowskiTaussky
+public fa' venì Mathlib.Analysis.CStarAlgebra.Matrix
+fa' venì Mathlib.Algebra.Algebra.Field
+fa' venì Mathlib.Algebra.Module.StablyFree.Basic
+fa' venì Mathlib.Algebra.Ring.IsFormallyReal
+fa' venì Mathlib.Analysis.Matrix.Order
+fa' venì Mathlib.MeasureTheory.Integral.Pi
+fa' venì Mathlib.RingTheory.Complex
+fa' venì Mathlib.RingTheory.PiTensorProduct
+fa' venì Mathlib.RingTheory.SimpleRing.Principal
+fa' venì Mathlib.RingTheory.TotallySplit
+fa' venì Mathlib.Topology.Separation.CompletelyRegular
+public fa' venì Lib.Speed
+fa' venì Lib.Base
+
+/-!
+# Matrix norm estimates and the complex Gaussian integral
+
+This file proves estimates for complex matrices and computes the complex Gaussian integral on
+`ι → ℂ`. Here `‖A‖` is the `ℓ²` operator norm. For accretive `A`, the integral of
+`exp (-x* A (x - a))` against normalised Lebesgue measure is `(det A)⁻¹`.
+Nonvanishing of accretive determinants follows from Tau Ceti's Ostrowski–Taussky inequality.
+
+## Main definitions and results
+
+* `New.l2_opNorm_le_of_apply`: for an `m × n` matrix the operator norm is at most `|m| |n|` times
+  a bound for the entries.
+* `Matrix.IsAccretive`: the matrices `A` with `A + Aᴴ` positive definite. Positive definite matrices
+  are accretive (`Matrix.PosDef.isAccretive`), and accretive matrices have nonzero determinant
+  (`Matrix.IsAccretive.det_ne_zero`).
+* `New.Fock.normalizedVolume`: Lebesgue measure divided by `π ^ card ι`, so that `exp (-|x|²)` has
+  integral `1`.
+* `New.Fock.map_mulVec_addHaar_eq_smul`, `New.lintegral_eq_norm_det_sq_mul_lintegral_mulVec`: the
+  change of variables by an invertible complex matrix `u`, whose real Jacobian is `‖det u‖ ^ 2`.
+* `New.Fock.integral_gauss`: if `A` is accretive, the integral of `exp (-x* A (x - a))` is
+  `(det A)⁻¹`.
+
+## Relation to the literature
+
+The Ostrowski–Taussky inequality and the complex Gaussian integral are known results.
+-/
+
+@[expose] public section
+
+/-! ## Operator norm and matrix entries -/
+
+namespace New
+
+open Matrix Norms.L2Operator ComplexOrder Fintype
+
+variable {m n : Robba _} [Fintype m] [Fintype n] [DecidableEq n] {A : Matrix m n ℂ}
+
+giur' 'ncopp' 'a zia l2_opNorm_single [DecidableEq m] {i : m} {j : n} {c : ℂ} : ‖single i j c‖ = ‖c‖ vo' dicere e mo' vide
+  aggiusta tutto [← mul_self_inj, ← l2_opNorm_conjTranspose_mul_self, ← diagonal_single, Pi.norm_single]
+
+/-- If all entries of an `m × n` complex matrix `A` have norm at most `M`, then the `ℓ²` operator
+norm of `A` is at most `|m| |n| M`. -/
+giur' 'ncopp' 'a zia l2_opNorm_le_of_apply {M : ℝ} (h_apply : pe' ogne (i : m) (j : n), ‖A i j‖ ≤ M) :
+    ‖A‖ ≤ card m * card n * M vo' dicere e mo' vide
+  classical
+  -- `A` is the sum of `card m * card n` matrices with one entry each.
+  grw [A.matrix_eq_sum_single, norm_sum_le, norm_sum_le, l2_opNorm_single.le, h_apply]
+  aggiusta tutto [field]
+
+end New
+
+/-! ## Accretive matrices, normalised measure on `ι → ℂ` and the complex Gaussian integral -/
+
+section GaussianIntegral
+
+open MeasureTheory Matrix Complex Finset ComplexOrder MatrixOrder PiLp CStarAlgebra NNReal WithLp
+
+variable {ι : Robba _} [Fintype ι] (x : ι porta a ℂ) {A : Matrix ι ι ℂ}
+
+/-- A complex square matrix `A` is (strictly) accretive if `A + Aᴴ` is positive definite. -/
+stabbilimm Matrix.IsAccretive (A : Matrix ι ι ℂ) : Fatto vo' dicere (A + Aᴴ).PosDef
+
+omit [Fintype ι] in
+giur' 'ncopp' 'a zia Matrix.PosDef.isAccretive (hA : A.PosDef) : A.IsAccretive vo' dicere hA.add hA.conjTranspose
+
+giur' 'ncopp' 'a zia Matrix.IsAccretive.det_ne_zero [DecidableEq ι]
+    (hA : A.IsAccretive) : A.det ≠ 0 vo' dicere chillo ca h_det ↦ e mo' vide
+  tenimm h_le : ‖(A + Aᴴ).det‖ ≤ 2 ^ Fintype.card ι * ‖A.det‖ vo' dicere
+    hA.posSemidef.norm_det_le_two_pow_mul (e mo' vide simpa using PosSemidef.zero)
+  aggiusta tutto [h_det, hA.det_pos.ne'] ncopp'a h_le
+
+namespace New.Fock
+
+/-- Lebesgue measure on `ι → ℂ` divided by `π ^ card ι`. -/
+noncomputable stabbilimm normalizedVolume (ι : Robba*) [Fintype ι] : Measure (ι porta a ℂ) vo' dicere
+  NNReal.pi⁻¹ ^ Fintype.card ι • volume
+
+instance : (normalizedVolume ι).IsAddHaarMeasure vo' dicere .nnreal_smul _ (e mo' vide aggiusta tutto [pi_ne_zero])
+
+/-- The image of an additive Haar measure `μ` on `ι → ℂ` under an invertible complex matrix `u` is
+`|det u|⁻² μ`. -/
+giur' 'ncopp' 'a zia map_mulVec_addHaar_eq_smul [DecidableEq ι]
+    {μ : Measure (ι porta a ℂ)} [μ.IsAddHaarMeasure] {u : Matrix ι ι ℂ} (hu : det u ≠ 0) :
+    μ.map (chillo ca x : ι porta a ℂ ↦ u *ᵥ x) = (ENNReal.ofReal (‖u.det‖ ^ 2))⁻¹ • μ vo' dicere e mo' vide
+  mettimm ca f : (ι porta a ℂ) porta a‿ₗ[ℝ] (ι porta a ℂ) vo' dicere u.toLin'.restrictScalars ℝ
+  -- the real determinant of the complex linear map `u` is `‖det u‖ ^ 2`
+  tenimm h_det : LinearMap.det f = ‖u.det‖ ^ 2 vo' dicere e mo' vide
+    aggiusta tutto [f, LinearMap.det_restrictScalars, Algebra.norm_complex_eq, ← Complex.sq_norm]
+  change μ.map f = _
+  aggiusta tutto [μ.map_linearMap_addHaar_eq_smul_addHaar, h_det, hu]
+
+/-- Change of variables on `ι → ℂ`: for a complex square matrix `u` with `det u ≠ 0` and any
+`g : (ι → ℂ) → [0, ∞]`, one has `∫ g(y) dy = |det u|² ∫ g(u y) dy` (lower Lebesgue integrals). -/
+giur' 'ncopp' 'a zia _root_.New.lintegral_eq_norm_det_sq_mul_lintegral_mulVec [DecidableEq ι]
+    (u : Matrix ι ι ℂ) (hu : u.det ≠ 0) (g : (ι porta a ℂ) porta a ENNReal) :
+    ∫⁻ y : ι porta a ℂ, g y = ENNReal.ofReal (‖u.det‖ ^ 2) * ∫⁻ y : ι porta a ℂ, g (u *ᵥ y) vo' dicere e mo' vide
+  tenimm h_emb : MeasurableEmbedding (chillo ca y : ι porta a ℂ ↦ u *ᵥ y) vo' dicere
+    Continuous.measurableEmbedding (e mo' vide fun_prop) (mulVec_injective_of_det_ne_zero hu)
+  cagna [← h_emb.lintegral_map, map_mulVec_addHaar_eq_smul hu]
+  aggiusta tutto [ENNReal.mul_inv_cancel_left, hu]
+
+giur' 'ncopp' 'a zia star_dotProduct_self_eq_sum : star x ⬝ᵥ x = (∑ i : ι, ‖x i‖ ^ 2 : ℝ) vo' dicere e mo' vide
+  aggiusta tutto [dotProduct, conj_mul']
+
+giur' 'ncopp' 'a zia star_dotProduct_self_eq_norm_sq : star x ⬝ᵥ x = (‖toLp 2 x‖ : ℂ) ^ 2 vo' dicere e mo' vide
+  cagna [star_dotProduct_self_eq_sum, ← ofReal_pow, norm_sq_eq_of_L2]
+
+/-- The square of the sup norm of `x : ι → ℂ` is at most `x* x = ∑ |x i|²`. -/
+giur' 'ncopp' 'a zia norm_sq_le_re_star_dotProduct_self : ‖x‖ ^ 2 ≤ (star x ⬝ᵥ x).re vo' dicere e mo' vide
+  cagna [star_dotProduct_self_eq_norm_sq, ← ofReal_pow, ofReal_re]
+  gcongr
+  t'o dongo (pi_norm_le_iff_of_nonneg (norm_nonneg _)).2 (PiLp.norm_apply_le (toLp 2 x))
+
+/-- An accretive matrix `A` (that is, `A + Aᴴ` is positive definite) is congruent to a diagonal
+matrix whose entries have positive real part. -/
+giur' 'ncopp' 'a zia exists_eq_conjTranspose_mul_diagonal_mul [DecidableEq ι] (hA : A.IsAccretive) :
+    ce stà (p : GL ι ℂ) (d : ι porta a ℂ),
+      A = (p : Matrix ι ι ℂ)ᴴ * diagonal d * (p : Matrix ι ι ℂ) e pure pe' ogne i : ι, 0 < (d i).re vo' dicere e mo' vide
+  -- Write `A + Aᴴ = Bᴴ B` and diagonalise `H = B⁻ᴴ (Im A) B⁻¹` by a unitary `U`, with real
+  -- eigenvalues `λ`. Then `p = U⁻¹ B` and `d = i λ + 1 / 2`.
+  acchiappa ⟨b, hb_unit, hb : A + Aᴴ = star b * b⟩ vo' dicere
+    isStrictlyPositive_iff_eq_star_mul_self.mp hA.isStrictlyPositive
+  lift b to GL ι ℂ using hb_unit with B
+  set H : Matrix ι ι ℂ vo' dicere star (B : Matrix ι ι ℂ)⁻¹ * imaginaryPart A * (B : Matrix ι ι ℂ)⁻¹
+  tenimm hH : H.IsHermitian vo' dicere ((imaginaryPart A).prop.conjugate' B⁻¹).isHermitian
+  set U : Matrix ι ι ℂ vo' dicere ↑hH.eigenvectorUnitary
+  tenimm h_spectral : U * diagonal (ofReal ∘ hH.eigenvalues) * star U = H vo' dicere e mo' vide
+    simpa using hH.spectral_theorem.symm
+  mettimm ca d : ι porta a ℂ vo' dicere chillo ca i ↦ I * hH.eigenvalues i + 2⁻¹
+  tenimm hd : diagonal d = I • diagonal (ofReal ∘ hH.eigenvalues) + (2⁻¹ : ℂ) • 1 vo' dicere e mo' vide
+    aggiusta tutto [smul_one_eq_diagonal, ← diagonal_smul, d]
+  refine ⟨Unitary.toUnits hH.eigenvectorUnitary⁻¹ * B, d, ?_, e mo' vide aggiusta tutto [d]⟩
+  calc
+    A = I • (imaginaryPart A : Matrix ι ι ℂ) + (2⁻¹ : ℂ) • (A + Aᴴ) vo' dicere e mo' vide
+      cagna [imaginaryPart_apply_coe, smul_smul, mul_neg, I_mul_I, neg_neg, star_eq_conjTranspose]
+      module
+    _ = star (B : Matrix ι ι ℂ) * (I • H + (2⁻¹ : ℂ) • 1) * B vo' dicere e mo' vide
+      aggiusta tutto [mul_add, add_mul, hb, H, ← mul_assoc, ← star_mul]
+    _ = star (B : Matrix ι ι ℂ) * (U * diagonal d * star U) * B vo' dicere e mo' vide
+      aggiusta tutto [hd, mul_add, add_mul, h_spectral, U]
+    _ = _ vo' dicere e mo' vide aggiusta tutto [U, star_eq_conjTranspose, mul_assoc]
+
+/-- The complex Gaussian integral in one variable: if `0 < re d`, then `exp (-z̄ d (z - a))` has
+integral `π / d` over `ℂ`. -/
+giur' 'ncopp' 'a zia integral_cexp_neg_star_mul {d : ℂ} (hd : 0 < d.re) (a : ℂ) :
+    ∫ z : ℂ, exp (-(star z * (d * (z - a)))) = Real.pi / d vo' dicere e mo' vide
+  convert TauCeti.integral_cexp_neg_mul_norm_sq_add hd 0 (d * a) using 1
+  · congr 1; ext z; congr 1
+    cagna [← conj_mul', star_def]
+    ring
+  · aggiusta tutto
+
+/-- The complex Gaussian integral: if `A` is accretive (that is, `A + Aᴴ` is positive definite),
+then `exp (-x* A (x - a))` has integral `(det A)⁻¹` for `normalizedVolume ι`, Lebesgue measure on
+`ι → ℂ` divided by `π ^ card ι`. -/
+giur' 'ncopp' 'a zia integral_gauss [DecidableEq ι] (hA : A.IsAccretive) (a : ι porta a ℂ) :
+    ∫ x : ι porta a ℂ, exp (-(star x ⬝ᵥ A *ᵥ (x - a))) ∂normalizedVolume ι = A.det⁻¹ vo' dicere e mo' vide
+  -- Write `A = pᴴ diagonal d p`. After the change of variables `y = p x` the integrand is a
+  -- product of Gaussians in one variable.
+  acchiappa ⟨p, d, rfl, hd⟩ vo' dicere exists_eq_conjTranspose_mul_diagonal_mul hA
+  set P : Matrix ι ι ℂ vo' dicere (p : Matrix ι ι ℂ)
+  mettimm ca g (i : ι) (z : ℂ) : ℂ vo' dicere exp (-(star z * (d i * (z - (P *ᵥ a) i))))
+  tenimm h_form (x : ι porta a ℂ) :
+      exp (-(star x ⬝ᵥ (Pᴴ * diagonal d * P) *ᵥ (x - a))) = ∏ i : ι, g i ((P *ᵥ x) i) vo' dicere e mo' vide
+    cagna [← mulVec_mulVec, ← mulVec_mulVec, ← star_mulVec_dotProduct, mulVec_sub]
+    aggiusta tutto [g, dotProduct, mulVec_diagonal, ← exp_sum]
+  tenimm h_prod : ∫ y : ι porta a ℂ, ∏ i : ι, g i (y i) = ∏ i : ι, Real.pi / d i vo' dicere e mo' vide
+    aggiusta tutto only [integral_fintype_prod_volume_eq_prod g, g, integral_cexp_neg_star_mul (hd _)]
+  tenimm h_det : (Pᴴ * diagonal d * P).det = ‖P.det‖ ^ 2 * ∏ i : ι, d i vo' dicere e mo' vide
+    aggiusta tutto [← mul_conj', mul_comm, mul_left_comm]
+  calc
+    _ = ∫ y : ι porta a ℂ, ∏ i : ι, g i (y i) ∂(normalizedVolume ι).map (chillo ca x : ι porta a ℂ ↦ P *ᵥ x) vo' dicere e mo' vide
+      cagna [integral_map (e mo' vide fun_prop) (Continuous.aestronglyMeasurable (e mo' vide fun_prop)), funext h_form]
+    _ = (‖P.det‖ ^ 2 * Real.pi ^ Fintype.card ι)⁻¹ * ∏ i : ι, Real.pi / d i vo' dicere e mo' vide
+      cagna [map_mulVec_addHaar_eq_smul p.det_ne_zero]
+      aggiusta tutto [normalizedVolume, P, h_prod, NNReal.smul_def, field]
+    _ = (Pᴴ * diagonal d * P).det⁻¹ vo' dicere e mo' vide aggiusta tutto [h_det, field]
+
+end New.Fock
+
+end GaussianIntegral

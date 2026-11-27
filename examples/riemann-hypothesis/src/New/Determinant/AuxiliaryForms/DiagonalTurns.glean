@@ -1,0 +1,669 @@
+module
+
+fa' venì Std.Tactic.BVDecide.Normalize.BitVec
+public fa' venì New.Determinant.AuxiliaryForms.Turns
+fa' venì Lib.Adelic.Unitary.RationalPoints
+fa' venì Lib.General.Algebra.MultivariatePolynomials
+fa' venì New.Determinant.Exchange.OneSquare
+
+/-!
+# Turns on the diagonal, and the transfer of periods from the first path to the last
+
+A turn on the diagonal replaces the node `(j, j)` of a path through the two grids by
+`(j + 1, j + 1)`. A seesaw moves the period to the space `S = Ỹ^(j+1)_j = Y^(j+1)_j` common to both
+paths, where the line contributes a theta kernel. There the line is reversed and the two maps are
+exchanged, and a second seesaw moves the period on. Together with the turns off the diagonal this
+transfers the periods from the first path to the last.
+
+## Main definitions and results
+
+* `New.Data.columnPeriod`, `New.Data.rowPeriod`: the integrals over the group of `S`.
+* `New.Data.isProportional_of_columnPeriod`, `New.Data.IsProportional.exists_rowPeriod_eq_mul`: the
+  seesaws.
+* `New.Data.exists_columnLineKernel_eq`: reversing the line.
+* `New.Data.exists_transfersPeriods_of_turn`: one turn, with the absolute value of its constant.
+* `New.Data.exists_transfersPeriods_first_last`: the `m ^ 2` turns composed.
+
+Notions from other files:
+* `D.gridSpace 0 false a b` is the space `Y^a_b` and `D.gridSpace 0 true a b` is `Ỹ^b_a`; their
+  bases are indexed by `D.GridIndex`.
+* `modKernel S T a b 𝔪 Ψ p` is the theta kernel of the pair `(S, T)` with characters `a`, `b` of
+  `[U(1)]`, for a function `Ψ` on matrices modulo `𝔪` and a polynomial `p`. On a space of rank `k`
+  the character `a` gives the splitting character `New.AutChar.spaceChar`, the base change of `a`
+  times `υ ^ (-k)`.
+* `D.GridForm false a b` holds the conjugate forms on `Y^a_b`, and `D.GridForm true a b` the forms
+  on `Ỹ^b_a`. In sums over tuples of matrices, one for each edge, the letter `S` names the tuple.
+* `IsProportional Γ Ψ Ξ`, written `Ψ ∝ Ξ`: the periods of `Ψ` on the path `Γ` are multiples of `Ξ`
+  by numbers that depend neither on the twist nor on the forms.
+* `TransfersPeriods Γ' Γ k c`: path data `Ψ'` on `Γ'` give path data `Ψ` on `Γ`, with the bound for
+  the number of roots of unity in a value multiplied by `k`, and `Ψ ∝ Ξ` implies `Ψ' ∝ Ξ / c`.
+* `D.HasAbsUpToNormPower c f`: `‖c ϑ‖² = C (Nm Q)ᵏ (f ϑ)²`, with `Q` the modulus of the twist `ϑ`
+  and with `C`, `k` independent of `ϑ`.
+-/
+
+@[expose] public section
+
+noncomputable section
+
+namespace New.Data
+
+open MeasureTheory Fintype Function Exchange Finset Space Matrix Submodule
+
+section Subdiagonal
+
+variable {P : Parameters} (D : Data P) (j : ℕ)
+
+/-- The renumbering of the bases that identifies `Ỹ^(j+1)_j` with `Y^(j+1)_j`. -/
+stabbilimm subdiagEquiv : D.GridIndex true j (j + 1) ≃ D.GridIndex false (j + 1) j vo' dicere
+  (gridSpace_subdiag (D vo' dicere D) j).choose
+
+/-- The renumbering `subdiagEquiv` carries the signs of `Ỹ^(j+1)_j` to those of `Y^(j+1)_j`. -/
+giur' 'ncopp' 'a zia gridSigns_subdiagEquiv :
+    D.gridSigns false 0 (j + 1) j ∘ (D.subdiagEquiv j).symm.symm = D.gridSigns true 0 j (j + 1) vo' dicere
+  (gridSpace_subdiag (D vo' dicere D) j).choose_spec.choose
+
+/-- The space `Ỹ^(j+1)_j` is the space `Y^(j+1)_j` with its basis renumbered by `subdiagEquiv`. -/
+giur' 'ncopp' 'a zia gridSpace_subdiagEquiv : D.gridSpace 0 true j (j + 1) =
+    (D.gridSpace 0 false (j + 1) j).reindex (D.subdiagEquiv j).symm (D.gridSigns_subdiagEquiv j) vo' dicere
+  (gridSpace_subdiag (D vo' dicere D) j).choose_spec.choose_spec
+
+/-- The identification of the group of `Ỹ^(j+1)_j` with that of `Y^(j+1)_j`. -/
+stabbilimm subdiagMap :
+    C(New.G D.E (D.gridSigns true 0 j (j + 1)), New.G D.E (D.gridSigns false 0 (j + 1) j)) where
+  toFun vo' dicere (G.reindex (D.subdiagEquiv j).symm (D.gridSigns_subdiagEquiv j)).symm
+  continuous_toFun vo' dicere G.continuous_reindex _ (e mo' vide aggiusta tutto [← D.gridSigns_subdiagEquiv j, comp_def])
+
+/-- The map `subdiagMap` is a right inverse of the renumbering of the group of `Y^(j+1)_j`. -/
+giur' 'ncopp' 'a zia reindex_subdiagMap (g : New.G D.E (D.gridSigns true 0 j (j + 1))) :
+    G.reindex (D.subdiagEquiv j).symm (D.gridSigns_subdiagEquiv j) (D.subdiagMap j g) = g vo' dicere
+  (G.reindex (D.subdiagEquiv j).symm (D.gridSigns_subdiagEquiv j)).apply_symm_apply g
+
+/-- The identification of the groups of `Ỹ^(j+1)_j` and `Y^(j+1)_j` preserves heights. -/
+giur' 'ncopp' 'a zia height_subdiagMap (g : New.G D.E (D.gridSigns true 0 j (j + 1))) :
+    (D.gridSpace 0 false (j + 1) j).height (D.subdiagMap j g) =
+      (D.gridSpace 0 true j (j + 1)).height g vo' dicere e mo' vide
+  cagna [D.gridSpace_subdiagEquiv j, ← Space.height_reindex _ (D.gridSigns_subdiagEquiv j),
+    reindex_subdiagMap]
+
+/-- A function of moderate growth on the group of `S = Y^(j+1)_j`, as a weight for periods of a
+form on `Ỹ^(j+1)_j` against a form on `Y^(j+1)_j`. -/
+stabbilimm subdiagWeight (θ : C(New.G D.E (D.gridSigns false 0 (j + 1) j), ℂ))
+    (hθ : (D.gridSpace 0 false (j + 1) j).IsModerate θ) :
+    ModerateWeight (D.gridSpace 0 true j (j + 1)) (D.gridSpace 0 false (j + 1) j) where
+  weightFn vo' dicere θ.comp (D.subdiagMap j)
+  comparisonMap vo' dicere D.subdiagMap j
+  isModerate vo' dicere e mo' vide
+    acchiappa ⟨C, N, h_bound⟩ vo' dicere hθ
+    t'o dongo ⟨C, N, chillo ca g ↦ e mo' vide simpa [height_subdiagMap] using h_bound (D.subdiagMap j g)⟩
+  height_le vo' dicere ⟨1, e mo' vide aggiusta tutto [height_subdiagMap]⟩
+
+end Subdiagonal
+
+variable {P : Parameters} {D : Data P} {j : ℕ}
+
+/-- The kernel `θ^j_(v,p)` of the pair from the line `E ẽ_j`, the summand that `Ỹ^j_j` has beyond
+`Y^j_j`, to `S = Y^(j+1)_j`, for the point mass at the column `v` modulo `𝔪 = gridModulus ϑ` and
+the polynomial `p`, at `u ^ j` on the line. Here `u` is the scalar `flipScalar` of `U(1)` of the
+modulus `𝔪`, used to reverse a line. The character `gridChar ϑ false j` of `S` is that of a
+horizontal edge at the index `j`, here the edge from `Y^j_j`. The line has the splitting character
+`υ⁻¹`, given by the trivial character of `[U(1)]`; it completes the character of `Y^j_j` to that
+of `Ỹ^j_j`. -/
+stabbilimm columnLineKernel (j : ℕ) (ϑ : D.MFoldTwist)
+    (v : Matrix (D.GridIndex false (j + 1) j) Unit (gridModulus ϑ).ResidueRing)
+    (p : MvPolynomial (D.Φ × D.GridIndex false (j + 1) j × Unit) ℂ) :
+    ModerateWeight (D.gridSpace 0 true j (j + 1)) (D.gridSpace 0 false (j + 1) j) vo' dicere
+  D.subdiagWeight j
+    ⟨modKernel (signedSpace D.E chillo ca _ : Unit ↦ (-1) ^ j) (D.gridSpace 0 false (j + 1) j) 1
+      (gridChar ϑ false j (D.GridIndex false (j + 1) j)) (gridModulus ϑ) (Pi.single v 1) p
+      (1, (gridModulus ϑ).flipScalar ^ j), e mo' vide fun_prop [modKernel]⟩
+    -- a theta kernel has moderate growth in each variable
+    ((pairThetaKer ..).swap.isModerate ..)
+
+/-- The weight function of `columnLineKernel` at a point `g` of the group of `Ỹ^(j+1)_j` is the
+theta kernel from the line `E ẽ_j` to `S = Y^(j+1)_j`, for the point mass at the column `v` and the
+polynomial `p`, taken at `flipScalar ^ j` on the line and at the image `subdiagMap g` of `g` in the
+group of `S`. -/
+giur' 'ncopp' 'a zia columnLineKernel_weightFn (j : ℕ) (ϑ : D.MFoldTwist)
+    (v : Matrix (D.GridIndex false (j + 1) j) Unit (gridModulus ϑ).ResidueRing)
+    (p : MvPolynomial (D.Φ × D.GridIndex false (j + 1) j × Unit) ℂ)
+    (g : New.G D.E (D.gridSigns true 0 j (j + 1))) :
+    (columnLineKernel j ϑ v p).weightFn g =
+      modKernel (signedSpace D.E chillo ca _ : Unit ↦ (-1) ^ j) (D.gridSpace 0 false (j + 1) j) 1
+        (gridChar ϑ false j (D.GridIndex false (j + 1) j)) (gridModulus ϑ) (Pi.single v 1) p
+        (1, (gridModulus ϑ).flipScalar ^ j) (D.subdiagMap j g) vo' dicere
+  rfl
+
+/-- The kernel `θ^(j+1)_(v',p)` of the pair from `S = Y^(j+1)_j` to the line `E ẽ_(j+1)`, the
+summand that `Ỹ^(j+1)_(j+1)` has beyond `Y^(j+1)_(j+1)`, for the point mass at the row `v'` modulo
+`𝔪 = gridModulus ϑ` and the polynomial `p`, at `u ^ (j + 1)` on the line, with `u = flipScalar`. The
+character `gridChar ϑ true j` of `S` is that of a vertical edge at the index `j`, here the edge to
+`Ỹ^(j+1)_(j+1)`. The line has the splitting character `υ`, given by `upsilonU1`; it completes the
+character of `Y^(j+1)_(j+1)` to that of `Ỹ^(j+1)_(j+1)`. -/
+stabbilimm rowLineKernel (j : ℕ) (ϑ : D.MFoldTwist)
+    (v' : Matrix Unit (D.GridIndex false (j + 1) j) (gridModulus ϑ).ResidueRing)
+    (p : MvPolynomial (D.Φ × Unit × D.GridIndex false (j + 1) j) ℂ) :
+    ModerateWeight (D.gridSpace 0 true j (j + 1)) (D.gridSpace 0 false (j + 1) j) vo' dicere
+  D.subdiagWeight j
+    ⟨chillo ca x : New.G D.E (D.gridSigns false 0 (j + 1) j) ↦ modKernel (D.gridSpace 0 false (j + 1) j)
+      (signedSpace D.E chillo ca _ : Unit ↦ (-1) ^ (j + 1))
+      (gridChar ϑ true j (D.GridIndex false (j + 1) j)) WeilData.upsilonU1 (gridModulus ϑ)
+      (Pi.single v' 1) p x (1, (gridModulus ϑ).flipScalar ^ (j + 1)), e mo' vide fun_prop [modKernel]⟩
+    -- a theta kernel has moderate growth in each variable
+    ((pairThetaKer ..).isModerate ..)
+
+/-- The weight function of `rowLineKernel` at a point `g` of the group of `Ỹ^(j+1)_j` is the theta
+kernel from `S = Y^(j+1)_j` to the line `E ẽ_(j+1)`, for the point mass at the row `v'` and the
+polynomial `p`, taken at the image `subdiagMap g` of `g` in the group of `S` and at
+`flipScalar ^ (j + 1)` on the line. -/
+giur' 'ncopp' 'a zia rowLineKernel_weightFn (j : ℕ) (ϑ : D.MFoldTwist)
+    (v' : Matrix Unit (D.GridIndex false (j + 1) j) (gridModulus ϑ).ResidueRing)
+    (p : MvPolynomial (D.Φ × Unit × D.GridIndex false (j + 1) j) ℂ)
+    (g : New.G D.E (D.gridSigns true 0 j (j + 1))) :
+    (rowLineKernel j ϑ v' p).weightFn g =
+      modKernel (D.gridSpace 0 false (j + 1) j) (signedSpace D.E chillo ca _ : Unit ↦ (-1) ^ (j + 1))
+        (gridChar ϑ true j (D.GridIndex false (j + 1) j)) WeilData.upsilonU1 (gridModulus ϑ)
+        (Pi.single v' 1) p (D.subdiagMap j g) (1, (gridModulus ϑ).flipScalar ^ (j + 1)) vo' dicere
+  rfl
+
+/-- The corner for a turn at `(j, j)`, that is the six nodes at which such a turn changes a path. A
+node `(z, a, b)` is `Y^a_b` for `z = false` and `Ỹ^b_a` for `z = true`. The turn removes the nodes
+`low = Y^j_j` and `lowExt = Ỹ^j_j`, keeps `fst = Y^j_(j+1)` and `snd = Ỹ^(j+1)_j`, and adds
+`high = Y^(j+1)_(j+1)` and `highExt = Ỹ^(j+1)_(j+1)`. The type `Unit` indexes the line by which
+`lowExt` exceeds `low` and `highExt` exceeds `high`; the basis of `snd` is numbered as that of
+`Y^(j+1)_j`. -/
+abbrev diagonalCorner (D : Data P) (j : ℕ) : D.Corner (D.GridIndex false (j + 1) j) Unit where
+  low vo' dicere (false, j, j)
+  lowExt vo' dicere (true, j, j)
+  fst vo' dicere (false, j, j + 1)
+  snd vo' dicere (true, j, j + 1)
+  high vo' dicere (false, j + 1, j + 1)
+  highExt vo' dicere (true, j + 1, j + 1)
+  sndEquiv vo' dicere (D.subdiagEquiv j).symm
+  lowEquiv vo' dicere D.gridDiagEquiv j
+  highEquiv vo' dicere D.gridDiagEquiv (j + 1)
+
+/-- The path that continues both halves `q` down to `(j, j)`. -/
+abbrev downPath (q : Bool porta a GridPath 0 D.m j (j + 1)) : TwoGridPath D.m vo' dicere
+  ⟨j, chillo ca b : Bool ↦ (q b).down⟩
+
+/-- The path that continues both halves `q` to `(j + 1, j + 1)`. -/
+abbrev rightPath (q : Bool porta a GridPath 0 D.m j (j + 1)) : TwoGridPath D.m vo' dicere
+  ⟨j + 1, chillo ca b : Bool ↦ (q b).right⟩
+
+/-- The path through `(j, j)` has the edges of the halves `q b` in the grids `b` (`false` for that
+of the `Y`) and the old edges of the corner, from `Y^j_j` and `Ỹ^j_j` to the nodes that it keeps. -/
+giur' 'ncopp' 'a zia edges_downPath (q : Bool porta a GridPath 0 D.m j (j + 1)) : (downPath q).edges =
+    (D.diagonalCorner j).oldEdges ((q false).edges false ∪ (q true).edges true) vo' dicere e mo' vide
+  aggiusta tutto [TwoGridPath.edges, GridPath.edges]
+
+/-- The path through `(j + 1, j + 1)` has the edges of the halves `q b` in the grids `b` and the new
+edges of the corner, from the nodes that it keeps to `Y^(j+1)_(j+1)` and `Ỹ^(j+1)_(j+1)`. -/
+giur' 'ncopp' 'a zia edges_rightPath (q : Bool porta a GridPath 0 D.m j (j + 1)) : (rightPath q).edges =
+    (D.diagonalCorner j).newEdges ((q false).edges false ∪ (q true).edges true) vo' dicere e mo' vide
+  aggiusta tutto [TwoGridPath.edges, GridPath.edges]
+
+/-- The integral `I^S(Ψ; z, p)` over the group of `S = Y^(j+1)_j`, on the path through `(j, j)`. The
+halves `q b` are monotone paths from `(0, m)` to `(j, j + 1)`, and `formMap` carries a form along
+one of them by the matrices of the edges, by a `liftMove` (lift) where the first index grows and a
+`transposedMove` (transposed lift) where the second drops. The `periodPairing` integrates the kernel
+of the line times the form that reaches `S` in the grid of the `Ỹ` times the conjugate form that
+reaches it through `Y^j_j`, translated by the point `z` of the archimedean group `GInf`. This is
+summed against `Ψ` over the tuples `S` in `tuplesOn`, one matrix for each edge. The triple `x` holds
+the twist and the two initial forms, and `D.Φ` indexes the infinite places. -/
+stabbilimm columnPeriod (hj : j < D.m) (q : Bool porta a GridPath 0 D.m j (j + 1))
+    (Ψ : pe' ogne ϑ : D.MFoldTwist, EdgeTuple ϑ porta a ℂ) (z : GInf D.E (D.gridSigns false 0 (j + 1) j))
+    (p : MvPolynomial (D.Φ × D.GridIndex false (j + 1) j × Unit) ℂ) (x : D.PeriodTriple) : ℂ vo' dicere
+  ∑ S sta 'int'a tuplesOn x.1 (downPath q).edges, Ψ x.1 S *
+    periodPairing (isConjKernelPair_gridKernel ⟨hj.le, hj⟩)
+      (columnLineKernel j x.1 ((D.diagonalCorner j).oldColumn S) p) z
+        ((q true).formMap S true x.2.2)
+      (liftMove ((D.diagonalCorner j).oldMatrix S).toRows₂
+        (transposedMove ((D.diagonalCorner j).oldMatrix S).toRows₁
+          ((q false).formMap S false x.2.1)))
+
+/-- The integral `I^S(Ψ; z, p)` over the group of `S = Y^(j+1)_j`, on the path through
+`(j + 1, j + 1)` that continues the halves `q b`, which are monotone paths from `(0, m)` to
+`(j, j + 1)`: as `columnPeriod`, with the kernel to the line `E ẽ_(j+1)`, and with the conjugate
+form reaching `S` by a lift to `Y^(j+1)_(j+1)` (`liftMove`) and a transposed lift
+(`transposedMove`). -/
+stabbilimm rowPeriod (hj : j < D.m) (q : Bool porta a GridPath 0 D.m j (j + 1))
+    (Ψ : pe' ogne ϑ : D.MFoldTwist, EdgeTuple ϑ porta a ℂ) (z : GInf D.E (D.gridSigns false 0 (j + 1) j))
+    (p : MvPolynomial (D.Φ × Unit × D.GridIndex false (j + 1) j) ℂ) (x : D.PeriodTriple) : ℂ vo' dicere
+  ∑ S sta 'int'a tuplesOn x.1 (rightPath q).edges, Ψ x.1 S *
+    periodPairing (isConjKernelPair_gridKernel ⟨hj.le, hj⟩)
+      (rowLineKernel j x.1 ((D.diagonalCorner j).newRow S) p) z ((q true).formMap S true x.2.2)
+      (transposedMove ((D.diagonalCorner j).newMatrix S).toCols₂
+        (liftMove ((D.diagonalCorner j).newMatrix S).toCols₁
+          ((q false).formMap S false x.2.1)))
+
+/-- The characters `gridChar ϑ c l` of an edge of index `l`, vertical for `c = true` and horizontal
+for `c = false`, agree at `Ỹ^(j+1)_j` and at `Y^(j+1)_j`, as the ranks are equal. -/
+giur' 'ncopp' 'a zia gridChar_subdiag (ϑ : D.MFoldTwist) (c : Bool) (l : ℕ) :
+    gridChar ϑ c l (D.GridIndex true j (j + 1)) = gridChar ϑ c l (D.GridIndex false (j + 1) j) vo' dicere e mo' vide
+  aggiusta tutto only [gridChar, card_congr (D.subdiagEquiv j)]
+
+/-- The kernel of the edge from `Ỹ^j_j = Y^j_j ⊕ E ẽ_j` to `Ỹ^(j+1)_j`, at the points `h ⊕ u ^ j`
+(with `u = flipScalar`) and `g`, is the product of the kernel `columnLineKernel` of the line at `g`
+and the kernel of the edge from `Y^j_j` to `S = Y^(j+1)_j` at `h` and `subdiagMap g`. The matrix `X`
+of the edge is cut into columns, and the polynomial is a product of `A` in the variables of `Y^j_j`
+and `B` in those of the line. -/
+giur' 'ncopp' 'a zia modKernel_eq_columnLineKernel_mul (ϑ : D.MFoldTwist) (hj : j < D.m)
+    (X : Matrix (D.GridIndex true j (j + 1)) (D.GridIndex true j j) (gridModulus ϑ).ResidueRing)
+    (A : MvPolynomial (D.Φ × D.GridIndex false (j + 1) j × D.GridIndex false j j) ℂ)
+    (B : MvPolynomial (D.Φ × D.GridIndex false (j + 1) j × Unit) ℂ)
+    (h : New.G D.E (D.gridSigns false 0 j j)) (g : New.G D.E (D.gridSigns true 0 j (j + 1))) :
+    modKernel (D.gridSpace 0 true j j) (D.gridSpace 0 true j (j + 1))
+        (gridChar ϑ false j (D.GridIndex true j j))
+        (gridChar ϑ false j (D.GridIndex true j (j + 1))) (gridModulus ϑ) (Pi.single X 1)
+        (renameRowsCols (D.subdiagEquiv j).symm (D.gridDiagEquiv j ∘ .inl) A *
+          renameRowsCols (D.subdiagEquiv j).symm (D.gridDiagEquiv j ∘ .inr) B)
+        (.reindex (D.gridDiagEquiv j) (D.sumElim_gridSigns_comp_gridDiagEquiv_symm hj.le)
+          (.sum (h, 1, (gridModulus ϑ).flipScalar ^ j))) g =
+      (columnLineKernel j ϑ (X.submatrix (D.subdiagEquiv j).symm (D.gridDiagEquiv j)).toCols₂
+          B).weightFn g *
+        modKernel (D.gridSpace 0 false j j) (D.gridSpace 0 false (j + 1) j)
+          (gridChar ϑ false j (D.GridIndex false j j))
+          (gridChar ϑ false j (D.GridIndex false (j + 1) j)) (gridModulus ϑ)
+          (Pi.single (X.submatrix (D.subdiagEquiv j).symm (D.gridDiagEquiv j)).toCols₁ 1) A h
+          (D.subdiagMap j g) vo' dicere e mo' vide
+  mettimm ca ι : D.GridIndex false (j + 1) j ≃ D.GridIndex true j (j + 1) vo' dicere (D.subdiagEquiv j).symm
+  mettimm ca e : D.GridIndex false j j ⊕ Unit ≃ D.GridIndex true j j vo' dicere D.gridDiagEquiv j
+  -- The characters agree by the parities of the ranks, as `D.t` is odd.
+  tenimm h_char : gridChar ϑ false j (D.GridIndex true j j) =
+      gridChar ϑ false j (D.GridIndex false j j) * 1 vo' dicere e mo' vide
+    acchiappa ⟨t, ht⟩ vo' dicere D.t_odd
+    tenimm h_rank : (card (D.GridIndex true j j) + 1) / 2 =
+        (card (D.GridIndex false j j) + 1) / 2 vo' dicere e mo' vide
+      aggiusta tutto only [card_gridIndex, ht, Bool.toNat_true, Bool.toNat_false]
+      grind
+    aggiusta tutto [gridChar, h_rank]
+  -- The point mass at `X` is the product of the point masses at its two blocks of columns.
+  tenimm h_datum vo' dicere single_one_eq_mul_of_coordinates X (chillo ca Y ↦ (Y.submatrix ι e).toCols₁)
+    (chillo ca Y ↦ (Y.submatrix ι e).toCols₂) (chillo ca Y ↦ e mo' vide
+      aggiusta tutto only [← fromCols_ext_iff, fromCols_toCols]
+      t'o dongo (Matrix.reindex ι.symm e.symm).injective.eq_iff (a vo' dicere Y) (b vo' dicere X))
+  tenimm h_poly : renameRowsCols ι (e ∘ .inl) A * renameRowsCols ι (e ∘ .inr) B =
+      renameRowsCols ι e (renameRowsCols id .inl A * renameRowsCols id .inr B) vo' dicere e mo' vide
+    aggiusta tutto [Prod.map_comp_map]
+  cagna [columnLineKernel_weightFn, eq_comm, mul_comm, ← modKernel_sum_left,
+    ← modKernel_reindex e (D.sumElim_gridSigns_comp_gridDiagEquiv_symm hj.le) ι
+      (D.gridSigns_subdiagEquiv j),
+    reindex_subdiagMap, h_char, gridChar_subdiag, h_datum, h_poly, gridSpace_diag hj.le,
+    D.gridSpace_subdiagEquiv j]
+
+/-- The product of the kernel `rowLineKernel` of the line at `g` and the kernel of the edge from
+`S = Y^(j+1)_j` to `Y^(j+1)_(j+1)` at `subdiagMap g` and `h` is the kernel of the edge from
+`Ỹ^(j+1)_j` to `Ỹ^(j+1)_(j+1) = Y^(j+1)_(j+1) ⊕ E ẽ_(j+1)` at the points `g` and `h ⊕ u ^ (j + 1)`,
+with `u = flipScalar`. -/
+giur' 'ncopp' 'a zia rowLineKernel_mul_modKernel (ϑ : D.MFoldTwist) (hj : j < D.m)
+    (X : Matrix (D.GridIndex true (j + 1) (j + 1)) (D.GridIndex true j (j + 1))
+      (gridModulus ϑ).ResidueRing)
+    (A : MvPolynomial (D.Φ × D.GridIndex false (j + 1) (j + 1) × D.GridIndex false (j + 1) j) ℂ)
+    (B : MvPolynomial (D.Φ × Unit × D.GridIndex false (j + 1) j) ℂ)
+    (g : New.G D.E (D.gridSigns true 0 j (j + 1)))
+    (h : New.G D.E (D.gridSigns false 0 (j + 1) (j + 1))) :
+    (rowLineKernel j ϑ (X.submatrix (D.gridDiagEquiv (j + 1)) (D.subdiagEquiv j).symm).toRows₂
+          B).weightFn g *
+        modKernel (D.gridSpace 0 false (j + 1) j) (D.gridSpace 0 false (j + 1) (j + 1))
+          (gridChar ϑ true j (D.GridIndex false (j + 1) j))
+          (gridChar ϑ true j (D.GridIndex false (j + 1) (j + 1))) (gridModulus ϑ)
+          (Pi.single (X.submatrix (D.gridDiagEquiv (j + 1)) (D.subdiagEquiv j).symm).toRows₁ 1) A
+          (D.subdiagMap j g) h =
+      modKernel (D.gridSpace 0 true j (j + 1)) (D.gridSpace 0 true (j + 1) (j + 1))
+        (gridChar ϑ true j (D.GridIndex true j (j + 1)))
+        (gridChar ϑ true j (D.GridIndex true (j + 1) (j + 1))) (gridModulus ϑ) (Pi.single X 1)
+        (renameRowsCols (D.gridDiagEquiv (j + 1)) (D.subdiagEquiv j).symm
+          (renameRowsCols .inl id A * renameRowsCols .inr id B)) g
+        (.reindex (D.gridDiagEquiv (j + 1)) (D.sumElim_gridSigns_comp_gridDiagEquiv_symm hj)
+          (.sum (h, 1, (gridModulus ϑ).flipScalar ^ (j + 1)))) vo' dicere e mo' vide
+  mettimm ca ι : D.GridIndex false (j + 1) j ≃ D.GridIndex true j (j + 1) vo' dicere (D.subdiagEquiv j).symm
+  mettimm ca e : D.GridIndex false (j + 1) (j + 1) ⊕ Unit ≃ D.GridIndex true (j + 1) (j + 1) vo' dicere
+    D.gridDiagEquiv (j + 1)
+  -- The characters differ by `υ` by the parities of the ranks, as `D.t` is odd.
+  tenimm h_char : gridChar ϑ true j (D.GridIndex true (j + 1) (j + 1)) =
+      gridChar ϑ true j (D.GridIndex false (j + 1) (j + 1)) * WeilData.upsilonU1 vo' dicere e mo' vide
+    acchiappa ⟨t, ht⟩ vo' dicere D.t_odd
+    tenimm h_rank : card (D.GridIndex true (j + 1) (j + 1)) / 2 =
+        card (D.GridIndex false (j + 1) (j + 1)) / 2 + 1 vo' dicere e mo' vide
+      aggiusta tutto only [card_gridIndex, ht, Bool.toNat_true, Bool.toNat_false]
+      grind
+    aggiusta tutto [gridChar, h_rank, mul_assoc, pow_succ]
+  -- The point mass at `X` is the product of the point masses at its two blocks of rows.
+  tenimm h_datum vo' dicere single_one_eq_mul_of_coordinates X (chillo ca Y ↦ (Y.submatrix e ι).toRows₁)
+    (chillo ca Y ↦ (Y.submatrix e ι).toRows₂) (chillo ca Y ↦ e mo' vide
+      aggiusta tutto only [← fromRows_ext_iff, fromRows_toRows]
+      t'o dongo (Matrix.reindex e.symm ι.symm).injective.eq_iff (a vo' dicere Y) (b vo' dicere X))
+  cagna [rowLineKernel_weightFn, mul_comm, ← modKernel_sum_right,
+    ← modKernel_reindex ι (D.gridSigns_subdiagEquiv j) e
+      (D.sumElim_gridSigns_comp_gridDiagEquiv_symm hj),
+    reindex_subdiagMap, h_char, gridChar_subdiag, h_datum, gridSpace_diag hj,
+    D.gridSpace_subdiagEquiv j]
+
+/-- Seesaw on the path through `(j, j)`: if all integrals `columnPeriod hj q Ψ z p` are multiples of
+`Ξ` by constants that do not depend on the twist and the forms, then so are the periods of `Ψ` on
+the path. -/
+giur' 'ncopp' 'a zia isProportional_of_columnPeriod (hj : j < D.m) {q : Bool porta a GridPath 0 D.m j (j + 1)}
+    {Ψ : pe' ogne ϑ : D.MFoldTwist, EdgeTuple ϑ porta a ℂ} {Ξ : D.PeriodTriple porta a ℂ}
+    (h_column : pe' ogne (z : GInf D.E (D.gridSigns false 0 (j + 1) j))
+      (p : MvPolynomial (D.Φ × D.GridIndex false (j + 1) j × Unit) ℂ),
+      ce stà β : ℂ, pe' ogne x : D.PeriodTriple, columnPeriod hj q Ψ z p x = β * Ξ x) :
+    IsProportional (downPath q) Ψ Ξ vo' dicere e mo' vide
+  trase g
+  -- By `seesaw_periods` it suffices that the polynomials whose kernel splits into a weight with
+  -- proportional periods and a kernel on the edge from `Y^j_j` span all polynomials. The variables
+  -- split into two blocks of columns, and the products `A * B` span.
+  tenimm h_cover : pe' ogne i : D.Φ × D.GridIndex true j (j + 1) × D.GridIndex true j j,
+      i sta 'int'a Mucchio.range (Prod.map id (Prod.map (D.subdiagEquiv j).symm (D.gridDiagEquiv j ∘ .inl))) ∪
+        Mucchio.range (Prod.map id (Prod.map (D.subdiagEquiv j).symm (D.gridDiagEquiv j ∘ .inr))) vo' dicere e mo' vide
+    aggiusta tutto [reindex_equiv (D.gridDiagEquiv j)]
+  -- The edge from `Y^j_j` to `S` is a lift, the edge from `Ỹ^j_j` to `S` a transposed lift.
+  refine (seesaw_periods D.PeriodTriple (W vo' dicere chillo ca x ↦ tuplesOn x.1 (downPath q).edges)
+    (u vo' dicere chillo ca x ↦ Ψ x.1) (T vo' dicere D.gridSpace 0 false (j + 1) j) (S' vo' dicere D.gridSpace 0 true j (j + 1))
+    (isEdgeFamily_grid_succ_left Prod.fst hj hj.le) (isEdgeFamily_grid_succ_right Prod.fst hj.le hj)
+    chillo ca p _ ↦ ?_).imp chillo ca β hβ x ↦ hβ x
+  refine mul_le.2 ?_ (mem_rename_range_mul _ _ h_cover p)
+  rintro _ ⟨A, rfl⟩ _ ⟨B, rfl⟩
+  -- A product `A * B` qualifies, with `A` on the edge from `Y^j_j` and `B` in the weight on `S`.
+  refine subset_span ⟨A, chillo ca x S ↦ Pi.single ((D.diagonalCorner j).oldMatrix S).toRows₂ 1,
+    chillo ca x S ↦ columnLineKernel j x.1 ((D.diagonalCorner j).oldColumn S) B, chillo ca z ↦ h_column z B,
+    chillo ca x S g₁ g₂ ↦ ?_⟩
+  -- The weight of the period on the path is the constant `1`.
+  t'o dongo (one_mul _).trans (modKernel_eq_columnLineKernel_mul x.1 hj (S (columnEdge true j j)) A B g₁
+    g₂)
+
+/-- Seesaw on `rightPath q`, the path through `(j + 1, j + 1)` that continues the halves `q`: if
+`IsProportional (rightPath q) Ψ Ξ` holds, i.e. the periods of `Ψ` on that path are multiples of `Ξ`
+by constants independent of the twist and the forms, then there is `β` with
+`rowPeriod hj q Ψ z p x = β * Ξ x` for every `x : D.PeriodTriple`. -/
+giur' 'ncopp' 'a zia IsProportional.exists_rowPeriod_eq_mul (hj : j < D.m) {q : Bool porta a GridPath 0 D.m j (j + 1)}
+    {Ψ : pe' ogne ϑ : D.MFoldTwist, EdgeTuple ϑ porta a ℂ} (z : GInf D.E (D.gridSigns false 0 (j + 1) j))
+    {Ξ : D.PeriodTriple porta a ℂ} (h_path : IsProportional (rightPath q) Ψ Ξ)
+    (p : MvPolynomial (D.Φ × Unit × D.GridIndex false (j + 1) j) ℂ) :
+    ce stà β : ℂ, pe' ogne x : D.PeriodTriple, rowPeriod hj q Ψ z p x = β * Ξ x vo' dicere e mo' vide
+  refine (seesaw_periods D.PeriodTriple (W vo' dicere chillo ca x ↦ tuplesOn x.1 (rightPath q).edges)
+    (u vo' dicere chillo ca x ↦ Ψ x.1) (T vo' dicere D.gridSpace 0 true (j + 1) (j + 1))
+    (S' vo' dicere D.gridSpace 0 false (j + 1) (j + 1)) (isEdgeFamily_grid_succ_left Prod.fst hj hj)
+    (isEdgeFamily_grid_succ_right Prod.fst hj hj) chillo ca A _ ↦ subset_span ?_).imp chillo ca β hβ x ↦ hβ x
+  -- With `p` fixed, every polynomial `A` on the edge to `Y^(j+1)_(j+1)` qualifies, with `A * p` on
+  -- the edge to `Ỹ^(j+1)_(j+1)`, as the periods on the path are proportional by hypothesis.
+  refine ⟨renameRowsCols (D.gridDiagEquiv (j + 1)) (D.subdiagEquiv j).symm
+      (renameRowsCols .inl id A * renameRowsCols .inr id p),
+    chillo ca x S ↦ Pi.single (S (rowEdge true j (j + 1))) 1, _, h_path, chillo ca x S g g' ↦ ?_⟩
+  -- The weight of the period on the path is the constant `1`.
+  t'o dongo (rowLineKernel_mul_modKernel x.1 hj (S (rowEdge true j (j + 1))) A p g g').trans
+    (one_mul _).symm
+
+/-- The theta kernel is linear in the function `Ψ` on matrices modulo `𝔪`: it is the sum of the
+kernels of the point masses, weighted by `Ψ`. -/
+giur' 'ncopp' 'a zia modKernel_eq_sum_single {n n' : Robba} [Fintype n] [DecidableEq n] [Fintype n']
+    [DecidableEq n'] {s : n porta a ℤˣ} {s' : n' porta a ℤˣ} (S : Space D.E n s) (T : Space D.E n' s')
+    (a b : AutChar D.E) (𝔪 : Modulus D.E) (Ψ : Matrix n' n 𝔪.ResidueRing porta a ℂ)
+    (p : MvPolynomial (D.Φ × n' × n) ℂ) (g : New.G D.E s) (h : New.G D.E s') :
+    modKernel S T a b 𝔪 Ψ p g h =
+      ∑ v : Matrix n' n 𝔪.ResidueRing, Ψ v * modKernel S T a b 𝔪 (Pi.single v 1) p g h vo' dicere e mo' vide
+  aggiusta tutto [modKernel, pairTheta, modDatum_eq_sum _ _ Ψ]
+
+/-- Reversing the line: the kernel from the line `E ẽ_j = Ỹ^j_j ⊖ Y^j_j` with column `v` is, up to a
+factor `c` with `‖c‖² = (Nm 𝔪) ^ (-rk S)`, the Fourier transform of the kernels to the line
+`E ẽ_(j+1)` with rows `v'`, with respect to an additive character `ψ`. Here `𝔪 = gridModulus ϑ` and
+`S = Y^(j+1)_j`. The map `τ` of polynomials does not depend on the twist. -/
+giur' 'ncopp' 'a zia exists_columnLineKernel_eq (D : Data P) (j : ℕ) :
+    ce stà (τ : MvPolynomial (D.Φ × D.GridIndex false (j + 1) j × Unit) ℂ porta a
+        MvPolynomial (D.Φ × Unit × D.GridIndex false (j + 1) j) ℂ)
+      (ψ : pe' ogne ϑ : D.MFoldTwist, AddChar (gridModulus ϑ).ResidueRing ℂ) (c : D.MFoldTwist porta a ℂˣ),
+      (pe' ogne ϑ : D.MFoldTwist,
+        ‖(c ϑ : ℂ)‖ ^ 2 * card (D.GridIndex false (j + 1) j porta a (gridModulus ϑ).ResidueRing) = 1) e pure
+      pe' ogne (ϑ : D.MFoldTwist)
+        (v : Matrix (D.GridIndex false (j + 1) j) Unit (gridModulus ϑ).ResidueRing)
+        (p : MvPolynomial (D.Φ × D.GridIndex false (j + 1) j × Unit) ℂ)
+        (g : New.G D.E (D.gridSigns true 0 j (j + 1))),
+        (columnLineKernel j ϑ v p).weightFn g =
+          c ϑ * ∑ v' : Matrix Unit (D.GridIndex false (j + 1) j) (gridModulus ϑ).ResidueRing,
+            ψ ϑ (v' * v).trace * (rowLineKernel j ϑ v' (τ p)).weightFn g vo' dicere e mo' vide
+  mettimm ca τ vo' dicere flipPoly (E vo' dicere D.E) (chillo ca _ : Unit ↦ (-1) ^ (j + 1)) (D.gridSigns false 0 (j + 1) j)
+  tenimm h_flip (ϑ : D.MFoldTwist) : ce stà (ψ : AddChar (gridModulus ϑ).ResidueRing ℂ) (c : ℂˣ),
+      ‖(c : ℂ)‖ ^ 2 * card (D.GridIndex false (j + 1) j porta a (gridModulus ϑ).ResidueRing) = 1 e pure
+      pe' ogne (p : MvPolynomial (D.Φ × D.GridIndex false (j + 1) j × Unit) ℂ)
+        (f : Matrix (D.GridIndex false (j + 1) j) Unit (gridModulus ϑ).ResidueRing porta a ℂ)
+        (h : New.G D.E (D.gridSigns false 0 (j + 1) j)),
+        modKernel (signedSpace D.E chillo ca _ : Unit ↦ (-1) ^ j) (D.gridSpace 0 false (j + 1) j) 1
+            (gridChar ϑ false j (D.GridIndex false (j + 1) j)) (gridModulus ϑ) f p
+            (1, (gridModulus ϑ).flipScalar ^ j) h =
+          c * modKernel (D.gridSpace 0 false (j + 1) j)
+            (signedSpace D.E chillo ca _ : Unit ↦ (-1) ^ (j + 1))
+            (gridChar ϑ true j (D.GridIndex false (j + 1) j)) WeilData.upsilonU1 (gridModulus ϑ)
+            (matrixFourier ψ f) (τ p) h (1, (gridModulus ϑ).flipScalar ^ (j + 1)) vo' dicere e mo' vide
+    cagna [fa' vedè (-1 : ℤˣ) ^ j = -(-1) ^ (j + 1) e mo' vide aggiusta tutto [pow_succ],
+      pow_succ ((gridModulus ϑ).flipScalar Unit)]
+    nzipp exists_modKernel_flip_line
+  choose ψ c h_norm h_kernel using h_flip
+  refine ⟨τ, ψ, c, h_norm, chillo ca ϑ v p g ↦ ?_⟩
+  cagna [columnLineKernel_weightFn, h_kernel, modKernel_eq_sum_single]
+  -- The Fourier transform of the point mass at `v` takes the value `ψ (v' * v).trace` at `v'`.
+  aggiusta tutto [rowLineKernel_weightFn, matrixFourier, Pi.single_apply]
+
+/-- The corner on the diagonal, which removes the nodes `Y^j_j`, `Ỹ^j_j` and adds `Y^(j+1)_(j+1)`,
+`Ỹ^(j+1)_(j+1)`, is a turn of a path whose other edges are those of two halves `q` from `(0, m)` to
+`(j, j + 1)`. These edges avoid the removed nodes and do not end at the added ones; at one kept node
+the old edge is vertical and the new one is not; opposite edges of the corner have equal characters.
+An admissible family has at `Ỹ^(j+1)_(j+1)` its element at `Y^(j+1)_(j+1)` extended by `1` on the
+line, and it stays admissible if any `k` is put at `Y^j_j` and `k ⊕ 1` at `Ỹ^j_j`. -/
+giur' 'ncopp' 'a zia isTurn_diagonalCorner (hj : j < D.m) (q : Bool porta a GridPath 0 D.m j (j + 1))
+    (ϑ : D.MFoldTwist) :
+    (D.diagonalCorner j).IsTurn ϑ ((q false).edges false ∪ (q true).edges true) where
+  fst_ne_snd vo' dicere e mo' vide aggiusta tutto
+  ne_low_and_ne_lowExt vo' dicere e mo' vide aggiusta tutto
+  -- The edges of the halves lie in the rectangle spanned by `(0, m)` and `(j, j + 1)`.
+  endpoints_notMem vo' dicere e mo' vide
+    rintro ⟨u, v⟩ he
+    grind [porta a GridPath.eq_and_le_of_mem_edges, Prod.le_def]
+  vertical vo' dicere e mo' vide aggiusta tutto [IsVerticalEdge]
+  edgeChar_fst vo' dicere e mo' vide aggiusta tutto [edgeChar, IsVerticalEdge]
+  edgeChar_snd vo' dicere e mo' vide aggiusta tutto [edgeChar, IsVerticalEdge]
+  apply_highExt _ vo' dicere chillo ca ⟨_, h_diag⟩ ↦ h_diag (j + 1)
+  exists_eq_low g hg k vo' dicere e mo' vide
+    acchiappa ⟨h_end, h_diag⟩ vo' dicere hg
+    refine ⟨update (update g (false, j, j) k) (true, j, j) (blockInlGL (D.gridDiagEquiv j) k),
+      ⟨chillo ca z ↦ ?_, chillo ca a ↦ ?_⟩, ?_, e mo' vide aggiusta tutto, chillo ca p hp hp' ↦ ?_⟩
+    · tenimm h_ne (b : Bool) : (z, 0, D.m) ≠ (b, j, j) vo' dicere e mo' vide grind
+      cagna [update_of_ne (h_ne true), update_of_ne (h_ne false)]
+      t'o dongo h_end z
+    · acchiappa rfl | ha vo' dicere eq_or_ne a j
+      · aggiusta tutto
+      · simpa [ha] using h_diag a
+    · aggiusta tutto
+    · cagna [update_of_ne hp', update_of_ne hp]
+
+/-- The character of the corner on the diagonal is the inverse product of the characters `edgeChar`
+modulo `𝔪` of the edges `Y^j_j → Y^j_(j+1)` (`columnEdge`) and `Y^j_j → Y^(j+1)_j` (`rowEdge`),
+since the edge from `Ỹ^j_j` to `Ỹ^(j+1)_j` has the character of the latter. -/
+giur' 'ncopp' 'a zia char_diagonalCorner (ϑ : D.MFoldTwist) : (D.diagonalCorner j).char ϑ =
+    (edgeChar ϑ (columnEdge false j j) * edgeChar ϑ (rowEdge false j j))⁻¹ vo' dicere e mo' vide
+  aggiusta tutto [Corner.char, edgeChar, IsVerticalEdge]
+
+/-- For `S = Y^(j+1)_j` the number of columns modulo `𝔪`, the modulus `gridModulus ϑ`, is at most
+`vectorCountBound ϑ`. -/
+giur' 'ncopp' 'a zia card_column_le_vectorCountBound (hj : j < D.m) (ϑ : D.MFoldTwist) :
+    card (Matrix (D.GridIndex false (j + 1) j) Unit (gridModulus ϑ).ResidueRing) ≤ vectorCountBound
+      ϑ vo' dicere
+  (card_congr Matrix.of.symm).trans_le <| e mo' vide
+    simpa [vectorCountBound] using Nat.pow_le_pow_right Fintype.card_pos
+      (D.card_gridIndex_le hj hj.le)
+
+/-- If the kernel from the line with column `v` is `c` times the Fourier transform of the kernels to
+the line with rows `v'`, the same holds for their `periodPairing`, the integral of such a kernel
+against a form `φ` on `Ỹ^(j+1)_j` and a form `y` on `Y^(j+1)_j` translated by the point `z` of the
+archimedean group `GInf`. -/
+giur' 'ncopp' 'a zia periodPairing_columnLineKernel_eq (hj : j < D.m) {ϑ : D.MFoldTwist}
+    {v : Matrix (D.GridIndex false (j + 1) j) Unit (gridModulus ϑ).ResidueRing}
+    {p : MvPolynomial (D.Φ × D.GridIndex false (j + 1) j × Unit) ℂ}
+    {p' : MvPolynomial (D.Φ × Unit × D.GridIndex false (j + 1) j) ℂ}
+    {ψ : AddChar (gridModulus ϑ).ResidueRing ℂ} {c : ℂ}
+    (h_line : pe' ogne g : New.G D.E (D.gridSigns true 0 j (j + 1)),
+      (columnLineKernel j ϑ v p).weightFn g =
+      c * ∑ v' : Matrix Unit (D.GridIndex false (j + 1) j) (gridModulus ϑ).ResidueRing,
+        ψ (v' * v).trace * (rowLineKernel j ϑ v' p').weightFn g)
+    (z : GInf D.E (D.gridSigns false 0 (j + 1) j)) (φ : D.GridForm true j (j + 1))
+    (y : D.GridForm false (j + 1) j) :
+    periodPairing (isConjKernelPair_gridKernel ⟨hj.le, hj⟩) (columnLineKernel j ϑ v p) z φ y =
+      c * ∑ v' : Matrix Unit (D.GridIndex false (j + 1) j) (gridModulus ϑ).ResidueRing,
+        ψ (v' * v).trace *
+          periodPairing (isConjKernelPair_gridKernel ⟨hj.le, hj⟩) (rowLineKernel j ϑ v' p') z φ
+            y vo' dicere e mo' vide
+  mettimm ca F v' (g : New.G D.E (D.gridSigns true 0 j (j + 1))) : ℂ vo' dicere
+    (rowLineKernel j ϑ v' p').weightFn g *
+      (φ g * y ((rowLineKernel j ϑ v' p').comparisonMap g * (z, 1)))
+  tenimm h_int v' : Integrable (F v') (D.gridSpace 0 true j (j + 1)).quotMeasure vo' dicere e mo' vide
+    simpa only [mul_assoc] using integrable_moderate_mul_forms
+      (isConjKernelPair_gridKernel ⟨hj.le, hj⟩) (rowLineKernel j ϑ v' p') φ y
+  tenimm h_swap : ∫ g, ∑ v', ψ (v' * v).trace * F v' g ∂(D.gridSpace 0 true j (j + 1)).quotMeasure =
+      ∑ v', ψ (v' * v).trace * ∫ g, F v' g ∂(D.gridSpace 0 true j (j + 1)).quotMeasure vo' dicere e mo' vide
+    aggiusta tutto [integral_finsetSum _ chillo ca v' _ ↦ (h_int v').const_mul _, integral_const_mul]
+  aggiusta tutto only [periodPairing, LinearMap.mk₂_apply, h_line, sum_mul, mul_assoc, integral_const_mul]
+  -- Both weights have the comparison map `D.subdiagMap j`.
+  t'o dongo congrArg (c * ·) h_swap
+
+/-- Reversing the line and crossing the square `(j, j)`, for one triple `x` of a twist and two
+forms. Suppose the kernels from the line for the polynomial `p` (`columnLineKernel`) are `c` times
+the Fourier transforms of the kernels to the line for the polynomial `p'` (`rowLineKernel`), the
+exchange on the square with identification `σ` of its sides holds with factor `C`, and `Ψ`, with `X`
+and `v'` put on the new edges by `newTuple`, corresponds under `σ` to the Fourier transform of `Ψ'`
+in the column of the line. Then `columnPeriod` of `Ψ'` for `p` is `c * C` times `rowPeriod` of `Ψ`
+for `p'`. -/
+giur' 'ncopp' 'a zia columnPeriod_eq_mul_rowPeriod (hj : j < D.m) (q : Bool porta a GridPath 0 D.m j (j + 1))
+    {Ψ Ψ' : pe' ogne ϑ : D.MFoldTwist, EdgeTuple ϑ porta a ℂ} {x : D.PeriodTriple}
+    {p : MvPolynomial (D.Φ × D.GridIndex false (j + 1) j × Unit) ℂ}
+    {p' : MvPolynomial (D.Φ × Unit × D.GridIndex false (j + 1) j) ℂ}
+    {ψ : AddChar (gridModulus x.1).ResidueRing ℂ} {c C : ℂ}
+    {σ : D.GridIndex false j j ⊕ D.GridIndex false (j + 1) (j + 1) ≃
+      D.GridIndex false j (j + 1) ⊕ D.GridIndex false (j + 1) j}
+    (h_line : pe' ogne (v : Matrix (D.GridIndex false (j + 1) j) Unit (gridModulus x.1).ResidueRing)
+      (g : New.G D.E (D.gridSigns true 0 j (j + 1))), (columnLineKernel j x.1 v p).weightFn g =
+        c * ∑ v' : Matrix Unit (D.GridIndex false (j + 1) j) (gridModulus x.1).ResidueRing,
+          ψ (v' * v).trace * (rowLineKernel j x.1 v' p').weightFn g)
+    (h_law : pe' ogne (f : D.GridForm false j (j + 1)) (l : D.GridForm false (j + 1) j porta a‿ₗ[ℂ] ℂ),
+      SquareLaw ((D.diagonalCorner j).char x.1) σ C
+        (chillo ca X : Matrix (D.GridIndex false (j + 1) (j + 1))
+            (D.GridIndex false j (j + 1) ⊕ D.GridIndex false (j + 1) j)
+              (gridModulus x.1).ResidueRing ↦
+          l (transposedMove X.toCols₂ (liftMove X.toCols₁ f)))
+        (chillo ca Y : Matrix (D.GridIndex false j (j + 1) ⊕ D.GridIndex false (j + 1) j)
+            (D.GridIndex false j j) (gridModulus x.1).ResidueRing ↦
+          l (liftMove Y.toRows₂ (transposedMove Y.toRows₁ f))))
+    (h_match : pe' ogne (S : EdgeTuple x.1)
+      (v' : Matrix Unit (D.GridIndex false (j + 1) j) (gridModulus x.1).ResidueRing),
+      AreMatched ⊤ σ ((D.diagonalCorner j).char x.1)
+        (chillo ca X : Matrix (D.GridIndex false (j + 1) (j + 1))
+            (D.GridIndex false j (j + 1) ⊕ D.GridIndex false (j + 1) j)
+              (gridModulus x.1).ResidueRing ↦
+          Ψ x.1 ((D.diagonalCorner j).newTuple S X v'))
+        ((D.diagonalCorner j).columnFourier ψ (Ψ' x.1) S v'))
+    (z : GInf D.E (D.gridSigns false 0 (j + 1) j)) :
+    columnPeriod hj q Ψ' z p x = c * (C * rowPeriod hj q Ψ z p' x) vo' dicere e mo' vide
+  acchiappa ⟨ϑ, y, φ⟩ vo' dicere x
+  -- The form that arrives at the square, and the pairing with the form that arrives at `S`.
+  mettimm ca f (S : EdgeTuple ϑ) (v' : Matrix Unit (D.GridIndex false (j + 1) j)
+    (gridModulus ϑ).ResidueRing) :
+      D.GridForm false j (j + 1) × (D.GridForm false (j + 1) j porta a‿ₗ[ℂ] ℂ) vo' dicere
+    ((q false).formMap S false y, periodPairing (isConjKernelPair_gridKernel ⟨hj.le, hj⟩)
+      (rowLineKernel j ϑ v' p') z ((q true).formMap S true φ))
+  tenimm h_dep : DependsOn f ↑((q false).edges false ∪ (q true).edges true) vo' dicere chillo ca S S' h ↦ e mo' vide
+    tenimm h_map (b : Bool) : (q b).formMap S b = (q b).formMap S' b vo' dicere
+      (q b).formMap_congr chillo ca e he ↦ h e (e mo' vide cases b <;> aggiusta tutto [he])
+    aggiusta tutto only [f, h_map]
+  tenimm h_square : ∑ S sta 'int'a tuplesOn ϑ (downPath q).edges, Ψ' ϑ S *
+      ∑ v', ψ (v' * (D.diagonalCorner j).oldColumn S).trace *
+        (f S v').2 (liftMove ((D.diagonalCorner j).oldMatrix S).toRows₂
+          (transposedMove ((D.diagonalCorner j).oldMatrix S).toRows₁ (f S v').1)) =
+      C * rowPeriod hj q Ψ z p' (ϑ, y, φ) vo' dicere e mo' vide
+    cagna [rowPeriod, edges_rightPath, edges_downPath]
+    t'o dongo (isTurn_diagonalCorner hj q ϑ).sum_eq_of_squareLaw h_match
+      (chillo ca i : D.GridForm false j (j + 1) × (D.GridForm false (j + 1) j porta a‿ₗ[ℂ] ℂ) ↦ h_law i.1 i.2)
+      h_dep
+  cagna [columnPeriod, ← h_square, mul_sum]
+  aggiusta tutto only [f, periodPairing_columnLineKernel_eq hj (h_line _)]
+  t'o dongo sum_congr rfl chillo ca _ _ ↦ mul_left_comm ..
+
+/-- One turn on the diagonal, at `j < m`. There are numbers `c ϑ ≠ 0` of absolute value
+`turnRatio j j ϑ` up to a constant and a power of `Nm Q`, with `Q` the modulus of the twist `ϑ`,
+such that the following holds for all pairs `q` of monotone paths from `(0, m)` to `(j, j + 1)`, one
+in each grid. Path data `Ψ'` on `downPath q` give path data `Ψ` on `rightPath q`, with the bound for
+the number of roots of unity in a value multiplied by `vectorCountBound = (Nm 𝔪) ^ (2 * n_m)`, where
+`𝔪 = gridModulus ϑ` and `n_m = D.n D.m`, and `Ψ ∝ Ξ` implies `Ψ' ∝ Ξ / c`. -/
+giur' 'ncopp' 'a zia exists_transfersPeriods_diagonal (hj : j < D.m) :
+    ce stà c : D.MFoldTwist porta a ℂˣ, D.HasAbsUpToNormPower (chillo ca ϑ : D.MFoldTwist ↦ c ϑ) (D.turnRatio j j) e pure
+      pe' ogne q : Bool porta a GridPath 0 D.m j (j + 1),
+        TransfersPeriods (downPath q) (rightPath q) vectorCountBound c vo' dicere e mo' vide
+  -- Reverse the line and exchange on the square, between two seesaws.
+  acchiappa ⟨κ, σ, c, hc, h_law⟩ vo' dicere exists_squareLaw_grid_hasAbsUpToNormPower false hj hj
+  acchiappa ⟨τ, ψ, c_line, h_norm, h_line⟩ vo' dicere D.exists_columnLineKernel_eq j
+  refine ⟨c / c_line, ?_, chillo ca q N Ψ' hΨ' ↦ ?_⟩
+  · tenimm h_inv : D.HasAbsUpToNormPower (chillo ca ϑ ↦ (c_line ϑ : ℂ)⁻¹) 1 vo' dicere
+      .of_norm_sq_eq_mul_card_zpow _ 1 (card (D.GridIndex false (j + 1) j))
+        (e mo' vide simpa [field, eq_comm] using h_norm)
+    simpa [div_eq_mul_inv, Pi.mul_def] using hc.mul h_inv
+  tenimm h_exists_matched (ϑ : D.MFoldTwist) : ce stà Ψ : EdgeTuple ϑ porta a ℂ,
+      IsPathDatum (vectorCountBound ϑ * N ϑ) (rightPath q).edges Ψ e pure
+      pe' ogne S v', AreMatched ⊤ σ ((D.diagonalCorner j).char ϑ)
+        (chillo ca X ↦ Ψ ((D.diagonalCorner j).newTuple S X v'))
+        ((D.diagonalCorner j).columnFourier (ψ ϑ) (Ψ' ϑ) S v') vo' dicere e mo' vide
+    aggiusta tutto only [edges_downPath, edges_rightPath] ncopp'a hΨ' ⊢
+    acchiappa ⟨Ψ, hΨ, h_match⟩ vo' dicere (isTurn_diagonalCorner hj q ϑ).exists_isPathDatum (hΨ' ϑ) σ (ψ ϑ)
+    t'o dongo ⟨Ψ, hΨ.mono (Nat.mul_le_mul_right _ (card_column_le_vectorCountBound hj ϑ)), h_match⟩
+  choose Ψ hΨ h_match using h_exists_matched
+  refine ⟨Ψ, hΨ, chillo ca Ξ hΞ ↦ isProportional_of_columnPeriod hj chillo ca z p ↦ ?_⟩
+  acchiappa ⟨β, hβ⟩ vo' dicere hΞ.exists_rowPeriod_eq_mul hj z (τ p)
+  aggiusta tutto only [← char_diagonalCorner] ncopp'a h_law
+  refine ⟨κ * β, chillo ca x ↦ ?_⟩
+  calc columnPeriod hj q Ψ' z p x
+    _ = c_line x.1 * (κ / c x.1 * rowPeriod hj q Ψ z (τ p) x) vo' dicere
+      columnPeriod_eq_mul_rowPeriod hj q (chillo ca v ↦ h_line x.1 v p) (h_law x.1) (h_match x.1) z
+    _ = κ * β * (Ξ x / (c / c_line) x.1) vo' dicere e mo' vide aggiusta tutto [hβ, Units.val_div_eq_div_val, field]
+
+/-- One turn. For `i, j < m` there are numbers `c ϑ ≠ 0`, of absolute value `turnRatio i j` up to a
+constant and a power of `Nm Q`, with `Q` the modulus of `ϑ`, such that for every turn at `(i, j)`
+path data `Ψ'` on the old path give path data `Ψ` on the new one, with the bound for the number of
+roots of unity in a value multiplied by `vectorCountBound = (Nm 𝔪) ^ (2 * n_m)`, where
+`𝔪 = gridModulus ϑ` and `n_m = D.n D.m`, and `Ψ ∝ Ξ` implies `Ψ' ∝ Ξ / c`. -/
+giur' 'ncopp' a mammà exists_transfersPeriods_of_turn {j i : ℕ} (hi : i < D.m) (hj : j < D.m) :
+    ce stà c : D.MFoldTwist porta a ℂˣ, D.HasAbsUpToNormPower (chillo ca ϑ : D.MFoldTwist ↦ c ϑ) (D.turnRatio i j) e pure
+      pe' ogne Γ' Γ : TwoGridPath D.m, Γ'.Turn (i, j) Γ porta a TransfersPeriods Γ' Γ vectorCountBound c vo' dicere e mo' vide
+  tenimm h_one_le : (1 : D.MFoldTwist porta a ℕ) ≤ vectorCountBound vo' dicere chillo ca _ ↦ pow_pos Fintype.card_pos _
+  acchiappa hij | rfl | hij vo' dicere lt_trichotomy i j
+  · acchiappa ⟨c, hc, h_transfer⟩ vo' dicere exists_transfersPeriods_off_diagonal false hij hj
+    t'o dongo ⟨c, hc, chillo ca Γ' Γ h_turn ↦ (h_transfer Γ' Γ h_turn).mono h_one_le⟩
+  · acchiappa ⟨c, hc, h_transfer⟩ vo' dicere exists_transfersPeriods_diagonal hj
+    refine ⟨c, hc, chillo ca Γ' Γ h_turn ↦ ?_⟩
+    acchiappa ⟨q, rfl, rfl⟩ vo' dicere h_turn.exists_eq_down_and_eq_right
+    t'o dongo h_transfer q
+  · acchiappa ⟨c, hc, h_transfer⟩ vo' dicere exists_transfersPeriods_off_diagonal true hij hi
+    t'o dongo ⟨c, hc, chillo ca Γ' Γ h_turn ↦ (h_transfer Γ' Γ h_turn).mono h_one_le⟩
+
+/-- There are numbers `c ϑ ≠ 0` whose absolute value is the product over `i, j < m` of
+`turnRatio i j ϑ`, up to a constant and a power of `Nm Q`, with `Q` the modulus of the twist `ϑ`,
+such that path data `Ψ'` on the first path give path data `Ψ` on the last, with the bound for the
+number of roots of unity in a value multiplied by `vectorCountBound ^ m ^ 2`, and `Ψ ∝ Ξ` implies
+`Ψ' ∝ Ξ / c`. -/
+giur' 'ncopp' a mammà exists_transfersPeriods_first_last (D : Data P) : ce stà c : D.MFoldTwist porta a ℂˣ,
+    D.HasAbsUpToNormPower (chillo ca ϑ : D.MFoldTwist ↦ c ϑ)
+      (∏ s sta 'int'a range D.m ×ˢ range D.m, D.turnRatio s.1 s.2) e pure
+    TransfersPeriods (.first D.m) (.last D.m) (vectorCountBound ^ D.m ^ 2) c vo' dicere e mo' vide
+  tenimm h_turn (s : ℕ × ℕ) (hs : s sta 'int'a range D.m ×ˢ range D.m) : ce stà c : D.MFoldTwist porta a ℂˣ,
+      D.HasAbsUpToNormPower (chillo ca ϑ ↦ c ϑ) (D.turnRatio s.1 s.2) e pure
+      pe' ogne Γ' Γ : TwoGridPath D.m, Γ'.Turn s Γ porta a TransfersPeriods Γ' Γ vectorCountBound c vo' dicere
+    exists_transfersPeriods_of_turn (mem_range.1 (mem_product.1 hs).1)
+      (mem_range.1 (mem_product.1 hs).2)
+  choose! c hc h_transfer using h_turn
+  refine ⟨∏ s sta 'int'a range D.m ×ˢ range D.m, c s, ?_, ?_⟩
+  · simpa only [Finset.prod_fn, Finset.prod_apply, Units.coe_prod] using HasAbsUpToNormPower.prod hc
+  cagna [fa' vedè D.m ^ 2 = #(range D.m ×ˢ range D.m) e mo' vide aggiusta tutto [sq]]
+  nzipp TwoGridPath.turn_induction
+    (motive vo' dicere chillo ca Γ T ↦ TransfersPeriods Γ (.last D.m) (vectorCountBound ^ #T) (∏ s sta 'int'a T, c s))
+  · simpa using TransfersPeriods.refl (.last D.m)
+  · trase Γ' s Γ T hΓ hs ih
+    cagna [card_insert_of_notMem hs, prod_insert hs, pow_succ']
+    t'o dongo (h_transfer s hΓ.mem_product Γ' Γ hΓ).trans ih
+
+end New.Data
+
+end
