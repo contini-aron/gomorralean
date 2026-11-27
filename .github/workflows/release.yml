@@ -43,19 +43,20 @@ jobs:
       - name: Package
         shell: bash
         run: |
+          # Archive (binary + README) and the bare binary, side by side in dist/.
           name=gomorralean-${GITHUB_REF_NAME}-${{ matrix.target }}
-          mkdir "$name"
-          cp README.md "$name/"
-          if [[ "${{ matrix.target }}" == *windows* ]]; then
-            cp target/${{ matrix.target }}/release/gomorralean.exe "$name/"
-            7z a "$name.zip" "$name" > /dev/null
-            echo "ASSET=$name.zip" >> "$GITHUB_ENV"
+          exe=""
+          [[ "${{ matrix.target }}" == *windows* ]] && exe=".exe"
+          bin=target/${{ matrix.target }}/release/gomorralean$exe
+          mkdir -p pkg/$name dist
+          cp README.md "$bin" pkg/$name/
+          if [[ -n "$exe" ]]; then
+            (cd pkg && 7z a ../dist/$name.zip $name > /dev/null)
           else
-            cp target/${{ matrix.target }}/release/gomorralean "$name/"
-            tar czf "$name.tar.gz" "$name"
-            echo "ASSET=$name.tar.gz" >> "$GITHUB_ENV"
+            tar czf dist/$name.tar.gz -C pkg $name
           fi
+          cp "$bin" dist/$name$exe
       - uses: softprops/action-gh-release@v2
         with:
-          files: ${{ env.ASSET }}
+          files: dist/*
           generate_release_notes: true
